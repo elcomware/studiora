@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"sync"
 
@@ -20,6 +21,7 @@ func Run(assets fs.FS) error {
 	if err != nil {
 		return err
 	}
+	svc.API.Browser = browserShell
 	ui.onStudioClosed = func(projectID string) {
 		svc.API.StudioClosed(context.Background(), projectID)
 	}
@@ -34,6 +36,10 @@ func Run(assets fs.FS) error {
 	})
 	ui.app = app
 
+	if browserShell {
+		// Served to a browser on localhost: the browser is the window.
+		return app.Run()
+	}
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "launcher",
 		Title:            "Studiora",
@@ -46,6 +52,10 @@ func Run(assets fs.FS) error {
 	})
 	return app.Run()
 }
+
+// errNoFolderDialog is returned in the browser shell, where the frontend
+// asks for a typed path instead.
+var errNoFolderDialog = errors.New("the folder picker needs the desktop app; type the folder path instead")
 
 // wailsUI implements desktop.Windows and desktop.Dialogs with Wails.
 type wailsUI struct {
@@ -93,6 +103,9 @@ func (u *wailsUI) OpenBrowser(url string) error { return u.app.Browser.OpenURL(u
 
 // ChooseFolder shows a directory picker; "" means cancelled.
 func (u *wailsUI) ChooseFolder(title string) (string, error) {
+	if browserShell {
+		return "", errNoFolderDialog
+	}
 	return u.app.Dialog.OpenFile().
 		SetTitle(title).
 		CanChooseDirectories(true).

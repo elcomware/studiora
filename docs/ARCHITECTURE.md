@@ -56,8 +56,9 @@ Dependencies point inward: `presentation → application → ports ← adapters`
 | `adapters/targets/registry` | Available and planned targets. |
 | `adapters/fsstore` | Project folders: safe create, atomic writes, design revisions, in-place tree sync. |
 | `adapters/starters`, `archive`, `recents`, `pluginfs` | Embedded starters, deterministic zips, recent list, companion extraction. |
-| `presentation/desktop` | Wails-bound API (DTOs only) and the `/preview/` HTTP handler. |
-| `bootstrap` | Composition root, Wails windows and dialogs, asset and preview routing. |
+| `presentation/desktop` | Wails-bound API (DTOs only), `Shell()` (desktop or browser shell, ADR 0009) and the `/preview/` HTTP handler. |
+| `bootstrap` | Composition root, Wails windows and dialogs, asset and preview routing. `-tags server` builds the browser shell (`shell_server.go`). |
+| `presentation/httpbridge` | Serves the API over plain HTTP by Wails binding id, for `verify:e2e` only. |
 
 Embedded assets: `starters/` (neutral designs and per-CMS plugin starters).
 CMS-specific assets live with their adapter, e.g. the WordPress companion

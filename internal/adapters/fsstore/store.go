@@ -48,6 +48,9 @@ func (s *Store) Create(ctx context.Context, l project.Layout, m project.Manifest
 			return fmt.Errorf("unsafe project path %q", p)
 		}
 	}
+	if fi, statErr := os.Stat(filepath.Dir(l.Root)); statErr != nil || !fi.IsDir() {
+		return ports.ErrParentMissing
+	}
 	existed, err := ensureEmpty(l.Root)
 	if err != nil {
 		return err

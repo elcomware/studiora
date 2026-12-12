@@ -3,6 +3,7 @@ package fsstore
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -66,6 +67,25 @@ func TestCreateRefusesNonEmptyFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(keep); err != nil {
 		t.Fatal("user file touched")
+	}
+}
+
+// A missing parent is refused, not created: a mistyped location must not
+// leave a stray folder tree behind.
+func TestCreateRefusesMissingParent(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "typo", "acme")
+	err := (&Store{}).Create(ctx, project.Layout{Root: root}, manifest(t), nil)
+	if !errors.Is(err, ports.ErrParentMissing) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "typo")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal("a folder was created for a missing parent")
+	}
+	file := filepath.Join(base, "file")
+	os.WriteFile(file, []byte("x"), 0o644)
+	if err := (&Store{}).Create(ctx, project.Layout{Root: filepath.Join(file, "acme")}, manifest(t), nil); !errors.Is(err, ports.ErrParentMissing) {
+		t.Fatalf("parent is a file: err = %v", err)
 	}
 }
 

@@ -46,16 +46,21 @@ const wpContent = "/wordpress/wp-content"
 
 // Mounts lists what a project needs inside WordPress: the persistent
 // wp-content, the companion plugin, and the compiled theme or plugin from
-// the build folder.
+// the build folder; a website also gets its pages (live content bundle).
 func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
 	m := []Mount{{Host: spec.Layout.RuntimeState(TargetID), Guest: wpContent, BeforeInstall: true}}
 	if companionDir != "" {
 		m = append(m, Mount{Host: companionDir, Guest: wpContent + "/plugins/" + CompanionSlug})
 	}
 	built := filepath.Join(spec.BuildDir, spec.Slug)
-	if spec.Kind == project.KindPlugin {
+	switch spec.Kind {
+	case project.KindPlugin:
 		m = append(m, Mount{Host: built, Guest: wpContent + "/plugins/" + spec.Slug})
-	} else {
+	case project.KindSite:
+		m = append(m, Mount{Host: built, Guest: wpContent + "/themes/" + spec.Slug},
+			// The site's pages, synced into WordPress by the companion plugin.
+			Mount{Host: filepath.Join(spec.BuildDir, wordpress.ContentRoot(spec.Slug)), Guest: wpContent + "/" + wordpress.ContentGuestDir})
+	default:
 		m = append(m, Mount{Host: built, Guest: wpContent + "/themes/" + spec.Slug})
 	}
 	return m

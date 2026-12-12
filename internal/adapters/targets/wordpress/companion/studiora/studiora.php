@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Studiora Companion
  * Description:       Connects a local WordPress to the Studiora desktop app. Used only on Studiora's local preview sites; themes and plugins made with Studiora do not need it.
- * Version:           0.2.0
+ * Version:           0.3.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Studiora
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'STUDIORA_VERSION', '0.2.0' );
+define( 'STUDIORA_VERSION', '0.3.0' );
 define( 'STUDIORA_DIR', plugin_dir_path( __FILE__ ) );
 
 /*
@@ -25,10 +25,12 @@ define( 'STUDIORA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'STUDIORA_CONTRACT', 2 );
 
 require_once STUDIORA_DIR . 'includes/class-studiora-rest.php';
+require_once STUDIORA_DIR . 'includes/class-studiora-content.php';
 
 add_action(
 	'plugins_loaded',
 	static function () {
 		( new Studiora_Rest() )->register();
+		( new Studiora_Content() )->register();
 	}
 );

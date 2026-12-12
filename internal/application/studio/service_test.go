@@ -236,6 +236,35 @@ func TestLiveBuildsThenStartsAndRebuildsOnSave(t *testing.T) {
 	}
 }
 
+// A website's live build carries its pages for the running CMS, and a page
+// edit reaches them on save. Exports never carry them (content is M3).
+func TestLiveBuildCarriesSitePages(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	if _, err := e.studio.StartLive(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	spec := e.rt.started[0]
+	pages := filepath.Join(spec.BuildDir, spec.Slug+"-content", "pages.json")
+	if _, err := os.Stat(pages); err != nil {
+		t.Fatal("site pages not in the live build")
+	}
+	w, _ := e.studio.Load(ctx, dir)
+	d := *w.Design
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Page edit"}})
+	if res, err := e.studio.SaveDesign(ctx, dir, d); err != nil || res.LiveError != "" {
+		t.Fatalf("save: %v %s", err, res.LiveError)
+	}
+	raw, _ := os.ReadFile(pages)
+	if !strings.Contains(string(raw), "Page edit") {
+		t.Fatal("page edit not in the live build")
+	}
+	res, err := e.studio.ExportAs(ctx, dir, "wordpress")
+	if err != nil || len(res.Artifacts) != 1 {
+		t.Fatalf("export must stay theme-only: %+v %v", res, err)
+	}
+}
+
 func TestLiveUnavailableWithoutRuntime(t *testing.T) {
 	e := newEnv()
 	sum, err := e.projects.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Static One", Target: "html", StarterID: "blank", ParentDir: t.TempDir()})

@@ -10,5 +10,6 @@ export type {
     KindOption,
     LiveCheck,
     NewProjectPreview,
-    SaveOutcome
+    SaveOutcome,
+    ShellInfo
 } from "./models.js";

@@ -18,6 +18,9 @@ import (
 var (
 	// ErrParentRequired means no location was chosen for the new project.
 	ErrParentRequired = errors.New("choose a folder for the project")
+	// ErrParentNotAbsolute means a typed location is relative; it would be
+	// resolved against wherever the app happens to run.
+	ErrParentNotAbsolute = errors.New("the location must be a full path, such as /home/you/Sites")
 	// ErrStarterMismatch means the starter cannot begin this project.
 	ErrStarterMismatch = errors.New("that starter does not fit this kind of project or CMS")
 	// ErrKindUnsupported means the target cannot build this kind.
@@ -65,6 +68,9 @@ func (s *Service) Preview(req CreateRequest) (slug, dir string) {
 func (s *Service) Create(ctx context.Context, req CreateRequest) (Summary, error) {
 	if strings.TrimSpace(req.ParentDir) == "" {
 		return Summary{}, ErrParentRequired
+	}
+	if !filepath.IsAbs(req.ParentDir) {
+		return Summary{}, ErrParentNotAbsolute
 	}
 	target, err := s.Targets.Get(req.Target)
 	if err != nil {

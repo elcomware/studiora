@@ -25,6 +25,10 @@ var (
 	// ErrFolderNotEmpty protects existing work: projects are only created in
 	// a new or empty folder.
 	ErrFolderNotEmpty = errors.New("folder already exists and is not empty")
+	// ErrParentMissing means the folder a project should be created in does
+	// not exist. It is never created on the user's behalf: a mistyped path
+	// would otherwise leave a stray folder tree behind.
+	ErrParentMissing = errors.New("the chosen location does not exist or is not a folder")
 	// ErrConflict means a save was based on an older revision than the one
 	// on disk: someone else (another window) saved in between.
 	ErrConflict = errors.New("the design changed since you opened it; reload to continue")
@@ -82,6 +86,11 @@ type Source struct {
 	// support it mark every node with data-studiora="<scope>/<path>" and
 	// include draft pages. Exports never set it.
 	Preview bool
+	// Live asks for output for the home CMS's live preview: a target may add
+	// a content bundle its runtime loads into the running site (pages, so
+	// the menu and front page work there). Exports never set it; content
+	// export is its own feature.
+	Live bool
 }
 
 // Target compiles a project for one CMS. Compile is pure: no filesystem,

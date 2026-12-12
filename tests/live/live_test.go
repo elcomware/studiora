@@ -64,7 +64,16 @@ func get(t *testing.T, url string) string {
 	return string(b)
 }
 
-func TestLivePreview(t *testing.T) {
+type env struct {
+	ps  *projects.Service
+	ss  *studio.Service
+	tmp string
+}
+
+// setup wires the real services with a real Playground runtime, or skips
+// when neither Node.js nor Docker can run it.
+func setup(t *testing.T) env {
+	t.Helper()
 	ctx := context.Background()
 	tmp := t.TempDir()
 	companionFS, err := wordpress.Companion()
@@ -79,12 +88,26 @@ func TestLivePreview(t *testing.T) {
 	if err := rt.Check(ctx); err != nil {
 		t.Skip(err)
 	}
-	defer rt.StopAll(context.Background())
+	t.Cleanup(func() { rt.StopAll(context.Background()) })
 	reg := registry.New().Add(wordpress.Target{}, rt).Add(html.Target{}, nil)
 	store := &fsstore.Store{}
 	ps := &projects.Service{Store: store, Recents: &recents.File{Path: filepath.Join(tmp, "r.json")},
 		Starters: starters.New(embedded.Designs, embedded.Plugins), Targets: reg, Clock: clock{}, IDs: ids{}}
 	ss := &studio.Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}}
+	return env{ps: ps, ss: ss, tmp: tmp}
+}
+
+func failWithLog(t *testing.T, dir, msg, page string) {
+	t.Helper()
+	logb, _ := os.ReadFile(project.Layout{Root: dir}.RuntimeLog("wordpress"))
+	bp, _ := os.ReadFile(playground.BlueprintPath(project.Layout{Root: dir}))
+	t.Fatalf("%s:\n%.600s\n--- blueprint:\n%s\n--- runtime log:\n%s", msg, page, bp, logb)
+}
+
+func TestLivePreview(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	ps, ss, tmp := e.ps, e.ss, e.tmp
 
 	sum, err := ps.Create(ctx, projects.CreateRequest{Kind: project.KindTheme, Name: "Live Check", Target: "wordpress", StarterID: "simple", ParentDir: tmp})
 	if err != nil {
@@ -96,9 +119,7 @@ func TestLivePreview(t *testing.T) {
 	}
 	home := get(t, site.URL+"/")
 	if !strings.Contains(home, "Live Check") || !strings.Contains(home, "wp-block-navigation") {
-		logb, _ := os.ReadFile(project.Layout{Root: sum.Dir}.RuntimeLog("wordpress"))
-		bp, _ := os.ReadFile(playground.BlueprintPath(project.Layout{Root: sum.Dir}))
-		t.Fatalf("front page does not show the compiled theme:\n%.600s\n--- blueprint:\n%s\n--- runtime log:\n%s", home, bp, logb)
+		failWithLog(t, sum.Dir, "front page does not show the compiled theme", home)
 	}
 	t.Logf("live site %s renders the compiled theme", site.URL)
 
@@ -119,6 +140,81 @@ func TestLivePreview(t *testing.T) {
 	if err := ss.StopLive(ctx, sum.Dir); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// A website's pages reach the live site: the front page shows the home
+// page, menu links open real pages, and page edits and removals follow.
+func TestLivePreviewSitePages(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	sum, err := e.ps.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Live Pages", Target: "wordpress", StarterID: "simple", ParentDir: e.tmp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := e.ss.StartLive(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if home := get(t, site.URL+"/"); !strings.Contains(home, "What we do") {
+		failWithLog(t, sum.Dir, "front page does not show the home page", home)
+	}
+	if about := get(t, site.URL+"/about/"); !strings.Contains(about, "Tell your story") {
+		failWithLog(t, sum.Dir, "/about/ does not show the About page", about)
+	}
+	t.Log("front page and /about/ show the design's pages")
+
+	w, err := e.ss.Load(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := *w.Design
+	for i := range d.Pages {
+		if d.Pages[i].Slug == "about" {
+			d.Pages[i].Nodes = append(d.Pages[i].Nodes, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Baking since 1990"}})
+		}
+	}
+	d.Pages = append(d.Pages, design.Page{ID: "hours", Slug: "hours", Title: "Opening hours", Status: design.PagePublished,
+		Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Open at seven"}}}})
+	saved := save(t, e.ss, sum.Dir, d)
+	if about := get(t, site.URL+"/about/"); !strings.Contains(about, "Baking since 1990") {
+		t.Fatal("page edit not visible on the running site")
+	}
+	if hours := get(t, site.URL+"/hours/"); !strings.Contains(hours, "Open at seven") {
+		t.Fatal("added page not on the running site")
+	}
+	saved.Pages = saved.Pages[:len(saved.Pages)-1]
+	save(t, e.ss, sum.Dir, saved)
+	// A removed page must answer exactly like a page that never existed
+	// (this WordPress may redirect unknown URLs), and its content is gone.
+	direct := &http.Client{Jar: client.Jar, Timeout: client.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	probe := func(path string) (int, string) {
+		resp, err := direct.Get(site.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode, resp.Header.Get("Location")
+	}
+	code, loc := probe("/hours/")
+	ncode, nloc := probe("/never-existed/")
+	t.Logf("removed page: %d %q; never-existing page: %d %q", code, loc, ncode, nloc)
+	if code == http.StatusOK || code != ncode || loc != nloc {
+		t.Fatalf("removed page answers %d %q, unlike a missing page (%d %q)", code, loc, ncode, nloc)
+	}
+	if strings.Contains(get(t, site.URL+"/hours/"), "Open at seven") {
+		t.Fatal("removed page's content still served")
+	}
+	t.Log("a page edit and a new page show; a removed page is gone")
+}
+
+func save(t *testing.T, ss *studio.Service, dir string, d design.Document) design.Document {
+	t.Helper()
+	res, err := ss.SaveDesign(context.Background(), dir, d)
+	if err != nil || res.LiveError != "" {
+		t.Fatalf("save: %v %s", err, res.LiveError)
+	}
+	return res.Design
 }
 
 // A port clash must fail at once with a clear message, which Studio shows

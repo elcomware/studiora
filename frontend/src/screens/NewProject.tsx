@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { Desktop, errorMessage, type KindOption, type StarterInfo, type TargetInfo } from "../api";
+import { shell } from "../shell";
 import { canAdvance, defaultStarter, initialWizard, steps, wizardReducer, type Kind, type WizardState } from "../wizard";
 import type { Kind as ProjectKind } from "../../bindings/studiora/internal/domain/project/models";
 
@@ -21,8 +22,10 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
   const [preview, setPreview] = useState({ slug: "", dir: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [browser, setBrowser] = useState(false);
 
   useEffect(() => {
+    shell().then((sh) => setBrowser(sh.browser));
     Desktop.Kinds().then((o) => setKinds(o ?? []));
     Desktop.Targets().then((o) => setTargets(o ?? []));
     Desktop.Starters().then((o) => setStarters(o ?? []));
@@ -53,8 +56,13 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
   }, [s.kind, s.target, starters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function chooseFolder() {
-    const dir = await Desktop.ChooseFolder("Where should the project folder go?");
-    if (dir) dispatch({ type: "setFolder", parentDir: dir });
+    setError("");
+    try {
+      const dir = await Desktop.ChooseFolder("Where should the project folder go?");
+      if (dir) dispatch({ type: "setFolder", parentDir: dir });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
   }
 
   async function create() {
@@ -175,7 +183,29 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
           </fieldset>
         )}
 
-        {s.step === "folder" && (
+        {s.step === "folder" && browser && (
+          <label className="field">
+            <span>Location (full path of an existing folder)</span>
+            <input
+              autoFocus
+              value={s.parentDir}
+              spellCheck={false}
+              onChange={(e) => dispatch({ type: "setFolder", parentDir: e.target.value.trim() })}
+              placeholder="/home/you/Sites"
+            />
+            <small className="muted">
+              {preview.dir ? (
+                <>
+                  Creates <code>{preview.dir}</code>.{" "}
+                </>
+              ) : null}
+              The browser cannot show your folders, so type the path. Existing folders are never overwritten. Local CMS
+              data stays inside the project's hidden .studiora folder.
+            </small>
+          </label>
+        )}
+
+        {s.step === "folder" && !browser && (
           <div className="field">
             <span>Location</span>
             <div className="row-inline">

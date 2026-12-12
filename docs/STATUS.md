@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (2 of 5 criteria closed)._
+_Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (4 of 7 criteria closed; what is left needs the native window or an offline machine)._
 
 ## Evidence
 
@@ -25,15 +25,24 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (2 
 | **Studio in a real browser engine** (Chromium, Playwright 1.66 in Docker) driving the real Go services through an HTTP bridge that reuses the Wails binding IDs: wizard (planned CMSs disabled with their milestone), create, open Studio, click a heading and a button on the canvas to select them, edit text → autosaved to disk, invalid edit → not saved with the reason, add page + undo, mobile width, export dialog (planned target refused, HTML and WordPress zips with the compatibility report) | `task verify:e2e` | real browser, filesystem |
 | Closing a Studio window stops its live site | `TestStudioClosedStopsLiveSite` | unit (fake runtime) |
 | A busy fixed port fails at once with "already in use" instead of a 2-minute timeout | `TestStartRefusesBusyPortBeforeLaunching`, `verify:live` | unit, real runtime |
+| **Whole M1 path on the real app binary** in the browser shell (Wails server mode: real Wails runtime and bindings), Chromium: typed project path (relative and missing paths refused), one Studio tab per project, click-to-select and edit, **live preview boots (~75 s, Docker) and shows the edit, a second edit after refresh, the About page from the menu**, Stop, both exports; quitting the app leaves no container | `task verify:server` | real binary, real browser, real runtime |
+| **A website's pages reach the live site**: front page shows the home page, `/about/` the About page; a page edit and a new page show on save; a removed page is gone (answers like any unknown URL, which Playground redirects to `/`) | `TestLivePreviewSitePages` (`task verify:live`) | real runtime, HTTP |
+| Live builds carry pages, exports never do; theme projects mount no content | `internal/adapters/targets/wordpress` content tests, `TestLiveBuildCarriesSitePages`, playground args tests | unit, integration |
+| A project location is never created: relative and missing parents are refused | `internal/application/projects`, `TestCreateRefusesMissingParent` | unit, filesystem |
+| Companion 0.3.0 still installs and serves its status on fresh WordPress 7.2; exported themes work without it | `task verify:fresh` | HTTP on real WordPress |
 | Frontend builds; desktop binary compiles, links and opens its launcher window (Linux Mint 22.3, WebKitGTK 2.52) | `go build .`, manual launch | build, native window |
 
 ## Not yet proven
-- **Studio in the desktop window (WebKitGTK).** `verify:e2e` proves the UI in Chromium against the real services; the native window, its file dialog and the real Wails bindings still need the recorded manual run.
-- **Live preview from the Studio window.** `verify:live` drives the same services the window calls; nobody has clicked the button yet. Offline first boot is untried. Docker mode uses host networking (Linux; Docker Desktop needs it enabled).
+- **Studio in the desktop window (WebKitGTK).** `verify:server` proves the real binary, runtime and bindings in Chromium; the native window, its folder dialog, window-close→stop and WebKitGTK rendering still need the recorded manual run.
+- **Offline first boot** of the live preview is untried.
+- **Canvas and live site differ in detail**: the canvas (HTML target) and the WordPress theme render the same design with different defaults (site-title font, button shape). Fidelity work belongs to M2 styles. Docker mode uses host networking (Linux; Docker Desktop needs it enabled).
 - **Static HTML export on a web server.** Links are checked in unit tests; no server has served an export yet.
 - Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
 
 ## Bugs found by verification and fixed
+- **Pages built in Studio never reached the live site** (found by running the app): the live preview got only the theme, so the front page showed WordPress's sample post and menu links led nowhere. Live builds now carry the pages and the companion plugin syncs them.
+- **A failing folder dialog did nothing**: the error was thrown away, so the button looked dead (found in the browser shell, possible on desktop too). Errors now show in the wizard.
+- A typed or odd project location could have been created with all its missing parents. Missing and relative locations are now refused.
 - A fixed live-preview port that was already taken failed only after a 2-minute timeout. The runtime now checks the port first.
 - The live site was reported ready before Playground's blueprint had activated the theme (WordPress answers HTTP early). The runtime now also waits for the CLI's ready line.
 - The file-writing tool decoded `-` escape sequences in Go source into literal `--`, which would have let a menu label end a WordPress block comment. Escapes are now built from a backslash constant, and a test asserts the escaped output.

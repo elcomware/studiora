@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { NewProject } from "./screens/NewProject";
 import { ProjectPanel } from "./screens/ProjectPanel";
+import { shell } from "./shell";
 
 type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string };
 
@@ -25,7 +26,9 @@ export default function App() {
   async function openExisting() {
     setError("");
     try {
-      const dir = await Desktop.ChooseFolder("Open a Studiora project");
+      const dir = (await shell()).browser
+        ? (window.prompt("Full path of a Studiora project folder (the one holding studiora.json):") ?? "").trim()
+        : await Desktop.ChooseFolder("Open a Studiora project");
       if (!dir) return;
       const sum = await Desktop.OpenProject(dir);
       await refresh();

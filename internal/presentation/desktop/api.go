@@ -40,7 +40,21 @@ type API struct {
 	Studio   *studio.Service
 	Windows  Windows
 	Dialogs  Dialogs
+	// Browser is true when the app is served to a web browser (Wails server
+	// mode) instead of running in native windows.
+	Browser bool
 }
+
+// ShellInfo tells the frontend what kind of shell it runs in, so it offers
+// only what that shell can do.
+type ShellInfo struct {
+	// Browser: no native windows or folder dialogs. Folders are typed as
+	// paths and Studio opens in a browser tab.
+	Browser bool `json:"browser"`
+}
+
+// Shell describes the shell the frontend runs in.
+func (a *API) Shell() ShellInfo { return ShellInfo{Browser: a.Browser} }
 
 // ---- Launcher -----------------------------------------------------------------
 
@@ -103,10 +117,11 @@ func (a *API) OpenProject(ctx context.Context, dir string) (projects.Summary, er
 	return a.Projects.Open(ctx, dir)
 }
 
-// OpenStudio opens a project in its own Studio window.
+// OpenStudio opens a project in its own Studio window. In the browser shell
+// it only checks the project: the frontend opens Studio in a tab.
 func (a *API) OpenStudio(ctx context.Context, dir string) (projects.Summary, error) {
 	sum, err := a.Projects.Open(ctx, dir)
-	if err != nil {
+	if err != nil || a.Browser {
 		return sum, err
 	}
 	a.Windows.OpenStudio(sum.Manifest.ID, sum.Manifest.Name+" — Studiora", StudioURL(dir))

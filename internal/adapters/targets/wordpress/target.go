@@ -89,6 +89,13 @@ func (t Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if err != nil {
 			return nil, err
 		}
+		if src.Live && src.Kind == project.KindSite {
+			content, err := compileLiveContent(src)
+			if err != nil {
+				return nil, err
+			}
+			return []export.Bundle{theme, content}, nil
+		}
 		return []export.Bundle{theme}, nil
 	}
 	return nil, fmt.Errorf("wordpress: unsupported kind %q", src.Kind)

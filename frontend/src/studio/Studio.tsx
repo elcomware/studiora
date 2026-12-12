@@ -3,6 +3,7 @@ import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Site, type Work
 import { Canvas } from "./Canvas";
 import { addPage, getNode, insert, issuesAt, previewPath, removePage, setColor, spec, updatePage, type Doc, type DNode } from "./doc";
 import { ExportDialog } from "./ExportDialog";
+import { shell } from "../shell";
 import { NodeInspector } from "./Inspector";
 
 // Studio: pages on the left, the canvas in the middle, settings for the
@@ -431,12 +432,29 @@ function LiveControl(props: { dir: string; onError: (message: string) => void })
     }
   }
 
+  // The desktop app asks Go to open the system browser; in the browser
+  // shell the page is already in a browser, so it opens a tab itself.
+  async function openLive(url: string) {
+    setError("");
+    try {
+      if ((await shell()).browser) {
+        // With noopener, window.open returns null even on success, so there
+        // is nothing to check here.
+        window.open(url, "_blank", "noopener");
+      } else {
+        await Desktop.OpenLive(url);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
   const running = site?.state === "running";
   return (
     <span className="live">
       {running ? (
         <>
-          <button onClick={() => Desktop.OpenLive(site!.url)}>Open live site</button>
+          <button onClick={() => openLive(site!.url)}>Open live site</button>
           <button onClick={stop} disabled={busy}>
             Stop
           </button>

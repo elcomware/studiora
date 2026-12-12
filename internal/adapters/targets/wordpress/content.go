@@ -1,0 +1,73 @@
+package wordpress
+
+import (
+	"encoding/json"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/ports"
+)
+
+// The live content bundle carries a site's pages into the running local
+// WordPress, where the companion plugin syncs them (includes/
+// class-studiora-content.php). It exists only for the live preview: content
+// export (WXR, milestone M3) is a separate feature, so exports never carry it.
+// The format is a contract between this file and the companion plugin;
+// see docs/contracts/live-content.md.
+const (
+	// ContentFile is the file the companion plugin reads.
+	ContentFile = "pages.json"
+	// ContentGuestDir is where the runtime mounts the bundle, under wp-content.
+	ContentGuestDir = "studiora-content"
+	// ContentVersion is the format version; the plugin ignores newer ones.
+	ContentVersion = 1
+)
+
+// ContentRoot is the content bundle's folder in the build output.
+func ContentRoot(slug string) string { return slug + "-content" }
+
+// LivePage is one page in pages.json.
+type LivePage struct {
+	// ID is the design page id; the plugin finds the WordPress page by it,
+	// so renaming a slug updates the page instead of making a new one.
+	ID       string `json:"id"`
+	Slug     string `json:"slug"`
+	Title    string `json:"title"`
+	Status   string `json:"status"` // "publish" or "draft"
+	Front    bool   `json:"front,omitempty"`
+	Template string `json:"template,omitempty"` // custom page template id
+	Content  string `json:"content"`            // serialized block markup
+}
+
+type liveContent struct {
+	Version int        `json:"version"`
+	Pages   []LivePage `json:"pages"`
+}
+
+func compileLiveContent(src ports.Source) (export.Bundle, error) {
+	d := src.Design
+	out := liveContent{Version: ContentVersion, Pages: []LivePage{}}
+	for _, p := range d.Pages {
+		w := &blockWriter{doc: d}
+		w.nodes(p.Nodes)
+		status := "publish"
+		if p.Status == design.PageDraft {
+			status = "draft"
+		}
+		tpl := p.Template
+		if tpl == "page" || tpl == "front-page" {
+			tpl = ""
+		}
+		out.Pages = append(out.Pages, LivePage{
+			ID: p.ID, Slug: p.Slug, Title: p.Title, Status: status, Front: p.Home,
+			Template: tpl, Content: w.b.String(),
+		})
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return export.Bundle{}, err
+	}
+	root := ContentRoot(src.Slug)
+	return export.Bundle{Kind: export.KindContent, Root: root, Version: themeVersion(src),
+		Files: map[string][]byte{root + "/" + ContentFile: b}}, nil
+}

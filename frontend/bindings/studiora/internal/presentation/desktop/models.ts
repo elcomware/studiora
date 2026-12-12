@@ -49,3 +49,15 @@ export interface SaveOutcome {
     "conflict": boolean;
     "liveError"?: string;
 }
+
+/**
+ * ShellInfo tells the frontend what kind of shell it runs in, so it offers
+ * only what that shell can do.
+ */
+export interface ShellInfo {
+    /**
+     * Browser: no native windows or folder dialogs. Folders are typed as
+     * paths and Studio opens in a browser tab.
+     */
+    "browser": boolean;
+}

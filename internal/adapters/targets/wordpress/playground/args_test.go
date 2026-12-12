@@ -25,9 +25,21 @@ func TestArgsOrderAndFlags(t *testing.T) {
 		"--blueprint=/p/bp.json --wp=7.2 --php=8.3 " +
 		"--mount-before-install=/p/.studiora/runtime/wordpress:/wordpress/wp-content " +
 		"--mount=/app/studiora:/wordpress/wp-content/plugins/studiora " +
-		"--mount=/p/.studiora/build/wordpress/acme:/wordpress/wp-content/themes/acme"
+		"--mount=/p/.studiora/build/wordpress/acme:/wordpress/wp-content/themes/acme " +
+		"--mount=/p/.studiora/build/wordpress/acme-content:/wordpress/wp-content/studiora-content"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Only a website carries pages; a theme project mounts just the theme.
+func TestThemeProjectHasNoContentMount(t *testing.T) {
+	s := spec()
+	s.Kind = project.KindTheme
+	for _, m := range Mounts(s, "") {
+		if strings.Contains(m.Guest, "studiora-content") {
+			t.Fatalf("theme project mounts content: %+v", m)
+		}
 	}
 }
 

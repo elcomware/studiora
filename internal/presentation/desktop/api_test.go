@@ -94,6 +94,29 @@ func TestOpenStudioOpensOneWindowURL(t *testing.T) {
 	}
 }
 
+// In the browser shell there are no native windows: OpenStudio checks the
+// project and leaves opening the tab to the frontend.
+func TestBrowserShellOpensNoWindow(t *testing.T) {
+	a, ui := newAPI()
+	if a.Shell().Browser {
+		t.Fatal("desktop shell reported as browser")
+	}
+	a.Browser = true
+	if !a.Shell().Browser {
+		t.Fatal("browser shell not reported")
+	}
+	dir := create(t, a)
+	if _, err := a.OpenStudio(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if len(ui.opened) != 0 {
+		t.Fatalf("opened a native window in the browser shell: %v", ui.opened)
+	}
+	if _, err := a.OpenStudio(ctx, t.TempDir()); err == nil {
+		t.Fatal("a folder that is not a project must still be refused")
+	}
+}
+
 func TestSaveOutcomes(t *testing.T) {
 	a, _ := newAPI()
 	dir := create(t, a)

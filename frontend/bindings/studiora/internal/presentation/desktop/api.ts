@@ -88,7 +88,8 @@ export function OpenProject(dir: string): $CancellablePromise<projects$0.Summary
 }
 
 /**
- * OpenStudio opens a project in its own Studio window.
+ * OpenStudio opens a project in its own Studio window. In the browser shell
+ * it only checks the project: the frontend opens Studio in a tab.
  */
 export function OpenStudio(dir: string): $CancellablePromise<projects$0.Summary> {
     return $Call.ByID(2961343918, dir);
@@ -104,6 +105,13 @@ export function Recent(): $CancellablePromise<ports$0.RecentEntry[] | null> {
 
 export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePromise<$models.SaveOutcome> {
     return $Call.ByID(2022586983, dir, doc);
+}
+
+/**
+ * Shell describes the shell the frontend runs in.
+ */
+export function Shell(): $CancellablePromise<$models.ShellInfo> {
+    return $Call.ByID(3966599026);
 }
 
 export function StartLive(dir: string): $CancellablePromise<ports$0.Site> {

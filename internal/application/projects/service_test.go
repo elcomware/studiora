@@ -93,6 +93,7 @@ func TestCreateRefusals(t *testing.T) {
 		want error
 	}{
 		{"no folder", CreateRequest{Kind: project.KindSite, Name: "A", Target: "wordpress", StarterID: "blank"}, ErrParentRequired},
+		{"relative folder", CreateRequest{Kind: project.KindSite, Name: "A", Target: "wordpress", StarterID: "blank", ParentDir: "Sites"}, ErrParentNotAbsolute},
 		{"planned target", CreateRequest{Kind: project.KindSite, Name: "A", Target: "drupal", StarterID: "blank", ParentDir: dir}, ports.ErrNotAvailable},
 		{"unknown target", CreateRequest{Kind: project.KindSite, Name: "A", Target: "nope", StarterID: "blank", ParentDir: dir}, ports.ErrUnknownTarget},
 		{"html plugin", CreateRequest{Kind: project.KindPlugin, Name: "A", Target: "html", StarterID: "wp-block-plugin", ParentDir: dir}, ErrKindUnsupported},

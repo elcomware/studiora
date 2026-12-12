@@ -10,3 +10,4 @@
 | [0006](0006-block-themes-only.md) | The WordPress target emits block themes and native blocks only | Accepted (scope narrowed by 0008) |
 | [0007](0007-project-kinds.md) | Projects build a website, a theme only, or a plugin only | Accepted |
 | [0008](0008-generic-core-cms-targets.md) | CMS-neutral design document; one target adapter per CMS; one Studio | Accepted |
+| [0009](0009-browser-shell.md) | The same app also runs as a browser shell (Wails server mode) | Accepted |
