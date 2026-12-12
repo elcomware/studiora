@@ -1,0 +1,256 @@
+// Package ports declares the interfaces the application layer depends on.
+// Adapters in internal/adapters implement them; tests use fakes. Nothing in
+// this package touches the filesystem, processes, Wails or any CMS.
+//
+// The central seam is Target: one adapter per CMS (WordPress, static HTML,
+// later WooCommerce, Drupal, Joomla). The core never imports a target.
+package ports
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+)
+
+var (
+	// ErrNotAvailable marks a capability that is designed but not built yet.
+	// The UI shows it as unavailable instead of pretending to work.
+	ErrNotAvailable = errors.New("not available in this version")
+	// ErrNotAProject means a folder has no studiora.json.
+	ErrNotAProject = errors.New("folder is not a Studiora project")
+	// ErrFolderNotEmpty protects existing work: projects are only created in
+	// a new or empty folder.
+	ErrFolderNotEmpty = errors.New("folder already exists and is not empty")
+	// ErrConflict means a save was based on an older revision than the one
+	// on disk: someone else (another window) saved in between.
+	ErrConflict = errors.New("the design changed since you opened it; reload to continue")
+	// ErrUnknownTarget means no target is registered under an id.
+	ErrUnknownTarget = errors.New("unknown target")
+)
+
+// ---- Targets (one adapter per CMS) ------------------------------------------
+
+// TargetStatus says whether a target can be used.
+type TargetStatus string
+
+const (
+	TargetAvailable TargetStatus = "available"
+	TargetPlanned   TargetStatus = "planned"
+)
+
+// TargetInfo describes a target to the UI and to the application.
+type TargetInfo struct {
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Status      TargetStatus   `json:"status"`
+	Kinds       []project.Kind `json:"kinds"`
+	// Live reports whether the target has a runtime for previewing on the
+	// real CMS (WordPress via Playground); the canvas preview always works.
+	Live bool `json:"live"`
+	// Pins are default runtime versions for new projects.
+	Pins map[string]string `json:"pins,omitempty"`
+	// Milestone names the roadmap milestone that brings a planned target.
+	Milestone string `json:"milestone,omitempty"`
+}
+
+// Supports reports whether the target can build projects of kind k.
+func (t TargetInfo) Supports(k project.Kind) bool {
+	for _, x := range t.Kinds {
+		if x == k {
+			return true
+		}
+	}
+	return false
+}
+
+// Source is what a target compiles: a design (site, theme) or extension
+// files (plugin), plus identity.
+type Source struct {
+	Kind    project.Kind
+	Name    string
+	Slug    string
+	Version string
+	Design  *design.Document  // site and theme projects
+	Files   map[string][]byte // plugin projects, paths relative to plugin/
+	Assets  map[string][]byte // design/assets, paths relative to assets/
+	// Preview asks for output meant for the Studio canvas: targets that
+	// support it mark every node with data-studiora="<scope>/<path>" and
+	// include draft pages. Exports never set it.
+	Preview bool
+}
+
+// Target compiles a project for one CMS. Compile is pure: no filesystem,
+// no network, so it is fast, testable and portable to WebAssembly.
+type Target interface {
+	Info() TargetInfo
+	// Compatibility lists design features this target cannot express, so the
+	// user sees what a "save as" would lose before exporting.
+	Compatibility(src Source) []design.Issue
+	// Compile returns the bundles to export (theme, content, site, plugin).
+	Compile(src Source) ([]export.Bundle, error)
+}
+
+// PluginTarget is implemented by targets that support plugin projects: it
+// turns a starter's files into the project's own (names, namespaces).
+type PluginTarget interface {
+	Target
+	PersonalizePlugin(files map[string][]byte, name, slug string) (map[string][]byte, error)
+}
+
+// Targets is the registry of targets, available and planned.
+type Targets interface {
+	List() []TargetInfo
+	// Get returns an available target; planned or unknown ids fail.
+	Get(id string) (Target, error)
+	// Runtime returns the target's live runtime, if it has one.
+	Runtime(id string) (SiteRuntime, bool)
+}
+
+// ---- Live runtimes (a real CMS running locally) -----------------------------
+
+// SiteSpec is what a runtime needs to boot one project.
+type SiteSpec struct {
+	ProjectID string
+	Name      string
+	Slug      string
+	Kind      project.Kind
+	Layout    project.Layout
+	// BuildDir holds the compiled bundles for this target, one folder per
+	// bundle root, mounted live into the CMS.
+	BuildDir string
+	Pins     map[string]string
+	Port     int // 0 picks a free port
+}
+
+// SiteState is the lifecycle of a running site.
+type SiteState string
+
+const (
+	SiteStopped  SiteState = "stopped"
+	SiteStarting SiteState = "starting"
+	SiteRunning  SiteState = "running"
+	SiteFailed   SiteState = "failed"
+)
+
+// Site is a snapshot of a project's running CMS.
+type Site struct {
+	ProjectID string    `json:"projectId"`
+	Target    string    `json:"target"`
+	State     SiteState `json:"state"`
+	URL       string    `json:"url"`
+	Error     string    `json:"error,omitempty"`
+}
+
+// SiteRuntime boots and stops local CMS instances for one target.
+type SiteRuntime interface {
+	// Check reports whether prerequisites are installed, with a user-facing
+	// explanation when they are not.
+	Check(ctx context.Context) error
+	Start(ctx context.Context, spec SiteSpec) (Site, error)
+	Stop(ctx context.Context, projectID string) error
+	Status(projectID string) Site
+	StopAll(ctx context.Context) error
+}
+
+// ---- Storage ----------------------------------------------------------------
+
+// ProjectStore persists projects on disk.
+type ProjectStore interface {
+	// Create writes the folder layout, manifest and initial files (paths
+	// relative to the project root). It refuses non-empty folders.
+	Create(ctx context.Context, layout project.Layout, m project.Manifest, files map[string][]byte) error
+	// Load reads and validates the manifest in dir.
+	Load(ctx context.Context, dir string) (project.Manifest, error)
+	// ReadTree reads every file under a folder, paths relative to it.
+	// A missing folder is an empty tree.
+	ReadTree(ctx context.Context, dir string) (map[string][]byte, error)
+	// WriteTree makes a folder hold exactly files: changed files are
+	// replaced atomically one by one, stale ones removed. The folder itself
+	// stays, because a running CMS may have it mounted.
+	WriteTree(ctx context.Context, dir string, files map[string][]byte) error
+}
+
+// DesignStore loads and saves design documents with revision checks.
+type DesignStore interface {
+	LoadDesign(ctx context.Context, layout project.Layout) (design.Document, error)
+	// SaveDesign writes doc if its Revision equals the stored revision, and
+	// returns it with Revision+1. Otherwise it returns ErrConflict.
+	SaveDesign(ctx context.Context, layout project.Layout, doc design.Document) (design.Document, error)
+}
+
+// Archiver writes a bundle as a zip.
+type Archiver interface {
+	Zip(ctx context.Context, b export.Bundle, dest string) (int64, error)
+}
+
+// RecentEntry is one row of the recent projects list.
+type RecentEntry struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Dir      string    `json:"dir"`
+	OpenedAt time.Time `json:"openedAt"`
+}
+
+// RecentProjects remembers projects the user opened, newest first.
+type RecentProjects interface {
+	List(ctx context.Context) ([]RecentEntry, error)
+	Touch(ctx context.Context, e RecentEntry) error
+	Forget(ctx context.Context, dir string) error
+}
+
+// ---- Starters ---------------------------------------------------------------
+
+// StarterInfo describes what a project can start from.
+type StarterInfo struct {
+	ID          string              `json:"id"`
+	Kind        project.StarterKind `json:"kind"`
+	Name        string              `json:"name"`
+	Description string              `json:"description"`
+	// Kinds lists the project kinds this starter serves.
+	Kinds []project.Kind `json:"kinds"`
+	// Targets limits the starter to targets; empty means every target
+	// (design starters are CMS-neutral).
+	Targets []string `json:"targets"`
+}
+
+// Serves reports whether the starter can begin a project of kind k on target.
+func (s StarterInfo) Serves(k project.Kind, target string) bool {
+	kindOK := false
+	for _, x := range s.Kinds {
+		kindOK = kindOK || x == k
+	}
+	if !kindOK {
+		return false
+	}
+	if len(s.Targets) == 0 {
+		return true
+	}
+	for _, t := range s.Targets {
+		if t == target {
+			return true
+		}
+	}
+	return false
+}
+
+// Starter is a starter's content: a design, or extension files.
+type Starter struct {
+	Info   StarterInfo
+	Design *design.Document
+	Files  map[string][]byte
+}
+
+// Starters is the catalogue of starters.
+type Starters interface {
+	List() []StarterInfo
+	Open(id string) (Starter, error)
+}
+
+// Clock and IDs are injected so tests are deterministic.
+type Clock interface{ Now() time.Time }
+type IDs interface{ New() string }

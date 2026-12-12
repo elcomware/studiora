@@ -1,0 +1,332 @@
+// Package html is the static HTML target: it renders a design into a
+// self-contained site (one folder per page, a stylesheet from the tokens,
+// the design's assets). It needs no server and no CMS.
+//
+// The same renderer feeds the Studio canvas: with Source.Preview set, every
+// rendered node carries data-studiora="<scope>/<index>/<index>…" so a click
+// in the canvas can select the node it came from, and draft pages are
+// included.
+package html
+
+import (
+	"fmt"
+	"html"
+	"path"
+	"strings"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+)
+
+// ID is the target id.
+const ID = "html"
+
+// Stylesheet is the generated stylesheet's path inside the bundle.
+const Stylesheet = "studiora.css"
+
+// Target implements ports.Target.
+type Target struct{}
+
+var _ ports.Target = Target{}
+
+func (Target) Info() ports.TargetInfo {
+	return ports.TargetInfo{
+		ID: ID, Name: "Static HTML", Status: ports.TargetAvailable,
+		Description: "A plain HTML and CSS site that runs on any web server, no CMS required.",
+		Kinds:       []project.Kind{project.KindSite, project.KindTheme},
+	}
+}
+
+// Compatibility reports what a static export leaves out.
+func (Target) Compatibility(src ports.Source) []design.Issue {
+	if src.Design == nil {
+		return nil
+	}
+	var out []design.Issue
+	for _, p := range src.Design.Pages {
+		if p.Status != design.PagePublished {
+			out = append(out, design.Issue{Path: "page:" + p.ID,
+				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
+		}
+	}
+	return out
+}
+
+// Compile renders every page (published only, unless previewing).
+func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
+	if src.Kind != project.KindSite && src.Kind != project.KindTheme {
+		return nil, fmt.Errorf("html: unsupported kind %q", src.Kind)
+	}
+	if src.Design == nil {
+		return nil, fmt.Errorf("html: %s project has no design", src.Kind)
+	}
+	if err := src.Design.Validate(); err != nil {
+		return nil, err
+	}
+	root := src.Slug
+	files := map[string][]byte{}
+	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design))
+	for name, data := range src.Assets {
+		if export.Excluded(name) || !safeRel(name) {
+			continue
+		}
+		files[path.Join(root, "assets", name)] = data
+	}
+	r := renderer{src: src, doc: src.Design}
+	for _, p := range src.Design.Pages {
+		if !r.included(p) {
+			continue
+		}
+		files[path.Join(root, pageFile(p))] = []byte(r.page(p))
+	}
+	version := src.Version
+	if version == "" {
+		version = src.Design.Meta.Version
+	}
+	return []export.Bundle{{Kind: export.KindSite, Root: root, Version: version, Files: files}}, nil
+}
+
+// safeRel reports whether a relative path stays inside its folder.
+func safeRel(p string) bool {
+	if p == "" || strings.HasPrefix(p, "/") || strings.Contains(p, `\`) {
+		return false
+	}
+	clean := path.Clean(p)
+	return clean == p && clean != ".." && !strings.HasPrefix(clean, "../")
+}
+
+// pageFile is a page's path in the bundle: index.html for the home page,
+// <slug>/index.html otherwise, so links stay clean on any web server.
+func pageFile(p design.Page) string {
+	if p.Home {
+		return "index.html"
+	}
+	return p.Slug + "/index.html"
+}
+
+type renderer struct {
+	src     ports.Source
+	doc     *design.Document
+	pageCur design.Page // the page being rendered
+	b       strings.Builder
+}
+
+func (r *renderer) included(p design.Page) bool {
+	return r.src.Preview || p.Status == design.PagePublished
+}
+
+// rel is the prefix from the current page back to the site root.
+func (r *renderer) rel() string {
+	if r.pageCur.Home {
+		return ""
+	}
+	return "../"
+}
+
+func (r *renderer) siteName() string {
+	if r.src.Name != "" {
+		return r.src.Name
+	}
+	return r.doc.Meta.Name
+}
+
+func esc(s string) string { return html.EscapeString(s) }
+
+// pageHref links to another page relative to the current one.
+func (r *renderer) pageHref(id string) string {
+	p, ok := r.doc.Page(id)
+	if !ok || !r.included(p) {
+		return "#"
+	}
+	if p.Home {
+		if r.rel() == "" {
+			return "./"
+		}
+		return r.rel()
+	}
+	return r.rel() + p.Slug + "/"
+}
+
+func (r *renderer) w(format string, a ...any) { fmt.Fprintf(&r.b, format, a...) }
+
+func (r *renderer) page(p design.Page) string {
+	r.pageCur = p
+	r.b.Reset()
+	title := p.Title
+	if name := r.siteName(); name != "" && !p.Home {
+		title += " – " + name
+	} else if p.Home && name != "" {
+		title = name
+	}
+	r.w("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+	r.w("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+	r.w("<title>%s</title>\n", esc(title))
+	if d := r.doc.Meta.Description; d != "" {
+		r.w("<meta name=\"description\" content=\"%s\">\n", esc(d))
+	}
+	r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n</head>\n<body>\n", r.rel(), Stylesheet)
+	r.w("<a class=\"skip-link\" href=\"#main\">Skip to content</a>\n")
+	tpl := r.doc.TemplateFor(p)
+	r.nodes("template:"+tpl.ID, tpl.Nodes)
+	r.w("</body>\n</html>\n")
+	return r.b.String()
+}
+
+// mark returns the data-studiora attribute in preview mode.
+func (r *renderer) mark(scopePath string) string {
+	if !r.src.Preview {
+		return ""
+	}
+	return ` data-studiora="` + esc(scopePath) + `"`
+}
+
+func (r *renderer) nodes(base string, nodes []design.Node) {
+	for i, n := range nodes {
+		r.node(fmt.Sprintf("%s/%d", base, i), n)
+		r.b.WriteByte('\n')
+	}
+}
+
+func (r *renderer) node(np string, n design.Node) {
+	m := r.mark(np)
+	switch n.Type {
+	case design.NodeGroup:
+		tag := n.Prop("tag")
+		if tag == "" {
+			tag = "div"
+		}
+		classes := []string{"group"}
+		if l := n.Prop("layout"); l != "" {
+			classes = append(classes, "is-"+l)
+		}
+		if j := n.Prop("justify"); j != "" {
+			classes = append(classes, "justify-"+j)
+		}
+		if c := n.Prop("color"); c != "" {
+			classes = append(classes, "has-"+c+"-color")
+		}
+		if bg := n.Prop("background"); bg != "" {
+			classes = append(classes, "has-"+bg+"-background-color")
+		}
+		var style []string
+		if p := n.Prop("padding"); p != "" {
+			style = append(style, "padding:"+p)
+		}
+		if g := n.Prop("gap"); g != "" {
+			style = append(style, "--gap:"+g)
+		}
+		r.w("<%s class=\"%s\"%s%s>\n", tag, esc(strings.Join(classes, " ")), styleAttr(style), m)
+		r.nodes(np, n.Children)
+		r.w("</%s>", tag)
+	case design.NodeColumns:
+		r.w("<div class=\"columns\"%s>\n", m)
+		r.nodes(np, n.Children)
+		r.w("</div>")
+	case design.NodeColumn:
+		var style []string
+		if w := n.Prop("width"); w != "" {
+			style = append(style, "--basis:"+w)
+		}
+		r.w("<div class=\"column\"%s%s>\n", styleAttr(style), m)
+		r.nodes(np, n.Children)
+		r.w("</div>")
+	case design.NodeSpacer:
+		r.w("<div class=\"spacer\" style=\"height:%s\" aria-hidden=\"true\"%s></div>", esc(n.Prop("height")), m)
+	case design.NodeHeading:
+		level := n.Prop("level")
+		if level == "" {
+			level = "2"
+		}
+		r.w("<h%s%s%s>%s</h%s>", level, alignClass(n), m, esc(n.Prop("text")), level)
+	case design.NodeParagraph:
+		r.w("<p%s%s>%s</p>", alignClass(n), m, esc(n.Prop("text")))
+	case design.NodeButton:
+		href := n.Prop("url")
+		if pg := n.Prop("page"); pg != "" {
+			href = r.pageHref(pg)
+		}
+		style := "fill"
+		if n.Prop("style") == "outline" {
+			style = "outline"
+		}
+		r.w("<a class=\"button is-%s\" href=\"%s\"%s>%s</a>", style, esc(href), m, esc(n.Prop("text")))
+	case design.NodeImage:
+		src := n.Prop("src")
+		if strings.HasPrefix(src, "assets/") {
+			src = r.rel() + src
+		}
+		width := ""
+		if w := n.Prop("width"); w != "" {
+			width = styleAttr([]string{"width:" + w})
+		}
+		r.w("<img src=\"%s\" alt=\"%s\"%s%s>", esc(src), esc(n.Prop("alt")), width, m)
+	case design.NodeSiteTitle:
+		home := r.rel()
+		if home == "" {
+			home = "./"
+		}
+		level := n.Prop("level")
+		if level == "" || level == "0" {
+			r.w("<p class=\"site-title\"%s><a href=\"%s\">%s</a></p>", m, home, esc(r.siteName()))
+			return
+		}
+		r.w("<h%s class=\"site-title\"%s><a href=\"%s\">%s</a></h%s>", level, m, home, esc(r.siteName()), level)
+	case design.NodeMenu:
+		menu, _ := r.doc.Menu(n.Prop("menu"))
+		r.w("<nav class=\"menu\" aria-label=\"%s\"%s>", esc(menu.Name), m)
+		r.menuItems(menu.Items)
+		r.w("</nav>")
+	case design.NodePart:
+		part, _ := r.doc.Part(n.Prop("ref"))
+		tag := map[design.PartArea]string{design.AreaHeader: "header", design.AreaFooter: "footer"}[part.Area]
+		if tag == "" {
+			tag = "div"
+		}
+		r.w("<%s class=\"part part-%s\"%s>\n", tag, esc(part.ID), m)
+		r.nodes("part:"+part.ID, part.Nodes)
+		r.w("</%s>", tag)
+	case design.NodeContent:
+		r.w("<main id=\"main\" class=\"content is-constrained\"%s>\n", m)
+		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
+		r.w("</main>")
+	case design.NodePageTitle:
+		r.w("<h1 class=\"page-title\"%s>%s</h1>", m, esc(r.pageCur.Title))
+	}
+}
+
+func (r *renderer) menuItems(items []design.MenuItem) {
+	if len(items) == 0 {
+		return
+	}
+	r.w("<ul>")
+	for _, it := range items {
+		href := it.URL
+		current := ""
+		if it.Page != "" {
+			href = r.pageHref(it.Page)
+			if it.Page == r.pageCur.ID {
+				current = ` aria-current="page"`
+			}
+		}
+		r.w("<li><a href=\"%s\"%s>%s</a>", esc(href), current, esc(it.Label))
+		r.menuItems(it.Items)
+		r.w("</li>")
+	}
+	r.w("</ul>")
+}
+
+func alignClass(n design.Node) string {
+	if a := n.Prop("align"); a != "" {
+		return ` class="has-text-align-` + esc(a) + `"`
+	}
+	return ""
+}
+
+func styleAttr(decls []string) string {
+	if len(decls) == 0 {
+		return ""
+	}
+	return ` style="` + esc(strings.Join(decls, ";")) + `"`
+}

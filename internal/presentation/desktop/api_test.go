@@ -1,0 +1,180 @@
+package desktop
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"studiora/internal/adapters/archive"
+	"studiora/internal/adapters/fsstore"
+	"studiora/internal/adapters/starters"
+	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/registry"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/application/projects"
+	"studiora/internal/application/studio"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	embedded "studiora/starters"
+)
+
+var ctx = context.Background()
+
+type clock struct{}
+
+func (clock) Now() time.Time { return time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC) }
+
+type ids struct{}
+
+func (ids) New() string { return "p_test" }
+
+type recents struct{}
+
+func (recents) List(context.Context) ([]ports.RecentEntry, error) { return nil, nil }
+func (recents) Touch(context.Context, ports.RecentEntry) error    { return nil }
+func (recents) Forget(context.Context, string) error              { return nil }
+
+type fakeUI struct {
+	opened  []string
+	browser []string
+}
+
+func (f *fakeUI) OpenStudio(id, title, url string)    { f.opened = append(f.opened, id+" "+url) }
+func (f *fakeUI) OpenBrowser(url string) error        { f.browser = append(f.browser, url); return nil }
+func (f *fakeUI) ChooseFolder(string) (string, error) { return "", nil }
+
+func newAPI() (*API, *fakeUI) {
+	reg := registry.New().Add(wordpress.Target{}, nil).Add(html.Target{}, nil)
+	for _, p := range registry.Planned {
+		reg.Plan(p)
+	}
+	store := &fsstore.Store{}
+	ui := &fakeUI{}
+	return &API{
+		Projects: &projects.Service{Store: store, Recents: recents{}, Targets: reg, Clock: clock{}, IDs: ids{},
+			Starters: starters.New(embedded.Designs, embedded.Plugins)},
+		Studio:  &studio.Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}},
+		Windows: ui, Dialogs: ui,
+	}, ui
+}
+
+func create(t *testing.T, a *API) string {
+	t.Helper()
+	sum, err := a.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Acme", Target: "wordpress", StarterID: "simple", ParentDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sum.Dir
+}
+
+func TestCatalogues(t *testing.T) {
+	a, _ := newAPI()
+	if len(a.Kinds()) != 3 || a.Kinds()[2].Portable {
+		t.Fatal("kinds: plugin must be marked not portable")
+	}
+	if len(a.Targets()) < 3 || len(a.Starters()) < 3 {
+		t.Fatal("catalogues not wired")
+	}
+	if list, err := a.Recent(ctx); err != nil || list == nil {
+		t.Fatal("recent must be an empty list, not null")
+	}
+}
+
+func TestOpenStudioOpensOneWindowURL(t *testing.T) {
+	a, ui := newAPI()
+	dir := create(t, a)
+	if _, err := a.OpenStudio(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if len(ui.opened) != 1 || !strings.Contains(ui.opened[0], "/?studio=") {
+		t.Fatalf("opened = %v", ui.opened)
+	}
+}
+
+func TestSaveOutcomes(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	w, err := a.LoadWorkspace(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := *w.Design
+	out, err := a.SaveDesign(ctx, dir, d)
+	if err != nil || !out.Saved || out.Design.Revision != d.Revision+1 {
+		t.Fatalf("save: %+v %v", out, err)
+	}
+	if out, _ := a.SaveDesign(ctx, dir, d); !out.Conflict || out.Saved {
+		t.Fatalf("stale save: %+v", out)
+	}
+	bad := *out.Design
+	bad.Pages[0].Nodes = append(bad.Pages[0].Nodes, bad.Pages[0].Nodes...)
+	bad.Pages[0].Nodes[0].Type = "marquee"
+	if out, _ := a.SaveDesign(ctx, dir, bad); out.Saved || len(out.Issues) == 0 || out.Issues[0].Path == "" {
+		t.Fatalf("invalid save: %+v", out)
+	}
+}
+
+func TestPreviewHandler(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	w, _ := a.LoadWorkspace(ctx, dir)
+	h := PreviewHandler{Studio: a.Studio}
+	get := func(p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		return rec
+	}
+	rec := get(PreviewURL(w.Manifest.ID, ""))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "data-studiora") {
+		t.Fatalf("home: %d", rec.Code)
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'none'") {
+		t.Fatalf("csp = %q", csp)
+	}
+	if rec := get(PreviewURL(w.Manifest.ID, "about/")); rec.Code != 200 {
+		t.Fatalf("about: %d", rec.Code)
+	}
+	if rec := get(PreviewURL(w.Manifest.ID, "studiora.css")); !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/css") {
+		t.Fatalf("css type %q", rec.Header().Get("Content-Type"))
+	}
+	for _, p := range []string{"/preview/unknown/", "/preview/" + w.Manifest.ID + "/../../etc/passwd", "/preview/" + w.Manifest.ID + "/nope.html", "/preview/"} {
+		if rec := get(p); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, PreviewURL(w.Manifest.ID, ""), nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("post: %d", rec.Code)
+	}
+}
+
+func TestOpenLiveOnlyLoopback(t *testing.T) {
+	a, ui := newAPI()
+	if err := a.OpenLive("http://127.0.0.1:9400/"); err != nil || len(ui.browser) != 1 {
+		t.Fatal("loopback refused")
+	}
+	for _, bad := range []string{"https://example.com", "file:///etc/passwd", "http://evil.com", "javascript:alert(1)"} {
+		if a.OpenLive(bad) == nil {
+			t.Errorf("%s allowed", bad)
+		}
+	}
+}
+
+func TestExportAsThroughAPI(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	res, err := a.ExportAs(ctx, dir, "html")
+	if err != nil || len(res.Artifacts) != 1 {
+		t.Fatalf("export: %+v %v", res, err)
+	}
+	if issues, err := a.Compatibility(ctx, dir, "wordpress"); err != nil || issues == nil {
+		t.Fatalf("compat: %v", err)
+	}
+	if c := a.CheckLive(ctx, dir); c.OK || c.Message == "" {
+		t.Fatal("no runtime registered: live must report why it is unavailable")
+	}
+}

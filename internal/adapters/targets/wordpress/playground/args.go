@@ -1,0 +1,148 @@
+// Package playground runs a project's WordPress with the WordPress
+// Playground CLI (@wp-playground/cli) under Node.js.
+//
+// Playground is the prototype runtime (ADR 0003): it needs no MySQL, Apache
+// or system PHP, and keeps the site in SQLite under the project's
+// .studiora/runtime/wordpress. The adapter sits behind ports.SiteRuntime so
+// it can be replaced by a native PHP runtime without touching the core.
+//
+// The core hands the runtime a build folder with the compiled bundles; this
+// package alone decides where they go inside WordPress.
+package playground
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strconv"
+
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+)
+
+// DefaultPackage is the CLI package npx runs, pinned so a project boots the
+// same way next year. Verified by tests/live; bump it only with that test.
+const DefaultPackage = "@wp-playground/cli@3.1.68"
+
+// TargetID is the runtime folder and log name under .studiora.
+const TargetID = wordpress.ID
+
+// CompanionSlug is the folder of the Studiora companion plugin.
+const CompanionSlug = wordpress.CompanionSlug
+
+// MinNode is the oldest Node.js the Playground CLI supports.
+var MinNode = [3]int{24, 18, 0}
+
+// Mount maps a host folder into the Playground filesystem.
+type Mount struct {
+	Host, Guest string
+	// BeforeInstall mounts are in place before WordPress checks whether it
+	// is installed: wp-content (and its SQLite database) must be.
+	BeforeInstall bool
+}
+
+const wpContent = "/wordpress/wp-content"
+
+// Mounts lists what a project needs inside WordPress: the persistent
+// wp-content, the companion plugin, and the compiled theme or plugin from
+// the build folder.
+func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
+	m := []Mount{{Host: spec.Layout.RuntimeState(TargetID), Guest: wpContent, BeforeInstall: true}}
+	if companionDir != "" {
+		m = append(m, Mount{Host: companionDir, Guest: wpContent + "/plugins/" + CompanionSlug})
+	}
+	built := filepath.Join(spec.BuildDir, spec.Slug)
+	if spec.Kind == project.KindPlugin {
+		m = append(m, Mount{Host: built, Guest: wpContent + "/plugins/" + spec.Slug})
+	} else {
+		m = append(m, Mount{Host: built, Guest: wpContent + "/themes/" + spec.Slug})
+	}
+	return m
+}
+
+// Args builds the npx argument list for `server`. It is pure so the exact
+// command line is covered by tests.
+func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint string) []string {
+	args := []string{"--yes", pkg, "server",
+		"--port=" + strconv.Itoa(port),
+		"--site-url=" + SiteURL(port),
+		"--login",
+		"--blueprint=" + blueprint,
+	}
+	if v := spec.Pins["wordpress"]; v != "" {
+		args = append(args, "--wp="+v)
+	}
+	if v := spec.Pins["php"]; v != "" {
+		args = append(args, "--php="+v)
+	}
+	for _, m := range mounts {
+		if m.BeforeInstall {
+			args = append(args, "--mount-before-install="+m.Host+":"+m.Guest)
+		}
+	}
+	for _, m := range mounts {
+		if !m.BeforeInstall {
+			args = append(args, "--mount="+m.Host+":"+m.Guest)
+		}
+	}
+	return args
+}
+
+// BlueprintPath is where the boot blueprint is written for a project.
+func BlueprintPath(l project.Layout) string {
+	return filepath.Join(l.Internal(), "runtime", TargetID+"-blueprint.json")
+}
+
+// SiteURL is the loopback URL of a site on port.
+func SiteURL(port int) string { return fmt.Sprintf("http://127.0.0.1:%d", port) }
+
+type step map[string]any
+
+// Blueprint returns the boot blueprint. Steps that would overwrite the
+// user's choices (theme, site title) run only on first boot; activating the
+// companion plugin and the plugin being built runs every boot.
+func Blueprint(spec ports.SiteSpec, firstBoot bool) ([]byte, error) {
+	steps := []step{
+		{"step": "defineWpConfigConsts", "consts": map[string]any{"STUDIORA_DESKTOP": true}},
+		{"step": "activatePlugin", "pluginPath": CompanionSlug + "/studiora.php"},
+	}
+	landing := "/"
+	if spec.Kind == project.KindPlugin {
+		steps = append(steps, step{"step": "activatePlugin", "pluginPath": wordpress.ActivationPath(spec.Slug)})
+		landing = "/wp-admin/plugins.php"
+	}
+	if firstBoot {
+		if spec.Kind != project.KindPlugin {
+			steps = append(steps, step{"step": "activateTheme", "themeFolderName": spec.Slug})
+		}
+		steps = append(steps, step{"step": "setSiteOptions", "options": map[string]any{
+			"blogname":            spec.Name,
+			"permalink_structure": "/%postname%/",
+		}})
+	}
+	return json.MarshalIndent(map[string]any{
+		"$schema":     "https://playground.wordpress.net/blueprint-schema.json",
+		"landingPage": landing,
+		"steps":       steps,
+	}, "", "  ")
+}
+
+// ParseNodeVersion parses `node --version` output such as "v24.18.1".
+func ParseNodeVersion(s string) ([3]int, bool) {
+	var v [3]int
+	if n, _ := fmt.Sscanf(s, "v%d.%d.%d", &v[0], &v[1], &v[2]); n != 3 {
+		return v, false
+	}
+	return v, true
+}
+
+// AtLeast reports whether v >= min.
+func AtLeast(v, min [3]int) bool {
+	for i := range v {
+		if v[i] != min[i] {
+			return v[i] > min[i]
+		}
+	}
+	return true
+}

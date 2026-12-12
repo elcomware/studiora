@@ -1,0 +1,384 @@
+// Package studio holds the use cases of an open project: load and save its
+// design, render the canvas preview, check and export to any target, and
+// run the project on its home CMS.
+//
+// It never names a CMS. Everything CMS-specific comes from ports.Targets.
+package studio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sync"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+)
+
+// PreviewTarget renders the Studio canvas. It is the static HTML target,
+// which every design can compile to.
+const PreviewTarget = "html"
+
+// ErrNoDesign means the project kind has no design (plugins).
+var ErrNoDesign = errors.New("plugin projects have no design; edit their code in your editor")
+
+// Service implements the open-project use cases.
+type Service struct {
+	Store    ports.ProjectStore
+	Designs  ports.DesignStore
+	Targets  ports.Targets
+	Archiver ports.Archiver
+	Clock    ports.Clock
+
+	mu      sync.Mutex
+	open    map[string]string // project ID → folder, for the preview handler
+	preview map[string]cached // project ID → last canvas render
+}
+
+type cached struct {
+	revision int
+	files    map[string][]byte
+}
+
+// Workspace is what Studio loads for a project.
+type Workspace struct {
+	Manifest project.Manifest `json:"manifest"`
+	Dir      string           `json:"dir"`
+	// Design is nil for plugin projects.
+	Design *design.Document `json:"design"`
+	// Targets lists every target with whether it can export this project.
+	Targets []TargetChoice `json:"targets"`
+}
+
+// TargetChoice is one row of "Export as…".
+type TargetChoice struct {
+	ports.TargetInfo
+	// Usable is false for planned targets and targets that cannot build
+	// this kind of project; Reason says why.
+	Usable bool   `json:"usable"`
+	Reason string `json:"reason,omitempty"`
+	Home   bool   `json:"home"`
+}
+
+// Load opens a project for editing.
+func (s *Service) Load(ctx context.Context, dir string) (Workspace, error) {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return Workspace{}, err
+	}
+	w := Workspace{Manifest: m, Dir: dir, Targets: s.choices(m)}
+	if m.Kind.HasDesign() {
+		d, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
+		if err != nil {
+			return Workspace{}, err
+		}
+		w.Design = &d
+	}
+	s.remember(m.ID, dir)
+	return w, nil
+}
+
+func (s *Service) choices(m project.Manifest) []TargetChoice {
+	var out []TargetChoice
+	for _, info := range s.Targets.List() {
+		c := TargetChoice{TargetInfo: info, Usable: true, Home: info.ID == m.Target}
+		switch {
+		case info.Status != ports.TargetAvailable:
+			c.Usable, c.Reason = false, "Planned for "+info.Milestone
+		case !info.Supports(m.Kind):
+			c.Usable, c.Reason = false, fmt.Sprintf("%s cannot build %s projects", info.Name, m.Kind)
+		case m.Kind == project.KindPlugin && info.ID != m.Target:
+			// Plugins are code for one CMS; they never convert.
+			c.Usable, c.Reason = false, "Plugins are code written for one CMS and cannot be converted"
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func (s *Service) remember(id, dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open == nil {
+		s.open = map[string]string{}
+	}
+	s.open[id] = dir
+}
+
+// Dir returns the folder of a project loaded in this session.
+func (s *Service) Dir(projectID string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, ok := s.open[projectID]
+	return d, ok
+}
+
+// SaveResult is the outcome of a save.
+type SaveResult struct {
+	Design design.Document `json:"design"`
+	// LiveError reports a failed rebuild of the running live site; the save
+	// itself succeeded.
+	LiveError string `json:"liveError,omitempty"`
+}
+
+// SaveDesign validates and writes the design. doc.Revision must be the
+// revision the editor loaded; otherwise ports.ErrConflict.
+func (s *Service) SaveDesign(ctx context.Context, dir string, doc design.Document) (SaveResult, error) {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	if !m.Kind.HasDesign() {
+		return SaveResult{}, ErrNoDesign
+	}
+	doc.Schema = design.SchemaVersion
+	if err := doc.Validate(); err != nil {
+		return SaveResult{}, err
+	}
+	saved, err := s.Designs.SaveDesign(ctx, project.Layout{Root: dir}, doc)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	res := SaveResult{Design: saved}
+	if rt, ok := s.Targets.Runtime(m.Target); ok && rt.Status(m.ID).State == ports.SiteRunning {
+		if err := s.build(ctx, m, dir); err != nil {
+			res.LiveError = err.Error()
+		}
+	}
+	return res, nil
+}
+
+// source gathers what targets compile.
+func (s *Service) source(ctx context.Context, m project.Manifest, dir string, preview bool) (ports.Source, error) {
+	l := project.Layout{Root: dir}
+	src := ports.Source{Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview}
+	if m.Kind.HasDesign() {
+		d, err := s.Designs.LoadDesign(ctx, l)
+		if err != nil {
+			return src, err
+		}
+		src.Design = &d
+		src.Version = d.Meta.Version
+		if src.Assets, err = s.Store.ReadTree(ctx, l.Assets()); err != nil {
+			return src, err
+		}
+		return src, nil
+	}
+	files, err := s.Store.ReadTree(ctx, l.Plugin())
+	src.Files = files
+	return src, err
+}
+
+// PreviewFile returns one file of the canvas render of a loaded project,
+// re-rendering only when the design revision changed.
+func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]byte, error) {
+	dir, ok := s.Dir(projectID)
+	if !ok {
+		return nil, ports.ErrNotAProject
+	}
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	if !m.Kind.HasDesign() {
+		return nil, ErrNoDesign
+	}
+	src, err := s.source(ctx, m, dir, true)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	c, hit := s.preview[projectID]
+	s.mu.Unlock()
+	if !hit || c.revision != src.Design.Revision {
+		target, err := s.Targets.Get(PreviewTarget)
+		if err != nil {
+			return nil, err
+		}
+		bundles, err := target.Compile(src)
+		if err != nil {
+			return nil, err
+		}
+		c = cached{revision: src.Design.Revision, files: map[string][]byte{}}
+		for _, b := range bundles {
+			for p, data := range b.Files {
+				c.files[p[len(b.Root)+1:]] = data
+			}
+		}
+		s.mu.Lock()
+		if s.preview == nil {
+			s.preview = map[string]cached{}
+		}
+		s.preview[projectID] = c
+		s.mu.Unlock()
+	}
+	data, ok := c.files[name]
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", errNotFound, name)
+	}
+	return data, nil
+}
+
+var errNotFound = errors.New("not in preview")
+
+// IsNotFound reports whether a preview error is a missing file.
+func IsNotFound(err error) bool { return errors.Is(err, errNotFound) }
+
+// Compatibility lists what a target would drop or change for this project.
+func (s *Service) Compatibility(ctx context.Context, dir, targetID string) ([]design.Issue, error) {
+	_, target, src, err := s.prepare(ctx, dir, targetID)
+	if err != nil {
+		return nil, err
+	}
+	issues := target.Compatibility(src)
+	if issues == nil {
+		issues = []design.Issue{}
+	}
+	return issues, nil
+}
+
+func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Manifest, ports.Target, ports.Source, error) {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return m, nil, ports.Source{}, err
+	}
+	for _, c := range s.choices(m) {
+		if c.ID == targetID && !c.Usable {
+			return m, nil, ports.Source{}, fmt.Errorf("%w: %s", ports.ErrNotAvailable, c.Reason)
+		}
+	}
+	target, err := s.Targets.Get(targetID)
+	if err != nil {
+		return m, nil, ports.Source{}, err
+	}
+	src, err := s.source(ctx, m, dir, false)
+	return m, target, src, err
+}
+
+// ExportResult lists the zips written and what the target left out.
+type ExportResult struct {
+	Artifacts []export.Artifact `json:"artifacts"`
+	Issues    []design.Issue    `json:"issues"`
+}
+
+// ExportAs compiles the project for a target and writes one zip per bundle
+// into exports/.
+func (s *Service) ExportAs(ctx context.Context, dir, targetID string) (ExportResult, error) {
+	m, target, src, err := s.prepare(ctx, dir, targetID)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	bundles, err := target.Compile(src)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	res := ExportResult{Artifacts: []export.Artifact{}, Issues: target.Compatibility(src)}
+	if res.Issues == nil {
+		res.Issues = []design.Issue{}
+	}
+	exports := project.Layout{Root: dir}.Exports()
+	for _, b := range bundles {
+		dest := filepath.Join(exports, export.FileName(m.Slug, targetID, b.Kind, b.Version, s.Clock.Now()))
+		n, err := s.Archiver.Zip(ctx, b, dest)
+		if err != nil {
+			return res, err
+		}
+		res.Artifacts = append(res.Artifacts, export.Artifact{Target: targetID, Kind: b.Kind, Path: dest, Bytes: n})
+	}
+	return res, nil
+}
+
+// ---- Live site on the home CMS ----------------------------------------------
+
+func (s *Service) runtime(m project.Manifest) (ports.SiteRuntime, error) {
+	rt, ok := s.Targets.Runtime(m.Target)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s has no live preview; the canvas shows the design", ports.ErrNotAvailable, m.Target)
+	}
+	return rt, nil
+}
+
+// build compiles the project for its home target into .studiora/build.
+func (s *Service) build(ctx context.Context, m project.Manifest, dir string) error {
+	target, err := s.Targets.Get(m.Target)
+	if err != nil {
+		return err
+	}
+	src, err := s.source(ctx, m, dir, false)
+	if err != nil {
+		return err
+	}
+	bundles, err := target.Compile(src)
+	if err != nil {
+		return err
+	}
+	files := map[string][]byte{}
+	for _, b := range bundles {
+		for p, data := range b.Files {
+			files[p] = data
+		}
+	}
+	return s.Store.WriteTree(ctx, project.Layout{Root: dir}.Build(m.Target), files)
+}
+
+// CheckLive reports whether the home target's runtime can run here.
+func (s *Service) CheckLive(ctx context.Context, dir string) error {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return err
+	}
+	rt, err := s.runtime(m)
+	if err != nil {
+		return err
+	}
+	return rt.Check(ctx)
+}
+
+// StartLive builds the project and boots it on its home CMS.
+func (s *Service) StartLive(ctx context.Context, dir string) (ports.Site, error) {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return ports.Site{}, err
+	}
+	rt, err := s.runtime(m)
+	if err != nil {
+		return ports.Site{}, err
+	}
+	if err := s.build(ctx, m, dir); err != nil {
+		return ports.Site{}, err
+	}
+	l := project.Layout{Root: dir}
+	return rt.Start(ctx, ports.SiteSpec{
+		ProjectID: m.ID, Name: m.Name, Slug: m.Slug, Kind: m.Kind,
+		Layout: l, BuildDir: l.Build(m.Target), Pins: m.Pins,
+	})
+}
+
+// StopLive stops a project's live site.
+func (s *Service) StopLive(ctx context.Context, dir string) error {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return err
+	}
+	rt, err := s.runtime(m)
+	if err != nil {
+		return err
+	}
+	return rt.Stop(ctx, m.ID)
+}
+
+// LiveStatus returns a project's live site state.
+func (s *Service) LiveStatus(ctx context.Context, dir string) (ports.Site, error) {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return ports.Site{}, err
+	}
+	rt, err := s.runtime(m)
+	if err != nil {
+		return ports.Site{ProjectID: m.ID, Target: m.Target, State: ports.SiteStopped}, nil
+	}
+	return rt.Status(m.ID), nil
+}

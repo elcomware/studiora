@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "revision": 0,
+  "meta": { "name": "Blank", "version": "0.1.0", "description": "An empty design. Build every part, template and style yourself.", "author": "" },
+  "tokens": {
+    "colors": [
+      { "slug": "base", "name": "Base", "value": "#ffffff" },
+      { "slug": "contrast", "name": "Contrast", "value": "#111111" },
+      { "slug": "accent", "name": "Accent", "value": "#3858e9" }
+    ],
+    "fonts": [ { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" } ],
+    "fontSizes": [
+      { "slug": "small", "name": "Small", "value": "0.875rem" },
+      { "slug": "medium", "name": "Medium", "value": "1rem" },
+      { "slug": "large", "name": "Large", "value": "1.5rem" }
+    ],
+    "contentWidth": "720px",
+    "wideWidth": "1200px",
+    "base": { "background": "base", "text": "contrast", "font": "body", "lineHeight": "1.6" }
+  },
+  "parts": [
+    { "id": "header", "name": "Header", "area": "header", "nodes": [
+      { "type": "group", "props": { "tag": "header", "layout": "constrained", "padding": "1.5rem" }, "children": [ { "type": "site-title" } ] }
+    ] },
+    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
+      { "type": "group", "props": { "tag": "footer", "layout": "constrained", "padding": "1.5rem" } }
+    ] }
+  ],
+  "templates": [
+    { "id": "index", "name": "Index", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "page", "name": "Page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] }
+  ],
+  "pages": [
+    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
+      { "type": "paragraph", "props": { "text": "Start building here." } }
+    ] }
+  ],
+  "menus": []
+}

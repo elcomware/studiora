@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "revision": 0,
+  "meta": { "name": "Simple business", "version": "0.1.0", "description": "Header with navigation, a hero front page and a footer.", "author": "" },
+  "tokens": {
+    "colors": [
+      { "slug": "base", "name": "Base", "value": "#ffffff" },
+      { "slug": "contrast", "name": "Contrast", "value": "#111111" },
+      { "slug": "accent", "name": "Accent", "value": "#3858e9" },
+      { "slug": "muted", "name": "Muted", "value": "#f4f4f5" }
+    ],
+    "fonts": [
+      { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" },
+      { "slug": "heading", "name": "Serif", "stack": "Georgia, 'Times New Roman', serif" }
+    ],
+    "fontSizes": [
+      { "slug": "small", "name": "Small", "value": "0.875rem" },
+      { "slug": "medium", "name": "Medium", "value": "1rem" },
+      { "slug": "large", "name": "Large", "value": "1.5rem" },
+      { "slug": "huge", "name": "Huge", "value": "3rem" }
+    ],
+    "contentWidth": "720px",
+    "wideWidth": "1200px",
+    "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" }
+  },
+  "parts": [
+    { "id": "header", "name": "Header", "area": "header", "nodes": [
+      { "type": "group", "props": { "tag": "header", "layout": "row", "justify": "space-between", "padding": "1.5rem" }, "children": [
+        { "type": "site-title" },
+        { "type": "menu", "props": { "menu": "main" } }
+      ] }
+    ] },
+    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
+      { "type": "group", "props": { "tag": "footer", "layout": "constrained", "padding": "2rem", "background": "contrast", "color": "base" }, "children": [
+        { "type": "site-title", "props": { "level": "0" } },
+        { "type": "paragraph", "props": { "text": "Made with Studiora." } }
+      ] }
+    ] }
+  ],
+  "templates": [
+    { "id": "index", "name": "Index", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "page", "name": "Page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "front-page", "name": "Front page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "section", "layout": "constrained", "padding": "6rem", "background": "accent", "color": "base" }, "children": [
+        { "type": "heading", "props": { "level": "1", "text": "Say what you do in one line", "align": "center" } },
+        { "type": "button", "props": { "text": "Get in touch", "page": "contact", "style": "outline" } }
+      ] },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained" }, "children": [ { "type": "content" } ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] }
+  ],
+  "pages": [
+    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
+      { "type": "columns", "children": [
+        { "type": "column", "children": [ { "type": "heading", "props": { "level": "2", "text": "What we do" } }, { "type": "paragraph", "props": { "text": "Describe your main service." } } ] },
+        { "type": "column", "children": [ { "type": "heading", "props": { "level": "2", "text": "Why us" } }, { "type": "paragraph", "props": { "text": "Say what makes you different." } } ] }
+      ] }
+    ] },
+    { "id": "about", "slug": "about", "title": "About", "status": "publish", "nodes": [
+      { "type": "paragraph", "props": { "text": "Tell your story." } }
+    ] },
+    { "id": "contact", "slug": "contact", "title": "Contact", "status": "publish", "nodes": [
+      { "type": "paragraph", "props": { "text": "How to reach you." } },
+      { "type": "button", "props": { "text": "Email us", "url": "mailto:hello@example.com" } }
+    ] }
+  ],
+  "menus": [
+    { "id": "main", "name": "Main", "items": [
+      { "label": "Home", "page": "home" },
+      { "label": "About", "page": "about" },
+      { "label": "Contact", "page": "contact" }
+    ] }
+  ]
+}

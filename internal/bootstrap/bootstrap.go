@@ -1,0 +1,145 @@
+// Package bootstrap is the composition root: it builds adapters, wires them
+// into the application services and starts Wails. It is the only package
+// that knows every other package.
+package bootstrap
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"studiora/internal/adapters/archive"
+	"studiora/internal/adapters/fsstore"
+	"studiora/internal/adapters/pluginfs"
+	"studiora/internal/adapters/recents"
+	"studiora/internal/adapters/starters"
+	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/registry"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/adapters/targets/wordpress/playground"
+	"studiora/internal/application/projects"
+	"studiora/internal/application/studio"
+	"studiora/internal/presentation/desktop"
+	embedded "studiora/starters"
+)
+
+// AppName is used for config and cache folders.
+const AppName = "studiora"
+
+type systemClock struct{}
+
+func (systemClock) Now() time.Time { return time.Now() }
+
+type randomIDs struct{}
+
+func (randomIDs) New() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "p_" + hex.EncodeToString(b)
+}
+
+// Paths are the per-user folders the app writes to.
+type Paths struct {
+	Config string // recent projects
+	Cache  string // extracted plugin
+}
+
+// DefaultPaths uses the OS conventions (XDG on Linux).
+func DefaultPaths() (Paths, error) {
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		return Paths{}, err
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return Paths{}, err
+	}
+	return Paths{Config: filepath.Join(cfg, AppName), Cache: filepath.Join(cache, AppName)}, nil
+}
+
+// Services is the wired object graph, separate from Wails so it can be
+// built and tested headless.
+type Services struct {
+	API     *desktop.API
+	Preview desktop.PreviewHandler
+	Targets *registry.Registry
+	// Runtimes are stopped on shutdown.
+	Runtimes []interface{ StopAll(context.Context) error }
+	// CompanionDir is the extracted companion plugin (WordPress target).
+	CompanionDir string
+}
+
+// Build wires everything except the GUI implementations of windows/dialogs.
+// Adding a CMS means adding its target (and runtime, if it has one) here.
+func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services, error) {
+	companion, err := wordpress.Companion()
+	if err != nil {
+		return nil, err
+	}
+	companionDir, err := pluginfs.Extract(companion, filepath.Join(p.Cache, "plugins"))
+	if err != nil {
+		return nil, fmt.Errorf("prepare Studiora companion plugin: %w", err)
+	}
+	wpRuntime := &playground.Runtime{CompanionDir: companionDir, CacheDir: filepath.Join(p.Cache, "npm")}
+	if pkg := os.Getenv("STUDIORA_PLAYGROUND_PACKAGE"); pkg != "" {
+		wpRuntime.Package = pkg
+	}
+	if e := os.Getenv("STUDIORA_PLAYGROUND_ENGINE"); e != "" { // node or docker
+		wpRuntime.Engine = playground.Engine(e)
+	}
+
+	targets := registry.New().
+		Add(wordpress.Target{}, wpRuntime).
+		Add(html.Target{}, nil)
+	for _, planned := range registry.Planned {
+		targets.Plan(planned)
+	}
+
+	store := &fsstore.Store{}
+	clock := systemClock{}
+	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock}
+	api := &desktop.API{
+		Projects: &projects.Service{
+			Store:    store,
+			Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},
+			Starters: starters.New(embedded.Designs, embedded.Plugins),
+			Targets:  targets,
+			Clock:    clock,
+			IDs:      randomIDs{},
+		},
+		Studio:  studioSvc,
+		Windows: windows,
+		Dialogs: dialogs,
+	}
+	return &Services{
+		API: api, Preview: desktop.PreviewHandler{Studio: studioSvc}, Targets: targets,
+		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime},
+		CompanionDir: companionDir,
+	}, nil
+}
+
+// Handler serves the frontend and, under /preview/, the canvas.
+func (s *Services) Handler(assets http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, desktop.PreviewPrefix) {
+			s.Preview.ServeHTTP(w, r)
+			return
+		}
+		assets.ServeHTTP(w, r)
+	})
+}
+
+// Shutdown stops every running site so no CMS outlives the app.
+func (s *Services) Shutdown() {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	for _, rt := range s.Runtimes {
+		_ = rt.StopAll(ctx)
+	}
+}

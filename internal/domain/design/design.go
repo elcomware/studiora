@@ -1,0 +1,234 @@
+// Package design is Studiora's CMS-neutral description of a site or theme:
+// design tokens, reusable parts (header, footer), templates, pages and menus,
+// built from a small vocabulary of nodes.
+//
+// It is the single source of truth for site and theme projects. Studio edits
+// it; target adapters (WordPress, static HTML, later Drupal, Joomla, …)
+// compile it. Nothing here knows about any CMS. A feature belongs in this
+// package only if every target can express it, or if a target can report it
+// as unsupported through its compatibility check.
+package design
+
+// SchemaVersion is the document format this build writes.
+const SchemaVersion = 1
+
+// Document is the content of design/site.json.
+type Document struct {
+	Schema int `json:"schema"`
+	// Revision increases on every save. A save based on an older revision
+	// is refused, so two editors can never silently overwrite each other.
+	Revision  int        `json:"revision"`
+	Meta      Meta       `json:"meta"`
+	Tokens    Tokens     `json:"tokens"`
+	Parts     []Part     `json:"parts"`
+	Templates []Template `json:"templates"`
+	Pages     []Page     `json:"pages"`
+	Menus     []Menu     `json:"menus"`
+}
+
+// Meta describes the design as a product (theme name, version).
+type Meta struct {
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Description string `json:"description"`
+	Author      string `json:"author"`
+}
+
+// Tokens are the design system every target turns into its own styling
+// (theme.json, CSS custom properties, Twig variables, …).
+type Tokens struct {
+	Colors       []Color `json:"colors"`
+	Fonts        []Font  `json:"fonts"`
+	FontSizes    []Size  `json:"fontSizes"`
+	ContentWidth string  `json:"contentWidth"`
+	WideWidth    string  `json:"wideWidth"`
+	Base         Base    `json:"base"`
+}
+
+type Color struct {
+	Slug  string `json:"slug"`
+	Name  string `json:"name"`
+	Value string `json:"value"` // #rrggbb
+}
+
+type Font struct {
+	Slug  string `json:"slug"`
+	Name  string `json:"name"`
+	Stack string `json:"stack"` // CSS font-family list
+}
+
+type Size struct {
+	Slug  string `json:"slug"`
+	Name  string `json:"name"`
+	Value string `json:"value"` // CSS length, e.g. 1rem
+}
+
+// Base is the page-level style: references into the token lists.
+type Base struct {
+	Background string `json:"background"` // color slug
+	Text       string `json:"text"`       // color slug
+	Font       string `json:"font"`       // font slug
+	// HeadingFont is optional; headings use Font when empty.
+	HeadingFont string `json:"headingFont,omitempty"`
+	LineHeight  string `json:"lineHeight"`
+}
+
+// PartArea says where a part is used.
+type PartArea string
+
+const (
+	AreaHeader  PartArea = "header"
+	AreaFooter  PartArea = "footer"
+	AreaGeneral PartArea = "general"
+)
+
+// Part is a reusable region (header, footer, sidebar).
+type Part struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Area  PartArea `json:"area"`
+	Nodes []Node   `json:"nodes"`
+}
+
+// Template lays out a kind of page. Known IDs: "index" (fallback, required),
+// "page" (ordinary pages), "front-page" (the home page).
+type Template struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Nodes []Node `json:"nodes"`
+}
+
+// PageStatus is draft or published.
+type PageStatus string
+
+const (
+	PageDraft     PageStatus = "draft"
+	PagePublished PageStatus = "publish"
+)
+
+// Page is site content. Theme projects may keep pages for previewing; only
+// site projects export them.
+type Page struct {
+	ID       string     `json:"id"`
+	Slug     string     `json:"slug"`
+	Title    string     `json:"title"`
+	Status   PageStatus `json:"status"`
+	Template string     `json:"template,omitempty"` // default "page"; home uses "front-page" when present
+	Home     bool       `json:"home,omitempty"`
+	Nodes    []Node     `json:"nodes"`
+}
+
+// Menu is a navigation menu.
+type Menu struct {
+	ID    string     `json:"id"`
+	Name  string     `json:"name"`
+	Items []MenuItem `json:"items"`
+}
+
+// MenuItem links to a page (by ID) or a URL.
+type MenuItem struct {
+	Label string     `json:"label"`
+	Page  string     `json:"page,omitempty"`
+	URL   string     `json:"url,omitempty"`
+	Items []MenuItem `json:"items,omitempty"`
+}
+
+// Node is one element of a layout. Props are strings so the document stays
+// trivially serialisable and diffable; each node type documents its props in
+// Vocabulary.
+type Node struct {
+	Type     NodeType          `json:"type"`
+	Props    map[string]string `json:"props,omitempty"`
+	Children []Node            `json:"children,omitempty"`
+}
+
+// Prop returns a prop value or "".
+func (n Node) Prop(k string) string { return n.Props[k] }
+
+// Home returns the home page, or the first page, or false.
+func (d Document) Home() (Page, bool) {
+	for _, p := range d.Pages {
+		if p.Home {
+			return p, true
+		}
+	}
+	if len(d.Pages) > 0 {
+		return d.Pages[0], true
+	}
+	return Page{}, false
+}
+
+// Template returns a template by ID.
+func (d Document) Template(id string) (Template, bool) {
+	for _, t := range d.Templates {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return Template{}, false
+}
+
+// TemplateFor picks the template a page renders with: its own, then
+// front-page for the home page, then page, then index.
+func (d Document) TemplateFor(p Page) Template {
+	try := []string{p.Template}
+	if p.Home {
+		try = append(try, "front-page")
+	}
+	for _, id := range append(try, "page", "index") {
+		if t, ok := d.Template(id); ok && id != "" {
+			return t
+		}
+	}
+	return Template{}
+}
+
+// Part returns a part by ID.
+func (d Document) Part(id string) (Part, bool) {
+	for _, p := range d.Parts {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return Part{}, false
+}
+
+// Menu returns a menu by ID.
+func (d Document) Menu(id string) (Menu, bool) {
+	for _, m := range d.Menus {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return Menu{}, false
+}
+
+// Page returns a page by ID.
+func (d Document) Page(id string) (Page, bool) {
+	for _, p := range d.Pages {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return Page{}, false
+}
+
+// Color returns a colour token by slug.
+func (t Tokens) Color(slug string) (Color, bool) {
+	for _, c := range t.Colors {
+		if c.Slug == slug {
+			return c, true
+		}
+	}
+	return Color{}, false
+}
+
+// Font returns a font token by slug.
+func (t Tokens) Font(slug string) (Font, bool) {
+	for _, f := range t.Fonts {
+		if f.Slug == slug {
+			return f, true
+		}
+	}
+	return Font{}, false
+}

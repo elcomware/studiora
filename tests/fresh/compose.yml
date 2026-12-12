@@ -1,0 +1,43 @@
+# Throwaway stock WordPress used to prove exports install on a site that has
+# never seen Studiora. Started and removed by verify.sh.
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: wp
+      MYSQL_USER: wp
+      MYSQL_PASSWORD: wp
+      MYSQL_ROOT_PASSWORD: root
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 2s
+      retries: 60
+  wordpress:
+    image: wordpress:php8.3-apache
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+      WORDPRESS_CONFIG_EXTRA: "define('WP_DEBUG', true); define('WP_DEBUG_DISPLAY', true);"
+    ports:
+      - "127.0.0.1:${STUDIORA_FRESH_PORT:-8089}:80"
+    volumes:
+      - wp:/var/www/html
+  cli:
+    image: wordpress:cli-php8.3
+    depends_on: [wordpress]
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes:
+      - wp:/var/www/html
+      - ${STUDIORA_EXPORT_ZIP:?export zip required}:/exports/export.zip:ro
+      - ${STUDIORA_PLUGIN_DIR:?plugin dir required}:/exports/studiora:ro
+volumes:
+  wp:

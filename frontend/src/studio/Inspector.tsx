@@ -1,0 +1,166 @@
+import { useState } from "react";
+import { getNode, insert, insertable, move, parsePath, remove, scopeLabel, setProp, spec, type Doc, type Field } from "./doc";
+
+// The inspector edits whatever is selected. Its controls come from the
+// vocabulary specs, so a new node type needs no new inspector code.
+
+export function NodeInspector(props: {
+  doc: Doc;
+  path: string;
+  issues: { path: string; message: string }[];
+  onChange: (doc: Doc, select?: string) => void;
+}) {
+  const { doc, path } = props;
+  const node = getNode(doc, path);
+  const p = parsePath(path);
+  const [adding, setAdding] = useState<"" | "inside" | "after">("");
+  if (!node || !p) return <p className="muted">The selected element no longer exists.</p>;
+  const s = spec(node.type);
+  const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
+  const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
+  const index = p.indexes[p.indexes.length - 1];
+
+  const add = (type: string) => {
+    const made = spec(type)!.make(doc);
+    const r = adding === "inside" ? insert(doc, path, made) : insert(doc, parentPath, made, index + 1);
+    setAdding("");
+    if (r) props.onChange(r.doc, r.path);
+  };
+
+  const choices = adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type);
+
+  return (
+    <div className="inspector-body">
+      <p className="crumb muted">
+        {p.scope === "page" ? "Page" : p.scope === "part" ? "Part" : "Template"}: {scopeLabel(doc, p)}
+      </p>
+      <h3>{s?.label ?? node.type}</h3>
+      {props.issues.map((i) => (
+        <p key={i.path + i.message} className="banner error small" role="alert">
+          {i.message}
+        </p>
+      ))}
+      {s?.fields.map((f) => (
+        <FieldControl
+          key={f.key}
+          field={f}
+          doc={doc}
+          value={node.props?.[f.key] ?? ""}
+          onChange={(v) => props.onChange(setProp(doc, path, f.key, v))}
+        />
+      ))}
+      {s?.fields.length === 0 && <p className="muted">This element has no settings.</p>}
+
+      <div className="tool-row">
+        <button onClick={() => props.onChange(...flip(move(doc, path, -1)))} disabled={index === 0} aria-label="Move up">
+          ↑
+        </button>
+        <button onClick={() => props.onChange(...flip(move(doc, path, 1)))} aria-label="Move down">
+          ↓
+        </button>
+        {s?.container && <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>Add inside</button>}
+        <button onClick={() => setAdding(adding === "after" ? "" : "after")}>Add after</button>
+        <button className="danger" onClick={() => props.onChange(remove(doc, path), "")}>
+          Delete
+        </button>
+      </div>
+      {adding && (
+        <div className="palette" role="menu">
+          {choices.map((c) => (
+            <button key={c.type} role="menuitem" onClick={() => add(c.type)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
+
+function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
+  const { field: f, doc, value } = props;
+  const id = `f-${f.key}`;
+  let control;
+  switch (f.kind) {
+    case "longtext":
+      control = <textarea id={id} rows={4} value={value} onChange={(e) => props.onChange(e.target.value)} />;
+      break;
+    case "select":
+      control = (
+        <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
+          {f.options?.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    case "color":
+      control = (
+        <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
+          <option value="">None</option>
+          {doc.tokens.colors?.map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    case "page":
+      control = (
+        <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
+          <option value="">None</option>
+          {doc.pages?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    case "menu":
+      control = (
+        <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
+          {doc.menus?.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    case "part":
+      control = (
+        <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
+          {doc.parts?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    default:
+      control = (
+        <input
+          id={id}
+          value={value}
+          placeholder={f.kind === "length" ? "e.g. 2rem, 24px, 50%" : f.kind === "url" ? "https://…" : ""}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
+      );
+  }
+  return (
+    <div className="field compact">
+      <label htmlFor={id}>
+        {f.label}
+        {f.required && <span aria-hidden> *</span>}
+      </label>
+      {control}
+    </div>
+  );
+}

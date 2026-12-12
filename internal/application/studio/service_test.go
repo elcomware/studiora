@@ -1,0 +1,251 @@
+package studio
+
+import (
+	"archive/zip"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"studiora/internal/adapters/archive"
+	"studiora/internal/adapters/fsstore"
+	"studiora/internal/adapters/starters"
+	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/registry"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/application/projects"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	embedded "studiora/starters"
+)
+
+var ctx = context.Background()
+
+type clock struct{}
+
+func (clock) Now() time.Time { return time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC) }
+
+type ids struct{ n int }
+
+func (i *ids) New() string { i.n++; return "p" + string(rune('0'+i.n)) }
+
+type recents struct{}
+
+func (recents) List(context.Context) ([]ports.RecentEntry, error) { return nil, nil }
+func (recents) Touch(context.Context, ports.RecentEntry) error    { return nil }
+func (recents) Forget(context.Context, string) error              { return nil }
+
+type fakeRuntime struct {
+	started []ports.SiteSpec
+	state   ports.SiteState
+}
+
+func (f *fakeRuntime) Check(context.Context) error { return nil }
+func (f *fakeRuntime) Start(_ context.Context, s ports.SiteSpec) (ports.Site, error) {
+	f.started = append(f.started, s)
+	f.state = ports.SiteRunning
+	return ports.Site{ProjectID: s.ProjectID, State: ports.SiteRunning, URL: "http://127.0.0.1:1"}, nil
+}
+func (f *fakeRuntime) Stop(context.Context, string) error { f.state = ports.SiteStopped; return nil }
+func (f *fakeRuntime) Status(id string) ports.Site {
+	return ports.Site{ProjectID: id, State: f.state}
+}
+func (f *fakeRuntime) StopAll(context.Context) error { return nil }
+
+type env struct {
+	studio   *Service
+	projects *projects.Service
+	rt       *fakeRuntime
+}
+
+func newEnv() env {
+	rt := &fakeRuntime{state: ports.SiteStopped}
+	reg := registry.New().Add(wordpress.Target{}, rt).Add(html.Target{}, nil)
+	for _, p := range registry.Planned {
+		reg.Plan(p)
+	}
+	store := &fsstore.Store{}
+	return env{
+		studio: &Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}},
+		projects: &projects.Service{Store: store, Recents: recents{}, Targets: reg, Clock: clock{}, IDs: &ids{},
+			Starters: starters.New(embedded.Designs, embedded.Plugins)},
+		rt: rt,
+	}
+}
+
+func (e env) create(t *testing.T, kind project.Kind, starter string) string {
+	t.Helper()
+	sum, err := e.projects.Create(ctx, projects.CreateRequest{Kind: kind, Name: "Acme Co", Target: "wordpress", StarterID: starter, ParentDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sum.Dir
+}
+
+func TestLoadListsTargetsHonestly(t *testing.T) {
+	e := newEnv()
+	w, err := e.studio.Load(ctx, e.create(t, project.KindSite, "simple"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Design == nil || w.Design.Meta.Name != "Acme Co" {
+		t.Fatal("design not loaded")
+	}
+	got := map[string]TargetChoice{}
+	for _, c := range w.Targets {
+		got[c.ID] = c
+	}
+	if !got["wordpress"].Usable || !got["wordpress"].Home || !got["html"].Usable || got["drupal"].Usable || got["drupal"].Reason == "" {
+		t.Fatalf("choices = %+v", w.Targets)
+	}
+
+	pw, err := e.studio.Load(ctx, e.create(t, project.KindPlugin, "wp-block-plugin"))
+	if err != nil || pw.Design != nil {
+		t.Fatalf("plugin workspace: %v", err)
+	}
+	for _, c := range pw.Targets {
+		if c.ID != "wordpress" && c.Usable {
+			t.Errorf("plugin exportable to %s", c.ID)
+		}
+	}
+}
+
+func TestSaveDesignRevisionsAndValidation(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "blank")
+	w, _ := e.studio.Load(ctx, dir)
+	d := *w.Design
+	d.Pages[0].Title = "Welcome"
+	res, err := e.studio.SaveDesign(ctx, dir, d)
+	if err != nil || res.Design.Revision != d.Revision+1 {
+		t.Fatalf("save: %+v %v", res, err)
+	}
+	if _, err := e.studio.SaveDesign(ctx, dir, d); !errors.Is(err, ports.ErrConflict) {
+		t.Fatalf("stale save: %v", err)
+	}
+	bad := res.Design
+	bad.Templates = nil
+	var verr *design.ValidationError
+	if _, err := e.studio.SaveDesign(ctx, dir, bad); !errors.As(err, &verr) {
+		t.Fatalf("invalid save: %v", err)
+	}
+}
+
+func TestPreviewRendersAndRefreshesOnSave(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	w, _ := e.studio.Load(ctx, dir)
+	id := w.Manifest.ID
+	home, err := e.studio.PreviewFile(ctx, id, "index.html")
+	if err != nil || !strings.Contains(string(home), "data-studiora=") {
+		t.Fatalf("preview: %v", err)
+	}
+	if _, err := e.studio.PreviewFile(ctx, id, "nope.html"); !IsNotFound(err) {
+		t.Fatalf("missing file: %v", err)
+	}
+	if _, err := e.studio.PreviewFile(ctx, "unknown", "index.html"); !errors.Is(err, ports.ErrNotAProject) {
+		t.Fatalf("unknown project: %v", err)
+	}
+	d := *w.Design
+	d.Pages[0].Title = "Brand new title"
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Fresh text"}})
+	if _, err := e.studio.SaveDesign(ctx, dir, d); err != nil {
+		t.Fatal(err)
+	}
+	home, _ = e.studio.PreviewFile(ctx, id, "index.html")
+	if !strings.Contains(string(home), "Fresh text") {
+		t.Fatal("preview not refreshed after save")
+	}
+}
+
+func TestExportAsEveryUsableTarget(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	for target, kind := range map[string]string{"wordpress": "theme", "html": "site"} {
+		res, err := e.studio.ExportAs(ctx, dir, target)
+		if err != nil {
+			t.Fatalf("%s: %v", target, err)
+		}
+		if len(res.Artifacts) != 1 || !strings.HasSuffix(res.Artifacts[0].Path, "acme-co-"+target+"-"+kind+"-0.1.0.zip") {
+			t.Fatalf("%s artifacts = %+v", target, res.Artifacts)
+		}
+		zr, err := zip.OpenReader(res.Artifacts[0].Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range zr.File {
+			if !strings.HasPrefix(f.Name, "acme-co/") {
+				t.Errorf("%s: %s outside root", target, f.Name)
+			}
+		}
+		zr.Close()
+	}
+	if _, err := e.studio.ExportAs(ctx, dir, "drupal"); !errors.Is(err, ports.ErrNotAvailable) {
+		t.Fatalf("planned target: %v", err)
+	}
+	issues, err := e.studio.Compatibility(ctx, dir, "wordpress")
+	if err != nil || len(issues) == 0 {
+		t.Fatalf("site → wordpress should report pages (M3): %v %v", issues, err)
+	}
+}
+
+func TestExportPluginOnlyToItsCMS(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindPlugin, "wp-block-plugin")
+	res, err := e.studio.ExportAs(ctx, dir, "wordpress")
+	if err != nil || len(res.Artifacts) != 1 || !strings.HasSuffix(res.Artifacts[0].Path, "acme-co-wordpress-plugin-0.1.0.zip") {
+		t.Fatalf("plugin export: %+v %v", res, err)
+	}
+	if _, err := e.studio.ExportAs(ctx, dir, "html"); !errors.Is(err, ports.ErrNotAvailable) {
+		t.Fatalf("plugin to html: %v", err)
+	}
+}
+
+func TestLiveBuildsThenStartsAndRebuildsOnSave(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindTheme, "simple")
+	site, err := e.studio.StartLive(ctx, dir)
+	if err != nil || site.State != ports.SiteRunning {
+		t.Fatalf("start: %+v %v", site, err)
+	}
+	spec := e.rt.started[0]
+	style := filepath.Join(spec.BuildDir, spec.Slug, "style.css")
+	if _, err := os.Stat(style); err != nil {
+		t.Fatal("theme not built before start")
+	}
+	if spec.Pins["wordpress"] == "" || spec.Kind != project.KindTheme {
+		t.Fatalf("spec = %+v", spec)
+	}
+	w, _ := e.studio.Load(ctx, dir)
+	d := *w.Design
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Live edit"}})
+	res, err := e.studio.SaveDesign(ctx, dir, d)
+	if err != nil || res.LiveError != "" {
+		t.Fatalf("save: %v %s", err, res.LiveError)
+	}
+	part, _ := os.ReadFile(filepath.Join(spec.BuildDir, spec.Slug, "parts", d.Parts[0].ID+".html"))
+	if !strings.Contains(string(part), "Live edit") {
+		t.Fatal("running site not rebuilt on save")
+	}
+	if err := e.studio.StopLive(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLiveUnavailableWithoutRuntime(t *testing.T) {
+	e := newEnv()
+	sum, err := e.projects.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Static One", Target: "html", StarterID: "blank", ParentDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.studio.StartLive(ctx, sum.Dir); !errors.Is(err, ports.ErrNotAvailable) {
+		t.Fatalf("got %v", err)
+	}
+	if st, err := e.studio.LiveStatus(ctx, sum.Dir); err != nil || st.State != ports.SiteStopped {
+		t.Fatalf("status %+v %v", st, err)
+	}
+}

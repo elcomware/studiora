@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# verify.sh KIND ZIP COMPANION_DIR [EXPECT]     KIND = theme | plugin
+#
+# Installs an exported Studiora theme or plugin on a fresh stock WordPress
+# (MySQL, Apache, no Playground, no companion plugin) and checks it works and
+# renders without PHP errors; EXPECT, if given, must appear on the front
+# page. Then activates the companion plugin and checks its REST contract.
+# Exit 0 means every check passed. Requires Docker.
+set -euo pipefail
+
+kind=$1; zip=$(realpath "$2"); plugin=$(realpath "$3"); expect=${4:-}
+case "$kind" in theme|plugin) ;; *) echo "kind must be theme or plugin" >&2; exit 2 ;; esac
+here=$(cd "$(dirname "$0")" && pwd)
+port=${STUDIORA_FRESH_PORT:-8089}
+project="studiora-fresh-$$"
+export STUDIORA_EXPORT_ZIP="$zip" STUDIORA_PLUGIN_DIR="$plugin" STUDIORA_FRESH_PORT="$port"
+dc() { docker compose -p "$project" -f "$here/compose.yml" "$@"; }
+wp() { dc run --rm -T cli wp "$@"; }
+cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+# save NAME HTML: keep a failing response for diagnosis and print its path.
+save() { local out="${TMPDIR:-/tmp}/studiora-fresh-$1-$$.html"; printf '%s' "$2" > "$out"; echo "$out"; }
+pass() { echo "ok   $*"; }
+
+dc up -d --wait wordpress >/dev/null
+for _ in $(seq 1 60); do curl -fs -o /dev/null "http://127.0.0.1:$port/wp-admin/install.php" && break; sleep 1; done
+
+wp core install --url="http://127.0.0.1:$port" --title="Fresh" --admin_user=admin \
+  --admin_password=admin --admin_email=admin@example.invalid --skip-email >/dev/null
+pass "fresh WordPress $(wp core version) installed"
+
+if [ "$kind" = theme ]; then
+wp theme install /exports/export.zip --activate >/dev/null || fail "theme zip did not install"
+slug=$(wp theme list --status=active --field=name)
+pass "theme '$slug' installed and active without the companion plugin"
+
+[ "$(wp eval 'echo wp_is_block_theme() ? "yes" : "no";')" = yes ] || fail "active theme is not a block theme"
+pass "WordPress recognises it as a block theme"
+
+# Every block in the compiled templates and parts must parse as a named
+# block: a malformed comment would come back as freeform HTML.
+bad=$(wp eval '
+$dir = get_stylesheet_directory();
+foreach (array_merge(glob("$dir/templates/*.html"), glob("$dir/parts/*.html")) as $f) {
+  $walk = function ($blocks) use (&$walk, $f) {
+    foreach ($blocks as $b) {
+      if ($b["blockName"] === null && trim($b["innerHTML"]) !== "") echo basename($f), ": stray HTML: ", substr(trim($b["innerHTML"]), 0, 60), "\n";
+      if ($b["blockName"] !== null && !WP_Block_Type_Registry::get_instance()->is_registered($b["blockName"])) echo basename($f), ": unknown block ", $b["blockName"], "\n";
+      $walk($b["innerBlocks"]);
+    }
+  };
+  $walk(parse_blocks(file_get_contents($f)));
+}')
+[ -z "$bad" ] || fail "templates contain invalid blocks: $bad"
+pass "every template and part parses into registered core blocks"
+
+page_id=$(wp post create --post_type=page --post_title="About Studiora Fresh" --post_status=publish --porcelain)
+html=$(curl -fsSL "http://127.0.0.1:$port/")
+grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$html" && fail "PHP errors on the home page"
+grep -q "wp-block-site-title" <<<"$html" || fail "home page does not render the header template part (HTML: $(save home "$html"))"
+pass "home page renders the theme's header with no PHP errors"
+if [ -n "$expect" ]; then
+  grep -qF -- "$expect" <<<"$html" || fail "home page lacks '$expect' (HTML: $(save expect "$html"))"
+  pass "home page contains '$expect'"
+fi
+page=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$page_id")
+if ! grep -qE 'wp-block-post-title[^>]*>About Studiora Fresh<' <<<"$page"; then
+  fail "page template does not render the page title (HTML: $(save page "$page"))"
+fi
+grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$page" && fail "PHP errors on a page"
+pass "page template renders the page title with no PHP errors"
+
+else
+wp plugin install /exports/export.zip --activate >/dev/null || fail "plugin zip did not install"
+slug=$(wp plugin list --status=active --field=name)
+pass "plugin '$slug' installed and active without the companion plugin"
+
+blocks=$(wp eval 'foreach (WP_Block_Type_Registry::get_instance()->get_all_registered() as $n => $b) { if (str_starts_with($n, "'"$slug"'/")) echo $n, "\n"; }')
+[ -n "$blocks" ] || fail "plugin registers no blocks under the '$slug/' namespace"
+pass "plugin registers blocks: $(tr '\n' ' ' <<<"$blocks")"
+
+first=$(head -n1 <<<"$blocks")
+page_id=$(wp post create --post_type=page --post_title="Block check" --post_status=publish \
+  --post_content="<!-- wp:$first {\"message\":\"Rendered by Studiora check\"} /-->" --porcelain)
+page=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$page_id")
+grep -q "Rendered by Studiora check" <<<"$page" || fail "block did not render on a page (HTML: $(save block "$page"))"
+grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$page" && fail "PHP errors on the block page"
+pass "block '$first' renders on a page with no PHP errors"
+
+fi
+
+cp_out=$(dc run --rm -T --user 0 cli sh -c 'cp -r /exports/studiora /var/www/html/wp-content/plugins/studiora && chown -R 33:33 /var/www/html/wp-content/plugins/studiora' 2>&1) || fail "copy plugin: $cp_out"
+wp plugin activate studiora >/dev/null || fail "companion plugin did not activate"
+status=$(wp eval 'wp_set_current_user(1); echo wp_json_encode(rest_do_request("/studiora/v1/status")->get_data());')
+grep -q '"contract":2' <<<"$status" || fail "studiora/v1/status contract mismatch: $status"
+pass "companion plugin activates and serves studiora/v1/status ($status)"
+code=$(wp eval 'wp_set_current_user(0); echo rest_do_request("/studiora/v1/status")->get_status();')
+[ "$code" = 401 ] || fail "status must require login, got $code"
+pass "REST route refuses anonymous users"
+
+echo "PASS: fresh WordPress verification"

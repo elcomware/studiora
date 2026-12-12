@@ -1,0 +1,35 @@
+# Status
+
+_Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 is next._
+
+## Evidence
+
+| Claim | Evidence | Kind |
+|---|---|---|
+| Design rules: vocabulary, references, safe URLs, lengths, one content slot, menu depth; issue paths equal preview paths | `go test ./internal/domain/design` | unit |
+| Manifest rules incl. schema 2 and refusal of schema 1 | `go test ./internal/domain/project` | unit |
+| WordPress target: block markup nests, attribute JSON is escaped like WordPress (`--`, `<`, `>`, `&`, quotes), text is HTML-escaped, menus inline with resolved permalinks, `theme.json` v3 from tokens incl. heading font, compatibility report | `internal/adapters/targets/wordpress` tests | unit |
+| HTML target: every relative link of every page resolves inside the bundle; escaping; drafts excluded from export but in preview; preview marks; unsafe asset paths dropped | `internal/adapters/targets/html` tests | unit |
+| Every shipped starter compiles for every target and kind it serves | `internal/adapters/starters` tests | unit |
+| Project store: refuses non-empty folders, cleans up failed creates, atomic writes (0644), revision conflicts, in-place tree sync, symlinks never read | `internal/adapters/fsstore` tests | filesystem |
+| Zips: single root folder, deterministic, refuse paths outside the root, never replace a good zip on failure | `internal/adapters/archive` tests | filesystem |
+| Create → load → save (conflict, validation) → preview refresh → Export as WordPress and HTML → live build and rebuild on save, wired with real adapters | `internal/application/{projects,studio}` tests (fake runtime) | integration |
+| Preview handler: CSP forbids scripts, unknown projects and traversal get 404, POST refused | `internal/presentation/desktop` tests | HTTP (httptest) |
+| Playground command line, mounts derived from the build folder, blueprint, readiness, process-group stop | `internal/adapters/targets/wordpress/playground` tests | unit, real processes (Unix) |
+| Studio edit helpers are immutable and keep the document well-formed; TS vocabulary equals the Go vocabulary; wizard flow | `frontend/src/**/*.test.ts` | unit |
+| A **website** (Blank) and a **theme** (Simple) compiled from the neutral design install, activate and render on **stock WordPress 7.2** (MySQL, Apache) without the companion plugin; every template and part parses into registered core blocks; Simple's menu links to `/about/`; no PHP errors | `task verify:fresh` | HTTP on real WordPress |
+| A **plugin** project exports a plugin that installs, registers `<slug>/hello` and renders it on a page | `task verify:fresh` | HTTP on real WordPress |
+| Companion plugin serves `studiora/v1/status` contract 2; anonymous gets 401 | `task verify:fresh` | real WordPress |
+| Frontend builds; desktop binary compiles and links | `bun run build`, `go build .` | build |
+
+## Not yet proven
+- **Studio in a real browser engine or the desktop window.** The UI typechecks, its logic is unit-tested and the app builds, but nothing has clicked through it yet. M1 adds a Playwright check and a recorded manual run.
+- **Live preview on Playground.** Node.js is not installed on the dev machine (Playground needs 24.18+). The runtime is tested with fakes only, and `@wp-playground/cli` is unpinned.
+- **Static HTML export on a web server.** Links are checked in unit tests; no server has served an export yet.
+- Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
+
+## Bugs found by verification and fixed
+- The file-writing tool decoded `-` escape sequences in Go source into literal `--`, which would have let a menu label end a WordPress block comment. Escapes are now built from a backslash constant, and a test asserts the escaped output.
+- The validator joined child node paths with `.` while preview marks used `/`; issues could not select their node. One scheme now, with a test.
+- Plugin starter personalisation corrupted block.json when a name contained a double quote. Fixed earlier, with a test.
+- Zips were mode 0600. Now 0644, with a test.

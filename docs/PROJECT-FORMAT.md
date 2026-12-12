@@ -1,0 +1,82 @@
+# Project format (manifest schema 2, design schema 1)
+
+A Studiora project is a plain folder. The user owns everything outside
+`.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
+database, which holds content typed into the local CMS directly.
+
+```
+acme-bakery/
+  studiora.json          manifest (below)
+  design/                site and theme projects
+    site.json            the neutral design: the source of truth
+    assets/              images used by the design (assets/<file>)
+  plugin/                plugin projects instead of design/: code for the home CMS
+    plugin.php           WordPress: main file, activation path <slug>/plugin.php
+    blocks/<name>/       WordPress: one folder per block
+  exports/               zips handed to the user (git-ignored)
+  .gitignore             ignores .studiora/ and exports/
+  .studiora/             editor and runtime state (git-ignored)
+    build/<target>/      compiled bundles for the live preview
+    runtime/<target>/    the live CMS's state (WordPress: wp-content incl. SQLite)
+    logs/<target>.log    last runtime output
+```
+
+## studiora.json
+
+```json
+{
+  "schema": 2,
+  "id": "p_3f9c2a1b7d4e8f60",
+  "name": "Acme Bakery",
+  "slug": "acme-bakery",
+  "kind": "site",
+  "target": "wordpress",
+  "pins": { "wordpress": "7.2", "php": "8.3" },
+  "starter": { "kind": "template", "id": "simple" },
+  "createdAt": "2026-12-12T17:00:00Z"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `schema` | Readers refuse a newer schema. Schema 1 (development builds before ADR 0008) is refused with a "create it again" message. |
+| `name` | 1–80 characters, no control characters (targets write it into file headers). |
+| `slug` | 2–60 chars, `a-z0-9-`, starts with a letter; the theme/plugin folder, text domain and block namespace. |
+| `kind` | `site`, `theme` or `plugin` (ADR 0007). |
+| `target` | The home CMS (`^[a-z][a-z0-9-]{1,31}$`, registered in the app): live preview and default export. |
+| `pins` | Runtime versions fixed at creation, so a project opened a year later boots the same stack. Keys belong to the target. |
+| `starter.kind` | `blank` or `template`. |
+
+## design/site.json
+
+```json
+{
+  "schema": 1,
+  "revision": 7,
+  "meta": { "name": "Acme Bakery", "version": "0.1.0", "description": "", "author": "" },
+  "tokens": {
+    "colors": [{ "slug": "accent", "name": "Accent", "value": "#3858e9" }],
+    "fonts": [{ "slug": "body", "name": "System", "stack": "system-ui, sans-serif" }],
+    "fontSizes": [{ "slug": "large", "name": "Large", "value": "1.5rem" }],
+    "contentWidth": "720px", "wideWidth": "1200px",
+    "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" }
+  },
+  "parts": [{ "id": "header", "name": "Header", "area": "header", "nodes": [] }],
+  "templates": [{ "id": "index", "name": "Index", "nodes": [] }],
+  "pages": [{ "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [] }],
+  "menus": [{ "id": "main", "name": "Main", "items": [{ "label": "About", "page": "about" }] }]
+}
+```
+
+- `revision` increases on every save. A save based on an older revision is
+  refused, so two editors never silently overwrite each other.
+- Nodes are `{ "type", "props", "children" }`. Props are strings. The types
+  and their props are listed in `internal/domain/design/vocabulary.go`:
+  `group`, `columns`, `column`, `spacer`, `heading`, `paragraph`, `button`,
+  `image`, `site-title`, `menu`, and the template-only `part`, `content` and
+  `page-title`.
+- A template needs `index`. `page` and `front-page` are used when present.
+- Node paths (`part:header/0/1`, `template:index/2`, `page:about/0`) name a
+  node in issues and in preview output.
+
+All rules live in `internal/domain/design/validate.go`; tests cover each one.

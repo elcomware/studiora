@@ -1,0 +1,402 @@
+// Pure helpers over the design document (design/site.json). Every edit in
+// Studio goes through here and returns a new document, so edits are easy to
+// test and undo. The Go validator stays the authority: these helpers keep
+// edits well-formed, the server rejects anything invalid on save.
+//
+// Node paths are "<scope>:<id>/<index>/<index>…" (scope part, template or
+// page), the same paths preview output carries in data-studiora and the
+// validator uses in issues.
+
+export type Props = Record<string, string | undefined>;
+export interface DNode {
+  type: string;
+  props?: Props | null;
+  children?: DNode[] | null;
+}
+export interface Page {
+  id: string;
+  slug: string;
+  title: string;
+  status: "draft" | "publish";
+  template?: string;
+  home?: boolean;
+  nodes: DNode[] | null;
+}
+export interface Part {
+  id: string;
+  name: string;
+  area: "header" | "footer" | "general";
+  nodes: DNode[] | null;
+}
+export interface Template {
+  id: string;
+  name: string;
+  nodes: DNode[] | null;
+}
+export interface MenuItem {
+  label: string;
+  page?: string;
+  url?: string;
+  items?: MenuItem[] | null;
+}
+export interface Menu {
+  id: string;
+  name: string;
+  items: MenuItem[] | null;
+}
+export interface Color {
+  slug: string;
+  name: string;
+  value: string;
+}
+export interface Doc {
+  schema: number;
+  revision: number;
+  meta: { name: string; version: string; description: string; author: string };
+  tokens: {
+    colors: Color[] | null;
+    fonts: { slug: string; name: string; stack: string }[] | null;
+    fontSizes: { slug: string; name: string; value: string }[] | null;
+    contentWidth: string;
+    wideWidth: string;
+    base: { background: string; text: string; font: string; headingFont?: string; lineHeight: string };
+  };
+  parts: Part[] | null;
+  templates: Template[] | null;
+  pages: Page[] | null;
+  menus: Menu[] | null;
+}
+
+export type Scope = "part" | "template" | "page";
+export interface Path {
+  scope: Scope;
+  id: string;
+  indexes: number[];
+}
+
+export function parsePath(p: string): Path | null {
+  const [head, ...rest] = p.split("/");
+  const m = /^(part|template|page):(.+)$/.exec(head);
+  if (!m) return null;
+  const indexes = rest.map(Number);
+  if (indexes.some((n) => !Number.isInteger(n) || n < 0)) return null;
+  return { scope: m[1] as Scope, id: m[2], indexes };
+}
+
+export function formatPath(p: Path): string {
+  return [`${p.scope}:${p.id}`, ...p.indexes].join("/");
+}
+
+export function scopeLabel(doc: Doc, p: Path): string {
+  if (p.scope === "page") return doc.pages?.find((x) => x.id === p.id)?.title ?? p.id;
+  if (p.scope === "part") return doc.parts?.find((x) => x.id === p.id)?.name ?? p.id;
+  return doc.templates?.find((x) => x.id === p.id)?.name ?? p.id;
+}
+
+// rootOf returns the node list a scope owns (mutable: use on a clone).
+function rootOf(doc: Doc, scope: Scope, id: string): DNode[] | null {
+  const list = scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates;
+  const owner = list?.find((x) => x.id === id) as { nodes: DNode[] | null } | undefined;
+  if (!owner) return null;
+  if (!owner.nodes) owner.nodes = [];
+  return owner.nodes;
+}
+
+export function getNode(doc: Doc, path: string): DNode | undefined {
+  const p = parsePath(path);
+  if (!p || p.indexes.length === 0) return undefined;
+  let list = rootOf(doc, p.scope, p.id);
+  let node: DNode | undefined;
+  for (const i of p.indexes) {
+    node = list?.[i];
+    if (!node) return undefined;
+    list = node.children ?? null;
+  }
+  return node;
+}
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+// listAt returns the child list a path's node lives in, on doc (mutable).
+function siblingsOf(doc: Doc, p: Path): DNode[] | null {
+  const list = rootOf(doc, p.scope, p.id);
+  if (!list) return null;
+  if (p.indexes.length === 1) return list;
+  const parent = getNode(doc, formatPath({ ...p, indexes: p.indexes.slice(0, -1) }));
+  if (!parent) return null;
+  if (!parent.children) parent.children = [];
+  return parent.children;
+}
+
+export function setProp(doc: Doc, path: string, key: string, value: string): Doc {
+  const next = clone(doc);
+  const n = getNode(next, path);
+  if (!n) return doc;
+  const props: Props = { ...(n.props ?? {}) };
+  if (value === "") delete props[key];
+  else props[key] = value;
+  n.props = props;
+  return next;
+}
+
+// insert adds node into a container (path of a node) or a scope root
+// ("page:home") at index (default: end). Returns the new doc and the
+// inserted node's path, or null when the target cannot hold children.
+export function insert(doc: Doc, into: string, node: DNode, index?: number): { doc: Doc; path: string } | null {
+  const p = parsePath(into);
+  if (!p) return null;
+  const next = clone(doc);
+  let list: DNode[] | null;
+  if (p.indexes.length === 0) {
+    list = rootOf(next, p.scope, p.id);
+  } else {
+    const parent = getNode(next, into);
+    if (!parent || !spec(parent.type)?.container) return null;
+    if (parent.type === "columns" && node.type !== "column") return null;
+    if (!parent.children) parent.children = [];
+    list = parent.children;
+  }
+  if (!list) return null;
+  const at = index === undefined ? list.length : Math.max(0, Math.min(index, list.length));
+  list.splice(at, 0, clone(node));
+  return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes, at] }) };
+}
+
+export function remove(doc: Doc, path: string): Doc {
+  const p = parsePath(path);
+  if (!p || p.indexes.length === 0) return doc;
+  const next = clone(doc);
+  const list = siblingsOf(next, p);
+  const i = p.indexes[p.indexes.length - 1];
+  if (!list || i >= list.length) return doc;
+  list.splice(i, 1);
+  return next;
+}
+
+// move shifts a node among its siblings; returns the doc and its new path.
+export function move(doc: Doc, path: string, delta: number): { doc: Doc; path: string } {
+  const p = parsePath(path);
+  if (!p || p.indexes.length === 0) return { doc, path };
+  const next = clone(doc);
+  const list = siblingsOf(next, p);
+  const i = p.indexes[p.indexes.length - 1];
+  const j = i + delta;
+  if (!list || j < 0 || j >= list.length) return { doc, path };
+  const [n] = list.splice(i, 1);
+  list.splice(j, 0, n);
+  return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes.slice(0, -1), j] }) };
+}
+
+export function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+function unique(base: string, taken: Set<string>): string {
+  let s = base || "page";
+  if (!/^[a-z0-9]/.test(s)) s = "p-" + s;
+  let n = 2;
+  let out = s;
+  while (taken.has(out)) out = `${s}-${n++}`;
+  return out;
+}
+
+export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
+  const next = clone(doc);
+  const pages = next.pages ?? (next.pages = []);
+  const base = slugify(title);
+  const id = unique(base, new Set(pages.map((p) => p.id)));
+  const slug = unique(base, new Set(pages.map((p) => p.slug)));
+  pages.push({
+    id,
+    slug,
+    title: title.trim() || "Untitled",
+    status: "draft",
+    nodes: [{ type: "paragraph", props: { text: "Start writing…" } }],
+  });
+  return { doc: next, id };
+}
+
+export function updatePage(doc: Doc, id: string, patch: Partial<Pick<Page, "title" | "slug" | "status">>): Doc {
+  const next = clone(doc);
+  const page = next.pages?.find((p) => p.id === id);
+  if (!page) return doc;
+  Object.assign(page, patch);
+  return next;
+}
+
+// removePage refuses the home page and unlinks menus and buttons that
+// pointed at the removed page, so the document stays valid.
+export function removePage(doc: Doc, id: string): Doc {
+  const page = doc.pages?.find((p) => p.id === id);
+  if (!page || page.home) return doc;
+  const next = clone(doc);
+  next.pages = (next.pages ?? []).filter((p) => p.id !== id);
+  const unlinkItems = (items: MenuItem[] | null | undefined): MenuItem[] =>
+    (items ?? []).filter((it) => it.page !== id).map((it) => ({ ...it, items: unlinkItems(it.items) }));
+  for (const m of next.menus ?? []) m.items = unlinkItems(m.items);
+  const unlinkNodes = (nodes: DNode[] | null | undefined) => {
+    for (const n of nodes ?? []) {
+      if (n.type === "button" && n.props?.page === id) {
+        n.props = { ...n.props, page: undefined, url: "/" };
+        delete n.props.page;
+      }
+      unlinkNodes(n.children);
+    }
+  };
+  for (const s of [...(next.parts ?? []), ...(next.templates ?? []), ...(next.pages ?? [])]) unlinkNodes(s.nodes);
+  return next;
+}
+
+// previewPath is a page's file under /preview/<project>/.
+export function previewPath(page: Page): string {
+  return page.home ? "" : `${page.slug}/`;
+}
+
+export function setColor(doc: Doc, slug: string, value: string): Doc {
+  const next = clone(doc);
+  const c = next.tokens.colors?.find((x) => x.slug === slug);
+  if (!c) return doc;
+  c.value = value;
+  return next;
+}
+
+// ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------
+
+export type FieldKind = "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url";
+export interface Field {
+  key: string;
+  label: string;
+  kind: FieldKind;
+  options?: { value: string; label: string }[];
+  required?: boolean;
+}
+export interface Spec {
+  type: string;
+  label: string;
+  container?: boolean;
+  templateOnly?: boolean;
+  fields: Field[];
+  // make returns a valid new node of this type for doc.
+  make: (doc: Doc) => DNode;
+}
+
+const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v === "" ? "Default" : v }));
+const align: Field = { key: "align", label: "Alignment", kind: "select", options: opts("", "left", "center", "right") };
+const length = (key: string, label: string): Field => ({ key, label, kind: "length" });
+
+export const specs: Spec[] = [
+  {
+    type: "group",
+    label: "Group",
+    container: true,
+    fields: [
+      { key: "tag", label: "HTML element", kind: "select", options: opts("", "div", "header", "footer", "main", "section", "aside", "nav") },
+      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained") },
+      { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between") },
+      { key: "background", label: "Background", kind: "color" },
+      { key: "color", label: "Text colour", kind: "color" },
+      length("padding", "Padding"),
+      length("gap", "Gap"),
+    ],
+    make: () => ({ type: "group", props: { layout: "stack" }, children: [] }),
+  },
+  {
+    type: "columns",
+    label: "Columns",
+    container: true,
+    fields: [],
+    make: () => ({
+      type: "columns",
+      children: [
+        { type: "column", children: [{ type: "paragraph", props: { text: "Left column" } }] },
+        { type: "column", children: [{ type: "paragraph", props: { text: "Right column" } }] },
+      ],
+    }),
+  },
+  { type: "column", label: "Column", container: true, fields: [length("width", "Width")], make: () => ({ type: "column", children: [] }) },
+  { type: "spacer", label: "Spacer", fields: [{ ...length("height", "Height"), required: true }], make: () => ({ type: "spacer", props: { height: "2rem" } }) },
+  {
+    type: "heading",
+    label: "Heading",
+    fields: [
+      { key: "text", label: "Text", kind: "text", required: true },
+      { key: "level", label: "Level", kind: "select", options: opts("", "1", "2", "3", "4", "5", "6") },
+      align,
+    ],
+    make: () => ({ type: "heading", props: { text: "Heading" } }),
+  },
+  {
+    type: "paragraph",
+    label: "Paragraph",
+    fields: [{ key: "text", label: "Text", kind: "longtext" }, align],
+    make: () => ({ type: "paragraph", props: { text: "Write something…" } }),
+  },
+  {
+    type: "button",
+    label: "Button",
+    fields: [
+      { key: "text", label: "Label", kind: "text", required: true },
+      { key: "page", label: "Links to page", kind: "page" },
+      { key: "url", label: "…or URL", kind: "url" },
+      { key: "style", label: "Style", kind: "select", options: opts("", "fill", "outline") },
+    ],
+    make: () => ({ type: "button", props: { text: "Learn more", url: "#" } }),
+  },
+  {
+    type: "image",
+    label: "Image",
+    fields: [
+      { key: "src", label: "Image URL", kind: "url", required: true },
+      { key: "alt", label: "Alternative text", kind: "text" },
+      length("width", "Width"),
+    ],
+    make: () => ({ type: "image", props: { src: "https://", alt: "" } }),
+  },
+  {
+    type: "site-title",
+    label: "Site title",
+    fields: [{ key: "level", label: "Heading level", kind: "select", options: opts("", "0", "1", "2", "3") }],
+    make: () => ({ type: "site-title" }),
+  },
+  {
+    type: "menu",
+    label: "Menu",
+    fields: [{ key: "menu", label: "Menu", kind: "menu", required: true }],
+    make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
+  },
+  {
+    type: "part",
+    label: "Part",
+    templateOnly: true,
+    fields: [{ key: "ref", label: "Part", kind: "part", required: true }],
+    make: (doc) => ({ type: "part", props: { ref: doc.parts?.[0]?.id ?? "" } }),
+  },
+  { type: "content", label: "Page content", templateOnly: true, fields: [], make: () => ({ type: "content" }) },
+  { type: "page-title", label: "Page title", templateOnly: true, fields: [], make: () => ({ type: "page-title" }) },
+];
+
+export function spec(type: string): Spec | undefined {
+  return specs.find((s) => s.type === type);
+}
+
+// insertable lists node types a user may add in a scope. Menus need a menu
+// to point at; column only goes inside columns.
+export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
+  if (parentType === "columns") return specs.filter((s) => s.type === "column");
+  return specs.filter((s) => {
+    if (s.type === "column") return false;
+    if (s.templateOnly && scope !== "template") return false;
+    if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;
+    return true;
+  });
+}
+
+// issuesAt returns issues for a node path or any node under it.
+export function issuesAt<T extends { path: string }>(issues: T[], path: string): T[] {
+  return issues.filter((i) => i.path === path || i.path.startsWith(path + "/"));
+}

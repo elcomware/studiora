@@ -1,0 +1,256 @@
+package wordpress
+
+import (
+	"encoding/json"
+	"fmt"
+	"html"
+	"sort"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+// blockWriter turns design nodes into WordPress block markup, the format of
+// block theme templates and parts.
+type blockWriter struct {
+	doc *design.Document
+	b   strings.Builder
+}
+
+// attrJSON serialises block attributes the way WordPress does, so the
+// comment delimiter can never be closed early: --, <, >, & and quotes are
+// escaped as unicode sequences.
+func attrJSON(attrs map[string]any) string {
+	if len(attrs) == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(attrs) // Go escapes <, > and & already
+	// Escapes are spelled with a backslash constant so no tool or editor
+	// turns them back into the characters they replace.
+	const bs = `\`
+	s := strings.ReplaceAll(string(raw), "--", bs+"u002d"+bs+"u002d")
+	s = strings.ReplaceAll(s, bs+`"`, bs+"u0022")
+	return " " + s
+}
+
+func (w *blockWriter) open(name string, attrs map[string]any) {
+	fmt.Fprintf(&w.b, "<!-- wp:%s%s -->", name, attrJSON(attrs))
+}
+func (w *blockWriter) close(name string) { fmt.Fprintf(&w.b, "<!-- /wp:%s -->", name) }
+func (w *blockWriter) void(name string, attrs map[string]any) {
+	fmt.Fprintf(&w.b, "<!-- wp:%s%s /-->", name, attrJSON(attrs))
+}
+func (w *blockWriter) raw(s string) { w.b.WriteString(s) }
+
+func (w *blockWriter) nodes(nodes []design.Node) {
+	for _, n := range nodes {
+		w.node(n)
+		w.b.WriteByte('\n')
+	}
+}
+
+// pageURL is the permalink of a design page on WordPress with pretty
+// permalinks (the blueprint and the content importer set /%postname%/).
+func (w *blockWriter) pageURL(id string) string {
+	p, ok := w.doc.Page(id)
+	if !ok || p.Home {
+		return "/"
+	}
+	return "/" + p.Slug + "/"
+}
+
+func esc(s string) string { return html.EscapeString(s) }
+
+func (w *blockWriter) node(n design.Node) {
+	switch n.Type {
+	case design.NodeGroup:
+		w.group(n)
+	case design.NodeColumns:
+		w.open("columns", nil)
+		w.raw(`<div class="wp-block-columns">`)
+		w.nodes(n.Children)
+		w.raw(`</div>`)
+		w.close("columns")
+	case design.NodeColumn:
+		attrs := map[string]any{}
+		style := ""
+		if width := n.Prop("width"); width != "" {
+			attrs["width"] = width
+			style = ` style="flex-basis:` + esc(width) + `"`
+		}
+		w.open("column", attrs)
+		w.raw(`<div class="wp-block-column"` + style + `>`)
+		w.nodes(n.Children)
+		w.raw(`</div>`)
+		w.close("column")
+	case design.NodeSpacer:
+		h := n.Prop("height")
+		w.open("spacer", map[string]any{"height": h})
+		w.raw(`<div style="height:` + esc(h) + `" aria-hidden="true" class="wp-block-spacer"></div>`)
+		w.close("spacer")
+	case design.NodeHeading:
+		level := n.Prop("level")
+		if level == "" {
+			level = "2"
+		}
+		attrs := map[string]any{}
+		if level != "2" {
+			attrs["level"] = atoi(level)
+		}
+		class := "wp-block-heading"
+		if a := n.Prop("align"); a != "" {
+			attrs["textAlign"] = a
+			class += " has-text-align-" + a
+		}
+		w.open("heading", attrs)
+		w.raw(fmt.Sprintf(`<h%s class="%s">%s</h%s>`, level, class, esc(n.Prop("text")), level))
+		w.close("heading")
+	case design.NodeParagraph:
+		attrs := map[string]any{}
+		tag := "<p>"
+		if a := n.Prop("align"); a != "" {
+			attrs["align"] = a
+			tag = `<p class="has-text-align-` + a + `">`
+		}
+		w.open("paragraph", attrs)
+		w.raw(tag + esc(n.Prop("text")) + "</p>")
+		w.close("paragraph")
+	case design.NodeButton:
+		href := n.Prop("url")
+		if pg := n.Prop("page"); pg != "" {
+			href = w.pageURL(pg)
+		}
+		attrs, class := map[string]any{}, "wp-block-button"
+		if n.Prop("style") == "outline" {
+			attrs["className"] = "is-style-outline"
+			class += " is-style-outline"
+		}
+		w.open("buttons", nil)
+		w.raw(`<div class="wp-block-buttons">`)
+		w.open("button", attrs)
+		w.raw(fmt.Sprintf(`<div class="%s"><a class="wp-block-button__link wp-element-button" href="%s">%s</a></div>`, class, esc(href), esc(n.Prop("text"))))
+		w.close("button")
+		w.raw(`</div>`)
+		w.close("buttons")
+	case design.NodeImage:
+		w.open("image", nil)
+		w.raw(fmt.Sprintf(`<figure class="wp-block-image"><img src="%s" alt="%s"/></figure>`, esc(n.Prop("src")), esc(n.Prop("alt"))))
+		w.close("image")
+	case design.NodeSiteTitle:
+		attrs := map[string]any{}
+		if l := n.Prop("level"); l != "" && l != "1" {
+			attrs["level"] = atoi(l)
+		}
+		w.void("site-title", attrs)
+	case design.NodeMenu:
+		w.menu(n.Prop("menu"))
+	case design.NodePart:
+		part, _ := w.doc.Part(n.Prop("ref"))
+		w.void("template-part", map[string]any{"slug": part.ID, "area": string(part.Area)})
+	case design.NodeContent:
+		w.void("post-content", map[string]any{"layout": map[string]any{"type": "constrained"}})
+	case design.NodePageTitle:
+		w.void("post-title", map[string]any{"level": 1})
+	}
+}
+
+func (w *blockWriter) group(n design.Node) {
+	attrs := map[string]any{}
+	tag := n.Prop("tag")
+	if tag == "" {
+		tag = "div"
+	}
+	if tag != "div" {
+		attrs["tagName"] = tag
+	}
+	switch n.Prop("layout") {
+	case "constrained":
+		attrs["layout"] = map[string]any{"type": "constrained"}
+	case "row":
+		l := map[string]any{"type": "flex", "flexWrap": "wrap"}
+		if j := n.Prop("justify"); j != "" {
+			l["justifyContent"] = map[string]string{"start": "left", "center": "center", "end": "right", "space-between": "space-between"}[j]
+		}
+		attrs["layout"] = l
+	case "stack":
+		attrs["layout"] = map[string]any{"type": "flex", "orientation": "vertical"}
+	}
+	classes := []string{"wp-block-group"}
+	var styles []string
+	if c := n.Prop("color"); c != "" {
+		attrs["textColor"] = c
+		classes = append(classes, "has-"+c+"-color")
+	}
+	if bg := n.Prop("background"); bg != "" {
+		attrs["backgroundColor"] = bg
+		classes = append(classes, "has-"+bg+"-background-color")
+	}
+	if n.Prop("color") != "" {
+		classes = append(classes, "has-text-color")
+	}
+	if n.Prop("background") != "" {
+		classes = append(classes, "has-background")
+	}
+	spacing := map[string]any{}
+	if p := n.Prop("padding"); p != "" {
+		spacing["padding"] = map[string]string{"top": p, "right": p, "bottom": p, "left": p}
+		styles = append(styles, "padding-top:"+p, "padding-right:"+p, "padding-bottom:"+p, "padding-left:"+p)
+	}
+	if g := n.Prop("gap"); g != "" {
+		spacing["blockGap"] = g
+	}
+	if len(spacing) > 0 {
+		attrs["style"] = map[string]any{"spacing": spacing}
+	}
+	w.open("group", attrs)
+	styleAttr := ""
+	if len(styles) > 0 {
+		styleAttr = ` style="` + esc(strings.Join(styles, ";")) + `"`
+	}
+	w.raw(fmt.Sprintf(`<%s class="%s"%s>`, tag, strings.Join(classes, " "), styleAttr))
+	w.nodes(n.Children)
+	w.raw("</" + tag + ">")
+	w.close("group")
+}
+
+// menu writes a Navigation block with the menu's links inline, so the theme
+// carries its menu without depending on imported content.
+func (w *blockWriter) menu(id string) {
+	m, _ := w.doc.Menu(id)
+	w.open("navigation", map[string]any{"overlayMenu": "mobile"})
+	w.menuItems(m.Items)
+	w.close("navigation")
+}
+
+func (w *blockWriter) menuItems(items []design.MenuItem) {
+	for _, it := range items {
+		url := it.URL
+		if it.Page != "" {
+			url = w.pageURL(it.Page)
+		}
+		attrs := map[string]any{"label": it.Label, "url": url, "kind": "custom"}
+		if len(it.Items) > 0 {
+			w.open("navigation-submenu", attrs)
+			w.menuItems(it.Items)
+			w.close("navigation-submenu")
+			continue
+		}
+		w.void("navigation-link", attrs)
+	}
+}
+
+func atoi(s string) int {
+	n := 0
+	fmt.Sscanf(s, "%d", &n)
+	return n
+}
+
+// sortedKeys is used where deterministic output matters.
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

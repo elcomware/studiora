@@ -1,0 +1,45 @@
+# Studiora
+
+A visual builder for websites, themes and plugins: pages on the left, a large
+canvas in the middle, and settings on the right that follow whatever you
+select. A design is built once in a CMS-neutral format and exported for the
+CMS you need. Today that means WordPress (block themes) and static HTML.
+WooCommerce, Drupal and Joomla are on the [roadmap](docs/ROADMAP.md).
+
+Each project builds one of three things, for a home CMS chosen in New Project:
+
+| Kind | You build | Export |
+|---|---|---|
+| **Website** | the design plus pages and menus | a theme for any supported CMS (content export: M3) |
+| **Theme only** | a reusable design | a theme for any supported CMS |
+| **Plugin only** | code for one CMS (WordPress blocks first) | a plugin for that CMS only |
+
+Why plugins are different: a design describes *what the site looks like*, and
+every CMS can express that. A plugin is *code written against one CMS's
+hooks*, so it cannot be converted automatically. A visual, CMS-neutral plugin
+model is planned (M10).
+
+## Quick start
+
+Prerequisites: Go 1.26+, [Wails 3](https://v3.wails.io), Bun, PHP (lint
+only), Docker (fresh-site verification only), and **Node.js 24.18+** for the
+WordPress live preview (WordPress Playground).
+
+```sh
+wails3 task check          # every fast check: Go, frontend, PHP
+wails3 task dev            # desktop app with hot reload
+wails3 task verify:fresh   # prove WordPress exports install on a stock WordPress (Docker)
+```
+
+## Repository map
+
+| Path | What it is |
+| --- | --- |
+| `main.go`, `internal/` | Go core: domain (neutral design, projects, exports), application, ports, adapters (one per CMS target), Wails presentation |
+| `frontend/` | The app UI: launcher and Studio (one per project window) |
+| `starters/` | Neutral design starters (`designs/`) and per-CMS plugin starters (`plugins/<cms>/`) |
+| `internal/adapters/targets/<cms>/` | One adapter per CMS. WordPress also embeds its companion plugin for local previews (`companion/`) |
+| `tests/fresh/` | Installs exported themes and plugins on a stock WordPress in Docker |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [status](docs/STATUS.md), [decisions](docs/adr/), [contracts](docs/contracts/README.md) |
+
+Read [AGENTS.md](AGENTS.md) before changing anything.

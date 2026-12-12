@@ -1,0 +1,34 @@
+<?php
+/**
+ * Plugin Name:       Studiora Companion
+ * Description:       Connects a local WordPress to the Studiora desktop app. Used only on Studiora's local preview sites; themes and plugins made with Studiora do not need it.
+ * Version:           0.2.0
+ * Requires at least: 6.6
+ * Requires PHP:      7.4
+ * Author:            Studiora
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       studiora
+ *
+ * @package Studiora
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'STUDIORA_VERSION', '0.2.0' );
+define( 'STUDIORA_DIR', plugin_dir_path( __FILE__ ) );
+
+/*
+ * Contract version of the studiora/v1 REST API. The desktop app checks it;
+ * bump it on any breaking change and record the change in docs/contracts/.
+ */
+define( 'STUDIORA_CONTRACT', 2 );
+
+require_once STUDIORA_DIR . 'includes/class-studiora-rest.php';
+
+add_action(
+	'plugins_loaded',
+	static function () {
+		( new Studiora_Rest() )->register();
+	}
+);

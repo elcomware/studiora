@@ -1,0 +1,88 @@
+# Roadmap
+
+Each milestone has exit criteria. A milestone closes only when every
+criterion has evidence in [STATUS](STATUS.md). CMS targets are added one at a
+time, each with a fresh-install check like `tests/fresh`.
+
+## M0: Foundation ✅
+Repository, layering, checks, project kinds (site, theme, plugin), export,
+and a fresh-WordPress verification harness.
+
+## M0.5: CMS-neutral core ✅ (ADR 0008)
+- [x] Neutral design document (`design/site.json`) with vocabulary and validation; node paths shared by issues and preview
+- [x] `Target` port; WordPress target (block theme, plugin) and static HTML target; planned targets listed with milestones
+- [x] New Project picks kind → name → home CMS → starter → folder; starters filtered by kind and CMS
+- [x] One frontend: launcher and a Studio window per project (canvas from `/preview/`, click-to-select, inspector from the vocabulary, autosave with revision checks, undo, device widths)
+- [x] "Export as…" any usable target, with a compatibility report first; plugins only to their CMS
+- [x] Live preview wiring: compile into `.studiora/build`, Playground mounts, rebuild on save
+- [x] `verify:fresh`: compiled themes (Blank, Simple) and the plugin starter install and render on stock WordPress 7.2, every template block parses
+
+## M1: First desktop test
+**New Project → name → WordPress → template or blank → folder → build pages
+and the menu in Studio → live preview → export → verify on a fresh
+WordPress.**
+- [ ] Node.js 24.18+ installed; pin `@wp-playground/cli` to an exact version
+- [ ] Studio window exercised in a real browser engine (Playwright on the Vite build with stubbed bindings): select, edit, autosave, export dialog
+- [ ] Manual run of the whole path in the desktop window, recorded in STATUS
+- [ ] Live preview boots, a saved change shows after refresh, closing the window stops the site, no orphan `node` processes
+- [ ] Runtime failure (port in use, offline first boot) shows the log tail in Studio
+
+## M2: Studio editing depth
+- [ ] Menu editor (add, nest, reorder, link pages or URLs)
+- [ ] Header, footer and template editing on the canvas (the parts list already selects them)
+- [ ] Styles: fonts, sizes, spacing scale; colours beyond the palette editor
+- [ ] Image assets: upload into `design/assets/`; the WordPress target ships them in the theme (removes today's compatibility issue)
+- [ ] Drag and drop on the canvas; keyboard navigation of the node tree
+- [ ] Responsive props per breakpoint, mobile first (props gain breakpoint variants; targets emit media queries or the CMS equivalent)
+
+## M2b: WordPress plugin building
+- [ ] Blocks panel for plugin projects: list, add from templates, edit block.json
+- [ ] Watch `plugin/` and rebuild the live site without a restart
+- [ ] Optional JS build step (`@wordpress/scripts`) run by Go
+- [ ] `verify:fresh` checks every block in the exported plugin registers and renders
+
+## M3: Content export
+- [ ] WordPress: pages, menus and media as WXR + media zip, separate from the theme; `verify:fresh` imports it
+- [ ] Static HTML already contains pages; add media copying from assets
+
+## M4: Cross-cutting foundations (every target must answer each one)
+Each is a neutral setting in the design plus a compatibility check in every
+target, so a CMS that cannot express it says so.
+- [ ] Translations: translatable strings, text domains and `.pot`/`.po` per target
+- [ ] Localisation: multilingual pages and a language switcher (per-CMS mapping)
+- [ ] SEO: per-page title and description, Open Graph, sitemap, canonical URLs
+- [ ] Accessibility: validator warnings (alt text, heading order, contrast, link text); skip links already emitted
+- [ ] Privacy: consent settings, no third-party requests by default
+- [ ] Analytics: provider settings compiled per target, gated by consent
+- [ ] Security: escaping enforced in every compiler (tested); CSP and security headers for static exports
+
+## M5: Icon system
+- [ ] One shared icon set (SVG, licence-clean) available to sites, themes and plugins
+- [ ] `icon` node; targets emit inline SVG or the CMS's icon mechanism
+
+## M6: CMS essentials (fixing each CMS's weak spots)
+Optional companion plugins or configuration built with Studiora, never
+required by exported themes.
+- [ ] WordPress media library folders: folders and subfolders, move, rename, remove, search
+- [ ] Catalogue of weaknesses per CMS, each with its fix and a fresh-install check
+
+## M7: WooCommerce target
+- [ ] Shop templates (product, archive, cart, checkout) as design templates; product nodes; `verify:fresh` with WooCommerce
+
+## M8: Drupal target
+- [ ] Theme (`*.info.yml`, Twig templates, regions, libraries) from the design; fresh Drupal install check
+
+## M9: Joomla target
+- [ ] Template (`templateDetails.xml`, `index.php`, positions) from the design; fresh Joomla install check
+
+## M10: Neutral app model
+Plugins built visually and compiled per CMS: content types, fields, forms,
+roles and permissions, settings, routes and APIs, scheduled tasks and blocks,
+all declarative. Hand-written code stays per CMS as an escape hatch.
+- [ ] Model and validation in `domain/app`; WordPress compiler first
+- [ ] Worked example: a school management system (students, classes, grades, roles) on WordPress, then on a second CMS
+
+## M11: Distribution
+- [ ] Bundle or provision runtimes (Node, or native PHP + SQLite behind `SiteRuntime`)
+- [ ] Signed packages for Linux, macOS and Windows; first-run checks
+- [ ] Web-hosted Studio reusing the frontend, with compilers as WebAssembly

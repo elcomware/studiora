@@ -1,0 +1,336 @@
+package design
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Issue is one problem found in a document, with a path users can follow
+// ("part:header/0/1" for nodes, as on preview output; "tokens.colors[2]").
+type Issue struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+func (i Issue) Error() string { return i.Path + ": " + i.Message }
+
+// ValidationError carries every issue found, not just the first.
+type ValidationError struct{ Issues []Issue }
+
+func (e *ValidationError) Error() string {
+	msgs := make([]string, len(e.Issues))
+	for i, is := range e.Issues {
+		msgs[i] = is.Error()
+	}
+	return "invalid design: " + strings.Join(msgs, "; ")
+}
+
+var (
+	slugRe  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
+	hexRe   = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	lenRe   = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
+	cssBad  = regexp.MustCompile(`[;{}<>\\]`)
+	pageRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	idRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	schemes = []string{"http://", "https://", "mailto:", "tel:", "/", "#"}
+)
+
+// SafeURL reports whether u is a link every target may emit: http(s),
+// mailto, tel, site-relative or a fragment. It rejects javascript: and data:.
+func SafeURL(u string) bool {
+	if u == "" {
+		return false
+	}
+	lu := strings.ToLower(strings.TrimSpace(u))
+	for _, s := range schemes {
+		if strings.HasPrefix(lu, s) {
+			return !strings.HasPrefix(lu, "//")
+		}
+	}
+	return false
+}
+
+// Validate checks the whole document and returns every issue as a
+// *ValidationError, or nil. Targets may assume a valid document.
+func (d Document) Validate() error {
+	v := &validator{doc: d}
+	v.run()
+	if len(v.issues) > 0 {
+		return &ValidationError{Issues: v.issues}
+	}
+	return nil
+}
+
+type validator struct {
+	doc    Document
+	issues []Issue
+}
+
+func (v *validator) add(path, format string, a ...any) {
+	v.issues = append(v.issues, Issue{Path: path, Message: fmt.Sprintf(format, a...)})
+}
+
+func (v *validator) run() {
+	d := v.doc
+	if d.Schema != SchemaVersion {
+		v.add("schema", "unsupported schema %d (this build reads %d)", d.Schema, SchemaVersion)
+		return
+	}
+	if strings.TrimSpace(d.Meta.Name) == "" {
+		v.add("meta.name", "name is required")
+	}
+	v.tokens()
+	uniq := func(kind string, ids []string, re *regexp.Regexp) {
+		seen := map[string]bool{}
+		for i, id := range ids {
+			p := fmt.Sprintf("%s[%d]", kind, i)
+			if !re.MatchString(id) {
+				v.add(p, "invalid id %q", id)
+			}
+			if seen[id] {
+				v.add(p, "duplicate id %q", id)
+			}
+			seen[id] = true
+		}
+	}
+	var partIDs, tplIDs, pageIDs, pageSlugs, menuIDs []string
+	for _, p := range d.Parts {
+		partIDs = append(partIDs, p.ID)
+	}
+	for _, t := range d.Templates {
+		tplIDs = append(tplIDs, t.ID)
+	}
+	for _, p := range d.Pages {
+		pageIDs = append(pageIDs, p.ID)
+		pageSlugs = append(pageSlugs, p.Slug)
+	}
+	for _, m := range d.Menus {
+		menuIDs = append(menuIDs, m.ID)
+	}
+	uniq("parts", partIDs, slugRe)
+	uniq("templates", tplIDs, slugRe)
+	uniq("pages", pageIDs, idRe)
+	uniq("pages.slug", pageSlugs, pageRe)
+	uniq("menus", menuIDs, idRe)
+
+	if _, ok := d.Template("index"); !ok {
+		v.add("templates", `an "index" template is required as the fallback`)
+	}
+	for _, p := range d.Parts {
+		if !slices.Contains([]PartArea{AreaHeader, AreaFooter, AreaGeneral}, p.Area) {
+			v.add("part:"+p.ID, "area must be header, footer or general")
+		}
+		v.nodes("part:"+p.ID, p.Nodes, scopePart)
+	}
+	for _, t := range d.Templates {
+		v.nodes("template:"+t.ID, t.Nodes, scopeTemplate)
+		if n := countType(t.Nodes, NodeContent); n > 1 {
+			v.add("template:"+t.ID, "a template may contain at most one content slot, found %d", n)
+		}
+	}
+	homes := 0
+	for _, p := range d.Pages {
+		if strings.TrimSpace(p.Title) == "" {
+			v.add("page:"+p.ID, "title is required")
+		}
+		if p.Status != PageDraft && p.Status != PagePublished {
+			v.add("page:"+p.ID, "status must be draft or publish")
+		}
+		if p.Template != "" {
+			if _, ok := d.Template(p.Template); !ok {
+				v.add("page:"+p.ID, "unknown template %q", p.Template)
+			}
+		}
+		if p.Home {
+			homes++
+		}
+		v.nodes("page:"+p.ID, p.Nodes, scopePage)
+	}
+	if homes > 1 {
+		v.add("pages", "only one page can be the home page")
+	}
+	for _, m := range d.Menus {
+		v.menuItems("menu:"+m.ID, m.Items, 1)
+	}
+}
+
+func (v *validator) tokens() {
+	t := v.doc.Tokens
+	seen := map[string]bool{}
+	for i, c := range t.Colors {
+		p := fmt.Sprintf("tokens.colors[%d]", i)
+		if !slugRe.MatchString(c.Slug) || seen["c"+c.Slug] {
+			v.add(p, "invalid or duplicate slug %q", c.Slug)
+		}
+		seen["c"+c.Slug] = true
+		if !hexRe.MatchString(c.Value) {
+			v.add(p, "colour must be #rrggbb, got %q", c.Value)
+		}
+	}
+	for i, f := range t.Fonts {
+		p := fmt.Sprintf("tokens.fonts[%d]", i)
+		if !slugRe.MatchString(f.Slug) || seen["f"+f.Slug] {
+			v.add(p, "invalid or duplicate slug %q", f.Slug)
+		}
+		seen["f"+f.Slug] = true
+		if f.Stack == "" || cssBad.MatchString(f.Stack) {
+			v.add(p, "font stack must be a plain CSS font-family list")
+		}
+	}
+	for i, s := range t.FontSizes {
+		p := fmt.Sprintf("tokens.fontSizes[%d]", i)
+		if !slugRe.MatchString(s.Slug) || seen["s"+s.Slug] {
+			v.add(p, "invalid or duplicate slug %q", s.Slug)
+		}
+		seen["s"+s.Slug] = true
+		if !lenRe.MatchString(s.Value) {
+			v.add(p, "size must be a CSS length, got %q", s.Value)
+		}
+	}
+	for name, w := range map[string]string{"contentWidth": t.ContentWidth, "wideWidth": t.WideWidth} {
+		if !lenRe.MatchString(w) {
+			v.add("tokens."+name, "must be a CSS length, got %q", w)
+		}
+	}
+	if _, ok := t.Color(t.Base.Background); !ok {
+		v.add("tokens.base.background", "unknown colour %q", t.Base.Background)
+	}
+	if _, ok := t.Color(t.Base.Text); !ok {
+		v.add("tokens.base.text", "unknown colour %q", t.Base.Text)
+	}
+	if _, ok := t.Font(t.Base.Font); !ok {
+		v.add("tokens.base.font", "unknown font %q", t.Base.Font)
+	}
+	if hf := t.Base.HeadingFont; hf != "" {
+		if _, ok := t.Font(hf); !ok {
+			v.add("tokens.base.headingFont", "unknown font %q", hf)
+		}
+	}
+	if t.Base.LineHeight != "" && !regexp.MustCompile(`^[0-9](\.[0-9]+)?$`).MatchString(t.Base.LineHeight) {
+		v.add("tokens.base.lineHeight", "must be a unitless number like 1.6")
+	}
+}
+
+type scope int
+
+const (
+	scopePart scope = iota
+	scopeTemplate
+	scopePage
+)
+
+// Node paths are "<scope>/<index>/<index>…" where scope is part:<id>,
+// template:<id> or page:<id>: the same paths targets put on preview
+// output, so an issue can select the node it is about.
+func (v *validator) nodes(base string, nodes []Node, sc scope) {
+	for i, n := range nodes {
+		v.node(fmt.Sprintf("%s/%d", base, i), n, sc)
+	}
+}
+
+func (v *validator) node(path string, n Node, sc scope) {
+	spec, ok := Vocabulary[n.Type]
+	if !ok {
+		v.add(path, "unknown node type %q", n.Type)
+		return
+	}
+	if spec.TemplateOnly && sc != scopeTemplate {
+		v.add(path, "%s can only be used in templates", n.Type)
+	}
+	for _, r := range spec.Required {
+		if strings.TrimSpace(n.Prop(r)) == "" {
+			v.add(path, "%s needs %q", n.Type, r)
+		}
+	}
+	for prop, allowed := range spec.Allowed {
+		if !slices.Contains(allowed, n.Prop(prop)) {
+			v.add(path, "%s: %q is not a valid %s", n.Type, n.Prop(prop), prop)
+		}
+	}
+	for _, cp := range colorProps {
+		if c := n.Prop(cp); c != "" {
+			if _, ok := v.doc.Tokens.Color(c); !ok {
+				v.add(path, "unknown colour %q", c)
+			}
+		}
+	}
+	for _, lp := range []string{"padding", "gap", "height", "width"} {
+		if l := n.Prop(lp); l != "" && !lenRe.MatchString(l) {
+			v.add(path, "%s must be a CSS length, got %q", lp, l)
+		}
+	}
+	switch n.Type {
+	case NodePart:
+		if _, ok := v.doc.Part(n.Prop("ref")); !ok {
+			v.add(path, "unknown part %q", n.Prop("ref"))
+		}
+	case NodeMenu:
+		if _, ok := v.doc.Menu(n.Prop("menu")); !ok {
+			v.add(path, "unknown menu %q", n.Prop("menu"))
+		}
+	case NodeButton:
+		v.link(path, n.Prop("page"), n.Prop("url"))
+	case NodeImage:
+		if src := n.Prop("src"); src != "" && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
+			v.add(path, "image src must be a safe URL or a file under assets/")
+		}
+	case NodeColumns:
+		for i, c := range n.Children {
+			if c.Type != NodeColumn {
+				v.add(fmt.Sprintf("%s/%d", path, i), "columns may only contain column nodes")
+			}
+		}
+	}
+	if len(n.Children) > 0 && !spec.Container {
+		v.add(path, "%s cannot have children", n.Type)
+	}
+	for i, c := range n.Children {
+		v.node(fmt.Sprintf("%s/%d", path, i), c, sc)
+	}
+}
+
+func (v *validator) link(path, page, url string) {
+	switch {
+	case page != "" && url != "":
+		v.add(path, "link to a page or a URL, not both")
+	case page != "":
+		if _, ok := v.doc.Page(page); !ok {
+			v.add(path, "unknown page %q", page)
+		}
+	case url != "":
+		if !SafeURL(url) {
+			v.add(path, "unsafe URL %q", url)
+		}
+	}
+}
+
+func (v *validator) menuItems(path string, items []MenuItem, depth int) {
+	if depth > 3 {
+		v.add(path, "menus nest at most 3 levels")
+		return
+	}
+	for i, it := range items {
+		p := fmt.Sprintf("%s/%d", path, i)
+		if strings.TrimSpace(it.Label) == "" {
+			v.add(p, "label is required")
+		}
+		if it.Page == "" && it.URL == "" {
+			v.add(p, "link to a page or a URL")
+		}
+		v.link(p, it.Page, it.URL)
+		v.menuItems(p, it.Items, depth+1)
+	}
+}
+
+func countType(nodes []Node, t NodeType) int {
+	n := 0
+	for _, x := range nodes {
+		if x.Type == t {
+			n++
+		}
+		n += countType(x.Children, t)
+	}
+	return n
+}

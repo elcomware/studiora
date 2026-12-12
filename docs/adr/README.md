@@ -1,0 +1,12 @@
+# Architecture decisions
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-wordpress-first-one-editor.md) | Build the editor inside WordPress first; desktop gives it a home | Superseded by 0008 |
+| [0002](0002-wails-react-go.md) | Desktop: Wails 3 + React/TypeScript, Go owns projects and runtime | Accepted |
+| [0003](0003-playground-runtime.md) | Local sites run on WordPress Playground CLI behind a port | Accepted (prototype) |
+| [0004](0004-studio-opens-in-new-tab.md) | Open Studio is one click into a dedicated tab or window | Superseded by 0008 (one Studio window per project remains) |
+| [0005](0005-theme-and-content-export-separate.md) | Theme and content export separately | Accepted |
+| [0006](0006-block-themes-only.md) | The WordPress target emits block themes and native blocks only | Accepted (scope narrowed by 0008) |
+| [0007](0007-project-kinds.md) | Projects build a website, a theme only, or a plugin only | Accepted |
+| [0008](0008-generic-core-cms-targets.md) | CMS-neutral design document; one target adapter per CMS; one Studio | Accepted |

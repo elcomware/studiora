@@ -1,0 +1,17 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "studiora-starter/hello",
+	"version": "0.1.0",
+	"title": "Hello (Studiora Starter)",
+	"category": "widgets",
+	"icon": "smiley",
+	"description": "A server-rendered starter block. Change render.php to change its output.",
+	"attributes": {
+		"message": { "type": "string", "default": "" }
+	},
+	"supports": { "html": false, "color": { "background": true, "text": true }, "spacing": { "padding": true } },
+	"textdomain": "studiora-starter",
+	"editorScript": "file:./editor.js",
+	"render": "file:./render.php"
+}
