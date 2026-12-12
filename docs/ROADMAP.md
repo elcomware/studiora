@@ -21,7 +21,7 @@ and a fresh-WordPress verification harness.
 **New Project → name → WordPress → template or blank → folder → build pages
 and the menu in Studio → live preview → export → verify on a fresh
 WordPress.**
-- [ ] Node.js 24.18+ installed; pin `@wp-playground/cli` to an exact version
+- [x] Runtime without a local Node.js: Playground runs in Docker when Node 24.18+ is missing; `@wp-playground/cli` pinned to 3.1.68 (`verify:live`)
 - [ ] Studio window exercised in a real browser engine (Playwright on the Vite build with stubbed bindings): select, edit, autosave, export dialog
 - [ ] Manual run of the whole path in the desktop window, recorded in STATUS
 - [ ] Live preview boots, a saved change shows after refresh, closing the window stops the site, no orphan `node` processes

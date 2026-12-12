@@ -20,15 +20,18 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 is next._
 | A **website** (Blank) and a **theme** (Simple) compiled from the neutral design install, activate and render on **stock WordPress 7.2** (MySQL, Apache) without the companion plugin; every template and part parses into registered core blocks; Simple's menu links to `/about/`; no PHP errors | `task verify:fresh` | HTTP on real WordPress |
 | A **plugin** project exports a plugin that installs, registers `<slug>/hello` and renders it on a page | `task verify:fresh` | HTTP on real WordPress |
 | Companion plugin serves `studiora/v1/status` contract 2; anonymous gets 401 | `task verify:fresh` | real WordPress |
-| Frontend builds; desktop binary compiles and links | `bun run build`, `go build .` | build |
+| **Live preview boots for real** (Playground 3.1.68 in Docker `node:24-slim`, as the user): the compiled theme is active and renders, a saved design change shows on the running site, no container is left behind | `task verify:live` | real runtime, HTTP |
+| Readiness waits for the CLI's "Ready!" line: HTTP answers before the blueprint has activated the theme (found by `verify:live`) | `TestNotReadyUntilBlueprintFinished` | unit |
+| Frontend builds; desktop binary compiles, links and opens its launcher window (Linux Mint 22.3, WebKitGTK 2.52) | `go build .`, manual launch | build, native window |
 
 ## Not yet proven
 - **Studio in a real browser engine or the desktop window.** The UI typechecks, its logic is unit-tested and the app builds, but nothing has clicked through it yet. M1 adds a Playwright check and a recorded manual run.
-- **Live preview on Playground.** Node.js is not installed on the dev machine (Playground needs 24.18+). The runtime is tested with fakes only, and `@wp-playground/cli` is unpinned.
+- **Live preview from the Studio window.** `verify:live` drives the same services the window calls; nobody has clicked the button yet. Docker mode uses host networking (Linux; Docker Desktop needs it enabled).
 - **Static HTML export on a web server.** Links are checked in unit tests; no server has served an export yet.
 - Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
 
 ## Bugs found by verification and fixed
+- The live site was reported ready before Playground's blueprint had activated the theme (WordPress answers HTTP early). The runtime now also waits for the CLI's ready line.
 - The file-writing tool decoded `-` escape sequences in Go source into literal `--`, which would have let a menu label end a WordPress block comment. Escapes are now built from a backslash constant, and a test asserts the escaped output.
 - The validator joined child node paths with `.` while preview marks used `/`; issues could not select their node. One scheme now, with a test.
 - Plugin starter personalisation corrupted block.json when a name contained a double quote. Fixed earlier, with a test.
