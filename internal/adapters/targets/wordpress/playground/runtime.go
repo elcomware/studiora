@@ -191,6 +191,14 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	r.mu.Unlock()
 
 	port := spec.Port
+	if port != 0 {
+		// Fail before downloading or booting anything.
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err != nil {
+			return ports.Site{}, fmt.Errorf("port %d is already in use by another program; stop it or let Studiora pick a free port", port)
+		}
+		ln.Close()
+	}
 	if port == 0 {
 		var err error
 		if port, err = freePort(); err != nil {

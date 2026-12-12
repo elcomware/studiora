@@ -178,3 +178,49 @@ func TestExportAsThroughAPI(t *testing.T) {
 		t.Fatal("no runtime registered: live must report why it is unavailable")
 	}
 }
+
+type fakeRuntime struct{ running map[string]bool }
+
+func (f *fakeRuntime) Check(context.Context) error { return nil }
+func (f *fakeRuntime) Start(_ context.Context, s ports.SiteSpec) (ports.Site, error) {
+	f.running[s.ProjectID] = true
+	return ports.Site{ProjectID: s.ProjectID, State: ports.SiteRunning, URL: "http://127.0.0.1:1"}, nil
+}
+func (f *fakeRuntime) Stop(_ context.Context, id string) error { delete(f.running, id); return nil }
+func (f *fakeRuntime) Status(id string) ports.Site {
+	if f.running[id] {
+		return ports.Site{ProjectID: id, State: ports.SiteRunning}
+	}
+	return ports.Site{ProjectID: id, State: ports.SiteStopped}
+}
+func (f *fakeRuntime) StopAll(context.Context) error { f.running = map[string]bool{}; return nil }
+
+// Closing a project's Studio window stops its live site (and only its own).
+func TestStudioClosedStopsLiveSite(t *testing.T) {
+	rt := &fakeRuntime{running: map[string]bool{}}
+	reg := registry.New().Add(wordpress.Target{}, rt).Add(html.Target{}, nil)
+	store := &fsstore.Store{}
+	ui := &fakeUI{}
+	a := &API{
+		Projects: &projects.Service{Store: store, Recents: recents{}, Targets: reg, Clock: clock{}, IDs: ids{},
+			Starters: starters.New(embedded.Designs, embedded.Plugins)},
+		Studio:  &studio.Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}},
+		Windows: ui, Dialogs: ui,
+	}
+	dir := create(t, a)
+	w, err := a.LoadWorkspace(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site, err := a.StartLive(ctx, dir); err != nil || site.State != ports.SiteRunning {
+		t.Fatalf("start: %+v %v", site, err)
+	}
+	a.StudioClosed(ctx, "some-other-project")
+	if !rt.running[w.Manifest.ID] {
+		t.Fatal("closing another window stopped this site")
+	}
+	a.StudioClosed(ctx, w.Manifest.ID)
+	if rt.running[w.Manifest.ID] {
+		t.Fatal("closing the Studio window left its site running")
+	}
+}

@@ -29,6 +29,7 @@ export function Studio(props: { dir: string }) {
   const [device, setDevice] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [liveError, setLiveError] = useState("");
   const docRef = useRef<Doc | null>(null);
   const inFlight = useRef(false);
 
@@ -155,11 +156,12 @@ export function Studio(props: { dir: string }) {
         <button onClick={undo} disabled={!past.length} title="Undo (Ctrl+Z)">
           Undo
         </button>
-        {home?.live && <LiveControl dir={props.dir} />}
+        {home?.live && <LiveControl dir={props.dir} onError={setLiveError} />}
         <button className="primary" onClick={() => setExporting(true)}>
           Export as…
         </button>
       </header>
+      {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
       {message && (
         <p className="banner warn strip" role="status">
           {message}
@@ -376,10 +378,27 @@ function PageSettings(props: {
 
 // LiveControl runs the project on its home CMS (WordPress via Playground)
 // and opens it in the browser.
-function LiveControl(props: { dir: string }) {
+// LiveErrorPanel shows why the live site failed, including the runtime's
+// log tail, so a port clash or an offline first boot can be diagnosed.
+function LiveErrorPanel(props: { message: string; onDismiss: () => void }) {
+  const [summary, ...rest] = props.message.split(": ");
+  return (
+    <div className="banner error strip live-panel" role="alert">
+      <div className="live-panel-head">
+        <strong>Live preview failed.</strong> <span>{summary}</span>
+        <button className="link" onClick={props.onDismiss}>
+          Dismiss
+        </button>
+      </div>
+      {rest.length > 0 && <pre>{rest.join(": ")}</pre>}
+    </div>
+  );
+}
+
+function LiveControl(props: { dir: string; onError: (message: string) => void }) {
   const [site, setSite] = useState<Site | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const setError = props.onError;
 
   useEffect(() => {
     Desktop.LiveStatus(props.dir).then(setSite).catch(() => undefined);
@@ -427,11 +446,6 @@ function LiveControl(props: { dir: string }) {
           {busy ? "Starting live site…" : "Live preview"}
         </button>
       )}
-      {error && (
-        <span className="live-error" role="alert" title={error}>
-          {error}
-        </span>
-      )}
     </span>
   );
 }
@@ -441,6 +455,7 @@ function LiveControl(props: { dir: string }) {
 function PluginStudio(props: { ws: Workspace }) {
   const { ws } = props;
   const [exporting, setExporting] = useState(false);
+  const [liveError, setLiveError] = useState("");
   const home = ws.targets?.find((t) => t.home);
   return (
     <div className="studio plugin">
@@ -448,11 +463,12 @@ function PluginStudio(props: { ws: Workspace }) {
         <strong>{ws.manifest.name}</strong>
         <span className="badge">{home?.name ?? ws.manifest.target} plugin</span>
         <div className="grow" />
-        {home?.live && <LiveControl dir={ws.dir} />}
+        {home?.live && <LiveControl dir={ws.dir} onError={setLiveError} />}
         <button className="primary" onClick={() => setExporting(true)}>
           Export…
         </button>
       </header>
+      {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
       <main className="plugin-body">
         <h1>Plugin project</h1>
         <p>

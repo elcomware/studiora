@@ -22,10 +22,10 @@ and a fresh-WordPress verification harness.
 and the menu in Studio → live preview → export → verify on a fresh
 WordPress.**
 - [x] Runtime without a local Node.js: Playground runs in Docker when Node 24.18+ is missing; `@wp-playground/cli` pinned to 3.1.68 (`verify:live`)
-- [ ] Studio window exercised in a real browser engine (Playwright on the Vite build with stubbed bindings): select, edit, autosave, export dialog
+- [x] Studio exercised in a real browser engine against the real Go services (Playwright/Chromium, bindings over an HTTP bridge): wizard, click-to-select on the canvas, edit, autosave, validation, add page + undo, device width, export dialog and both zips (`verify:e2e`)
 - [ ] Manual run of the whole path in the desktop window, recorded in STATUS
-- [ ] Live preview boots, a saved change shows after refresh, closing the window stops the site, no orphan `node` processes
-- [ ] Runtime failure (port in use, offline first boot) shows the log tail in Studio
+- [ ] Live preview boots, a saved change shows after refresh, closing the window stops the site, no orphan `node` processes _(boot, change and no leftover container proven by `verify:live`; close→stop proven with a fake runtime; needs the native window)_
+- [ ] Runtime failure (port in use, offline first boot) shows the log tail in Studio _(port in use fails in under a second with a clear message, `verify:live`; Studio shows errors in a panel with the log tail; offline first boot not yet tried)_
 
 ## M2: Studio editing depth
 - [ ] Menu editor (add, nest, reorder, link pages or URLs)

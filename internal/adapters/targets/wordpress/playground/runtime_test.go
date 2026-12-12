@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -219,5 +220,23 @@ func TestLineWatcherAcrossWrites(t *testing.T) {
 	w.Write([]byte(" Ready! WordPress is running"))
 	if !w.Seen() {
 		t.Fatal("missed")
+	}
+}
+
+func TestStartRefusesBusyPortBeforeLaunching(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	launched := false
+	r := &Runtime{
+		Engine: EngineNode, NodeVersion: func(context.Context) (string, error) { return "v24.18.0", nil },
+		Launch: func(string, []string, string, io.Writer) (Process, error) { launched = true; return newFakeProc(), nil },
+	}
+	s := testSpec(t)
+	s.Port = ln.Addr().(*net.TCPAddr).Port
+	if _, err := r.Start(context.Background(), s); err == nil || !strings.Contains(err.Error(), "already in use") || launched {
+		t.Fatalf("err=%v launched=%v", err, launched)
 	}
 }

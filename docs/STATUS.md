@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 is next._
+_Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (2 of 5 criteria closed)._
 
 ## Evidence
 
@@ -22,15 +22,19 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 is next._
 | Companion plugin serves `studiora/v1/status` contract 2; anonymous gets 401 | `task verify:fresh` | real WordPress |
 | **Live preview boots for real** (Playground 3.1.68 in Docker `node:24-slim`, as the user): the compiled theme is active and renders, a saved design change shows on the running site, no container is left behind | `task verify:live` | real runtime, HTTP |
 | Readiness waits for the CLI's "Ready!" line: HTTP answers before the blueprint has activated the theme (found by `verify:live`) | `TestNotReadyUntilBlueprintFinished` | unit |
+| **Studio in a real browser engine** (Chromium, Playwright 1.66 in Docker) driving the real Go services through an HTTP bridge that reuses the Wails binding IDs: wizard (planned CMSs disabled with their milestone), create, open Studio, click a heading and a button on the canvas to select them, edit text → autosaved to disk, invalid edit → not saved with the reason, add page + undo, mobile width, export dialog (planned target refused, HTML and WordPress zips with the compatibility report) | `task verify:e2e` | real browser, filesystem |
+| Closing a Studio window stops its live site | `TestStudioClosedStopsLiveSite` | unit (fake runtime) |
+| A busy fixed port fails at once with "already in use" instead of a 2-minute timeout | `TestStartRefusesBusyPortBeforeLaunching`, `verify:live` | unit, real runtime |
 | Frontend builds; desktop binary compiles, links and opens its launcher window (Linux Mint 22.3, WebKitGTK 2.52) | `go build .`, manual launch | build, native window |
 
 ## Not yet proven
-- **Studio in a real browser engine or the desktop window.** The UI typechecks, its logic is unit-tested and the app builds, but nothing has clicked through it yet. M1 adds a Playwright check and a recorded manual run.
-- **Live preview from the Studio window.** `verify:live` drives the same services the window calls; nobody has clicked the button yet. Docker mode uses host networking (Linux; Docker Desktop needs it enabled).
+- **Studio in the desktop window (WebKitGTK).** `verify:e2e` proves the UI in Chromium against the real services; the native window, its file dialog and the real Wails bindings still need the recorded manual run.
+- **Live preview from the Studio window.** `verify:live` drives the same services the window calls; nobody has clicked the button yet. Offline first boot is untried. Docker mode uses host networking (Linux; Docker Desktop needs it enabled).
 - **Static HTML export on a web server.** Links are checked in unit tests; no server has served an export yet.
 - Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
 
 ## Bugs found by verification and fixed
+- A fixed live-preview port that was already taken failed only after a 2-minute timeout. The runtime now checks the port first.
 - The live site was reported ready before Playground's blueprint had activated the theme (WordPress answers HTTP early). The runtime now also waits for the CLI's ready line.
 - The file-writing tool decoded `-` escape sequences in Go source into literal `--`, which would have let a menu label end a WordPress block comment. Escapes are now built from a backslash constant, and a test asserts the escaped output.
 - The validator joined child node paths with `.` while preview marks used `/`; issues could not select their node. One scheme now, with a test.

@@ -12,6 +12,7 @@ package live
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -33,6 +34,7 @@ import (
 	"studiora/internal/application/studio"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
+	"studiora/internal/ports"
 	embedded "studiora/starters"
 )
 
@@ -116,5 +118,39 @@ func TestLivePreview(t *testing.T) {
 	t.Log("a saved design change shows on the running site")
 	if err := ss.StopLive(ctx, sum.Dir); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A port clash must fail at once with a clear message, which Studio shows
+// in its live-preview error panel.
+func TestLivePreviewPortInUse(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+	rt := &playground.Runtime{CacheDir: filepath.Join(tmp, "npm"), ReadyTimeout: 3 * time.Minute}
+	if err := rt.Check(ctx); err != nil {
+		t.Skip(err)
+	}
+	defer rt.StopAll(context.Background())
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	l := project.Layout{Root: filepath.Join(tmp, "p")}
+	build := l.Build("wordpress")
+	if err := os.MkdirAll(filepath.Join(build, "p"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, err = rt.Start(ctx, ports.SiteSpec{ProjectID: "p_port", Name: "Port", Slug: "p", Kind: project.KindPlugin,
+		Layout: l, BuildDir: build, Pins: wordpress.DefaultPins, Port: port})
+	if err == nil {
+		t.Fatal("started on a port that is in use")
+	}
+	t.Logf("failed after %s: %.300s", time.Since(start).Round(time.Second), err)
+	if !strings.Contains(err.Error(), "already in use") || time.Since(start) > 5*time.Second {
+		t.Fatalf("error does not explain the port clash: %v", err)
 	}
 }
