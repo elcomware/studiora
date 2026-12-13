@@ -85,10 +85,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
 
   // Unbuilt commands are shown, disabled, with the plan item that brings them.
-  await ribbon.getByRole("tab", { name: "Content" }).click();
-  const rows = page.locator('[data-command="rows"]');
-  await expect(rows).toBeDisabled();
-  await expect(rows).toHaveAttribute("title", /R6/);
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  const presets = page.locator('[data-command="header-presets"]');
+  await expect(presets).toBeDisabled();
+  await expect(presets).toHaveAttribute("title", /R4/);
 
   // General › Site colours opens the colour scheme in the inspector.
   await ribbon.getByRole("tab", { name: "General" }).click();
@@ -133,8 +133,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // The command search finds commands on any tab, and says when an
   // unbuilt one comes.
   const search = page.getByRole("searchbox", { name: "Find a command" });
-  await search.fill("rows and cells");
-  await expect(page.getByRole("option", { name: /Rows and cells/ })).toContainText("R6");
+  await search.fill("header presets");
+  await expect(page.getByRole("option", { name: /Presets/ }).first()).toContainText("R4");
   await search.fill("site colours");
   await search.press("Enter");
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
@@ -377,6 +377,52 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading.locator("a")).toHaveAttribute("href", "https://example.com/hours");
   await expect(freshHeading).toHaveText("Fresh bread, every morning");
+
+  // Content (R6): the home page's template shows the page title, then
+  // hides it; Rows and cells adds a row whose cells are re-laid.
+  await ribbon.getByRole("tab", { name: "Content" }).click();
+  const pageTitle = page.locator('[data-command="page-title"]');
+  await expect(pageTitle).toHaveAttribute("aria-pressed", "false");
+  await pageTitle.click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(pageTitle).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.locator("h1.page-title")).toHaveCount(1);
+  await pageTitle.click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("h1.page-title")).toHaveCount(0);
+  // The heading sits in a row: Cells selects that row and re-lays it.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  const rowsCmd = page.locator('[data-command="rows"]');
+  await expect(rowsCmd).toHaveText(/Cells/);
+  await rowsCmd.click();
+  await expect(page.locator(".inspector h3", { hasText: "Columns" })).toBeVisible();
+  await expect(page.locator("#row-layout")).toBeFocused();
+  await expect(page.locator('#row-layout [data-layout="2"]')).toHaveAttribute("aria-checked", "true");
+  const services = canvas.locator(".columns", { hasText: "Why us" });
+  await page.locator('#row-layout [data-layout="3"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(services.locator(".column")).toHaveCount(3);
+  await page.locator('#row-layout [data-layout="2"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(services.locator(".column")).toHaveCount(2);
+  await expect(services.locator(".column").last()).toContainText("Why us");
+  // With nothing selected, Rows and cells adds a row at the end of the page.
+  await page
+    .locator(".inspector")
+    .getByRole("button", { name: /settings$/ })
+    .click();
+  await expect(rowsCmd).toHaveText(/Rows and cells/);
+  await rowsCmd.click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const row = canvas.locator(".columns", { hasText: "Cell 1" });
+  await expect(row.locator(".column")).toHaveCount(2);
+  await page.locator('#row-layout [data-layout="25-50-25"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(row.locator(".column")).toHaveCount(3);
+  await expect(row.locator(".column").nth(1)).toHaveAttribute("style", /--basis:\s*50%/);
+  await page.locator(".inspector").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(row).toHaveCount(0);
 
   // Slideshow (R11): two slides after the heading, then a fade transition.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();

@@ -3,7 +3,22 @@ import { ImageField } from "./assets";
 import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
-import { getNode, insert, insertable, move, parsePath, remove, scopeLabel, setProp, spec, type Doc, type Field } from "./doc";
+import {
+  columnLayouts,
+  getNode,
+  insert,
+  insertable,
+  layoutOf,
+  move,
+  parsePath,
+  remove,
+  scopeLabel,
+  setProp,
+  setRowLayout,
+  spec,
+  type Doc,
+  type Field,
+} from "./doc";
 
 // The inspector edits whatever is selected. Its controls come from the
 // vocabulary specs, so a new node type needs no new inspector code.
@@ -67,6 +82,29 @@ export function NodeInspector(props: {
             }}
           />
         ),
+      )}
+      {node.type === "columns" && (
+        <div className="field">
+          <span id="row-layout-label">Cells</span>
+          <div id="row-layout" className="layout-picker" role="radiogroup" aria-labelledby="row-layout-label" tabIndex={-1}>
+            {columnLayouts.map((l) => (
+              <button
+                key={l.id}
+                role="radio"
+                aria-checked={layoutOf(node) === l.id}
+                aria-label={l.label}
+                title={l.label}
+                data-layout={l.id}
+                onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
+              >
+                {l.widths.map((w, i) => (
+                  <span key={i} style={w ? { flex: `0 0 ${w}` } : undefined} />
+                ))}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">Fewer cells move their elements into the last cell kept.</p>
+        </div>
       )}
       {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">This element has no settings.</p>}
       {ready.boxStyles && <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />}

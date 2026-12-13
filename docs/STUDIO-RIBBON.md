@@ -182,6 +182,17 @@ before Codex compiles it. Codex starts a batch only after Claude's
     its CSS in theme.json and enqueues the script from `functions.php`.
     Each area is a template part the owner fills in the Site Editor.
 
+- **R6 finished (2026-12-13).** Content › Page title shows or hides the
+  page title in the template of the page on screen. The title goes right
+  above the content slot, and the button shows whether it is there.
+  Content › Rows and cells adds a row of two cells where the user is
+  working. When the selection is already inside a row, the command reads
+  Cells and selects that row. The row's inspector picks one of eight cell
+  layouts: one to four equal cells, wide and narrow, narrow and wide,
+  three quarters and one, and wide centre. When a layout drops cells, their
+  elements move into the last cell kept. No schema change: rows are
+  `columns` with `column` widths, which both targets already compile.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

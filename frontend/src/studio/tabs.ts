@@ -12,6 +12,10 @@ import {
   addSidebar,
   setSidebar,
   templateFor,
+  pageTitleOf,
+  togglePageTitle,
+  rowOf,
+  makeRow,
   insert,
   type Doc,
   type Page,
@@ -225,6 +229,51 @@ function areaCmd(ctx: TabContext): Command {
             ? insert(ctx.doc, `part:${target.id}`, node)
             : null;
       if (r) ctx.edit(r.doc, r.path);
+    },
+  };
+}
+
+// pageTitleCmd shows or hides the page title in the template of the page
+// on screen (the title sits above the content slot).
+function pageTitleCmd(ctx: TabContext): Command {
+  const tpl = templateFor(ctx.doc, ctx.page);
+  return {
+    id: "page-title",
+    label: "Page title",
+    icon: "title",
+    keywords: "heading title show hide",
+    pressed: !!tpl && !!pageTitleOf(ctx.doc, tpl.id),
+    disabled: tpl ? undefined : "Add a page first",
+    run: () => {
+      const r = tpl && togglePageTitle(ctx.doc, tpl.id);
+      if (r) ctx.edit(r.doc, r.path);
+    },
+  };
+}
+
+// rowsCmd selects the row around the selection, whose inspector picks its
+// cells, or adds a row of two cells where the user is working.
+function rowsCmd(ctx: TabContext): Command {
+  const row = ctx.selected ? rowOf(ctx.doc, ctx.selected) : "";
+  return {
+    id: "rows",
+    label: row ? "Cells" : "Rows and cells",
+    icon: "rows",
+    keywords: "row cells columns layout grid",
+    disabled: ctx.page || ctx.selected ? undefined : "Add a page first",
+    run: () => {
+      const focus = () =>
+        requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("row-layout")?.focus()));
+      if (row) {
+        ctx.select(row);
+        focus();
+        return;
+      }
+      const r = insertNear(ctx.doc, ctx.selected, `page:${ctx.page!.id}`, makeRow("2"));
+      if (r) {
+        ctx.edit(r.doc, r.path);
+        focus();
+      }
     },
   };
 }
@@ -567,7 +616,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Page layout",
           commands: [
-            soon("page-title", "Page title", "title", "R6 · page title"),
+            pageTitleCmd(ctx),
             {
               id: "page-template",
               label: "Template",
@@ -583,11 +632,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
         },
         {
           label: "Columns",
-          commands: [
-            insertCmd(ctx, "columns", "columns"),
-            insertCmd(ctx, "group", "group"),
-            soon("rows", "Rows and cells", "rows", "R6 · rows and cells"),
-          ],
+          commands: [insertCmd(ctx, "columns", "columns"), insertCmd(ctx, "group", "group"), rowsCmd(ctx)],
         },
       ],
     },

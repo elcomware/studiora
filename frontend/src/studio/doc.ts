@@ -394,6 +394,92 @@ export function setSidebar(doc: Doc, templateId: string, patch: { side?: "left" 
   return next;
 }
 
+// columnLayouts are the cell layouts of a row (a columns node). An empty
+// width shares the row equally.
+export const columnLayouts: { id: string; label: string; widths: string[] }[] = [
+  { id: "1", label: "One cell", widths: [""] },
+  { id: "2", label: "Two equal cells", widths: ["", ""] },
+  { id: "3", label: "Three equal cells", widths: ["", "", ""] },
+  { id: "4", label: "Four equal cells", widths: ["", "", "", ""] },
+  { id: "67-33", label: "Wide and narrow", widths: ["66.66%", "33.33%"] },
+  { id: "33-67", label: "Narrow and wide", widths: ["33.33%", "66.66%"] },
+  { id: "75-25", label: "Three quarters and one", widths: ["75%", "25%"] },
+  { id: "25-50-25", label: "Wide centre", widths: ["25%", "50%", "25%"] },
+];
+
+// layoutOf names a row's current layout, or "" when it matches none.
+export function layoutOf(row: DNode): string {
+  const widths = (row.children ?? []).map((c) => c.props?.width ?? "");
+  return columnLayouts.find((l) => l.widths.join("|") === widths.join("|"))?.id ?? "";
+}
+
+// makeRow is a new row with a layout's cells, each holding a paragraph.
+export function makeRow(layout: string): DNode {
+  const l = columnLayouts.find((x) => x.id === layout) ?? columnLayouts[1];
+  return {
+    type: "columns",
+    children: l.widths.map((w, i) => ({
+      type: "column",
+      ...(w ? { props: { width: w } } : {}),
+      children: [{ type: "paragraph", props: { text: `Cell ${i + 1}` } }],
+    })),
+  };
+}
+
+// setRowLayout gives the row at path a layout's cells. Cells it drops
+// hand their elements to the last cell kept, so no content is lost.
+export function setRowLayout(doc: Doc, path: string, layout: string): Doc {
+  const l = columnLayouts.find((x) => x.id === layout);
+  const next = clone(doc);
+  const row = getNode(next, path);
+  if (!l || row?.type !== "columns") return doc;
+  const cells = row.children ?? [];
+  const keep = cells.slice(0, l.widths.length);
+  for (const dropped of cells.slice(l.widths.length)) {
+    const last = keep[keep.length - 1];
+    last.children = [...(last.children ?? []), ...(dropped.children ?? [])];
+  }
+  while (keep.length < l.widths.length) keep.push({ type: "column", children: [] });
+  keep.forEach((c, i) => {
+    const props: Props = { ...(c.props ?? {}) };
+    if (l.widths[i]) props.width = l.widths[i];
+    else delete props.width;
+    if (Object.keys(props).length) c.props = props;
+    else delete c.props;
+  });
+  row.children = keep;
+  return next;
+}
+
+// rowOf is the path of the row (columns) at or around a path, or "".
+export function rowOf(doc: Doc, path: string): string {
+  for (let at = path; at;) {
+    if (getNode(doc, at)?.type === "columns") return at;
+    const p = parsePath(at);
+    if (!p || p.indexes.length <= 1) return "";
+    at = parentOf(at);
+  }
+  return "";
+}
+
+// pageTitleOf is the path of a template's page title, or "".
+export function pageTitleOf(doc: Doc, templateId: string): string {
+  return findFirst(doc, `template:${templateId}`, "page-title");
+}
+
+// togglePageTitle shows the page title above a template's content slot
+// (at its top when it has none), or removes it when it is there.
+export function togglePageTitle(doc: Doc, templateId: string): { doc: Doc; path: string } | null {
+  const tpl = doc.templates?.find((t) => t.id === templateId);
+  if (!tpl) return null;
+  const at = pageTitleOf(doc, templateId);
+  if (at) return { doc: remove(doc, at), path: "" };
+  const content = findFirst(doc, `template:${templateId}`, "content");
+  const p = parsePath(content);
+  if (!content || !p) return insert(doc, `template:${templateId}`, { type: "page-title" }, 0);
+  return insert(doc, parentOf(content), { type: "page-title" }, p.indexes[p.indexes.length - 1]);
+}
+
 // uniqueAreaName is a widget area name not yet used in the design.
 export function uniqueAreaName(doc: Doc): string {
   const used = new Set<string>();

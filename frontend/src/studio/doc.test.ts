@@ -28,6 +28,12 @@ import {
   iconNames,
   socialServices,
   updatePage,
+  makeRow,
+  setRowLayout,
+  layoutOf,
+  rowOf,
+  togglePageTitle,
+  pageTitleOf,
   type Doc,
 } from "./doc";
 
@@ -249,5 +255,43 @@ describe("page template", () => {
     expect(set.pages!.find((p) => p.id === "about")!.template).toBe("index");
     const cleared = updatePage(set, "about", { template: "" });
     expect(cleared.pages!.find((p) => p.id === "about")).not.toHaveProperty("template");
+  });
+});
+
+describe("rows and cells (R6)", () => {
+  it("adds a row, changes its cells and keeps every element", () => {
+    const d = simple();
+    const r = insert(d, "page:about", makeRow("3"))!;
+    expect(layoutOf(getNode(r.doc, r.path)!)).toBe("3");
+    expect(rowOf(r.doc, `${r.path}/2/0`)).toBe(r.path);
+    const two = setRowLayout(r.doc, r.path, "67-33");
+    const row = getNode(two, r.path)!;
+    expect(layoutOf(row)).toBe("67-33");
+    expect(row.children!.map((c) => c.props?.width)).toEqual(["66.66%", "33.33%"]);
+    // The third cell's paragraph moved into the last cell kept.
+    expect(row.children![1].children!.map((n) => n.props?.text)).toEqual(["Cell 2", "Cell 3"]);
+    const four = getNode(setRowLayout(two, r.path, "4"), r.path)!;
+    expect(four.children!.map((c) => c.props)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(four.children![3].children).toEqual([]);
+    // Only rows change; the original document is untouched.
+    expect(setRowLayout(r.doc, "page:about/0", "2")).toBe(r.doc);
+    expect(getNode(r.doc, r.path)!.children).toHaveLength(3);
+  });
+});
+
+describe("page title (R6)", () => {
+  it("hides the page title, then shows it again above the content slot", () => {
+    const d = simple();
+    const was = pageTitleOf(d, "page");
+    expect(getNode(d, was)?.type).toBe("page-title");
+    const off = togglePageTitle(d, "page")!;
+    expect(pageTitleOf(off.doc, "page")).toBe("");
+    const content = findFirst(off.doc, "template:page", "content");
+    const on = togglePageTitle(off.doc, "page")!;
+    expect(getNode(on.doc, on.path)?.type).toBe("page-title");
+    expect(parentOf(on.path)).toBe(parentOf(content));
+    // The title sits right before the content slot, which moved down one.
+    expect(findFirst(on.doc, "template:page", "content")).toBe(`${parentOf(content)}/${Number(content.split("/").pop()) + 1}`);
+    expect(togglePageTitle(d, "missing")).toBeNull();
   });
 });
