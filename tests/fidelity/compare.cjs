@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -31,54 +32,63 @@ const components = {
   button: [".button", ".wp-block-button__link", button],
   "content width": [".content", ".wp-block-post-content", box],
   "content child width": [".content > :first-child", ".wp-block-post-content > :first-child", ["width", "max-width"]],
-  group: [".group", ".wp-block-group", [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
-  columns: [".columns", ".wp-block-columns", [...box, "margin-top", "margin-bottom"]],
-  "column geometry": [
-    ".columns > .column", ".wp-block-columns > .wp-block-column",
-    ["width", "height", "left in parent", "top in parent"],
-  ],
+  // The S4 probe measures the slideshow and generated sidebar layout directly.
+  group: [".group", ".wp-block-group:not(.studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
+    [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
+  columns: [".columns", ".wp-block-columns:not(.with-sidebar)", [...box, "margin-top", "margin-bottom"]],
+  "column geometry": [".columns > .column", ".wp-block-columns:not(.with-sidebar) > .wp-block-column"],
 };
 const containers = new Set(["body", "content width", "content child width", "group", "columns", "column geometry"]);
 
 // A difference here has to identify the exact before/after values and scope.
-// Navigation links are still compared in the open WordPress menu.
+// Navigation links are compared in the active menu on each target.
 const knownDifferences = [
   {
     component: "browser chrome", key: "admin toolbar visible", canvas: false, wordpress: true,
     reason: "Playground starts with administrator auto-login, so WordPress displays its editing toolbar above the site.",
-  },
-  {
-    view: "mobile", component: "navigation", key: "initially collapsed", canvas: false, wordpress: true,
-    reason: "WordPress Navigation opens a core mobile menu overlay. The canvas keeps the links visible.",
   },
 ];
 
 function sample(elements, { properties, text = true }) {
   return elements.map(element => {
     const style = getComputedStyle(element);
-    const property = key => {
-      if (key === "left in parent" || key === "top in parent") {
-        const axis = key.startsWith("left") ? "left" : "top";
-        return element.getBoundingClientRect()[axis] - element.parentElement.getBoundingClientRect()[axis];
-      }
-      return style.getPropertyValue(key);
-    };
     return {
       tag: element.localName,
       text: text ? element.textContent.replace(/\s+/g, " ").trim() : "",
-      style: Object.fromEntries(properties.map(key => [key, property(key)])),
+      style: Object.fromEntries(properties.map(key => [key, style.getPropertyValue(key)])),
     };
   });
 }
 
-async function inspect(page, targetIndex, probe) {
+function sampleColumns(elements) {
+  return elements.map(element => {
+    const rect = element.getBoundingClientRect();
+    const parent = element.parentElement.getBoundingClientRect();
+    const { width, height, boxSizing } = getComputedStyle(element);
+    return {
+      tag: element.localName,
+      text: "",
+      style: {
+        "border-box width": rect.width,
+        "border-box height": rect.height,
+        "left in parent": rect.left - parent.left,
+        "top in parent": rect.top - parent.top,
+      },
+      // Keep the CSS dimensions so the report can explain box-model differences.
+      computedDimensions: { width, height, boxSizing },
+    };
+  });
+}
+
+async function inspect(page, targetIndex, pair) {
   const data = { adminToolbar: await page.locator("#wpadminbar").isVisible() };
   for (const [component, definition] of Object.entries(components)) {
-    data[component] = await page.locator(definition[targetIndex]).evaluateAll(sample, {
+    const sampler = component === "column geometry" ? sampleColumns : sample;
+    data[component] = await page.locator(definition[targetIndex]).evaluateAll(sampler, {
       properties: definition[2], text: !containers.has(component),
     });
   }
-  if (probe) {
+  if (pair.probe) {
     data.groupSpacing = {};
     for (const [name, rem] of [["flow", 1], ["constrained", 2]]) {
       data.groupSpacing[name] = await page.getByText(`Fidelity ${name} first`, { exact: true }).evaluate((first, rem) => {
@@ -89,22 +99,47 @@ async function inspect(page, targetIndex, probe) {
       }, rem);
     }
   }
+  if (pair.styleProbe) data.styleProbe = await inspectStyleProbe(page, targetIndex === 1, pair.styleProbe);
   return data;
+}
+
+const styleProbeBox = [
+  ...["top", "right", "bottom", "left"].flatMap(side => [
+    `padding-${side}`, `margin-${side}`, `border-${side}-width`, `border-${side}-style`, `border-${side}-color`,
+  ]),
+  "box-shadow",
+];
+
+async function inspectStyleProbe(page, wordpress, path) {
+  const heading = page.getByRole("heading", { name: "Fidelity S1 element default", exact: true });
+  const selectors = [
+    [path, wordpress ? page.locator(".wp-block-post-content > .wp-block-group").filter({ has: heading }) :
+      page.locator(`[data-studiora="${path}"]`), styleProbeBox],
+    [`${path}/0`, wordpress ? heading : page.locator(`[data-studiora="${path}/0"]`), ["color", "font-size", "font-weight"]],
+    [`${path}/1`, wordpress ? page.locator(".wp-block-post-content p").filter({ hasText: /^Fidelity S1 desktop-hidden paragraph$/ }) :
+      page.locator(`[data-studiora="${path}/1"]`), ["display", "opacity", "outline-style"]],
+  ];
+  return Object.fromEntries(await Promise.all(selectors.map(async ([node, locator, properties]) =>
+    [node, await locator.evaluateAll(sample, { properties })])));
 }
 
 async function inspectNavigation(page, wordpress) {
   const menus = [];
   for (const nav of await page.locator(wordpress ? "nav.wp-block-navigation" : "nav.menu").all()) {
-    const links = nav.locator(wordpress ? "a.wp-block-navigation-item__content" : "a");
-    const collapsed = !(await links.first().isVisible());
-    if (collapsed && wordpress) {
-      await nav.locator(".wp-block-navigation__responsive-container-open").click();
+    const toggle = nav.locator(wordpress ? ".wp-block-navigation__responsive-container-open" : ".menu-overlay > summary");
+    const collapsed = await toggle.isVisible();
+    // The canvas has separate desktop and overlay trees. Read the active
+    // tree, including its submenu links, without counting duplicates.
+    const links = nav.locator(wordpress ? "a.wp-block-navigation-item__content" :
+      collapsed ? ":scope > .menu-overlay a" : ":scope > .menu-bar a");
+    if (collapsed) {
+      await toggle.click();
       await links.first().waitFor({ state: "visible" });
     }
     assert.ok(await links.first().isVisible(), "navigation has no visible link");
     menus.push({ collapsed, links: await links.evaluateAll(sample, { properties: link }) });
-    if (collapsed && wordpress) {
-      await nav.locator(".wp-block-navigation__responsive-container-close").click();
+    if (collapsed) {
+      await nav.locator(wordpress ? ".wp-block-navigation__responsive-container-close" : ".menu-overlay > summary").click();
       await links.first().waitFor({ state: "hidden" });
     }
   }
@@ -112,10 +147,16 @@ async function inspectNavigation(page, wordpress) {
 }
 
 async function visit(page, url) {
-  const response = await page.goto(url, { waitUntil: "load" });
+  const navigate = () => page.goto(url, { waitUntil: "load" });
+  const response = await navigate().catch(error => {
+    if (!/^page\.goto: net::ERR_NETWORK_CHANGED\b/.test(error.message)) throw error;
+    console.log(`Retrying navigation to ${url} after Chromium reported a network change`);
+    return navigate();
+  });
   assert.equal(response?.status(), 200, url);
   assert.equal(new URL(page.url()).pathname, new URL(url).pathname, `unexpected redirect from ${url}`);
   await page.evaluate(() => document.fonts.ready);
+  return response;
 }
 
 async function sideBySide(browser, canvas, wordpress, output, width) {
@@ -170,6 +211,18 @@ function compare(pair, view, canvas, wordpress, differences, accepted) {
     compareRows(component, canvas[component], wordpress[component], { text: !container, tag: !container });
   }
   equal("browser chrome", "admin toolbar visible", canvas.adminToolbar, wordpress.adminToolbar);
+  if (pair.layoutProbe && !canvas.layoutProbe.error && !wordpress.layoutProbe.error) {
+    const component = pair.layoutProbe.sidebar.path;
+    const sidebarGeometry = layout => ({
+      stacked: layout.stacked,
+      width: Math.round(layout.sidebarBox.width),
+      "horizontal offset from content": Math.round(layout.sidebarBox.x - layout.contentBox.x),
+      "vertical offset from content": Math.round(layout.sidebarBox.y - layout.contentBox.y),
+    });
+    const left = sidebarGeometry(canvas.layoutProbe);
+    const right = sidebarGeometry(wordpress.layoutProbe);
+    for (const [key, value] of Object.entries(left)) equal(component, key, value, right[key]);
+  }
   for (const [name, spacing] of Object.entries(canvas.groupSpacing ?? {})) {
     equal("explicit group gap", name, spacing.actual, wordpress.groupSpacing[name].actual);
     for (const [target, { actual, expected }] of Object.entries({
@@ -184,6 +237,49 @@ function compare(pair, view, canvas, wordpress, differences, accepted) {
   for (let i = 0; i < Math.min(canvas.navigation.length, wordpress.navigation.length); i++) {
     equal("navigation", "initially collapsed", canvas.navigation[i].collapsed, wordpress.navigation[i].collapsed, `[${i}]`);
     compareRows("navigation link", canvas.navigation[i].links, wordpress.navigation[i].links);
+  }
+}
+
+function compareStyleProbe(pair, view, width, target, snapshot, differences) {
+  const path = pair.styleProbe;
+  if (!path) return;
+  const [paddingBlock, paddingInline, marginTop] = {
+    390: ["17px", "9px", "11px"],
+    820: ["25px", "9px", "19px"],
+    1280: ["37px", "15px", "19px"],
+  }[width];
+  const accent = "rgb(56, 88, 233)";
+  const box = { "box-shadow": "rgba(0, 0, 0, 0.15) 0px 4px 12px 0px" };
+  for (const [side, padding, margin] of [
+    ["top", paddingBlock, marginTop], ["right", paddingInline, "0px"],
+    ["bottom", paddingBlock, "13px"], ["left", paddingInline, "0px"],
+  ]) {
+    box[`padding-${side}`] = padding;
+    box[`margin-${side}`] = margin;
+    box[`border-${side}-width`] = "3px";
+    box[`border-${side}-style`] = "solid";
+    box[`border-${side}-color`] = accent;
+  }
+  // Desktop hides the public page node. The selectable canvas dims it.
+  const desktop = width === 1280;
+  const hidden = {
+    display: desktop && target === "WordPress" ? "none" : "block",
+    opacity: desktop && target === "canvas" ? "0.35" : "1",
+    "outline-style": desktop && target === "canvas" ? "dashed" : "none",
+  };
+  for (const [node, expected] of [
+    [path, box], [`${path}/0`, { color: accent, "font-size": "23px", "font-weight": "700" }], [`${path}/1`, hidden],
+  ]) {
+    const label = `${pair.name}/${view} (${width}px) ${target} ${node}`;
+    const rows = snapshot.styleProbe[node];
+    if (rows.length !== 1) {
+      differences.push(`${label}: found ${rows.length} matching nodes, expected one`);
+      continue;
+    }
+    for (const [property, value] of Object.entries(expected)) {
+      const got = rows[0].style[property];
+      if (got !== value) differences.push(`${label} ${property}: got ${JSON.stringify(got)}, expected ${JSON.stringify(value)}`);
+    }
   }
 }
 
@@ -214,19 +310,64 @@ async function main() {
   const differences = [];
   const accepted = new Set();
   try {
-    for (const [view, width] of [["desktop", 1280], ["mobile", 375]]) {
+    for (const [view, width] of [["mobile", 390], ["tablet", 820], ["desktop", 1280]]) {
       const options = { viewport: { width, height: 800 } };
       const canvas = await browser.newPage(options);
       const wordpress = await browser.newPage(options);
       try {
         for (const pair of pairs) {
-          await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
+          if (pair.layoutProbe) {
+            await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "reduce" })));
+          }
+          const [canvasResponse] = await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
           const output = `/out/${pair.name}-${view}`;
           await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
-          const snapshots = await Promise.all([inspect(canvas, 0, pair.probe), inspect(wordpress, 1, pair.probe)]);
+          const snapshots = await Promise.all([inspect(canvas, 0, pair), inspect(wordpress, 1, pair)]);
           [snapshots[0].navigation, snapshots[1].navigation] =
             await Promise.all([inspectNavigation(canvas, false), inspectNavigation(wordpress, true)]);
-          await fs.writeFile(`${output}.json`, JSON.stringify({ canvas: snapshots[0], wordpress: snapshots[1] }, null, 2));
+          if (pair.layoutProbe) {
+            for (const [target, page, snapshot, contentSecurityPolicy] of [
+              ["canvas", canvas, snapshots[0], canvasResponse.headers()["content-security-policy"]],
+              ["WordPress", wordpress, snapshots[1]],
+            ]) {
+              try {
+                snapshot.layoutProbe = await verifyLayoutProbe(page, pair.layoutProbe, { target, width, contentSecurityPolicy });
+              } catch (error) {
+                snapshot.layoutProbe = { error: error.message };
+                differences.push(error.message);
+              }
+            }
+            if (view === "mobile") {
+              const scriptless = await browser.newPage({ ...options, javaScriptEnabled: false, reducedMotion: "reduce" });
+              try {
+                await visit(scriptless, pair.wordpress);
+                snapshots[1].scriptlessSlides = await verifyWordPressWithoutScripts(scriptless, pair.layoutProbe, width);
+              } catch (error) {
+                snapshots[1].scriptlessSlides = { error: error.message };
+                differences.push(error.message);
+              } finally {
+                await scriptless.close();
+              }
+            }
+            if (view === "desktop" && pair.layoutProbe.transition === "fade") {
+              const autoplay = await browser.newPage({ ...options, reducedMotion: "no-preference" });
+              try {
+                await visit(autoplay, pair.wordpress);
+                snapshots[1].fadeAutoplay = await verifyFadeAutoplay(autoplay, pair.layoutProbe, width);
+              } catch (error) {
+                snapshots[1].fadeAutoplay = { error: error.message };
+                differences.push(error.message);
+              } finally {
+                await autoplay.close();
+              }
+            }
+            await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "no-preference" })));
+          }
+          await fs.writeFile(`${output}.json`, JSON.stringify({
+            viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],
+          }, null, 2));
+          compareStyleProbe(pair, view, width, "canvas", snapshots[0], differences);
+          compareStyleProbe(pair, view, width, "WordPress", snapshots[1], differences);
           requireCoverage(pair, view, snapshots[0], "canvas");
           requireCoverage(pair, view, snapshots[1], "WordPress");
           compare(pair, view, ...snapshots, differences, accepted);

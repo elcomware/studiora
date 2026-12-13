@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const { setTimeout: delay } = require("node:timers/promises");
 const { chromium, request } = require("playwright");
+const { verifyLayoutProbe } = require("./layoutprobe.cjs");
 
 const origin = "http://127.0.0.1";
 const axeScript = require.resolve("axe-core/axe.min.js");
@@ -90,8 +91,69 @@ async function checkSkipLink(page, report) {
   if (target.hash !== "#main" || !target.focused) report.errors.push("The skip link did not move focus to main#main");
 }
 
+async function checkStyleProbe(page, report) {
+  const heading = page.getByRole("heading", { name: "Responsive styles", exact: true });
+  const box = page.locator("section").filter({ has: heading });
+  const marker = box.getByText("Only visible below desktop", { exact: true });
+  if (await heading.count() !== 1 || await box.count() !== 1 || await marker.count() !== 1) {
+    report.errors.push("Expected one responsive styles section with its visibility marker");
+    return;
+  }
+
+  report.styleProbe = [];
+  for (const [width, paddingTop, paddingLeft, markerDisplay] of [
+    [390, "8px", "16px", "block"],
+    [820, "20px", "16px", "block"],
+    [1280, "28px", "24px", "none"],
+  ]) {
+    await page.setViewportSize({ width, height: 720 });
+    const actual = await box.evaluate(element => {
+      const { paddingTop, paddingLeft, marginTop, marginLeft,
+        borderTopWidth, borderTopStyle, borderTopColor, boxShadow } = getComputedStyle(element);
+      return { paddingTop, paddingLeft, marginTop, marginLeft, borderTopWidth, borderTopStyle, borderTopColor, boxShadow };
+    });
+    actual.headingSize = await heading.evaluate(element => getComputedStyle(element).fontSize);
+    actual.markerDisplay = await marker.evaluate(element => getComputedStyle(element).display);
+    const expected = {
+      paddingTop, paddingLeft, markerDisplay, marginTop: "12px", marginLeft: "18px",
+      borderTopWidth: "2px", borderTopStyle: "solid", borderTopColor: "rgb(56, 88, 233)",
+      boxShadow: "rgba(0, 0, 0, 0.15) 0px 4px 12px 0px", headingSize: "28px",
+    };
+    report.styleProbe.push({ width, ...actual });
+    for (const [name, value] of Object.entries(expected)) {
+      if (actual[name] !== value) {
+        report.errors.push(`Responsive styles at ${width}px: ${name} got ${actual[name]}, expected ${value}`);
+      }
+    }
+  }
+}
+
+async function checkLayoutProbe(page, fixture, report) {
+  report.layoutProbe = [];
+  for (const width of [390, 820, 1280]) {
+    try {
+      await page.setViewportSize({ width, height: 720 });
+      let response = await page.goto(report.url, { timeout: 15_000, waitUntil: "load" });
+      // Returning from the skip link or a slide fragment can leave this in
+      // the same document. Reload so each viewport starts before interaction.
+      if (!response) response = await page.reload({ timeout: 15_000, waitUntil: "load" });
+      if (response?.status() !== 200 || page.url() !== report.url) {
+        throw new Error(`S4 viewport ${width}px failed to load: ${page.url()} (${response?.status()})`);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const result = await verifyLayoutProbe(page, fixture, { target: "static HTML", width });
+      report.layoutProbe.push({ width, ...result });
+    } catch (error) {
+      report.layoutProbe.push({ width, error: error.message });
+      report.errors.push(error.message);
+    }
+  }
+}
+
 async function crawl(browser, mount, entry, report) {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({
+    serviceWorkers: "block", reducedMotion: entry.layoutProbe ? "reduce" : "no-preference",
+  });
   const { errors } = report;
   try {
     await context.route("**/*", route => {
@@ -146,6 +208,8 @@ async function crawl(browser, mount, entry, report) {
     }
     console.log(`${report.url}: ${report.references.length} references, ${report.axe.violations.length} axe violations`);
     await checkSkipLink(page, report);
+    if (entry.styleProbe) await checkStyleProbe(page, report);
+    if (entry.layoutProbe) await checkLayoutProbe(page, entry.layoutProbe, report);
   } finally {
     await context.close();
   }

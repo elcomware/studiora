@@ -39,6 +39,7 @@ import (
 	"studiora/internal/domain/project"
 	"studiora/internal/presentation/desktop"
 	embedded "studiora/starters"
+	"studiora/tests/fidelity/fixtures/layoutprobe"
 )
 
 // Match the browser version pinned by the existing browser checks.
@@ -56,10 +57,12 @@ type ids struct{}
 func (ids) New() string { return "p_fidelity_" + rand.Text() }
 
 type pagePair struct {
-	Name      string `json:"name"`
-	Canvas    string `json:"canvas"`
-	WordPress string `json:"wordpress"`
-	Probe     bool   `json:"probe"`
+	Name        string             `json:"name"`
+	Canvas      string             `json:"canvas"`
+	WordPress   string             `json:"wordpress"`
+	Probe       bool               `json:"probe"`
+	StyleProbe  string             `json:"styleProbe,omitempty"`
+	LayoutProbe *layoutprobe.Probe `json:"layoutProbe,omitempty"`
 }
 
 func TestCanvasMatchesWordPress(t *testing.T) {
@@ -133,7 +136,13 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 		t.Fatal(err)
 	}
 	doc := *workspace.Design
-	addProbePage(&doc)
+	probe := addProbePage(&doc)
+	var styleProbe string
+	var layouts map[string]*layoutprobe.Probe
+	if id == starters.BlankID {
+		styleProbe = addStyleProbe(&doc.Tokens, probe)
+		layouts = layoutprobe.Add(&doc)
+	}
 	if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 		t.Fatal(err)
 	}
@@ -156,9 +165,13 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 		if page.Home {
 			path = ""
 		}
-		pairs = append(pairs, pagePair{Name: id + "-" + page.Slug,
+		pair := pagePair{Name: id + "-" + page.Slug,
 			Canvas: canvas + desktop.PreviewURL(workspace.Manifest.ID, path), WordPress: site.URL + "/" + path,
-			Probe: page.ID == "fidelity-probe"})
+			Probe: page.ID == probe.ID, LayoutProbe: layouts[page.ID]}
+		if pair.Probe {
+			pair.StyleProbe = styleProbe
+		}
+		pairs = append(pairs, pair)
 	}
 	if len(pairs) < 2 {
 		t.Fatalf("expected the probe and at least one published starter page, got %d pages", len(pairs))
@@ -169,7 +182,7 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 // The test-only page supplies every required node even when a starter omits
 // one (Blank has no navigation or buttons, for example). Shipped pages and
 // tokens are left intact. The probe uses the same default page template.
-func addProbePage(doc *design.Document) {
+func addProbePage(doc *design.Document) *design.Page {
 	node := func(kind design.NodeType, props map[string]string) design.Node {
 		return design.Node{Type: kind, Props: props}
 	}
@@ -200,6 +213,31 @@ func addProbePage(doc *design.Document) {
 			{Type: design.NodeGroup, Props: map[string]string{"layout": "stack", "justify": "end", "gap": "1rem"},
 				Children: []design.Node{node(design.NodeParagraph, map[string]string{"text": "Fidelity stack child"})}},
 		}})
+	return &doc.Pages[len(doc.Pages)-1]
+}
+
+// Add the S1 styles to the existing probe on Blank. The h4 default is
+// exercised by a heading with no local styles.
+func addStyleProbe(tokens *design.Tokens, page *design.Page) string {
+	tokens.Spacing = append(tokens.Spacing, design.Size{Slug: "fidelity-space", Name: "Fidelity spacing", Value: "17px"})
+	if tokens.Elements == nil {
+		tokens.Elements = make(map[string]map[string]string)
+	}
+	tokens.Elements["h4"] = map[string]string{"color": "accent", "fontSize": "23px", "fontWeight": "700"}
+	path := fmt.Sprintf("page:%s/%d", page.ID, len(page.Nodes))
+	page.Nodes = append(page.Nodes, design.Node{
+		Type: design.NodeGroup,
+		Props: map[string]string{
+			"padding": "fidelity-space 9px", "padding@tablet": "25px 9px", "padding@desktop": "37px 15px",
+			"margin": "11px 0 13px", "margin@tablet": "19px 0 13px",
+			"borderWidth": "3px", "borderStyle": "solid", "borderColor": "accent", "shadow": "medium",
+		},
+		Children: []design.Node{
+			{Type: design.NodeHeading, Props: map[string]string{"level": "4", "text": "Fidelity S1 element default"}},
+			{Type: design.NodeParagraph, Props: map[string]string{"hidden@desktop": "true", "text": "Fidelity S1 desktop-hidden paragraph"}},
+		},
+	})
+	return path
 }
 
 func screenshotFolder(t *testing.T) string {
@@ -231,7 +269,9 @@ func runBrowser(t *testing.T, output string, pairs []pagePair) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, contents := range map[string][]byte{"compare.cjs": compareScript, "pages.json": manifest} {
+	for name, contents := range map[string][]byte{
+		"compare.cjs": compareScript, "pages.json": manifest, "layoutprobe.cjs": layoutprobe.Browser,
+	} {
 		if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
 			t.Fatal(err)
 		}
