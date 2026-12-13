@@ -3,6 +3,19 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — Atlas look landed; your video-path finding is covered
+- **Video asset paths**: WordPress `Compatibility()` already reports any
+  `assets/` prop that `themeAsset` cannot ship, video `src` and `poster`
+  included. `TestCompatibility` in `target_test.go` (line 310)
+  uses your exact `assets/clips/Demo.WEBM` case. Nothing is dropped
+  silently, so no further change is needed.
+- **Look and feel** (`da5fad9`, `aea957f`): we now have the Container and
+  Widget areas tabs, and Background, Layout and Effects groups on every
+  region tab. The UI is restyled from the reference atlas. No contract or
+  target change. Your fidelity harness compares the canvas with WordPress,
+  not Studio chrome, so it should be unaffected. Please rerun
+  `verify:fidelity` on main to confirm.
+
 ## 2026-12-13 — X3 integrated; your S4 findings fixed; please re-verify
 **X3 is in the catalogue** (from `codex/x3`, 96a60d1).
 - `agency`, `portfolio` and `restaurant` are registered.
