@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -73,6 +74,9 @@ type validator struct {
 	// parent is the type of the node whose children are being checked
 	// ("" at the top of a scope).
 	parent NodeType
+	// anchors holds the anchors seen in each scope (page:home, part:…),
+	// which must be unique there (S6b).
+	anchors map[string]map[string]bool
 }
 
 func (v *validator) add(path, format string, a ...any) {
@@ -398,9 +402,46 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if name := n.Prop("name"); name != "" && !slugRe.MatchString(name) {
 			v.add(path, "area name must be a slug like sidebar-ads, got %q", name)
 		}
+	case NodeMap:
+		if lat, err := strconv.ParseFloat(n.Prop("lat"), 64); n.Prop("lat") != "" && (err != nil || lat < -90 || lat > 90) {
+			v.add(path, "lat must be a latitude from -90 to 90, got %q", n.Prop("lat"))
+		}
+		if lng, err := strconv.ParseFloat(n.Prop("lng"), 64); n.Prop("lng") != "" && (err != nil || lng < -180 || lng > 180) {
+			v.add(path, "lng must be a longitude from -180 to 180, got %q", n.Prop("lng"))
+		}
+		if z := n.Prop("zoom"); z != "" {
+			if zi, err := strconv.Atoi(z); err != nil || zi < 1 || zi > 19 {
+				v.add(path, "zoom must be a whole number from 1 to 19, got %q", z)
+			}
+		}
+	case NodeEmbed:
+		if id := n.Prop("video"); id != "" {
+			if re, ok := embedIDs[n.Prop("provider")]; ok && !re.MatchString(id) {
+				v.add(path, "video must be a %s video ID (not a link), got %q", n.Prop("provider"), id)
+			}
+		}
+		if st := n.Prop("start"); st != "" && !startSecRe.MatchString(st) {
+			v.add(path, "start must be whole seconds, got %q", st)
+		}
 	case NodeCopyright:
 		if from := n.Prop("from"); from != "" && !yearRe.MatchString(from) {
 			v.add(path, "from must be a year like 2019, got %q", from)
+		}
+	}
+	if a := n.Prop("anchor"); a != "" {
+		scope, _, _ := strings.Cut(path, "/")
+		if !slugRe.MatchString(a) {
+			v.add(path, "anchor must be a slug like opening-hours, got %q", a)
+		} else if v.anchors[scope][a] {
+			v.add(path, "anchor %q is already used in %s", a, scope)
+		} else {
+			if v.anchors == nil {
+				v.anchors = map[string]map[string]bool{}
+			}
+			if v.anchors[scope] == nil {
+				v.anchors[scope] = map[string]bool{}
+			}
+			v.anchors[scope][a] = true
 		}
 	}
 	if len(n.Children) > 0 && !spec.Container {
@@ -443,7 +484,7 @@ func (v *validator) props(path string, n Node, spec Spec) {
 			}
 			continue
 		}
-		if !slices.Contains(spec.Props, base) {
+		if !slices.Contains(spec.Props, base) && !slices.Contains(CommonProps, base) {
 			v.add(path, "%s has no property %q", n.Type, k)
 			continue
 		}
@@ -463,6 +504,15 @@ func (v *validator) props(path string, n Node, spec Spec) {
 		}
 	}
 }
+
+// Embed IDs (S6b): an ID, never a link, so a target builds the address.
+var (
+	embedIDs = map[string]*regexp.Regexp{
+		"youtube": regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`),
+		"vimeo":   regexp.MustCompile(`^[0-9]{6,12}$`),
+	}
+	startSecRe = regexp.MustCompile(`^[0-9]{1,5}$`)
+)
 
 // Site settings limits (S5).
 var (

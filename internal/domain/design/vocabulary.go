@@ -38,6 +38,10 @@ const (
 	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: transition, interval, autoplay, arrows, dots
 	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
 	NodeArea      NodeType = "area"      // a named area filled in the CMS (widget area, region, position); props: name, label
+	// Batch S6b: embeds that ask the visitor before they load anything
+	// from another site.
+	NodeMap   NodeType = "map"   // an OpenStreetMap map; props: lat, lng, zoom, label, height
+	NodeEmbed NodeType = "embed" // a YouTube or Vimeo video; props: provider, video, title, ratio, start
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
 	NodeContent   NodeType = "content"    // where the page's own nodes go
@@ -100,8 +104,8 @@ var Vocabulary = map[NodeType]Spec{
 	NodeListItem:  {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
 	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots"}}},
-	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay"},
-		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}}},
+	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
+		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
 	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
@@ -115,11 +119,22 @@ var Vocabulary = map[NodeType]Spec{
 		}},
 	NodeSlide: {Container: true, Parent: NodeSlideshow},
 	// An area's children are its default content, shown until the CMS fills it.
-	NodeArea:      {Container: true, Required: []string{"name"}, Props: []string{"name", "label"}},
+	NodeArea: {Container: true, Required: []string{"name"}, Props: []string{"name", "label"}},
+	NodeMap:  {Required: []string{"lat", "lng", "label"}, Props: []string{"lat", "lng", "zoom", "label", "height"}},
+	NodeEmbed: {Required: []string{"provider", "video", "title"}, Props: []string{"provider", "video", "title", "ratio", "start"},
+		Allowed: map[string][]string{"provider": {"youtube", "vimeo"}, "ratio": Ratios}},
 	NodePart:      {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
 	NodeContent:   {TemplateOnly: true},
 	NodePageTitle: {TemplateOnly: true},
 }
+
+// Ratios are the aspect ratios of a video or an embed (S6b); "" keeps the
+// file's own shape for a video and 16:9 for an embed.
+var Ratios = []string{"", "16:9", "4:3", "1:1", "9:16"}
+
+// CommonProps are content properties every node accepts (S6b): anchor
+// gives the element an id that links ("#anchor", a menu item) jump to.
+var CommonProps = []string{"anchor"}
 
 // SocialServices are the profiles a social-link may point to. "link" is
 // any other site; "mail" takes a mailto: address.
