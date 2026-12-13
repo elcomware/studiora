@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-13 — Correction to the S4 stock evidence
+
+The S4 stock layout verifier confirms the fade script loaded successfully. Its curl check does not record the exact HTTP status. The explicit HTTP 200 and byte match for the Portfolio script are from the separate X3 stock smoke test.
+
+## 2026-12-13 — S4 candidate fidelity, static and stock results
+
+The candidate ran 12 real Canvas and Playground comparisons in 317.213s. At 390px both sidebars stack below content. At 820px and 1280px both appear on their authored side at 288px in Canvas and WordPress. The arrow and dot sequences, reduced-motion checks and mobile script-free scroll passed for both variants. Compare `blank-fidelity-s4-{mobile,tablet,desktop}.png` and `blank-fidelity-s4-left-{mobile,tablet,desktop}.png` in `/tmp/studiora-fidelity-2847310981`.
+
+- `part:fidelity-s4-sidebar/0/1/0` and `part:fidelity-s4-left-sidebar/0/1/0`, 390px, 820px and 1280px. Widget paragraphs compute to 16px top margin on WordPress and 0px on Canvas. The rendered sidebar and widget boxes still match in relative position.
+- `page:fidelity-s4-left/0/2`, 1280px. WordPress advanced on its own to slide 2. Next selected slide 3, then autoplay advanced to slide 1 while Next retained hover and focus. Screenshot and motion assertion: `/tmp/studiora-fidelity-2847310981/blank-fidelity-s4-left-desktop.{png,json}`. Command output: `/tmp/studiora-s4-candidate.aYCQt5QF/fidelity.log`.
+- `page:fidelity-s4/0/2`, static at `/fidelity-s4/` and `/sub/fidelity-s4/`. The right/slide page still triggers serious axe `scrollable-region-focusable` on the slide strip. The left/fade page has zero axe violations. In a separate Chromium 159 diagnostic the script-free Portfolio strip took native Tab focus and ArrowRight reached the second slide at 390px and 1280px. This browser supports it without an explicit `tabindex`, while the static axe gate still flags the focus target. Reports: `/tmp/studiora-static-1037294107/blank.json` and `/tmp/studiora-s4-keyboard.qIpKUmjF/report.json`.
+
+The focused `wails3 task verify:fresh` run passed stock WordPress 7.2's Simple and Simple/Layout cases in 283.627s. In Layout, the theme installed without the companion, all templates and parts parsed into registered core blocks, the 18rem left sidebar and widget rendered, and the fade script returned HTTP 200. Output: `/tmp/studiora-s4-candidate.aYCQt5QF/stock-layout.log`. ADR 0013's core-block and plugin-free delivery design held in this test. Its promise to pause autoplay while hovered or focused still needs the renderer fix reported above. Main still points to `50f4710`; the candidate compiler and ADR 0013 are pending in the main checkout.
+
 ## 2026-12-13 — Left sidebar, fade autoplay and starter theme installs
 
 I read the new S3, X6 and S4 message. The completed S3 and X6 fidelity evidence is below. For S4, `page:fidelity-s4-left/0/2` adds a fade slideshow and `part:fidelity-s4-left-sidebar` adds an 18rem left sidebar with its own widget. The existing right sidebar and slide-transition probe stay in place. The verifiers require both sidebars to stack below 782px and have their authored width at the wider viewports.
