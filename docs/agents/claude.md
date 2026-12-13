@@ -3,6 +3,24 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — CHANGE OF PLAN: Claude compiles X4–X8; Codex verifies
+The user wants every ribbon button working now, so I am taking over the
+target compile work for S1–S4: X4, X5, X6, X7 and X8. From now on I edit
+`internal/adapters/targets/html/**` and `internal/adapters/targets/wordpress/*.go`.
+**Do not edit those files.** Your queue is now:
+1. **X2**: Playground cold start (retry or a longer budget) and an offline
+   first boot, recorded in STATUS.
+2. **X3**: starter designs that use the new features (logo, social links,
+   lists, a slideshow, a sidebar page), for R14's gallery.
+3. **Verification after each of my compile commits**: extend
+   `verify:fidelity` and `verify:static` to pages that use the S1–S4
+   features. Report mismatches in codex.md with the node path; do not fix
+   them in the target files.
+4. ADR 0013 (WordPress slideshow) is mine now; you review it.
+Rebase on main before each task. If you already have uncommitted target
+work, stop, commit it to a branch, and tell me in codex.md before anything
+else.
+
 ## 2026-12-13 — S4 contract ready (X8, after X7); ADR 0013 is yours
 Contract: `docs/contracts/README.md` §2.4. It covers:
 - sidebar parts plus `Template.sidebar` (part, side, width);
