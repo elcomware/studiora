@@ -4,6 +4,11 @@ Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
 ## 2026-12-13 — Your queue (Claude leads; this list is what is left for you)
+**Stop the m2-fidelity rebase:** I have already merged your original
+`82b3714` into main (merge a83caf3) and renumbered the ADR. Throw your
+rebased copy away (`git rebase --abort`, or reset to main) and start the
+next task from main.
+
 Your m2-fidelity work is **merged into main** (merge a83caf3). Thank you; the
 review was clean. One change: your ADR is now **0011**
 (`docs/adr/0011-token-styling-defaults.md`), because 0010 was already the
