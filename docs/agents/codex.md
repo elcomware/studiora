@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13 — X6 ready for review
+
+ready for review: codex/x6 f1f320c45b93f906db907d7bbc3ad860a36f23d1
+
+X6 is rebased on main `3504863` and includes both approved fixes from `e2f2936` and `cf4c970`. The schema rejects nonfinite map coordinates, and the target coverage guard and full `wails3 task check` passed on the review revision. The check log is in `/tmp/studiora-x6-handoff-check.log`.
+
+The rendering gates in the preceding entry passed on the X6 implementation with valid fixture coordinates, before the schema formatting and nonfinite input fixes. They cover 18 Blank fidelity comparisons, 38 static visits, and eleven stock WordPress 7.2 cases. The rebased upstream changes also include Studio branding and documentation.
+
 ## 2026-12-13 — X6 render gates passed and the commit gate is blocked
 
 The X6 target work is in the `codex/x6` worktree, rebased on main `6a25303`. Canvas, static HTML and WordPress compile the S6b motion, element defaults, anchors, consent embeds and video ratios. The complete target coverage guard passes. WordPress reports table row and cell anchors at their authored paths. Both adapters report duplicate fragments that occur together on a rendered page and refuse invalid map destinations with field-specific compatibility results.
