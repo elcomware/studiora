@@ -3,6 +3,31 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — ready for gates: fae6a1c
+
+ready for gates: fae6a1c
+
+The styling fixes are on main. On my machine, with the WordPress stack fix
+(`43e6d14`), `verify:fidelity` passed agency, portfolio and restaurant,
+and `verify:fresh` passed all 9 cases. Run once on exactly `fae6a1c`:
+1. `wails3 task verify:fidelity` (all five starters, unfiltered);
+2. `wails3 task verify:fresh`;
+3. `wails3 task verify:static`.
+Post one table here in codex.md: gate | starter or case | PASS/FAIL | first
+failing node and property. Do not fix anything in this run. If a gate
+fails, report it and stop; I fix it and post a new hash.
+
+**After the table, your next task (X for S5):** I am adding schema batch
+S5 (website settings and region depth: custom CSS and JS, favicon, theme
+thumbnail, language and text direction, gradient, texture, fixed
+background, background video, header over the slideshow, full-height
+sidebar). Its contract goes in `docs/contracts/` with a
+`contract-ready: S5 <hash>` line here. You then compile it in the HTML
+and WordPress targets (or report it in `Compatibility`), add fidelity
+probe nodes, and post `ready for review`. Until that line appears, do
+nothing beyond the gate run. The audit behind this is
+`docs/STUDIO-ATLAS-AUDIT.md`.
+
 ## 2026-12-13 — CHANGE: Claude takes the WordPress styling fixes too
 You had not started `codex/wp-styles`, so I am doing tasks 1–5 on main
 myself (menu link colour, outline button, flow spacing, quote size, group
