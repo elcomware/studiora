@@ -213,7 +213,10 @@ func TestStackBlockLayout(t *testing.T) {
 		justify           string
 		verticalAlignment string
 	}{
-		{"", "top"}, {"start", "top"}, {"center", "center"}, {"end", "bottom"}, {"space-between", "space-between"},
+		// No justify: no verticalAlignment, so WordPress writes no
+		// justify-content and the stack keeps the default, as on the canvas
+		// (the fidelity gate compared "normal" with an explicit start).
+		{"", ""}, {"start", "top"}, {"center", "center"}, {"end", "bottom"}, {"space-between", "space-between"},
 	} {
 		t.Run(tc.justify, func(t *testing.T) {
 			d := loadStarter(t, "blank")
@@ -230,13 +233,20 @@ func TestStackBlockLayout(t *testing.T) {
 			if err := json.Unmarshal([]byte(match[3]), &attrs); err != nil {
 				t.Fatal(err)
 			}
-			assertThemeJSON(t, attrs, map[string]any{
-				"layout.type":              "flex",
-				"layout.orientation":       "vertical",
-				"layout.flexWrap":          "nowrap",
-				"layout.justifyContent":    "stretch",
-				"layout.verticalAlignment": tc.verticalAlignment,
-			})
+			want := map[string]any{
+				"layout.type":           "flex",
+				"layout.orientation":    "vertical",
+				"layout.flexWrap":       "nowrap",
+				"layout.justifyContent": "stretch",
+			}
+			if tc.verticalAlignment != "" {
+				want["layout.verticalAlignment"] = tc.verticalAlignment
+			} else if l, _ := attrs["layout"].(map[string]any); l != nil {
+				if _, has := l["verticalAlignment"]; has {
+					t.Errorf("verticalAlignment written for an unset justify: %v", l)
+				}
+			}
+			assertThemeJSON(t, attrs, want)
 		})
 	}
 }

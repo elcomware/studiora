@@ -233,13 +233,17 @@ func (w *blockWriter) group(n design.Node) {
 	case "stack":
 		// In a vertical layout WordPress uses verticalAlignment for the
 		// main axis and justifyContent for the cross axis.
+		// No justify in the design means none here either: the canvas
+		// leaves a stack's main axis at its default, and an explicit "top"
+		// makes WordPress write a justify-content the canvas does not have.
 		vertical := map[string]string{
-			"": "top", "start": "top", "center": "center", "end": "bottom", "space-between": "space-between",
+			"start": "top", "center": "center", "end": "bottom", "space-between": "space-between",
 		}
-		attrs["layout"] = map[string]any{
-			"type": "flex", "orientation": "vertical", "flexWrap": "nowrap",
-			"justifyContent": "stretch", "verticalAlignment": vertical[n.Prop("justify")],
+		l := map[string]any{"type": "flex", "orientation": "vertical", "flexWrap": "nowrap", "justifyContent": "stretch"}
+		if v := vertical[n.Prop("justify")]; v != "" {
+			l["verticalAlignment"] = v
 		}
+		attrs["layout"] = l
 	default:
 		attrs["layout"] = map[string]any{"type": "default"}
 	}
