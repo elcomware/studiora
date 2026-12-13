@@ -95,7 +95,12 @@ async function verifyRegionProbe(page, probe, options) {
     return [image.naturalWidth, image.naturalHeight];
   }, backgroundURL);
   assert.deepEqual(decoded, [24, 24], at(probe.heroPath, "background-image decodes"));
-  assert.deepEqual(background.attachment.split(", "), ["fixed", "fixed", "fixed"], at(probe.heroPath, "background-attachment"));
+  const layerCount = background.image.match(/(?:url|linear-gradient)\(/g)?.length ?? 0;
+  assert.equal(layerCount, 3, at(probe.heroPath, "background-image layer count"));
+  // CSS Backgrounds §2.1 repeats a short property list across the image layers.
+  const attachments = background.attachment.split(/\s*,\s*/);
+  const usedAttachments = Array.from({ length: layerCount }, (_, i) => attachments[i % attachments.length]);
+  assert.deepEqual(usedAttachments, ["fixed", "fixed", "fixed"], at(probe.heroPath, "background-attachment"));
   assert.equal(background.color, "rgb(255, 255, 255)", at(probe.heroPath, "background-color fallback"));
 
   const header = page.locator(".studiora-header-overlay header");

@@ -133,7 +133,7 @@ add_action( 'wp_body_open', function () {
 	}
 	$src = 0 === strpos( $source, 'assets/' ) ? get_theme_file_uri( $source ) : $source;
 	return substr_replace( $updated, %s, $offset, 0 );
-} );
+}, 10, 2 );
 `, stylecss.BackgroundVideoHost, markup)
 }
 

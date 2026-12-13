@@ -51,7 +51,7 @@ func TestDepthPreservesBlockMarkupAndAssetLayers(t *testing.T) {
 	assertFragments("templates/index.html", "studiora-header-overlay", `"type":"sticky"`, "sidebar-full")
 	assertFragments("theme.json", "min-height: 100dvh", "prefers-reduced-motion")
 	assertFragments("functions.php", "render_block", "core/columns", stylecss.Class(region), "wp_body_open", "body_class",
-		"assets/clip.webm", "https://example.com/body.mp4", "playsinline")
+		"assets/clip.webm", "https://example.com/body.mp4", "playsinline", "}, 10, 2 );")
 	assertFragments("studiora-assets.css", "assets/paper.png", "linear-gradient(135deg", "data:image/svg+xml", "background-attachment")
 }
 
