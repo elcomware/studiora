@@ -712,6 +712,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "Find a command",
     "Project info",
     "Preferences",
+    "Help",
+    "About Studiora",
     "Close project",
   ])
     await expect(file.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
@@ -720,8 +722,27 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await file.getByRole("menuitem", { name: /^Project info/ }).hover();
   await expect(file.getByRole("region", { name: "Project info" }).getByText("design/site.json")).toBeVisible();
   await expect(file.getByRole("region", { name: "Project info" }).getByText("E2E Bakery")).toBeVisible();
+  await file.getByRole("menuitem", { name: /^Help/ }).hover();
+  await expect(file.getByRole("region", { name: "Help" }).getByText("Find a command")).toBeVisible();
+  await file.getByRole("menuitem", { name: /^About Studiora/ }).hover();
+  await expect(file.getByRole("region", { name: "About Studiora" })).toContainText(/Studiora \d+\.\d+\.\d+/);
+  // Preferences (atlas screen 27) is a dialog; what it sets is kept.
   await file.getByRole("menuitem", { name: /^Preferences/ }).click();
-  await expect(file.getByText("Not available yet.")).toBeVisible();
+  await expect(file).toHaveCount(0);
+  const prefs = page.getByRole("dialog", { name: "Preferences" });
+  await prefs.getByLabel("Save after an edit").selectOption("1500");
+  await prefs.getByLabel("Ask before deleting a page").uncheck();
+  await prefs.getByRole("button", { name: "Close" }).click();
+  await expect(prefs).toHaveCount(0);
+  await fileButton.click();
+  await file.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await expect(prefs.getByLabel("Save after an edit")).toHaveValue("1500");
+  await expect(prefs.getByLabel("Ask before deleting a page")).not.toBeChecked();
+  await prefs.getByLabel("Save after an edit").selectOption("600");
+  await prefs.getByLabel("Ask before deleting a page").check();
+  await page.keyboard.press("Escape");
+  await expect(prefs).toHaveCount(0);
+  await fileButton.click();
   // The finder opens from the menu too; Escape closes each.
   await file.getByRole("menuitem", { name: /^Find a command/ }).click();
   await expect(file).toHaveCount(0);

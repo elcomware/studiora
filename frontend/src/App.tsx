@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { askText } from "./dialogs";
+import { getPrefs } from "./prefs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { NewProject } from "./screens/NewProject";
 import { ProjectPanel } from "./screens/ProjectPanel";
@@ -44,6 +45,14 @@ export default function App() {
     window.history.pushState({ studiora: "studio" }, "", studioPath(dir));
     setView({ kind: "studio", dir });
   }, []);
+
+  // Preferences › Open the last project in Studio at start: once per
+  // start, from the project list only, so "← Projects" stays there.
+  useEffect(() => {
+    if (!recent.length || sessionStorage.getItem("studiora.started")) return;
+    sessionStorage.setItem("studiora.started", "1");
+    if (getPrefs().reopenLast && viewRef.current.kind === "home") openStudio(recent[0].dir);
+  }, [recent, openStudio]);
 
   // leaveStudio saves what is pending, then stops the project's live site,
   // as closing a Studio window used to. False: the user chose to stay.

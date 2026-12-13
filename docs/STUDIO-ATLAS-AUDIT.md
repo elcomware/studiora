@@ -55,3 +55,14 @@ Audited 2026-12-13 against commit a434118.
 - **2026-12-13, File menu (row 18).** File drops down from the tab as in
   the atlas, not a full-window panel; search, live preview and export left
   the ribbon. Checked in `verify:e2e`; `verify:server` drives it.
+- **2026-12-13, R20 built.** Export saves a zip or a folder, into the
+  project's exports folder or a chosen one, never over anything there (row
+  26: only right-to-left, with S5, and WooCommerce, M7, remain).
+  Preferences is a dialog: autosave delay, rulers and guides for new
+  projects, reopen the last project at start, ask before deleting a page
+  (row 27: interface language waits for M4). File › Help lists the
+  shortcuts and how Studio works; File › About Studiora gives the version
+  (row 18: Preview RTL waits for S5). Checked in `verify:e2e`.
+- **2026-12-13, S5 schema landed** (`45be039`, contract §2.5): website
+  settings and region depth. Codex compiles it (X5); Studio switches on
+  R15 and R16 after that.

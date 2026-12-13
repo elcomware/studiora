@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Desktop, type RecentEntry, type Workspace } from "../api";
 import { Icon, type IconName } from "./icons";
 import type { Live } from "./live";
+import { version } from "../../package.json";
 
 // FileMenu: the File tab's drop-down, for what concerns the project as a
 // whole rather than the design. Commands on the left with large icons; the
 // right pane shows recent projects, or the detail of the item pointed at
 // (the atlas File menu, screen 18).
 
-type Pane = "recent" | "live" | "info" | "prefs";
+type Pane = "recent" | "live" | "info" | "help" | "about";
 
 export function FileMenu(props: {
   ws: Workspace;
@@ -20,6 +21,7 @@ export function FileMenu(props: {
   onSave: () => void;
   onExport: () => void;
   onFind: () => void;
+  onPrefs: () => void;
   onBack: () => void;
   onNew: () => void;
   onOpen: () => void;
@@ -69,7 +71,9 @@ export function FileMenu(props: {
     ...(props.live ? [{ label: "Live preview", icon: "live" as const, pane: "live" as const }] : []),
     { label: "Find a command", icon: "search", hint: "Ctrl+K", run: then(props.onFind) },
     { label: "Project info", icon: "info", pane: "info" },
-    { label: "Preferences", icon: "prefs", pane: "prefs" },
+    { label: "Preferences", icon: "prefs", hint: "Autosave, rulers, start", run: then(props.onPrefs) },
+    { label: "Help", icon: "help", pane: "help" },
+    { label: "About Studiora", icon: "info", pane: "about" },
   ];
 
   // Arrow keys move between the commands, as in any menu.
@@ -176,10 +180,38 @@ export function FileMenu(props: {
               </p>
             </>
           )}
-          {pane === "prefs" && (
-            <p className="muted">
-              Not available yet. Planned: interface language, units (px or rem), autosave delay and the default home CMS.
-            </p>
+          {pane === "help" && (
+            <>
+              <dl className="facts keys">
+                <dt>Ctrl+K</dt>
+                <dd>Find a command</dd>
+                <dt>Ctrl+Z, Ctrl+Y</dt>
+                <dd>Undo, redo</dd>
+                <dt>Ctrl+B, Ctrl+I</dt>
+                <dd>Bold, italic, in text being edited</dd>
+                <dt>Escape</dt>
+                <dd>Close a menu or a dialog</dd>
+                <dt>Arrow keys</dt>
+                <dd>Move in this menu and in lists</dd>
+                <dt>Click a ruler</dt>
+                <dd>Add a guide; drag to move it, double-click to remove it</dd>
+              </dl>
+              <p className="muted small">
+                Each ribbon tab is a region of the site: pick the tab, then a command. Click anything on the canvas to edit it in
+                the inspector. Every change saves itself and can be undone.
+              </p>
+            </>
+          )}
+          {pane === "about" && (
+            <>
+              <p>
+                <strong>Studiora</strong> {version}
+              </p>
+              <p className="muted small">
+                One design for every CMS: Studiora keeps the site in <code>design/site.json</code> and builds a theme or a site
+                for each CMS from it, saying what each one cannot show.
+              </p>
+            </>
           )}
         </section>
       </div>
@@ -196,7 +228,8 @@ const paneTitle: Record<Pane, string> = {
   recent: "Recent projects",
   live: "Live preview",
   info: "Project info",
-  prefs: "Preferences",
+  help: "Help",
+  about: "About Studiora",
 };
 
 // LiveButtons: start, open and stop the project's live site.

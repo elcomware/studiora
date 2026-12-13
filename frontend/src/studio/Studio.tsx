@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, askText } from "../dialogs";
+import { getPrefs, usePrefs } from "../prefs";
+import { PrefsDialog } from "../PrefsDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
@@ -39,7 +41,6 @@ const unsavedReason: Partial<Record<SaveState, string>> = {
   conflict: "the design changed elsewhere",
   error: "the last save failed",
 };
-const AUTOSAVE_MS = 600;
 const HISTORY = 50;
 // Canvas widths: each sits inside one style range (phone below 600px,
 // tablet from 600px, desktop from 1024px), scaled to fit the stage.
@@ -76,7 +77,8 @@ export function Studio(props: StudioProps) {
     } catch {
       /* first visit */
     }
-    return { rulers: true, guidesOn: true, guides: { x: [], y: [] } };
+    const p = getPrefs();
+    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] } };
   });
   useEffect(() => {
     localStorage.setItem(viewKey, JSON.stringify(view));
@@ -84,6 +86,8 @@ export function Studio(props: StudioProps) {
   const [tab, setTab] = useState("general");
   const [fileOpen, setFileOpen] = useState(false);
   const [palette, setPalette] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const prefs = usePrefs();
   // urgent makes the next save start at once (File › Save).
   const urgent = useRef(false);
   const [saveTick, setSaveTick] = useState(0);
@@ -236,11 +240,11 @@ export function Studio(props: StudioProps) {
           inFlight.current = false;
         }
       },
-      urgent.current ? 0 : AUTOSAVE_MS,
+      urgent.current ? 0 : prefs.autosaveMs,
     );
     urgent.current = false;
     return () => clearTimeout(t);
-  }, [status, doc, props.dir, saveTick]);
+  }, [status, doc, props.dir, saveTick, prefs.autosaveMs]);
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
 
@@ -267,6 +271,7 @@ export function Studio(props: StudioProps) {
       deletePage: async () => {
         if (!page || page.home) return;
         if (
+          getPrefs().confirmDelete &&
           !(await askConfirm(`Delete the page "${page.title}"? Menu links to it are removed too.`, {
             ok: "Delete page",
             danger: true,
@@ -373,6 +378,7 @@ export function Studio(props: StudioProps) {
               }}
               onExport={() => setExporting(true)}
               onFind={() => setPalette(true)}
+              onPrefs={() => setPrefsOpen(true)}
               onBack={props.onBack}
               onNew={() => props.onNavigate("new")}
               onOpen={() => props.onNavigate("open")}
@@ -589,6 +595,7 @@ export function Studio(props: StudioProps) {
           </aside>
         </div>
 
+        {prefsOpen && <PrefsDialog onClose={() => setPrefsOpen(false)} />}
         {exporting && (
           <ExportDialog
             dir={props.dir}
