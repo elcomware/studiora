@@ -33,7 +33,7 @@ how Studiora answers it, so work from the audit.
   (`frontend/src/assets/studiora-mark.png`) in the title bar and the
   monochrome lockup (`studiora-logo.png`) where icon and name show
   together. The OS app icon and favicon are the brand app icon. The kit
-  itself is local only (`docs/studiora_brand_assets/`, git-ignored). The
+  is in `docs/studiora_brand_assets/` (tokens in `brand_profile/`). The
   strong blue band on the canvas is the starter site's own colour, not
   the app's.
 - All gates passed at the handoff commit: `wails3 task check` and

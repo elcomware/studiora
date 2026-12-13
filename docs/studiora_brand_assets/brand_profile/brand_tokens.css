@@ -1,0 +1,41 @@
+:root {
+  /* Primary Brand Palette — The Studio Loop */
+  --studiora-cobalt: #1A237E;
+  --studiora-electric-blue: #2979FF;
+  --studiora-sunset-orange: #FF9100;
+  --studiora-coral-red: #FF5252;
+  --studiora-gradient-brand: linear-gradient(135deg, #1A237E 0%, #2979FF 45%, #FF9100 85%, #FF5252 100%);
+
+  /* Semantic Accents */
+  --studiora-success: #10B981;
+  --studiora-warning: #F59E0B;
+  --studiora-error: #EF4444;
+  --studiora-info: #38BDF8;
+
+  /* Typography */
+  --studiora-font-wordmark: 'Montserrat', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --studiora-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --studiora-font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+/* Dark Mode (Default Native Desktop Workspace) */
+:root, [data-theme="dark"] {
+  --studiora-bg-canvas: #0F1219;
+  --studiora-bg-surface: #181C24;
+  --studiora-bg-elevated: #232936;
+  --studiora-border: #333C4D;
+  --studiora-text-primary: #F8FAFC;
+  --studiora-text-secondary: #94A3B8;
+  --studiora-text-muted: #647080;
+}
+
+/* Light Mode (Inverse / Documentation / Light UI) */
+[data-theme="light"] {
+  --studiora-bg-canvas: #F8FAFC;
+  --studiora-bg-surface: #FFFFFF;
+  --studiora-bg-elevated: #EEF2F7;
+  --studiora-border: #E2E8F0;
+  --studiora-text-primary: #181C24;
+  --studiora-text-secondary: #475569;
+  --studiora-text-muted: #647080;
+}
