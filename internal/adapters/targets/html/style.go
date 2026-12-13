@@ -23,18 +23,35 @@ func stylesheet(d *design.Document) string {
 	for _, s := range t.FontSizes {
 		fmt.Fprintf(&b, "  --size-%s: %s;\n", s.Slug, s.Value)
 	}
-	fmt.Fprintf(&b, "  --content-width: %s;\n  --wide-width: %s;\n}\n", t.ContentWidth, t.WideWidth)
-
 	heading := t.Base.Font
 	if t.Base.HeadingFont != "" {
 		heading = t.Base.HeadingFont
 	}
+	lineHeight := t.Base.LineHeight
+	if lineHeight == "" {
+		lineHeight = "1.6"
+	}
+	fmt.Fprintf(&b, `  --content-width: %s;
+  --wide-width: %s;
+  --body-font: var(--font-%s);
+  --heading-font: var(--font-%s);
+  --body-line-height: %s;
+  --body-size: var(--size-medium, 1rem);
+  --title-size: var(--size-large, 1.5rem);
+  --block-gap: 1.5rem;
+}
+`, t.ContentWidth, t.WideWidth, t.Base.Font, heading, lineHeight)
 	fmt.Fprintf(&b, `*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--color-%s); color: var(--color-%s); font-family: var(--font-%s); line-height: %s; }
-h1, h2, h3, h4, h5, h6 { font-family: var(--font-%s); line-height: 1.2; }
+body { margin: 0; background: var(--color-%s); color: var(--color-%s); font-family: var(--body-font); font-size: var(--body-size); font-weight: 400; line-height: var(--body-line-height); }
+h1, h2, h3, h4, h5, h6 { font-family: var(--heading-font); font-weight: 700; line-height: 1.2; }
+h1 { font-size: var(--size-huge, var(--title-size)); }
+h2 { font-size: var(--title-size); }
+h3, h4, h5 { font-size: var(--body-size); }
+h6 { font-size: var(--size-small, .875rem); }
+h1, h2, h3, h4, h5, h6, p { margin: 0; }
 img { max-width: 100%%; height: auto; }
-a { color: inherit; }
-`, t.Base.Background, t.Base.Text, t.Base.Font, t.Base.LineHeight, heading)
+a { color: inherit; text-decoration: underline; }
+`, t.Base.Background, t.Base.Text)
 
 	for _, c := range t.Colors {
 		fmt.Fprintf(&b, ".has-%[1]s-color { color: var(--color-%[1]s); }\n.has-%[1]s-background-color { background-color: var(--color-%[1]s); }\n", c.Slug)
@@ -42,29 +59,38 @@ a { color: inherit; }
 
 	b.WriteString(`.skip-link { position: absolute; left: -9999px; }
 .skip-link:focus { left: 1rem; top: 1rem; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
-.group { --gap: 1.5rem; }
-.is-stack { display: flex; flex-direction: column; gap: var(--gap); }
+.group { --gap: var(--block-gap); }
+body > :not(.skip-link) + *,
+.page-main > * + *,
+.content > * + *,
+.column > * + * { margin-block-start: var(--block-gap); }
+.group:not(.is-row, .is-stack) > * + * { margin-block-start: var(--gap); }
+.is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
 .is-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
 .justify-start { justify-content: flex-start; }
 .justify-center { justify-content: center; }
 .justify-end { justify-content: flex-end; }
 .justify-space-between { justify-content: space-between; }
-.content { display: block; padding: 0 1rem; }
+.content { display: block; }
 .columns { display: flex; flex-direction: column; gap: 2rem; }
 .column { flex: 1 1 0; min-width: 0; }
 .has-text-align-left { text-align: left; }
 .has-text-align-center { text-align: center; }
 .has-text-align-right { text-align: right; }
-.button { display: inline-block; padding: .6em 1.2em; border: 2px solid currentColor; border-radius: 4px; text-decoration: none; }
+.buttons { display: flex; flex-wrap: wrap; gap: var(--block-gap); }
+.button { display: inline-block; padding: .6em 1.2em; border: 2px solid currentColor; border-radius: 4px; font-family: var(--body-font); font-size: var(--body-size); font-weight: 400; line-height: var(--body-line-height); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.button.is-outline { background: transparent; color: inherit; }
 .button.is-fill { background: var(--color-` + t.Base.Text + `); color: var(--color-` + t.Base.Background + `); border-color: var(--color-` + t.Base.Text + `); }
-.site-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.site-title { font-family: var(--body-font); font-size: var(--title-size); font-weight: 700; line-height: var(--body-line-height); }
 .site-title a { text-decoration: none; }
+.menu { font-family: var(--body-font); font-size: var(--body-size); font-weight: 400; line-height: var(--body-line-height); }
+.menu a { color: inherit; text-decoration: none; }
+.menu a:hover { text-decoration: underline; }
 .menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
 .menu li { position: relative; }
 .menu li ul { display: none; position: absolute; top: 100%; left: 0; flex-direction: column; gap: .25rem; padding: .5rem; min-width: 12rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 10; }
 .menu li:hover > ul, .menu li:focus-within > ul { display: flex; }
-.menu a[aria-current="page"] { font-weight: 700; }
 @media (min-width: 782px) {
   .columns { flex-direction: row; }
   .column[style*="--basis"] { flex: 0 1 var(--basis); }

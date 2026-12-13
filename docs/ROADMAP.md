@@ -33,6 +33,7 @@ WordPress.**
 - [ ] Menu editor (add, nest, reorder, link pages or URLs)
 - [ ] Header, footer and template editing on the canvas (the parts list already selects them)
 - [ ] Styles: fonts, sizes, spacing scale; colours beyond the palette editor
+  - [x] Existing design token styles agree on the Studio canvas and live WordPress at desktop and mobile widths (`verify:fidelity`, ADR 0011)
 - [ ] Image assets: upload into `design/assets/`; the WordPress target ships them in the theme (removes today's compatibility issue)
 - [ ] Drag and drop on the canvas; keyboard navigation of the node tree
 - [ ] Responsive props per breakpoint, mobile first (props gain breakpoint variants; targets emit media queries or the CMS equivalent)
@@ -46,6 +47,7 @@ WordPress.**
 ## M3: Content export
 - [ ] WordPress: pages, menus and media as WXR + media zip, separate from the theme; `verify:fresh` imports it
 - [ ] Static HTML already contains pages; add media copying from assets
+  - [x] Serve starter exports at a site root and subfolder, including a fixture for local image delivery, and check links and accessibility in Chromium (`verify:static`)
 
 ## M4: Cross-cutting foundations (every target must answer each one)
 Each is a neutral setting in the design plus a compatibility check in every

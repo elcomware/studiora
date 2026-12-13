@@ -1,0 +1,273 @@
+//go:build fidelity
+
+// Package fidelity compares the Studio canvas and real WordPress in Chromium.
+// Run with go test -tags fidelity -count=1 -timeout=24m -v ./tests/fidelity/.
+// STUDIORA_FIDELITY_CACHE can point at a reusable Playground npm cache.
+// STUDIORA_FIDELITY_OUTPUT can choose the parent for persistent run artifacts.
+// STUDIORA_FIDELITY_PLAYGROUND_DOCKER can select a Docker executable or wrapper
+// for Playground if its automatically chosen worker count needs adjustment.
+// STUDIORA_FIDELITY_PLAYWRIGHT_MODULES can point at pinned Playwright packages
+// already installed in a node_modules directory to avoid a new npm install.
+package fidelity
+
+import (
+	"context"
+	"crypto/rand"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"studiora/internal/adapters/fsstore"
+	"studiora/internal/adapters/pluginfs"
+	"studiora/internal/adapters/recents"
+	"studiora/internal/adapters/starters"
+	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/registry"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/adapters/targets/wordpress/playground"
+	"studiora/internal/application/projects"
+	"studiora/internal/application/studio"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/project"
+	"studiora/internal/presentation/desktop"
+	embedded "studiora/starters"
+)
+
+// Match the browser version pinned by the existing browser checks.
+const playwrightVersion = "1.66.0"
+
+//go:embed compare.cjs
+var compareScript []byte
+
+type clock struct{}
+
+func (clock) Now() time.Time { return time.Now() }
+
+type ids struct{}
+
+func (ids) New() string { return "p_fidelity_" + rand.Text() }
+
+type pagePair struct {
+	Name      string `json:"name"`
+	Canvas    string `json:"canvas"`
+	WordPress string `json:"wordpress"`
+	Probe     bool   `json:"probe"`
+}
+
+func TestCanvasMatchesWordPress(t *testing.T) {
+	ctx := t.Context()
+	tmp := t.TempDir()
+	output := screenshotFolder(t)
+	companionFS, err := wordpress.Companion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	companion, err := pluginfs.Extract(companionFS, filepath.Join(tmp, "cache"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cacheDir := filepath.Join(tmp, "npm")
+	if cache := os.Getenv("STUDIORA_FIDELITY_CACHE"); cache != "" {
+		cacheDir, err = filepath.Abs(cache)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime := &playground.Runtime{
+		CompanionDir: companion,
+		CacheDir:     cacheDir,
+		Docker:       os.Getenv("STUDIORA_FIDELITY_PLAYGROUND_DOCKER"),
+		// A cold install can spend most of the normal app deadline before
+		// Playground starts serving. Keep both readiness gates in place.
+		ReadyTimeout: 6 * time.Minute,
+	}
+	if err := runtime.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { runtime.StopAll(context.Background()) })
+	targets := registry.New().Add(wordpress.Target{}, runtime).Add(html.Target{}, nil)
+	store := &fsstore.Store{}
+	ps := &projects.Service{Store: store, Recents: &recents.File{Path: filepath.Join(tmp, "recents.json")},
+		Starters: starters.New(embedded.Designs, embedded.Plugins), Targets: targets, Clock: clock{}, IDs: ids{}}
+	ss := &studio.Service{Store: store, Designs: store, Targets: targets, Clock: clock{}}
+	mux := http.NewServeMux()
+	mux.Handle(desktop.PreviewPrefix, desktop.PreviewHandler{Studio: ss})
+	canvas := httptest.NewServer(mux)
+	t.Cleanup(canvas.Close)
+
+	// Derive the cases from the shipped catalogue, including every published
+	// page. The same saved document feeds normal canvas and live compilation.
+	catalog, err := embedded.Designs.ReadDir("designs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range catalog {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		id := strings.TrimSuffix(entry.Name(), ".json")
+		t.Run(id, func(t *testing.T) {
+			verifyStarter(t, ps, ss, canvas.URL, tmp, output, id)
+		})
+	}
+}
+
+func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canvas, tmp, output, id string) {
+	t.Helper()
+	ctx := t.Context()
+	sum, err := ps.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Fidelity " + id,
+		Target: wordpress.ID, StarterID: id, ParentDir: tmp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := ss.Load(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := *workspace.Design
+	addProbePage(&doc)
+	if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
+		t.Fatal(err)
+	}
+	site, err := ss.StartLive(ctx, sum.Dir)
+	if err != nil {
+		log, _ := os.ReadFile(project.Layout{Root: sum.Dir}.RuntimeLog(wordpress.ID))
+		t.Fatalf("start live preview: %v\n%s", err, log)
+	}
+	t.Cleanup(func() {
+		if err := ss.StopLive(context.Background(), sum.Dir); err != nil {
+			t.Errorf("stop live preview: %v", err)
+		}
+	})
+	var pairs []pagePair
+	for _, page := range doc.Pages {
+		if page.Status != design.PagePublished {
+			continue
+		}
+		path := page.Slug + "/"
+		if page.Home {
+			path = ""
+		}
+		pairs = append(pairs, pagePair{Name: id + "-" + page.Slug,
+			Canvas: canvas + desktop.PreviewURL(workspace.Manifest.ID, path), WordPress: site.URL + "/" + path,
+			Probe: page.ID == "fidelity-probe"})
+	}
+	if len(pairs) < 2 {
+		t.Fatalf("expected the probe and at least one published starter page, got %d pages", len(pairs))
+	}
+	runBrowser(t, output, pairs)
+}
+
+// The test-only page supplies every required node even when a starter omits
+// one (Blank has no navigation or buttons, for example). Shipped pages and
+// tokens are left intact. The probe uses the same default page template.
+func addProbePage(doc *design.Document) {
+	node := func(kind design.NodeType, props map[string]string) design.Node {
+		return design.Node{Type: kind, Props: props}
+	}
+	spaced := func(layout, gap, name string) design.Node {
+		return design.Node{
+			Type: design.NodeGroup, Props: map[string]string{"layout": layout, "gap": gap},
+			Children: []design.Node{
+				node(design.NodeParagraph, map[string]string{"text": "Fidelity " + name + " first"}),
+				node(design.NodeParagraph, map[string]string{"text": "Fidelity " + name + " second"}),
+			},
+		}
+	}
+	home, _ := doc.Home()
+	doc.Menus = append(doc.Menus, design.Menu{ID: "fidelity-probe", Name: "Fidelity navigation",
+		Items: []design.MenuItem{{Label: "Fidelity home link", Page: home.ID}}})
+	doc.Pages = append(doc.Pages, design.Page{ID: "fidelity-probe", Slug: "fidelity-probe", Title: "Fidelity sample",
+		Status: design.PagePublished, Nodes: []design.Node{
+			node(design.NodeHeading, map[string]string{"level": "1", "text": "Fidelity heading one"}),
+			node(design.NodeHeading, map[string]string{"level": "2", "text": "Fidelity heading two"}),
+			node(design.NodeHeading, map[string]string{"level": "3", "text": "Fidelity heading three"}),
+			node(design.NodeParagraph, map[string]string{"text": "Fidelity paragraph"}),
+			node(design.NodeButton, map[string]string{"style": "fill", "text": "Fidelity fill", "page": home.ID}),
+			node(design.NodeButton, map[string]string{"style": "outline", "page": home.ID,
+				"text": "Fidelity outline action with a label long enough to wrap on phones"}),
+			node(design.NodeMenu, map[string]string{"menu": "fidelity-probe"}),
+			spaced("", "1rem", "flow"),
+			spaced("constrained", "2rem", "constrained"),
+			{Type: design.NodeGroup, Props: map[string]string{"layout": "stack", "justify": "end", "gap": "1rem"},
+				Children: []design.Node{node(design.NodeParagraph, map[string]string{"text": "Fidelity stack child"})}},
+		}})
+}
+
+func screenshotFolder(t *testing.T) string {
+	t.Helper()
+	parent := os.Getenv("STUDIORA_FIDELITY_OUTPUT")
+	if parent != "" {
+		abs, err := filepath.Abs(parent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(abs, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		parent = abs
+	}
+	// Keep evidence from both successful and failed tests after cleanup.
+	output, err := os.MkdirTemp(parent, "studiora-fidelity-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("side-by-side screenshots and computed styles: %s", output)
+	return output
+}
+
+func runBrowser(t *testing.T, output string, pairs []pagePair) {
+	t.Helper()
+	dir := t.TempDir()
+	manifest, err := json.Marshal(pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, contents := range map[string][]byte{"compare.cjs": compareScript, "pages.json": manifest} {
+		if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	container := "studiora-fidelity-browser-" + rand.Text()
+	args := []string{"run", "--rm", "--name", container, "--network", "host", "--ipc", "host",
+		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "-e", "HOME=/tmp",
+		"-e", "PLAYWRIGHT_VERSION=" + playwrightVersion, "-e", "NODE_PATH=/tmp/pw/node_modules",
+		"-v", dir + ":/check:ro", "-v", output + ":/out"}
+	script := `npm install --prefix /tmp/pw --no-package-lock --no-save "playwright@$PLAYWRIGHT_VERSION" && node /check/compare.cjs`
+	if modules := os.Getenv("STUDIORA_FIDELITY_PLAYWRIGHT_MODULES"); modules != "" {
+		abs, err := filepath.Abs(modules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"playwright", "playwright-core"} {
+			dir := filepath.Join(abs, name)
+			if _, err := os.Stat(filepath.Join(dir, "package.json")); err != nil {
+				t.Fatal(err)
+			}
+			args = append(args, "-v", dir+":/tmp/pw/node_modules/"+name+":ro")
+		}
+		script = "node /check/compare.cjs"
+	}
+	args = append(args, "mcr.microsoft.com/playwright:v"+playwrightVersion+"-noble", "sh", "-ec", script)
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		// A timed-out Docker client might leave the container running.
+		if ctx.Err() != nil {
+			stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = exec.CommandContext(stop, "docker", "stop", "--timeout", "3", container).Run()
+		}
+		t.Fatalf("compare rendered pages: %v (screenshots and styles: %s)", err, output)
+	}
+}

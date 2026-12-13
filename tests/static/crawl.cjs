@@ -1,0 +1,198 @@
+const fs = require("node:fs/promises");
+const { setTimeout: delay } = require("node:timers/promises");
+const { chromium, request } = require("playwright");
+
+const origin = "http://127.0.0.1";
+const axeScript = require.resolve("axe-core/axe.min.js");
+
+async function waitForNginx() {
+  const http = await request.newContext();
+  try {
+    const deadline = Date.now() + 10_000;
+    while (true) {
+      try {
+        const response = await http.get(origin, { timeout: 1_000, maxRedirects: 0 });
+        await response.dispose();
+        return;
+      } catch (error) {
+        if (Date.now() >= deadline) throw error;
+        await delay(100);
+      }
+    }
+  } finally {
+    await http.dispose();
+  }
+}
+
+function inMount(url, mount) {
+  if (url.origin !== origin || !url.pathname.startsWith(mount)) return false;
+  // Both copies share a webroot. A root link must never pass by pointing
+  // to the same file in the nested installation.
+  return mount !== "/" || (url.pathname !== "/sub" && !url.pathname.startsWith("/sub/"));
+}
+
+async function checkReference(page, http, ref, mount, errors) {
+  if (!ref.raw || !ref.href) {
+    errors.push(`Missing URL on ${ref.kind}`);
+    return;
+  }
+
+  const url = new URL(ref.href);
+  if (ref.kind === "a" && ["mailto:", "tel:"].includes(url.protocol) && url.pathname) {
+    // These invoke the user's handler and have no HTTP status to verify.
+    ref.handler = url.protocol;
+    return;
+  }
+  if (!inMount(url, mount)) {
+    errors.push(`${ref.kind} ${ref.raw} resolves outside this deployment (${url.href})`);
+    return;
+  }
+
+  const fragment = url.hash;
+  url.hash = "";
+  const response = await http.get(url.href, { maxRedirects: 0, timeout: 5_000 });
+  try {
+    ref.status = response.status();
+    if (ref.status !== 200) {
+      errors.push(`${ref.kind} ${ref.raw} returned HTTP ${ref.status}`);
+      return;
+    }
+    if (fragment && ref.kind === "a") {
+      const id = decodeURIComponent(fragment.slice(1));
+      const html = await response.text();
+      const exists = await page.evaluate(({ html, id }) => {
+        const target = document.createElement("template");
+        target.innerHTML = html;
+        return target.content.getElementById(id) !== null;
+      }, { html, id });
+      if (!exists) errors.push(`Link ${ref.raw} targets a missing fragment`);
+    }
+  } finally {
+    await response.dispose();
+  }
+}
+
+async function checkSkipLink(page, report) {
+  await page.keyboard.press("Tab");
+  const focused = await page.evaluate(() => {
+    const link = document.activeElement;
+    const box = link.getBoundingClientRect();
+    return link.matches("a.skip-link") && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+  });
+  if (!focused) {
+    report.errors.push("The first Tab did not focus a visible skip link");
+    return;
+  }
+
+  await page.keyboard.press("Enter");
+  const target = await page.evaluate(() => ({ hash: location.hash, focused: document.activeElement.matches("main#main") }));
+  report.skipLink = { tabFocused: focused, ...target };
+  if (target.hash !== "#main" || !target.focused) report.errors.push("The skip link did not move focus to main#main");
+}
+
+async function crawl(browser, mount, entry, report) {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  const { errors } = report;
+  try {
+    await context.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (!inMount(url, mount)) {
+        errors.push(`Page tried to request a URL outside this deployment: ${url.href}`);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const page = await context.newPage();
+    page.on("response", response => {
+      report.responses.push({ url: response.url(), status: response.status() });
+      if (response.status() !== 200) errors.push(`${response.url()} returned HTTP ${response.status()}`);
+    });
+    page.on("requestfailed", req => errors.push(`${req.url()}: ${req.failure()?.errorText}`));
+
+    const response = await page.goto(report.url, { timeout: 15_000, waitUntil: "load" });
+    if (response?.status() !== 200 || page.url() !== report.url) {
+      errors.push(`Expected HTTP 200 at ${report.url}, reached ${page.url()} (${response?.status()})`);
+      return;
+    }
+
+    report.references = await page.locator("a, link[rel~='stylesheet'], img").evaluateAll(elements =>
+      elements.map(element => ({
+        kind: element.localName,
+        raw: element.getAttribute(element.localName === "img" ? "src" : "href"),
+        href: element.localName === "img" ? element.currentSrc || element.src : element.href,
+        loaded: element.localName === "img" ? element.complete && element.naturalWidth > 0 : undefined,
+      })));
+    if (!report.references.some(ref => ref.kind === "link" && ref.href === origin + mount + "studiora.css")) {
+      errors.push("Missing the exported studiora.css stylesheet");
+    }
+    if (entry.imagePath && !report.references.some(ref => ref.kind === "img" && ref.href === origin + mount + entry.imagePath)) {
+      errors.push(`Missing image fixture ${entry.imagePath}`);
+    }
+    for (const ref of report.references) {
+      if (ref.kind === "img" && !ref.loaded) errors.push(`Chromium could not decode image ${ref.raw}`);
+      try {
+        await checkReference(page, context.request, ref, mount, errors);
+      } catch (error) {
+        errors.push(`${ref.kind} ${ref.raw}: ${error.message}`);
+      }
+    }
+
+    await page.addScriptTag({ path: axeScript });
+    report.axe = await page.evaluate(() => axe.run());
+    for (const violation of report.axe.violations) {
+      const detail = `${violation.impact} ${violation.id}: ${violation.nodes.map(node => node.target.join(" ")).join(", ")}`;
+      console.log(`${report.url} axe ${detail}`);
+      if (["serious", "critical"].includes(violation.impact)) errors.push(`axe ${detail}`);
+    }
+    console.log(`${report.url}: ${report.references.length} references, ${report.axe.violations.length} axe violations`);
+    await checkSkipLink(page, report);
+  } finally {
+    await context.close();
+  }
+}
+
+function compareMounts(root, sub) {
+  const urls = report => report.references.map(ref => {
+    if (ref.handler || !URL.canParse(ref.href)) return [ref.kind, ref.href];
+    const url = new URL(ref.href);
+    if (inMount(url, report.mount)) return [ref.kind, url.pathname.slice(report.mount.length) + url.search + url.hash];
+    return [ref.kind, url.href];
+  });
+  if (JSON.stringify(urls(root)) !== JSON.stringify(urls(sub))) {
+    sub.errors.push("References do not resolve to the same files and fragments under both mounts");
+  }
+}
+
+async function main() {
+  const starter = process.argv[2];
+  const pages = JSON.parse(await fs.readFile("/check/pages.json", "utf8"));
+  const reports = [];
+  await waitForNginx();
+  const browser = await chromium.launch();
+  try {
+    for (const mount of ["/", "/sub/"]) {
+      for (const entry of pages) {
+        const report = { url: origin + mount + entry.path, mount, responses: [], references: [], errors: [] };
+        reports.push(report);
+        try {
+          await crawl(browser, mount, entry, report);
+        } catch (error) {
+          report.errors.push(error.message);
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+    for (let i = 0; i < pages.length && i + pages.length < reports.length; i++) {
+      compareMounts(reports[i], reports[i + pages.length]);
+    }
+    await fs.writeFile(`/out/${starter}.json`, JSON.stringify(reports, null, 2) + "\n");
+  }
+  const failures = reports.flatMap(report => report.errors.map(error => `${report.url}: ${error}`));
+  if (failures.length) throw new Error(failures.join("\n"));
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

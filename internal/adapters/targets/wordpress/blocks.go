@@ -137,11 +137,9 @@ func (w *blockWriter) node(n design.Node) {
 		w.raw(fmt.Sprintf(`<figure class="wp-block-image"><img src="%s" alt="%s"/></figure>`, esc(n.Prop("src")), esc(n.Prop("alt"))))
 		w.close("image")
 	case design.NodeSiteTitle:
-		attrs := map[string]any{}
-		if l := n.Prop("level"); l != "" && l != "1" {
-			attrs["level"] = atoi(l)
-		}
-		w.void("site-title", attrs)
+		// WordPress defaults to h1; the design uses a paragraph when no
+		// level is specified, so a page title can be its only h1.
+		w.void("site-title", map[string]any{"level": atoi(n.Prop("level"))})
 	case design.NodeMenu:
 		w.menu(n.Prop("menu"))
 	case design.NodePart:
@@ -173,7 +171,17 @@ func (w *blockWriter) group(n design.Node) {
 		}
 		attrs["layout"] = l
 	case "stack":
-		attrs["layout"] = map[string]any{"type": "flex", "orientation": "vertical"}
+		// In a vertical layout WordPress uses verticalAlignment for the
+		// main axis and justifyContent for the cross axis.
+		vertical := map[string]string{
+			"": "top", "start": "top", "center": "center", "end": "bottom", "space-between": "space-between",
+		}
+		attrs["layout"] = map[string]any{
+			"type": "flex", "orientation": "vertical", "flexWrap": "nowrap",
+			"justifyContent": "stretch", "verticalAlignment": vertical[n.Prop("justify")],
+		}
+	default:
+		attrs["layout"] = map[string]any{"type": "default"}
 	}
 	classes := []string{"wp-block-group"}
 	var styles []string
@@ -217,7 +225,11 @@ func (w *blockWriter) group(n design.Node) {
 // carries its menu without depending on imported content.
 func (w *blockWriter) menu(id string) {
 	m, _ := w.doc.Menu(id)
-	w.open("navigation", map[string]any{"overlayMenu": "mobile"})
+	w.open("navigation", map[string]any{
+		"overlayMenu": "mobile", "ariaLabel": m.Name,
+		"overlayBackgroundColor": w.doc.Tokens.Base.Background,
+		"overlayTextColor":       w.doc.Tokens.Base.Text,
+	})
 	w.menuItems(m.Items)
 	w.close("navigation")
 }

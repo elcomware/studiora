@@ -12,3 +12,4 @@
 | [0008](0008-generic-core-cms-targets.md) | CMS-neutral design document; one target adapter per CMS; one Studio | Accepted |
 | [0009](0009-browser-shell.md) | The same app also runs as a browser shell (Wails server mode) | Accepted (Studio tab replaced by 0010) |
 | [0010](0010-one-window.md) | One window: the project list and Studio take turns; single instance | Accepted |
+| [0011](0011-token-styling-defaults.md) | Canvas and live site map design tokens to the same styling roles | Accepted |
