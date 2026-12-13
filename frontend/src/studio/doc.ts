@@ -761,6 +761,11 @@ export function menuPresetOf(doc: Doc): string {
 
 // uniqueAreaName is a widget area name not yet used in the design.
 export function uniqueAreaName(doc: Doc): string {
+  return uniqueAreaNames(doc, 1)[0];
+}
+
+// uniqueAreaNames gives count names, none used in the design nor repeated.
+export function uniqueAreaNames(doc: Doc, count: number): string[] {
   const used = new Set<string>();
   const walk = (nodes: DNode[] | null | undefined) => {
     for (const n of nodes ?? []) {
@@ -769,9 +774,28 @@ export function uniqueAreaName(doc: Doc): string {
     }
   };
   for (const o of [...(doc.parts ?? []), ...(doc.templates ?? [])]) walk(o.nodes);
-  let name = "widgets";
-  for (let n = 2; used.has(name); n++) name = `widgets-${n}`;
-  return name;
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    let name = "widgets";
+    for (let n = 2; used.has(name); n++) name = `widgets-${n}`;
+    used.add(name);
+    out.push(name);
+  }
+  return out;
+}
+
+// areaRow is a row of widget areas, one per cell (atlas: Add Row, Add
+// Cell, Widget Areas as one control).
+export function areaRow(doc: Doc, cells: number): DNode {
+  const width = `${Math.round(10000 / cells) / 100}%`;
+  return {
+    type: "columns",
+    children: uniqueAreaNames(doc, cells).map((name, i) => ({
+      type: "column",
+      props: { width },
+      children: [{ type: "area", props: { name, label: `Widgets ${i + 1}` } }],
+    })),
+  };
 }
 
 // setMeta changes the design's description (the site tagline).

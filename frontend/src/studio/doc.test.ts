@@ -48,6 +48,7 @@ import {
   type DNode,
   type Doc,
   applyMenuPreset,
+  areaRow,
   placeSlideshow,
   menuPresetOf,
   menuPresets,
@@ -448,5 +449,19 @@ describe("slideshow position", () => {
     expect(down.doc.parts).toEqual(d.parts);
     expect(placeSlideshow(down.doc, down.path, "page", home.id)!.doc).toBe(down.doc);
     expect(placeSlideshow(d, `page:${home.id}/0`, "header", home.id)).toBeNull(); // not a slideshow
+  });
+});
+
+describe("widget area rows", () => {
+  it("make one area per cell, with names the design does not use yet", () => {
+    const d = simple();
+    const row = areaRow(d, 3);
+    expect(row.type).toBe("columns");
+    expect(row.children!.map((c) => c.props?.width)).toEqual(["33.33%", "33.33%", "33.33%"]);
+    const names = row.children!.map((c) => c.children![0].props!.name);
+    expect(new Set(names).size).toBe(3);
+    const withRow = insert(d, `part:${d.parts!.find((p) => p.area === "footer")!.id}`, row)!;
+    const again = areaRow(withRow.doc, 2).children!.map((c) => c.children![0].props!.name);
+    for (const n of again) expect(names).not.toContain(n);
   });
 });

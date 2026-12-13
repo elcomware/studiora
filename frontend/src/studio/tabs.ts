@@ -26,6 +26,7 @@ import {
   removeTableColumn,
   type Doc,
   placeSlideshow,
+  areaRow,
   slideshowPlace,
   type SlideshowPlace,
   type DNode,
@@ -355,6 +356,94 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
     }),
   ];
   return { main, placement };
+}
+
+// sidebarContent: a vertical menu in the sidebar with its own styles
+// (atlas screen 16), and a widget area there.
+function sidebarContent(ctx: TabContext): Group {
+  const tpl = templateFor(ctx.doc, ctx.page);
+  const part = tpl?.sidebar ? ctx.doc.parts?.find((p) => p.id === tpl.sidebar!.part) : undefined;
+  const scope = part ? `part:${part.id}` : "";
+  const menu = scope ? findFirst(ctx.doc, scope, "menu") : "";
+  const none = !tpl ? "Add a page first" : part ? undefined : "Add a sidebar first";
+  return {
+    label: "Content",
+    commands: [
+      {
+        id: "sidebar-menu",
+        label: menu ? "Sidebar menu" : "Add menu",
+        icon: "menu",
+        keywords: "vertical menu navigation sidebar links",
+        disabled: none ?? (ctx.doc.menus?.length ? undefined : "Add a menu first (Menu › Menu items)"),
+        pressed: !!menu && ctx.selected === menu,
+        run: () => {
+          if (menu) return ctx.select(menu);
+          const node = { ...spec("menu")!.make(ctx.doc) };
+          node.props = { ...node.props, orientation: "vertical", overlay: "never" };
+          const first = part!.nodes?.[0];
+          const into = first && spec(first.type)?.container ? `${scope}/0` : scope;
+          const r = insert(ctx.doc, into, node, 0);
+          if (r) ctx.edit(r.doc, r.path);
+        },
+      },
+      {
+        id: "sidebar-menu-style",
+        label: "Menu style",
+        icon: "palette",
+        small: true,
+        keywords: "sidebar menu colours padding border",
+        disabled: menu ? undefined : "Add a sidebar menu first",
+        run: () => {
+          ctx.select(menu);
+          requestAnimationFrame(() => requestAnimationFrame(() => focusStyle("background")));
+        },
+      },
+    ],
+  };
+}
+
+// areaIn adds a widget area at the end of a region's part (atlas: Draw
+// Position, as a choice of region).
+function areaIn(ctx: TabContext, area: "header" | "sidebar" | "footer"): Command {
+  const part = ctx.doc.parts?.find((p) => p.area === area);
+  return {
+    id: `area-in-${area}`,
+    label: area === "header" ? "In the header" : area === "sidebar" ? "In the sidebar" : "In the footer",
+    icon: area === "sidebar" ? "sidebar" : area === "header" ? "header" : "footer",
+    small: true,
+    keywords: `widget area position ${area}`,
+    disabled: part ? undefined : area === "sidebar" ? "Add a sidebar first" : `This design has no ${area}`,
+    run: () => {
+      if (!part) return;
+      const first = part.nodes?.[0];
+      const into = first && spec(first.type)?.container ? `part:${part.id}/0` : `part:${part.id}`;
+      const r = insert(ctx.doc, into, spec("area")!.make(ctx.doc));
+      if (r) ctx.edit(r.doc, r.path);
+    },
+  };
+}
+
+// areaRowCmd adds a row of widget areas next to the selection when it is
+// in a part or template, else at the end of the footer.
+function areaRowCmd(ctx: TabContext, cells: number): Command {
+  const sel = parsePath(ctx.selected);
+  const footer = ctx.doc.parts?.find((p) => p.area === "footer");
+  const inPart = !!sel && sel.scope !== "page";
+  return {
+    id: `area-row-${cells}`,
+    label: `${cells} cells`,
+    icon: "columns",
+    small: true,
+    keywords: "widget areas row cells module positions",
+    disabled: inPart || footer ? undefined : "Select a header, footer or template element first",
+    run: () => {
+      const node = areaRow(ctx.doc, cells);
+      const r = inPart
+        ? insertNear(ctx.doc, ctx.selected, `${sel!.scope}:${sel!.id}`, node)
+        : insert(ctx.doc, `part:${footer!.id}`, node);
+      if (r) ctx.edit(r.doc, r.path);
+    },
+  };
 }
 
 // areaCmd adds a widget area. Areas belong to parts and templates, never
@@ -909,6 +998,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           label: "Placement",
           commands: [...sidebarCmds(ctx).placement],
         },
+        sidebarContent(ctx),
       ],
     },
     {
@@ -1473,6 +1563,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
           })(),
         ],
       },
+      { label: "Add in", commands: [areaIn(ctx, "header"), areaIn(ctx, "sidebar"), areaIn(ctx, "footer")] },
+      { label: "Row of areas", commands: [areaRowCmd(ctx, 2), areaRowCmd(ctx, 3), areaRowCmd(ctx, 4)] },
     ],
   };
   const at = (id: string) => tabs.findIndex((t) => t.id === id);

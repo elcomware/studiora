@@ -809,6 +809,25 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="widget-area"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
+  // Rows of areas (atlas screens 12 and 25): three cells next to the new
+  // area, each a widget area of its own.
+  await page.locator('[data-command="area-row-3"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("aside.sidebar .area")).toHaveCount(4);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
+  // A vertical menu in the sidebar (atlas screen 16), with its own style.
+  await ribbon.getByRole("tab", { name: "Sidebar" }).click();
+  await page.locator('[data-command="sidebar-menu"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("aside.sidebar nav.menu")).toHaveCount(1);
+  await page.locator('[data-command="sidebar-menu-style"]').click();
+  await expect(page.locator('[id="st-background"]')).toBeFocused();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("aside.sidebar nav.menu")).toHaveCount(0);
+  await ribbon.getByRole("tab", { name: "Widget areas" }).click();
 
   // File drops down a menu (atlas screen 18): commands on the left, recent
   // projects or the pointed item's detail on the right. Only the region

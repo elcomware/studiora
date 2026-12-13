@@ -28,11 +28,11 @@ b835642.
 | 09 | Sidebar | Layout, Background, Border, Margin, Width, Padding, Texture, Effects, Shadow, 100% Height, Equal To Content | Add sidebar, background, layout, effects, left, right, width | Same. Built (R16): Full height; texture and gradient |
 | 10 | Content | Page Title (heading, typography), Main, Row and Cell (background, border, margin, padding, shadow, columns, width) | Pages, page settings, templates and parts, page title, template, columns, group, rows and cells; box styles on any selection | Same (Format box styles cover rows and cells) |
 | 11 | Footer | Presets, Layout, Background, Layout, Texture, Effects, Image, Text Areas, Footer Row, Footer Cell, Copyright, Designed By text and link, Social Icons, Typography | Select, background, layout, effects, copyright, footer columns, presets, social icons, credit text and link; Footer › Add image, text area, video | Same. Built: texture and gradient (R16); Footer › Typography (font, size, text colour, weight for the whole footer; the header has the same) (R17) |
-| 12 | Widget areas | Add Row, columns, background, border, shadow, Add Cell, Widget Areas, Draw Position | Widget area, select area; box styles on rows and cells | Gap: area rows and cells as one control, draw position [R19] |
+| 12 | Widget areas | Add Row, columns, background, border, shadow, Add Cell, Widget Areas, Draw Position | Widget area, select area; box styles on rows and cells | Same. Built (R19): Widget areas › Row of areas (2, 3 or 4 cells, each its own area) and Add in (header, sidebar, footer) for the position |
 | 13 | Elements | Styles of Button, Input, Pagination, Breadcrumb, Block Quote, Label, Alert, Badges, Line, Headings, Paragraph, Lists, Links, Table, Check Box, Radio Button | Inserts heading, paragraph, button, image, video, images, spacer, group, columns, list, quote, separator, icon, table; defaults for buttons, links, headings in General | Gap: element styles for quote, line, paragraph, lists, table, form fields [R18]. Pagination, breadcrumb, alert, badge and label wait for those elements [R19] |
 | 14 | Content editor | Font, size, grow/shrink, highlight, style, underline, strike, sub/superscript, colour, lists, indent, align, line height, image, video, button, contact form, hyperlink, table rows and columns | Editor tab: bold, italic, link, code, line break; Paragraph: align left, centre, right; Font: size, colour, weight, line height, case; contextual Table tab: rows and columns above, below, left, right, remove; Format: arrange, box, per device | Gap: contact form [R19]. Built (R18, S6a): Editor › Text effects: underline, strike, highlight, subscript, superscript, colour of words |
 | 15 | Modules | Module container, header and content styles | Widget areas are placeholders filled in the CMS | Gap: widget box styles [R19] |
-| 16 | Vertical menu | Sidebar menu with its own button and submenu styles | Menu orientation vertical | Gap: a menu in the sidebar with its own styles [R19] |
+| 16 | Vertical menu | Sidebar menu with its own button and submenu styles | Menu orientation vertical | Same. Built (R19): Sidebar › Add menu (vertical, never collapsed) and Menu style (its own box styles) |
 | 17 | Widgets | Container, header, content properties; sidebar blocks | As 15 | Gap [R19] |
 | 18 | File menu | New, Open, Save, Save As, Export, Preview, Preview RTL, Settings, Help, About; Recent Documents; Exit | File drop-down: New, Open, Save, Export…, Live preview, Find a command, History, Project info, Preferences, Help, About; recent projects; Close project; right to left on the bottom bar | Better (live site, command finder, design history). Same otherwise |
 | 19 | Website typography | Dialog: fonts for body, headings, menu | General › Fonts and Font sizes in the inspector | Same |
@@ -41,7 +41,7 @@ b835642.
 | 22 | Slideshow transitions | Transition per slide, apply on all slides | Transition and timing for the slideshow | Same |
 | 23 | Menu layout | Mega, vertical, hamburger | Orientation, overlay on phones | Gap: mega menu [R19] |
 | 24 | Content layout | Post metadata, article title, featured post, columns, content | Pages and templates | Gap: post and archive styling [R19] |
-| 25 | Module position | Position bars, cells, draw position | Widget areas | Gap: as 12 [R19] |
+| 25 | Module position | Position bars, cells, draw position | Widget areas | Same as 12: Row of areas and Add in |
 | 26 | Export dialog | Folder or Zip, right-to-left, WooCommerce, folder name, path | Export as…: any CMS, what the CMS leaves out, zip or folder, into the project's exports or a chosen folder, never over an existing one | Better (many CMSs, compatibility report). Right to left comes from Website settings (R15). Gap: WooCommerce waits for M7 |
 | 27 | Application preferences | Language, export information dialog, hardware acceleration, edition, web-safe or system fonts, font service | Preferences dialog: autosave delay, rulers and guides, reopen last project, ask before deleting a page | Gap: interface language (M4 translations); font sources with M4 privacy (no third-party fonts by default) |
 
@@ -134,3 +134,8 @@ Screens 37–43 are v8 desktop features.
   `design.InlineHTML`, so no target change was needed. Unit tests in the
   domain; `verify:e2e` underlines and colours words and sees them on the
   canvas.
+- **2026-12-13, R19 sidebar menu and rows of areas (rows 12, 16, 25).**
+  Sidebar › Add menu puts a vertical menu in the sidebar, styled on its
+  own; Widget areas › Row of areas adds 2–4 cells, each a widget area with
+  a unique name, and Add in places an area in the header, sidebar or
+  footer. Existing schema only. Checked in `verify:e2e`.
