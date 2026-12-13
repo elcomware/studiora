@@ -912,6 +912,15 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await fileButton.click();
   await file.getByRole("menuitem", { name: /^History/ }).hover();
+  // Compare: since the version, the sidebar part lost its widget area.
+  await versions
+    .getByRole("listitem")
+    .filter({ hasText: "With the widget area" })
+    .getByRole("button", { name: "Compare" })
+    .click();
+  const since = history.getByRole("region", { name: "Changes since this version" });
+  await expect(since).toContainText(/Changed\s+part/);
+  await expect(since).not.toContainText("Nothing has changed");
   await versions
     .getByRole("listitem")
     .filter({ hasText: "With the widget area" })

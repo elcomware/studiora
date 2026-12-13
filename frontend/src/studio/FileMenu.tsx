@@ -250,6 +250,8 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  type Changes = NonNullable<Awaited<ReturnType<typeof Desktop.CompareVersion>>>;
+  const [compared, setCompared] = useState<{ name: string; changes: Changes } | null>(null);
   const refresh = () =>
     Desktop.Versions(props.dir)
       .then((v) => setVersions(v ?? []))
@@ -288,6 +290,8 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
       await Desktop.DeleteVersion(props.dir, v.id);
       await refresh();
     });
+  const compare = (v: Version) =>
+    run(async () => setCompared({ name: v.name, changes: (await Desktop.CompareVersion(props.dir, v.id)) ?? [] }));
   const wait = props.saved ? undefined : "Wait until every change is saved";
 
   return (
@@ -324,6 +328,9 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
                   {new Date(v.at).toLocaleString()} · revision {v.revision}
                 </span>
               </span>
+              <button className="btn small" onClick={() => compare(v)} disabled={busy}>
+                Compare
+              </button>
               <button className="btn small" onClick={() => restore(v)} disabled={busy || !props.saved} title={wait}>
                 Restore
               </button>
@@ -334,9 +341,43 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
           ))}
         </ul>
       )}
+      {compared && (
+        <section className="history-compare" aria-label="Changes since this version">
+          <h4>
+            Since “{compared.name}”{" "}
+            <button className="link" onClick={() => setCompared(null)}>
+              Close
+            </button>
+          </h4>
+          {compared.changes.length === 0 ? (
+            <p className="muted small">Nothing has changed since this version.</p>
+          ) : (
+            <ul>
+              {compared.changes.map((c, i) => (
+                <li key={i} className={`change-${c.kind}`}>
+                  <span className="change-kind">
+                    {c.kind === "added" ? "Added" : c.kind === "removed" ? "Removed" : "Changed"}
+                  </span>{" "}
+                  {areaNames[c.area] ?? c.area} <strong>{c.name}</strong>
+                  {c.note ? <span className="muted"> — {c.note}</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </>
   );
 }
+
+const areaNames: Record<string, string> = {
+  page: "page",
+  part: "part",
+  template: "template",
+  menu: "menu",
+  styles: "site style:",
+  site: "",
+};
 
 // LiveButtons: start, open and stop the project's live site.
 export function LiveButtons(props: { live: Live }) {

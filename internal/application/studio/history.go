@@ -159,3 +159,29 @@ func (s *Service) DeleteVersion(ctx context.Context, dir, id string) error {
 	delete(files, id+".json")
 	return s.Store.WriteTree(ctx, project.Layout{Root: dir}.History(), files)
 }
+
+// CompareVersion lists what changed from a kept version to the current
+// saved design.
+func (s *Service) CompareVersion(ctx context.Context, dir, id string) ([]design.Change, error) {
+	files, err := s.history(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	data, ok := files[id+".json"]
+	if !ok || strings.ContainsAny(id, `/\`) {
+		return nil, fmt.Errorf("no version %q", id)
+	}
+	var f versionFile
+	if err := json.Unmarshal(data, &f); err != nil {
+		return nil, fmt.Errorf("version %q cannot be read: %w", id, err)
+	}
+	cur, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
+	if err != nil {
+		return nil, err
+	}
+	out := design.Diff(f.Design, cur)
+	if out == nil {
+		out = []design.Change{}
+	}
+	return out, nil
+}

@@ -79,9 +79,24 @@ export function Canvas(props: {
 
   const [scrollY, setScrollY] = useState(0);
   const [pageHeight, setPageHeight] = useState(0);
+  // attach wires a canvas document once: as soon as it is parsed, not at
+  // load (which waits for every image), so a click on a page that is
+  // already visible is never lost, nor followed as a link.
+  const attached = useRef<Document | null>(null);
+  useEffect(() => {
+    let id = 0;
+    const watch = () => {
+      const doc = frame.current?.contentDocument;
+      if (doc && doc !== attached.current && doc.readyState !== "loading" && doc.URL !== "about:blank") attach();
+      id = requestAnimationFrame(watch);
+    };
+    id = requestAnimationFrame(watch);
+    return () => cancelAnimationFrame(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function attach() {
     const doc = frame.current?.contentDocument;
-    if (!doc) return;
+    if (!doc || doc === attached.current) return;
+    attached.current = doc;
     const win = frame.current?.contentWindow;
     const track = () => {
       setScrollY(win?.scrollY ?? 0);

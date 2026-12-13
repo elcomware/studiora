@@ -62,7 +62,7 @@ Screens 37–43 are v8 desktop features.
 | 33 | Map | Map type, latitude, longitude, size, marker | None | Gap: a map element that makes no third-party request until the visitor agrees (M4 privacy) [R21] |
 | 34 | Contact | Contact form fields, required, captcha keys, messages, admin email | None | Gap: contact form, sent by the CMS (WordPress through the companion plugin) [R19, M6] |
 | 35 | SEO | SEO mode, home, general, web and social, sitemap, advanced | Tagline is the site description | Gap: per-page title and description, Open Graph, sitemap [M4] |
-| 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Built (R22): File › History keeps named versions in `.studiora/history/`, restores one (keeping the replaced design first) and deletes one. Compare waits. FTP not offered: export and the CMS's own backups cover it |
+| 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Built (R22): File › History keeps named versions in `.studiora/history/`, restores one (keeping the replaced design first), compares one with the current design, and deletes one. FTP not offered: export and the CMS's own backups cover it |
 | 37 | Drupal editing | Same Studio, Drupal target | Drupal listed, planned | Gap: Drupal target [M8] |
 | 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Gap: one-page site, sections with anchors that menu items link to [R21]. Bootstrap version not offered: Studiora writes its own CSS |
 | 39 | Custom video | YouTube URL or local file, show controls, keep aspect ratio, width, height, margins | Video element: file or URL, poster, controls; box styles | Gap: YouTube and Vimeo by link, loaded only on consent; aspect ratio [R21] |
@@ -145,3 +145,11 @@ Screens 37–43 are v8 desktop features.
   tests and Studio mirrors switched off (`ready.s6b`, `ready.s7`). Codex
   compiles them as X6 and X7; Studio's commands for them come with each
   switch, with e2e steps. These rows stay Gap until then.
+- **2026-12-13, R22 compare, and a lost-click fix.** File › History ›
+  Compare lists what changed since a version (pages, parts, templates,
+  menus, site styles and settings; `design.Diff`, unit-tested). The canvas
+  now wires clicks as soon as a page is parsed rather than at `load`: a
+  click on a page that was visible but still loading images was lost (and
+  a link could be followed). That was the cause of the e2e timeouts put
+  down to machine load earlier: one click waited 273 s for a selection
+  that never came. Three runs in a row then passed in about 170 s.

@@ -9,6 +9,7 @@ export {
 
 export type {
     Base,
+    Change,
     Color,
     Document,
     Font,

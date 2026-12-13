@@ -29,6 +29,13 @@ func TestDesignHistorySaveRestoreDelete(t *testing.T) {
 	if _, err := e.studio.SaveDesign(ctx, dir, doc); err != nil {
 		t.Fatal(err)
 	}
+	changes, err := e.studio.CompareVersion(ctx, dir, first.ID)
+	if err != nil || len(changes) != 1 || changes[0].Name != "Name and tagline" {
+		t.Fatalf("compare = %+v, %v", changes, err)
+	}
+	if _, err := e.studio.CompareVersion(ctx, dir, "../x"); err == nil {
+		t.Fatal("compare accepted a bad id")
+	}
 	res, err := e.studio.RestoreVersion(ctx, dir, first.ID)
 	if err != nil {
 		t.Fatal(err)

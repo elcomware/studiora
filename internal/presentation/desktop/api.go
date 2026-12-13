@@ -198,6 +198,11 @@ func (a *API) RestoreVersion(ctx context.Context, dir, id string) (design.Docume
 	return res.Design, err
 }
 
+// CompareVersion lists what changed from a kept version to the saved design.
+func (a *API) CompareVersion(ctx context.Context, dir, id string) ([]design.Change, error) {
+	return a.Studio.CompareVersion(ctx, dir, id)
+}
+
 // DeleteVersion removes one kept version.
 func (a *API) DeleteVersion(ctx context.Context, dir, id string) error {
 	return a.Studio.DeleteVersion(ctx, dir, id)

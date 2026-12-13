@@ -27,6 +27,34 @@ export interface Base {
     "lineHeight": string;
 }
 
+/**
+ * Change is one difference between two designs, said in words a designer
+ * uses: what changed, where, and how. Diff lists them (R22, comparing a
+ * kept version with the current design).
+ */
+export interface Change {
+    /**
+     * "added", "removed" or "changed"
+     */
+    "kind": string;
+
+    /**
+     * "page", "part", "template", "menu", "site", "styles"
+     */
+    "area": string;
+
+    /**
+     * what it is: a page's title, a part's name…
+     */
+    "name": string;
+
+    /**
+     * a path Studio can select, when there is one
+     */
+    "where": string;
+    "note"?: string;
+}
+
 export interface Color {
     "slug": string;
     "name": string;

@@ -503,3 +503,12 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 /* Colour of words (R18, S6) */
 .swatch-btn { display: inline-flex; align-items: center; gap: 4px; }
 .swatch-btn .swatch { width: 12px; height: 12px; border: 1px solid #c8c8c8; border-radius: 2px; display: inline-block; }
+/* History › Compare (R22) */
+.history-compare { margin: 8px 10px; border-top: 1px solid #e8e8e8; font-size: 12px; }
+.history-compare h4 { margin: 6px 0; font-size: 12px; font-weight: 600; }
+.history-compare ul { list-style: none; margin: 0; padding: 0; }
+.history-compare li { padding: 3px 0; }
+.history-compare .change-kind { display: inline-block; min-width: 62px; font-weight: 600; }
+.history-compare .change-added .change-kind { color: #1d7a3a; }
+.history-compare .change-removed .change-kind { color: #a3302a; }
+.history-compare .change-changed .change-kind { color: #8a5a14; }

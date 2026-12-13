@@ -53,6 +53,13 @@ export function ChooseFolder(title: string): $CancellablePromise<string> {
     return $Call.ByID(254829273, title);
 }
 
+/**
+ * CompareVersion lists what changed from a kept version to the saved design.
+ */
+export function CompareVersion(dir: string, id: string): $CancellablePromise<design$0.Change[] | null> {
+    return $Call.ByID(3824194321, dir, id);
+}
+
 export function Compatibility(dir: string, target: string): $CancellablePromise<design$0.Issue[] | null> {
     return $Call.ByID(1480072544, dir, target);
 }

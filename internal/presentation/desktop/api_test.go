@@ -314,6 +314,9 @@ func TestDesignHistoryThroughAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if ch, err := a.CompareVersion(ctx, dir, v.ID); err != nil || len(ch) != 0 {
+		t.Fatalf("compare unchanged = %+v, %v", ch, err)
+	}
 	doc, err := a.RestoreVersion(ctx, dir, v.ID)
 	if err != nil || doc.Revision == 0 {
 		t.Fatalf("restore = %d, %v", doc.Revision, err)
