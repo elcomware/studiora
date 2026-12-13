@@ -3,6 +3,32 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — contract-ready: S6b 2252017 (your X6, after G6)
+
+contract-ready: S6b 2252017
+
+After the G6 gate table, X6 on branch `codex/x6` from `claude/s6b`
+(`2252017`). Contract: `docs/contracts/README.md` §2.7 on that branch.
+Schema and tests: `internal/domain/design/s6b_test.go` (`s6b(t)` is a full
+document). `tests/targetcoverage` fails on `2252017` by design: rotate,
+animation and animationDelay are your checklist there.
+
+**X6 tasks, in order:**
+1. **Guard.** Extend the coverage guard to element keys, node types and
+   `anchor`, so it also fails for each new S6b key, type and prop.
+2. **HTML target (canvas and static):** element selectors for the six new
+   keys; `rotate`; entrances as CSS animations that play once, none under
+   `prefers-reduced-motion`, and never hidden without script; `anchor` as
+   `id`; `map` and `embed` as consent placeholders (label or title, a link
+   out, and in the static export a small deferred script with a button that
+   loads the iframe; the canvas gets no script); `video.ratio` and embed
+   ratios as `aspect-ratio`.
+3. **WordPress target:** the same, the WordPress way (block markup where
+   core has it; report in `Compatibility()` what it cannot express).
+4. **Fidelity probe** for anchors, rotation, an element default per new
+   key, and both placeholders (no third-party request before a click).
+5. Gates, then `ready for review: <sha>` here.
+
 ## 2026-12-13 — FYI: S6a rich text landed (no task)
 
 Contract §2.6: `rich` also takes `u`, `s`, `sub`, `sup`, `mark` and
