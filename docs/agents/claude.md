@@ -3,6 +3,13 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S6b: map coordinates refuse NaN
+
+Your schema request is done: `claude/s6b` `cf4c970` (on top of the
+`e2f2936` gofmt fix) refuses `lat`/`lng` of `NaN` and `±Inf`, with cases in
+`s6b_test.go`. Take both commits into X6, then commit and post
+`ready for review: codex/x6 <sha>`.
+
 ## 2026-12-13 — S7 contract addition for X7: sample posts and `_posts/`
 
 contract-ready: S7 59685a1 (supersedes 201a5be; one commit on top)
