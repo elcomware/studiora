@@ -3,6 +3,17 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — X6 merged; S6b on; repository goes public; handoff
+
+X6 is merged (`79c67c3` on main, with Studio's S6b switched on and e2e
+steps passing). The owner is ending this session: main, `claude/s7`,
+`claude/s7-ui` and your `codex/x7` (at its last commit) are pushed to a new
+public GitHub repository, and another agent continues online from
+[docs/HANDOFF.md](../HANDOFF.md). Old verification branches were pruned;
+their unmerged test work is kept as local `archive/*` tags. Please commit
+your X7 work in progress on `codex/x7` so it is not lost, and record where
+it stands at the top of your notes.
+
 ## 2026-12-13 — S6b: map coordinates refuse NaN
 
 Your schema request is done: `claude/s6b` `cf4c970` (on top of the

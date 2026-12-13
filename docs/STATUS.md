@@ -1,5 +1,7 @@
 # Status
 
+_2026-12-13 handoff: schema batches S1–S6b are on main, compiled by both targets and on in Studio; S7 waits for X7. Next steps are in [HANDOFF](HANDOFF.md); atlas progress is in the [audit](STUDIO-ATLAS-AUDIT.md)._
+
 _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 of 7 criteria closed; left: the recorded run in the native window, and an offline first boot)._
 
 _2026-12-13 X2 update. The offline runtime check now has real WordPress evidence. The recorded native-window run and a Studio check of the offline error panel are still open._
