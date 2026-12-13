@@ -3,10 +3,11 @@ package wordpress
 import (
 	"fmt"
 	"strings"
-	"studiora/internal/adapters/targets/totop"
 
 	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
+	"studiora/internal/ports"
 )
 
 // Style properties (schema batch S1) on WordPress. Core blocks have no
@@ -37,18 +38,23 @@ var wpElementSelectors = map[string]string{
 	"site-title": ":root .wp-block-site-title", "menu": ":root .wp-block-navigation",
 }
 
-// withoutAssets drops background images from design assets: theme.json
-// custom CSS is printed into the page and cannot point into the theme
-// folder, so those rules go to studiora-assets.css instead (assets.go).
+// withoutAssets moves the entire image stack to studiora-assets.css when
+// it uses a local image. Inline CSS cannot resolve theme-relative URLs.
 func withoutAssets(props map[string]string) map[string]string {
+	assetLayers := assetProps(props)
 	out := map[string]string{}
 	for k, v := range props {
-		if base, _ := design.SplitProp(k); base == "backgroundImage" && strings.HasPrefix(v, "assets/") {
+		base, _ := design.SplitProp(k)
+		if _, moved := assetLayers[k]; moved || unshippableBackgroundImage(base, v) {
 			continue
 		}
 		out[k] = v
 	}
 	return out
+}
+
+func unshippableBackgroundImage(prop, value string) bool {
+	return prop == "backgroundImage" && strings.HasPrefix(value, design.AssetPrefix) && themeAsset(value) == ""
 }
 
 // nodeSelector is where a node's style goes: buttons style their link, as
@@ -94,6 +100,7 @@ func customCSS(d *design.Document) string {
 	var b strings.Builder
 	t := d.Tokens
 	b.WriteString(layoutCSS(d))
+	b.WriteString(depthLayoutCSS(d))
 	if usesType(d, design.NodeIcon) {
 		b.WriteString(".studiora-icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }\n")
 	}
@@ -116,25 +123,37 @@ func customCSS(d *design.Document) string {
 }
 
 // styleIssues reports style values WordPress output leaves out.
-func styleIssues(d *design.Document) []design.Issue {
+func styleIssues(src ports.Source) []design.Issue {
+	d := src.Design
 	var out []design.Issue
-	report := func(path string, props map[string]string) {
+	report := func(path string, node design.NodeType, props map[string]string) {
 		for _, k := range design.SortedKeys(props) {
-			if base, _ := design.SplitProp(k); base == "backgroundImage" && strings.HasPrefix(props[k], "assets/") && themeAsset(props[k]) == "" {
+			base, _ := design.SplitProp(k)
+			if unshippableBackgroundImage(base, props[k]) {
 				out = append(out, design.Issue{Path: path,
 					Message: fmt.Sprintf("%s %q is not a file name WordPress can ship; rename it in Images.", k, props[k])})
 			}
+			if base != "backgroundVideo" || props[k] == "" {
+				continue
+			}
+			if path != "tokens.body" && backgroundVideoBlock(node) == "" {
+				out = append(out, design.Issue{Path: path, Message: fmt.Sprintf("%s is unavailable on a WordPress %s block; put it on a group around the block.", k, node)})
+				continue
+			}
+			if _, problem := backgroundVideoSource(props[k], src.Assets); problem != "" {
+				out = append(out, design.Issue{Path: path, Message: k + ": " + problem + "."})
+			}
 		}
 	}
-	report("tokens.body", d.Tokens.Body)
+	report("tokens.body", "", d.Tokens.Body)
 	for _, key := range sortedKeys(d.Tokens.Elements) {
-		report("tokens.elements."+key, d.Tokens.Elements[key])
+		report("tokens.elements."+key, "", d.Tokens.Elements[key])
 	}
 	var visit func(string, []design.Node)
 	visit = func(p string, ns []design.Node) {
 		for i, n := range ns {
 			np := fmt.Sprintf("%s/%d", p, i)
-			report(np, n.Props)
+			report(np, n.Type, n.Props)
 			visit(np, n.Children)
 		}
 	}

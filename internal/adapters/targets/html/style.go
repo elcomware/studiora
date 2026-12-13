@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 )
@@ -74,6 +75,7 @@ body > :not(.skip-link) + *,
 .area > * + * { margin-block-start: var(--block-gap); }
 .group:not(.is-row, .is-stack) > * + *,
 .slide > * + * { margin-block-start: var(--gap); }
+:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
 .is-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
@@ -143,6 +145,8 @@ body > :not(.skip-link) + *,
 .table th, .table td { padding: .5em; border: 1px solid currentColor; }
 .table caption { caption-side: bottom; font-size: var(--size-small, .875rem); padding-top: .5rem; }
 .part.is-sticky { position: sticky; top: 0; z-index: 20; background: var(--color-` + t.Base.Background + `); }
+.studiora-header-overlay { position: relative; height: 0; overflow: visible; z-index: 20; }
+.studiora-header-overlay.is-sticky { position: sticky; top: 0; }
 @media (min-width: 782px) {
   .columns { flex-direction: row; }
   .column[style*="--basis"] { flex: 0 1 var(--basis); }
@@ -157,6 +161,7 @@ body > :not(.skip-link) + *,
 	}
 	b.WriteString(`@layer ` + layerBase + ` {
 .with-sidebar { display: flex; flex-direction: column; gap: 2rem; }
+.sidebar-full { min-height: 100vh; min-height: 100dvh; }
 @media (min-width: 782px) {
   .with-sidebar { flex-direction: row; }
   .with-sidebar.sidebar-left { flex-direction: row-reverse; }
@@ -167,5 +172,6 @@ body > :not(.skip-link) + *,
 `)
 	elementRules(&b, t, preview)
 	nodeRules(&b, d, preview)
+	b.WriteString(stylecss.BackgroundVideoCSS)
 	return b.String()
 }

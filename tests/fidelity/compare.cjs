@@ -2,6 +2,7 @@ const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
+const { verifyRegionProbe, verifySiteSettings } = require("./regionprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -376,6 +377,22 @@ async function main() {
               }
             }
             await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "no-preference" })));
+          }
+          if (pair.regionProbe) {
+            await Promise.all([
+              ["canvas", canvas, snapshots[0], canvasResponse.headers()["content-security-policy"]],
+              ["WordPress", wordpress, snapshots[1]],
+            ].map(async ([target, page, snapshot, contentSecurityPolicy]) => {
+              const options = { target, width, contentSecurityPolicy };
+              for (const [key, verify] of [["siteSettings", verifySiteSettings], ["regionProbe", verifyRegionProbe]]) {
+                try {
+                  snapshot[key] = await verify(page, pair.regionProbe, options);
+                } catch (error) {
+                  snapshot[key] = { error: error.message };
+                  differences.push(error.message);
+                }
+              }
+            }));
           }
           await fs.writeFile(`${output}.json`, JSON.stringify({
             viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],

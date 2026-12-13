@@ -2,6 +2,7 @@ const fs = require("node:fs/promises");
 const { setTimeout: delay } = require("node:timers/promises");
 const { chromium, request } = require("playwright");
 const { verifyLayoutProbe } = require("./layoutprobe.cjs");
+const { verifyRegionProbe, verifySiteSettings } = require("./regionprobe.cjs");
 
 const origin = "http://127.0.0.1";
 const axeScript = require.resolve("axe-core/axe.min.js");
@@ -150,11 +151,26 @@ async function checkLayoutProbe(page, fixture, report) {
   }
 }
 
+async function checkRegionProbe(page, fixture, report, deployment) {
+  report.regionProbe = [];
+  for (const width of [390, 820, 1280]) {
+    try {
+      await page.setViewportSize({ width, height: 800 });
+      const result = await verifyRegionProbe(page, fixture, { target: "static HTML", width, deployment });
+      report.regionProbe.push({ width, ...result });
+    } catch (error) {
+      report.regionProbe.push({ width, error: error.message });
+      report.errors.push(error.message);
+    }
+  }
+}
+
 async function crawl(browser, mount, entry, report) {
   const context = await browser.newContext({
     serviceWorkers: "block", reducedMotion: entry.layoutProbe ? "reduce" : "no-preference",
   });
   const { errors } = report;
+  const deployment = origin + mount;
   try {
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
@@ -167,7 +183,10 @@ async function crawl(browser, mount, entry, report) {
     const page = await context.newPage();
     page.on("response", response => {
       report.responses.push({ url: response.url(), status: response.status() });
-      if (response.status() !== 200) errors.push(`${response.url()} returned HTTP ${response.status()}`);
+      const partialVideo = response.status() === 206 && entry.regionProbe &&
+        response.url() === deployment + entry.siteProbe.video &&
+        /^bytes \d+-\d+\/\d+$/.test(response.headers()["content-range"] ?? "");
+      if (response.status() !== 200 && !partialVideo) errors.push(`${response.url()} returned HTTP ${response.status()}`);
     });
     page.on("requestfailed", req => errors.push(`${req.url()}: ${req.failure()?.errorText}`));
 
@@ -204,9 +223,18 @@ async function crawl(browser, mount, entry, report) {
     for (const violation of report.axe.violations) {
       const detail = `${violation.impact} ${violation.id}: ${violation.nodes.map(node => node.target.join(" ")).join(", ")}`;
       console.log(`${report.url} axe ${detail}`);
-      if (["serious", "critical"].includes(violation.impact)) errors.push(`axe ${detail}`);
+      if (entry.regionProbe || ["serious", "critical"].includes(violation.impact)) errors.push(`axe ${detail}`);
     }
     console.log(`${report.url}: ${report.references.length} references, ${report.axe.violations.length} axe violations`);
+    if (entry.siteProbe) {
+      try {
+        const width = page.viewportSize().width;
+        report.siteSettings = await verifySiteSettings(page, entry.siteProbe, { target: "static HTML", width, deployment });
+      } catch (error) {
+        errors.push(error.message);
+      }
+    }
+    if (entry.regionProbe) await checkRegionProbe(page, entry.siteProbe, report, deployment);
     await checkSkipLink(page, report);
     if (entry.styleProbe) await checkStyleProbe(page, report);
     if (entry.layoutProbe) await checkLayoutProbe(page, entry.layoutProbe, report);

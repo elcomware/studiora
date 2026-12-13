@@ -12,12 +12,18 @@
 package fresh
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/base64"
+	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +40,7 @@ import (
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	embedded "studiora/starters"
+	"studiora/tests/fidelity/fixtures/regionprobe"
 )
 
 type clock struct{}
@@ -74,6 +81,8 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil, "styled"},
 		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}, "assets"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", layoutPage, nil, "layout"},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", siteSettings,
+			map[string][]byte{"icon.png": png, "paper.png": png, "preview.png": png, "depth.webm": regionprobe.VideoBytes()}, "site-settings"},
 		// The gallery starters (R14) with the assets they ship.
 		{project.KindTheme, "agency", "theme", "wp-block-site-title", nil, nil, ""},
 		{project.KindTheme, "portfolio", "theme", "studiora-slideshow.js", nil, nil, ""},
@@ -101,11 +110,9 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			ss := &studio.Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}}
 			expects := []string{c.expect}
-			for _, n := range []string{"logo.png", "paper.png"} {
-				if data, ok := c.assets[n]; ok {
-					if _, err := ss.AddAsset(ctx, sum.Dir, n, data); err != nil {
-						t.Fatal(err)
-					}
+			for _, name := range slices.Sorted(maps.Keys(c.assets)) {
+				if _, err := ss.AddAsset(ctx, sum.Dir, name, c.assets[name]); err != nil {
+					t.Fatal(err)
 				}
 			}
 			if c.style != nil {
@@ -128,6 +135,12 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
+			if c.label == "site-settings" {
+				checkThemeScreenshot(t, res.Artifacts[0].Path)
+				cmd.Env = append(os.Environ(), "STUDIORA_FRESH_SITE_SETTINGS=1")
+			} else {
+				cmd.Env = append(os.Environ(), "STUDIORA_FRESH_SITE_SETTINGS=0")
+			}
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("fresh WordPress verification failed: %v", err)
@@ -220,4 +233,57 @@ func layoutPage(d *design.Document) []string {
 		"studiora-slideshow has-fade", "Warm rolls", "Sourdough", "studiora-slideshow.js",
 		"with-sidebar sidebar-left", "flex-basis:18rem", "Open 8 to 18",
 	}
+}
+
+// siteSettings exercises the theme's own hooks without the companion plugin.
+func siteSettings(d *design.Document) []string {
+	d.Site = &design.Site{
+		Icon: "assets/icon.png", Thumbnail: "assets/preview.png",
+		CustomCSS: ":root { --fresh-settings: ready; }", CustomJS: "document.documentElement.dataset.freshSettings = 'ready';",
+	}
+	d.Tokens.Body = map[string]string{
+		"backgroundImage": "assets/paper.png", "backgroundAttachment": "fixed", "backgroundVideo": "assets/depth.webm",
+	}
+	header := &d.Parts[0]
+	header.Sticky, header.Overlay = true, true
+	node := &header.Nodes[0]
+	if node.Props == nil {
+		node.Props = map[string]string{}
+	}
+	node.Props["backgroundVideo"] = "assets/depth.webm"
+	node.Props["gradientFrom"] = d.Tokens.Base.Text
+	node.Props["gradientTo"] = d.Tokens.Base.Background
+	node.Props["texture"] = "dots"
+	return []string{
+		"studiora-header-overlay", "is-position-sticky", "studiora-assets.css", "studiora-custom.css", "studiora-custom.js",
+		"/assets/icon.png", "/assets/depth.webm",
+	}
+}
+
+func checkThemeScreenshot(t *testing.T, file string) {
+	t.Helper()
+	z, err := zip.OpenReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	for _, entry := range z.File {
+		if strings.Count(entry.Name, "/") != 1 || !strings.HasSuffix(entry.Name, "/screenshot.png") {
+			continue
+		}
+		r, err := entry.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		image, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(image, png) {
+			t.Fatal("exported screenshot.png differs from the uploaded PNG")
+		}
+		return
+	}
+	t.Fatal("theme archive is missing its root screenshot.png")
 }

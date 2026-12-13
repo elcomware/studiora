@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
@@ -53,7 +54,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
 		}
 	}
-	return out
+	return append(out, regionIssues(src)...)
 }
 
 // Compile renders every page (published only, unless previewing).
@@ -71,6 +72,14 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	files := map[string][]byte{}
 	if slideshow.Uses(src.Design) && !src.Preview {
 		files[path.Join(root, slideshow.Script)] = []byte(slideshow.JS)
+	}
+	if site := src.Design.Site; site != nil {
+		if site.CustomCSS != "" {
+			files[path.Join(root, customStylesheet)] = []byte(site.CustomCSS)
+		}
+		if site.CustomJS != "" && !src.Preview {
+			files[path.Join(root, customScript)] = []byte(site.CustomJS)
+		}
 	}
 	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview))
 	for name, data := range src.Assets {
@@ -173,23 +182,46 @@ func (r *renderer) page(p design.Page) string {
 	} else if p.Home && name != "" {
 		title = name
 	}
-	r.w("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+	language, direction := "en", ""
+	site := r.doc.Site
+	if site != nil {
+		if site.Language != "" {
+			language = site.Language
+		}
+		dir := site.Direction
+		if dir == "" {
+			dir = "ltr"
+		}
+		direction = ` dir="` + esc(dir) + `"`
+	}
+	r.w("<!DOCTYPE html>\n<html lang=\"%s\"%s>\n<head>\n<meta charset=\"utf-8\">\n", esc(language), direction)
 	r.w("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
 	r.w("<title>%s</title>\n", esc(title))
 	if d := r.doc.Meta.Description; d != "" {
 		r.w("<meta name=\"description\" content=\"%s\">\n", esc(d))
 	}
+	if site != nil && site.Icon != "" && hasAsset(r.src, site.Icon) {
+		r.w("<link rel=\"icon\" href=\"%s\">\n", esc(r.assetSrc(site.Icon)))
+	}
 	r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), Stylesheet)
+	if site != nil && site.CustomCSS != "" {
+		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), customStylesheet)
+	}
 	if r.shows > 0 && !r.src.Preview {
 		// Motion for slideshows; the canvas forbids script and shows them
 		// without it.
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), slideshow.Script)
 	}
-	r.w("</head>\n<body>\n")
+	if site != nil && site.CustomJS != "" && !r.src.Preview {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), customScript)
+	}
+	video := r.backgroundVideoSource(r.doc.Tokens.Body["backgroundVideo"])
+	r.w("</head>\n<body%s>\n", classAttr(backgroundVideoClass(video)))
 	r.b.WriteString(body)
 	if r.doc.Tokens.ScrollToTop {
 		r.w("%s\n", totop.Markup)
 	}
+	r.writeBackgroundVideo(video)
 	r.w("</body>\n</html>\n")
 	return r.b.String()
 }
@@ -296,13 +328,17 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 func (r *renderer) node(np string, n design.Node) {
 	m := r.mark(np)
 	sc := styleClass(n)
+	var video string
+	if stylecss.SupportsBackgroundVideo(n.Type) {
+		video = r.backgroundVideoSource(n.Prop("backgroundVideo"))
+	}
 	switch n.Type {
 	case design.NodeGroup:
 		tag := n.Prop("tag")
 		if tag == "" || tag == "main" {
 			tag = "div"
 		}
-		classes := []string{"group", sc}
+		classes := []string{"group", sc, backgroundVideoClass(video)}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}
@@ -321,18 +357,21 @@ func (r *renderer) node(np string, n design.Node) {
 		}
 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
 		r.nodes(np, n.Children)
+		r.writeBackgroundVideo(video)
 		r.w("</%s>", tag)
 	case design.NodeColumns:
-		r.w("<div%s%s>\n", classAttr("columns", sc), m)
+		r.w("<div%s%s>\n", classAttr("columns", sc, backgroundVideoClass(video)), m)
 		r.nodes(np, n.Children)
+		r.writeBackgroundVideo(video)
 		r.w("</div>")
 	case design.NodeColumn:
 		var style []string
 		if w := n.Prop("width"); w != "" {
 			style = append(style, "--basis:"+w)
 		}
-		r.w("<div%s%s%s>\n", classAttr("column", sc), styleAttr(style), m)
+		r.w("<div%s%s%s>\n", classAttr("column", sc, backgroundVideoClass(video)), styleAttr(style), m)
 		r.nodes(np, n.Children)
+		r.writeBackgroundVideo(video)
 		r.w("</div>")
 	case design.NodeSpacer:
 		r.w("<div%s style=\"height:%s\" aria-hidden=\"true\"%s></div>", classAttr("spacer", sc), esc(n.Prop("height")), m)
@@ -396,7 +435,7 @@ func (r *renderer) node(np string, n design.Node) {
 	case design.NodeIcon:
 		r.icon(n, m, sc)
 	case design.NodeTable:
-		r.table(np, n, m, sc)
+		r.table(np, n, m, sc, video)
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
 		tag := partLandmark(part.Area)
@@ -407,9 +446,16 @@ func (r *renderer) node(np string, n design.Node) {
 		if part.Sticky {
 			sticky = "is-sticky"
 		}
+		if part.Overlay {
+			r.w("<div%s>\n", classAttr("studiora-header-overlay", sticky))
+			sticky = ""
+		}
 		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, sticky, sc), m)
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
+		if part.Overlay {
+			r.w("\n</div>")
+		}
 	case design.NodeContent:
 		side := r.tplCur.Sidebar
 		if side != nil {
@@ -424,15 +470,20 @@ func (r *renderer) node(np string, n design.Node) {
 		r.w("</div>")
 		if side != nil {
 			part, _ := r.doc.Part(side.Part)
-			r.w("\n<aside%s aria-label=\"%s\">\n", classAttr("sidebar", "part", "part-"+part.ID), esc(part.Name))
+			classes := []string{"sidebar", "part", "part-" + part.ID}
+			if side.Height == "full" {
+				classes = append(classes, "sidebar-full")
+			}
+			r.w("\n<aside%s aria-label=\"%s\">\n", classAttr(classes...), esc(part.Name))
 			r.nodes("part:"+part.ID, part.Nodes)
 			r.w("</aside>\n</div>")
 		}
 	case design.NodeSlideshow:
-		r.slideshow(np, n, m, sc)
+		r.slideshow(np, n, m, sc, video)
 	case design.NodeArea:
-		r.w("<div%s%s>\n", classAttr("area", "area-"+n.Prop("name"), sc), m)
+		r.w("<div%s%s>\n", classAttr("area", "area-"+n.Prop("name"), sc, backgroundVideoClass(video)), m)
 		r.nodes(np, n.Children)
+		r.writeBackgroundVideo(video)
 		r.w("</div>")
 	case design.NodePageTitle:
 		r.w("<h1%s%s>%s</h1>", classAttr("page-title", sc), m, esc(r.pageCur.Title))

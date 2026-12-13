@@ -117,10 +117,7 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 		switch k {
 		case "hidden":
 		case "backgroundImage":
-			if strings.HasPrefix(v, "assets/") {
-				v = o.AssetPrefix + v
-			}
-			out = append(out, `background-image: url("`+v+`")`)
+			out = append(out, "background-image: "+o.imageURL(v))
 		case "shadow":
 			out = append(out, "box-shadow: "+design.Shadows[v])
 		case "gap":
@@ -198,20 +195,51 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 	constrain := func(indent string) {
 		fmt.Fprintf(b, "%s%s > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }\n", indent, childSel(sel))
 	}
-	if d := o.Declarations(t, nt, byDev[""]); len(d) > 0 {
-		fmt.Fprintf(b, "%s { %s; }\n", sel, strings.Join(d, "; "))
+	depth := UsesBackgroundDepth(props)
+	imageSelector := sel
+	if props["backgroundVideo"] != "" {
+		imageSelector = sel + ":not(." + BackgroundVideoHost + "), " + sel + "." + BackgroundVideoHost + "::before"
 	}
+	background := map[string]string{}
+	tier := func(over map[string]string) (ordinary, images []string) {
+		if !depth {
+			return o.Declarations(t, nt, over), nil
+		}
+		plain := make(map[string]string, len(over))
+		changed := false
+		for k, v := range over {
+			if BackgroundLayerProp(k) {
+				if v != "" {
+					background[k] = v
+					changed = true
+				}
+			} else {
+				plain[k] = v
+			}
+		}
+		if changed {
+			images = o.backgroundDeclarations(background)
+		}
+		return o.Declarations(t, nt, plain), images
+	}
+	write := func(indent, selector string, declarations []string) {
+		if len(declarations) > 0 {
+			fmt.Fprintf(b, "%s%s { %s; }\n", indent, selector, strings.Join(declarations, "; "))
+		}
+	}
+	ordinary, images := tier(byDev[""])
+	write("", sel, ordinary)
+	write("", imageSelector, images)
 	for _, bp := range design.Breakpoints {
 		over := byDev[bp.Device]
-		d := o.Declarations(t, nt, over)
+		ordinary, images := tier(over)
 		constrained := over["layout"] == "constrained"
-		if len(d) == 0 && !constrained {
+		if len(ordinary) == 0 && len(images) == 0 && !constrained {
 			continue
 		}
 		fmt.Fprintf(b, "@media (min-width: %s) {\n", bp.MinWidth)
-		if len(d) > 0 {
-			fmt.Fprintf(b, "  %s { %s; }\n", sel, strings.Join(d, "; "))
-		}
+		write("  ", sel, ordinary)
+		write("  ", imageSelector, images)
 		if constrained {
 			constrain("  ")
 		}

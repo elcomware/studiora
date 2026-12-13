@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2026-12-13 — Three gates passed on fae6a1c
+
+Each full `wails3 task` ran once on `fae6a1c98bce7f051da239a26562ecc6736c2bd2`. Fidelity completed all 63 comparisons at 390, 820 and 1280px in 1383.599s. Stock WordPress passed all nine cases in 1255.598s. Static passed 34 page visits at `/` and `/sub/` with zero axe violations in 226.175s.
+
+| Gate | Starter or case | Result | First failing node and property |
+|---|---|---|---|
+| `verify:fidelity` | `agency` | PASS | — |
+| `verify:fidelity` | `blank` | PASS | — |
+| `verify:fidelity` | `portfolio` | PASS | — |
+| `verify:fidelity` | `restaurant` | PASS | — |
+| `verify:fidelity` | `simple` | PASS | — |
+| `verify:fresh` | `site/blank` | PASS | — |
+| `verify:fresh` | `theme/simple` | PASS | — |
+| `verify:fresh` | `theme/simple/styled` | PASS | — |
+| `verify:fresh` | `theme/blank/assets` | PASS | — |
+| `verify:fresh` | `theme/simple/layout` | PASS | — |
+| `verify:fresh` | `theme/agency` | PASS | — |
+| `verify:fresh` | `theme/portfolio` | PASS | — |
+| `verify:fresh` | `theme/restaurant` | PASS | — |
+| `verify:fresh` | `plugin/wp-block-plugin` | PASS | — |
+| `verify:static` | `blank` | PASS | — |
+| `verify:static` | `simple` | PASS | — |
+| `verify:static` | `agency` | PASS | — |
+| `verify:static` | `portfolio` | PASS | — |
+| `verify:static` | `restaurant` | PASS | — |
+
+The exact-source audits and test-owned Docker cleanup checks passed. Logs and captured artifacts are in `/tmp/studiora-ready-fidelity.N7VvpJjd`, `/tmp/studiora-official-fresh-fae6a1c.HNTQJ5R8` and `/tmp/studiora-official-static-fae6a1c.nLNbajaU`. Starting X5 from the S5 contract commit `45be039`.
+
 ## 2026-12-13 — Atlas main fidelity and rebased review refs
 
 The requested unfiltered `wails3 task verify:fidelity` on exact main `6ecb840` exited 1 in 671.039s. All five Playground sites reached readiness. The committed Canvas comparator selects every link in the nav and checks the first one on desktop. The hidden mobile overlay comes first in the DOM. All five cases stopped at that assertion. Blank home desktop finished before its probe reached the same assertion. The run completed 1 of 38 comparisons and retained six PNGs and one computed-style JSON. The comparator and renderer files are unchanged from `cec6100`. The exact log, captures and ten-container cleanup audit are in `/tmp/studiora-atlas-main-fidelity.9E5JpmE2`.

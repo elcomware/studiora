@@ -49,7 +49,11 @@ func (w *blockWriter) content(n design.Node) {
 	w.close("column")
 	w.open("column", map[string]any{"width": width})
 	w.raw(`<div class="wp-block-column" style="flex-basis:` + esc(width) + `">`)
-	w.void("template-part", map[string]any{"slug": part.ID, "area": "uncategorized", "tagName": "aside", "className": "sidebar"})
+	sidebarClass := "sidebar"
+	if side.Height == "full" {
+		sidebarClass = join(sidebarClass, sidebarFullClass)
+	}
+	w.void("template-part", map[string]any{"slug": part.ID, "area": "uncategorized", "tagName": "aside", "className": sidebarClass})
 	w.raw(`</div>`)
 	w.close("column")
 	w.raw(`</div>`)

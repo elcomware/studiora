@@ -1,0 +1,266 @@
+// Package targetcoverage guards the fields shared by the design and both targets.
+package targetcoverage
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
+	"maps"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+var targets = []ports.Target{html.Target{}, wordpress.Target{}}
+
+const backgroundClip = "https://example.com/background.webm"
+
+func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
+	type sample struct {
+		value, declaration string
+	}
+	samples := map[string]sample{
+		"background":           {"paper", "background-color: var("},
+		"color":                {"ink", "color: var("},
+		"backgroundImage":      {"https://example.com/wall.png", `background-image: url("https://example.com/wall.png")`},
+		"backgroundSize":       {"contain", "background-size: contain"},
+		"backgroundPosition":   {"bottom", "background-position: bottom"},
+		"padding":              {"7px 11px", "padding: 7px 11px"},
+		"margin":               {"13px 17px", "margin: 13px 17px"},
+		"borderWidth":          {"3px", "border-width: 3px"},
+		"borderStyle":          {"dashed", "border-style: dashed"},
+		"borderColor":          {"accent", "border-color: var("},
+		"borderRadius":         {"9px", "border-radius: 9px"},
+		"shadow":               {"medium", "box-shadow: " + design.Shadows["medium"]},
+		"minHeight":            {"123px", "min-height: 123px"},
+		"maxWidth":             {"456px", "max-width: 456px"},
+		"fontSize":             {"27px", "font-size: 27px"},
+		"fontFamily":           {"body", "font-family: var("},
+		"fontWeight":           {"800", "font-weight: 800"},
+		"lineHeight":           {"1.9", "line-height: 1.9"},
+		"letterSpacing":        {"2px", "letter-spacing: 2px"},
+		"textTransform":        {"uppercase", "text-transform: uppercase"},
+		"textAlign":            {"right", "text-align: right"},
+		"hidden":               {"true", "display: none"},
+		"gradientFrom":         {"ink", "linear-gradient(135deg,"},
+		"gradientTo":           {"accent", "linear-gradient(135deg,"},
+		"gradientAngle":        {"135", "linear-gradient(135deg,"},
+		"texture":              {"lines", design.TextureImage("lines", "light")},
+		"textureTone":          {"light", design.TextureImage("lines", "light")},
+		"backgroundAttachment": {"fixed", "background-attachment: fixed"},
+		"backgroundVideo":      {backgroundClip, ""},
+	}
+	for _, target := range targets {
+		t.Run(target.Info().ID, func(t *testing.T) {
+			for _, field := range slices.Sorted(maps.Keys(design.StyleProps)) {
+				t.Run(field, func(t *testing.T) {
+					s, ok := samples[field]
+					if !ok {
+						t.Fatal("design style key needs an output or Compatibility assertion")
+					}
+					src := source(t)
+					props := map[string]string{field: s.value}
+					switch field {
+					case "background":
+						props[field] = src.Design.Tokens.Base.Background
+					case "color":
+						props[field] = src.Design.Tokens.Base.Text
+					case "borderColor":
+						props[field] = src.Design.Tokens.Base.Text
+					case "fontFamily":
+						props[field] = src.Design.Tokens.Base.Font
+					case "gradientFrom", "gradientTo", "gradientAngle":
+						from, to := src.Design.Tokens.Base.Text, src.Design.Tokens.Base.Background
+						props = map[string]string{"gradientFrom": from, "gradientTo": to, "gradientAngle": "135"}
+						prefix := "--color-"
+						if target.Info().ID == wordpress.ID {
+							prefix = "--wp--preset--color--"
+						}
+						s.declaration = design.GradientImage("var("+prefix+from+")", "var("+prefix+to+")", "135")
+					case "texture", "textureTone":
+						props = map[string]string{"texture": "lines", "textureTone": "light"}
+					}
+					node := design.Node{Type: design.NodeGroup, Props: props}
+					page := &src.Design.Pages[0]
+					nodePath := designPath(page, len(page.Nodes))
+					page.Nodes = append(page.Nodes, node)
+					out := compile(t, target, src)
+					if reported(target, src, nodePath, field) {
+						return
+					}
+					if field == "backgroundVideo" {
+						if strings.Contains(out.markup, backgroundClip) && strings.Contains(out.markup, "studiora-background-video") &&
+							strings.Contains(out.markup, "autoplay muted loop playsinline") {
+							return
+						}
+					} else if strings.Contains(out.markup, stylecss.Class(node)) && hasRule(out.css, stylecss.Class(node), s.declaration) {
+						return
+					}
+					t.Errorf("%s neither compiled %s nor reported it at %s", target.Info().ID, field, nodePath)
+				})
+			}
+		})
+	}
+}
+
+func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
+	values := map[string]string{
+		"language": "fr-CA", "direction": "rtl", "icon": "assets/icon.svg", "thumbnail": "assets/preview.png",
+		"customCss": `.contract-example { outline-width: 7px; }`, "customJs": `document.body.dataset.contract = 'ran';`,
+	}
+	fields := reflect.TypeFor[design.Site]()
+	for _, target := range targets {
+		t.Run(target.Info().ID, func(t *testing.T) {
+			for i := range fields.NumField() {
+				field, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
+				t.Run(field, func(t *testing.T) {
+					value, ok := values[field]
+					if !ok {
+						t.Fatal("design site field needs an output or Compatibility assertion")
+					}
+					src := source(t)
+					src.Design.Site = &design.Site{}
+					reflect.ValueOf(src.Design.Site).Elem().Field(i).SetString(value)
+					out := compile(t, target, src)
+					if siteSettingApplied(field, value, out, src.Assets) || reported(target, src, "site."+field, "") {
+						return
+					}
+					t.Errorf("%s neither compiled nor reported site.%s", target.Info().ID, field)
+				})
+			}
+		})
+	}
+}
+
+func TestRegionFieldsAreCompiledOrReported(t *testing.T) {
+	for _, target := range targets {
+		t.Run(target.Info().ID, func(t *testing.T) {
+			src := source(t)
+			for i := range src.Design.Parts {
+				if src.Design.Parts[i].Area == design.AreaHeader {
+					src.Design.Parts[i].Overlay = true
+				}
+			}
+			src.Design.Parts = append(src.Design.Parts, design.Part{ID: "evidence-side", Name: "Evidence sidebar", Area: design.AreaSidebar})
+			for i := range src.Design.Templates {
+				src.Design.Templates[i].Sidebar = &design.TemplateSidebar{Part: "evidence-side", Side: "right", Height: "full"}
+			}
+			out := compile(t, target, src)
+			if !strings.Contains(out.markup, "studiora-header-overlay") && !reported(target, src, "part:header", "overlay") {
+				t.Error("part:header.overlay is neither compiled nor reported")
+			}
+			if !(strings.Contains(out.markup, "sidebar-full") && hasRule(out.css, "sidebar-full", "100vh")) && !reported(target, src, "template:index", "height") {
+				t.Error("template:index sidebar.height is neither compiled nor reported")
+			}
+		})
+	}
+}
+
+func source(t *testing.T) ports.Source {
+	t.Helper()
+	raw, err := starters.Designs.ReadFile("designs/simple.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d design.Document
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	var preview bytes.Buffer
+	if err := png.Encode(&preview, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	return ports.Source{Kind: project.KindSite, Live: true, Name: "Coverage", Slug: "coverage", Design: &d,
+		Assets: map[string][]byte{
+			"icon.svg":    []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>`),
+			"preview.png": preview.Bytes(),
+		}}
+}
+
+func designPath(page *design.Page, index int) string {
+	return "page:" + page.ID + "/" + strconv.Itoa(index)
+}
+
+type output struct {
+	files       map[string][]byte
+	markup, css string
+}
+
+func compile(t *testing.T, target ports.Target, src ports.Source) output {
+	t.Helper()
+	bundles, err := target.Compile(src)
+	if err != nil {
+		t.Fatalf("compile valid probe: %v", err)
+	}
+	files := make(map[string][]byte)
+	var css, markup strings.Builder
+	for _, bundle := range bundles {
+		for file, body := range bundle.Files {
+			files[file] = body
+			if strings.HasSuffix(file, ".html") || strings.HasSuffix(file, ".php") || strings.HasSuffix(file, "/pages.json") {
+				markup.Write(body)
+			}
+			switch {
+			case strings.HasSuffix(file, ".css"):
+				css.Write(body)
+			case strings.HasSuffix(file, "/theme.json"):
+				var theme struct {
+					Styles struct{ CSS string }
+				}
+				if err := json.Unmarshal(body, &theme); err != nil {
+					t.Fatal(err)
+				}
+				css.WriteString(theme.Styles.CSS)
+			}
+		}
+	}
+	return output{files: files, markup: markup.String(), css: css.String()}
+}
+
+func hasRule(css, class, declaration string) bool {
+	for _, rule := range strings.Split(css, "}") {
+		open := strings.LastIndex(rule, "{")
+		if open >= 0 && strings.Contains(rule[:open], "."+class) && strings.Contains(rule[open+1:], declaration) {
+			return true
+		}
+	}
+	return false
+}
+
+func reported(target ports.Target, src ports.Source, path, field string) bool {
+	return slices.ContainsFunc(target.Compatibility(src), func(issue design.Issue) bool {
+		if field == "" {
+			return issue.Path == path
+		}
+		return issue.Path == path+"."+field || (issue.Path == path && strings.Contains(issue.Message, field))
+	})
+}
+
+func siteSettingApplied(field, value string, out output, assets map[string][]byte) bool {
+	switch field {
+	case "language":
+		return strings.Contains(out.markup, `lang="`+value+`"`)
+	case "direction":
+		return strings.Contains(out.markup, `dir="`+value+`"`)
+	case "icon":
+		return strings.Contains(out.markup, `rel="icon"`) && strings.Contains(out.markup, value)
+	case "thumbnail":
+		return bytes.Equal(out.files["coverage/screenshot.png"], assets[strings.TrimPrefix(value, design.AssetPrefix)])
+	case "customCss":
+		return strings.Contains(out.css, value) && strings.Contains(out.markup, "studiora-custom.css")
+	case "customJs":
+		return bytes.Equal(out.files["coverage/studiora-custom.js"], []byte(value)) && strings.Contains(out.markup, "studiora-custom.js") && strings.Contains(out.markup, "defer")
+	}
+	return false
+}

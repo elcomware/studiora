@@ -40,6 +40,7 @@ import (
 	"studiora/internal/presentation/desktop"
 	embedded "studiora/starters"
 	"studiora/tests/fidelity/fixtures/layoutprobe"
+	"studiora/tests/fidelity/fixtures/regionprobe"
 )
 
 // Match the browser version pinned by the existing browser checks.
@@ -63,6 +64,7 @@ type pagePair struct {
 	Probe       bool               `json:"probe"`
 	StyleProbe  string             `json:"styleProbe,omitempty"`
 	LayoutProbe *layoutprobe.Probe `json:"layoutProbe,omitempty"`
+	RegionProbe *regionprobe.Probe `json:"regionProbe,omitempty"`
 }
 
 func TestCanvasMatchesWordPress(t *testing.T) {
@@ -139,9 +141,14 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 	probe := addProbePage(&doc)
 	var styleProbe string
 	var layouts map[string]*layoutprobe.Probe
+	var regions *regionprobe.Probe
 	if id == starters.BlankID {
 		styleProbe = addStyleProbe(&doc.Tokens, probe)
 		layouts = layoutprobe.Add(&doc)
+		regions, err = regionprobe.Add(ctx, ss, sum.Dir, &doc)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 		t.Fatal(err)
@@ -170,6 +177,9 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 			Probe: page.ID == probe.ID, LayoutProbe: layouts[page.ID]}
 		if pair.Probe {
 			pair.StyleProbe = styleProbe
+		}
+		if page.ID == regionprobe.PageID {
+			pair.RegionProbe = regions
 		}
 		pairs = append(pairs, pair)
 	}
@@ -271,6 +281,7 @@ func runBrowser(t *testing.T, output string, pairs []pagePair) {
 	}
 	for name, contents := range map[string][]byte{
 		"compare.cjs": compareScript, "pages.json": manifest, "layoutprobe.cjs": layoutprobe.Browser,
+		"regionprobe.cjs": regionprobe.Browser,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
 			t.Fatal(err)

@@ -78,8 +78,8 @@ func (r *renderer) icon(n design.Node, m, sc string) {
 	r.w("<span%s%s%s>%s</span>", classAttr("icon", sc), style, m, design.IconSVG(n.Prop("name"), n.Prop("label")))
 }
 
-func (r *renderer) table(np string, n design.Node, m, sc string) {
-	r.w("<figure%s%s><table>", classAttr("table", sc), m)
+func (r *renderer) table(np string, n design.Node, m, sc, video string) {
+	r.w("<figure%s%s><table>", classAttr("table", sc, backgroundVideoClass(video)), m)
 	if c := n.Prop("caption"); c != "" {
 		r.w("<caption>%s</caption>", esc(c))
 	}
@@ -108,22 +108,25 @@ func (r *renderer) table(np string, n design.Node, m, sc string) {
 	for i := first; i < len(rows); i++ {
 		row(i, "td")
 	}
-	r.w("</tbody></table></figure>")
+	r.w("</tbody></table>")
+	r.writeBackgroundVideo(video)
+	r.w("</figure>")
 }
 
 // slideshow writes the slides in a scroll-snap row with arrows and dots as
 // plain links, which work without script; studiora-slideshow.js adds
 // motion where script runs (ADR 0013).
-func (r *renderer) slideshow(np string, n design.Node, m, sc string) {
+func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 	r.shows++
 	id := fmt.Sprintf("slideshow-%d", r.shows)
 	count := len(n.Children)
 	// The strip takes keyboard focus, so arrow keys scroll it without script.
 	r.w("<div%s role=\"region\" aria-roledescription=\"carousel\" aria-label=\"Slideshow\"%s>\n<div class=\"slides\" tabindex=\"0\">\n",
-		classAttr(append(slideshow.Classes(n), sc)...), m)
+		classAttr(append(slideshow.Classes(n), sc, backgroundVideoClass(video))...), m)
 	for i, c := range n.Children {
+		slideVideo := r.backgroundVideoSource(c.Prop("backgroundVideo"))
 		r.w("<div%s id=\"%s-%d\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
-			classAttr("slide", styleClass(c)), id, i+1, i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
+			classAttr("slide", styleClass(c), backgroundVideoClass(slideVideo)), id, i+1, i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
 		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
 		if count > 1 {
 			// Without script each slide links to its own neighbours, so
@@ -131,6 +134,7 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc string) {
 			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s-%d\" aria-label=\"Previous slide\">‹</a>", id, (i+count-1)%count+1)
 			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s-%d\" aria-label=\"Next slide\">›</a>\n", id, (i+1)%count+1)
 		}
+		r.writeBackgroundVideo(slideVideo)
 		r.w("</div>\n")
 	}
 	r.w("</div>")
@@ -141,5 +145,6 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc string) {
 		}
 		r.w("</ol>")
 	}
+	r.writeBackgroundVideo(video)
 	r.w("</div>")
 }
