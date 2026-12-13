@@ -10,7 +10,8 @@ for (const dependency of ["playwright", "playwright-core"]) {
 const typography = ["font-family", "font-size", "font-weight", "line-height", "color"];
 const alignment = [...typography, "text-align", "margin-top", "margin-bottom"];
 const link = [...typography, "text-decoration-line"];
-const box = ["width", "max-width", "padding-top", "padding-right", "padding-bottom", "padding-left"];
+const padding = ["padding-top", "padding-right", "padding-bottom", "padding-left"];
+const box = ["width", "max-width", ...padding];
 const gap = ["row-gap", "column-gap"];
 const button = [
   ...link, ...box, "height", "background-color", "border-top-color", "border-top-style",
@@ -30,7 +31,7 @@ const components = {
   h3: ["h3:not(.site-title)", ".wp-site-blocks h3:not(.wp-block-site-title)", alignment],
   paragraph: ["p:not(.site-title)", ".wp-site-blocks p:not(.wp-block-site-title)", alignment],
   button: [".button", ".wp-block-button__link", button],
-  "content width": [".content", ".wp-block-post-content", box],
+  "content width": [".content", ".wp-block-post-content", ["max-width", ...padding]],
   "content child width": [".content > :first-child", ".wp-block-post-content > :first-child", ["width", "max-width"]],
   // The S4 probe measures the slideshow and generated sidebar layout directly.
   group: [".group", ".wp-block-group:not(.studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
@@ -49,10 +50,10 @@ const knownDifferences = [
   },
 ];
 
-function sample(elements, { properties, text = true }) {
+function sample(elements, { properties, text = true, measureWidth = false }) {
   return elements.map(element => {
     const style = getComputedStyle(element);
-    return {
+    const row = {
       tag: element.localName,
       text: text ? element.textContent.replace(/\s+/g, " ").trim() : "",
       // justify-content only acts in flex and grid containers. On a block
@@ -65,6 +66,11 @@ function sample(elements, { properties, text = true }) {
           ? `no effect (display: ${style.display})`
           : style.getPropertyValue(key)])),
     };
+    if (measureWidth) {
+      row.style["border-box width"] = element.getBoundingClientRect().width;
+      row.computedDimensions = { width: style.width, boxSizing: style.boxSizing };
+    }
+    return row;
   });
 }
 
@@ -93,7 +99,7 @@ async function inspect(page, targetIndex, pair) {
   for (const [component, definition] of Object.entries(components)) {
     const sampler = component === "column geometry" ? sampleColumns : sample;
     data[component] = await page.locator(definition[targetIndex]).evaluateAll(sampler, {
-      properties: definition[2], text: !containers.has(component),
+      properties: definition[2], text: !containers.has(component), measureWidth: component === "content width",
     });
   }
   if (pair.probe) {
