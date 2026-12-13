@@ -305,3 +305,23 @@ func TestPreviewServesVideoTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestDesignHistoryThroughAPI(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	v, err := a.SaveVersion(ctx, dir, "First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := a.RestoreVersion(ctx, dir, v.ID)
+	if err != nil || doc.Revision == 0 {
+		t.Fatalf("restore = %d, %v", doc.Revision, err)
+	}
+	vs, err := a.Versions(ctx, dir)
+	if err != nil || len(vs) != 2 {
+		t.Fatalf("versions = %+v, %v", vs, err)
+	}
+	if err := a.DeleteVersion(ctx, dir, v.ID); err != nil {
+		t.Fatal(err)
+	}
+}

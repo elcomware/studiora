@@ -487,3 +487,9 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .pref-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .pref-check { display: flex; align-items: center; gap: 6px; }
 .file-menu .facts.keys { grid-template-columns: 110px 1fr; margin: 8px 10px; }
+/* File › History (R22) */
+.file-menu-pane > .btn { margin: 4px 10px 8px; display: inline-flex; align-items: center; gap: 6px; }
+.file-menu-pane > .banner { margin: 4px 10px; }
+.history-list { list-style: none; margin: 0 10px; padding: 0; border-top: 1px solid #e8e8e8; }
+.history-list li { display: flex; align-items: center; gap: 6px; padding: 5px 2px; border-bottom: 1px solid #efefef; font-size: 12px; }
+.history-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

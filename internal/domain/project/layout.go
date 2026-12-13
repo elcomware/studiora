@@ -34,6 +34,9 @@ func (l Layout) Internal() string { return filepath.Join(l.Root, ".studiora") }
 func (l Layout) Preview() string  { return filepath.Join(l.Internal(), "preview") }
 func (l Layout) Logs() string     { return filepath.Join(l.Internal(), "logs") }
 
+// History holds named versions of the design (Studio › File › History).
+func (l Layout) History() string { return filepath.Join(l.Internal(), "history") }
+
 // Build is a target's compiled output folder.
 func (l Layout) Build(target string) string { return filepath.Join(l.Internal(), "build", target) }
 

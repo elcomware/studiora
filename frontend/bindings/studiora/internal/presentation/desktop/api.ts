@@ -61,6 +61,13 @@ export function Create(req: projects$0.CreateRequest): $CancellablePromise<proje
     return $Call.ByID(200169540, req);
 }
 
+/**
+ * DeleteVersion removes one kept version.
+ */
+export function DeleteVersion(dir: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(202840853, dir, id);
+}
+
 export function ExportAs(dir: string, target: string): $CancellablePromise<studio$0.ExportResult> {
     return $Call.ByID(3523015874, dir, target);
 }
@@ -133,8 +140,23 @@ export function RemoveAsset(dir: string, name: string): $CancellablePromise<void
     return $Call.ByID(3350717512, dir, name);
 }
 
+/**
+ * RestoreVersion makes a kept version the current design. The design it
+ * replaces is kept first, so a restore can itself be undone.
+ */
+export function RestoreVersion(dir: string, id: string): $CancellablePromise<design$0.Document> {
+    return $Call.ByID(4166637102, dir, id);
+}
+
 export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePromise<$models.SaveOutcome> {
     return $Call.ByID(2022586983, dir, doc);
+}
+
+/**
+ * SaveVersion keeps the saved design under a name the user chose.
+ */
+export function SaveVersion(dir: string, name: string): $CancellablePromise<studio$0.Version> {
+    return $Call.ByID(748533679, dir, name);
 }
 
 /**
@@ -161,4 +183,11 @@ export function StopLive(dir: string): $CancellablePromise<void> {
  */
 export function Targets(): $CancellablePromise<ports$0.TargetInfo[] | null> {
     return $Call.ByID(2172897710);
+}
+
+/**
+ * Versions lists the named design versions kept in .studiora/history, newest first.
+ */
+export function Versions(dir: string): $CancellablePromise<studio$0.Version[] | null> {
+    return $Call.ByID(712008845, dir);
 }

@@ -181,6 +181,28 @@ func (a *API) ExportTo(ctx context.Context, dir, target string, opt studio.Expor
 	return a.Studio.ExportTo(ctx, dir, target, opt)
 }
 
+// Versions lists the named design versions kept in .studiora/history, newest first.
+func (a *API) Versions(ctx context.Context, dir string) ([]studio.Version, error) {
+	return a.Studio.Versions(ctx, dir)
+}
+
+// SaveVersion keeps the saved design under a name the user chose.
+func (a *API) SaveVersion(ctx context.Context, dir, name string) (studio.Version, error) {
+	return a.Studio.SaveVersion(ctx, dir, name)
+}
+
+// RestoreVersion makes a kept version the current design. The design it
+// replaces is kept first, so a restore can itself be undone.
+func (a *API) RestoreVersion(ctx context.Context, dir, id string) (design.Document, error) {
+	res, err := a.Studio.RestoreVersion(ctx, dir, id)
+	return res.Design, err
+}
+
+// DeleteVersion removes one kept version.
+func (a *API) DeleteVersion(ctx context.Context, dir, id string) error {
+	return a.Studio.DeleteVersion(ctx, dir, id)
+}
+
 // LiveCheck tells Studio whether the live site can run on this machine.
 type LiveCheck struct {
 	OK      bool   `json:"ok"`

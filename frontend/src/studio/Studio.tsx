@@ -422,6 +422,7 @@ export function Studio(props: StudioProps) {
               onNew={() => props.onNavigate("new")}
               onOpen={() => props.onNavigate("open")}
               onOpenRecent={(dir) => props.onNavigate({ dir })}
+              onRestored={load}
             />
           }
         />

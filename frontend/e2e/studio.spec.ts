@@ -741,6 +741,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "Save",
     "Export…",
     "Find a command",
+    "History",
     "Project info",
     "Preferences",
     "Help",
@@ -786,6 +787,46 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // A click outside closes it; a second click on File does too.
   await fileButton.click();
   await page.locator(".canvas-size").click();
+  await expect(file).toHaveCount(0);
+
+  // History (R22, atlas screen 36): keep a version, change the design,
+  // restore the version; the design it replaced is kept, and can be deleted.
+  await fileButton.click();
+  await file.getByRole("menuitem", { name: /^History/ }).hover();
+  const history = file.getByRole("region", { name: "History" });
+  await expect(history.getByText("No versions kept yet.")).toBeVisible();
+  await history.getByRole("button", { name: "Keep this version…" }).click();
+  const named = page.getByRole("dialog", { name: "Name this version" });
+  await named.getByRole("textbox").fill("With the widget area");
+  await named.getByRole("button", { name: "Keep" }).click();
+  const versions = history.getByRole("list", { name: "Versions" });
+  await expect(versions.getByRole("listitem")).toHaveCount(1);
+  await expect(versions).toContainText("With the widget area");
+  await page.keyboard.press("Escape");
+  await expect(file).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(canvas.locator("aside.sidebar .area")).toHaveCount(0);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await fileButton.click();
+  await file.getByRole("menuitem", { name: /^History/ }).hover();
+  await versions
+    .getByRole("listitem")
+    .filter({ hasText: "With the widget area" })
+    .getByRole("button", { name: "Restore" })
+    .click();
+  const sure = page.getByRole("alertdialog").filter({ hasText: "Restore “With the widget area”?" });
+  await sure.getByRole("button", { name: "Restore" }).click();
+  await expect(file).toHaveCount(0);
+  await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await fileButton.click();
+  await file.getByRole("menuitem", { name: /^History/ }).hover();
+  await expect(versions.getByRole("listitem")).toHaveCount(2);
+  await expect(versions.getByRole("listitem").first()).toContainText("Before restoring “With the widget area”");
+  await versions.getByRole("button", { name: /^Delete Before restoring/ }).click();
+  await page.getByRole("alertdialog").filter({ hasText: "Delete the version" }).getByRole("button", { name: "Delete" }).click();
+  await expect(versions.getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(file).toHaveCount(0);
 
   // Copy and paste (R23): an element copied on Home goes onto About.

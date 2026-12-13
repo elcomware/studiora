@@ -6,5 +6,6 @@ export type {
     ExportOptions,
     ExportResult,
     TargetChoice,
+    Version,
     Workspace
 } from "./models.js";

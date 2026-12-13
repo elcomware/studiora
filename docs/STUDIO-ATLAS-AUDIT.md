@@ -62,7 +62,7 @@ Screens 37–43 are v8 desktop features.
 | 33 | Map | Map type, latitude, longitude, size, marker | None | Gap: a map element that makes no third-party request until the visitor agrees (M4 privacy) [R21] |
 | 34 | Contact | Contact form fields, required, captcha keys, messages, admin email | None | Gap: contact form, sent by the CMS (WordPress through the companion plugin) [R19, M6] |
 | 35 | SEO | SEO mode, home, general, web and social, sitemap, advanced | Tagline is the site description | Gap: per-page title and description, Open Graph, sitemap [M4] |
-| 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Gap: design history, named snapshots and restore, in the project folder [R22]. FTP not offered: export and the CMS's own backups cover it |
+| 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Built (R22): File › History keeps named versions in `.studiora/history/`, restores one (keeping the replaced design first) and deletes one. Compare waits. FTP not offered: export and the CMS's own backups cover it |
 | 37 | Drupal editing | Same Studio, Drupal target | Drupal listed, planned | Gap: Drupal target [M8] |
 | 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Gap: one-page site, sections with anchors that menu items link to [R21]. Bootstrap version not offered: Studiora writes its own CSS |
 | 39 | Custom video | YouTube URL or local file, show controls, keep aspect ratio, width, height, margins | Video element: file or URL, poster, controls; box styles | Gap: YouTube and Vimeo by link, loaded only on consent; aspect ratio [R21] |
@@ -93,3 +93,9 @@ Screens 37–43 are v8 desktop features.
 - **2026-12-13, S5 schema landed** (`45be039`, contract §2.5): website
   settings and region depth. Codex compiles it (X5); Studio switches on
   R15 and R16 after that.
+- **2026-12-13, R22 design history (row 36).** File › History keeps a named
+  version of the saved design in `.studiora/history/`, restores it (the
+  design it replaces is kept as "Before restoring …", so a restore can be
+  undone) and deletes one. Unit tests in the application and desktop layers;
+  `verify:e2e` keeps, restores and deletes in a real browser. Comparing two
+  versions is still to do.

@@ -95,6 +95,16 @@ export interface TargetChoice {
 }
 
 /**
+ * Version is one saved version of the design.
+ */
+export interface Version {
+    "id": string;
+    "name": string;
+    "at": string;
+    "revision": number;
+}
+
+/**
  * Workspace is what Studio loads for a project.
  */
 export interface Workspace {
