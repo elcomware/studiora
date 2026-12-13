@@ -28,6 +28,11 @@ export interface Asset {
      * references in the design
      */
     "uses": number;
+
+    /**
+     * "image" or "video"
+     */
+    "kind": string;
 }
 
 /**

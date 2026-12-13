@@ -281,9 +281,9 @@ export function Studio(props: StudioProps) {
     </>
   );
 
-  const insertImage = (src: string, alt: string) => {
-    const r =
-      page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", { type: "image", props: { src, alt } }) : null;
+  const insertImage = (src: string, alt: string, kind: "image" | "video" = "image") => {
+    const node = kind === "video" ? { type: "video", props: { src } } : { type: "image", props: { src, alt } };
+    const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", node) : null;
     if (r) edit(r.doc, r.path);
   };
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ImageField } from "./assets";
+import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
@@ -204,6 +204,9 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
       break;
     case "image":
       control = <ImageField id={id} value={value} onChange={props.onChange} />;
+      break;
+    case "video":
+      control = <VideoField id={id} value={value} onChange={props.onChange} />;
       break;
     default:
       control = (

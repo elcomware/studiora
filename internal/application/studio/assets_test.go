@@ -49,24 +49,24 @@ func TestAssetName(t *testing.T) {
 
 func TestCheckImage(t *testing.T) {
 	good := pngBytes(t)
-	if err := checkImage(".png", good); err != nil {
+	if err := checkAsset(".png", good); err != nil {
 		t.Fatalf("real PNG refused: %v", err)
 	}
-	if err := checkImage(".jpg", good); !errors.Is(err, ErrAssetType) {
+	if err := checkAsset(".jpg", good); !errors.Is(err, ErrAssetType) {
 		t.Errorf("PNG named .jpg: %v", err)
 	}
-	if err := checkImage(".png", []byte("<html>")); !errors.Is(err, ErrAssetType) {
+	if err := checkAsset(".png", []byte("<html>")); !errors.Is(err, ErrAssetType) {
 		t.Errorf("HTML named .png: %v", err)
 	}
-	if err := checkImage(".png", make([]byte, MaxAssetSize+1)); !errors.Is(err, ErrAssetSize) {
+	if err := checkAsset(".png", make([]byte, MaxAssetSize+1)); !errors.Is(err, ErrAssetSize) {
 		t.Errorf("oversized: %v", err)
 	}
 	avif := append([]byte{0, 0, 0, 0x1c}, []byte("ftypavif")...)
-	if err := checkImage(".avif", append(avif, 0, 0, 0, 0)); err != nil {
+	if err := checkAsset(".avif", append(avif, 0, 0, 0, 0)); err != nil {
 		t.Errorf("AVIF refused: %v", err)
 	}
 	okSVG := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="red"/></svg>`
-	if err := checkImage(".svg", []byte(okSVG)); err != nil {
+	if err := checkAsset(".svg", []byte(okSVG)); err != nil {
 		t.Errorf("plain SVG refused: %v", err)
 	}
 	for _, bad := range []string{
@@ -76,12 +76,38 @@ func TestCheckImage(t *testing.T) {
 		`<svg><foreignObject><div/></foreignObject></svg>`,
 		"<svg\nONCLICK = 'x'></svg>",
 	} {
-		if err := checkImage(".svg", []byte(bad)); !errors.Is(err, ErrAssetUnsafe) {
+		if err := checkAsset(".svg", []byte(bad)); !errors.Is(err, ErrAssetUnsafe) {
 			t.Errorf("unsafe SVG %q: %v", bad, err)
 		}
 	}
-	if err := checkImage(".svg", []byte("not an svg")); !errors.Is(err, ErrAssetType) {
+	if err := checkAsset(".svg", []byte("not an svg")); !errors.Is(err, ErrAssetType) {
 		t.Errorf("non-SVG named .svg: %v", err)
+	}
+}
+
+// Videos (the video element's file) are MP4 or WebM, sniffed like images,
+// with their own size cap.
+func TestCheckVideo(t *testing.T) {
+	mp4 := append([]byte{0, 0, 0, 0x18}, []byte("ftypisom\x00\x00\x02\x00isommp41")...)
+	webm := []byte("\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01webm")
+	if err := checkAsset(".mp4", mp4); err != nil {
+		t.Errorf("MP4 refused: %v", err)
+	}
+	if err := checkAsset(".webm", webm); err != nil {
+		t.Errorf("WebM refused: %v", err)
+	}
+	if err := checkAsset(".mp4", pngBytes(t)); !errors.Is(err, ErrAssetType) {
+		t.Errorf("PNG named .mp4: %v", err)
+	}
+	if err := checkAsset(".webm", append(webm, make([]byte, MaxVideoSize)...)); !errors.Is(err, ErrVideoSize) {
+		t.Errorf("oversized video: %v", err)
+	}
+	if err := checkAsset(".webm", append(webm, make([]byte, MaxAssetSize)...)); err != nil {
+		t.Errorf("a video may be bigger than an image: %v", err)
+	}
+	name, err := AssetName("Hero Clip.MP4", nil)
+	if err != nil || name != "hero-clip.mp4" || assetKind(name) != "video" || assetKind("a.png") != "image" || assetKind("a.mov") != "" {
+		t.Errorf("name %q kind %q err %v", name, assetKind(name), err)
 	}
 }
 

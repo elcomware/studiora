@@ -761,7 +761,8 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
 
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------
 
-export type FieldKind = "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image";
+export type FieldKind =
+  "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image" | "video";
 export interface Field {
   key: string;
   label: string;
@@ -1063,7 +1064,7 @@ export const specs: Spec[] = [
     type: "video",
     label: "Video",
     fields: [
-      { key: "src", label: "Video file (.mp4, .webm)", kind: "url", required: true },
+      { key: "src", label: "Video file (.mp4, .webm)", kind: "video", required: true },
       { key: "poster", label: "Poster image", kind: "image" },
       {
         key: "loop",

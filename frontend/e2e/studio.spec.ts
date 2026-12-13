@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 // The M1 path in a real browser engine against the real Go API:
@@ -265,7 +266,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await ribbon.getByRole("tab", { name: "Elements" }).click();
   await page.locator('[data-command="images"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Images" })).toBeVisible();
-  await inspector.getByLabel("Image files").setInputFiles({ name: "Shop Front.png", mimeType: "image/png", buffer: png });
+  await inspector
+    .getByLabel("Image or video files")
+    .setInputFiles({ name: "Shop Front.png", mimeType: "image/png", buffer: png });
   const tile = inspector.getByRole("list", { name: "Images" }).getByRole("listitem").filter({ hasText: "shop-front.png" });
   await expect(tile).toBeVisible();
   await expect(tile.locator("img")).toHaveJSProperty("naturalWidth", 2);
@@ -294,6 +297,30 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   page.once("dialog", (d) => d.accept());
   await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
   await expect(tile).toHaveCount(0);
+
+  // Video upload: the Video element's own field takes a WebM, which plays
+  // on the canvas from design/assets; images fields never list it.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await page.locator('[data-command="insert-video"]').click();
+  // A new video has no file yet, so it saves once the file is chosen.
+  await inspector.getByLabel("Video files").setInputFiles({
+    name: "Hero Clip.webm",
+    mimeType: "video/webm",
+    buffer: readFileSync(new URL("./fixtures/clip.webm", import.meta.url)),
+  });
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const clip = canvas.locator('video[src$="assets/hero-clip.webm"]');
+  await expect(clip).toHaveCount(1);
+  await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+  await expect(clip).toHaveJSProperty("videoWidth", 16);
+  await inspector.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.locator('[data-command="images"]').click();
+  const clipTile = inspector.getByRole("listitem").filter({ hasText: "hero-clip.webm" });
+  await expect(clipTile.locator("video")).toHaveCount(1);
+  page.once("dialog", (d) => d.accept());
+  await clipTile.getByRole("button", { name: "Delete hero-clip.webm" }).click();
+  await expect(clipTile).toHaveCount(0);
 
   // Header (R4): sticky header, tagline, social icons and a logo.
   await ribbon.getByRole("tab", { name: "Header" }).click();

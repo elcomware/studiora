@@ -16,31 +16,53 @@ import (
 	"studiora/internal/domain/project"
 )
 
-// Design assets (R13): image files in design/assets that image props
+// Design assets (R13): image and video files in design/assets that props
 // refer to as "assets/<name>". Targets ship them with their output.
 
 // MaxAssetSize bounds one upload; bigger images belong on a CDN.
 const MaxAssetSize = 10 << 20
+
+// MaxVideoSize caps a video file: large enough for a short background or
+// hero clip, small enough to keep projects and exports light.
+const MaxVideoSize = 50 << 20
 
 // Asset describes one file in design/assets.
 type Asset struct {
 	Name string `json:"name"` // file name, as referenced: assets/<name>
 	Size int    `json:"size"`
 	Uses int    `json:"uses"` // references in the design
+	Kind string `json:"kind"` // "image" or "video"
 }
 
 var (
-	ErrAssetType   = errors.New("only PNG, JPEG, GIF, WebP, AVIF and SVG images can be added")
+	ErrAssetType   = errors.New("only PNG, JPEG, GIF, WebP, AVIF and SVG images, and MP4 and WebM videos, can be added")
 	ErrAssetSize   = fmt.Errorf("images can be at most %d MB", MaxAssetSize>>20)
+	ErrVideoSize   = fmt.Errorf("videos can be at most %d MB", MaxVideoSize>>20)
 	ErrAssetUnsafe = errors.New("this SVG contains scripts or event handlers; export it without them")
-	ErrAssetInUse  = errors.New("the design still uses this image")
-	ErrAssetName   = errors.New("no such image")
+	ErrAssetInUse  = errors.New("the design still uses this file")
+	ErrAssetName   = errors.New("no such file")
 )
 
 // imageTypes maps extensions to the content type the file must sniff as.
 var imageTypes = map[string]string{
 	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
 	".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml",
+}
+
+// videoTypes are the video files a design can hold (the video element's
+// src); every browser plays them.
+var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm"}
+
+// assetKind is "image" or "video" for a file name, or "" when neither.
+func assetKind(name string) string {
+	ext := strings.ToLower(path.Ext(name))
+	if _, ok := imageTypes[ext]; ok {
+		return "image"
+	}
+	if _, ok := videoTypes[ext]; ok {
+		return "video"
+	}
+	return ""
 }
 
 var (
@@ -53,7 +75,7 @@ var (
 func AssetName(name string, taken []string) (string, error) {
 	base := strings.ToLower(path.Base(strings.ReplaceAll(name, `\`, "/")))
 	ext := path.Ext(base)
-	if _, ok := imageTypes[ext]; !ok {
+	if assetKind(base) == "" {
 		return "", ErrAssetType
 	}
 	stem := strings.Trim(unsafeChars.ReplaceAllString(strings.TrimSuffix(base, ext), "-"), "-.")
@@ -70,9 +92,18 @@ func AssetName(name string, taken []string) (string, error) {
 	return out, nil
 }
 
-// checkImage refuses data that is not the image its extension claims, and
-// SVGs that could run script when opened on their own.
-func checkImage(ext string, data []byte) error {
+// checkAsset refuses data that is not the image or video its extension
+// claims, and SVGs that could run script when opened on their own.
+func checkAsset(ext string, data []byte) error {
+	if want, ok := videoTypes[ext]; ok {
+		if len(data) > MaxVideoSize {
+			return ErrVideoSize
+		}
+		if http.DetectContentType(data) != want {
+			return ErrAssetType
+		}
+		return nil
+	}
 	if len(data) > MaxAssetSize {
 		return ErrAssetSize
 	}
@@ -114,7 +145,7 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 	}
 	out := []Asset{}
 	for name, data := range files {
-		out = append(out, Asset{Name: name, Size: len(data), Uses: d.AssetUses(name)})
+		out = append(out, Asset{Name: name, Size: len(data), Uses: d.AssetUses(name), Kind: assetKind(name)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -135,7 +166,7 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 	if err != nil {
 		return Asset{}, err
 	}
-	if err := checkImage(path.Ext(clean), data); err != nil {
+	if err := checkAsset(path.Ext(clean), data); err != nil {
 		return Asset{}, err
 	}
 	files[clean] = data
@@ -143,7 +174,7 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 		return Asset{}, err
 	}
 	s.assetsChanged(ctx, dir)
-	return Asset{Name: clean, Size: len(data)}, nil
+	return Asset{Name: clean, Size: len(data), Kind: assetKind(clean)}, nil
 }
 
 // RemoveAsset deletes an image the design no longer uses.

@@ -223,6 +223,18 @@ before Codex compiles it. Codex starts a batch only after Claude's
   canvas's no-script policy, and New project in File opens the same
   wizard.
 
+- **Video upload (2026-12-13).** This closes the S3 gap.
+  - Design assets accept MP4 and WebM. Each file must sniff as its
+    extension claims, up to 50 MB (images stay at 10 MB). Assets now carry
+    a `kind` of image or video.
+  - The Video element's file field uploads, picks or links a video, and
+    image fields never list videos.
+  - Elements › Images shows video tiles and inserts a Video element for
+    them.
+  - The preview serves `.mp4` and `.webm` with their own types, whatever
+    the system's MIME table has.
+  - No target changes: both targets already ship asset videos (S3).
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

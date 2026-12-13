@@ -64,11 +64,15 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "header-presets": "Header presets",
   "footer-presets": "Footer presets",
   menu: "Menu items",
-  assets: "Images",
+  assets: "Images and videos",
 };
 
 export function SitePanel(
-  props: PanelProps & { panel: Exclude<Panel, "">; onClose: () => void; onInsertImage: (ref: string, alt: string) => void },
+  props: PanelProps & {
+    panel: Exclude<Panel, "">;
+    onClose: () => void;
+    onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
+  },
 ) {
   const Body =
     props.panel === "assets"

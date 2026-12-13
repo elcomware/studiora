@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Desktop, errorMessage, type Asset } from "../api";
 import { Icon } from "./icons";
 
-// Design assets (R13): images stored in the project's design/assets and
-// referred to as "assets/<name>". The canvas serves them from the preview.
+// Design assets (R13): images and videos stored in the project's
+// design/assets and referred to as "assets/<name>". The canvas serves them
+// from the preview.
 
 export type Assets = {
   list: Asset[];
@@ -20,6 +21,14 @@ export const useAssetsContext = () => useContext(AssetsContext);
 
 export const assetRef = (name: string) => `assets/${name}`;
 export const assetOf = (value: string) => (value.startsWith("assets/") ? value.slice("assets/".length) : "");
+
+export type MediaKind = "image" | "video";
+const accepts: Record<MediaKind | "any", string> = {
+  image: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg",
+  video: ".mp4,.webm",
+  any: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.mp4,.webm",
+};
+const isVideo = (a: Asset) => a.kind === "video";
 
 // readBase64 reads a file as base64, the form JSON carries bytes in.
 function readBase64(file: File): Promise<string> {
@@ -86,8 +95,9 @@ export function useAssets(dir: string, projectId: string, revision: number): Ass
   return { list, error, url, upload, remove, refresh };
 }
 
-// UploadButton opens the file chooser and uploads the chosen images.
-export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: string }) {
+// UploadButton opens the file chooser and uploads the chosen files.
+export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: string; kind?: MediaKind | "any" }) {
+  const kind = props.kind ?? "image";
   const assets = useAssetsContext();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -95,15 +105,16 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
   return (
     <>
       <button onClick={() => input.current?.click()} disabled={busy}>
-        <Icon name="upload" size={16} /> {busy ? "Uploading…" : (props.label ?? "Upload image")}
+        <Icon name="upload" size={16} />{" "}
+        {busy ? "Uploading…" : (props.label ?? (kind === "video" ? "Upload video" : kind === "any" ? "Upload" : "Upload image"))}
       </button>
       <input
         ref={input}
         type="file"
         hidden
         multiple
-        accept=".png,.jpg,.jpeg,.gif,.webp,.avif,.svg"
-        aria-label="Image files"
+        accept={accepts[kind]}
+        aria-label={kind === "video" ? "Video files" : kind === "any" ? "Image or video files" : "Image files"}
         onChange={async (e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = "";
@@ -121,30 +132,34 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
 const size = (n: number) =>
   n < 1024 ? `${n} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
 
-// AssetsPanel (Elements › Images): every image in the project, with
-// upload, insert and delete.
-export function AssetsPanel(props: { onInsert: (ref: string, alt: string) => void }) {
+// AssetsPanel (Elements › Images): every image and video in the project,
+// with upload, insert and delete.
+export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: MediaKind) => void }) {
   const assets = useAssetsContext();
   if (!assets) return null;
   return (
     <div className="assets-panel">
       <p className="muted small">
-        Images stored in this project (<code>design/assets</code>). Exports to static HTML include them. PNG, JPEG, GIF, WebP,
-        AVIF or SVG, up to 10 MB.
+        Images and videos stored in this project (<code>design/assets</code>). Every export includes them. Images: PNG, JPEG, GIF,
+        WebP, AVIF or SVG, up to 10 MB. Videos: MP4 or WebM, up to 50 MB.
       </p>
-      <UploadButton />
+      <UploadButton kind="any" />
       {assets.error && (
         <p className="banner error small" role="alert">
           {assets.error}
         </p>
       )}
       {assets.list.length === 0 ? (
-        <p className="muted">No images yet.</p>
+        <p className="muted">No images or videos yet.</p>
       ) : (
         <ul className="asset-grid" aria-label="Images">
           {assets.list.map((a) => (
             <li key={a.name}>
-              <img src={assets.url(a.name)} alt="" loading="lazy" />
+              {isVideo(a) ? (
+                <video src={assets.url(a.name)} muted preload="metadata" aria-hidden="true" />
+              ) : (
+                <img src={assets.url(a.name)} alt="" loading="lazy" />
+              )}
               <span className="asset-name" title={a.name}>
                 {a.name}
               </span>
@@ -152,7 +167,10 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string) => voi
                 {size(a.size)} · {a.uses ? `used ${a.uses}×` : "unused"}
               </small>
               <div className="tool-row">
-                <button onClick={() => props.onInsert(assetRef(a.name), "")} aria-label={`Insert ${a.name}`}>
+                <button
+                  onClick={() => props.onInsert(assetRef(a.name), "", isVideo(a) ? "video" : "image")}
+                  aria-label={`Insert ${a.name}`}
+                >
                   Insert
                 </button>
                 <button
@@ -173,36 +191,56 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string) => voi
   );
 }
 
-// ImageField: pick an image from the project, upload one, or type a URL.
-export function ImageField(props: { id: string; value: string; onChange: (v: string) => void }) {
+// MediaField: pick an image or video from the project, upload one, or
+// type a web address.
+function MediaField(props: { id: string; value: string; onChange: (v: string) => void; kind: MediaKind }) {
   const assets = useAssetsContext();
   const current = assetOf(props.value);
   const choice = current || (props.value ? "__url" : "");
+  const video = props.kind === "video";
   return (
     <div className="image-field">
-      {current && assets && <img className="image-thumb" src={assets.url(current)} alt="" />}
+      {current &&
+        assets &&
+        (video ? (
+          <video className="image-thumb" src={assets.url(current)} muted preload="metadata" aria-hidden="true" />
+        ) : (
+          <img className="image-thumb" src={assets.url(current)} alt="" />
+        ))}
       <select
         id={props.id}
         value={choice}
         onChange={(e) => props.onChange(e.target.value === "__url" ? "https://" : e.target.value ? assetRef(e.target.value) : "")}
       >
         <option value="">None</option>
-        {assets?.list.map((a) => (
-          <option key={a.name} value={a.name}>
-            {a.name}
-          </option>
-        ))}
+        {assets?.list
+          .filter((a) => isVideo(a) === video)
+          .map((a) => (
+            <option key={a.name} value={a.name}>
+              {a.name}
+            </option>
+          ))}
         <option value="__url">Web address…</option>
       </select>
       {choice === "__url" && (
         <input
-          aria-label="Image web address"
+          aria-label={video ? "Video web address" : "Image web address"}
           value={props.value}
           placeholder="https://…"
           onChange={(e) => props.onChange(e.target.value)}
         />
       )}
-      <UploadButton label="Upload…" onUploaded={(a) => props.onChange(assetRef(a.name))} />
+      <UploadButton kind={props.kind} label="Upload…" onUploaded={(a) => props.onChange(assetRef(a.name))} />
     </div>
   );
 }
+
+// ImageField: pick an image from the project, upload one, or type a URL.
+export const ImageField = (props: { id: string; value: string; onChange: (v: string) => void }) => (
+  <MediaField {...props} kind="image" />
+);
+
+// VideoField: the same for the video element's file (MP4 or WebM).
+export const VideoField = (props: { id: string; value: string; onChange: (v: string) => void }) => (
+  <MediaField {...props} kind="video" />
+);
