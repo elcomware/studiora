@@ -1298,6 +1298,21 @@ function regionStyle(ctx: TabContext, region: string, path: string, none: string
         s5(ready.regionDepth, "R16", cmd("texture", "Texture", "texture", "texture")),
       ],
     },
+    // Typography (atlas: Footer › Typography): the region's text, which
+    // its elements inherit unless they set their own.
+    ...(region === "footer" || region === "header"
+      ? [
+          {
+            label: "Typography",
+            commands: [
+              cmd("font", "Font", "font", "fontFamily"),
+              cmd("size", "Size", "spacing", "fontSize"),
+              cmd("colour", "Text colour", "textColor", "color"),
+              cmd("weight", "Weight", "bold", "fontWeight"),
+            ],
+          },
+        ]
+      : []),
   ];
 }
 

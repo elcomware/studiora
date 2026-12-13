@@ -541,6 +541,15 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="copyright"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
+  // Footer › Typography (R17): the footer's text weight, which the
+  // copyright inherits.
+  await page.locator('[data-command="footer-box-weight"]').click();
+  await expect(page.locator('[id="st-fontWeight"]')).toBeFocused();
+  await page.locator('[id="st-fontWeight"]').selectOption("700");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".copyright")).toHaveCSS("font-weight", "700");
+  await page.locator('[id="st-fontWeight"]').selectOption("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
 
   // Body › Scroll to top (R2): a back-to-top button on every page.
   await ribbon.getByRole("tab", { name: "Body" }).click();
