@@ -64,7 +64,7 @@ func (r *renderer) socialLinks(np string, n design.Node, m, sc string) {
 			rel = ""
 		}
 		r.w("<li%s%s><a class=\"social-link is-%s\" href=\"%s\"%s>%s<span class=\"screen-reader-text\">%s</span></a></li>",
-			classAttr(styleClass(c)), r.mark(fmt.Sprintf("%s/%d", np, i)), esc(service), esc(c.Prop("url")), rel,
+			classAttr(styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), esc(service), esc(c.Prop("url")), rel,
 			socialGlyph(service), esc(design.SocialLabel(c)))
 	}
 	r.w("</ul>")

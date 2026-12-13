@@ -3,6 +3,7 @@ const { setTimeout: delay } = require("node:timers/promises");
 const { chromium, request } = require("playwright");
 const { verifyLayoutProbe } = require("./layoutprobe.cjs");
 const { verifyRegionProbe, verifySiteSettings } = require("./regionprobe.cjs");
+const { createConsentTraffic, verifyS6bProbe } = require("./s6bprobe.cjs");
 
 const origin = "http://127.0.0.1";
 const axeScript = require.resolve("axe-core/axe.min.js");
@@ -165,15 +166,36 @@ async function checkRegionProbe(page, fixture, report, deployment) {
   }
 }
 
+async function checkS6bProbe(page, fixture, report, traffic) {
+  report.s6bProbe = [];
+  for (const width of [390, 820, 1280]) {
+    try {
+      await page.setViewportSize({ width, height: 800 });
+      let response = await page.goto(report.url, { timeout: 15_000, waitUntil: "load" });
+      if (!response) response = await page.reload({ timeout: 15_000, waitUntil: "load" });
+      if (response?.status() !== 200 || page.url() !== report.url) {
+        throw new Error(`S6b viewport ${width}px failed to load: ${page.url()} (${response?.status()})`);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      report.s6bProbe.push(await verifyS6bProbe(page, fixture, traffic, { target: "static HTML", width }));
+    } catch (error) {
+      report.s6bProbe.push({ width, error: error.message });
+      report.errors.push(error.message);
+    }
+  }
+}
+
 async function crawl(browser, mount, entry, report) {
   const context = await browser.newContext({
-    serviceWorkers: "block", reducedMotion: entry.layoutProbe ? "reduce" : "no-preference",
+    serviceWorkers: "block", reducedMotion: entry.layoutProbe || entry.s6bProbe ? "reduce" : "no-preference",
   });
   const { errors } = report;
   const deployment = origin + mount;
+  const traffic = entry.s6bProbe ? createConsentTraffic() : null;
   try {
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
+      if (traffic && url.origin !== origin) return traffic.handle(route);
       if (!inMount(url, mount)) {
         errors.push(`Page tried to request a URL outside this deployment: ${url.href}`);
         return route.abort();
@@ -202,6 +224,7 @@ async function crawl(browser, mount, entry, report) {
         raw: element.getAttribute(element.localName === "img" ? "src" : "href"),
         href: element.localName === "img" ? element.currentSrc || element.src : element.href,
         loaded: element.localName === "img" ? element.complete && element.naturalWidth > 0 : undefined,
+        consentFallback: element.matches("a[data-studiora-consent-link]") || undefined,
       })));
     if (!report.references.some(ref => ref.kind === "link" && ref.href === origin + mount + "studiora.css")) {
       errors.push("Missing the exported studiora.css stylesheet");
@@ -211,6 +234,9 @@ async function crawl(browser, mount, entry, report) {
     }
     for (const ref of report.references) {
       if (ref.kind === "img" && !ref.loaded) errors.push(`Chromium could not decode image ${ref.raw}`);
+      // These exact outbound links are verified as inert hrefs by the S6b
+      // oracle. Checking them must not contact the providers.
+      if (ref.consentFallback && entry.s6bProbe?.consent.some(item => item.fallback === ref.href)) continue;
       try {
         await checkReference(page, context.request, ref, mount, errors);
       } catch (error) {
@@ -223,7 +249,7 @@ async function crawl(browser, mount, entry, report) {
     for (const violation of report.axe.violations) {
       const detail = `${violation.impact} ${violation.id}: ${violation.nodes.map(node => node.target.join(" ")).join(", ")}`;
       console.log(`${report.url} axe ${detail}`);
-      if (entry.regionProbe || ["serious", "critical"].includes(violation.impact)) errors.push(`axe ${detail}`);
+      if (entry.regionProbe || entry.s6bProbe || ["serious", "critical"].includes(violation.impact)) errors.push(`axe ${detail}`);
     }
     console.log(`${report.url}: ${report.references.length} references, ${report.axe.violations.length} axe violations`);
     if (entry.siteProbe) {
@@ -238,6 +264,7 @@ async function crawl(browser, mount, entry, report) {
     await checkSkipLink(page, report);
     if (entry.styleProbe) await checkStyleProbe(page, report);
     if (entry.layoutProbe) await checkLayoutProbe(page, entry.layoutProbe, report);
+    if (entry.s6bProbe) await checkS6bProbe(page, entry.s6bProbe, report, traffic);
   } finally {
     await context.close();
   }

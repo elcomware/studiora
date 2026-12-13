@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
@@ -54,7 +55,8 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
 		}
 	}
-	return append(out, regionIssues(src)...)
+	out = append(out, regionIssues(src)...)
+	return append(out, anchorIssues(src)...)
 }
 
 // Compile renders every page (published only, unless previewing).
@@ -72,6 +74,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	files := map[string][]byte{}
 	if slideshow.Uses(src.Design) && !src.Preview {
 		files[path.Join(root, slideshow.Script)] = []byte(slideshow.JS)
+	}
+	if consent.Uses(src.Design) && !src.Preview {
+		files[path.Join(root, consent.Script)] = []byte(consent.JS)
 	}
 	if site := src.Design.Site; site != nil {
 		if site.CustomCSS != "" {
@@ -121,12 +126,14 @@ func pageFile(p design.Page) string {
 }
 
 type renderer struct {
-	src     ports.Source
-	doc     *design.Document
-	pageCur design.Page     // the page being rendered
-	tplCur  design.Template // its template
-	shows   int             // slideshows on the page so far, for ids
-	b       strings.Builder
+	src         ports.Source
+	doc         *design.Document
+	pageCur     design.Page     // the page being rendered
+	tplCur      design.Template // its template
+	shows       int             // slideshows on the page so far, for ids
+	fragmentIDs map[string]string
+	hasConsent  bool
+	b           strings.Builder
 }
 
 func (r *renderer) included(p design.Page) bool {
@@ -171,6 +178,8 @@ func (r *renderer) page(p design.Page) string {
 	r.pageCur = p
 	r.tplCur = r.doc.TemplateFor(p)
 	r.shows = 0
+	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, nil)
+	r.hasConsent = false
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
@@ -212,6 +221,9 @@ func (r *renderer) page(p design.Page) string {
 		// without it.
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), slideshow.Script)
 	}
+	if r.hasConsent {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), consent.Script)
+	}
 	if site != nil && site.CustomJS != "" && !r.src.Preview {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), customScript)
 	}
@@ -237,12 +249,14 @@ func (r *renderer) template(tpl design.Template) {
 		end--
 	}
 	hasMain := start < end
+	var mainID string
 	if hasMain {
-		r.w("<a class=\"skip-link\" href=\"#main\">Skip to content</a>\n")
+		mainID = r.reserveID("main")
+		r.w("<a class=\"skip-link\" href=\"#%s\">Skip to content</a>\n", esc(mainID))
 	}
 	for i, node := range tpl.Nodes {
-		if i == start {
-			r.w("<main id=\"main\" class=\"page-main\" tabindex=\"-1\">\n")
+		if hasMain && i == start {
+			r.w("<main id=\"%s\" class=\"page-main\" tabindex=\"-1\">\n", esc(mainID))
 		}
 		r.node(fmt.Sprintf("template:%s/%d", tpl.ID, i), node)
 		r.b.WriteByte('\n')
@@ -326,7 +340,7 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 }
 
 func (r *renderer) node(np string, n design.Node) {
-	m := r.mark(np)
+	m := r.nodeAttrs(np, n)
 	sc := styleClass(n)
 	var video string
 	if stylecss.SupportsBackgroundVideo(n.Type) {
@@ -432,6 +446,8 @@ func (r *renderer) node(np string, n design.Node) {
 		r.separator(n, m, sc)
 	case design.NodeVideo:
 		r.video(n, m, sc)
+	case design.NodeMap, design.NodeEmbed:
+		r.embed(np, n, m, sc)
 	case design.NodeIcon:
 		r.icon(n, m, sc)
 	case design.NodeTable:

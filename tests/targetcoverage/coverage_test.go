@@ -60,6 +60,9 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"textureTone":          {"light", design.TextureImage("lines", "light")},
 		"backgroundAttachment": {"fixed", "background-attachment: fixed"},
 		"backgroundVideo":      {backgroundClip, ""},
+		"rotate":               {"-17", "rotate: -17deg"},
+		"animation":            {"rise", "animation-name: studiora-enter-rise"},
+		"animationDelay":       {"600", "animation-delay: 600ms"},
 	}
 	for _, target := range targets {
 		t.Run(target.Info().ID, func(t *testing.T) {

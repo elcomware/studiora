@@ -3,6 +3,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
 const { verifyRegionProbe, verifySiteSettings } = require("./regionprobe.cjs");
+const { createConsentTraffic, verifyS6bProbe } = require("./s6bprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -329,13 +330,41 @@ async function main() {
     for (const [view, width] of [["mobile", 390], ["tablet", 820], ["desktop", 1280]]) {
       const options = { viewport: { width, height: 800 } };
       const canvas = await browser.newPage(options);
-      const wordpress = await browser.newPage(options);
+      const adminWordPress = await browser.newPage(options);
+      let visitorWordPress;
       try {
         for (const pair of pairs) {
+          if (pair.s6bProbe) {
+            // Consent is measured as a visitor. The logged-in toolbar can
+            // request an external avatar independently of the authored page.
+            visitorWordPress ??= await browser.newPage({ ...options, serviceWorkers: "block" });
+            const visitorContext = visitorWordPress.context();
+            await visitorContext.clearCookies();
+            await visitorContext.addCookies([{
+              name: "playground_auto_login_already_happened", value: "1",
+              url: new URL("/", pair.wordpress).href,
+            }]);
+          }
+          const wordpress = pair.s6bProbe ? visitorWordPress : adminWordPress;
           if (pair.layoutProbe) {
             await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "reduce" })));
           }
+          const s6b = pair.s6bProbe ? await Promise.all([
+            ["canvas", canvas, pair.canvas], ["WordPress", wordpress, pair.wordpress],
+          ].map(async ([target, page, url]) => {
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            const traffic = createConsentTraffic();
+            const origin = new URL(url).origin;
+            const handle = route => new URL(route.request().url()).origin === origin
+              ? route.continue() : traffic.handle(route);
+            await page.route("**/*", handle);
+            return { target, page, traffic, handle };
+          })) : [];
           const [canvasResponse] = await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
+          if (pair.s6bProbe) {
+            assert.equal(await wordpress.locator("#wpadminbar").count(), 0,
+              `${pair.name}/${view} WordPress admin toolbar absent in the consent probe's visitor session`);
+          }
           const output = `/out/${pair.name}-${view}`;
           await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
           const snapshots = await Promise.all([inspect(canvas, 0, pair), inspect(wordpress, 1, pair)]);
@@ -395,6 +424,17 @@ async function main() {
               }
             }));
           }
+          await Promise.all(s6b.map(async ({ target, page, traffic, handle }, index) => {
+            try {
+              snapshots[index].s6bProbe = await verifyS6bProbe(page, pair.s6bProbe, traffic, { target, width });
+            } catch (error) {
+              snapshots[index].s6bProbe = { error: error.message };
+              differences.push(error.message);
+            } finally {
+              await page.unroute("**/*", handle);
+              await page.emulateMedia({ reducedMotion: "no-preference" });
+            }
+          }));
           await fs.writeFile(`${output}.json`, JSON.stringify({
             viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],
           }, null, 2));
@@ -406,7 +446,7 @@ async function main() {
           console.log(`Compared ${pair.name}/${view} (${output}.png)`);
         }
       } finally {
-        await Promise.all([canvas.close(), wordpress.close()]);
+        await Promise.all([canvas.close(), adminWordPress.close(), visitorWordPress?.close()]);
       }
     }
   } finally {

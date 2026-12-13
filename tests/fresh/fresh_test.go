@@ -83,6 +83,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", layoutPage, nil, "layout"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", siteSettings,
 			map[string][]byte{"icon.png": png, "paper.png": png, "preview.png": png, "depth.webm": regionprobe.VideoBytes()}, "site-settings"},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", consentHeader, nil, "consent"},
 		// The gallery starters (R14) with the assets they ship.
 		{project.KindTheme, "agency", "theme", "wp-block-site-title", nil, nil, ""},
 		{project.KindTheme, "portfolio", "theme", "studiora-slideshow.js", nil, nil, ""},
@@ -135,12 +136,15 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
-			if c.label == "site-settings" {
+			siteSettingsFlag, consentFlag := "0", "0"
+			switch c.label {
+			case "site-settings":
 				checkThemeScreenshot(t, res.Artifacts[0].Path)
-				cmd.Env = append(os.Environ(), "STUDIORA_FRESH_SITE_SETTINGS=1")
-			} else {
-				cmd.Env = append(os.Environ(), "STUDIORA_FRESH_SITE_SETTINGS=0")
+				siteSettingsFlag = "1"
+			case "consent":
+				consentFlag = "1"
 			}
+			cmd.Env = append(os.Environ(), "STUDIORA_FRESH_SITE_SETTINGS="+siteSettingsFlag, "STUDIORA_FRESH_CONSENT="+consentFlag)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("fresh WordPress verification failed: %v", err)
@@ -232,6 +236,33 @@ func layoutPage(d *design.Document) []string {
 		`<a class="to-top" href="#" aria-label="Back to top">`, ":root .to-top { position: fixed;",
 		"studiora-slideshow has-fade", "Warm rolls", "Sourdough", "studiora-slideshow.js",
 		"with-sidebar sidebar-left", "flex-basis:18rem", "Open 8 to 18",
+	}
+}
+
+// consentHeader exercises named native blocks and consent placeholders in
+// a theme part that stock WordPress renders without importing any pages.
+func consentHeader(d *design.Document) []string {
+	header := &d.Parts[0]
+	header.Nodes = append(header.Nodes,
+		design.Node{Type: design.NodeSiteTitle, Props: map[string]string{"anchor": "fresh-site-title"}},
+		design.Node{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "anchor": "fresh-hours", "rotate": "-9", "animation": "rise", "animationDelay": "300"}},
+		design.Node{Type: design.NodeMap, Props: map[string]string{"anchor": "fresh-map", "lat": "51.5074", "lng": "-0.1278", "label": "Fresh Bakery"}},
+		design.Node{Type: design.NodeEmbed, Props: map[string]string{"provider": "youtube", "video": "dQw4w9WgXcQ", "title": "Fresh from the oven", "ratio": "1:1", "start": "30"}},
+		design.Node{Type: design.NodeEmbed, Props: map[string]string{"provider": "vimeo", "video": "76979871", "title": "Rolling dough", "ratio": "4:3"}},
+	)
+	for i := range d.Templates {
+		for j := range d.Templates[i].Nodes {
+			node := &d.Templates[i].Nodes[j]
+			if node.Type == design.NodePart && node.Prop("ref") == header.ID {
+				node.Props["anchor"] = "fresh-header"
+			}
+		}
+	}
+	return []string{
+		`id="fresh-site-title"`, `id="fresh-header"`, `id="fresh-hours"`, `id="fresh-map"`,
+		"Open in OpenStreetMap", "Watch on YouTube", "Watch on Vimeo",
+		"studiora-ratio-1-1", "studiora-ratio-4-3",
+		"rotate: -9deg", "animation-name: studiora-enter-rise", "animation-delay: 300ms",
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
@@ -36,6 +37,16 @@ var wpElementSelectors = map[string]string{
 	"heading":              ":root :is(h1, h2, h3, h4, h5, h6)",
 	"h1":                   ":root h1", "h2": ":root h2", "h3": ":root h3", "h4": ":root h4", "h5": ":root h5", "h6": ":root h6",
 	"site-title": ":root .wp-block-site-title", "menu": ":root .wp-block-navigation",
+	"paragraph": ":root p:where(:not(.wp-block-site-title, .site-tagline, .copyright, .wp-block-quote p))",
+	"quote":     ":root .wp-block-quote", "separator": ":root .wp-block-separator", "list": ":root .wp-block-list",
+	"table": ":root .wp-block-table", "table-header": ":root .wp-block-table :where(thead) th",
+}
+
+func elementNodeType(key string) design.NodeType {
+	if key == "quote" {
+		return design.NodeQuote
+	}
+	return ""
 }
 
 // withoutAssets moves the entire image stack to studiora-assets.css when
@@ -112,12 +123,16 @@ func customCSS(d *design.Document) string {
 	}
 	for _, key := range design.ElementKeys {
 		if m := t.Elements[key]; len(m) > 0 {
-			styleOpts.Rules(&b, t, "", wpElementSelectors[key], withoutAssets(m))
+			styleOpts.Rules(&b, t, elementNodeType(key), wpElementSelectors[key], withoutAssets(m))
 		}
 	}
 	linkReach(&b, t)
 	for _, r := range stylecss.Collect(d) {
 		styleOpts.Rules(&b, t, r.Node.Type, nodeSelector(r.Node, r.Class), withoutAssets(stylecss.Props(r.Node)))
+	}
+	stylecss.WriteEntranceKeyframes(&b, d)
+	if consent.Uses(d) || consent.UsesRatio(d) {
+		b.WriteString(consent.CSS)
 	}
 	return b.String()
 }

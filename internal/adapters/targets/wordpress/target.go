@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
@@ -61,6 +62,12 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.Type == design.NodeMap || n.Type == design.NodeEmbed {
+					if _, field := consent.ForNode(n); field != "" {
+						out = append(out, design.Issue{Path: np, Message: fmt.Sprintf(
+							"%s %q cannot produce a destination for this %s block.", field, n.Prop(field), n.Type)})
+					}
+				}
 				// The props that hold a file (an image or logo src, a video
 				// src or poster); background images are styleIssues'. Text
 				// that merely starts with "assets/" is not a file.
@@ -91,6 +98,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	}
 	out = append(out, styleIssues(src)...)
 	out = append(out, siteIssues(src)...)
+	out = append(out, anchorCollisions(src)...)
 	return append(out, tableIssues(src.Design)...)
 }
 
@@ -167,8 +175,16 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	if shows {
 		put(slideshow.Script, []byte(slideshow.JS))
 	}
+	hasConsent := consent.Uses(d)
+	if hasConsent {
+		put(consent.Script, []byte(consent.JS))
+	}
 	site := shipSiteFiles(put, src)
-	if f := (themeFeatures{CSS: css != "", Slideshow: shows, ToTop: d.Tokens.ScrollToTop, Site: site, Videos: videos}); f.any() {
+	f := themeFeatures{
+		CSS: css != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
+		ToTop: d.Tokens.ScrollToTop, Site: site, Videos: videos,
+	}
+	if f.any() {
 		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), f)))
 	}
 	// Each widget area is a template part the site owner fills in the Site

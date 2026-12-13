@@ -66,3 +66,18 @@ func TestStripAndArrowsAreAccessible(t *testing.T) {
 		}
 	}
 }
+
+func TestFragmentsOpenTheirSlides(t *testing.T) {
+	for _, want := range []string{
+		"document.getElementById(",
+		"slide === target || slide.contains(target)",
+		`window.addEventListener("hashchange", openFragment)`,
+		`document.addEventListener("click", followCurrentFragment)`,
+		"link.hash === window.location.hash",
+		"if (!openFragment()) {",
+	} {
+		if !strings.Contains(JS, want) {
+			t.Errorf("slideshow JS does not open the slide that contains a fragment: missing %q", want)
+		}
+	}
+}

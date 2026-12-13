@@ -75,8 +75,9 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeColumns:
 		attrs := map[string]any{}
 		c := classed(n, attrs)
+		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
-		w.raw(`<div class="` + join("wp-block-columns", c) + `">`)
+		w.raw(`<div class="` + join("wp-block-columns", c) + `"` + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")
@@ -88,8 +89,9 @@ func (w *blockWriter) node(n design.Node) {
 			style = ` style="flex-basis:` + esc(width) + `"`
 		}
 		c := classed(n, attrs)
+		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("column", attrs)
-		w.raw(`<div class="` + join("wp-block-column", c) + `"` + style + `>`)
+		w.raw(`<div class="` + join("wp-block-column", c) + `"` + style + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("column")
@@ -97,8 +99,9 @@ func (w *blockWriter) node(n design.Node) {
 		h := n.Prop("height")
 		attrs := map[string]any{"height": h}
 		c := classed(n, attrs)
+		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("spacer", attrs)
-		w.raw(`<div style="height:` + esc(h) + `" aria-hidden="true" class="` + join("wp-block-spacer", c) + `"></div>`)
+		w.raw(`<div style="height:` + esc(h) + `" aria-hidden="true" class="` + join("wp-block-spacer", c) + `"` + id + `></div>`)
 		w.close("spacer")
 	case design.NodeHeading:
 		level := n.Prop("level")
@@ -115,8 +118,9 @@ func (w *blockWriter) node(n design.Node) {
 			class += " has-text-align-" + a
 		}
 		class = join(class, classed(n, attrs))
+		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("heading", attrs)
-		w.raw(fmt.Sprintf(`<h%s class="%s">%s</h%s>`, level, class, richText(n), level))
+		w.raw(fmt.Sprintf(`<h%s class="%s"%s>%s</h%s>`, level, class, id, richText(n), level))
 		w.close("heading")
 	case design.NodeParagraph:
 		attrs := map[string]any{}
@@ -128,10 +132,11 @@ func (w *blockWriter) node(n design.Node) {
 		if c := classed(n, attrs); c != "" {
 			class = strings.TrimSpace(join(class, c))
 		}
-		tag := "<p>"
+		tag := "<p"
 		if class != "" {
-			tag = `<p class="` + class + `">`
+			tag += ` class="` + class + `"`
 		}
+		tag += blockAnchor(n.Prop("anchor"), attrs) + ">"
 		w.open("paragraph", attrs)
 		w.raw(tag + richText(n) + "</p>")
 		w.close("paragraph")
@@ -146,10 +151,11 @@ func (w *blockWriter) node(n design.Node) {
 			class += " is-style-outline"
 		}
 		class = join(class, classed(n, attrs))
+		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("buttons", nil)
 		w.raw(`<div class="wp-block-buttons">`)
 		w.open("button", attrs)
-		w.raw(fmt.Sprintf(`<div class="%s"><a class="wp-block-button__link wp-element-button" href="%s">%s</a></div>`, class, esc(href), esc(n.Prop("text"))))
+		w.raw(fmt.Sprintf(`<div class="%s"%s><a class="wp-block-button__link wp-element-button" href="%s">%s</a></div>`, class, id, esc(href), esc(n.Prop("text"))))
 		w.close("button")
 		w.raw(`</div>`)
 		w.close("buttons")
@@ -157,8 +163,9 @@ func (w *blockWriter) node(n design.Node) {
 		write := func(w *blockWriter, src string) {
 			attrs := map[string]any{}
 			c := classed(n, attrs)
+			id := blockAnchor(n.Prop("anchor"), attrs)
 			w.open("image", attrs)
-			w.raw(fmt.Sprintf(`<figure class="`+join("wp-block-image", c)+`"><img src="%s" alt="%s"/></figure>`, esc(src), esc(n.Prop("alt"))))
+			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/></figure>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))
 			w.close("image")
 		}
 		if name := themeAsset(n.Prop("src")); name != "" {
@@ -171,6 +178,7 @@ func (w *blockWriter) node(n design.Node) {
 		// level is specified, so a page title can be its only h1.
 		attrs := map[string]any{"level": atoi(n.Prop("level"))}
 		classed(n, attrs)
+		dynamicAnchor(n, attrs)
 		w.void("site-title", attrs)
 	case design.NodeMenu:
 		w.menu(n)
@@ -192,6 +200,8 @@ func (w *blockWriter) node(n design.Node) {
 		w.separator(n)
 	case design.NodeVideo:
 		w.video(n)
+	case design.NodeMap, design.NodeEmbed:
+		w.consentNode(n)
 	case design.NodeIcon:
 		w.icon(n)
 	case design.NodeTable:
@@ -204,10 +214,12 @@ func (w *blockWriter) node(n design.Node) {
 		// The area class gives its widgets the canvas's flow spacing.
 		attrs := map[string]any{"slug": areaSlug(n), "area": "uncategorized", "className": "area " + areaSlug(n)}
 		classed(n, attrs)
+		dynamicAnchor(n, attrs)
 		w.void("template-part", attrs)
 	case design.NodePageTitle:
 		attrs := map[string]any{"level": 1}
 		classed(n, attrs)
+		dynamicAnchor(n, attrs)
 		w.void("post-title", attrs)
 	}
 }
@@ -273,12 +285,13 @@ func (w *blockWriter) group(n design.Node) {
 	if len(spacing) > 0 {
 		attrs["style"] = map[string]any{"spacing": spacing}
 	}
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("group", attrs)
 	styleAttr := ""
 	if len(styles) > 0 {
 		styleAttr = ` style="` + esc(strings.Join(styles, ";")) + `"`
 	}
-	w.raw(fmt.Sprintf(`<%s class="%s"%s>`, tag, strings.Join(classes, " "), styleAttr))
+	w.raw(fmt.Sprintf(`<%s class="%s"%s%s>`, tag, strings.Join(classes, " "), styleAttr, id))
 	w.nodes(n.Children)
 	w.raw("</" + tag + ">")
 	w.close("group")
@@ -304,6 +317,7 @@ func (w *blockWriter) menu(n design.Node) {
 		attrs["openSubmenusOnClick"] = true
 	}
 	classed(n, attrs)
+	dynamicAnchor(n, attrs)
 	w.open("navigation", attrs)
 	w.menuItems(m.Items)
 	w.close("navigation")

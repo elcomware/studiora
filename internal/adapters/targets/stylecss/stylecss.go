@@ -120,6 +120,8 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			out = append(out, "background-image: "+o.imageURL(v))
 		case "shadow":
 			out = append(out, "box-shadow: "+design.Shadows[v])
+		case "rotate":
+			out = append(out, "rotate: "+v+"deg")
 		case "gap":
 			out = append(out, "--gap: "+v, "gap: "+v)
 		case "width":
@@ -143,7 +145,11 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			}
 		default:
 			if name, ok := cssName[k]; ok {
-				out = append(out, name+": "+o.value(t, k, v))
+				value := o.value(t, k, v)
+				out = append(out, name+": "+value)
+				if nt == design.NodeQuote && k == "fontSize" {
+					out = append(out, "--studiora-quote-font-size: "+value)
+				}
 			}
 		}
 	}
@@ -230,8 +236,10 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 	ordinary, images := tier(byDev[""])
 	write("", sel, ordinary)
 	write("", imageSelector, images)
+	writeEntranceRules(b, sel, "", byDev[""])
 	for _, bp := range design.Breakpoints {
 		over := byDev[bp.Device]
+		writeEntranceRules(b, sel, bp.MinWidth, over)
 		ordinary, images := tier(over)
 		constrained := over["layout"] == "constrained"
 		if len(ordinary) == 0 && len(images) == 0 && !constrained {

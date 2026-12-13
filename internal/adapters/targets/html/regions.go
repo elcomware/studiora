@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
@@ -52,22 +53,22 @@ func regionIssues(src ports.Source) []design.Issue {
 		}
 	}
 	checkVideo("tokens.body", d.Tokens.Body["backgroundVideo"], true)
-	var walk func(string, []design.Node)
-	walk = func(owner string, nodes []design.Node) {
-		for i, n := range nodes {
-			child := fmt.Sprintf("%s/%d", owner, i)
-			checkVideo(child, n.Prop("backgroundVideo"), stylecss.SupportsBackgroundVideo(n.Type))
-			walk(child, n.Children)
+	checkNode := func(owner string, n design.Node) {
+		checkVideo(owner, n.Prop("backgroundVideo"), stylecss.SupportsBackgroundVideo(n.Type))
+		if n.Type == design.NodeMap || n.Type == design.NodeEmbed {
+			if _, invalid := consent.ForNode(n); invalid != "" {
+				add(owner, fmt.Sprintf("Static HTML cannot render this %s with an invalid %s.", n.Type, invalid))
+			}
 		}
 	}
 	for _, part := range d.Parts {
-		walk("part:"+part.ID, part.Nodes)
+		walkNodes("part:"+part.ID, part.Nodes, checkNode)
 	}
 	for _, tpl := range d.Templates {
-		walk("template:"+tpl.ID, tpl.Nodes)
+		walkNodes("template:"+tpl.ID, tpl.Nodes, checkNode)
 	}
 	for _, page := range d.Pages {
-		walk("page:"+page.ID, page.Nodes)
+		walkNodes("page:"+page.ID, page.Nodes, checkNode)
 	}
 	return issues
 }

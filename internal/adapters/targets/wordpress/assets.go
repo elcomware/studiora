@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
@@ -139,7 +140,7 @@ func assetStylesheet(d *design.Document) string {
 	}
 	for _, key := range design.ElementKeys {
 		if m := assetProps(t.Elements[key]); len(m) > 0 {
-			styleOpts.Rules(&b, t, "", wpElementSelectors[key], m)
+			styleOpts.Rules(&b, t, elementNodeType(key), wpElementSelectors[key], m)
 		}
 	}
 	for _, r := range stylecss.Collect(d) {
@@ -160,13 +161,15 @@ func assetStylesheet(d *design.Document) string {
 type themeFeatures struct {
 	CSS       bool // studiora-assets.css (ADR 0014)
 	Slideshow bool // studiora-slideshow.js (ADR 0013)
+	Consent   bool // studiora-consent.js (S6b)
+	Anchors   bool // fallback anchors for dynamic blocks
 	ToTop     bool // the back-to-top button (R2), printed in the footer
 	Site      siteThemeFiles
 	Videos    themeVideos
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.ToTop || f.Site.any() || f.Videos.any()
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.ToTop || f.Site.any() || f.Videos.any()
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -178,13 +181,16 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Slideshow {
+	if f.CSS || f.Slideshow || f.Consent {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
 		}
 		if f.Slideshow {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-slideshow', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer' ) );\n", slug, slideshow.Script, version)
+		}
+		if f.Consent {
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-consent', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, consent.Script, version)
 		}
 		b.WriteString("} );\n")
 	}
@@ -197,6 +203,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	}
 	f.Site.writeHooks(&b, slug, f.CSS)
 	f.Videos.writeHooks(&b)
+	if f.Anchors {
+		writeAnchorHook(&b)
+	}
 	return b.String()
 }
 

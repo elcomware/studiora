@@ -29,6 +29,7 @@ func wpArea(a design.PartArea) string {
 func (w *blockWriter) content(n design.Node) {
 	attrs := map[string]any{"layout": map[string]any{"type": "constrained"}}
 	classed(n, attrs)
+	dynamicAnchor(n, attrs)
 	if w.tpl == nil || w.tpl.Sidebar == nil {
 		w.void("post-content", attrs)
 		return
@@ -60,9 +61,11 @@ func (w *blockWriter) content(n design.Node) {
 	w.close("columns")
 }
 
-func (w *blockWriter) plainGroup(className string, write func()) {
-	w.open("group", map[string]any{"className": className, "layout": map[string]any{"type": "default"}})
-	w.raw(`<div class="wp-block-group ` + className + `">`)
+func (w *blockWriter) plainGroup(className, anchor string, write func()) {
+	attrs := map[string]any{"className": className, "layout": map[string]any{"type": "default"}}
+	id := blockAnchor(anchor, attrs)
+	w.open("group", attrs)
+	w.raw(`<div class="wp-block-group ` + className + `"` + id + `>`)
 	write()
 	w.raw(`</div>`)
 	w.close("group")
@@ -73,14 +76,14 @@ func (w *blockWriter) slideshow(n design.Node) {
 	if c := classedName(n); c != "" {
 		classes = append(classes, c)
 	}
-	w.plainGroup(strings.Join(classes, " "), func() {
-		w.plainGroup("slides", func() {
+	w.plainGroup(strings.Join(classes, " "), n.Prop("anchor"), func() {
+		w.plainGroup("slides", "", func() {
 			for _, s := range n.Children {
 				name := "slide"
 				if c := classedName(s); c != "" {
 					name += " " + c
 				}
-				w.plainGroup(name, func() { w.nodes(s.Children) })
+				w.plainGroup(name, s.Prop("anchor"), func() { w.nodes(s.Children) })
 			}
 		})
 	})
@@ -131,7 +134,7 @@ func layoutCSS(d *design.Document) string {
 	}
 	if usesType(d, design.NodeQuote) {
 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
-			":root .wp-block-quote p { font-size: var(--wp--preset--font-size--large, 1.5rem); }\n" +
+			":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }\n" +
 			":root .wp-block-quote cite { display: block; margin-top: .5rem; font-size: var(--wp--preset--font-size--small, .875rem); font-style: normal; }\n")
 	}
 	for _, t := range d.Templates {

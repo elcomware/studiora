@@ -403,10 +403,11 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "area name must be a slug like sidebar-ads, got %q", name)
 		}
 	case NodeMap:
-		if lat, err := strconv.ParseFloat(n.Prop("lat"), 64); n.Prop("lat") != "" && (err != nil || lat < -90 || lat > 90) {
+		// The negated ranges also refuse NaN, which compares false with any bound.
+		if lat, err := strconv.ParseFloat(n.Prop("lat"), 64); n.Prop("lat") != "" && (err != nil || !(lat >= -90 && lat <= 90)) {
 			v.add(path, "lat must be a latitude from -90 to 90, got %q", n.Prop("lat"))
 		}
-		if lng, err := strconv.ParseFloat(n.Prop("lng"), 64); n.Prop("lng") != "" && (err != nil || lng < -180 || lng > 180) {
+		if lng, err := strconv.ParseFloat(n.Prop("lng"), 64); n.Prop("lng") != "" && (err != nil || !(lng >= -180 && lng <= 180)) {
 			v.add(path, "lng must be a longitude from -180 to 180, got %q", n.Prop("lng"))
 		}
 		if z := n.Prop("zoom"); z != "" {

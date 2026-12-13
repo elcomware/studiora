@@ -68,7 +68,7 @@ done
 # Every theme file the home page points at (design assets, the asset
 # stylesheet, the slideshow script, and custom CSS and JS) must load, and so must the images that
 # stylesheet names.
-for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css|studiora-slideshow\.js|studiora-custom\.css|studiora-custom\.js)" <<<"$html" | sort -u); do
+for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css|studiora-slideshow\.js|studiora-consent\.js|studiora-custom\.css|studiora-custom\.js)" <<<"$html" | sort -u); do
   curl -fsS -o /dev/null "$url" || fail "theme file $url does not load"
   pass "theme file loads: ${url#*/themes/}"
   if [[ $url == *studiora-assets.css ]]; then
@@ -96,6 +96,21 @@ if [[ ${STUDIORA_FRESH_SITE_SETTINGS:-0} == 1 ]]; then
     [[ $video == *'/assets/depth.webm'* && $video == *'aria-hidden="true"'* && $video != *' controls'* ]] || fail "background video source or decorative semantics are wrong"
   done
   pass "custom code, favicon and decorative videos render without the companion plugin"
+fi
+if [[ ${STUDIORA_FRESH_CONSENT:-0} == 1 ]]; then
+  grep -Eo '<script[^>]*studiora-consent\.js[^>]*>' <<<"$html" | grep -Eq ' defer([ =>])' || fail "the consent script is not deferred"
+  mapfile -t controls < <(grep -Eo '<button[^>]*data-studiora-consent-button[^>]*>' <<<"$html")
+  [[ ${#controls[@]} == 3 ]] || fail "expected three consent controls"
+  for control in "${controls[@]}"; do
+    grep -Eq ' hidden([ =>])' <<<"$control" || fail "a consent control appears without its script"
+  done
+  for destination in 'www.openstreetmap.org/export/embed.html' 'www.youtube-nocookie.com/embed/dQw4w9WgXcQ' 'player.vimeo.com/video/76979871'; do
+    grep -qF "data-studiora-consent-url=\"https://$destination" <<<"$html" || fail "missing inert destination $destination"
+  done
+  if grep -qiE '<iframe\b' <<<"$html"; then
+    fail "a map or video frame renders before consent"
+  fi
+  pass "authored anchors and inert consent embeds render before the companion plugin is installed"
 fi
 page=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$page_id")
 if ! grep -qE 'wp-block-post-title[^>]*>About Studiora Fresh<' <<<"$page"; then
