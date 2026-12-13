@@ -29,6 +29,9 @@ export function Canvas(props: {
   showGuides?: boolean;
   guides?: Guides;
   onGuides?: (g: Guides) => void;
+  // rtl shows the page right to left (atlas Preview RTL) without changing
+  // the design: the canvas page's own direction comes back when it is off.
+  rtl?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const onSelect = useRef(props.onSelect);
@@ -51,6 +54,17 @@ export function Canvas(props: {
   };
 
   useEffect(mark, [props.selected, props.issuePaths]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const direction = () => {
+    const root = frame.current?.contentDocument?.documentElement;
+    if (!root) return;
+    if (!root.hasAttribute("data-studiora-dir")) root.setAttribute("data-studiora-dir", root.getAttribute("dir") ?? "");
+    const own = root.getAttribute("data-studiora-dir") ?? "";
+    if (props.rtl) root.setAttribute("dir", "rtl");
+    else if (own) root.setAttribute("dir", own);
+    else root.removeAttribute("dir");
+  };
+  useEffect(direction, [props.rtl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reload the canvas in place. Changing the iframe's src would add a
   // browser-history entry per save, and Back would step through canvas
@@ -75,6 +89,7 @@ export function Canvas(props: {
     };
     win?.addEventListener("scroll", track, { passive: true });
     track();
+    direction();
     const style = doc.createElement("style");
     style.textContent = overlayCSS;
     doc.head.appendChild(style);

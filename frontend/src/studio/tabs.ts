@@ -25,6 +25,7 @@ import {
   removeTableRow,
   removeTableColumn,
   type Doc,
+  type DNode,
   type Page,
 } from "./doc";
 import type { Command, Group, Tab } from "./Ribbon";
@@ -49,6 +50,10 @@ export type TabContext = {
   addPage: () => void;
   deletePage: () => void;
   insertElement: (type: string) => void;
+  // R23: the copied element, if any; copy the selection; paste after it.
+  clipboard: DNode | null;
+  copy: () => void;
+  paste: () => void;
 };
 
 const soon = (id: string, label: string, icon: IconName, item: string, keywords?: string): Command => ({
@@ -434,6 +439,18 @@ function overlayCmd(ctx: TabContext): Command {
     run: () => part && ctx.edit(updatePart(ctx.doc, part.id, { overlay: !part.overlay })),
   });
 }
+
+// pasteCmd puts the copied element after the selection, or at the end of
+// the page (R23).
+const pasteCmd = (ctx: TabContext): Command => ({
+  id: "paste",
+  label: ctx.clipboard ? `Paste ${spec(ctx.clipboard.type)?.label.toLowerCase() ?? "element"}` : "Paste",
+  icon: "upload",
+  small: true,
+  keywords: "clipboard ctrl+v",
+  disabled: !ctx.clipboard ? "Copy an element first" : ctx.page || ctx.selected ? undefined : "Add a page first",
+  run: ctx.paste,
+});
 
 const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   id: `insert-${type}`,
@@ -935,6 +952,7 @@ function baseTabs(ctx: TabContext): Tab[] {
             insertCmd(ctx, "table", "table"),
           ],
         },
+        { label: "Clipboard", commands: [{ ...pasteCmd(ctx), small: false }] },
       ],
     },
   ];
@@ -976,6 +994,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "trash",
               run: () => ctx.edit(remove(doc, selected), ""),
             },
+            { id: "copy", label: "Copy", icon: "duplicate", small: true, keywords: "clipboard ctrl+c", run: ctx.copy },
+            pasteCmd(ctx),
             {
               id: "select-parent",
               label: "Select parent",

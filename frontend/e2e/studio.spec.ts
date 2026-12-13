@@ -5,9 +5,10 @@ import { expect, test } from "@playwright/test";
 // New Project → Studio → select on the canvas → edit → autosave →
 // invalid edit is refused and fixed → add page → undo → Export as.
 test("create a website, design it in Studio and export it", async ({ page }) => {
-  // One test walks every ribbon tab in order, so it takes minutes, not the
-  // default 60 seconds. Each step still has its own short expectation.
-  test.setTimeout(240_000);
+  // The whole walk through Studio is one test (one project, one browser);
+  // it has grown with every ribbon wave, and on a machine shared with the
+  // CMS gates it took up to 300 s. Each step keeps its own short timeout.
+  test.setTimeout(420_000);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Build sites, themes and plugins visually" })).toBeVisible();
 
@@ -251,6 +252,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator(".guide-x")).toHaveCount(1);
   await expect(page.locator(".ruler")).toHaveCount(0);
   await page.locator('[data-command="clear-guides"]').click();
+  // Preview right to left (R24): the canvas only; the design is unchanged.
+  await page.locator('[data-command="toggle-rtl"]').click();
+  await expect(canvas.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator('[data-command="toggle-rtl"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[data-command="toggle-rtl"]').click();
+  await expect(canvas.locator("html")).not.toHaveAttribute("dir", "rtl");
   await expect(page.locator(".guide")).toHaveCount(0);
   await page.locator('[data-command="toggle-rulers"]').click();
 
@@ -780,6 +787,22 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await fileButton.click();
   await page.locator(".canvas-size").click();
   await expect(file).toHaveCount(0);
+
+  // Copy and paste (R23): an element copied on Home goes onto About.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="copy"]').click();
+  const outline = page.getByRole("complementary", { name: "Outline" });
+  await outline.getByRole("button", { name: "About", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await expect(page.locator('[data-command="paste"]')).toContainText("Paste heading");
+  await page.locator('[data-command="paste"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toHaveCount(0);
+  await outline.getByRole("button", { name: /^Home/ }).click();
 
   // Device widths resize the canvas.
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();

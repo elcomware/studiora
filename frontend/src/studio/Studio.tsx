@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, usePrefs } from "../prefs";
+import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
@@ -87,6 +88,15 @@ export function Studio(props: StudioProps) {
   const [fileOpen, setFileOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  // Preview right to left (R24): the canvas only, never the design.
+  const [rtlPreview, setRtlPreview] = useState(false);
+  // The copied element (R23); another window or project may change it.
+  const [clip, setClip] = useState(readClipboard);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => e.key === "studiora.clipboard" && setClip(readClipboard());
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const prefs = usePrefs();
   // urgent makes the next save start at once (File › Save).
   const urgent = useRef(false);
@@ -191,12 +201,23 @@ export function Studio(props: StudioProps) {
     show({ ...future[0], revision: cur.revision });
   }, [future]);
 
-  const keys = useRef({ undo, redo });
-  keys.current = { undo, redo };
+  const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
+  keys.current = { ...keys.current, undo, redo };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const k = e.key.toLowerCase();
+      // Ctrl+C and Ctrl+V copy and paste elements (R23), but never while
+      // words are being edited or selected: those stay the system's.
+      if ((k === "c" || k === "v") && !e.shiftKey) {
+        const t = e.target as HTMLElement;
+        if (t.isContentEditable || t.tagName === "SELECT" || (window.getSelection()?.toString() ?? "") !== "") return;
+        if (k === "c" && keys.current.copy) keys.current.copy();
+        else if (k === "v" && keys.current.paste) keys.current.paste();
+        else return;
+        e.preventDefault();
+        return;
+      }
       if (k === "z" && !e.shiftKey) keys.current.undo();
       else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
       else return;
@@ -248,6 +269,21 @@ export function Studio(props: StudioProps) {
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
 
+  const copySelection = useCallback(() => {
+    const n = doc && selected ? getNode(doc, selected) : undefined;
+    if (!n) return;
+    copyNode(n);
+    setClip(readClipboard());
+  }, [doc, selected]);
+  const pasteClipboard = useCallback(() => {
+    const n = readClipboard();
+    if (!n || !doc) return;
+    const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", n) : null;
+    if (r) edit(r.doc, r.path);
+    else setMessage(`A ${spec(n.type)?.label.toLowerCase() ?? n.type} cannot go here.`);
+  }, [doc, page, selected, edit]);
+  keys.current = { ...keys.current, copy: copySelection, paste: pasteClipboard };
+
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
@@ -285,8 +321,11 @@ export function Studio(props: StudioProps) {
         const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", spec(type)!.make(doc)) : null;
         if (r) edit(r.doc, r.path);
       },
+      clipboard: clip,
+      copy: copySelection,
+      paste: pasteClipboard,
     });
-  }, [doc, page, selected, edit, setSelected]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard]);
 
   if (loadError)
     return (
@@ -487,6 +526,7 @@ export function Studio(props: StudioProps) {
                 showGuides={view.guidesOn}
                 guides={view.guides}
                 onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
+                rtl={rtlPreview}
               />
             ) : (
               <p className="muted canvas-empty">Add a page to start.</p>
@@ -521,6 +561,15 @@ export function Studio(props: StudioProps) {
               >
                 <Icon name="columns" size={13} /> Guides
                 {view.guides.x.length + view.guides.y.length ? ` (${view.guides.x.length + view.guides.y.length})` : ""}
+              </button>
+              <button
+                className="view-toggle"
+                aria-pressed={rtlPreview}
+                data-command="toggle-rtl"
+                onClick={() => setRtlPreview((on) => !on)}
+                title="Preview the page right to left, as in Arabic or Hebrew (the design is not changed)"
+              >
+                <Icon name="alignRight" size={13} /> Right to left
               </button>
               <button
                 className="view-toggle"

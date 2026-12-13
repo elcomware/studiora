@@ -16,6 +16,9 @@ const context = (doc: Doc, selected = ""): TabContext => ({
   addPage: () => {},
   deletePage: () => {},
   insertElement: () => {},
+  clipboard: null,
+  copy: () => {},
+  paste: () => {},
 });
 
 describe("ribbon", () => {
