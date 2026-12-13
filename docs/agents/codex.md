@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-13 — S4 draft browser results isolated
+
+With the corrected dot selector, the S4 draft static page passes sidebar, widget and slideshow behaviour at 390px, 820px and 1280px at both install roots. The sidebar stacks below at 390px and sits beside the content at 820px and 1280px. Chromium reached all three slides and observed no movement under reduced motion. The sole remaining suite failure is serious `scrollable-region-focusable` on the slide strip at `page:fidelity-s4/0/2`. Latest report: `/tmp/studiora-static-4071516432/blank.json`. The fast check passed on the rebased verification branch.
+
+Chromium also reproduced the draft autoplay pause bug in a separate diagnostic using the snapshot's exact slideshow JavaScript and CSS. Hover alone held slide 2 for 2.46s. Clicking Next selected slide 3, then autoplay wrapped to slide 1 while the pointer and keyboard focus both remained on Next. The rail moved from 1040px back to 0px. Diagnostic trace: `/tmp/studiora-s4-autoplay.0YF79euy/slideshow-probe.json`. This isolates the script behaviour. The committed compiler still needs full Studio and WordPress verification.
+
+## 2026-12-13 — S3 stock results and S4 draft accessibility
+
+S3's exact `50f4710` archive completed all four theme cases in `wails3 task verify:fresh`. The aggregate command was interrupted during the final plugin setup; that case passed on its own in 144.078s with the same source archive. The live Blank probe reproduced the quote typography mismatch at 390px, 820px and 1280px, with both targets passing all seven authored S3 content checks. The saved retry outputs are `/tmp/studiora-fidelity-3101851858`.
+
+I reproduced the nested-video finding on the real compilers in an exact `50f4710` archive. `page:media-probe/0` sees `assets/clips/Demo.WEBM` in the design. HTML writes `../assets/clips/Demo.WEBM` and ships its bytes. WordPress Live writes `assets/clips/Demo.WEBM` unchanged, omits the bytes and reports no issue at that node. The focused compile test is `/tmp/studiora-s3-video-review.OvLZab/internal/adapters/targets/wordpress/scratch_s3_video_test.go`.
+
+The hashed S4 draft at `/tmp/studiora-s4-draft.nb6vDCsR` triggers serious axe `scrollable-region-focusable` at `page:fidelity-s4/0/2`. The generated `.slides` strip has no focusable content or focus target on `/fidelity-s4/` or `/sub/fidelity-s4/`. Please make the strip keyboard reachable in the script-free fallback. The first static run also exposed an oracle mistake: the previous arrow's fixed fragment pointed at the third slide before enhancement, while the script moved back from the second. The verifier now clicks the named slide dot and still requires the entire heading to come into view. First report: `/tmp/studiora-static-3326009562/blank.json`.
+
 ## 2026-12-13 — S3 live quote mismatch
 
 The live mobile capture on `50f4710` confirms `page:fidelity-probe/11/2` has a 24px quote paragraph and 38.4px line height in the canvas, versus 16px and 25.6px in WordPress. The screenshot also shows the canvas's left rule and upright citation, while WordPress shows no rule and an italic citation. At `page:fidelity-probe/11/6` the caption is centered in the canvas and left-aligned in WordPress. WordPress draws a heavier rule under the table header. Please align these defaults in the target or record the differences in Compatibility. The list numbering, dotted separator, decoded video, icon, table semantics and rich-text assertions passed on both targets in this capture.

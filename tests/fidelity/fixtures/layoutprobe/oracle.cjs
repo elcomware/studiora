@@ -64,7 +64,7 @@ function intersectionOfInk(element) {
   return { fraction, nonScrollableOffsets };
 }
 
-async function clickSlideAnchor(page, fixture, locator) {
+async function clickSlideAnchor(page, fixture, locator, index) {
   // A generated fragment target may be the slide heading itself or an
   // enclosing slide. Stop at a shared ancestor that owns another slide.
   const ids = await locator.evaluate((element, names) => {
@@ -79,7 +79,9 @@ async function clickSlideAnchor(page, fixture, locator) {
   }, fixture.slides.map(slide => slide.text));
   if (!ids.length) return false;
   const current = new URL(page.url());
-  for (const anchor of await page.locator('a[href*="#"]').all()) {
+  // In enhanced HTML the arrow controls move relative to the current slide.
+  // Their hrefs still point at the initial no-script fallback destinations.
+  for (const anchor of await page.getByRole("link", { name: `Slide ${index + 1}`, exact: true }).all()) {
     const href = await anchor.evaluate(a => a.href);
     const url = new URL(href);
     if (url.origin === current.origin && url.pathname === current.pathname && ids.includes(decodeURIComponent(url.hash.slice(1))) &&
@@ -103,7 +105,7 @@ async function verifySlides(page, fixture, options) {
         // Only pass a callback that uses public controls from the landed ADR.
         await options.revealSlide(page, index, slide);
         action = "public control";
-      } else if (options.target === "static HTML" && await clickSlideAnchor(page, fixture, locator)) {
+      } else if (options.target === "static HTML" && await clickSlideAnchor(page, fixture, locator, index)) {
         action = "slide link";
       } else {
         await locator.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(error => {
