@@ -89,6 +89,7 @@ const (
 	AreaHeader  PartArea = "header"
 	AreaFooter  PartArea = "footer"
 	AreaGeneral PartArea = "general"
+	AreaSidebar PartArea = "sidebar" // S4: shown beside a template's content
 )
 
 // Part is a reusable region (header, footer, sidebar).
@@ -108,6 +109,15 @@ type Template struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Nodes []Node `json:"nodes"`
+	// Sidebar puts a sidebar part beside the template's content slot (S4).
+	Sidebar *TemplateSidebar `json:"sidebar,omitempty"`
+}
+
+// TemplateSidebar places a sidebar part next to the page content.
+type TemplateSidebar struct {
+	Part  string `json:"part"`            // ID of a part with area "sidebar"
+	Side  string `json:"side"`            // "left" or "right"
+	Width string `json:"width,omitempty"` // CSS length; targets default to 30%
 }
 
 // PageStatus is draft or published.

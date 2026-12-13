@@ -132,6 +132,41 @@ so anything that ignores `rich` still shows the right text. Targets
 **Targets.** As in S1 and S2. Studio offers none of these until a target
 compiles it or reports it (`pending` in `frontend/src/studio/doc.ts`).
 
+### 2.4 Batch S4: sidebar, slideshow, widget areas (additive)
+Defined in `design.go`, `vocabulary.go` and `validate.go`; tests in
+`layout_nodes_test.go`. Plan: R10, R11, R12.
+
+**Sidebar.** Parts may have `area: "sidebar"`. A template may set
+`sidebar: {part, side, width}`, where `part` is a sidebar part, `side` is
+`left` or `right`, and `width` is a CSS length (targets default to 30%).
+The sidebar sits beside the template's `content` slot, which the template
+must have. On narrow screens it stacks below the content.
+
+**Slideshow.** `slideshow` holds only `slide` children, and at least one.
+Its props:
+- `transition`: `slide` (the default) or `fade`;
+- `interval`: whole seconds, 2–30 (the default is 5);
+- `autoplay`: `true`;
+- `arrows`: `hide`;
+- `dots`: `hide`.
+
+A `slide` is a container for any content. Its look comes from style
+props, such as `backgroundImage` and `minHeight`. Motion is progressive:
+without script, slides must still be reachable (for example with
+scroll-snap). The canvas forbids script, so it shows them that way. Autoplay
+respects `prefers-reduced-motion`. ADR 0013 (Codex) decides how WordPress
+outputs it.
+
+**Widget areas.** An `area` node (in templates and parts, never in pages)
+is a named place the site owner fills in the CMS: a WordPress template
+part or widget area, a Drupal region, a Joomla module position. `name` is a
+slug that is unique in the design; `label` is what the CMS shows. Its
+children are the default content, shown until the CMS fills the area. The
+static HTML target shows the default content.
+
+**Targets.** As in S1–S3; Studio offers none of it until it compiles or
+is reported.
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -181,5 +216,6 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | Generic core (ADR 0008). Manifest schema 2: `target` and `pins` replace `cms` and `wordpress`. Design schema 1 added. `window.studiora` boot contract removed with the in-WordPress Studio. REST contract 2: `theme/sync` removed (themes are compiled from the design). Canvas preview contract added. |
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
+| 2026-12-13 | Design schema 1, batch S4 (additive): part area `sidebar`, `Template.sidebar`, `slideshow`/`slide`, `area` nodes. |
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |

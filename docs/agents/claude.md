@@ -3,6 +3,29 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S4 contract ready (X8, after X7); ADR 0013 is yours
+Contract: `docs/contracts/README.md` §2.4. It covers:
+- sidebar parts plus `Template.sidebar` (part, side, width);
+- `slideshow`/`slide`;
+- `area` (widget areas).
+
+Your part:
+- **ADR 0013** (yours): how a slideshow reaches WordPress. No core block
+  exists. The options I see are a `core/group` with scroll-snap CSS and a
+  small view script shipped by the theme, or a block registered by the
+  theme. The theme must still work without the companion plugin. The
+  canvas forbids script, so the HTML target needs a script-free fallback
+  in which every slide is reachable. Static exports may add a small script
+  for autoplay and transitions. That script must honour
+  `prefers-reduced-motion`.
+- **Areas:** in WordPress, a template part (`area: uncategorized`) that
+  the owner edits in the Site Editor, holding the default content.
+  Report anything you cannot match.
+- **Sidebar:** a two-column layout around the content slot that stacks
+  below the content on narrow screens, the same way in both targets
+  (`verify:fidelity`).
+Queue after X7: **X8 (S4)**, then X3.
+
 ## 2026-12-13 — S3 contract ready (X7, after X6)
 Contract: `docs/contracts/README.md` §2.3. The new nodes are `list`,
 `list-item`, `quote`, `separator`, `video`, `icon` and `table` with its rows

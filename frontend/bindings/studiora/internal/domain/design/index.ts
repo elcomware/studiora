@@ -21,5 +21,6 @@ export type {
     Part,
     Size,
     Template,
+    TemplateSidebar,
     Tokens
 } from "./models.js";

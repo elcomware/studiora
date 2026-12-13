@@ -25,7 +25,7 @@ export interface Page {
 export interface Part {
   id: string;
   name: string;
-  area: "header" | "footer" | "general";
+  area: "header" | "footer" | "general" | "sidebar";
   nodes: DNode[] | null;
   sticky?: boolean; // header parts only (S2)
 }
@@ -33,6 +33,8 @@ export interface Template {
   id: string;
   name: string;
   nodes: DNode[] | null;
+  // S4: a sidebar part beside the content slot.
+  sidebar?: { part: string; side: "left" | "right"; width?: string } | null;
 }
 export interface MenuItem {
   label: string;
@@ -391,6 +393,8 @@ export interface Spec {
   pending?: string;
   // parent: the only container type this node may go in.
   parent?: string;
+  // notInPages: allowed in templates and parts only (areas).
+  notInPages?: boolean;
   fields: Field[];
   // make returns a valid new node of this type for doc.
   make: (doc: Doc) => DNode;
@@ -642,6 +646,47 @@ export const specs: Spec[] = [
     make: () => ({ type: "table-cell" }),
   },
   {
+    type: "slideshow",
+    label: "Slideshow",
+    container: true,
+    pending: "R11",
+    fields: [
+      { key: "transition", label: "Transition", kind: "select", options: opts("", "slide", "fade") },
+      { key: "interval", label: "Seconds per slide (2–30)", kind: "text" },
+      { key: "autoplay", label: "Autoplay", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+      { key: "arrows", label: "Arrows", kind: "select", options: [{ value: "", label: "Show" }, { value: "hide", label: "Hide" }] },
+      { key: "dots", label: "Dots", kind: "select", options: [{ value: "", label: "Show" }, { value: "hide", label: "Hide" }] },
+    ],
+    make: () => ({
+      type: "slideshow",
+      children: [
+        { type: "slide", props: { minHeight: "50vh" }, children: [{ type: "heading", props: { text: "First slide" } }] },
+        { type: "slide", props: { minHeight: "50vh" }, children: [{ type: "heading", props: { text: "Second slide" } }] },
+      ],
+    }),
+  },
+  {
+    type: "slide",
+    label: "Slide",
+    container: true,
+    parent: "slideshow",
+    pending: "R11",
+    fields: [],
+    make: () => ({ type: "slide", props: { minHeight: "50vh" }, children: [{ type: "heading", props: { text: "New slide" } }] }),
+  },
+  {
+    type: "area",
+    label: "Widget area",
+    container: true,
+    notInPages: true,
+    pending: "R12",
+    fields: [
+      { key: "name", label: "Name (slug)", kind: "text", required: true },
+      { key: "label", label: "Label in the CMS", kind: "text" },
+    ],
+    make: () => ({ type: "area", props: { name: "widgets" } }),
+  },
+  {
     type: "part",
     label: "Part",
     templateOnly: true,
@@ -664,6 +709,7 @@ export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] 
   return specs.filter((s) => {
     if (s.parent || s.pending) return false;
     if (s.templateOnly && scope !== "template") return false;
+    if (s.notInPages && scope === "page") return false;
     if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;
     return true;
   });

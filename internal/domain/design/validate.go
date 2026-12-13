@@ -28,16 +28,17 @@ func (e *ValidationError) Error() string {
 }
 
 var (
-	slugRe  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
-	hexRe   = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-	lenRe   = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
-	cssBad  = regexp.MustCompile(`[;{}<>\\]`)
-	pageRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
-	idRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	yearRe  = regexp.MustCompile(`^[12][0-9]{3}$`)
-	startRe = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
-	videoRe = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
-	schemes = []string{"http://", "https://", "mailto:", "tel:", "/", "#"}
+	slugRe     = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
+	hexRe      = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	lenRe      = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
+	cssBad     = regexp.MustCompile(`[;{}<>\\]`)
+	pageRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	idRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	yearRe     = regexp.MustCompile(`^[12][0-9]{3}$`)
+	intervalRe = regexp.MustCompile(`^([2-9]|[12][0-9]|30)$`)
+	startRe    = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+	videoRe    = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
+	schemes    = []string{"http://", "https://", "mailto:", "tel:", "/", "#"}
 )
 
 // SafeURL reports whether u is a link every target may emit: http(s),
@@ -125,8 +126,8 @@ func (v *validator) run() {
 		v.add("templates", `an "index" template is required as the fallback`)
 	}
 	for _, p := range d.Parts {
-		if !slices.Contains([]PartArea{AreaHeader, AreaFooter, AreaGeneral}, p.Area) {
-			v.add("part:"+p.ID, "area must be header, footer or general")
+		if !slices.Contains([]PartArea{AreaHeader, AreaFooter, AreaGeneral, AreaSidebar}, p.Area) {
+			v.add("part:"+p.ID, "area must be header, footer, sidebar or general")
 		}
 		if p.Sticky && p.Area != AreaHeader {
 			v.add("part:"+p.ID, "only a header part can be sticky")
@@ -137,6 +138,31 @@ func (v *validator) run() {
 		v.nodes("template:"+t.ID, t.Nodes, scopeTemplate)
 		if n := countType(t.Nodes, NodeContent); n > 1 {
 			v.add("template:"+t.ID, "a template may contain at most one content slot, found %d", n)
+		}
+		if sb := t.Sidebar; sb != nil {
+			at := "template:" + t.ID + "/sidebar"
+			if p, ok := d.Part(sb.Part); !ok || p.Area != AreaSidebar {
+				v.add(at, "sidebar must name a part with area sidebar, got %q", sb.Part)
+			}
+			if sb.Side != "left" && sb.Side != "right" {
+				v.add(at, `side must be "left" or "right"`)
+			}
+			if sb.Width != "" && !lenRe.MatchString(sb.Width) {
+				v.add(at, "width must be a CSS length, got %q", sb.Width)
+			}
+			if countType(t.Nodes, NodeContent) == 0 {
+				v.add(at, "a sidebar sits beside the content slot; add a content node")
+			}
+		}
+	}
+	areas := map[string]string{}
+	for _, owner := range v.areaOwners(d) {
+		for _, a := range owner.areas {
+			if first, dup := areas[a]; dup {
+				v.add(owner.path, "area name %q is already used in %s", a, first)
+			} else {
+				areas[a] = owner.path
+			}
 		}
 	}
 	homes := 0
@@ -344,6 +370,20 @@ func (v *validator) node(path string, n Node, sc scope) {
 				v.add(path, "unknown icon %q (one of: %s)", name, strings.Join(IconNames(), ", "))
 			}
 		}
+	case NodeSlideshow:
+		if len(n.Children) == 0 {
+			v.add(path, "a slideshow needs at least one slide")
+		}
+		if iv := n.Prop("interval"); iv != "" && !intervalRe.MatchString(iv) {
+			v.add(path, "interval must be 2 to 30 seconds, got %q", iv)
+		}
+	case NodeArea:
+		if sc == scopePage {
+			v.add(path, "areas belong in templates and parts, not pages")
+		}
+		if name := n.Prop("name"); name != "" && !slugRe.MatchString(name) {
+			v.add(path, "area name must be a slug like sidebar-ads, got %q", name)
+		}
 	case NodeCopyright:
 		if from := n.Prop("from"); from != "" && !yearRe.MatchString(from) {
 			v.add(path, "from must be a year like 2019, got %q", from)
@@ -455,3 +495,32 @@ func sortedElementKeys(m map[string]map[string]string) []string {
 
 // words collapses white space, so rich and plain text compare by words.
 func words(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+type areaOwner struct {
+	path  string
+	areas []string
+}
+
+// areaOwners lists the area names in each part and template: area names
+// identify CMS regions, so they must be unique in the design.
+func (v *validator) areaOwners(d Document) []areaOwner {
+	var names func([]Node) []string
+	names = func(ns []Node) []string {
+		var out []string
+		for _, n := range ns {
+			if n.Type == NodeArea && n.Prop("name") != "" {
+				out = append(out, n.Prop("name"))
+			}
+			out = append(out, names(n.Children)...)
+		}
+		return out
+	}
+	var out []areaOwner
+	for _, p := range d.Parts {
+		out = append(out, areaOwner{"part:" + p.ID, names(p.Nodes)})
+	}
+	for _, t := range d.Templates {
+		out = append(out, areaOwner{"template:" + t.ID, names(t.Nodes)})
+	}
+	return out
+}

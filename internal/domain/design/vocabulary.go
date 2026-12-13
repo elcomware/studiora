@@ -34,6 +34,10 @@ const (
 	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header
 	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
 	NodeTableCell NodeType = "table-cell" // props: text, rich, align
+	// Batch S4
+	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: transition, interval, autoplay, arrows, dots
+	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
+	NodeArea      NodeType = "area"      // a named area filled in the CMS (widget area, region, position); props: name, label
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
 	NodeContent   NodeType = "content"    // where the page's own nodes go
@@ -102,6 +106,16 @@ var Vocabulary = map[NodeType]Spec{
 	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
+	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots"},
+		Allowed: map[string][]string{
+			"transition": {"", "slide", "fade"},
+			"autoplay":   {"", "true"},
+			"arrows":     {"", "hide"},
+			"dots":       {"", "hide"},
+		}},
+	NodeSlide: {Container: true, Parent: NodeSlideshow},
+	// An area's children are its default content, shown until the CMS fills it.
+	NodeArea:      {Container: true, Required: []string{"name"}, Props: []string{"name", "label"}},
 	NodePart:      {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
 	NodeContent:   {TemplateOnly: true},
 	NodePageTitle: {TemplateOnly: true},

@@ -251,6 +251,22 @@ export enum NodeType {
     NodeTableCell = "table-cell",
 
     /**
+     * Batch S4
+     * children must be slide nodes; props: transition, interval, autoplay, arrows, dots
+     */
+    NodeSlideshow = "slideshow",
+
+    /**
+     * one slide, any content; only inside slideshow
+     */
+    NodeSlide = "slide",
+
+    /**
+     * a named area filled in the CMS (widget area, region, position); props: name, label
+     */
+    NodeArea = "area",
+
+    /**
      * Template structure (templates and parts only)
      * props: ref (part ID)
      */
@@ -326,6 +342,11 @@ export enum PartArea {
     AreaHeader = "header",
     AreaFooter = "footer",
     AreaGeneral = "general",
+
+    /**
+     * S4: shown beside a template's content
+     */
+    AreaSidebar = "sidebar",
 };
 
 export interface Size {
@@ -346,6 +367,31 @@ export interface Template {
     "id": string;
     "name": string;
     "nodes": Node[] | null;
+
+    /**
+     * Sidebar puts a sidebar part beside the template's content slot (S4).
+     */
+    "sidebar"?: TemplateSidebar | null;
+}
+
+/**
+ * TemplateSidebar places a sidebar part next to the page content.
+ */
+export interface TemplateSidebar {
+    /**
+     * ID of a part with area "sidebar"
+     */
+    "part": string;
+
+    /**
+     * "left" or "right"
+     */
+    "side": string;
+
+    /**
+     * CSS length; targets default to 30%
+     */
+    "width"?: string;
 }
 
 /**
