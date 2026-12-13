@@ -251,6 +251,7 @@ async function verifyFadeAutoplay(page, fixture, width) {
   const label = message => failure(page, options, fixture.slideshowPath, message);
   const first = await verifyMarker(page, fixture.slides[0], options, false);
   const show = page.locator(".studiora-slideshow").filter({ has: first });
+  const previous = show.getByRole("button", { name: "Previous slide", exact: true });
   const next = show.getByRole("button", { name: "Next slide", exact: true });
   const current = name => show.getByRole("button", { name, exact: true }).and(show.locator('[aria-current="true"]'));
   await current("Slide 2").waitFor({ state: "visible", timeout: fixture.intervalMs + 3000 }).catch(error => {
@@ -266,34 +267,58 @@ async function verifyFadeAutoplay(page, fixture, width) {
   await next.scrollIntoViewIfNeeded({ timeout: 3000 });
   const box = await next.boundingBox();
   assert.ok(box, label("Next needs a visible pointer target"));
-  const pointer = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  let pointer = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(pointer.x, pointer.y);
   await page.mouse.click(pointer.x, pointer.y);
   await current("Slide 3").waitFor({ state: "visible", timeout: 3000 }).catch(error => {
     throw new Error(label(`Next did not reach slide 3: ${error.message}`));
   });
-  const held = await next.evaluate(async (button, { pointer, duration }) => {
-    const dots = button.closest(".studiora-slideshow").querySelector(".slideshow-dots");
-    const currentDot = () => dots.querySelector('[aria-current="true"]')?.getAttribute("aria-label") ?? null;
-    const slide = currentDot();
-    const changes = new Set();
-    const observer = new MutationObserver(() => {
-      const active = currentDot();
-      if (active !== slide) changes.add(active);
-    });
-    observer.observe(dots, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
-    await new Promise(resolve => setTimeout(resolve, duration));
-    observer.disconnect();
-    return {
-      slide, changes: [...changes],
-      hovered: button.contains(document.elementFromPoint(pointer.x, pointer.y)),
-      focused: button === document.activeElement,
-    };
-  }, { pointer, duration: fixture.intervalMs + 300 });
-  assert.ok(held.hovered && held.focused, label(`Next must stay hovered and focused during the sample: ${JSON.stringify(held)}`));
-  assert.equal(held.slide, "Slide 3", label("the pause sample must start on slide 3"));
-  assert.deepEqual(held.changes, [], label(`autoplay advanced while Next stayed hovered and focused: ${JSON.stringify(held)}`));
-  return { transition, ...held };
+
+  async function verifyHold(interaction, expected) {
+    const held = await show.evaluate(async (slideshow, { pointer, duration }) => {
+      const dots = slideshow.querySelector(".slideshow-dots");
+      const currentDot = () => dots.querySelector('[aria-current="true"]')?.getAttribute("aria-label") ?? null;
+      const state = () => {
+        const active = document.activeElement;
+        return {
+          hovered: slideshow.contains(document.elementFromPoint(pointer.x, pointer.y)),
+          focus: slideshow.contains(active) ? (active.getAttribute("aria-label") ?? active.localName) : null,
+        };
+      };
+      const before = state();
+      const slide = currentDot();
+      const changes = new Set();
+      const observer = new MutationObserver(() => {
+        const current = currentDot();
+        if (current !== slide) changes.add(current);
+      });
+      observer.observe(dots, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+      await new Promise(resolve => setTimeout(resolve, duration));
+      observer.disconnect();
+      return { before, after: state(), slide, changes: [...changes] };
+    }, { pointer, duration: fixture.intervalMs + 300 });
+    assert.deepEqual(held.before, expected, label(`wrong starting state for ${interaction}`));
+    assert.deepEqual(held.after, expected, label(`wrong ending state for ${interaction}`));
+    assert.equal(held.slide, "Slide 3", label(`${interaction} must start on slide 3`));
+    assert.deepEqual(held.changes, [], label(`autoplay advanced during ${interaction}: ${JSON.stringify(held)}`));
+    return { interaction, ...held };
+  }
+
+  const holds = [await verifyHold("hover and focus", { hovered: true, focus: "Next slide" })];
+  await previous.focus();
+  holds.push(await verifyHold("focus moved within the slideshow", { hovered: true, focus: "Previous slide" }));
+  await previous.evaluate(button => button.blur());
+  holds.push(await verifyHold("hover only", { hovered: true, focus: null }));
+  await next.focus();
+  pointer = { x: 0, y: 0 };
+  await page.mouse.move(pointer.x, pointer.y);
+  holds.push(await verifyHold("focus only", { hovered: false, focus: "Next slide" }));
+  await next.evaluate(button => button.blur());
+  const restarted = current("Slide 1");
+  await restarted.waitFor({ state: "visible", timeout: fixture.intervalMs + 3000 }).catch(error => {
+    throw new Error(label(`autoplay did not resume after focus and hover left: ${error.message}`));
+  });
+  return { transition, holds, resumed: await restarted.getAttribute("aria-label") };
 }
 
 async function verifyLayoutProbe(page, fixture, options) {
@@ -306,13 +331,25 @@ async function verifyLayoutProbe(page, fixture, options) {
   const main = await verifyMarker(page, fixture.content, options);
   const side = await verifyMarker(page, fixture.sidebar, options);
   const widget = await verifyMarker(page, fixture.widget, options);
+  const secondWidget = await verifyMarker(page, fixture.secondWidget, options);
+  assert.equal(await secondWidget.evaluate((el, firstText) => el.previousElementSibling?.textContent === firstText,
+    fixture.widget.text), true, failure(page, options, fixture.secondWidget.path, `expected a sibling immediately after ${fixture.widget.path}`));
   const contentBox = await sectionBox(main, failure(page, options, fixture.content.path, "main column has no section"));
   const sidebarBox = await sectionBox(side, failure(page, options, fixture.sidebar.path, "sidebar has no section"));
   const widgetBox = await widget.boundingBox();
+  const secondWidgetBox = await secondWidget.boundingBox();
   const tol = 2;
-  assert.ok(widgetBox && widgetBox.x >= sidebarBox.x - tol && widgetBox.x + widgetBox.width <= sidebarBox.x + sidebarBox.width + tol &&
-    widgetBox.y >= sidebarBox.y - tol && widgetBox.y + widgetBox.height <= sidebarBox.y + sidebarBox.height + tol,
-  failure(page, options, fixture.widget.path, "default content is outside the sidebar section"));
+  for (const [marker, box] of [[fixture.widget, widgetBox], [fixture.secondWidget, secondWidgetBox]]) {
+    assert.ok(box && box.x >= sidebarBox.x - tol && box.x + box.width <= sidebarBox.x + sidebarBox.width + tol &&
+      box.y >= sidebarBox.y - tol && box.y + box.height <= sidebarBox.y + sidebarBox.height + tol,
+    failure(page, options, marker.path, "default content is outside the sidebar section"));
+  }
+  // Both targets use the global 1.5rem block gap between default widgets.
+  const rootFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const widgetGap = secondWidgetBox.y - (widgetBox.y + widgetBox.height);
+  const expectedWidgetGap = 1.5 * rootFontSize;
+  assert.ok(Math.abs(widgetGap - expectedWidgetGap) <= 0.1,
+    failure(page, options, fixture.secondWidget.path, `expected a 1.5rem (${expectedWidgetGap}px) gap after ${fixture.widget.path}, measured ${widgetGap}px`));
   const below = sidebarBox.y >= contentBox.y + contentBox.height - tol;
   const horizontalOverlap = Math.min(sidebarBox.x + sidebarBox.width, contentBox.x + contentBox.width) -
     Math.max(sidebarBox.x, contentBox.x);
@@ -325,11 +362,10 @@ async function verifyLayoutProbe(page, fixture, options) {
     assert.ok(stacked, failure(page, options, fixture.sidebar.path, `expected sidebar below ${fixture.content.path}`));
   } else {
     assert.ok(beside, failure(page, options, fixture.sidebar.path, `expected sidebar to the ${fixture.side} of ${fixture.content.path}`));
-    const rootFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     assert.ok(Math.abs(sidebarBox.width - 18 * rootFontSize) <= tol,
       failure(page, options, fixture.sidebar.path, `expected 18rem sidebar, measured ${sidebarBox.width}px`));
   }
-  const result = { contentBox, sidebarBox, widgetBox, stacked, beside };
+  const result = { contentBox, sidebarBox, widgetBox, secondWidgetBox, widgetGap, expectedWidgetGap, stacked, beside };
   if (target === "WordPress") {
     result.wordpressSlides = await verifyWordPressSlides(page, fixture, options);
   } else {

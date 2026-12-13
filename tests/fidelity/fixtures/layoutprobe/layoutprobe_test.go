@@ -28,9 +28,9 @@ func TestBlankLayoutProbe(t *testing.T) {
 		t.Fatalf("got %d layout probes, want 2", len(probes))
 	}
 
-	for _, want := range []struct{ id, side, transition, widgetText string }{
-		{"fidelity-s4", "right", "slide", "S4 widget default content"},
-		{"fidelity-s4-left", "left", "fade", "S4 left widget default content"},
+	for _, want := range []struct{ id, side, transition, widgetText, secondWidgetText string }{
+		{"fidelity-s4", "right", "slide", "S4 widget default content", "S4 second widget default content"},
+		{"fidelity-s4-left", "left", "fade", "S4 left widget default content", "S4 left second widget default content"},
 	} {
 		t.Run(want.id, func(t *testing.T) {
 			probe := probes[want.id]
@@ -51,9 +51,20 @@ func TestBlankLayoutProbe(t *testing.T) {
 				t.Fatalf("missing authored sidebar part: %+v", part)
 			}
 			widget := part.Nodes[0].Children[1]
-			if widget.Type != design.NodeArea || widget.Prop("name") != want.id+"-widgets" || len(widget.Children) != 1 ||
-				widget.Children[0].Prop("text") != want.widgetText || probe.Widget.Text != want.widgetText {
-				t.Fatalf("missing authored widget default: %+v", widget)
+			if widget.Type != design.NodeArea || widget.Prop("name") != want.id+"-widgets" || len(widget.Children) != 2 {
+				t.Fatalf("missing two authored widget defaults: %+v", widget)
+			}
+			widgetPath := "part:" + sidebarID + "/0/1"
+			markers := [2]Marker{probe.Widget, probe.SecondWidget}
+			for i, expected := range [2]Marker{
+				{Path: widgetPath + "/0", Text: want.widgetText},
+				{Path: widgetPath + "/1", Text: want.secondWidgetText},
+			} {
+				marker := markers[i]
+				child := widget.Children[i]
+				if marker != expected || child.Type != design.NodeParagraph || child.Prop("text") != expected.Text || len(child.Props) != 1 {
+					t.Errorf("widget child at %s = %+v with marker %+v, want unstyled paragraph %q", expected.Path, child, marker, expected.Text)
+				}
 			}
 			if len(page.Nodes) != 1 || len(page.Nodes[0].Children) != 3 {
 				t.Fatalf("missing authored page group: %+v", page.Nodes)

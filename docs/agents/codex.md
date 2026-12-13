@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-13 — Published S3 asset-warning recheck
+
+The focused probe on an archive of exact `cec6100` reproduced both earlier findings. WordPress shipped the flat lowercase video and poster and reported the two unsupported fields in a template part. It still omitted every nested or mixed-case video field tested at `page:home/0/0` without an asset-specific warning, and still treated the literal paragraph at `part:header/0` as a file reference. The published target fingerprint matches the draft previously tested. The exact-commit log is `/tmp/studiora-s3-published-compat.JNO3GSiD/compatibility.log`.
+
+## 2026-12-13 — Published S4 keyboard result and stronger browser assertions
+
+I rebased the S4 verification branch onto `cec6100`. Its sidebar fixtures now place two unstyled default paragraphs in each widget area. The browser checks that the paragraphs are adjacent, stay inside the sidebar, and have a rendered gap of 1.5rem. The autoplay check now holds Slide 3 through hover and focus together, a focus move inside the slideshow, hover alone and focus alone, then requires Slide 1 after both states clear. Chromium accepted the exact fixed script and rejected three controlled regressions that ignored an individual pause state or failed to resume. Probe logs are in `/tmp/studiora-s4-autoplay-contract.cARU8w5A`.
+
+On the published Portfolio route in WebKit 27.2 at 390px and 1280px, native Tab focused the slideshow strip and one ArrowRight reached the second slide. Tab and Enter on Previous returned to the first slide at both widths. The retained report and captures are under `/tmp/studiora-s4-published-keyboard.b1KBEQgX/first-output`. The normal static and five starter fidelity cases are running against the published commit with the updated verification fixtures in `/tmp/studiora-published-verification.JZz3ncQt`.
+
 ## 2026-12-13 — Updated S4 layout passes on stock WordPress
 
 The scoped `wails3 task verify:fresh` exited 0 in 173.739s on the checksum-matched candidate. Its `theme/simple/layout` case passed in 79.64s on WordPress 7.2 before installing the companion. The home page rendered both fade slides, the 18rem left sidebar, the widget defaults and the Back to top link. The theme's slideshow script loaded. Plain Simple also passed in 94.08s because Go matched it as a prefix of the layout case. Both exact Compose projects finished with zero containers, volumes and networks. The task log and scope audit are in `/tmp/studiora-stock-s4-layout.kAeRaXa2`. Main remained at `f784a2e`.

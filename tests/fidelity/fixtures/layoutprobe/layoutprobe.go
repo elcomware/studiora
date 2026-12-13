@@ -29,6 +29,7 @@ type Probe struct {
 	Content       Marker   `json:"content"`
 	Sidebar       Marker   `json:"sidebar"`
 	Widget        Marker   `json:"widget"`
+	SecondWidget  Marker   `json:"secondWidget"`
 	Slides        []Marker `json:"slides"`
 	SlideshowPath string   `json:"slideshowPath"`
 	IntervalMS    int      `json:"intervalMs"`
@@ -59,6 +60,7 @@ func addPage(doc *design.Document, pageID, side, transition, label string) *Prob
 		Content:       Marker{Path: pagePath + "/0/0", Text: label + " main column"},
 		Sidebar:       Marker{Path: sidebarPath + "/0/0", Text: label + " sidebar column"},
 		Widget:        Marker{Path: sidebarPath + "/0/1/0", Text: label + " widget default content"},
+		SecondWidget:  Marker{Path: sidebarPath + "/0/1/1", Text: label + " second widget default content"},
 		SlideshowPath: pagePath + "/0/2",
 		Slides: []Marker{
 			{Path: pagePath + "/0/2/0/0", Text: label + " first slide"},
@@ -86,6 +88,7 @@ func addPage(doc *design.Document, pageID, side, transition, label string) *Prob
 					Props: map[string]string{"name": pageID + "-widgets", "label": label + " test widgets"},
 					Children: []design.Node{
 						textNode(design.NodeParagraph, probe.Widget.Text),
+						textNode(design.NodeParagraph, probe.SecondWidget.Text),
 					},
 				},
 			},
