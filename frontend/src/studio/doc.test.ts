@@ -34,6 +34,11 @@ import {
   rowOf,
   togglePageTitle,
   pageTitleOf,
+  applyPartPreset,
+  presetOf,
+  headerPresets,
+  footerPresets,
+  type DNode,
   type Doc,
 } from "./doc";
 
@@ -293,5 +298,52 @@ describe("page title (R6)", () => {
     // The title sits right before the content slot, which moved down one.
     expect(findFirst(on.doc, "template:page", "content")).toBe(`${parentOf(content)}/${Number(content.split("/").pop()) + 1}`);
     expect(togglePageTitle(d, "missing")).toBeNull();
+  });
+});
+
+describe("header and footer presets (R4, R7)", () => {
+  const types = (d: Doc, area: string): string[] => {
+    const out: string[] = [];
+    const walk = (ns: DNode[] | null | undefined) =>
+      (ns ?? []).forEach((n) => {
+        if (!["group", "columns", "column"].includes(n.type)) out.push(n.type);
+        walk(n.children);
+      });
+    walk(d.parts?.find((p) => p.area === area)?.nodes);
+    return out.sort();
+  };
+  it("recognises the starter's header and keeps its pieces through every preset", () => {
+    const d = simple();
+    expect(presetOf(d, "header")).toBe("classic");
+    const withExtra = insert(d, "part:header/0", { type: "paragraph", props: { text: "Open daily" } })!.doc;
+    for (const p of headerPresets) {
+      const next = applyPartPreset(withExtra, "header", p.id);
+      expect(presetOf(next, "header")).toBe(p.id);
+      const got = types(next, "header");
+      // The title, menu and the extra paragraph always survive.
+      for (const t of ["site-title", "menu", "paragraph"]) expect(got).toContain(t);
+      const header = next.parts!.find((x) => x.area === "header")!;
+      expect(header.nodes![0].props).toMatchObject({ tag: "header", padding: "1.5rem" });
+      expect(JSON.stringify(header.nodes)).toContain('"menu":"main"');
+    }
+    // Back to classic: the pieces centred or added stay, nothing duplicates.
+    const round = applyPartPreset(applyPartPreset(withExtra, "header", "social"), "header", "classic");
+    expect(types(round, "header")).toEqual(["menu", "paragraph", "site-title", "social-link", "social-links"]);
+  });
+  it("lays out the footer, keeping its colours", () => {
+    const d = simple();
+    for (const p of footerPresets) {
+      const next = applyPartPreset(d, "footer", p.id);
+      expect(presetOf(next, "footer")).toBe(p.id);
+      expect(next.parts!.find((x) => x.area === "footer")!.nodes![0].props).toMatchObject({
+        tag: "footer",
+        background: "contrast",
+        color: "base",
+      });
+      expect(types(next, "footer")).toContain("copyright");
+    }
+    // The starter's "Made with Studiora." line is never lost.
+    expect(types(applyPartPreset(d, "footer", "bar"), "footer")).toContain("paragraph");
+    expect(applyPartPreset(d, "footer", "nope")).toBe(d);
   });
 });

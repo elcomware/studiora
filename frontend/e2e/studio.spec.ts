@@ -85,10 +85,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
 
   // Unbuilt commands are shown, disabled, with the plan item that brings them.
-  await ribbon.getByRole("tab", { name: "Header" }).click();
-  const presets = page.locator('[data-command="header-presets"]');
-  await expect(presets).toBeDisabled();
-  await expect(presets).toHaveAttribute("title", /R4/);
+  await ribbon.getByRole("tab", { name: "Body" }).click();
+  const toTop = page.locator('[data-command="to-top"]');
+  await expect(toTop).toBeDisabled();
+  await expect(toTop).toHaveAttribute("title", /R2/);
 
   // General › Site colours opens the colour scheme in the inspector.
   await ribbon.getByRole("tab", { name: "General" }).click();
@@ -133,8 +133,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // The command search finds commands on any tab, and says when an
   // unbuilt one comes.
   const search = page.getByRole("searchbox", { name: "Find a command" });
-  await search.fill("header presets");
-  await expect(page.getByRole("option", { name: /Presets/ }).first()).toContainText("R4");
+  await search.fill("scroll to top");
+  await expect(page.getByRole("option", { name: /Scroll to top/ })).toContainText("R2");
   await search.fill("site colours");
   await search.press("Enter");
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
@@ -326,6 +326,28 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="copyright"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
+
+  // Header and footer presets (R4, R7): the header is laid out again,
+  // centred, with every piece kept; the footer gets three columns.
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await page.locator('[data-command="header-presets"]').click();
+  const headerPresets = page.getByRole("radiogroup", { name: "Header presets" });
+  await headerPresets.locator('[data-preset="centred"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(headerPresets.locator('[data-preset="centred"]')).toHaveAttribute("aria-checked", "true");
+  await expect(canvas.locator("header.is-stack")).toHaveCount(1);
+  await expect(canvas.locator("header.is-stack .site-tagline")).toHaveText("Baked before sunrise");
+  await expect(canvas.locator("header.is-stack nav.menu")).toHaveCount(1);
+  await expect(canvas.locator("a.social-link.is-instagram")).toHaveCount(1);
+  await headerPresets.locator('[data-preset="social"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("header.is-row a.social-link.is-instagram")).toHaveCount(1);
+  await ribbon.getByRole("tab", { name: "Footer" }).click();
+  await page.locator('[data-command="footer-presets"]').click();
+  await page.getByRole("radiogroup", { name: "Footer presets" }).locator('[data-preset="columns"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("footer .columns > .column")).toHaveCount(3);
+  await expect(canvas.locator("footer .copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
 
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();

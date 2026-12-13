@@ -2,6 +2,11 @@ import { AssetsPanel } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useState } from "react";
 import {
+  applyPartPreset,
+  footerPresets,
+  headerPresets,
+  presetOf,
+  type DNode,
   findFirst,
   insertNear,
   setDescription,
@@ -35,6 +40,8 @@ export type Panel =
   | "el-menu"
   | "tagline"
   | "sidebar"
+  | "header-presets"
+  | "footer-presets"
   | "menu"
   | "assets";
 
@@ -54,6 +61,8 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "el-menu": "Element defaults",
   tagline: "Tagline",
   sidebar: "Sidebar",
+  "header-presets": "Header presets",
+  "footer-presets": "Footer presets",
   menu: "Menu items",
   assets: "Images",
 };
@@ -78,6 +87,8 @@ export function SitePanel(
           "el-menu": MenuDefaults,
           tagline: Tagline,
           sidebar: SidebarPanel,
+          "header-presets": HeaderPresets,
+          "footer-presets": FooterPresets,
           menu: MenuEditor,
         }[props.panel];
   return (
@@ -565,3 +576,76 @@ function SidebarPanel({ doc, onChange }: PanelProps) {
     </>
   );
 }
+
+// Presets (R4, R7): each button draws its layout from the preset itself.
+const sketchPieces = {
+  brand: { type: "site-title" },
+  menu: { type: "menu" },
+  tagline: { type: "site-tagline" },
+  social: { type: "social-links" },
+  copyright: { type: "copyright" },
+};
+const sketchNames: Record<string, string> = {
+  "site-title": "Logo",
+  menu: "Menu",
+  "site-tagline": "Tagline",
+  "social-links": "Social",
+  copyright: "©",
+};
+
+function Sketch({ nodes, layout, align }: { nodes: DNode[]; layout: string; align?: string }) {
+  return (
+    <span className={`sk sk-${layout}`} style={align ? { justifyContent: "center", alignItems: "center" } : undefined}>
+      {nodes.map((n, i) =>
+        n.type === "group" || n.type === "columns" || n.type === "column" ? (
+          <Sketch
+            key={i}
+            nodes={n.children ?? []}
+            layout={n.type === "columns" ? "row" : n.type === "column" ? "stack" : (n.props?.layout ?? "stack")}
+            align={n.props?.justify === "center" ? "center" : undefined}
+          />
+        ) : (
+          <span key={i} className="sk-leaf">
+            {sketchNames[n.type] ?? n.type}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+function presetPanel(area: "header" | "footer") {
+  return function PresetPanel({ doc, onChange }: PanelProps) {
+    if (!doc.parts?.some((p) => p.area === area)) return <p className="muted small">This design has no {area} part.</p>;
+    const list = area === "header" ? headerPresets : footerPresets;
+    const current = presetOf(doc, area);
+    return (
+      <>
+        <p className="muted small">
+          A preset lays out the {area} again with the pieces it already has. Your menu, links and colours stay; other elements
+          move below it. Undo brings the old layout back.
+        </p>
+        <div className="preset-list" role="radiogroup" aria-label={`${area === "header" ? "Header" : "Footer"} presets`}>
+          {list.map((p) => (
+            <button
+              key={p.id}
+              role="radio"
+              aria-checked={current === p.id}
+              data-preset={p.id}
+              onClick={() => onChange(applyPartPreset(doc, area, p.id))}
+            >
+              <Sketch
+                nodes={p.build(sketchPieces)}
+                layout={p.wrapper.layout === "row" ? "row" : "stack"}
+                align={p.wrapper.textAlign}
+              />
+              <span>{p.label}</span>
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  };
+}
+const HeaderPresets = presetPanel("header");
+const FooterPresets = presetPanel("footer");

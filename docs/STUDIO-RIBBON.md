@@ -193,6 +193,18 @@ before Codex compiles it. Codex starts a batch only after Claude's
   elements move into the last cell kept. No schema change: rows are
   `columns` with `column` widths, which both targets already compile.
 
+- **Header and footer presets (R4, R7) (2026-12-13).** Header › Presets
+  and Footer › Presets open a gallery. Each button draws its layout from
+  the preset itself.
+  - **Header:** logo left with the menu right; centred; title and tagline
+    with the menu right; logo, menu and social icons.
+  - **Footer:** title and copyright; centred; three columns; one bar.
+  A preset lays out the part again with the pieces it already has: the
+  logo or title, the menu, tagline, social links and copyright. Missing
+  pieces are made. Other elements move below. The wrapper keeps its
+  colours and spacing, and undo restores the old layout. Presets combine
+  existing nodes, so no target changes.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

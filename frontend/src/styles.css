@@ -243,3 +243,12 @@ h4.section-label { margin: 12px 0 0; }
 .layout-picker button span { flex: 1 1 0; background: currentColor; opacity: .45; border-radius: 1px; }
 .layout-picker button[aria-checked="true"] { outline: 2px solid var(--accent); }
 .layout-picker button[aria-checked="true"] span { opacity: .9; }
+
+/* Header and footer presets (R4, R7): drawn from the preset. */
+.preset-list { display: grid; gap: 8px; }
+.preset-list button { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 8px; text-align: left; }
+.preset-list button[aria-checked="true"] { outline: 2px solid var(--accent); }
+.sk { display: flex; gap: 4px; flex: 1 1 auto; }
+.sk-row { flex-direction: row; justify-content: space-between; align-items: center; }
+.sk-stack, .sk-constrained { flex-direction: column; }
+.sk-leaf { font-size: 10px; line-height: 1; padding: 4px 6px; border-radius: 2px; background: var(--line); color: var(--muted); }

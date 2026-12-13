@@ -480,6 +480,179 @@ export function togglePageTitle(doc: Doc, templateId: string): { doc: Doc; path:
   return insert(doc, parentOf(content), { type: "page-title" }, p.indexes[p.indexes.length - 1]);
 }
 
+// Header and footer presets (R4, R7) rebuild a part from the site pieces
+// it already has (logo or title, menu, tagline, social links, copyright),
+// so a preset never loses a customised menu or link. Any other element
+// stays, after the preset. The part's wrapper keeps its colours and
+// spacing; only its layout changes.
+type Pieces = {
+  brand: DNode;
+  menu?: DNode;
+  tagline: DNode;
+  social: DNode;
+  copyright: DNode;
+};
+type Wrapper = Partial<Record<"layout" | "justify" | "textAlign", string>>;
+// uses lists the pieces a preset places; the others keep their place
+// among the remaining elements when the part already had them.
+export type PartPreset = { id: string; label: string; uses: (keyof Pieces)[]; wrapper: Wrapper; build: (p: Pieces) => DNode[] };
+
+const row = (justify: string, children: DNode[]): DNode => ({ type: "group", props: { layout: "row", justify }, children });
+const centred = (n: DNode): DNode => ({ ...n, props: { ...(n.props ?? {}), justify: "center" } });
+const opt = (n: DNode | undefined): DNode[] => (n ? [n] : []);
+
+export const headerPresets: PartPreset[] = [
+  {
+    id: "classic",
+    label: "Logo left, menu right",
+    uses: ["brand", "menu"],
+    wrapper: { layout: "row", justify: "space-between" },
+    build: (p) => [p.brand, ...opt(p.menu)],
+  },
+  {
+    id: "centred",
+    label: "Centred",
+    uses: ["brand", "tagline", "menu"],
+    wrapper: { layout: "stack", textAlign: "center" },
+    build: (p) => [
+      p.brand,
+      { ...p.tagline, props: { ...(p.tagline.props ?? {}), align: "center" } },
+      ...(p.menu ? [row("center", [p.menu])] : []),
+    ],
+  },
+  {
+    id: "tagline",
+    label: "Title and tagline, menu right",
+    uses: ["brand", "tagline", "menu"],
+    wrapper: { layout: "row", justify: "space-between" },
+    build: (p) => [{ type: "group", props: { layout: "stack" }, children: [p.brand, p.tagline] }, ...opt(p.menu)],
+  },
+  {
+    id: "social",
+    label: "Logo, menu and social icons",
+    uses: ["brand", "menu", "social"],
+    wrapper: { layout: "row", justify: "space-between" },
+    build: (p) => [p.brand, ...opt(p.menu), p.social],
+  },
+];
+
+export const footerPresets: PartPreset[] = [
+  {
+    id: "simple",
+    label: "Title and copyright",
+    uses: ["brand", "copyright"],
+    wrapper: { layout: "constrained" },
+    build: (p) => [p.brand, p.copyright],
+  },
+  {
+    id: "centred",
+    label: "Centred",
+    uses: ["social", "menu", "copyright"],
+    wrapper: { layout: "stack", textAlign: "center" },
+    build: (p) => [centred(p.social), ...(p.menu ? [row("center", [p.menu])] : []), p.copyright],
+  },
+  {
+    id: "columns",
+    label: "Three columns",
+    uses: ["brand", "tagline", "menu", "social", "copyright"],
+    wrapper: { layout: "constrained" },
+    build: (p) => [
+      {
+        type: "columns",
+        children: [
+          { type: "column", children: [p.brand, p.tagline] },
+          {
+            type: "column",
+            children: p.menu ? [{ ...p.menu, props: { ...(p.menu.props ?? {}), orientation: "vertical" } }] : [],
+          },
+          { type: "column", children: [p.social] },
+        ],
+      },
+      p.copyright,
+    ],
+  },
+  {
+    id: "bar",
+    label: "One bar",
+    uses: ["copyright", "menu", "social"],
+    wrapper: { layout: "row", justify: "space-between" },
+    build: (p) => [p.copyright, ...opt(p.menu), p.social],
+  },
+];
+
+const layoutTypes = new Set(["group", "columns", "column"]);
+
+// applyPartPreset rebuilds the header or footer part with a preset.
+export function applyPartPreset(doc: Doc, area: "header" | "footer", presetId: string): Doc {
+  const preset = (area === "header" ? headerPresets : footerPresets).find((x) => x.id === presetId);
+  const next = clone(doc);
+  const part = next.parts?.find((x) => x.area === area);
+  if (!preset || !part) return doc;
+  // Flatten the part to its elements: layout containers dissolve.
+  const items: DNode[] = [];
+  const walk = (ns: DNode[] | null | undefined) => {
+    for (const n of ns ?? []) {
+      if (layoutTypes.has(n.type)) walk(n.children);
+      else items.push(n);
+    }
+  };
+  walk(part.nodes);
+  const had = new Set<DNode>();
+  const take = (type: string): DNode | undefined => {
+    const i = items.findIndex((n) => n.type === type);
+    if (i < 0) return undefined;
+    const [n] = items.splice(i, 1);
+    had.add(n);
+    return n;
+  };
+  const logo = take("site-logo");
+  const title = take("site-title");
+  // A logo wins; a title the logo replaces stays among the other elements.
+  if (logo && title) items.unshift(title);
+  const brand = logo ?? title ?? { type: "site-title", ...(area === "footer" ? { props: { level: "0" } } : {}) };
+  const menuId = next.menus?.[0]?.id;
+  const pieces: Pieces = {
+    brand,
+    menu: take("menu") ?? (menuId ? { type: "menu", props: { menu: menuId } } : undefined),
+    tagline: take("site-tagline") ?? { type: "site-tagline" },
+    social: take("social-links") ?? spec("social-links")!.make(next),
+    copyright: take("copyright") ?? { type: "copyright" },
+  };
+  const built = preset.build(pieces);
+  // Pieces the preset leaves out keep their place among the other
+  // elements, if the part had them; made-up ones are dropped.
+  for (const k of Object.keys(pieces) as (keyof Pieces)[]) {
+    const n = pieces[k];
+    if (n && !preset.uses.includes(k) && had.has(n)) items.push(n);
+  }
+  const old = part.nodes?.find((n) => n.type === "group" && n.props?.tag === area);
+  const props: Props = { ...(old?.props ?? { tag: area, padding: "1.5rem" }) };
+  delete props.layout;
+  delete props.justify;
+  delete props.textAlign;
+  for (const [k, v] of Object.entries(preset.wrapper)) if (v) props[k] = v;
+  part.nodes = [{ type: "group", props, children: built }, ...items];
+  return next;
+}
+
+// stable is JSON with sorted keys, so equal values compare equal.
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+      : x,
+  );
+
+// presetOf names the preset a part matches, or "".
+export function presetOf(doc: Doc, area: "header" | "footer"): string {
+  const list = area === "header" ? headerPresets : footerPresets;
+  for (const p of list) {
+    const again = applyPartPreset(doc, area, p.id);
+    if (stable(again.parts) === stable(doc.parts)) return p.id;
+  }
+  return "";
+}
+
 // uniqueAreaName is a widget area name not yet used in the design.
 export function uniqueAreaName(doc: Doc): string {
   const used = new Set<string>();

@@ -503,7 +503,16 @@ export function studioTabs(ctx: TabContext): Tab[] {
         },
         {
           label: "Behaviour",
-          commands: [stickyCmd(ctx), soon("header-presets", "Presets", "template", "R4 · header presets")],
+          commands: [
+            stickyCmd(ctx),
+            {
+              id: "header-presets",
+              label: "Presets",
+              icon: "template",
+              keywords: "header layout gallery",
+              run: () => ctx.showPanel("header-presets"),
+            },
+          ],
         },
       ],
     },
@@ -671,7 +680,15 @@ export function studioTabs(ctx: TabContext): Tab[] {
         },
         {
           label: "Presets",
-          commands: [soon("footer-presets", "Presets", "template", "R7 · footer presets")],
+          commands: [
+            {
+              id: "footer-presets",
+              label: "Presets",
+              icon: "template",
+              keywords: "footer layout gallery",
+              run: () => ctx.showPanel("footer-presets"),
+            },
+          ],
         },
       ],
     },
