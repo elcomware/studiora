@@ -65,6 +65,10 @@ tasks:
     summary: Compares the canvas and live WordPress rendering of every site starter in Chromium
     cmds:
       - go test -tags fidelity -count=1 -timeout=24m -v ./tests/fidelity/
+  verify:static:
+    summary: Serves static starter exports from nginx and checks their links, assets, and accessibility in Chromium
+    cmds:
+      - go test -tags static -count=1 -v ./tests/static/
   bindings:
     summary: Regenerates TypeScript bindings after changing internal/presentation/desktop
     cmds:

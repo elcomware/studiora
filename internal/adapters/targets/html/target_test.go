@@ -100,6 +100,64 @@ func TestPageStructure(t *testing.T) {
 	}
 }
 
+func TestPageLandmarks(t *testing.T) {
+	for _, starter := range []string{"blank", "simple"} {
+		t.Run(starter, func(t *testing.T) {
+			d := loadStarter(t, starter)
+			b := compile(t, ports.Source{Design: d, Preview: true})
+			for filename, data := range b.Files {
+				if !strings.HasSuffix(filename, ".html") {
+					continue
+				}
+				html := string(data)
+				for _, landmark := range []string{"<main ", "<header ", "<footer "} {
+					if n := strings.Count(html, landmark); n != 1 {
+						t.Errorf("%s: %d occurrences of %q, want one", filename, n, landmark)
+					}
+				}
+				mainStart := strings.Index(html, `<main id="main"`)
+				mainEnd := strings.Index(html, "</main>")
+				if !strings.Contains(html, `<main id="main" class="page-main" tabindex="-1">`) {
+					t.Errorf("%s: skip target cannot receive focus", filename)
+				}
+				for _, marker := range []string{`class="content is-constrained"`, "<h1"} {
+					if i := strings.Index(html, marker); mainStart < 0 || i < mainStart || i > mainEnd {
+						t.Errorf("%s: %q outside the skip link's main landmark", filename, marker)
+					}
+				}
+				if !strings.Contains(html, `data-studiora="page:`) {
+					t.Errorf("%s: missing page node selection marks", filename)
+				}
+			}
+		})
+	}
+}
+
+func TestTemplateLandmarksWithNestedGroups(t *testing.T) {
+	d := loadStarter(t, "blank")
+	d.Parts[0].Nodes = []design.Node{{Type: design.NodeGroup, Children: d.Parts[0].Nodes}}
+	for i := range d.Templates {
+		if d.Templates[i].ID != "page" {
+			continue
+		}
+		d.Templates[i].Nodes = []design.Node{
+			d.Templates[i].Nodes[0],
+			{Type: design.NodeGroup, Props: map[string]string{"tag": "header"}, Children: []design.Node{
+				{Type: design.NodePageTitle}, {Type: design.NodeContent},
+			}},
+		}
+	}
+	html := string(compile(t, ports.Source{Design: d}).Files["site/index.html"])
+	start, end := strings.Index(html, `<main id="main"`), strings.Index(html, "</main>")
+	content := strings.Index(html, "Start building here.")
+	if start < 0 || end <= start || content <= start || content >= end {
+		t.Errorf("template content is outside the skip target:\n%s", html)
+	}
+	if strings.Contains(html, `<header class="part part-header"`) {
+		t.Errorf("part wrapper duplicates a landmark inside a layout group:\n%s", html)
+	}
+}
+
 func TestPreviewMarksAndDrafts(t *testing.T) {
 	d := loadStarter(t, "simple")
 	d.Pages[1].Status = design.PageDraft

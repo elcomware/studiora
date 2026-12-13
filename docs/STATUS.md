@@ -13,6 +13,8 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (4 
 | HTML canvas and export apply explicit font roles, palette colors, button borders, link styles and content width from the design and schema 1 defaults | `TestTokenStyles`, `TestTokenStyleFallbacks` (HTML target) | unit |
 | WordPress Global Styles map the same typography, color, width, button, link and gap defaults through theme.json | `TestThemeJSONDesignDefaults`, `TestThemeJSONDesignFallbacks` (WordPress target) | unit |
 | Blank and Simple agree on sampled typography, colors, link and button styles, group and column spacing, and constrained widths across all shipped pages and two probe pages at 1280 px and 375 px. The exact exceptions are the WordPress admin toolbar from Playground auto-login and the core mobile navigation overlay. The test opens that overlay to compare the links. | `wails3 task verify:fidelity` (12 paired PNGs and computed-style JSON files in the logged output folder) | real browser, real WordPress on Playground |
+| Static HTML ZIPs from `ExportAs` serve all four shipped pages and a test-only image page from nginx at both `/` and `/sub/`. All 60 HTTP link and asset checks return 200, both image copies decode, and the pages make zero external requests. Two `mailto:` links use the email handler. | `wails3 task verify:static` (per-starter JSON in the logged output folder) | filesystem, HTTP on real nginx, real browser |
+| On all 10 served page locations, Tab reaches the skip link and Enter focuses the main landmark. Axe 4.11.1 reports zero violations at every severity and zero incomplete results for these pages. | `wails3 task verify:static` | real browser, automated accessibility and keyboard check |
 | Every shipped starter compiles for every target and kind it serves | `internal/adapters/starters` tests | unit |
 | Project store: refuses non-empty folders, cleans up failed creates, atomic writes (0644), revision conflicts, in-place tree sync, symlinks never read | `internal/adapters/fsstore` tests | filesystem |
 | Zips: single root folder, deterministic, refuse paths outside the root, never replace a good zip on failure | `internal/adapters/archive` tests | filesystem |
@@ -38,11 +40,11 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (4 
 ## Not yet proven
 - **Studio in the desktop window (WebKitGTK).** `verify:server` proves the real binary, runtime and bindings in Chromium; the native window, its folder dialog, window-close→stop and WebKitGTK rendering still need the recorded manual run.
 - **Offline first boot** of the live preview is untried.
-- **Static HTML export on a web server.** Links are checked in unit tests; no server has served an export yet.
 - Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
 
 ## Bugs found by verification and fixed
 - The canvas and WordPress used different site-title fonts and button shapes. Both now map the same token roles and explicit button styles. The browser check also caught WordPress paragraph margins overriding the shared layout gap, which the compiler now leaves to Global Styles.
+- The HTML renderer nested page landmarks, and its skip link changed the URL fragment without moving keyboard focus. The main landmark now wraps the primary template content and receives focus on skip-link activation. Unit tests cover the shipped pages and an alternate nested template.
 - **Pages built in Studio never reached the live site** (found by running the app): the live preview got only the theme, so the front page showed WordPress's sample post and menu links led nowhere. Live builds now carry the pages and the companion plugin syncs them.
 - **A failing folder dialog did nothing**: the error was thrown away, so the button looked dead (found in the browser shell, possible on desktop too). Errors now show in the wizard.
 - A typed or odd project location could have been created with all its missing parents. Missing and relative locations are now refused.

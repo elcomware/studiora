@@ -167,11 +167,93 @@ func (r *renderer) page(p design.Page) string {
 		r.w("<meta name=\"description\" content=\"%s\">\n", esc(d))
 	}
 	r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n</head>\n<body>\n", r.rel(), Stylesheet)
-	r.w("<a class=\"skip-link\" href=\"#main\">Skip to content</a>\n")
-	tpl := r.doc.TemplateFor(p)
-	r.nodes("template:"+tpl.ID, tpl.Nodes)
+	r.template(r.doc.TemplateFor(p))
 	r.w("</body>\n</html>\n")
 	return r.b.String()
+}
+
+// template places primary content in one main landmark. Leading headers and
+// trailing footers keep their own landmarks and their position in the design.
+func (r *renderer) template(tpl design.Template) {
+	start, end := 0, len(tpl.Nodes)
+	for start < end && r.pageBoundary(tpl.Nodes[start]) {
+		start++
+	}
+	for end > start && r.pageBoundary(tpl.Nodes[end-1]) {
+		end--
+	}
+	hasMain := start < end
+	if hasMain {
+		r.w("<a class=\"skip-link\" href=\"#main\">Skip to content</a>\n")
+	}
+	for i, node := range tpl.Nodes {
+		if i == start {
+			r.w("<main id=\"main\" class=\"page-main\" tabindex=\"-1\">\n")
+		}
+		r.node(fmt.Sprintf("template:%s/%d", tpl.ID, i), node)
+		r.b.WriteByte('\n')
+		if hasMain && i+1 == end {
+			r.w("</main>\n")
+		}
+	}
+}
+
+func (r *renderer) pageBoundary(n design.Node) bool {
+	switch n.Type {
+	case design.NodePart:
+		part, _ := r.doc.Part(n.Prop("ref"))
+		return partLandmark(part.Area) != "div"
+	case design.NodeGroup:
+		tag := n.Prop("tag")
+		return (tag == "header" || tag == "footer") && !hasPageContent(n.Children)
+	default:
+		return false
+	}
+}
+
+func hasPageContent(nodes []design.Node) bool {
+	for _, node := range nodes {
+		if node.Type == design.NodePageTitle || node.Type == design.NodeContent ||
+			(node.Type == design.NodeGroup && node.Prop("tag") == "main") || hasPageContent(node.Children) {
+			return true
+		}
+	}
+	return false
+}
+
+func partLandmark(area design.PartArea) string {
+	switch area {
+	case design.AreaHeader:
+		return "header"
+	case design.AreaFooter:
+		return "footer"
+	default:
+		return "div"
+	}
+}
+
+// hasPartLandmark looks through ordinary layout wrappers, but leaves headers
+// and footers inside a sectioning element independent of the part's landmark.
+func hasPartLandmark(nodes []design.Node, tag string) bool {
+	for _, node := range nodes {
+		switch node.Type {
+		case design.NodeGroup:
+			switch node.Prop("tag") {
+			case tag:
+				return true
+			case "", "div":
+			default:
+				continue
+			}
+		case design.NodeColumns, design.NodeColumn:
+		default:
+			continue
+		}
+		if hasPartLandmark(node.Children, tag) {
+			return true
+		}
+	}
+	return false
 }
 
 // mark returns the data-studiora attribute in preview mode.
@@ -194,7 +276,7 @@ func (r *renderer) node(np string, n design.Node) {
 	switch n.Type {
 	case design.NodeGroup:
 		tag := n.Prop("tag")
-		if tag == "" {
+		if tag == "" || tag == "main" {
 			tag = "div"
 		}
 		classes := []string{"group"}
@@ -280,17 +362,17 @@ func (r *renderer) node(np string, n design.Node) {
 		r.w("</nav>")
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
-		tag := map[design.PartArea]string{design.AreaHeader: "header", design.AreaFooter: "footer"}[part.Area]
-		if tag == "" {
+		tag := partLandmark(part.Area)
+		if tag != "div" && hasPartLandmark(part.Nodes, tag) {
 			tag = "div"
 		}
 		r.w("<%s class=\"part part-%s\"%s>\n", tag, esc(part.ID), m)
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
 	case design.NodeContent:
-		r.w("<main id=\"main\" class=\"content is-constrained\"%s>\n", m)
+		r.w("<div class=\"content is-constrained\"%s>\n", m)
 		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
-		r.w("</main>")
+		r.w("</div>")
 	case design.NodePageTitle:
 		r.w("<h1 class=\"page-title\"%s>%s</h1>", m, esc(r.pageCur.Title))
 	}

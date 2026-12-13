@@ -61,6 +61,7 @@ a { color: inherit; text-decoration: underline; }
 .skip-link:focus { left: 1rem; top: 1rem; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
 .group { --gap: var(--block-gap); }
 body > :not(.skip-link) + *,
+.page-main > * + *,
 .content > * + *,
 .column > * + * { margin-block-start: var(--block-gap); }
 .group:not(.is-row, .is-stack) > * + * { margin-block-start: var(--gap); }
