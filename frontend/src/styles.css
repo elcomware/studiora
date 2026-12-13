@@ -222,3 +222,16 @@ h4.section-label { margin: 12px 0 0; }
 .image-field input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .image-thumb { max-width: 100%; max-height: 120px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: 4px; }
 .inspector-body > button.link, .inspector > button.link { align-self: flex-start; text-align: left; }
+
+/* Style editor (Format › Box styles, R3) */
+.style-editor { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.style-editor details { border-bottom: 1px solid var(--line); padding: 2px 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.style-editor details > .field { margin-top: 8px; }
+.style-editor summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
+.style-editor input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.device-switch { display: inline-flex; }
+.device-switch button { border-radius: 0; margin-left: -1px; padding: 4px 10px; font-size: 12px; }
+.device-switch button:first-child { border-radius: 6px 0 0 6px; }
+.device-switch button:last-child { border-radius: 0 6px 6px 0; }
+.device-switch button[aria-pressed="true"] { background: #eef1fd; border-color: var(--accent); color: var(--accent); }
+.device-switch .count { font-size: 10px; background: var(--accent); color: #fff; border-radius: 999px; padding: 0 5px; margin-left: 2px; }

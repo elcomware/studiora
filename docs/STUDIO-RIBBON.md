@@ -108,6 +108,14 @@ before Codex compiles it. Codex starts a batch only after Claude's
   controls switch on.
 - **S4 schema landed (2026-12-13)**: contract §2.4. R10, R11 and R12
   wait for X8 and ADR 0013.
+- **R3 editor built, switched off (2026-12-13).** `StyleEditor.tsx`
+  edits every S1 style property for all sizes or from tablet or desktop
+  up. Each section stays open across device switches, and inherited values
+  show as placeholders. `styles.ts` mirrors `design.StyleProps`, and a test
+  checks the two match. `ready.boxStyles` keeps it off until X4. It
+  passed a temporary e2e probe: padding saved per device, an invalid value
+  refused, a per-device background saved. Switching it on goes with a
+  permanent e2e step that checks the canvas.
 
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4

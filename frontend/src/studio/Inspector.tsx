@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ImageField } from "./assets";
+import { ready } from "./ready";
+import { StyleEditor } from "./StyleEditor";
 import { getNode, insert, insertable, move, parsePath, remove, scopeLabel, setProp, spec, type Doc, type Field } from "./doc";
 
 // The inspector edits whatever is selected. Its controls come from the
@@ -54,7 +56,8 @@ export function NodeInspector(props: {
           }}
         />
       ))}
-      {s?.fields.length === 0 && <p className="muted">This element has no settings.</p>}
+      {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">This element has no settings.</p>}
+      {ready.boxStyles && <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />}
 
       <div className="tool-row">
         <button onClick={() => props.onChange(...flip(move(doc, path, -1)))} disabled={index === 0} aria-label="Move up">

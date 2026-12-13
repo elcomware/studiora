@@ -2,6 +2,7 @@ import { duplicate, findFirst, getNode, move, parentOf, parsePath, remove, spec,
 import type { Command, Tab } from "./Ribbon";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
+import { ready } from "./ready";
 
 export type { Panel };
 
@@ -58,6 +59,13 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   disabled: ctx.page || ctx.selected ? undefined : "Add a page first",
   keywords: "insert add element",
 });
+
+// boxCmd opens the selection's style editor; until both targets compile
+// box styles (ready.boxStyles) it says which plan item brings it.
+const boxCmd = (id: string, label: string, icon: IconName): Command =>
+  ready.boxStyles
+    ? { id, label, icon, run: () => document.querySelector<HTMLElement>(".style-editor summary")?.focus(), keywords: "style box" }
+    : soon(id, label, icon, "R3 · box styles (waiting for the targets)");
 
 const textTypes = new Set(["heading", "paragraph", "button"]);
 
@@ -428,18 +436,18 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Box",
           commands: [
-            soon("box-bg", "Background", "background", "R3 · box styles"),
-            soon("box-padding", "Padding", "padding", "R3 · box styles"),
-            soon("box-margin", "Margin", "margin", "R3 · box styles"),
-            soon("box-border", "Border", "border", "R3 · box styles"),
-            soon("box-radius", "Corners", "radius", "R3 · box styles"),
-            soon("box-shadow", "Shadow", "shadow", "R3 · box styles"),
-            soon("box-height", "Min height", "height", "R3 · box styles"),
+            boxCmd("box-bg", "Background", "background"),
+            boxCmd("box-padding", "Padding", "padding"),
+            boxCmd("box-margin", "Margin", "margin"),
+            boxCmd("box-border", "Border", "border"),
+            boxCmd("box-radius", "Corners", "radius"),
+            boxCmd("box-shadow", "Shadow", "shadow"),
+            boxCmd("box-height", "Min height", "height"),
           ],
         },
         {
           label: "Per device",
-          commands: [soon("box-devices", "Tablet and desktop", "tablet", "R3 · per-device styles")],
+          commands: [boxCmd("box-devices", "Tablet and desktop", "tablet")],
         },
       ],
     });
