@@ -51,16 +51,19 @@ func TestS6bRefusals(t *testing.T) {
 		mut  func(*Document)
 		want string
 	}{
-		"anchor not a slug":   {func(d *Document) { find(d, NodeMap).Props["anchor"] = "Find us" }, `anchor must be a slug`},
-		"anchor twice":        {func(d *Document) { find(d, NodeMap).Props["anchor"] = "opening-hours" }, `anchor "opening-hours" is already used in page:`},
-		"anchor per device":   {func(d *Document) { find(d, NodeMap).Props["anchor@tablet"] = "x" }, `"anchor" cannot differ per device`},
-		"latitude":            {func(d *Document) { find(d, NodeMap).Props["lat"] = "91" }, `lat must be a latitude`},
-		"longitude":           {func(d *Document) { find(d, NodeMap).Props["lng"] = "east" }, `lng must be a longitude`},
-		"zoom":                {func(d *Document) { find(d, NodeMap).Props["zoom"] = "20" }, `zoom must be a whole number from 1 to 19`},
-		"map label":           {func(d *Document) { delete(find(d, NodeMap).Props, "label") }, `map needs "label"`},
-		"map height":          {func(d *Document) { find(d, NodeMap).Props["height"] = "tall" }, `height must be a CSS length`},
-		"youtube link":        {func(d *Document) { find(d, NodeEmbed).Props["video"] = "https://youtu.be/dQw4w9WgXcQ" }, `video must be a youtube video ID`},
-		"vimeo id":            {func(d *Document) { last(d).Type = NodeEmbed; last(d).Props = map[string]string{"provider": "vimeo", "video": "abc", "title": "x"} }, `video must be a vimeo video ID`},
+		"anchor not a slug": {func(d *Document) { find(d, NodeMap).Props["anchor"] = "Find us" }, `anchor must be a slug`},
+		"anchor twice":      {func(d *Document) { find(d, NodeMap).Props["anchor"] = "opening-hours" }, `anchor "opening-hours" is already used in page:`},
+		"anchor per device": {func(d *Document) { find(d, NodeMap).Props["anchor@tablet"] = "x" }, `"anchor" cannot differ per device`},
+		"latitude":          {func(d *Document) { find(d, NodeMap).Props["lat"] = "91" }, `lat must be a latitude`},
+		"longitude":         {func(d *Document) { find(d, NodeMap).Props["lng"] = "east" }, `lng must be a longitude`},
+		"zoom":              {func(d *Document) { find(d, NodeMap).Props["zoom"] = "20" }, `zoom must be a whole number from 1 to 19`},
+		"map label":         {func(d *Document) { delete(find(d, NodeMap).Props, "label") }, `map needs "label"`},
+		"map height":        {func(d *Document) { find(d, NodeMap).Props["height"] = "tall" }, `height must be a CSS length`},
+		"youtube link":      {func(d *Document) { find(d, NodeEmbed).Props["video"] = "https://youtu.be/dQw4w9WgXcQ" }, `video must be a youtube video ID`},
+		"vimeo id": {func(d *Document) {
+			last(d).Type = NodeEmbed
+			last(d).Props = map[string]string{"provider": "vimeo", "video": "abc", "title": "x"}
+		}, `video must be a vimeo video ID`},
 		"provider":            {func(d *Document) { find(d, NodeEmbed).Props["provider"] = "dailymotion" }, `"dailymotion" is not a valid provider`},
 		"embed title":         {func(d *Document) { delete(find(d, NodeEmbed).Props, "title") }, `embed needs "title"`},
 		"start":               {func(d *Document) { find(d, NodeEmbed).Props["start"] = "1:30" }, `start must be whole seconds`},

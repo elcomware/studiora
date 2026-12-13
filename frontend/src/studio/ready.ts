@@ -13,4 +13,7 @@ export const ready = {
   // S6b (R18 element defaults, rotation and entrance animation; R21
   // anchors, map and video embeds): waiting for Codex (X6, contract §2.7).
   s6b: false,
+  // S7 (R19, ADR 0015): posts, breadcrumbs, mega menu, widget and post
+  // element defaults; waiting for Codex (contract §2.8).
+  s7: false,
 };

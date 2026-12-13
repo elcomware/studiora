@@ -16,3 +16,4 @@
 | [0012](0012-style-classes.md) | Node styles compile to shared hashed classes (HTML layers, WordPress theme.json custom CSS) | Accepted |
 | [0013](0013-slideshow.md) | Slideshows are scroll-snap slides with a shared progressive script | Accepted |
 | [0014](0014-wordpress-theme-assets.md) | The WordPress theme ships design assets (image patterns, a theme stylesheet for backgrounds) | Accepted |
+| [0015](0015-posts-in-the-design.md) | Posts are designed with template nodes; their content stays in the CMS | Proposed |

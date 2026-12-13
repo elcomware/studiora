@@ -783,6 +783,89 @@ export function setDescription(doc: Doc, description: string): Doc {
   return next;
 }
 
+// s7Specs are the S7 node types (ADR 0015), template-only and pending
+// until ready.s7.
+function s7Specs(): Spec[] {
+  const pending = {
+    get pending() {
+      return ready.s7 ? undefined : "R19 · S7";
+    },
+  };
+  const yesNo = (key: string, label: string): Field => ({
+    key,
+    label,
+    kind: "select",
+    options: [
+      { value: "", label: "No" },
+      { value: "true", label: "Yes" },
+    ],
+  });
+  const simple = (type: string, label: string, fields: Field[] = []): Spec =>
+    Object.defineProperties(
+      { type, label, templateOnly: true, fields, make: () => ({ type }) } as Spec,
+      Object.getOwnPropertyDescriptors(pending),
+    );
+  return [
+    Object.defineProperties(
+      {
+        type: "post-list",
+        label: "List of posts",
+        container: true,
+        templateOnly: true,
+        fields: [
+          { key: "count", label: "Posts", kind: "text" },
+          {
+            key: "layout",
+            label: "Layout",
+            kind: "select",
+            options: [
+              { value: "", label: "List" },
+              { value: "grid", label: "Grid" },
+            ],
+          },
+          { key: "columns", label: "Columns", kind: "select", options: ["2", "3", "4"].map((v) => ({ value: v, label: v })) },
+        ],
+        make: () => ({
+          type: "post-list",
+          props: { count: "6", layout: "grid", columns: "3" },
+          children: [
+            { type: "post-image", props: { link: "true" } },
+            { type: "post-title", props: { level: "2", link: "true" } },
+            { type: "post-excerpt" },
+          ],
+        }),
+      } as Spec,
+      Object.getOwnPropertyDescriptors(pending),
+    ),
+    simple("post-title", "Post title", [yesNo("link", "Link to the post")]),
+    simple("post-date", "Post date"),
+    simple("post-author", "Post author"),
+    simple("post-excerpt", "Post excerpt", [{ key: "words", label: "Words (10–100)", kind: "text" }]),
+    simple("post-image", "Featured image", [yesNo("link", "Link to the post")]),
+    simple("post-categories", "Post categories"),
+    simple("post-read-more", "Read more", [{ key: "text", label: "Text", kind: "text" }]),
+    simple("pagination", "Pagination"),
+    Object.defineProperties(
+      {
+        type: "breadcrumbs",
+        label: "Breadcrumbs",
+        notInPages: true,
+        fields: [
+          {
+            key: "separator",
+            label: "Separator",
+            kind: "select",
+            options: ["›", "/", "»", "|"].map((v) => ({ value: v, label: v })),
+          },
+          { key: "home", label: "Home label", kind: "text" },
+        ],
+        make: () => ({ type: "breadcrumbs" }),
+      } as Spec,
+      Object.getOwnPropertyDescriptors(pending),
+    ),
+  ];
+}
+
 // ---- Tokens ------------------------------------------------------------------
 
 export type Tokens = Doc["tokens"];
@@ -1194,6 +1277,9 @@ export const specs: Spec[] = [
     ],
     make: () => ({ type: "video", props: { src: "https://" } }),
   },
+  // S7 (R19, ADR 0015): posts are designed in templates; their content
+  // stays in the CMS. Pending until both targets compile them (ready.s7).
+  ...s7Specs(),
   // S6b (R21): embeds that ask the visitor before loading anything from
   // another site. Pending until both targets compile them (ready.s6b).
   {
