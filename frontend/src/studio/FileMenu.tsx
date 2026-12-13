@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import brandIcon from "../assets/studiora-icon.png";
 import { Desktop, errorMessage, type RecentEntry, type Workspace } from "../api";
 import { askConfirm, askText } from "../dialogs";
 import { Icon, type IconName } from "./icons";
@@ -10,7 +11,7 @@ import { version } from "../../package.json";
 // right pane shows recent projects, or the detail of the item pointed at
 // (the atlas File menu, screen 18).
 
-type Pane = "recent" | "live" | "history" | "info" | "help" | "about";
+export type Pane = "recent" | "live" | "history" | "info" | "help" | "about";
 
 export function FileMenu(props: {
   ws: Workspace;
@@ -28,8 +29,10 @@ export function FileMenu(props: {
   onOpen: () => void;
   onOpenRecent: (dir: string) => void;
   onRestored: () => void;
+  // initialPane opens the menu on a pane other than Recent (the "?" button opens Help).
+  initialPane?: Pane;
 }) {
-  const [pane, setPane] = useState<Pane>("recent");
+  const [pane, setPane] = useState<Pane>(props.initialPane ?? "recent");
   const [recent, setRecent] = useState<RecentEntry[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const { ws } = props;
@@ -212,8 +215,13 @@ export function FileMenu(props: {
           )}
           {pane === "about" && (
             <>
-              <p>
-                <strong>Studiora</strong> {version}
+              <p className="about-brand">
+                <img src={brandIcon} alt="Studiora" width={48} height={48} />
+                <span>
+                  <strong>Studiora</strong> {version}
+                  <br />
+                  <span className="muted small">Desktop &amp; server CMS builder</span>
+                </span>
               </p>
               <p className="muted small">
                 One design for every CMS: Studiora keeps the site in <code>design/site.json</code> and builds a theme or a site

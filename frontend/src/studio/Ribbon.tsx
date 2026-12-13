@@ -48,6 +48,8 @@ export function Ribbon(props: {
   onPalette: (open: boolean) => void;
   // trailing sits at the end of the tab row.
   trailing?: React.ReactNode;
+  // onHelp shows the "?" button at the right end of the tab row.
+  onHelp?: () => void;
 }) {
   const onPalette = useRef(props.onPalette);
   onPalette.current = props.onPalette;
@@ -86,6 +88,11 @@ export function Ribbon(props: {
         </div>
         <div className="grow" />
         {props.trailing}
+        {props.onHelp && (
+          <button className="ribbon-help" aria-label="Help" title="Help (File › Help)" onClick={props.onHelp}>
+            ?
+          </button>
+        )}
         {props.fileOpen && props.fileMenu}
       </div>
       {props.palette && <CommandSearch tabs={props.tabs} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}

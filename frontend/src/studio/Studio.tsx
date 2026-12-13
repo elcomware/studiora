@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import brandIcon from "../assets/studiora-icon.png";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, usePrefs } from "../prefs";
 import { copyNode, readClipboard } from "./clipboard";
@@ -7,7 +8,7 @@ import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
-import { FileMenu, LiveButtons, LiveQuick } from "./FileMenu";
+import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import { addPage, getNode, insertNear, issuesAt, previewPath, removePage, spec, updatePage, type Doc, type DNode } from "./doc";
 import { ExportDialog } from "./ExportDialog";
@@ -87,6 +88,7 @@ export function Studio(props: StudioProps) {
   }, [viewKey, view]);
   const [tab, setTab] = useState("general");
   const [fileOpen, setFileOpen] = useState(false);
+  const [filePane, setFilePane] = useState<Pane>("recent");
   const [palette, setPalette] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   // Preview right to left (R24): the canvas only, never the design.
@@ -404,6 +406,7 @@ export function Studio(props: StudioProps) {
             <BackButton onBack={props.onBack} />
             {quick}
             <div className="grow title">
+              <img className="app-icon" src={brandIcon} alt="" width={18} height={18} />
               <strong>{ws.manifest.name}</strong> <span className="muted">— Studiora</span>
             </div>
             <span className="badge" title="Home CMS: live preview and default export">
@@ -415,7 +418,14 @@ export function Studio(props: StudioProps) {
           tabs={tabs}
           active={activeTab}
           fileOpen={fileOpen}
-          onFile={() => setFileOpen((o) => !o)}
+          onFile={() => {
+            setFilePane("recent");
+            setFileOpen((o) => !o);
+          }}
+          onHelp={() => {
+            setFilePane("help");
+            setFileOpen(true);
+          }}
           onActivate={(id) => {
             setTab(id);
             setFileOpen(false);
@@ -432,6 +442,8 @@ export function Studio(props: StudioProps) {
           onPalette={setPalette}
           fileMenu={
             <FileMenu
+              key={filePane}
+              initialPane={filePane}
               ws={ws}
               pages={doc.pages?.length ?? 0}
               revision={doc.revision}

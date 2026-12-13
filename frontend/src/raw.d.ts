@@ -4,3 +4,9 @@ declare module "*?raw" {
   const content: string;
   export default content;
 }
+
+// Image imports resolve to the URL Vite serves them at.
+declare module "*.png" {
+  const url: string;
+  export default url;
+}

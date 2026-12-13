@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import brandIcon from "./assets/studiora-icon.png";
 import { askText } from "./dialogs";
 import { getPrefs } from "./prefs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
@@ -157,7 +158,10 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">Studiora</div>
+        <div className="brand">
+          <img src={brandIcon} alt="" width={28} height={28} />
+          Studiora
+        </div>
         <button className="primary" onClick={() => setView({ kind: "new" })}>
           New project
         </button>

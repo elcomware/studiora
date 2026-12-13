@@ -168,7 +168,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
       .locator(sel)
       .first()
       .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
-  expect(await css(".ribbon-file", "background-color")).toBe("rgb(111, 78, 140)");
+  expect(await css(".ribbon-file", "background-color")).toBe("rgb(26, 35, 126)");
   expect(await css(".ribbon-file", "color")).toBe("rgb(255, 255, 255)");
   expect(await css(".ribbon-tabs", "background-color")).toBe("rgb(255, 255, 255)");
   expect(await css(".ribbon", "background-color")).toBe("rgb(248, 248, 248)");
@@ -183,7 +183,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(await css(".ribbon-group", "border-right-color")).toBe("rgb(225, 225, 225)");
   expect(await css(".studio", "font-family")).toMatch(/^"Segoe UI"/);
   await page.locator('[data-command="select-container"]').hover();
-  await expect(page.locator('[data-command="select-container"]')).toHaveCSS("background-color", "rgb(229, 241, 251)");
+  await expect(page.locator('[data-command="select-container"]')).toHaveCSS("background-color", "rgb(234, 242, 255)");
   await ribbon.getByRole("tab", { name: "Header" }).click();
   const hues = await page
     .locator(".ribbon-panel .cmd .icon")
@@ -861,6 +861,14 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(file.getByRole("region", { name: "Help" }).getByText("Find a command")).toBeVisible();
   await file.getByRole("menuitem", { name: /^About Studiora/ }).hover();
   await expect(file.getByRole("region", { name: "About Studiora" })).toContainText(/Studiora \d+\.\d+\.\d+/);
+  // The atlas "?" at the end of the tab row opens File on Help; File itself opens on Recent.
+  await page.keyboard.press("Escape");
+  await expect(file).toHaveCount(0);
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  await expect(file.getByRole("region", { name: "Help" }).getByText("Find a command")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await fileButton.click();
+  await expect(file.getByRole("region", { name: "Recent projects" })).toBeVisible();
   // Preferences (atlas screen 27) is a dialog; what it sets is kept.
   await file.getByRole("menuitem", { name: /^Preferences/ }).click();
   await expect(file).toHaveCount(0);

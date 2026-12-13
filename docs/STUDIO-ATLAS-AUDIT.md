@@ -73,6 +73,15 @@ Screens 37–43 are v8 desktop features.
 
 ## Progress
 
+- **2026-12-13, brand and the "?" button.** The chrome takes the Studiora
+  brand palette (docs/studiora_brand_assets/brand_profile): Electric Blue for
+  interaction, Cobalt Indigo for the FILE tab, a brand-gradient strip over the
+  tab row, Sunset Orange on the active tab. The app icon, favicon, title-bar
+  mark, project-list mark and About pane use the brand icon; the atlas shapes,
+  sizes and fonts stay. The atlas "?" at the end of the tab row opens
+  File › Help. Checked in the real browser (e2e pins the cobalt FILE tab and
+  the "?" → Help flow; look capture reviewed).
+
 - **2026-12-13, R17 built.** Header, Slideshow, Menu and Footer tabs have an
   Add group: Image, Text area and Video (and Logo on Slideshow and Menu),
   placed next to the selection inside the region or at the end of the
