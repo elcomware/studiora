@@ -25,9 +25,9 @@ export const assetOf = (value: string) => (value.startsWith("assets/") ? value.s
 
 export type MediaKind = "image" | "video";
 const accepts: Record<MediaKind | "any", string> = {
-  image: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg",
-  video: ".mp4,.webm",
-  any: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.mp4,.webm",
+  image: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico",
+  video: ".mp4,.webm,.ogv",
+  any: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico,.mp4,.webm,.ogv",
 };
 const isVideo = (a: Asset) => a.kind === "video";
 

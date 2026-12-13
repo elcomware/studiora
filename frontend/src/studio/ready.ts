@@ -6,8 +6,8 @@
 export const ready = {
   // S1 box styles (R3): both targets compile them (stylecss, 2026-12-13).
   boxStyles: true,
-  // S5 region depth (R16) and website settings (R15): waiting for Codex
-  // to compile them in both targets (contract §2.5).
-  regionDepth: false,
-  siteSettings: false,
+  // S5 region depth (R16) and website settings (R15): both targets
+  // compile them (X5, merged 2026-12-13; contract §2.5).
+  regionDepth: true,
+  siteSettings: true,
 };

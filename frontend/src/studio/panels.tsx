@@ -449,6 +449,7 @@ function PageBackground({ doc, onChange }: PanelProps) {
         values={doc.tokens.body ?? {}}
         label="Page"
         idPrefix="body"
+        whole
         sections={["Background", "Gradient and texture"]}
         onSet={(k, v) => onChange(setStyleToken(doc, "body", k, v))}
       />
@@ -555,7 +556,7 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
       <div className="field compact">
         <label htmlFor="site-icon">Site icon (favicon)</label>
         <ImageField id="site-icon" value={site.icon ?? ""} onChange={(v) => set({ icon: v })} />
-        <small className="muted">A square PNG or SVG from the project's pictures.</small>
+        <small className="muted">A square PNG, SVG or ICO from the project's pictures.</small>
       </div>
       <div className="field compact">
         <label htmlFor="site-thumbnail">Theme thumbnail</label>

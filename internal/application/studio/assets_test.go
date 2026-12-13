@@ -96,6 +96,19 @@ func TestCheckVideo(t *testing.T) {
 	if err := checkAsset(".webm", webm); err != nil {
 		t.Errorf("WebM refused: %v", err)
 	}
+	// S5: OGV videos and ICO favicons, sniffed like the rest.
+	if err := checkAsset(".ogv", []byte("OggS\x00\x02\x00\x00\x00\x00\x00\x00")); err != nil {
+		t.Errorf("OGV refused: %v", err)
+	}
+	if err := checkAsset(".ogv", webm); !errors.Is(err, ErrAssetType) {
+		t.Errorf("WebM named .ogv: %v", err)
+	}
+	if err := checkAsset(".ico", []byte("\x00\x00\x01\x00\x01\x00\x10\x10\x00\x00")); err != nil {
+		t.Errorf("ICO refused: %v", err)
+	}
+	if err := checkAsset(".ico", pngBytes(t)); !errors.Is(err, ErrAssetType) {
+		t.Errorf("PNG named .ico: %v", err)
+	}
 	if err := checkAsset(".mp4", pngBytes(t)); !errors.Is(err, ErrAssetType) {
 		t.Errorf("PNG named .mp4: %v", err)
 	}

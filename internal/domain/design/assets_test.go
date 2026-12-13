@@ -23,6 +23,14 @@ func TestAssetUses(t *testing.T) {
 	if n := d.AssetUses("other.png"); n != 1 {
 		t.Fatalf("AssetUses(other) = %d, want 1", n)
 	}
+	// The website settings (S5) use files too: the favicon and thumbnail.
+	d.Site = &Site{Icon: "assets/favicon.ico", Thumbnail: "assets/logo.png"}
+	if n := d.AssetUses("favicon.ico"); n != 1 {
+		t.Fatalf("AssetUses(favicon) = %d, want 1", n)
+	}
+	if n := d.AssetUses("logo.png"); n != 5 {
+		t.Fatalf("AssetUses(logo) with the thumbnail = %d, want 5", n)
+	}
 }
 
 func TestNodeAssetsAndRename(t *testing.T) {

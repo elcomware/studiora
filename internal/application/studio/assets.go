@@ -35,7 +35,7 @@ type Asset struct {
 }
 
 var (
-	ErrAssetType   = errors.New("only PNG, JPEG, GIF, WebP, AVIF and SVG images, and MP4 and WebM videos, can be added")
+	ErrAssetType   = errors.New("only PNG, JPEG, GIF, WebP, AVIF, SVG and ICO images, and MP4, WebM and OGV videos, can be added")
 	ErrAssetSize   = fmt.Errorf("images can be at most %d MB", MaxAssetSize>>20)
 	ErrVideoSize   = fmt.Errorf("videos can be at most %d MB", MaxVideoSize>>20)
 	ErrAssetUnsafe = errors.New("this SVG contains scripts or event handlers; export it without them")
@@ -47,11 +47,13 @@ var (
 var imageTypes = map[string]string{
 	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
 	".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml",
+	// .ico for the favicon (site.icon, S5).
+	".ico": "image/x-icon",
 }
 
 // videoTypes are the video files a design can hold (the video element's
 // src); every browser plays them.
-var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm"}
+var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", ".ogv": "application/ogg"}
 
 // assetKind is "image" or "video" for a file name, or "" when neither.
 func assetKind(name string) string {

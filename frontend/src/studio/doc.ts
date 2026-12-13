@@ -1169,7 +1169,7 @@ export const specs: Spec[] = [
     type: "video",
     label: "Video",
     fields: [
-      { key: "src", label: "Video file (.mp4, .webm)", kind: "video", required: true },
+      { key: "src", label: "Video file (.mp4, .webm, .ogv)", kind: "video", required: true },
       { key: "poster", label: "Poster image", kind: "image" },
       {
         key: "loop",

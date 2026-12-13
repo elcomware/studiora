@@ -137,8 +137,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   ]) {
     await ribbon.getByRole("tab", { name, exact: true }).click();
     await expect(page.locator(".ribbon-panel .cmd").first()).toBeVisible();
-    for (const why of await page.locator(".ribbon-panel .cmd.unavailable").evaluateAll((els) => els.map((e) => e.title)))
-      expect(why).toMatch(/^[^:]+: Coming: R1[56] · S5, waiting for the targets$/);
+    // Every schema batch is compiled by both targets (ready.ts is all on),
+    // so no command may be unavailable. (Stricter than the check it
+    // replaces, which allowed R15/R16 commands while S5 waited for X5.)
+    await expect(page.locator(".ribbon-panel .cmd.unavailable"), name).toHaveCount(0);
   }
 
   // Region tabs carry TemplateToaster's Background, Layout and Effects
@@ -550,6 +552,41 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator(".copyright")).toHaveCSS("font-weight", "700");
   await page.locator('[id="st-fontWeight"]').selectOption("");
   await expect(page.getByText("All changes saved")).toBeVisible();
+
+  // Website settings (R15, S5): custom CSS reaches the canvas, and the
+  // language becomes the page's lang. Both are cleared again.
+  await ribbon.getByRole("tab", { name: "General" }).click();
+  await page.locator('[data-command="custom-css"]').click();
+  await expect(page.locator("#site-css")).toBeFocused();
+  await page.locator("#site-css").fill(".site-title { letter-spacing: 3px; }");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".site-title").first()).toHaveCSS("letter-spacing", "3px");
+  await page.locator("#site-css").fill("");
+  await page.locator("#site-language").fill("fr");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(":root")).toHaveAttribute("lang", "fr");
+  await page.locator("#site-language").fill("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".site-title").first()).not.toHaveCSS("letter-spacing", "3px");
+
+  // Region depth (R16, S5): a texture on the page, and the header laid
+  // over what follows it.
+  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await page.locator('[data-command="body-texture"]').click();
+  await expect(page.locator("#body-texture")).toBeFocused();
+  await page.locator("#body-texture").selectOption("dots");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("body")).toHaveCSS("background-image", /data:image\/svg\+xml/);
+  await page.locator("#body-texture").selectOption("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await page.locator('[data-command="header-overlay"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator('[data-command="header-overlay"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.locator(".studiora-header-overlay")).toHaveCount(1);
+  await page.locator('[data-command="header-overlay"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".studiora-header-overlay")).toHaveCount(0);
 
   // Body › Scroll to top (R2): a back-to-top button on every page.
   await ribbon.getByRole("tab", { name: "Body" }).click();

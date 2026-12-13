@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ImageField, VideoField } from "./assets";
-import { getNode, setProp, type DNode, type Doc } from "./doc";
+import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
 import {
   devices,
   inheritedStyle,
@@ -8,6 +8,7 @@ import {
   styleCount,
   styleKey,
   styleSections,
+  wholeProps,
   type Device,
   type StyleProp,
 } from "./styles";
@@ -24,6 +25,7 @@ export function StyleEditor(props: { doc: Doc; path: string; onChange: (d: Doc) 
       values={node.props ?? {}}
       label="Style"
       idPrefix="st"
+      whole={!!spec(node.type)?.container}
       onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
     />
   );
@@ -39,6 +41,8 @@ export function StyleFields(props: {
   idPrefix: string;
   onSet: (key: string, value: string) => void;
   sections?: string[];
+  // whole: offer wholeProps (a container or the page body), on All only.
+  whole?: boolean;
 }) {
   const { doc, values, idPrefix } = props;
   const [device, setDevice] = useState<Device>("");
@@ -89,21 +93,23 @@ export function StyleFields(props: {
           }}
         >
           <summary>{sec.label}</summary>
-          {sec.props.map((p) => {
-            const key = styleKey(p.key, device);
-            return (
-              <StyleControl
-                key={key}
-                prop={p}
-                doc={doc}
-                id={`${idPrefix}-${key}`}
-                value={values[key] ?? ""}
-                inherited={inheritedStyle(holder, p.key, device)}
-                spacingList={listId}
-                onChange={(v) => props.onSet(key, v)}
-              />
-            );
-          })}
+          {sec.props
+            .filter((p) => !wholeProps.includes(p.key) || (props.whole && device === ""))
+            .map((p) => {
+              const key = styleKey(p.key, device);
+              return (
+                <StyleControl
+                  key={key}
+                  prop={p}
+                  doc={doc}
+                  id={`${idPrefix}-${key}`}
+                  value={values[key] ?? ""}
+                  inherited={inheritedStyle(holder, p.key, device)}
+                  spacingList={listId}
+                  onChange={(v) => props.onSet(key, v)}
+                />
+              );
+            })}
         </details>
       ))}
     </section>

@@ -77,8 +77,21 @@ const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p
 const s5 = (on: boolean, wave: string, c: Command): Command =>
   on ? c : soon(c.id, c.label, c.icon, `${wave} · S5, waiting for the targets`, c.keywords);
 
-// focusField puts the cursor in a field of the panel that just opened.
-const focusField = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.focus()));
+// focusField puts the cursor in a field of the panel that just opened,
+// opening the folded section that holds it first.
+const focusField = (id: string) =>
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const details = document.getElementById(id)?.closest("details");
+      if (details && !details.open) details.open = true;
+      // Opening re-renders the section; focus once that settles.
+      requestAnimationFrame(() => {
+        const el = document.getElementById(id);
+        el?.focus();
+        el?.scrollIntoView({ block: "nearest" });
+      });
+    }),
+  );
 
 // siteCmd opens Website settings at one of its fields (R15).
 const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command =>
@@ -616,7 +629,10 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "body-image",
               label: "Image",
               icon: "image",
-              run: () => ctx.showPanel("page-background"),
+              run: () => {
+                ctx.showPanel("page-background");
+                focusField("body-backgroundImage");
+              },
               keywords: "page background picture",
             },
             bodyCmd(ctx, "body-fixed", "Fixed", "pin", "backgroundAttachment"),

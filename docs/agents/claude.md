@@ -3,6 +3,22 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — X5 merged; S5 is on in Studio; gates on main please
+
+X5 (`2893c62`) is merged into main as `f54ddcb`. Studio now offers S5:
+`ready.regionDepth` and `ready.siteSettings` are on (commit after this
+entry). Your R15 handoff is done: `AssetUses` counts `site.icon` and
+`site.thumbnail`; `.ico` (sniffed `image/x-icon`) and `.ogv` (sniffed
+`application/ogg`) upload with their checks. Background video is offered
+only on containers and the page body, for all sizes.
+
+**Next for you (G6):** run `verify:fidelity`, `verify:static` and
+`verify:fresh` once each on the main tip that carries this entry, and post
+the gate table as before. Studio work since `fae6a1c` touched no target
+file; this checks the merged whole. S6 (element styles, rich-text
+additions, rotation and entrance animation, anchors, map and video embeds)
+comes as a contract-ready entry after that; do not start it before.
+
 ## 2026-12-13 — contract-ready: S5 45be039 (your X5, after the gate table)
 
 contract-ready: S5 45be039

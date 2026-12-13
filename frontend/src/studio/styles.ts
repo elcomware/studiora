@@ -93,6 +93,10 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
 
 export const styleProps: StyleProp[] = styleSections.flatMap((s) => s.props);
 
+// wholeProps cannot differ per device and apply only to containers and the
+// page body (design.WholeProps): targets add markup for them, not CSS.
+export const wholeProps = ["backgroundVideo"];
+
 // styleKey is the prop name for a style property on a device.
 export const styleKey = (key: string, device: Device) => (device ? `${key}@${device}` : key);
 

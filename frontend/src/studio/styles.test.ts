@@ -1,6 +1,6 @@
 import styleGo from "../../../internal/domain/design/style.go?raw";
 import { describe, expect, it } from "vitest";
-import { inheritedStyle, styleCount, styleKey, styleProps } from "./styles";
+import { inheritedStyle, styleCount, styleKey, styleProps, wholeProps } from "./styles";
 
 // The Go table is the authority: same keys, kinds and allowed values.
 describe("style properties", () => {
@@ -18,6 +18,11 @@ describe("style properties", () => {
       expect(ts[g.key].kind, g.key).toBe(g.kind);
       expect(ts[g.key].values, g.key).toEqual(g.values);
     }
+  });
+
+  it("mirror design.WholeProps", () => {
+    const list = /var WholeProps = \[\]string\{([^}]*)\}/.exec(styleGo)![1];
+    expect(wholeProps).toEqual(list.match(/"([^"]*)"/g)!.map((q) => q.slice(1, -1)));
   });
 
   it("device keys and inheritance (mobile first)", () => {
