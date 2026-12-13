@@ -160,6 +160,8 @@ var ElementKeys = []string{
 	// S6b (R18): defaults for more content elements; table-header styles
 	// the header row's cells.
 	"paragraph", "quote", "separator", "list", "table", "table-header",
+	// S7 (R19): widgets the CMS fills, posts, breadcrumbs and pagination.
+	"widget", "widget-title", "post-title", "post-title:hover", "post-meta", "breadcrumbs", "pagination",
 }
 
 // Shadows are the CSS box-shadow values every target uses for the shadow

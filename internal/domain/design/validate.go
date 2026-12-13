@@ -77,6 +77,8 @@ type validator struct {
 	// anchors holds the anchors seen in each scope (page:home, part:…),
 	// which must be unique there (S6b).
 	anchors map[string]map[string]bool
+	// postList counts the post-lists the node is inside (S7).
+	postList int
 }
 
 func (v *validator) add(path, format string, a ...any) {
@@ -424,10 +426,32 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if st := n.Prop("start"); st != "" && !startSecRe.MatchString(st) {
 			v.add(path, "start must be whole seconds, got %q", st)
 		}
+	case NodePostList:
+		if c := n.Prop("count"); c != "" {
+			if ci, err := strconv.Atoi(c); err != nil || ci < 1 || ci > 50 {
+				v.add(path, "count must be a whole number from 1 to 50, got %q", c)
+			}
+		}
+		if v.postList > 0 {
+			v.add(path, "a post-list cannot be inside another post-list")
+		}
+	case NodePostExcerpt:
+		if w := n.Prop("words"); w != "" {
+			if wi, err := strconv.Atoi(w); err != nil || wi < 10 || wi > 100 {
+				v.add(path, "words must be a whole number from 10 to 100, got %q", w)
+			}
+		}
+	case NodeBreadcrumbs:
+		if sc == scopePage {
+			v.add(path, "breadcrumbs belong in templates and parts, not pages")
+		}
 	case NodeCopyright:
 		if from := n.Prop("from"); from != "" && !yearRe.MatchString(from) {
 			v.add(path, "from must be a year like 2019, got %q", from)
 		}
+	}
+	if slices.Contains(PostFields, n.Type) && v.postList == 0 && !strings.HasPrefix(path, "template:single/") {
+		v.add(path, "%s goes inside a post-list, or in the single template", n.Type)
 	}
 	if a := n.Prop("anchor"); a != "" {
 		scope, _, _ := strings.Cut(path, "/")
@@ -450,8 +474,14 @@ func (v *validator) node(path string, n Node, sc scope) {
 	}
 	outer := v.parent
 	v.parent = n.Type
+	if n.Type == NodePostList {
+		v.postList++
+	}
 	for i, c := range n.Children {
 		v.node(fmt.Sprintf("%s/%d", path, i), c, sc)
+	}
+	if n.Type == NodePostList {
+		v.postList--
 	}
 	v.parent = outer
 }
