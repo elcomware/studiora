@@ -61,6 +61,10 @@ tasks:
     summary: Boots a real WordPress live preview (Node.js 24.18+ or Docker), checks the theme renders and a saved change appears (~3 min)
     cmds:
       - go test -tags live -count=1 -v ./tests/live/
+  verify:live-offline:
+    summary: Checks Playground first boot with empty and warm caches in a network-disabled container
+    cmds:
+      - go test -tags offline -run '^TestOffline' -count=1 -timeout=45m -v ./internal/adapters/targets/wordpress/playground
   verify:fidelity:
     summary: Compares the canvas and live WordPress rendering of every site starter in Chromium
     cmds:

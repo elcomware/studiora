@@ -14,7 +14,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/domain/project"
@@ -69,13 +71,20 @@ func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
 // Args builds the npx argument list for `server`. It is pure so the exact
 // command line is covered by tests.
 func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint string) []string {
-	args := []string{"--yes", pkg, "server",
+	// Prefer cached npm packages, and report transport failures without
+	// npm's default minute of retries. The literal --debug includes the
+	// underlying network error in the pinned CLI's output.
+	args := []string{"--yes", "--prefer-offline", "--fetch-retries=0", "--loglevel=http", pkg, "server",
 		"--port=" + strconv.Itoa(port),
 		"--site-url=" + SiteURL(port),
 		"--login",
+		"--debug",
 		"--blueprint=" + blueprint,
 	}
 	if v := spec.Pins["wordpress"]; v != "" {
+		if url := pinnedReleaseURL(v); url != "" {
+			v = url
+		}
 		args = append(args, "--wp="+v)
 	}
 	if v := spec.Pins["php"]; v != "" {
@@ -92,6 +101,27 @@ func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint s
 		}
 	}
 	return args
+}
+
+var fixedRelease = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9]+)?$`)
+
+// A fixed release URL makes the CLI check its ZIP cache without first
+// consulting the WordPress release API. Aliases still use its resolver.
+func pinnedReleaseURL(pin string) string {
+	if version := fixedReleaseVersion(pin); version != "" {
+		return "https://wordpress.org/wordpress-" + version + ".zip"
+	}
+	return ""
+}
+
+func fixedReleaseVersion(pin string) string {
+	if !fixedRelease.MatchString(pin) {
+		return ""
+	}
+	if strings.Count(pin, ".") == 2 {
+		pin = strings.TrimSuffix(pin, ".0")
+	}
+	return pin
 }
 
 // BlueprintPath is where the boot blueprint is written for a project.

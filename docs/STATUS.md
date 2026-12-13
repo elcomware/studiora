@@ -2,6 +2,8 @@
 
 _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 of 7 criteria closed; left: the recorded run in the native window, and an offline first boot)._
 
+_2026-12-13 X2 update. The offline runtime check now has real WordPress evidence. The recorded native-window run and a Studio check of the offline error panel are still open._
+
 ## Evidence
 
 | Claim | Evidence | Kind |
@@ -27,6 +29,8 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 
 | Companion plugin serves `studiora/v1/status` contract 2; anonymous gets 401 | `task verify:fresh` | real WordPress |
 | **Live preview boots for real** (Playground 3.1.68 in Docker `node:24-slim`, as the user): the compiled theme is active and renders, a saved design change shows on the running site, no container is left behind | `task verify:live` | real runtime, HTTP |
 | Readiness waits for the CLI's "Ready!" line: HTTP answers before the blueprint has activated the theme (found by `verify:live`) | `TestNotReadyUntilBlueprintFinished` | unit |
+| Live startup permits ongoing output up to a 20-minute cap, fails after three minutes without output and preserves the log tail. Readiness follows redirects to a PHP response without starting an automatic login. | `TestStartupProgressCanExceedFourMinutes`, `TestStartupSilenceExpiresAfterProgressStops`, `TestStartupProgressCannotExceedHardDeadline`, `TestHTTPReadinessRejectsPlaygroundInitialRedirect`, `TestHTTPReadinessDoesNotTriggerPlaygroundAutoLogin` | unit, HTTP (httptest) |
+| With Docker networking disabled, a missing npm package or WordPress archive fails with connection guidance and the original DNS error in the log tail. With both caches warm, a fresh project boots offline and serves its imported page over HTTP 200. An online run starting with an empty cache served its imported page in 5m11s. | `wails3 task verify:live-offline` | real runtime, network isolation, HTTP on WordPress |
 | **Studio in a real browser engine** (Chromium, Playwright 1.66 in Docker) driving the real Go services through an HTTP bridge that reuses the Wails binding IDs: wizard (planned CMSs disabled with their milestone), create, open Studio, click a heading and a button on the canvas to select them, edit text → autosaved to disk, invalid edit → not saved with the reason, add page + undo, mobile width, export dialog (planned target refused, HTML and WordPress zips with the compatibility report) | `task verify:e2e` | real browser, filesystem |
 | **One window** (ADR 0010): Studio opens in place of the list; "← Projects", browser Back/Forward and reload work; an edit made just before leaving is saved first; no second page ever opens | `task verify:e2e` | real browser |
 | Leaving Studio stops the live site; quitting the app with a site running stops it and waits (a real container is checked before and after quit) | `TestLeavingStudioStopsLiveSite`, `task verify:server` | unit, real binary + runtime |
@@ -64,8 +68,10 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 
 ## Not yet proven
 - **Studio in the desktop window (WebKitGTK).** `verify:server` proves the real binary, runtime and bindings in Chromium; the native window, its folder dialog, the single-instance lock and WebKitGTK rendering still need the recorded manual run.
 - **Offline first boot** of the live preview is untried.
+  - **2026-12-13 update.** The Docker check proved the runtime's message and log tail and served a fresh project offline with warm caches. The rendered offline error panel still needs a Studio run.
 - **Docker mode uses host networking** (Linux; Docker Desktop needs it enabled).
 - **A cold first boot on a slow or busy machine may exceed the 4-minute ready timeout**: Codex's fidelity runs timed out on cold Playground starts while other checks ran (it passed with a warm cache). Studio then shows the error panel; the timeout itself is not yet tuned or retried.
+  - **2026-12-13 update.** The runtime now gives startup up to 20 minutes while it produces output and fails after three minutes of silence. The readiness probe checks PHP without creating a session. `verify:live` passed theme rendering, website page changes, and immediate busy-port detection with warm caches after this change.
 - Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
 
 ## Bugs found by verification and fixed

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -32,7 +33,7 @@ type DockerSpec struct {
 	// Binds are host paths mounted at the same path in the container, so
 	// Playground's --mount arguments work unchanged.
 	Binds []string
-	// CacheDir keeps npm's download cache between runs (host path).
+	// CacheDir keeps the npm package and WordPress ZIP caches between runs.
 	CacheDir string
 	// UID and GID run the container as the user, so files written into the
 	// project are theirs, not root's. Negative skips --user (Windows).
@@ -55,13 +56,21 @@ func DockerArgs(d DockerSpec, npxArgs []string) []string {
 		args = append(args, "--user", fmt.Sprintf("%d:%d", d.UID, d.GID))
 	}
 	if d.CacheDir != "" {
-		args = append(args, "-e", "npm_config_cache=/npm-cache", "-v", d.CacheDir+":/npm-cache")
+		args = append(args, "-e", "npm_config_cache=/npm-cache", "-v", d.CacheDir+":/npm-cache",
+			"-v", dockerCoreCache(d.CacheDir)+":/tmp/.wordpress-playground")
 	}
 	for _, b := range d.Binds {
 		args = append(args, "-v", b+":"+b)
 	}
 	args = append(args, d.Image, "npx")
 	return append(args, npxArgs...)
+}
+
+func dockerCoreCache(cacheDir string) string {
+	if cacheDir == "" {
+		return ""
+	}
+	return filepath.Join(cacheDir, "wordpress")
 }
 
 // dockerProcess stops the container itself on Terminate: signalling the
@@ -92,7 +101,7 @@ func dockerAvailable(ctx context.Context, docker string) error {
 func (r *Runtime) launchDocker(name string, npxArgs []string, binds []string, dir string, log io.Writer) (Process, error) {
 	_ = exec.Command(r.Docker, "rm", "-f", name).Run() // a container left by a crash
 	if r.CacheDir != "" {
-		if err := os.MkdirAll(r.CacheDir, 0o755); err != nil {
+		if err := os.MkdirAll(dockerCoreCache(r.CacheDir), 0o755); err != nil {
 			return nil, err
 		}
 	}

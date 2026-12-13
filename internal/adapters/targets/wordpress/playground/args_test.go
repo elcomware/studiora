@@ -21,14 +21,38 @@ func spec() ports.SiteSpec {
 func TestArgsOrderAndFlags(t *testing.T) {
 	s := spec()
 	got := strings.Join(Args("@wp-playground/cli@1.2.3", s, Mounts(s, "/app/studiora"), 9400, "/p/bp.json"), " ")
-	want := "--yes @wp-playground/cli@1.2.3 server --port=9400 --site-url=http://127.0.0.1:9400 --login " +
-		"--blueprint=/p/bp.json --wp=7.2 --php=8.3 " +
+	want := "--yes --prefer-offline --fetch-retries=0 --loglevel=http @wp-playground/cli@1.2.3 server --port=9400 --site-url=http://127.0.0.1:9400 --login --debug " +
+		"--blueprint=/p/bp.json --wp=https://wordpress.org/wordpress-7.2.zip --php=8.3 " +
 		"--mount-before-install=/p/.studiora/runtime/wordpress:/wordpress/wp-content " +
 		"--mount=/app/studiora:/wordpress/wp-content/plugins/studiora " +
 		"--mount=/p/.studiora/build/wordpress/acme:/wordpress/wp-content/themes/acme " +
 		"--mount=/p/.studiora/build/wordpress/acme-content:/wordpress/wp-content/studiora-content"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestReleaseURLUsesCanonicalWordPressArchiveNames(t *testing.T) {
+	for pin, want := range map[string]string{
+		"6.6":   "https://wordpress.org/wordpress-6.6.zip",
+		"6.6.0": "https://wordpress.org/wordpress-6.6.zip",
+		"6.6.1": "https://wordpress.org/wordpress-6.6.1.zip",
+		"trunk": "",
+	} {
+		if got := pinnedReleaseURL(pin); got != want {
+			t.Errorf("pin %q resolved to %q, want %q", pin, got, want)
+		}
+	}
+}
+
+func TestDockerPersistsBothBootCaches(t *testing.T) {
+	got := strings.Join(DockerArgs(DockerSpec{
+		Image: "node:test", Name: "studiora-test", CacheDir: "/cache/npm",
+	}, nil), " ")
+	for _, flag := range []string{"-v /cache/npm:/npm-cache", "-v /cache/npm/wordpress:/tmp/.wordpress-playground"} {
+		if !strings.Contains(got, flag) {
+			t.Errorf("Docker args lack %q: %s", flag, got)
+		}
 	}
 }
 

@@ -3,14 +3,17 @@ package playground
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +25,11 @@ import (
 // blueprint has run (checked against DefaultPackage).
 const ReadyLine = "Ready! WordPress is running"
 
+const (
+	startupSilenceLimit = 3 * time.Minute
+	startupHardLimit    = 20 * time.Minute
+)
+
 // lineWatcher reports whether a byte sequence has appeared in a stream,
 // across write boundaries.
 type lineWatcher struct {
@@ -29,11 +37,15 @@ type lineWatcher struct {
 	mu     sync.Mutex
 	carry  []byte
 	seen   bool
+	last   time.Time
 }
 
 func (w *lineWatcher) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if len(p) != 0 {
+		w.last = time.Now()
+	}
 	if !w.seen {
 		buf := append(w.carry, p...)
 		w.seen = bytes.Contains(buf, w.needle)
@@ -43,6 +55,18 @@ func (w *lineWatcher) Write(p []byte) (int, error) {
 		w.carry = append([]byte(nil), buf...)
 	}
 	return len(p), nil
+}
+
+func (w *lineWatcher) LastOutput() time.Time {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.last
+}
+
+func (w *lineWatcher) RecordProgress() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.last = time.Now()
 }
 
 func (w *lineWatcher) Seen() bool {
@@ -72,7 +96,7 @@ type Runtime struct {
 	Npx          string        // default "npx"
 	Node         string        // default "node"
 	Package      string        // default DefaultPackage
-	ReadyTimeout time.Duration // default 4m: first boot downloads WordPress
+	ReadyTimeout time.Duration // optional shorter hard limit, default 20m
 	Launch       Launcher      // default execLauncher
 	// Ready reports whether a site answers; default polls HTTP.
 	Ready func(ctx context.Context, url string) bool
@@ -83,7 +107,7 @@ type Runtime struct {
 	Engine Engine
 	Docker string // default "docker"
 	Image  string // default DefaultImage
-	// CacheDir keeps npm downloads between Docker runs.
+	// CacheDir keeps npm and WordPress downloads between Docker runs.
 	CacheDir string
 	// DockerCheck reports whether Docker answers; default runs it.
 	DockerCheck func(ctx context.Context) error
@@ -92,8 +116,9 @@ type Runtime struct {
 	// mounted into every site. Empty skips it.
 	CompanionDir string
 
-	mu    sync.Mutex
-	sites map[string]*site
+	mu             sync.Mutex
+	sites          map[string]*site
+	stopGeneration uint64
 }
 
 type site struct {
@@ -114,8 +139,8 @@ func (r *Runtime) defaults() {
 	if r.Package == "" {
 		r.Package = DefaultPackage
 	}
-	if r.ReadyTimeout == 0 {
-		r.ReadyTimeout = 4 * time.Minute
+	if r.ReadyTimeout <= 0 || r.ReadyTimeout > startupHardLimit {
+		r.ReadyTimeout = startupHardLimit
 	}
 	if r.Launch == nil {
 		r.Launch = execLauncher
@@ -185,9 +210,11 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	r.mu.Lock()
 	r.defaults()
 	if s, ok := r.sites[spec.ProjectID]; ok && s.state.State != ports.SiteFailed && s.state.State != ports.SiteStopped {
+		state := s.state
 		r.mu.Unlock()
-		return s.state, nil // already running or starting: one site per project
+		return state, nil // already running or starting: one site per project
 	}
+	generation := r.stopGeneration
 	r.mu.Unlock()
 
 	port := spec.Port
@@ -225,16 +252,41 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	if err != nil {
 		return ports.Site{}, err
 	}
-	tail := &tailBuffer{max: 4096}
-	booted := &lineWatcher{needle: []byte(ReadyLine)}
-	logW := io.MultiWriter(logFile, tail, booted)
-
 	engine, err := r.engine(ctx)
 	if err != nil {
 		logFile.Close()
 		return ports.Site{}, err
 	}
+	tail := &tailBuffer{max: 4096}
+	booted := &lineWatcher{needle: []byte(ReadyLine), last: time.Now()}
+	rawLog := io.MultiWriter(logFile, tail)
+	logW := io.MultiWriter(rawLog, booted)
+	readyCtx, cancel := context.WithTimeout(ctx, r.ReadyTimeout)
+	defer cancel()
+	download := r.watchArchive(engine, spec.Pins["wordpress"])
+	unlockArchive, err := download.lock(readyCtx)
+	if err != nil {
+		logFile.Close()
+		return ports.Site{}, fmt.Errorf("Wait for the WordPress archive download: %w", err)
+	}
+	booted.RecordProgress()
 	args := Args(r.Package, spec, Mounts(spec, r.CompanionDir), port, bpPath)
+	// Register the launch under the same lock that StopAll uses for its
+	// snapshot. It can invalidate starts that were waiting on an archive.
+	r.mu.Lock()
+	if generation != r.stopGeneration || readyCtx.Err() != nil {
+		r.mu.Unlock()
+		unlockArchive()
+		logFile.Close()
+		return ports.Site{}, fmt.Errorf("Live preview startup canceled: %w", context.Canceled)
+	}
+	if active := r.sites[spec.ProjectID]; active != nil && active.state.State != ports.SiteFailed && active.state.State != ports.SiteStopped {
+		state := active.state
+		r.mu.Unlock()
+		unlockArchive()
+		logFile.Close()
+		return state, nil
+	}
 	var proc Process
 	if engine == EngineDocker {
 		binds := []string{l.Internal()}
@@ -247,6 +299,8 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		proc, err = r.Launch(r.Npx, args, l.Root, logW)
 	}
 	if err != nil {
+		r.mu.Unlock()
+		unlockArchive()
 		logFile.Close()
 		return ports.Site{}, fmt.Errorf("start Playground: %w", err)
 	}
@@ -255,13 +309,13 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		proc:  proc,
 		done:  make(chan struct{}),
 	}
-	r.mu.Lock()
 	r.sites[spec.ProjectID] = s
 	r.mu.Unlock()
 
 	var exitErr error
 	go func() {
 		exitErr = proc.Wait()
+		unlockArchive()
 		logFile.Close()
 		r.mu.Lock()
 		if s.state.State != ports.SiteFailed {
@@ -271,30 +325,141 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		close(s.done)
 	}()
 
-	readyCtx, cancel := context.WithTimeout(ctx, r.ReadyTimeout)
-	defer cancel()
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
 	for {
+		select {
+		case <-s.done:
+			log := tail.String()
+			if exitErr != nil && !booted.Seen() && networkDownloadFailure.MatchString(log) {
+				if firstBoot {
+					return r.fail(s, fmt.Errorf("The first live preview needs an internet connection to download WordPress and its runtime. Connect and try again: %s", log))
+				}
+				return r.fail(s, fmt.Errorf("Live preview needs an internet connection to download missing runtime files. Connect and try again: %s", log))
+			}
+			return r.fail(s, fmt.Errorf("Playground exited before the site was ready (%v): %s", exitErr, log))
+		default:
+		}
+		if readyCtx.Err() != nil {
+			log := tail.String()
+			_ = proc.Terminate(5 * time.Second)
+			if ctx.Err() != nil {
+				return r.fail(s, fmt.Errorf("Live preview startup canceled: %s", log))
+			}
+			return r.fail(s, fmt.Errorf("Live preview did not become ready within %s: %s", r.ReadyTimeout, log))
+		}
+		if download.record(rawLog) {
+			booted.RecordProgress()
+		}
+		if time.Since(booted.LastOutput()) >= startupSilenceLimit {
+			log := tail.String()
+			_ = proc.Terminate(5 * time.Second)
+			return r.fail(s, fmt.Errorf("Live preview produced no startup output for 3 minutes: %s", log))
+		}
 		// The server answers HTTP while the blueprint still runs, so wait
 		// for the CLI's ready line too: before it, the theme may not be
-		// active yet.
-		if booted.Seen() && r.Ready(readyCtx, s.state.URL) {
+		// active yet. The HTTP check also waits for a real PHP response.
+		if booted.Seen() {
+			probeCtx, cancelProbe := context.WithDeadline(readyCtx, booted.LastOutput().Add(startupSilenceLimit))
+			ready := r.Ready(probeCtx, s.state.URL) && probeCtx.Err() == nil
+			cancelProbe()
 			r.mu.Lock()
-			s.state.State = ports.SiteRunning
-			st := s.state
+			if ready && s.state.State == ports.SiteStarting {
+				s.state.State = ports.SiteRunning
+				st := s.state
+				r.mu.Unlock()
+				unlockArchive()
+				return st, nil
+			}
 			r.mu.Unlock()
-			return st, nil
 		}
 		select {
 		case <-s.done:
-			return r.fail(s, fmt.Errorf("Playground exited before the site was ready (%v): %s", exitErr, tail.String()))
 		case <-readyCtx.Done():
-			_ = proc.Terminate(5 * time.Second)
-			return r.fail(s, fmt.Errorf("site did not answer within %s; see %s", r.ReadyTimeout, l.RuntimeLog(TargetID)))
 		case <-tick.C:
 		}
 	}
+}
+
+// npm and Node print these transport errors on exit. A generic fetch error
+// alone could also be an HTTP or configuration failure.
+var networkDownloadFailure = regexp.MustCompile(`(?im)^[\t ]*(?:npm (?:error|ERR!) code|Error: (?:caused by: )?(?:getaddrinfo|connect)) (?:EAI_AGAIN|ENOTFOUND|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED)\b`)
+
+type archiveDownload struct {
+	path  string
+	bytes int64
+}
+
+// The CLI uses a single partial path for a given URL. A second startup in
+// this process can reuse a completed ZIP, but must not write the same partial.
+var archiveFills sync.Map // partial path -> owner completion channel
+
+func (d archiveDownload) lock(ctx context.Context) (func(), error) {
+	for d.path != "" && !exists(strings.TrimSuffix(d.path, ".partial")) {
+		done := make(chan struct{})
+		active, loaded := archiveFills.LoadOrStore(d.path, done)
+		if !loaded {
+			return sync.OnceFunc(func() {
+				archiveFills.Delete(d.path)
+				close(done)
+			}), nil
+		}
+		select {
+		case <-active.(chan struct{}):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return func() {}, nil
+}
+
+func (r *Runtime) watchArchive(engine Engine, pin string) archiveDownload {
+	url := pinnedReleaseURL(pin)
+	if url == "" {
+		return archiveDownload{}
+	}
+	var cache string
+	if engine == EngineDocker {
+		cache = dockerCoreCache(r.CacheDir)
+	} else if home, err := os.UserHomeDir(); err == nil {
+		cache = filepath.Join(home, ".wordpress-playground")
+	}
+	if cache == "" {
+		return archiveDownload{}
+	}
+	// Playground 3.1.68 caches direct URLs by SHA-256 and appends .partial
+	// until the download completes. Older starts cached the ZIP by version.
+	zipPath := filepath.Join(cache, fmt.Sprintf("custom-%x.zip", sha256.Sum256([]byte(url))))
+	for _, version := range []string{pin, fixedReleaseVersion(pin)} {
+		legacy := filepath.Join(cache, version+".zip")
+		if info, err := os.Lstat(legacy); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			if os.Link(legacy, zipPath) == nil {
+				break
+			}
+		}
+	}
+	download := archiveDownload{path: zipPath + ".partial"}
+	if info, err := os.Stat(download.path); err == nil {
+		download.bytes = info.Size()
+	}
+	return download
+}
+
+func (d *archiveDownload) record(log io.Writer) bool {
+	if d.path == "" {
+		return false
+	}
+	// The CLI hides progress bars on pipes. Log at most one update per
+	// poll when real archive bytes arrive, so a slow transfer counts.
+	if info, err := os.Stat(d.path); err == nil {
+		grew := info.Size() > d.bytes
+		d.bytes = info.Size()
+		if grew {
+			_, err := fmt.Fprintf(log, "studiora: downloaded %d bytes of WordPress\n", d.bytes)
+			return err == nil
+		}
+	}
+	return false
 }
 
 func (r *Runtime) fail(s *site, err error) (ports.Site, error) {
@@ -340,6 +505,7 @@ func (r *Runtime) Status(projectID string) ports.Site {
 // StopAll stops every site; used at application shutdown.
 func (r *Runtime) StopAll(ctx context.Context) error {
 	r.mu.Lock()
+	r.stopGeneration++
 	ids := make([]string, 0, len(r.sites))
 	for id := range r.sites {
 		ids = append(ids, id)
@@ -357,15 +523,27 @@ func httpReady(ctx context.Context, url string) bool {
 	if err != nil {
 		return false
 	}
-	c := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
+	// Opt the probe out of Playground's automatic login so checking PHP
+	// doesn't create a session or write to SQLite. Browsers still auto-login.
+	jar, _ := cookiejar.New(nil)
+	skipLogin := []*http.Cookie{{Name: "playground_auto_login_already_happened", Value: "1", Path: "/"}}
+	jar.SetCookies(req.URL, skipLogin)
+	c := http.Client{Jar: jar, Timeout: 15 * time.Second, CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if len(via) > 3 || next.URL.Scheme != req.URL.Scheme || next.URL.Host != req.URL.Host {
+			return http.ErrUseLastResponse
+		}
+		// The CLI's first redirect expires the marker.
+		jar.SetCookies(next.URL, skipLogin)
+		return nil
 	}}
 	resp, err := c.Do(req)
 	if err != nil {
 		return false
 	}
 	resp.Body.Close()
-	return resp.StatusCode < 500
+	// A plugin can intentionally deny the login page. A terminal 4xx is
+	// still a PHP response, unlike the initial redirect or a worker error.
+	return resp.StatusCode >= 200 && (resp.StatusCode < 300 || resp.StatusCode >= 400 && resp.StatusCode < 500)
 }
 
 func freePort() (int, error) {

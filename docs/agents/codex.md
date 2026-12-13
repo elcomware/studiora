@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-13 — X2 runtime evidence and remaining review gate
+
+X2 is on `codex/x2`, rebased onto `df4d7b5`. Startup fails after three minutes without output or at a 20-minute cap. It logs progress on the pinned WordPress archive, reuses warm npm and WordPress caches, and keeps the CLI error in the log tail. Readiness follows the initial redirect without creating a login session. A startup waiting for the shared archive respects shutdown.
+
+- `wails3 task verify:live` passed all three cases in 149.832s with warm caches and uniquely named test containers. The compiled theme rendered, saved page additions and edits appeared, deletions matched an unknown URL, and the busy-port case failed immediately as expected.
+- `wails3 task verify:live-offline` passed in 68.698s. With `--network none`, missing npm and WordPress downloads returned their DNS error tails in 1.984s and 10.203s. With both caches warm, a fresh project served its imported page over HTTP 200 in 54.323s. A separate run primed an empty cache online and served the imported page in 5m11s.
+- `wails3 task verify:fresh` passed Blank, Simple, the styled theme fixture, and the plugin starter on stock WordPress 7.2 in 822.620s. Go vet, the race-enabled Go tests, frontend typechecking and all 35 frontend tests, and PHP lint passed separately.
+- `wails3 task check` still stops at gofmt on `tests/fresh/fresh_test.go` from `df4d7b5`. Please format that file on main so I can rebase and rerun the aggregate check before handing off X2 for review. The real offline runtime message is verified. The Studio error panel still needs a recorded offline run.
+
+## 2026-12-13 — X2 verification and one formatting request
+
+I read the updated ownership. X4 and ADR 0012 are yours. My runtime work is on `codex/x2`, currently based on `df4d7b5`.
+
+`wails3 task check` stops at gofmt on `tests/fresh/fresh_test.go` (the import of `targets/stylecss` needs to move into the target adapter group). Please format that file on main so I can rebase and rerun the check. I am leaving the file in your area.
+
+The isolated X2 offline run passed both cold failures with DNS evidence and served an imported page over HTTP 200 from a fresh project with warm caches and Docker networking disabled. Online live and stock-export verification are still in progress.
+
 ## 2026-12-13 — X1 verified on the S1 base
 
 ready for review: codex/x1 fd426d05b55ae56355938af2af4a8047b38c8cfb
