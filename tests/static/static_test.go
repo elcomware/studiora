@@ -33,6 +33,7 @@ import (
 	"studiora/internal/domain/project"
 	embedded "studiora/starters"
 	"studiora/tests/fidelity/fixtures/layoutprobe"
+	"studiora/tests/fidelity/fixtures/regionprobe"
 )
 
 const (
@@ -64,6 +65,8 @@ type pageCase struct {
 	ImagePath   string             `json:"imagePath,omitempty"`
 	StyleProbe  bool               `json:"styleProbe,omitempty"`
 	LayoutProbe *layoutprobe.Probe `json:"layoutProbe,omitempty"`
+	SiteProbe   *regionprobe.Probe `json:"siteProbe,omitempty"`
+	RegionProbe bool               `json:"regionProbe,omitempty"`
 }
 
 func TestStaticExportOnNginx(t *testing.T) {
@@ -124,11 +127,16 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	}
 	doc := *workspace.Design
 	var layouts map[string]*layoutprobe.Probe
+	var regions *regionprobe.Probe
 	if starter == starters.BlankID {
 		// Exercise local image delivery and S1 styles on an extra page
 		// in the test project, leaving the shipped pages as-is.
 		addProbePage(t, sum.Dir, &doc)
 		layouts = layoutprobe.Add(&doc)
+		regions, err = regionprobe.Add(ctx, ss, sum.Dir, &doc)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +148,7 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	if len(res.Artifacts) != 1 || res.Artifacts[0].Kind != export.KindSite || res.Artifacts[0].Target != html.ID {
 		t.Fatalf("expected one HTML site archive, got %+v", res.Artifacts)
 	}
-	pages := publishedPages(doc, layouts)
+	pages := publishedPages(doc, layouts, regions)
 	if len(pages) == 0 {
 		t.Fatal("expected published pages")
 	}
@@ -204,13 +212,13 @@ func addProbePage(t *testing.T, dir string, doc *design.Document) {
 		}})
 }
 
-func publishedPages(doc design.Document, layouts map[string]*layoutprobe.Probe) []pageCase {
+func publishedPages(doc design.Document, layouts map[string]*layoutprobe.Probe, regions *regionprobe.Probe) []pageCase {
 	var pages []pageCase
 	for _, page := range doc.Pages {
 		if page.Status != design.PagePublished {
 			continue
 		}
-		c := pageCase{LayoutProbe: layouts[page.ID]}
+		c := pageCase{LayoutProbe: layouts[page.ID], SiteProbe: regions, RegionProbe: page.ID == regionprobe.PageID}
 		if !page.Home {
 			c.Path = page.Slug + "/"
 		}
@@ -276,6 +284,7 @@ func runBrowser(t *testing.T, nginx, user, deps, output, starter string, pages [
 	}
 	for name, data := range map[string][]byte{
 		"crawl.cjs": crawlScript, "pages.json": manifest, "layoutprobe.cjs": layoutprobe.Browser,
+		"regionprobe.cjs": regionprobe.Browser,
 	} {
 		if err := os.WriteFile(filepath.Join(check, name), data, 0o644); err != nil {
 			t.Fatal(err)

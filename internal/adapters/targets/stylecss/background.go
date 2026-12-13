@@ -1,0 +1,114 @@
+package stylecss
+
+import (
+	"html"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+// BackgroundLayerProp reports whether a prop takes part in the image stack.
+// Targets that need theme-relative URLs can move this stack as one rule.
+func BackgroundLayerProp(key string) bool {
+	base, _ := design.SplitProp(key)
+	switch base {
+	case "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundAttachment", "backgroundVideo",
+		"gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone":
+		return true
+	}
+	return false
+}
+
+// UsesBackgroundDepth distinguishes the layered S5 rules from existing image rules.
+func UsesBackgroundDepth(props map[string]string) bool {
+	for key, value := range props {
+		base, _ := design.SplitProp(key)
+		switch base {
+		case "backgroundAttachment", "backgroundVideo", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone":
+			if value != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (o Options) imageURL(url string) string {
+	if strings.HasPrefix(url, design.AssetPrefix) {
+		url = o.AssetPrefix + url
+	}
+	return `url("` + url + `")`
+}
+
+// backgroundDeclarations takes the effective values for one viewport. An
+// override to one layer must retain the other layers from smaller viewports.
+func (o Options) backgroundDeclarations(props map[string]string) []string {
+	var images []string
+	if texture := design.TextureImage(props["texture"], props["textureTone"]); texture != "" {
+		images = append(images, texture)
+	}
+	from, to := props["gradientFrom"], props["gradientTo"]
+	if from != "" && to != "" {
+		images = append(images, design.GradientImage(o.Vars.Color(from), o.Vars.Color(to), props["gradientAngle"]))
+	}
+	decorations := len(images)
+	if image := props["backgroundImage"]; image != "" {
+		images = append(images, o.imageURL(image))
+	}
+	var out []string
+	if len(images) > 0 {
+		out = append(out, "background-image: "+strings.Join(images, ", "))
+	}
+	// Image controls apply to the authored file after any decorative
+	// layers. A texture keeps its original tile size when there is no file.
+	if decorations == 0 || len(images) > decorations {
+		if size := props["backgroundSize"]; size != "" {
+			out = append(out, "background-size: "+strings.Repeat("auto, ", decorations)+size)
+		}
+		if position := props["backgroundPosition"]; position != "" {
+			out = append(out, "background-position: "+strings.Repeat("0% 0%, ", decorations)+position)
+		}
+	}
+	if attachment := props["backgroundAttachment"]; attachment != "" {
+		out = append(out, "background-attachment: "+attachment)
+	}
+	return out
+}
+
+const (
+	BackgroundVideoHost  = "has-background-video"
+	BackgroundVideoClass = "studiora-background-video"
+)
+
+// BackgroundVideoCSS places decorative media between the host's background
+// colour and the texture/gradient/image pseudo-element without adding flow space.
+const BackgroundVideoCSS = `.` + BackgroundVideoHost + ` { position: relative; isolation: isolate; }
+body.` + BackgroundVideoHost + ` { min-height: 100vh; min-height: 100dvh; }
+.` + BackgroundVideoHost + `::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+}
+.` + BackgroundVideoHost + ` > .` + BackgroundVideoClass + ` {
+  position: absolute; inset: 0; z-index: -2; display: block; width: 100%; height: 100%; max-width: none;
+  margin: 0; object-fit: cover; pointer-events: none; border-radius: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .` + BackgroundVideoHost + ` > .` + BackgroundVideoClass + ` { display: none; }
+}
+`
+
+// SupportsBackgroundVideo identifies containers whose rendered element can
+// contain a video without changing list, social link or table-row semantics.
+func SupportsBackgroundVideo(kind design.NodeType) bool {
+	switch kind {
+	case design.NodeGroup, design.NodeColumns, design.NodeColumn, design.NodeTable,
+		design.NodeSlideshow, design.NodeSlide, design.NodeArea:
+		return true
+	}
+	return false
+}
+
+// BackgroundVideoMarkup renders the decorative media shared by both targets.
+func BackgroundVideoMarkup(src string) string {
+	return `<video class="` + BackgroundVideoClass + `" src="` + html.EscapeString(src) +
+		`" autoplay muted loop playsinline aria-hidden="true" tabindex="-1"></video>`
+}

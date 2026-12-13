@@ -171,9 +171,13 @@ func tableIssues(d *design.Document) []design.Issue {
 	visit = func(p string, ns []design.Node) {
 		for i, n := range ns {
 			np := fmt.Sprintf("%s/%d", p, i)
-			if (n.Type == design.NodeTableRow || n.Type == design.NodeTableCell) && stylecss.Class(n) != "" {
-				out = append(out, design.Issue{Path: np,
-					Message: "Styles on table rows and cells are not exported to WordPress (core tables keep no classes there); style the table instead."})
+			if n.Type == design.NodeTableRow || n.Type == design.NodeTableCell {
+				for _, key := range design.SortedKeys(stylecss.Props(n)) {
+					if key != "backgroundVideo" { // reported by styleIssues
+						out = append(out, design.Issue{Path: np,
+							Message: key + " is unavailable on WordPress table rows and cells (core tables keep no classes there); style the table instead."})
+					}
+				}
 			}
 			visit(np, n.Children)
 		}

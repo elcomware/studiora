@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -88,7 +89,8 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	for _, p := range src.Design.Pages {
 		walk("page:"+p.ID, p.Nodes)
 	}
-	out = append(out, styleIssues(src.Design)...)
+	out = append(out, styleIssues(src)...)
+	out = append(out, siteIssues(src)...)
 	return append(out, tableIssues(src.Design)...)
 }
 
@@ -127,7 +129,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	put := func(p string, b []byte) { files[path.Join(root, p)] = b }
 
 	put("style.css", []byte(styleCSS(src)))
-	tj, err := themeJSON(d)
+	videos := collectThemeVideos(src)
+	tj, err := themeJSON(d, videos.any())
 	if err != nil {
 		return export.Bundle{}, err
 	}
@@ -155,9 +158,6 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 			writer().nodes(p.Nodes)
 		}
 	}
-	for name, data := range patterns {
-		put(name, data)
-	}
 	shipAssets(put, src.Assets)
 	css := assetStylesheet(d)
 	if css != "" {
@@ -167,7 +167,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	if shows {
 		put(slideshow.Script, []byte(slideshow.JS))
 	}
-	if f := (themeFeatures{CSS: css != "", Slideshow: shows, ToTop: d.Tokens.ScrollToTop}); f.any() {
+	site := shipSiteFiles(put, src)
+	if f := (themeFeatures{CSS: css != "", Slideshow: shows, ToTop: d.Tokens.ScrollToTop, Site: site, Videos: videos}); f.any() {
 		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), f)))
 	}
 	// Each widget area is a template part the site owner fills in the Site
@@ -176,6 +177,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		w := writer()
 		w.nodes(a.Children)
 		put("parts/"+areaSlug(a)+".html", []byte(w.b.String()))
+	}
+	for name, data := range patterns {
+		put(name, data)
 	}
 	return export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}, nil
 }
@@ -209,7 +213,7 @@ Text Domain: %s
 }
 
 // themeJSON maps design tokens onto theme.json version 3.
-func themeJSON(d *design.Document) ([]byte, error) {
+func themeJSON(d *design.Document, hasBackgroundVideo bool) ([]byte, error) {
 	t := d.Tokens
 	palette := []map[string]string{}
 	for _, c := range t.Colors {
@@ -258,7 +262,11 @@ func themeJSON(d *design.Document) ([]byte, error) {
 		settings["spacing"] = map[string]any{"defaultSpacingSizes": false, "spacingSizes": spacing}
 	}
 	styles := designStyles(t)
-	if css := customCSS(d); css != "" {
+	css := customCSS(d)
+	if hasBackgroundVideo {
+		css += stylecss.BackgroundVideoCSS
+	}
+	if css != "" {
 		styles["css"] = css
 	}
 	doc := map[string]any{

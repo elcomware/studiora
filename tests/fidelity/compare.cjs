@@ -2,6 +2,7 @@ const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
+const { verifyRegionProbe, verifySiteSettings } = require("./regionprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -33,8 +34,9 @@ const components = {
   button: [".button", ".wp-block-button__link", button],
   "content width": [".content", ".wp-block-post-content", ["max-width", ...padding]],
   "content child width": [".content > :first-child", ".wp-block-post-content > :first-child", ["width", "max-width"]],
-  // The S4 probe measures the slideshow and generated sidebar layout directly.
-  group: [".group", ".wp-block-group:not(.studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
+  // The layout and region probes measure the generated wrappers directly.
+  // Sample their authored groups here so each target has the same peers.
+  group: [".group", ".wp-block-group:not(.studiora-header-overlay, .studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
     [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
   columns: [".columns", ".wp-block-columns:not(.with-sidebar)", [...box, "margin-top", "margin-bottom"]],
   "column geometry": [".columns > .column", ".wp-block-columns:not(.with-sidebar) > .wp-block-column"],
@@ -376,6 +378,22 @@ async function main() {
               }
             }
             await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "no-preference" })));
+          }
+          if (pair.regionProbe) {
+            await Promise.all([
+              ["canvas", canvas, snapshots[0], canvasResponse.headers()["content-security-policy"]],
+              ["WordPress", wordpress, snapshots[1]],
+            ].map(async ([target, page, snapshot, contentSecurityPolicy]) => {
+              const options = { target, width, contentSecurityPolicy };
+              for (const [key, verify] of [["siteSettings", verifySiteSettings], ["regionProbe", verifyRegionProbe]]) {
+                try {
+                  snapshot[key] = await verify(page, pair.regionProbe, options);
+                } catch (error) {
+                  snapshot[key] = { error: error.message };
+                  differences.push(error.message);
+                }
+              }
+            }));
           }
           await fs.writeFile(`${output}.json`, JSON.stringify({
             viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],

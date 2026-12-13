@@ -106,11 +106,23 @@ func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, src
 	w.void("pattern", map[string]any{"slug": w.slug + "/" + id})
 }
 
-// assetProps keeps only background images from the assets.
+// assetProps keeps a complete image stack when it uses a theme-relative
+// image, so responsive overrides and other layers cascade in one file.
 func assetProps(props map[string]string) map[string]string {
-	out := map[string]string{}
+	hasLocalImage := false
 	for k, v := range props {
 		if base, _ := design.SplitProp(k); base == "backgroundImage" && themeAsset(v) != "" {
+			hasLocalImage = true
+			break
+		}
+	}
+	if !hasLocalImage {
+		return nil
+	}
+	out := map[string]string{}
+	for k, v := range props {
+		base, _ := design.SplitProp(k)
+		if stylecss.BackgroundLayerProp(base) && !unshippableBackgroundImage(base, v) {
 			out[k] = v
 		}
 	}
@@ -149,9 +161,13 @@ type themeFeatures struct {
 	CSS       bool // studiora-assets.css (ADR 0014)
 	Slideshow bool // studiora-slideshow.js (ADR 0013)
 	ToTop     bool // the back-to-top button (R2), printed in the footer
+	Site      siteThemeFiles
+	Videos    themeVideos
 }
 
-func (f themeFeatures) any() bool { return f.CSS || f.Slideshow || f.ToTop }
+func (f themeFeatures) any() bool {
+	return f.CSS || f.Slideshow || f.ToTop || f.Site.any() || f.Videos.any()
+}
 
 func functionsPHP(slug, version string, f themeFeatures) string {
 	version = strings.ReplaceAll(version, "'", "")
@@ -179,6 +195,8 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		// Its styles are in theme.json; the link needs no script.
 		fmt.Fprintf(&b, "add_action( 'wp_footer', function () {\n\techo '%s';\n} );\n", strings.ReplaceAll(totop.Markup, "'", `\'`))
 	}
+	f.Site.writeHooks(&b, slug, f.CSS)
+	f.Videos.writeHooks(&b)
 	return b.String()
 }
 

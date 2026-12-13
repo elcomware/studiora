@@ -85,23 +85,31 @@ func (w *blockWriter) socialLinks(n design.Node) {
 	w.close("social-links")
 }
 
-// templatePart writes a part reference; a sticky header part sits in a
-// sticky group, which WordPress keeps at the top while the page scrolls.
+// templatePart writes a part reference. The header group carries the
+// overlay layout and WordPress's native sticky positioning.
 func (w *blockWriter) templatePart(n design.Node) {
 	part, _ := w.doc.Part(n.Prop("ref"))
 	attrs := map[string]any{"slug": part.ID, "area": wpArea(part.Area)}
 	classed(n, attrs)
-	if !part.Sticky {
+	if !part.Sticky && !part.Overlay {
 		w.void("template-part", attrs)
 		return
 	}
-	bg := w.doc.Tokens.Base.Background
-	w.open("group", map[string]any{
-		"style":           map[string]any{"position": map[string]any{"type": "sticky", "top": "0px"}},
-		"backgroundColor": bg,
-		"layout":          map[string]any{"type": "default"},
-	})
-	w.raw(`<div class="wp-block-group has-` + bg + `-background-color has-background">`)
+	group := map[string]any{"layout": map[string]any{"type": "default"}}
+	class := "wp-block-group"
+	if part.Sticky {
+		group["style"] = map[string]any{"position": map[string]any{"type": "sticky", "top": "0px"}}
+	}
+	if part.Overlay {
+		group["className"] = headerOverlayClass
+		class = join(class, headerOverlayClass)
+	} else {
+		bg := w.doc.Tokens.Base.Background
+		group["backgroundColor"] = bg
+		class = join(class, "has-"+bg+"-background-color has-background")
+	}
+	w.open("group", group)
+	w.raw(`<div class="` + class + `">`)
 	w.void("template-part", attrs)
 	w.raw(`</div>`)
 	w.close("group")

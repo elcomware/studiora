@@ -66,9 +66,9 @@ for expect in "${expects[@]}"; do
   pass "home page contains '$expect'"
 done
 # Every theme file the home page points at (design assets, the asset
-# stylesheet, the slideshow script) must load, and so must the images that
+# stylesheet, the slideshow script, and custom CSS and JS) must load, and so must the images that
 # stylesheet names.
-for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css|studiora-slideshow\.js)" <<<"$html" | sort -u); do
+for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css|studiora-slideshow\.js|studiora-custom\.css|studiora-custom\.js)" <<<"$html" | sort -u); do
   curl -fsS -o /dev/null "$url" || fail "theme file $url does not load"
   pass "theme file loads: ${url#*/themes/}"
   if [[ $url == *studiora-assets.css ]]; then
@@ -79,6 +79,24 @@ for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+
     done
   fi
 done
+if [[ ${STUDIORA_FRESH_SITE_SETTINGS:-0} == 1 ]]; then
+  [ "$(wp eval 'echo wp_get_theme()->get_screenshot("relative");')" = screenshot.png ] || fail "WordPress did not discover screenshot.png"
+  curl -fsS -o /dev/null "http://127.0.0.1:$port/wp-content/themes/$slug/screenshot.png" || fail "theme screenshot URL does not load"
+  pass "WordPress discovers and serves the uploaded theme screenshot"
+  before_custom=${html%%studiora-custom.css*}
+  [[ $before_custom == *global-styles-inline-css* && $before_custom == *studiora-assets.css* ]] || fail "custom CSS does not follow generated styles"
+  grep -Eo '<script[^>]*studiora-custom\.js[^>]*>' <<<"$html" | grep -Eq ' defer([ =>])' || fail "custom JavaScript is not deferred"
+  grep -Eq '<link[^>]*rel="icon"[^>]*assets/icon\.png' <<<"$html" || fail "theme favicon is missing"
+  mapfile -t videos < <(grep -Eo '<video[^>]*studiora-background-video[^>]*>' <<<"$html")
+  [[ ${#videos[@]} == 2 ]] || fail "expected body and region background videos"
+  for video in "${videos[@]}"; do
+    for attribute in autoplay muted loop playsinline; do
+      grep -Eq " $attribute([ =>])" <<<"$video" || fail "background video is missing $attribute"
+    done
+    [[ $video == *'/assets/depth.webm'* && $video == *'aria-hidden="true"'* && $video != *' controls'* ]] || fail "background video source or decorative semantics are wrong"
+  done
+  pass "custom code, favicon and decorative videos render without the companion plugin"
+fi
 page=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$page_id")
 if ! grep -qE 'wp-block-post-title[^>]*>About Studiora Fresh<' <<<"$page"; then
   fail "page template does not render the page title (HTML: $(save page "$page"))"
