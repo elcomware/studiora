@@ -98,6 +98,40 @@ nodes or props until the targets do one or the other (`pending` in
 come from the CMS, such as WordPress's `core/social-link`. Never copy
 icons from another product.
 
+### 2.3 Batch S3: content elements and rich text (additive)
+Defined in `vocabulary.go`, `validate.go`, `inline.go` and `icons.go` in
+`internal/domain/design`; tests in `content_nodes_test.go` and
+`inline_test.go`. Plan: R8, R9.
+
+| Node | Props | Notes |
+|---|---|---|
+| `list` | `ordered` (`true`), `start` (whole number ≥ 1) | children: `list-item` only |
+| `list-item` | `text` (required), `rich` | only inside `list` |
+| `quote` | `text` (required), `rich`, `cite`, `align` | |
+| `separator` | `style` (`wide` `dots`) | a horizontal rule |
+| `video` | `src` (required: `.mp4` `.webm` `.ogv`, safe URL or `assets/…`), `poster` (image), `loop`, `autoplay` (`true`) | autoplay always plays muted; video pages (YouTube…) are links, not `video` |
+| `icon` | `name` (required, a key of `design.Icons`), `size` (CSS length), `label` | draw with `design.IconSVG(name, label)`; an empty label is decorative |
+| `table` | `caption`, `header` (`true`: the first row is the header) | children: `table-row` only |
+| `table-row` | — | only inside `table`; children: `table-cell` only |
+| `table-cell` | `text`, `rich`, `align` | only inside `table-row` |
+
+**Nesting rules** are now data (`Spec.Children`, `Spec.Parent`) and
+checked for every type. This also covers `columns`/`column` and
+`social-links`/`social-link`. A `column` outside `columns` is now refused;
+no starter had one.
+
+**Rich text** (`rich` on heading, paragraph, list-item, quote, table-cell)
+is a strict inline subset: `<strong>`, `<em>`, `<code>`,
+`<a href="…">` (safe URL, no link inside a link), `<br>`, and the entities
+`&amp; &lt; &gt; &quot; &#34; &#39;`. Nothing else is accepted. `text` must
+hold the same words (`InlinePlain`, compared after collapsing white space),
+so anything that ignores `rich` still shows the right text. Targets
+**never copy `rich` into output**: they `ParseInline` it and write
+`InlineHTML`, or their own form of the tree.
+
+**Targets.** As in S1 and S2. Studio offers none of these until a target
+compiles it or reports it (`pending` in `frontend/src/studio/doc.ts`).
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -147,4 +181,5 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | Generic core (ADR 0008). Manifest schema 2: `target` and `pins` replace `cms` and `wordpress`. Design schema 1 added. `window.studiora` boot contract removed with the in-WordPress Studio. REST contract 2: `theme/sync` removed (themes are compiled from the design). Canvas preview contract added. |
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
+| 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |

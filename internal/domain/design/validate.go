@@ -35,6 +35,8 @@ var (
 	pageRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
 	idRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 	yearRe  = regexp.MustCompile(`^[12][0-9]{3}$`)
+	startRe = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+	videoRe = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
 	schemes = []string{"http://", "https://", "mailto:", "tel:", "/", "#"}
 )
 
@@ -275,6 +277,23 @@ func (v *validator) node(path string, n Node, sc scope) {
 		}
 	}
 	v.props(path, n, spec)
+	if spec.Children != "" {
+		for i, c := range n.Children {
+			if c.Type != spec.Children {
+				v.add(fmt.Sprintf("%s/%d", path, i), "%s may only contain %s nodes", n.Type, spec.Children)
+			}
+		}
+	}
+	if spec.Parent != "" && v.parent != spec.Parent {
+		v.add(path, "%s must be inside %s", n.Type, spec.Parent)
+	}
+	if rich := n.Prop("rich"); rich != "" {
+		if tree, err := ParseInline(rich); err != nil {
+			v.add(path, "%v", err)
+		} else if words(InlinePlain(tree)) != words(n.Prop("text")) {
+			v.add(path, "text must hold the plain words of rich")
+		}
+	}
 	switch n.Type {
 	case NodePart:
 		if _, ok := v.doc.Part(n.Prop("ref")); !ok {
@@ -290,11 +309,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if src := n.Prop("src"); src != "" && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
 			v.add(path, "image src must be a safe URL or a file under assets/")
 		}
-	case NodeColumns:
-		for i, c := range n.Children {
-			if c.Type != NodeColumn {
-				v.add(fmt.Sprintf("%s/%d", path, i), "columns may only contain column nodes")
-			}
+	case NodeList:
+		if st := n.Prop("start"); st != "" && !startRe.MatchString(st) {
+			v.add(path, "start must be a whole number from 1, got %q", st)
 		}
 	case NodeSiteLogo:
 		if src := n.Prop("src"); src != "" && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
@@ -304,21 +321,27 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if strings.TrimSpace(v.doc.Meta.Description) == "" {
 			v.add(path, "the site has no tagline: set meta.description")
 		}
-	case NodeSocialLinks:
-		for i, c := range n.Children {
-			if c.Type != NodeSocialLink {
-				v.add(fmt.Sprintf("%s/%d", path, i), "social links may only contain social-link nodes")
-			}
-		}
 	case NodeSocialLink:
-		if v.parent != NodeSocialLinks {
-			v.add(path, "a social link must be inside social links")
-		}
 		if u := n.Prop("url"); u != "" {
 			if !SafeURL(u) {
 				v.add(path, "unsafe URL %q", u)
 			} else if (n.Prop("service") == "mail") != strings.HasPrefix(u, "mailto:") {
 				v.add(path, `the mail service takes a "mailto:" address, and only it does`)
+			}
+		}
+	case NodeVideo:
+		for _, k := range []string{"src", "poster"} {
+			if u := n.Prop(k); u != "" && !SafeURL(u) && !strings.HasPrefix(u, AssetPrefix) {
+				v.add(path, "video %s must be a safe URL or a file under assets/", k)
+			}
+		}
+		if src := strings.ToLower(n.Prop("src")); src != "" && !videoRe.MatchString(src) {
+			v.add(path, "video src must be an .mp4, .webm or .ogv file; use a link for YouTube and similar")
+		}
+	case NodeIcon:
+		if name := n.Prop("name"); name != "" {
+			if _, ok := Icons[name]; !ok {
+				v.add(path, "unknown icon %q (one of: %s)", name, strings.Join(IconNames(), ", "))
 			}
 		}
 	case NodeCopyright:
@@ -369,7 +392,7 @@ func (v *validator) props(path string, n Node, spec Spec) {
 				v.add(path, "%s: %q is not a valid %s", n.Type, val, k)
 			}
 		}
-		if base == "gap" || base == "height" || base == "width" {
+		if base == "gap" || base == "height" || base == "width" || (base == "size" && n.Type == NodeIcon) {
 			if val != "" && !lenRe.MatchString(val) {
 				v.add(path, "%s must be a CSS length, got %q", base, val)
 			}
@@ -429,3 +452,6 @@ func sortedElementKeys(m map[string]map[string]string) []string {
 	slices.Sort(keys)
 	return keys
 }
+
+// words collapses white space, so rich and plain text compare by words.
+func words(s string) string { return strings.Join(strings.Fields(s), " ") }

@@ -86,10 +86,10 @@ func TestS2Refusals(t *testing.T) {
 		{"paragraph in social links", func(d *Document) {
 			s := social(d)
 			s.Children = append(s.Children, Node{Type: NodeParagraph, Props: map[string]string{"text": "x"}})
-		}, "may only contain social-link nodes"},
+		}, "social-links may only contain social-link nodes"},
 		{"social link outside social links", func(d *Document) {
 			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSocialLink, Props: map[string]string{"service": "x", "url": "https://x.com/a"}})
-		}, "must be inside social links"},
+		}, "social-link must be inside social-links"},
 		{"bad social size", func(d *Document) { social(d).Props["size"] = "huge" }, `"huge" is not a valid size`},
 		{"bad orientation", func(d *Document) { last(header(d)).Props["orientation"] = "diagonal" }, `"diagonal" is not a valid orientation`},
 		{"bad overlay", func(d *Document) { last(header(d)).Props["overlay"] = "sometimes" }, `"sometimes" is not a valid overlay`},

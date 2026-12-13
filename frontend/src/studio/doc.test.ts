@@ -1,4 +1,5 @@
 import simpleJSON from "../../../starters/designs/simple.json?raw";
+import iconsGo from "../../../internal/domain/design/icons.go?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import { describe, expect, it } from "vitest";
 import {
@@ -23,6 +24,8 @@ import {
   tokenUses,
   updateTokens,
   specs,
+  iconNames,
+  socialServices,
   updatePage,
   type Doc,
 } from "./doc";
@@ -127,6 +130,12 @@ describe("vocabulary", () => {
     const social = insert(d, "part:header/0", spec("social-links")!.make(d))!;
     expect(insert(social.doc, social.path, spec("heading")!.make(d))).toBeNull();
     expect(insert(social.doc, social.path, spec("social-link")!.make(d))?.path).toBe(`${social.path}/1`);
+  });
+  it("mirrors the Go icon names and social services", () => {
+    const goIcons = [...iconsGo.matchAll(/^\t"([a-z-]+)":/gm)].map((m) => m[1]);
+    expect([...iconNames].sort()).toEqual(goIcons.sort());
+    const goServices = /SocialServices = \[\]string\{([^}]*)\}/.exec(vocabularyGo)![1].match(/"([a-z]+)"/g)!.map((q) => q.slice(1, -1));
+    expect(socialServices).toEqual(goServices);
   });
   it("offers template-only nodes only in templates", () => {
     const d = simple();

@@ -47,7 +47,11 @@ export function NodeInspector(props: {
           field={f}
           doc={doc}
           value={node.props?.[f.key] ?? ""}
-          onChange={(v) => props.onChange(setProp(doc, path, f.key, v))}
+          onChange={(v) => {
+            // Plain edits replace formatted text (rich), which must hold the same words.
+            const next = setProp(doc, path, f.key, v);
+            props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
+          }}
         />
       ))}
       {s?.fields.length === 0 && <p className="muted">This element has no settings.</p>}

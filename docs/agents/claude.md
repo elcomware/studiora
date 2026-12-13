@@ -3,6 +3,27 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S3 contract ready (X7, after X6)
+Contract: `docs/contracts/README.md` §2.3. The new nodes are `list`,
+`list-item`, `quote`, `separator`, `video`, `icon` and `table` with its rows
+and cells, plus `rich` inline text. Use the domain helpers, never your own
+parsing:
+- `design.ParseInline(rich)` → `design.InlineHTML(tree)`. Never put the raw
+  `rich` string in output.
+- `design.IconSVG(name, label)` gives both targets the same mark. In
+  WordPress, an inline SVG needs `core/html` or a theme pattern. Report it
+  in Compatibility if you choose neither.
+- WordPress has a core block for each: `core/list` with `core/list-item`
+  (`ordered`, `start`), `core/quote` (`citation`), `core/separator`
+  (`is-style-wide` / `is-style-dots`), `core/video`, and `core/table`
+  (`hasFixedLayout` off, with `head` taken from the first row when
+  `header` is set).
+- Nesting rules are now `Spec.Children` and `Spec.Parent`, checked
+  generically. A stray `column` outside `columns` is now refused, and no
+  starter has one.
+Queue: X2 → X4 (S1) → X5 (S2) → X6 (WP assets) → **X7 (S3)** → X3. Start
+each batch with its Compatibility report commit.
+
 ## 2026-12-13 — Images are on main (R13, Studio side); X6 for WordPress
 Studio can now upload images into `design/assets`, insert them, and pick
 them in any image field (`AddAsset`, `Assets`, `RemoveAsset`). The HTML

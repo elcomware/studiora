@@ -24,6 +24,16 @@ const (
 	NodeSocialLinks NodeType = "social-links" // children must be social-link nodes; props: justify, size
 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
+	// Content, batch S3
+	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start
+	NodeListItem  NodeType = "list-item"  // props: text, rich
+	NodeQuote     NodeType = "quote"      // props: text, rich, cite, align
+	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
+	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
+	NodeIcon      NodeType = "icon"       // one of Icons; props: name, size, label
+	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header
+	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
+	NodeTableCell NodeType = "table-cell" // props: text, rich, align
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
 	NodeContent   NodeType = "content"    // where the page's own nodes go
@@ -44,6 +54,10 @@ type Spec struct {
 	// style properties every node accepts (StyleProps). Any other property
 	// is refused, so no target ever drops one silently.
 	Props []string
+	// Children, when set, is the only type this container may hold.
+	Children NodeType
+	// Parent, when set, is the only type this node may be inside.
+	Parent NodeType
 }
 
 // Vocabulary is the complete set of node types in schema 1.
@@ -53,11 +67,11 @@ var Vocabulary = map[NodeType]Spec{
 		"layout":  {"", "stack", "row", "constrained"},
 		"justify": {"", "start", "center", "end", "space-between"},
 	}},
-	NodeColumns:   {Container: true, Props: []string{"gap"}},
-	NodeColumn:    {Container: true, Props: []string{"width"}},
+	NodeColumns:   {Container: true, Children: NodeColumn, Props: []string{"gap"}},
+	NodeColumn:    {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:    {Required: []string{"height"}, Props: []string{"height"}},
-	NodeHeading:   {Required: []string{"text"}, Props: []string{"text", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
-	NodeParagraph: {Props: []string{"text", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeHeading:   {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+	NodeParagraph: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeButton:    {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
 	NodeImage:     {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
 	NodeSiteTitle: {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
@@ -70,13 +84,24 @@ var Vocabulary = map[NodeType]Spec{
 	}},
 	NodeSiteLogo:    {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
-	NodeSocialLinks: {Container: true, Props: []string{"justify", "size"}, Allowed: map[string][]string{
+	NodeSocialLinks: {Container: true, Children: NodeSocialLink, Props: []string{"justify", "size"}, Allowed: map[string][]string{
 		"justify": {"", "start", "center", "end"},
 		"size":    {"", "small", "normal", "large"},
 	}},
-	NodeSocialLink: {Required: []string{"service", "url"}, Props: []string{"service", "url", "label"},
+	NodeSocialLink: {Required: []string{"service", "url"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
 		Allowed: map[string][]string{"service": SocialServices}},
 	NodeCopyright: {Props: []string{"holder", "from"}},
+	NodeList: {Container: true, Props: []string{"ordered", "start"}, Allowed: map[string][]string{"ordered": {"", "true"}},
+		Children: NodeListItem},
+	NodeListItem:  {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
+	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots"}}},
+	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay"},
+		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}}},
+	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
+	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
+	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
+	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
 	NodePart:      {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
 	NodeContent:   {TemplateOnly: true},
 	NodePageTitle: {TemplateOnly: true},

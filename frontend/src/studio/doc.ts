@@ -157,8 +157,8 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   } else {
     const parent = getNode(next, into);
     if (!parent || !spec(parent.type)?.container) return null;
-    if (parent.type === "columns" && node.type !== "column") return null;
-    if (parent.type === "social-links" && node.type !== "social-link") return null;
+    const only = specs.find((s) => s.parent === parent.type)?.type;
+    if (only && node.type !== only) return null;
     if (!parent.children) parent.children = [];
     list = parent.children;
   }
@@ -406,6 +406,12 @@ export const socialServices = [
   "pinterest", "threads", "tiktok", "whatsapp", "x", "youtube", "link",
 ];
 
+// Mirrors design.IconNames().
+export const iconNames = [
+  "arrow-left", "arrow-right", "calendar", "cart", "chat", "check", "clock", "globe", "heart",
+  "home", "info", "leaf", "mail", "map-pin", "phone", "search", "star", "user",
+];
+
 export const specs: Spec[] = [
   {
     type: "group",
@@ -435,7 +441,14 @@ export const specs: Spec[] = [
       ],
     }),
   },
-  { type: "column", label: "Column", container: true, fields: [length("width", "Width")], make: () => ({ type: "column", children: [] }) },
+  {
+    type: "column",
+    label: "Column",
+    container: true,
+    parent: "columns",
+    fields: [length("width", "Width")],
+    make: () => ({ type: "column", children: [] }),
+  },
   { type: "spacer", label: "Spacer", fields: [{ ...length("height", "Height"), required: true }], make: () => ({ type: "spacer", props: { height: "2rem" } }) },
   {
     type: "heading",
@@ -538,6 +551,97 @@ export const specs: Spec[] = [
     make: () => ({ type: "copyright" }),
   },
   {
+    type: "list",
+    label: "List",
+    container: true,
+    pending: "R8",
+    fields: [
+      { key: "ordered", label: "Numbered", kind: "select", options: [{ value: "", label: "No (bullets)" }, { value: "true", label: "Yes" }] },
+      { key: "start", label: "Start at", kind: "text" },
+    ],
+    make: () => ({ type: "list", children: [{ type: "list-item", props: { text: "First point" } }, { type: "list-item", props: { text: "Second point" } }] }),
+  },
+  {
+    type: "list-item",
+    label: "List item",
+    parent: "list",
+    pending: "R8",
+    fields: [{ key: "text", label: "Text", kind: "text", required: true }],
+    make: () => ({ type: "list-item", props: { text: "New point" } }),
+  },
+  {
+    type: "quote",
+    label: "Quote",
+    pending: "R8",
+    fields: [{ key: "text", label: "Quote", kind: "longtext", required: true }, { key: "cite", label: "Source", kind: "text" }, align],
+    make: () => ({ type: "quote", props: { text: "A few words worth repeating." } }),
+  },
+  {
+    type: "separator",
+    label: "Separator",
+    pending: "R8",
+    fields: [{ key: "style", label: "Style", kind: "select", options: opts("", "wide", "dots") }],
+    make: () => ({ type: "separator" }),
+  },
+  {
+    type: "video",
+    label: "Video",
+    pending: "R8",
+    fields: [
+      { key: "src", label: "Video file (.mp4, .webm)", kind: "url", required: true },
+      { key: "poster", label: "Poster image", kind: "image" },
+      { key: "loop", label: "Loop", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+      { key: "autoplay", label: "Autoplay (muted)", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+    ],
+    make: () => ({ type: "video", props: { src: "https://" } }),
+  },
+  {
+    type: "icon",
+    label: "Icon",
+    pending: "R8",
+    fields: [
+      { key: "name", label: "Icon", kind: "select", options: iconNames.map((v) => ({ value: v, label: v })), required: true },
+      length("size", "Size"),
+      { key: "label", label: "Label (empty: decorative)", kind: "text" },
+    ],
+    make: () => ({ type: "icon", props: { name: "star" } }),
+  },
+  {
+    type: "table",
+    label: "Table",
+    container: true,
+    pending: "R8",
+    fields: [
+      { key: "caption", label: "Caption", kind: "text" },
+      { key: "header", label: "First row is a header", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+    ],
+    make: () => ({
+      type: "table",
+      props: { header: "true" },
+      children: [
+        { type: "table-row", children: [{ type: "table-cell", props: { text: "Day" } }, { type: "table-cell", props: { text: "Hours" } }] },
+        { type: "table-row", children: [{ type: "table-cell", props: { text: "Monday" } }, { type: "table-cell", props: { text: "8–18" } }] },
+      ],
+    }),
+  },
+  {
+    type: "table-row",
+    label: "Table row",
+    container: true,
+    parent: "table",
+    pending: "R8",
+    fields: [],
+    make: () => ({ type: "table-row", children: [{ type: "table-cell" }] }),
+  },
+  {
+    type: "table-cell",
+    label: "Table cell",
+    parent: "table-row",
+    pending: "R8",
+    fields: [{ key: "text", label: "Text", kind: "text" }, align],
+    make: () => ({ type: "table-cell" }),
+  },
+  {
     type: "part",
     label: "Part",
     templateOnly: true,
@@ -555,11 +659,10 @@ export function spec(type: string): Spec | undefined {
 // insertable lists node types a user may add in a scope. Menus need a menu
 // to point at; column only goes inside columns.
 export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
-  if (parentType === "columns") return specs.filter((s) => s.type === "column");
   // Some containers hold only one child type (social-links: social-link).
   if (parentType && specs.some((s) => s.parent === parentType)) return specs.filter((s) => s.parent === parentType && !s.pending);
   return specs.filter((s) => {
-    if (s.type === "column" || s.parent || s.pending) return false;
+    if (s.parent || s.pending) return false;
     if (s.templateOnly && scope !== "template") return false;
     if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;
     return true;

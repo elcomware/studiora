@@ -103,6 +103,9 @@ before Codex compiles it. Codex starts a batch only after Claude's
   insert, delete when unused. Every image field can pick a project image,
   upload one or take a web address. The canvas and static HTML show them.
   WordPress shipping them is X6 (Codex).
+- **S3 schema landed (2026-12-13)**: contract §2.3 (elements and rich
+  text). It is waiting for X7 before the R8 Elements and R9 Editor
+  controls switch on.
 
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4

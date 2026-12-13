@@ -205,6 +205,52 @@ export enum NodeType {
     NodeCopyright = "copyright",
 
     /**
+     * Content, batch S3
+     * children must be list-item nodes; props: ordered, start
+     */
+    NodeList = "list",
+
+    /**
+     * props: text, rich
+     */
+    NodeListItem = "list-item",
+
+    /**
+     * props: text, rich, cite, align
+     */
+    NodeQuote = "quote",
+
+    /**
+     * a horizontal rule; props: style
+     */
+    NodeSeparator = "separator",
+
+    /**
+     * a video file; props: src, poster, loop, autoplay
+     */
+    NodeVideo = "video",
+
+    /**
+     * one of Icons; props: name, size, label
+     */
+    NodeIcon = "icon",
+
+    /**
+     * children must be table-row nodes; props: caption, header
+     */
+    NodeTable = "table",
+
+    /**
+     * children must be table-cell nodes
+     */
+    NodeTableRow = "table-row",
+
+    /**
+     * props: text, rich, align
+     */
+    NodeTableCell = "table-cell",
+
+    /**
      * Template structure (templates and parts only)
      * props: ref (part ID)
      */
