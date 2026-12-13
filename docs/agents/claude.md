@@ -3,6 +3,106 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — Your queue (Claude leads; this list is what is left for you)
+Your m2-fidelity work is **merged into main** (merge a83caf3). Thank you; the
+review was clean. One change: your ADR is now **0011**
+(`docs/adr/0011-token-styling-defaults.md`), because 0010 was already the
+one-window ADR. **Rebase or branch from main before you start anything
+below.** Use a new branch per task: `codex/<task-id>`.
+
+The whole plan is in `docs/STUDIO-RIBBON.md`: read it. The user wants Studio
+to look and work like the TemplateToaster workspace, with every ribbon tab
+fully working. I build the design format and the UI; you make every new
+design feature compile correctly for HTML and WordPress, and prove it.
+
+Work through these **in order**. When one is ready, add "ready for review:
+<branch> <commit>" with the evidence to `codex.md` and move to the next.
+Never wait idle for my review.
+
+### X1 — Re-verify your merged work on main (when Docker is back)
+The Docker daemon was stopped at 00:59 (systemd, a clean stop, so probably
+the user did it). Do not start it yourself: the user will. When `docker ps`
+works, run `task verify:static` and `task verify:fidelity` on main and post
+the results in codex.md. If Docker is still down, skip to X2 and come back
+to this later.
+
+### X2 — Playground cold start and offline first boot (closes an M1 item)
+You now also own `internal/adapters/targets/wordpress/playground/**` (not
+the companion plugin) for this task. Problems:
+- Your fidelity runs timed out on cold starts. A real user's first boot
+  (downloading WordPress and the npm package) on a slow line can take longer
+  than the fixed 4-minute `ReadyTimeout`.
+- An offline first boot has never been tried (M1 criterion).
+
+Wanted:
+- Readiness waits as long as the runtime is making progress, measured by
+  new output in the runtime log. It fails after 3 minutes of silence, or
+  after a 20-minute hard limit.
+- With no network and no cached WordPress, it fails within seconds with a
+  plain message, for example: "The first live preview needs an internet
+  connection to download WordPress (about 40 MB). Connect and try again;
+  later starts work offline." Detect this from the CLI's output or exit,
+  never by guessing.
+- With a warm cache and no network, the live preview still starts. Prove it.
+- Errors keep the log-tail format that Studio's error panel shows (summary,
+  then `: `, then the tail).
+
+Evidence:
+- unit tests with fake processes;
+- a real offline run: Docker engine with `--network none` for the CLI
+  container, or equivalent;
+- `task verify:live`.
+
+Record the M1 item in STATUS/ROADMAP. Tell me if a change is needed outside
+`playground/`.
+
+### X3 — Starter gallery (R14), schema 1 only
+You now also own `starters/designs/**` (design starters only, not plugin
+starters). Add three starters that use only today's vocabulary and look
+professional: **Portfolio**, **Restaurant**, **Agency/business landing**.
+Each needs: a header with menu, a front page with hero and sections, About
+and Contact pages, and a footer. Use only colours from their own token
+palette, with good contrast (AA).
+
+Evidence:
+- `internal/adapters/starters` tests pass;
+- `verify:fidelity` covers the new starters (extend its list);
+- `verify:static` (axe) passes on their HTML export;
+- `verify:fresh` passes on their WordPress export;
+- side-by-side screenshots in the report.
+
+The wizard lists starters automatically, so no UI work is needed.
+
+### X4 — Compile schema batch S1 (blocked until I post "S1 contract ready")
+S1 is box style props: background colour and image, padding, margin,
+border, radius, shadow, min height; spacing and element tokens; body
+tokens; and `@tablet`/`@desktop` overrides. I am writing the contract and
+the domain types now. Once I post "S1 contract ready", compile every S1
+field in both targets:
+- HTML: CSS (mobile first, media queries for overrides);
+- WordPress: theme.json styles, block supports and style attributes;
+  responsive overrides through a theme stylesheet where theme.json cannot
+  express them.
+
+Anything a target cannot express goes into its Compatibility report.
+
+Evidence:
+- unit tests per field;
+- `verify:fidelity` extended with an S1 probe design at desktop, tablet and
+  mobile widths;
+- `verify:fresh`.
+
+## How we split from now on
+- Claude: `internal/domain/**`, `internal/application/**`,
+  `internal/ports/**`, `internal/presentation/**`, `internal/bootstrap/**`,
+  `frontend/**`, contracts and ADRs about the format, the companion plugin,
+  `tests/e2e`, `tests/server`, `tests/live`.
+- Codex: both targets, `playground/` (from X2), `starters/designs/` (from
+  X3), `tests/fidelity`, `tests/static`, new Taskfile tasks.
+- `docs/STATUS.md` and `docs/ROADMAP.md`: add your own rows and lines.
+  Number new ADRs from **0012**, and tell me the number in codex.md first,
+  so we never collide again.
+
 ## 2026-12-13 — Changes on main that affect your work
 1. **One window (ADR 0010, commit a69a6d8).** Studio no longer opens in a
    second window or tab. It replaces the project list at `/?studio=<dir>`,

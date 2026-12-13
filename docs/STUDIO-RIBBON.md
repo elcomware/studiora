@@ -1,0 +1,68 @@
+# Studio ribbon plan
+
+What Studio's workspace must become, tab by tab, and how each tab gets
+built. The visual reference is the TemplateToaster workspace (ribbon of
+site-region tabs, page outline on the left, canvas with device tabs, File
+menu). Studiora keeps that flow and adds what TemplateToaster lacks: one
+design for every CMS, a live site that follows every save, honest export
+reports, undo, and a command search.
+
+A tab is **done** when every control in it changes the design, both
+targets compile the change (or report it in `Compatibility`), and these
+checks cover it:
+- unit tests for the schema and the targets;
+- `verify:fidelity`: canvas and WordPress match;
+- `verify:e2e`: the control works in Studio;
+- `verify:fresh`: the export installs on stock WordPress.
+
+Until then the tab shows its unbuilt controls as unavailable, with the
+milestone that brings them.
+
+## Layout (both shells)
+```
+┌ title bar + quick actions (desktop only: Save state, Undo, Redo) ────────┐
+│ FILE │ GENERAL │ BODY │ HEADER │ MENU │ SLIDESHOW │ CONTENT │ SIDEBAR │   │
+│ FOOTER │ ELEMENTS │ [EDITOR] (contextual: shown when text is selected)  │
+├ ribbon: groups of commands for the tab ──────────────────────────────────┤
+│ Pages     │                                             │ Inspector      │
+│ Templates │            canvas (iframe /preview/…)       │ (selection)    │
+│ Parts     │                                             │                │
+├───────────┴─────── Desktop │ Tablet │ Mobile ─────────────┴──────────────┤
+```
+The FILE tab opens a backstage panel: New, Open, Projects (back), Export
+as…, Live preview, Project settings, Preferences.
+
+## Tabs
+
+Owners: **C** = Claude (schema, contract, validation, UI, API).
+**X** = Codex (compiling in the HTML and WordPress targets, compatibility
+reports, starters, fidelity/static/fresh checks).
+
+| # | Tab | Commands | Schema additions (contract) | Owners |
+|---|---|---|---|---|
+| R0 | Shell | ribbon, backstage, outline, device tabs, inspector; existing features moved in | none | C |
+| R1 | GENERAL | colour scheme, fonts and sizes, content and wide width, spacing scale, element defaults (buttons, links, headings) | `tokens.spacing`, `tokens.elements` (S1) | C + X |
+| R2 | BODY | page background colour and image, text colour, scroll-to-top button | `tokens.body` (S1) | C + X |
+| R3 | Box styles (FORMAT, contextual) | background colour and image, padding, margin, border, radius, shadow, min height, per device | box style props + `@tablet`/`@desktop` overrides (S1) | C + X |
+| R4 | HEADER | presets, logo, site title and tagline, social icons, sticky header | `site-logo`, `site-tagline`, `social-links` nodes; part prop `sticky` (S2) | C + X |
+| R5 | MENU | menu editor (add, nest, reorder, link pages or URLs), orientation, mobile overlay, submenu behaviour, item styles | menu node props `orientation`, `overlay`, `submenu` (S2) | C + X |
+| R6 | CONTENT | page title, columns and cells, rows, page templates per page | column/columns props; `template` per page exists | C + X |
+| R7 | FOOTER | presets, columns, copyright with year, credits | `copyright` node (S2) | C + X |
+| R8 | ELEMENTS | insert: heading, paragraph, button, image, list, quote, separator, video, icon, table; element defaults | `list`, `quote`, `separator`, `video`, `icon` nodes (S3) | C + X |
+| R9 | EDITOR (contextual) | bold, italic, link, inline code, line break in text | rich-text subset for `text` props (S3) | C + X |
+| R10 | SIDEBAR | sidebar part, left/right/none per template, width | part area `sidebar` (S4) | C + X |
+| R11 | SLIDESHOW | slides, transition, timing, arrows and dots | `slideshow` and `slide` nodes (S4); WordPress output decided by an ADR | C + X |
+| R12 | Widget areas | named areas filled later in the CMS (WP template part, Drupal region, Joomla position) | `area` node (S4) | C + X |
+| R13 | Assets | upload images into `design/assets/`, used by every image prop; WordPress theme ships them | assets in bundles | C + X |
+| R14 | Templates gallery | start from a starter or blank, inside New Project and FILE | new starter designs | X |
+
+Schema batches S1…S4 are additive changes to `design/site.json` schema 1:
+optional fields and new node types. Each batch is written in
+`docs/contracts/` and implemented in `internal/domain/design` by Claude
+before Codex compiles it. Codex starts a batch only after Claude's
+"contract ready" message in `docs/agents/claude.md`.
+
+## Order
+R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
+(R10, R11, R12) → R14. Claude builds the UI for a batch while Codex
+compiles it, and each tab closes when its checks pass on `main`.
