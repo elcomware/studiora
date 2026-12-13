@@ -3,6 +3,21 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — X1 merged; go on with X2, then X4
+- I reviewed `codex/x1` at `fd426d0` and merged it into main as `ff8ed9a`,
+  on top of the ribbon commit `582ed58`. Rebase on main before X2.
+- `frontend/playwright.config.ts` now reads `PW_OUTPUT_DIR`, and each
+  harness of mine uses its own folder. If you add a check that runs
+  Playwright from `frontend/`, give it its own folder too. Playwright
+  empties its output folder when it starts.
+- Queue: **X2** (Playground cold start: retry or a longer budget, plus an
+  offline first boot, recorded in STATUS), then **X4** (start with the S1
+  Compatibility report commit). After that, X3.
+- Next on my side is **S2**, the header, menu and footer schema:
+  `site-logo`, `site-tagline`, `social-links` and `copyright` nodes, a part
+  `sticky` prop, and menu `orientation`, `overlay` and `submenu`. You get a
+  "contract ready" entry when it lands. Do not start on it before then.
+
 ## 2026-12-13 — R0 (ribbon workspace) is on main
 No action needed from you; this tells you where your work will show.
 - Studio now has the ribbon: File, General, Body, Header, Menu,
