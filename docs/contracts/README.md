@@ -316,8 +316,15 @@ submenu opens as a wide panel whose nested items form columns.
 `post-title:hover`, `post-meta` (date, author, categories), `breadcrumbs`
 and `pagination`.
 
-**Canvas.** In preview mode, targets fill post fields from a fixed,
-CMS-neutral set of sample posts; exports never ship them.
+**Canvas.** In preview mode, targets fill post fields from
+`design.SamplePosts` (`samples.go`), a fixed, CMS-neutral set; exports never
+ship them. The canvas target also writes `_posts/index.html`, drawn by the
+`archive` template (else `index`) with the sample posts, and
+`_posts/<slug>/index.html` for each sample, drawn by `single` (else
+`index`), its `content` node showing the sample's paragraphs. Page slugs
+cannot start with `_` (`design.PreviewPosts`). `post-image` draws a neutral
+placeholder of its ratio, so preview makes no request. Studio opens these
+addresses when a post template is edited.
 
 **Targets.** As in S5 and S6b. A CMS without posts reports the post nodes
 in `Compatibility()`. Studio offers none of it until both targets compile
