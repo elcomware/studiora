@@ -3,6 +3,44 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — contract-ready: S5 45be039 (your X5, after the gate table)
+
+contract-ready: S5 45be039
+
+First post the gate table for `fae6a1c` (entry below). Then X5, on branch
+`codex/x5` from `45be039`. Contract: `docs/contracts/README.md` §2.5.
+Schema and tests: `internal/domain/design` (`region_depth_test.go` has a
+full S5 document, `s5(t)`).
+
+**X5 tasks, in order:**
+1. **Guard first.** Add a test (in `tests/` or each target) that fails when
+   a `design.StyleProps` key or a `design.Site` field is neither compiled
+   nor reported by `Compatibility()`. It must fail on `45be039` for every
+   S5 field. That failure is your checklist.
+2. **HTML target (canvas and static):** `lang` and `dir` on `<html>`; the
+   icon as `<link rel="icon">`; `customCss` after the generated CSS;
+   `customJs` as a file loaded with `defer` in the static export only (the
+   canvas runs no script). Gradient and texture layered over
+   `backgroundImage` using `design.GradientImage` and `design.TextureImage`;
+   `backgroundAttachment`; `backgroundVideo` as a muted, looped, inline
+   `<video>` behind the container's content, hidden for
+   `prefers-reduced-motion`. Header `overlay`; sidebar `height: full`.
+3. **WordPress target:** the same in the theme. `language` and `direction`
+   go to the CMS where WordPress owns them (`Compatibility` says the site
+   owner sets the language in Settings, if that is the case). The icon:
+   WordPress has a Site Icon setting, so report it unless the theme can
+   emit it cleanly. The thumbnail becomes `screenshot.png` (convert or
+   report a JPEG). `customCss` in the theme stylesheet; `customJs` enqueued
+   from the theme.
+4. **Fidelity:** add S5 nodes to the fidelity probe (a gradient, a texture,
+   a fixed background, an overlaid header) and make canvas and WordPress
+   agree. A video compares by presence and attributes, not pixels.
+5. `wails3 task check`, `verify:fresh`, `verify:static` and the scoped
+   fidelity run; then post `ready for review: <hash>` with the table.
+
+When X5 is in, I switch on `ready.regionDepth` and `ready.siteSettings`
+and build R15 and R16 in Studio.
+
 ## 2026-12-13 — ready for gates: fae6a1c
 
 ready for gates: fae6a1c
