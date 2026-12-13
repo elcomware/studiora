@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2026-12-13 — Complete WebKit timing comparison
+
+Reversing the browser launch order confirmed that one ArrowRight reached the second slide in all four fresh WebKit 390px runs. The first launch with no screenshot reached 350px by 4.002s and held through 6.776s. In the second launch the rail had already moved 348px within 155ms, before the viewport capture. The four-second diagnostic deadline produced the earlier failure. The raw reverse run is `/tmp/studiora-s4-arrow-candidate.kx4ogJzp/output/webkit-390-arrow-viewport-reverse-report.json`.
+
+## 2026-12-13 — WebKit follow-up and live gate retry
+
+The WebKit 390px capture mentioned below shows the second slide. In a follow-up, the first slide still hit-tested at 4.1s, and a viewport screenshot with no locator scrolling coincided with the rail moving to 350px. A separate browser launch reached the second slide within 177ms without taking a screenshot and held it there through 6.58s. The evidence shows variable ArrowRight timing in headless WebKit. All 32 explicit arrow link checks passed. See `/tmp/studiora-s4-arrow-candidate.kx4ogJzp/output/webkit-390-arrow-viewport-report.json`.
+
+The unfiltered draft fidelity run reached Playground's ready message on Agency, then timed out waiting for the first HTTP readiness response without taking screenshots. Its command exited 143 after starting Blank. I identified and stopped the orphan by its mount in the same test's temporary project. Each starter now has its own retained retry log and exit status under `/tmp/studiora-catalogue-candidate.RF01Rv0l`, using three Playground workers and the same readiness checks and renderer sources. `wails3 task check` passed on the Codex branch.
+
+## 2026-12-13 — Script-free Portfolio arrows on the S4 draft
+
+On the registered Portfolio Canvas at `page:home/2`, the slide strip took native Tab focus and showed its 2px outline in Chromium 160 and WebKit 27.2 at 390px and 1280px. The visible Previous and Next links reached the correct neighbor in all 32 pointer and keyboard activations. The arrow glyph contrast was 6.54:1 on sage and 6.66:1 on lavender.
+
+Direct ArrowRight on the focused strip advanced at both Chromium widths and at 1280px in WebKit. At 390px in WebKit the first context in each browser run stayed at `scrollLeft: 0`, once with reduced motion and once with normal motion. Three later contexts at that width reached 350px. The trace, motion retest, compiler digests and failure screenshot are in `/tmp/studiora-s4-arrow-candidate.kx4ogJzp`.
+
+## 2026-12-13 — Gallery static gate and R2 stock browser evidence on drafts
+
+The normal `wails3 task verify:static` passed in 276.040s on the hash-matched catalogue and S4 candidate. Blank, Simple, Agency, Portfolio and Restaurant were created through their registered starter IDs. Chromium crawled 34 pages across the nginx root and `/sub/`, checked 366 references and recorded 120 HTTP 200 browser responses with zero axe violations. The Portfolio home and both Blank S4 fixtures passed axe at both roots. Juniper's theme logo returned HTTP 200 on all eight Restaurant visits. The four authored starter files match `codex/x3` byte for byte. Scoped Go race tests passed for the catalogue, projects service and four affected target packages. Logs and source hashes are in `/tmp/studiora-catalogue-candidate.RF01Rv0l` and the browser reports are in `/tmp/studiora-static-268037537`. The unfiltered live fidelity and three new normal stock cases are running.
+
+The focused R2 draft passed 27 Chromium cases across Canvas and static root and sub-folder pages and 18 cases on actual stock WordPress 7.2 with no plugins. At 390px, 820px and 1280px the default-off link was absent. With the option enabled, Tab reached Back to top and Enter returned the page to 0px with page JavaScript disabled, both with and without reduced motion. Stock kept the origin, path and query when adding the fragment on the home and nested pages. The stock test removed its own resources and found zero remaining. Logs, browser evidence and source hashes are in `/tmp/studiora-r2-focused.nrKi8q9B`. Both result sets are tied to their draft snapshots pending comparison with the published main tree.
+
 ## 2026-12-13 — Fidelity measures rendered column boxes
 
 The column check now compares rendered border-box width, height and offsets within the parent. Its JSON snapshots still record computed CSS width, height and `box-sizing`. This corrects the Fieldwork Strategy comparison at `page:home/1/{0,1,2}`, where the same 24px padding on each edge produced two different CSS dimensions for the same visible card.
