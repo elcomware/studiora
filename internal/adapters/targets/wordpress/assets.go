@@ -83,12 +83,14 @@ func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, src
 	}
 	write(inner, srcs)
 	markup := inner.b.String()
-	h := fnv.New32a()
-	h.Write([]byte(markup))
-	id := fmt.Sprintf("%s%08x", assetPattern, h.Sum32())
 	for sentinel, code := range php {
 		markup = strings.ReplaceAll(markup, sentinel, code)
 	}
+	// The id is the hash of the final markup, file names included: two
+	// blocks alike but for their files must not share one pattern.
+	h := fnv.New32a()
+	h.Write([]byte(markup))
+	id := fmt.Sprintf("%s%08x", assetPattern, h.Sum32())
 	file := fmt.Sprintf(`<?php
 /**
  * Title: Studiora media %s

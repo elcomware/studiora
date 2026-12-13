@@ -41,6 +41,10 @@ func (Target) Info() ports.TargetInfo {
 	}
 }
 
+// fileProps are the node props whose value is a file: an assets/ value there
+// must be a name the theme can ship.
+var fileProps = map[string]bool{"src": true, "poster": true}
+
 // Compatibility reports design features WordPress output cannot carry yet.
 func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
@@ -56,12 +60,13 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
-				// Any content prop naming a design asset (an image or logo
-				// src, a video src or poster, …); style props are styleIssues'.
+				// The props that hold a file (an image or logo src, a video
+				// src or poster); background images are styleIssues'. Text
+				// that merely starts with "assets/" is not a file.
 				for _, k := range design.SortedKeys(n.Props) {
 					v := n.Props[k]
 					base, _, _ := strings.Cut(k, "@")
-					if _, style := design.StyleProps[base]; style || !strings.HasPrefix(v, "assets/") || themeAsset(v) != "" {
+					if !fileProps[base] || !strings.HasPrefix(v, "assets/") || themeAsset(v) != "" {
 						continue
 					}
 					out = append(out, design.Issue{Path: np,
@@ -77,6 +82,11 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	}
 	for _, t := range src.Design.Templates {
 		walk("template:"+t.ID, t.Nodes)
+	}
+	// Pages reach WordPress on the live site (live content), so their
+	// files are checked as well.
+	for _, p := range src.Design.Pages {
+		walk("page:"+p.ID, p.Nodes)
 	}
 	out = append(out, styleIssues(src.Design)...)
 	return append(out, tableIssues(src.Design)...)

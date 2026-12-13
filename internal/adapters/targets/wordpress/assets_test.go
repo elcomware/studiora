@@ -76,3 +76,38 @@ func TestThemeAssetNames(t *testing.T) {
 		}
 	}
 }
+
+// Found by Codex: two video blocks alike but for their files shared one
+// pattern id, so both played the later file. Each now has its own pattern
+// pointing at its own file.
+func TestAssetPatternsKeepTheirFiles(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[1].Nodes = append(d.Parts[1].Nodes,
+		design.Node{Type: design.NodeVideo, Props: map[string]string{"src": "assets/hero-clip.mp4"}},
+		design.Node{Type: design.NodeVideo, Props: map[string]string{"src": "assets/studio-preview.webm"}},
+	)
+	src := ports.Source{Kind: project.KindTheme, Name: "Bakery", Slug: "bake", Version: "1.0.0", Design: d,
+		Assets: map[string][]byte{"hero-clip.mp4": []byte("MP4"), "studio-preview.webm": []byte("WEBM")}}
+	bundles, err := Target{}.Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for name, data := range bundles[0].Files {
+		if strings.HasPrefix(name, "bake/patterns/studiora-asset-") {
+			files[name] = string(data)
+		}
+	}
+	var mp4, webm int
+	for _, p := range files {
+		if strings.Contains(p, "assets/hero-clip.mp4") {
+			mp4++
+		}
+		if strings.Contains(p, "assets/studio-preview.webm") {
+			webm++
+		}
+	}
+	if len(files) != 2 || mp4 != 1 || webm != 1 {
+		t.Errorf("want two patterns, one per video; got %d (mp4 %d, webm %d)", len(files), mp4, webm)
+	}
+}

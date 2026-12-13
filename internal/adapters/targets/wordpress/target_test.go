@@ -2,6 +2,7 @@ package wordpress
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -317,6 +318,24 @@ func TestCompatibility(t *testing.T) {
 	}
 	if len(video) != 3 || !strings.Contains(video[1], `"assets/Poster.png" (poster)`) || !strings.Contains(video[2], `"assets/clips/Demo.WEBM" (src)`) {
 		t.Errorf("video asset issues = %v", video)
+	}
+}
+
+// Found by Codex on a live page: pages were not walked, and paragraph text
+// starting with "assets/" was taken for a file.
+func TestCompatibilityPagesAndText(t *testing.T) {
+	d := loadStarter(t, "simple")
+	home := &d.Pages[0]
+	home.Nodes = append(home.Nodes,
+		design.Node{Type: design.NodeVideo, Props: map[string]string{"src": "assets/clips/Demo.WEBM"}},
+		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "assets/Chapter One"}})
+	var got []string
+	for _, i := range (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}) {
+		got = append(got, i.Path+" "+i.Message)
+	}
+	want := fmt.Sprintf("page:%s/%d", home.ID, len(home.Nodes)-2)
+	if len(got) != 1 || !strings.HasPrefix(got[0], want+" ") || !strings.Contains(got[0], "Demo.WEBM") {
+		t.Errorf("issues = %v, want one for the video at %s", got, want)
 	}
 }
 
