@@ -703,6 +703,18 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading.locator("a")).toHaveAttribute("href", "https://example.com/hours");
   await expect(freshHeading).toHaveText("Fresh bread, every morning");
+  // S6 (R18): underline a word and colour another with a site colour; the
+  // canvas draws them with the colour preset class.
+  await selectWord("Fresh");
+  await page.locator('[data-command="underline"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading.locator("u")).toHaveText("Fresh");
+  await selectWord("every");
+  await page.locator('[data-command="inline-colour"]').click();
+  await inspector.getByRole("group", { name: "Colour of the selected words" }).getByRole("button").first().click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading.locator("span.has-inline-color")).toHaveText("every");
+  await expect(freshHeading).toHaveText("Fresh bread, every morning");
 
   // Content (R6): the home page's template shows the page title, then
   // hides it; Rows and cells adds a row whose cells are re-laid.

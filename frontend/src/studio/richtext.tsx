@@ -18,7 +18,24 @@ export const safeURL = (u: string) => {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const wrap: Record<string, string> = { b: "strong", strong: "strong", i: "em", em: "em", code: "code" };
+const wrap: Record<string, string> = {
+  b: "strong",
+  strong: "strong",
+  i: "em",
+  em: "em",
+  code: "code",
+  // S6 (R18): underline, strike, sub and superscript, highlight.
+  u: "u",
+  s: "s",
+  strike: "s",
+  del: "s",
+  sub: "sub",
+  sup: "sup",
+  mark: "mark",
+};
+
+// A colour span (S6) names a colour of the design by its slug.
+const colourSlug = /^[a-z0-9][a-z0-9-]*$/;
 
 // serialize turns an editor's DOM into rich text and its plain words.
 // formatted is false when there is nothing but text.
@@ -74,6 +91,9 @@ export function serialize(root: Node): { rich: string; text: string; formatted: 
       } else if (wrap[tag]) {
         rich += `<${wrap[tag]}>${inner.rich}</${wrap[tag]}>`;
         formatted = true;
+      } else if (tag === "span" && colourSlug.test(el.dataset.color ?? "")) {
+        rich += `<span data-color="${el.dataset.color}">${inner.rich}</span>`;
+        formatted = true;
       } else {
         rich += inner.rich;
       }
@@ -86,7 +106,38 @@ export function serialize(root: Node): { rich: string; text: string; formatted: 
 type Active = { exec: (cmd: RichCommand) => void };
 let active: Active | null = null;
 
-export type RichCommand = "bold" | "italic" | "link" | "code" | "line-break";
+export type RichCommand =
+  | "bold"
+  | "italic"
+  | "link"
+  | "code"
+  | "line-break"
+  | "underline"
+  | "strike"
+  | "subscript"
+  | "superscript"
+  | "highlight"
+  | "colour";
+
+export type RichColour = { slug: string; name: string; value: string };
+
+// paint shows colour spans in their colour inside the field; the style is
+// for display only and never serialized.
+function paint(root: HTMLElement, colours: RichColour[]) {
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>("span[data-color]")))
+    el.style.color = colours.find((c) => c.slug === el.dataset.color)?.value ?? "";
+}
+
+// wrapSelection puts the selected words in a new element.
+function wrapSelection(make: () => HTMLElement) {
+  const sel = window.getSelection();
+  if (!sel?.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  const el = make();
+  el.appendChild(r.extractContents());
+  if (!el.textContent) return;
+  r.insertNode(el);
+}
 
 // richCommand applies an Editor tab command to the open rich text field.
 // It returns false when no field is open.
@@ -101,11 +152,16 @@ export function RichText(props: {
   label: string;
   text: string;
   rich: string;
+  colours?: RichColour[];
   onChange: (text: string, rich: string) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const range = useRef<Range | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
+  const [colouring, setColouring] = useState(false);
+  const colours = props.colours ?? [];
+  const coloursRef = useRef(colours);
+  coloursRef.current = colours;
   const emit = () => {
     if (!el.current) return;
     const out = serialize(el.current);
@@ -121,6 +177,7 @@ export function RichText(props: {
     const e = el.current;
     if (!e || document.activeElement === e) return;
     if (serialize(e).rich !== serialize(fromHTML(shown)).rich) e.innerHTML = shown;
+    paint(e, coloursRef.current);
   }, [shown]);
 
   const restore = () => {
@@ -153,6 +210,24 @@ export function RichText(props: {
           case "line-break":
             document.execCommand("insertLineBreak");
             break;
+          case "underline":
+            document.execCommand("underline");
+            break;
+          case "strike":
+            document.execCommand("strikeThrough");
+            break;
+          case "subscript":
+            document.execCommand("subscript");
+            break;
+          case "superscript":
+            document.execCommand("superscript");
+            break;
+          case "highlight":
+            wrapSelection(() => document.createElement("mark"));
+            break;
+          case "colour":
+            setColouring(true);
+            return;
           case "code": {
             const sel = window.getSelection();
             if (!sel?.rangeCount) break;
@@ -176,6 +251,19 @@ export function RichText(props: {
       if (active === me) active = null;
     };
   }, []);
+
+  const applyColour = (slug: string) => {
+    restore();
+    if (slug)
+      wrapSelection(() => {
+        const span = document.createElement("span");
+        span.dataset.color = slug;
+        return span;
+      });
+    if (el.current) paint(el.current, colours);
+    setColouring(false);
+    emit();
+  };
 
   const applyLink = (url: string) => {
     restore();
@@ -221,8 +309,19 @@ export function RichText(props: {
           <button onClick={() => applyLink("")}>Remove link</button>
         </div>
       )}
+      {colouring && (
+        <div className="rich-link" role="group" aria-label="Colour of the selected words">
+          {colours.map((c) => (
+            <button key={c.slug} className="swatch-btn" onClick={() => applyColour(c.slug)} aria-label={`Colour ${c.name}`}>
+              <span className="swatch" style={{ background: c.value }} /> {c.name}
+            </button>
+          ))}
+          <button onClick={() => setColouring(false)}>Cancel</button>
+        </div>
+      )}
       <p className="muted small">
-        Select words, then use Editor: Bold, Italic, Link, Code or Line break (Ctrl+B and Ctrl+I work too).
+        Select words, then use Editor: Bold, Italic, Underline, Strike, Link, Colour and more (Ctrl+B, Ctrl+I and Ctrl+U work
+        too).
       </p>
     </div>
   );

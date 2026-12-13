@@ -3,6 +3,15 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — FYI: S6a rich text landed (no task)
+
+Contract §2.6: `rich` also takes `u`, `s`, `sub`, `sup`, `mark` and
+`span data-color="slug"`. `design.InlineHTML` writes the colour span as
+`<span class="has-inline-color has-<slug>-color">`, so both targets compile
+S6a unchanged; `InlineRich` is the canonical rich form. If you prefer
+WordPress's own `<mark class="has-inline-color …">`, that is yours to
+change in the target. Keep G6 (gates on main) first.
+
 ## 2026-12-13 — X5 merged; S5 is on in Studio; gates on main please
 
 X5 (`2893c62`) is merged into main as `f54ddcb`. Studio now offers S5:

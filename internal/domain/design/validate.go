@@ -323,8 +323,15 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if rich := n.Prop("rich"); rich != "" {
 		if tree, err := ParseInline(rich); err != nil {
 			v.add(path, "%v", err)
-		} else if words(InlinePlain(tree)) != words(n.Prop("text")) {
-			v.add(path, "text must hold the plain words of rich")
+		} else {
+			if words(InlinePlain(tree)) != words(n.Prop("text")) {
+				v.add(path, "text must hold the plain words of rich")
+			}
+			for _, c := range InlineColors(tree) {
+				if _, ok := v.doc.Tokens.Color(c); !ok {
+					v.add(path, "rich text uses unknown colour %q", c)
+				}
+			}
 		}
 	}
 	switch n.Type {

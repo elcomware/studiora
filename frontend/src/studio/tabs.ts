@@ -1117,6 +1117,17 @@ function baseTabs(ctx: TabContext): Tab[] {
             ],
           },
           {
+            label: "Text effects",
+            commands: [
+              { ...richCmd(ctx, "underline", "Underline", "underline", "underline"), small: true },
+              { ...richCmd(ctx, "strike", "Strike", "strike", "strike"), small: true },
+              { ...richCmd(ctx, "highlight", "Highlight", "highlight", "highlight"), small: true },
+              { ...richCmd(ctx, "subscript", "Subscript", "subscript", "subscript"), small: true },
+              { ...richCmd(ctx, "superscript", "Superscript", "superscript", "superscript"), small: true },
+              { ...richCmd(ctx, "inline-colour", "Colour of words", "textColor", "colour"), small: true },
+            ],
+          },
+          {
             label: "Paragraph",
             commands: (["left", "center", "right"] as const).map((a) => alignCmd(ctx, node.props?.textAlign ?? "", a)),
           },

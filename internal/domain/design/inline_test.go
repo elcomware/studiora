@@ -2,6 +2,7 @@ package design
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,9 @@ func TestParseInlineRoundTrip(t *testing.T) {
 		{"<code>x &gt; y</code>", "<code>x &gt; y</code>", "x > y"},
 		{"it&#39;s &quot;fine&quot;", "it&#39;s &#34;fine&#34;", `it's "fine"`},
 		{"", "", ""},
+		// S6: underline, strike, sub and superscript, highlight, colour.
+		{"<u>under</u> <s>old</s> H<sub>2</sub>O x<sup>2</sup> <mark>key</mark>", "<u>under</u> <s>old</s> H<sub>2</sub>O x<sup>2</sup> <mark>key</mark>", "under old H2O x2 key"},
+		{`<span data-color="accent">red <strong>bold</strong></span>`, `<span class="has-inline-color has-accent-color">red <strong>bold</strong></span>`, "red bold"},
 	} {
 		tree, err := ParseInline(c.in)
 		if err != nil {
@@ -29,10 +33,12 @@ func TestParseInlineRoundTrip(t *testing.T) {
 		if got := InlinePlain(tree); got != c.plain {
 			t.Errorf("%q: plain %q, want %q", c.in, got, c.plain)
 		}
-		// Canonical output parses to the same tree.
-		again, err := ParseInline(InlineHTML(tree))
-		if err != nil || InlineHTML(again) != InlineHTML(tree) {
-			t.Errorf("%q: canonical form does not round-trip: %v", c.in, err)
+		// The canonical rich form parses back to the very same tree. (This
+		// replaces re-parsing InlineHTML, which since S6 writes colour as
+		// site classes; comparing trees is the stricter check.)
+		again, err := ParseInline(InlineRich(tree))
+		if err != nil || !reflect.DeepEqual(again, tree) {
+			t.Errorf("%q: canonical form does not round-trip: %v (%q)", c.in, err, InlineRich(tree))
 		}
 	}
 }
@@ -56,10 +62,31 @@ func TestParseInlineRefuses(t *testing.T) {
 		{"<strong/>", "must have content"},
 		{`<br class="x">`, "takes no attributes"},
 		{"<STRONG>x</STRONG>", "<STRONG> is not allowed"},
+		{`<span>x</span>`, `exactly data-color`},
+		{`<span data-color="Red">x</span>`, `exactly data-color`},
+		{`<span data-color="a" style="x">x</span>`, `exactly data-color`},
+		{`<span style="color:red">x</span>`, `exactly data-color`},
+		{`<u class="x">x</u>`, "takes no attributes"},
+		{"<font>x</font>", "<font> is not allowed"},
 	} {
 		_, err := ParseInline(c.in)
 		if err == nil || !errors.Is(err, ErrInline) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: err %v, want %q", c.in, err, c.want)
 		}
 	}
+}
+
+// S6: a colour span must name a colour of the design, and its words count
+// as text like any other.
+func TestRichTextColours(t *testing.T) {
+	d := load(t, "simple")
+	slug := d.Tokens.Colors[0].Slug
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeParagraph, Props: map[string]string{
+		"text": "Hot bread", "rich": `<span data-color="` + slug + `">Hot</span> <u>bread</u>`,
+	}})
+	if errs := issues(t, d); len(errs) != 0 {
+		t.Fatalf("valid colour refused: %v", errs)
+	}
+	d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1].Props["rich"] = `<span data-color="nope">Hot</span> bread`
+	expectIssue(t, d, `rich text uses unknown colour "nope"`)
 }

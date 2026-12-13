@@ -216,6 +216,25 @@ as the content column) or `full` (at least the window's height).
 `StyleProps` key and every `site` field is compiled or reported. Studio
 offers none of it until both targets do.
 
+### 2.6 Batch S6a: rich-text additions (additive)
+Defined in `inline.go` and `validate.go`; tests in `inline_test.go`. Plan:
+R18; audit row 14. (S6b, element styles, rotation, entrance animation,
+anchors, map and video embeds, follows as its own contract-ready entry.)
+
+`rich` also accepts `<u>`, `<s>`, `<sub>`, `<sup>`, `<mark>` (no
+attributes) and `<span data-color="slug">`, where `slug` is a
+`tokens.colors` slug (the validator checks it) and is the span's only
+attribute. `InlinePlain` is unchanged: the new tags carry words like
+`<strong>`.
+
+`design.InlineRich` writes the canonical `rich` form, which parses back to
+the same tree. `design.InlineHTML` writes site output: as before, plus a
+colour span as `<span class="has-inline-color has-<slug>-color">`, the
+colour preset class both targets already define. Targets that write rich
+text with `InlineHTML` compile S6a with no change; a target may write its
+own form (WordPress core writes inline colour as
+`<mark class="has-inline-color has-<slug>-color">`).
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -266,6 +285,7 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
 | 2026-12-13 | Design schema 1 (additive): `tokens.scrollToTop` (R2). |
+| 2026-12-13 | Design schema 1, batch S6a (additive): rich text accepts `u`, `s`, `sub`, `sup`, `mark` and `span data-color`; `InlineRich` added; `InlineHTML` writes colour spans as preset classes. |
 | 2026-12-13 | Design schema 1, batch S5 (additive): `site` (language, direction, icon, thumbnail, customCss, customJs); style props `gradientFrom`, `gradientTo`, `gradientAngle`, `texture`, `textureTone`, `backgroundAttachment`, `backgroundVideo`; part `overlay`; `Template.sidebar.height`. |
 | 2026-12-13 | Design schema 1, batch S4 (additive): part area `sidebar`, `Template.sidebar`, `slideshow`/`slide`, `area` nodes. |
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |

@@ -67,6 +67,7 @@ export function NodeInspector(props: {
             label={f.label}
             text={node.props?.text ?? ""}
             rich={node.props?.rich ?? ""}
+            colours={doc.tokens.colors ?? []}
             onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
           />
         ) : (
