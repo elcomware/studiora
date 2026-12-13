@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13 — Fidelity measures rendered column boxes
+
+The column check now compares rendered border-box width, height and offsets within the parent. Its JSON snapshots still record computed CSS width, height and `box-sizing`. This corrects the Fieldwork Strategy comparison at `page:home/1/{0,1,2}`, where the same 24px padding on each edge produced two different CSS dimensions for the same visible card.
+
+Pinned Chromium reproduced the old failure and passed with the new measurement. The same test narrowed and shortened a rendered card by 24px, then moved the second card down by 24px, and confirmed that the real comparison still reports each difference. Evidence is in `/tmp/studiora-column-geometry.d4oYNeNQ/{red.log,green.json}`. This addresses only the measurement described above. The X3 catalogue and asset intake requests, X3 renderer differences, and the S2, S3 and S4 failures below still apply.
+
 ## 2026-12-13 — Unfiltered fidelity on the published S4 compiler
 
 `wails3 task verify:fidelity` compared all 24 page and viewport pairs in 431.076s on verification commit `b759a2a` rebased to `bf290f5`. Simple passed. Blank failed only on the widget paragraph top margins at `part:fidelity-s4-sidebar/0/1/0` and `part:fidelity-s4-left-sidebar/0/1/0` at 390px, 820px and 1280px, and on the autoplay restart while Next stayed hovered and focused at `page:fidelity-s4-left/0/2` at 1280px. Left and right sidebars and manual slide reachability passed. The log is `/tmp/studiora-s4-main-fidelity.iaUB1kC5/fidelity.log`. The paired screenshots and computed snapshots are in `/tmp/studiora-fidelity-2727197784`.

@@ -36,10 +36,7 @@ const components = {
   group: [".group", ".wp-block-group:not(.studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
     [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
   columns: [".columns", ".wp-block-columns:not(.with-sidebar)", [...box, "margin-top", "margin-bottom"]],
-  "column geometry": [
-    ".columns > .column", ".wp-block-columns:not(.with-sidebar) > .wp-block-column",
-    ["width", "height", "left in parent", "top in parent"],
-  ],
+  "column geometry": [".columns > .column", ".wp-block-columns:not(.with-sidebar) > .wp-block-column"],
 };
 const containers = new Set(["body", "content width", "content child width", "group", "columns", "column geometry"]);
 
@@ -55,17 +52,30 @@ const knownDifferences = [
 function sample(elements, { properties, text = true }) {
   return elements.map(element => {
     const style = getComputedStyle(element);
-    const property = key => {
-      if (key === "left in parent" || key === "top in parent") {
-        const axis = key.startsWith("left") ? "left" : "top";
-        return element.getBoundingClientRect()[axis] - element.parentElement.getBoundingClientRect()[axis];
-      }
-      return style.getPropertyValue(key);
-    };
     return {
       tag: element.localName,
       text: text ? element.textContent.replace(/\s+/g, " ").trim() : "",
-      style: Object.fromEntries(properties.map(key => [key, property(key)])),
+      style: Object.fromEntries(properties.map(key => [key, style.getPropertyValue(key)])),
+    };
+  });
+}
+
+function sampleColumns(elements) {
+  return elements.map(element => {
+    const rect = element.getBoundingClientRect();
+    const parent = element.parentElement.getBoundingClientRect();
+    const { width, height, boxSizing } = getComputedStyle(element);
+    return {
+      tag: element.localName,
+      text: "",
+      style: {
+        "border-box width": rect.width,
+        "border-box height": rect.height,
+        "left in parent": rect.left - parent.left,
+        "top in parent": rect.top - parent.top,
+      },
+      // Keep the CSS dimensions so the report can explain box-model differences.
+      computedDimensions: { width, height, boxSizing },
     };
   });
 }
@@ -73,7 +83,8 @@ function sample(elements, { properties, text = true }) {
 async function inspect(page, targetIndex, pair) {
   const data = { adminToolbar: await page.locator("#wpadminbar").isVisible() };
   for (const [component, definition] of Object.entries(components)) {
-    data[component] = await page.locator(definition[targetIndex]).evaluateAll(sample, {
+    const sampler = component === "column geometry" ? sampleColumns : sample;
+    data[component] = await page.locator(definition[targetIndex]).evaluateAll(sampler, {
       properties: definition[2], text: !containers.has(component),
     });
   }
