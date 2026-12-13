@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
@@ -132,7 +133,7 @@ body > :not(.skip-link) + *,
 :where(.list, .quote, .video) { margin: 0; }
 .list { padding-left: 1.5em; }
 .quote { padding-left: 1.25em; border-left: 4px solid currentColor; }
-.quote p { font-size: var(--title-size); }
+.quote p { font-size: var(--studiora-quote-font-size, var(--title-size)); }
 .quote cite { display: block; margin-top: .5rem; font-size: var(--size-small, .875rem); font-style: normal; }
 .separator { border: 0; border-top: 2px solid currentColor; width: 100px; margin-left: auto; margin-right: auto; opacity: .4; }
 .separator.is-style-wide { width: 100%; }
@@ -173,5 +174,9 @@ body > :not(.skip-link) + *,
 	elementRules(&b, t, preview)
 	nodeRules(&b, d, preview)
 	b.WriteString(stylecss.BackgroundVideoCSS)
+	if consent.Uses(d) || consent.UsesRatio(d) {
+		b.WriteString(consent.CSS)
+	}
+	stylecss.WriteEntranceKeyframes(&b, d)
 	return b.String()
 }

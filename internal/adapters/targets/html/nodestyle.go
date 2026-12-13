@@ -43,6 +43,9 @@ var elementSelectors = map[string]string{
 	"heading": "h1, h2, h3, h4, h5, h6",
 	"h1":      "h1", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6",
 	"site-title": ".site-title", "menu": ".menu",
+	"paragraph": "p:where(:not(.site-title, .site-tagline, .copyright, .quote p))",
+	"quote":     ".quote", "separator": ".separator", "list": ".list",
+	"table": ".table", "table-header": ".table thead th",
 }
 
 // elementRules writes tokens.body and tokens.elements in their layer.
@@ -57,7 +60,11 @@ func elementRules(b *strings.Builder, t design.Tokens, preview bool) {
 	}
 	for _, key := range design.ElementKeys {
 		if m := t.Elements[key]; len(m) > 0 {
-			o.Rules(&inner, t, "", elementSelectors[key], m)
+			var kind design.NodeType
+			if key == "quote" {
+				kind = design.NodeQuote
+			}
+			o.Rules(&inner, t, kind, elementSelectors[key], m)
 		}
 	}
 	fmt.Fprintf(b, "@layer %s {\n%s}\n", layerElements, inner.String())

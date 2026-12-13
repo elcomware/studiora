@@ -42,8 +42,9 @@ func (w *blockWriter) siteLogoBlock(n design.Node, src string) {
 	if alt == "" {
 		alt = w.name
 	}
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("image", attrs)
-	w.raw(fmt.Sprintf(`<figure class="%s"><a href="/"><img src="%s" alt="%s"%s/></a></figure>`, class, esc(src), esc(alt), style))
+	w.raw(fmt.Sprintf(`<figure class="%s"%s><a href="/"><img src="%s" alt="%s"%s/></a></figure>`, class, id, esc(src), esc(alt), style))
 	w.close("image")
 }
 
@@ -56,8 +57,9 @@ func (w *blockWriter) paragraph(n design.Node, className, text string) {
 		class = "has-text-align-" + a + " " + class
 	}
 	class = join(class, classed(n, attrs))
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("paragraph", attrs)
-	w.raw(`<p class="` + class + `">` + esc(text) + `</p>`)
+	w.raw(`<p class="` + class + `"` + id + `>` + esc(text) + `</p>`)
 	w.close("paragraph")
 }
 
@@ -74,11 +76,13 @@ func (w *blockWriter) socialLinks(n design.Node) {
 		attrs["layout"] = map[string]any{"type": "flex", "justifyContent": justifyWP[j]}
 	}
 	class := join("wp-block-social-links "+sizeClass+" is-style-logos-only", classed(n, attrs))
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("social-links", attrs)
-	w.raw(`<ul class="` + class + `">`)
+	w.raw(`<ul class="` + class + `"` + id + `>`)
 	for _, c := range n.Children {
 		a := map[string]any{"url": c.Prop("url"), "service": c.Prop("service"), "label": design.SocialLabel(c)}
 		classed(c, a)
+		dynamicAnchor(c, a)
 		w.void("social-link", a)
 	}
 	w.raw(`</ul>`)
@@ -91,6 +95,7 @@ func (w *blockWriter) templatePart(n design.Node) {
 	part, _ := w.doc.Part(n.Prop("ref"))
 	attrs := map[string]any{"slug": part.ID, "area": wpArea(part.Area)}
 	classed(n, attrs)
+	dynamicAnchor(n, attrs)
 	if !part.Sticky && !part.Overlay {
 		w.void("template-part", attrs)
 		return

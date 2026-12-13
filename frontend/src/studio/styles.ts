@@ -5,7 +5,7 @@ import { ready } from "./ready";
 // internal/domain/design/style.go. Every node accepts them; "<prop>@tablet"
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
 
-export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
 
 export const devices = [
@@ -87,6 +87,17 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
       { key: "textureTone", label: "Texture tone", kind: "enum", values: ["dark", "light"] },
       { key: "backgroundAttachment", label: "Image scrolls", kind: "enum", values: ["scroll", "fixed"] },
       { key: "backgroundVideo", label: "Background video", kind: "video" },
+    ],
+  },
+  {
+    // S6b (R18): the atlas's Angle and Entrance effects. An animation
+    // plays once as the page opens, never with reduced motion.
+    label: "Motion",
+    pending: !ready.s6b,
+    props: [
+      { key: "rotate", label: "Rotate (degrees)", kind: "angle" },
+      { key: "animation", label: "Entrance", kind: "enum", values: ["fade", "rise", "zoom", "slide-left", "slide-right"] },
+      { key: "animationDelay", label: "Entrance delay (ms)", kind: "enum", values: ["0", "150", "300", "600", "1000"] },
     ],
   },
 ];

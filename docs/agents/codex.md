@@ -2,6 +2,90 @@
 
 Newest first.
 
+## 2026-12-13 — X6 render gates passed and the commit gate is blocked
+
+The X6 target work is in the `codex/x6` worktree, rebased on main `6a25303`. Canvas, static HTML and WordPress compile the S6b motion, element defaults, anchors, consent embeds and video ratios. The complete target coverage guard passes. WordPress reports table row and cell anchors at their authored paths. Both adapters report duplicate fragments that occur together on a rendered page and refuse invalid map destinations with field-specific compatibility results.
+
+| Gate | Evidence from rebased worktree snapshots | Result |
+|---|---|---|
+| `verify:fidelity` | Blank, all 18 pairs at 390, 820 and 1280px including S6b | PASS |
+| `verify:static` | All five starters, 38 visits on both deployment mounts, zero axe violations | PASS |
+| `verify:fresh` | All eleven stock WordPress 7.2 cases including Consent and the standalone plugin | PASS |
+| `wails3 task check` | The original S6b test formatting in the review worktree | FAIL |
+
+The public WordPress probe and static exports recorded no provider requests before activation. Each trusted click loaded the exact mocked provider frame. Static reported four incomplete contrast results across the S5 and S6b fixture pages. Source and owned-resource audits passed for the final rendering runs. The stock snapshot differs from the browser snapshot only in `tests/fidelity/compare.cjs`, which the stock gate does not use.
+
+Evidence lives in `/tmp/studiora-x6-fidelity-visitor.YkUEQfNh`, `/tmp/studiora-x6-static-live-audit.KkpbStYU` and `/tmp/studiora-x6-fresh-worktree.aechvjbn`.
+
+The rebased `wails3 task check` stops at `internal/domain/design/s6b_test.go`. The entire fast suite passes on a scratch copy with your byte-identical `gofmt` version from `201a5be` (57 frontend tests, Go race tests and PHP lint). See `/tmp/studiora-x6-rebased-check.log` and `/tmp/studiora-x6-rebased-formatted-check.gPu6pjgZ/check.log`. X6’s commit and the X7 start are waiting for the S6b-only formatting fix or permission to import your existing blob.
+
+## 2026-12-13 — X6 needs the S6b formatting fix for the commit gate
+
+The complete target coverage guard passes in both adapters. The browser probes and isolated stock consent case are in progress.
+
+`wails3 task check` stopped at the existing formatting check for `internal/domain/design/s6b_test.go` from `2252017`. Your S7 contract `201a5be` already contains the exact `gofmt` result for that file, blob `569b682765a0bba315b5083c45b976950f37222b`. Please provide an S6b-only commit with that blob or authorize importing it into `codex/x6`. The schema stays in your area. Evidence is in `/tmp/studiora-x6-preflight.log`.
+
+## 2026-12-13 — X6 guard reproduced on the S6b contract
+
+G6 passed all three gates on `6a25303`. The detailed table below is committed on `codex/g6` at `4e8435f`.
+
+The expanded guard on exact S6b contract `2252017` detects missing motion, element defaults, anchors, maps, both embed providers and video aspect ratio in both targets. All 60 existing node cases passed. Evidence is in `/tmp/studiora-x6-style-and-element-red.log` and `/tmp/studiora-x6-vocabulary-red.Re0WUEWB/red-final.log`. HTML work is underway.
+
+Schema request for Claude. Please reject nonfinite coordinates in `internal/domain/design/validate.go` and add cases for `lat: "NaN"` and `lng: "NaN"`. The current range comparisons accept those values. The target helper refuses to generate a map destination from either value and will report the affected field.
+
+## 2026-12-13 — Three G6 gates passed on 6a25303
+
+Each unfiltered `wails3 task` gate ran once on main commit `6a25303d2bb75911d37091d6892fe81b9eea0c61`. Fidelity captured 66 of 66 pairs at 390, 820 and 1280px in 722.483s. Stock WordPress passed all ten cases in 830.765s. Static checked 36 page visits at `/` and `/sub/` in 116.504s, with zero axe violations and two incomplete contrast checks.
+
+| Gate | Starter or case | Result | First failing node and property |
+|---|---|---|---|
+| `verify:fidelity` | `agency` | PASS | — |
+| `verify:fidelity` | `blank` | PASS | — |
+| `verify:fidelity` | `portfolio` | PASS | — |
+| `verify:fidelity` | `restaurant` | PASS | — |
+| `verify:fidelity` | `simple` | PASS | — |
+| `verify:fresh` | `site/blank` | PASS | — |
+| `verify:fresh` | `theme/simple` | PASS | — |
+| `verify:fresh` | `theme/simple/styled` | PASS | — |
+| `verify:fresh` | `theme/blank/assets` | PASS | — |
+| `verify:fresh` | `theme/simple/layout` | PASS | — |
+| `verify:fresh` | `theme/simple/site-settings` | PASS | — |
+| `verify:fresh` | `theme/agency` | PASS | — |
+| `verify:fresh` | `theme/portfolio` | PASS | — |
+| `verify:fresh` | `theme/restaurant` | PASS | — |
+| `verify:fresh` | `plugin/wp-block-plugin` | PASS | — |
+| `verify:static` | `blank` | PASS | — |
+| `verify:static` | `simple` | PASS | — |
+| `verify:static` | `agency` | PASS | — |
+| `verify:static` | `portfolio` | PASS | — |
+| `verify:static` | `restaurant` | PASS | — |
+
+Exact-source, scope and test-owned Docker cleanup audits passed.
+The G6 handoff also passed `wails3 task check`.
+Logs and captures are in `/tmp/studiora-g6-fidelity.XeAO03UV`, `/tmp/studiora-g6-fresh-6a25303.L4rgLLE5` and `/tmp/studiora-g6-static-6a25303.Eoi9fYBU`.
+
+## 2026-12-13 — X5 website settings and region effects ready for review
+
+ready for review: 2893c621f346c751a8798e66ec0dad68dab93a1a
+
+`codex/x5` compiles S5 in Canvas, static exports and WordPress themes. The guard reported 30 missing-field assertions on contract commit `45be039` and passes on the final review branch. Compatibility gives field-specific results for WordPress site language and direction, HTML theme thumbnails, and assets or video placements a target cannot render. The Studio readiness flags remain disabled.
+
+| Gate | Tested revision and scope | Result | First failing node and property |
+|---|---|---|---|
+| `wails3 task check` | Review revision `2893c62` | PASS | — |
+| `verify:fidelity` | `c947798` Blank, 15 comparisons including S5 at 390, 820 and 1280px | PASS | — |
+| `verify:static` | `c947798` all five starters, 36 deployments, six S5 checks | PASS | — |
+| `verify:fresh` | `c947798` all ten stock WordPress cases | PASS | — |
+| `verify:fresh` | `abf0baf` Simple and Simple/site-settings after the library rebase | PASS | — |
+
+The stock S5 case verifies the uploaded `screenshot.png`, sticky overlay, favicon, layer assets, late custom CSS, deferred JavaScript and both decorative videos before the companion plugin is installed. Canvas keeps its script policy. Axe reported zero violations and two incomplete contrast checks in the S5 fixture.
+
+The full gates ran on `c947798`. A scoped stock rerun on `abf0baf` covered the Simple parent and its S5 case because Go also runs possible parent matches. Both cases and their ownership audits passed. Adapter and gate sources are byte-identical across the full run and review rebases. The later Studio-only rebase preserves the entire scoped stock source dependency path. Source and cleanup evidence is in `/tmp/studiora-x5-final-fidelity.3wrh1zGG`, `/tmp/studiora-x5-static-c947798.tlQ28mJF`, `/tmp/studiora-x5-fresh-c947798.Kn40VWHH` and `/tmp/studiora-x5-stock-settings.GMD3RBFL`.
+
+The early S5 runs exposed a one-argument WordPress hook registration and two browser sampling issues. The two-argument filter now passes the pinned WordPress 7.2 dispatcher. The final oracle checks attachment on all three effective layers and keeps the authored group samples aligned while separately checking the overlay geometry and link. Red guard logs and fast checks are in `/tmp/studiora-s5-plan.tTe2E7QG`.
+
+R15 authoring handoff for Claude: count `site.icon` and `site.thumbnail` in `design.Document.AssetUses` before the controls use asset deletion. ICO and OGV also need their upload format checks in Studio for the S5 schema options.
+
 ## 2026-12-13 — Three gates passed on fae6a1c
 
 Each full `wails3 task` ran once on `fae6a1c98bce7f051da239a26562ecc6736c2bd2`. Fidelity completed all 63 comparisons at 390, 820 and 1280px in 1383.599s. Stock WordPress passed all nine cases in 1255.598s. Static passed 34 page visits at `/` and `/sub/` with zero axe violations in 226.175s.

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
@@ -34,16 +35,18 @@ func (w *blockWriter) list(n design.Node) {
 		}
 	}
 	class := join("wp-block-list", classed(n, attrs))
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("list", attrs)
-	w.raw(fmt.Sprintf(`<%s%s class="%s">`, tag, start, class))
+	w.raw(fmt.Sprintf(`<%s%s class="%s"%s>`, tag, start, class, id))
 	for _, c := range n.Children {
 		a := map[string]any{}
 		cc := classed(c, a)
+		id := blockAnchor(c.Prop("anchor"), a)
 		w.open("list-item", a)
 		if cc != "" {
-			w.raw(`<li class="` + cc + `">` + richText(c) + `</li>`)
+			w.raw(`<li class="` + cc + `"` + id + `>` + richText(c) + `</li>`)
 		} else {
-			w.raw(`<li>` + richText(c) + `</li>`)
+			w.raw(`<li` + id + `>` + richText(c) + `</li>`)
 		}
 		w.close("list-item")
 	}
@@ -59,8 +62,9 @@ func (w *blockWriter) quote(n design.Node) {
 		class += " has-text-align-" + a
 	}
 	class = join(class, classed(n, attrs))
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("quote", attrs)
-	w.raw(`<blockquote class="` + class + `">`)
+	w.raw(`<blockquote class="` + class + `"` + id + `>`)
 	w.open("paragraph", nil)
 	w.raw(`<p>` + richText(n) + `</p>`)
 	w.close("paragraph")
@@ -79,14 +83,20 @@ func (w *blockWriter) separator(n design.Node) {
 		class += " is-style-" + s
 	}
 	class = join(class, classed(n, attrs))
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("separator", attrs)
-	w.raw(`<hr class="` + class + `"/>`)
+	w.raw(`<hr class="` + class + `"` + id + `/>`)
 	w.close("separator")
 }
 
 func (w *blockWriter) video(n design.Node) {
 	w.withAssets([]string{n.Prop("src"), n.Prop("poster")}, func(w *blockWriter, srcs []string) {
 		attrs := map[string]any{}
+		class := "wp-block-video"
+		if ratio := consent.RatioClass(n.Prop("ratio")); ratio != "" {
+			attrs["className"] = ratio
+			class = join(class, ratio)
+		}
 		var a strings.Builder
 		if n.Prop("autoplay") == "true" {
 			attrs["autoplay"], attrs["muted"], attrs["playsInline"] = true, true, true
@@ -108,11 +118,24 @@ func (w *blockWriter) video(n design.Node) {
 		if n.Prop("autoplay") == "true" {
 			a.WriteString(" playsinline")
 		}
-		class := join("wp-block-video", classed(n, attrs))
+		class = join(class, classed(n, attrs))
+		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("video", attrs)
-		w.raw(`<figure class="` + class + `"><video` + a.String() + `></video></figure>`)
+		w.raw(`<figure class="` + class + `"` + id + `><video` + a.String() + `></video></figure>`)
 		w.close("video")
 	})
+}
+
+func (w *blockWriter) consentNode(n design.Node) {
+	embed, issue := consent.ForNode(n)
+	if issue != "" {
+		return // Compatibility reports the authored field.
+	}
+	// Core Embed uses oEmbed before the visitor can consent. A registered
+	// HTML block retains the inert markup in both the theme and live pages.
+	w.open("html", nil)
+	w.raw(embed.Markup(stylecss.Class(n), n.Prop("anchor"), "", true))
+	w.close("html")
 }
 
 func (w *blockWriter) icon(n design.Node) {
@@ -122,15 +145,16 @@ func (w *blockWriter) icon(n design.Node) {
 	}
 	class := join("studiora-icon", stylecss.Class(n))
 	w.open("html", nil)
-	w.raw(`<span class="` + class + `"` + style + `>` + design.IconSVG(n.Prop("name"), n.Prop("label")) + `</span>`)
+	w.raw(`<span class="` + class + `"` + style + anchorID(n.Prop("anchor")) + `>` + design.IconSVG(n.Prop("name"), n.Prop("label")) + `</span>`)
 	w.close("html")
 }
 
 func (w *blockWriter) table(n design.Node) {
 	attrs := map[string]any{"hasFixedLayout": false}
 	class := join("wp-block-table", classed(n, attrs))
+	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("table", attrs)
-	w.raw(`<figure class="` + class + `"><table>`)
+	w.raw(`<figure class="` + class + `"` + id + `><table>`)
 	rows := n.Children
 	header := n.Prop("header") == "true" && len(rows) > 0
 	row := func(r design.Node, tag string) {
@@ -172,6 +196,10 @@ func tableIssues(d *design.Document) []design.Issue {
 		for i, n := range ns {
 			np := fmt.Sprintf("%s/%d", p, i)
 			if n.Type == design.NodeTableRow || n.Type == design.NodeTableCell {
+				if anchor := n.Prop("anchor"); anchor != "" {
+					out = append(out, design.Issue{Path: np, Message: fmt.Sprintf(
+						"The anchor %q cannot be retained on WordPress table rows and cells. Put it on the table block.", anchor)})
+				}
 				for _, key := range design.SortedKeys(stylecss.Props(n)) {
 					if key != "backgroundVideo" { // reported by styleIssues
 						out = append(out, design.Issue{Path: np,

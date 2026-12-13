@@ -178,8 +178,31 @@ const JS = `(function () {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault(); go(cur + (e.key === "ArrowRight" ? 1 : -1));
     });
-    mark();
-    restart();
+    function openFragment() {
+      var id = window.location.hash.slice(1);
+      if (!id) return false;
+      try { id = decodeURIComponent(id); } catch (_) { return false; }
+      var target = document.getElementById(id);
+      if (!target) return false;
+      var index = slides.findIndex(function (slide) { return slide === target || slide.contains(target); });
+      if (index === -1) return false;
+      go(index);
+      restart();
+      return true;
+    }
+    function followCurrentFragment(e) {
+      if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var link = e.target.closest && e.target.closest("a[href]");
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      if (link.hash === window.location.hash && link.origin === window.location.origin &&
+          link.pathname === window.location.pathname && link.search === window.location.search) openFragment();
+    }
+    window.addEventListener("hashchange", openFragment);
+    document.addEventListener("click", followCurrentFragment);
+    if (!openFragment()) {
+      mark();
+      restart();
+    }
   }
   function init() { Array.prototype.forEach.call(document.querySelectorAll(".studiora-slideshow"), setup); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

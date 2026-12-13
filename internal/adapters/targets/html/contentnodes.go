@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/domain/design"
 )
@@ -33,7 +34,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 	}
 	r.w("<%s%s%s%s>", tag, classAttr("list", sc), start, m)
 	for i, c := range n.Children {
-		r.w("<li%s%s>%s</li>", classAttr(styleClass(c)), r.mark(fmt.Sprintf("%s/%d", np, i)), richText(c))
+		r.w("<li%s%s>%s</li>", classAttr(styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), richText(c))
 	}
 	r.w("</%s>", tag)
 }
@@ -67,7 +68,25 @@ func (r *renderer) video(n design.Node, m, sc string) {
 		// Browsers only autoplay muted video, and the contract says so.
 		attrs.WriteString(" autoplay muted playsinline")
 	}
-	r.w("<figure%s%s><video src=\"%s\"%s></video></figure>", classAttr("video", sc), m, esc(r.assetSrc(n.Prop("src"))), attrs.String())
+	r.w("<figure%s%s><video src=\"%s\"%s></video></figure>", classAttr("video", sc, consent.RatioClass(n.Prop("ratio"))), m, esc(r.assetSrc(n.Prop("src"))), attrs.String())
+}
+
+func (r *renderer) embed(owner string, n design.Node, attrs, style string) {
+	placeholder, invalid := consent.ForNode(n)
+	if invalid != "" {
+		label := n.Prop("label")
+		if n.Type == design.NodeEmbed {
+			label = n.Prop("title")
+		}
+		r.w("<div%s%s>%s</div>", classAttr(style), attrs, esc(label))
+		return
+	}
+	interactive := !r.src.Preview
+	if interactive {
+		r.hasConsent = true
+		owner = ""
+	}
+	r.b.WriteString(placeholder.Markup(style, n.Prop("anchor"), owner, interactive))
 }
 
 func (r *renderer) icon(n design.Node, m, sc string) {
@@ -87,13 +106,13 @@ func (r *renderer) table(np string, n design.Node, m, sc, video string) {
 	header := n.Prop("header") == "true" && len(rows) > 0
 	row := func(i int, cellTag string) {
 		rp := fmt.Sprintf("%s/%d", np, i)
-		r.w("<tr%s%s>", classAttr(styleClass(rows[i])), r.mark(rp))
+		r.w("<tr%s%s>", classAttr(styleClass(rows[i])), r.nodeAttrs(rp, rows[i]))
 		for j, c := range rows[i].Children {
 			scope := ""
 			if cellTag == "th" {
 				scope = ` scope="col"`
 			}
-			r.w("<%s%s%s%s>%s</%s>", cellTag, classAttr(alignClass(c), styleClass(c)), scope, r.mark(fmt.Sprintf("%s/%d", rp, j)), richText(c), cellTag)
+			r.w("<%s%s%s%s>%s</%s>", cellTag, classAttr(alignClass(c), styleClass(c)), scope, r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c), richText(c), cellTag)
 		}
 		r.w("</tr>")
 	}
@@ -118,21 +137,27 @@ func (r *renderer) table(np string, n design.Node, m, sc, video string) {
 // motion where script runs (ADR 0013).
 func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 	r.shows++
-	id := fmt.Sprintf("slideshow-%d", r.shows)
 	count := len(n.Children)
+	ids := make([]string, count)
+	for i, slide := range n.Children {
+		ids[i] = slide.Prop("anchor")
+		if ids[i] == "" {
+			ids[i] = r.reserveID(fmt.Sprintf("slideshow-%d-%d", r.shows, i+1))
+		}
+	}
 	// The strip takes keyboard focus, so arrow keys scroll it without script.
 	r.w("<div%s role=\"region\" aria-roledescription=\"carousel\" aria-label=\"Slideshow\"%s>\n<div class=\"slides\" tabindex=\"0\">\n",
 		classAttr(append(slideshow.Classes(n), sc, backgroundVideoClass(video))...), m)
 	for i, c := range n.Children {
 		slideVideo := r.backgroundVideoSource(c.Prop("backgroundVideo"))
-		r.w("<div%s id=\"%s-%d\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
-			classAttr("slide", styleClass(c), backgroundVideoClass(slideVideo)), id, i+1, i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
+		r.w("<div%s id=\"%s\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
+			classAttr("slide", styleClass(c), backgroundVideoClass(slideVideo)), esc(ids[i]), i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
 		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
 		if count > 1 {
 			// Without script each slide links to its own neighbours, so
 			// Previous and Next are right on every slide.
-			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s-%d\" aria-label=\"Previous slide\">‹</a>", id, (i+count-1)%count+1)
-			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s-%d\" aria-label=\"Next slide\">›</a>\n", id, (i+1)%count+1)
+			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"Previous slide\">‹</a>", esc(ids[(i+count-1)%count]))
+			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"Next slide\">›</a>\n", esc(ids[(i+1)%count]))
 		}
 		r.writeBackgroundVideo(slideVideo)
 		r.w("</div>\n")
@@ -140,8 +165,8 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 	r.w("</div>")
 	if count > 1 {
 		r.w("<ol class=\"slideshow-dots\">")
-		for i := 1; i <= count; i++ {
-			r.w("<li><a href=\"#%s-%d\" aria-label=\"Slide %d\"></a></li>", id, i, i)
+		for i, id := range ids {
+			r.w("<li><a href=\"#%s\" aria-label=\"Slide %d\"></a></li>", esc(id), i+1)
 		}
 		r.w("</ol>")
 	}
