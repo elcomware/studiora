@@ -119,7 +119,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
   await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
 
-  // Every command on every region tab is built: none says "soon".
+  // Every command on every region tab is built, except the S5 ones waiting
+  // for the targets (R15, R16), which say so (see tabs.test.ts).
   for (const name of [
     "General",
     "Body",
@@ -135,7 +136,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   ]) {
     await ribbon.getByRole("tab", { name, exact: true }).click();
     await expect(page.locator(".ribbon-panel .cmd").first()).toBeVisible();
-    await expect(page.locator(".cmd.unavailable, .soon")).toHaveCount(0);
+    for (const why of await page.locator(".ribbon-panel .cmd.unavailable").evaluateAll((els) => els.map((e) => e.title)))
+      expect(why).toMatch(/^[^:]+: Coming: R1[56] · S5, waiting for the targets$/);
   }
 
   // Region tabs carry TemplateToaster's Background, Layout and Effects

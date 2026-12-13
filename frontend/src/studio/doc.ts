@@ -338,14 +338,29 @@ export function setColor(doc: Doc, slug: string, value: string): Doc {
 }
 
 // updatePart changes a part's settings (sticky); false removes the flag.
-export function updatePart(doc: Doc, id: string, patch: { sticky?: boolean }): Doc {
+export function updatePart(doc: Doc, id: string, patch: { sticky?: boolean; overlay?: boolean }): Doc {
   const next = clone(doc);
   const part = next.parts?.find((p) => p.id === id);
   if (!part) return doc;
-  if (patch.sticky !== undefined) {
-    if (patch.sticky) part.sticky = true;
-    else delete part.sticky;
+  for (const k of ["sticky", "overlay"] as const) {
+    if (patch[k] === undefined) continue;
+    if (patch[k]) part[k] = true;
+    else delete part[k];
   }
+  return next;
+}
+
+// updateSite sets website settings (S5); an empty value removes the
+// field, and an empty site object is removed.
+export function updateSite(doc: Doc, patch: Partial<SiteSettings>): Doc {
+  const next = clone(doc);
+  const site: Record<string, string> = { ...(next.site ?? {}) };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v) site[k] = v;
+    else delete site[k];
+  }
+  if (Object.keys(site).length) next.site = site as SiteSettings;
+  else delete next.site;
   return next;
 }
 
@@ -390,7 +405,11 @@ export function addSidebar(doc: Doc, templateId: string): Doc | null {
 }
 
 // setSidebar changes a template's sidebar; null removes it.
-export function setSidebar(doc: Doc, templateId: string, patch: { side?: "left" | "right"; width?: string } | null): Doc {
+export function setSidebar(
+  doc: Doc,
+  templateId: string,
+  patch: { side?: "left" | "right"; width?: string; height?: "" | "content" | "full" } | null,
+): Doc {
   const next = clone(doc);
   const tpl = next.templates?.find((t) => t.id === templateId);
   if (!tpl?.sidebar) return doc;
@@ -402,6 +421,10 @@ export function setSidebar(doc: Doc, templateId: string, patch: { side?: "left" 
   if (patch.width !== undefined) {
     if (patch.width) tpl.sidebar.width = patch.width;
     else delete tpl.sidebar.width;
+  }
+  if (patch.height !== undefined) {
+    if (patch.height === "full") tpl.sidebar.height = "full";
+    else delete tpl.sidebar.height;
   }
   return next;
 }

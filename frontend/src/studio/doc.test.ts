@@ -3,6 +3,8 @@ import iconsGo from "../../../internal/domain/design/icons.go?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import { describe, expect, it } from "vitest";
 import {
+  updatePart,
+  updateSite,
   addPage,
   duplicate,
   findFirst,
@@ -345,5 +347,25 @@ describe("header and footer presets (R4, R7)", () => {
     // The starter's "Made with Studiora." line is never lost.
     expect(types(applyPartPreset(d, "footer", "bar"), "footer")).toContain("paragraph");
     expect(applyPartPreset(d, "footer", "nope")).toBe(d);
+  });
+});
+
+describe("S5 document helpers", () => {
+  const base = (): Doc => JSON.parse(simpleJSON);
+  it("updateSite sets, clears and drops an empty site", () => {
+    let d = updateSite(base(), { language: "fr", direction: "rtl" });
+    expect(d.site).toEqual({ language: "fr", direction: "rtl" });
+    d = updateSite(d, { language: "" });
+    expect(d.site).toEqual({ direction: "rtl" });
+    d = updateSite(d, { direction: "" });
+    expect(d.site).toBeUndefined();
+  });
+  it("updatePart toggles the header overlay without touching sticky", () => {
+    const header = base().parts!.find((p) => p.area === "header")!;
+    let d = updatePart(base(), header.id, { overlay: true });
+    expect(d.parts!.find((p) => p.id === header.id)).toMatchObject({ overlay: true });
+    expect(d.parts!.find((p) => p.id === header.id)!.sticky).toBeUndefined();
+    d = updatePart(d, header.id, { overlay: false });
+    expect(d.parts!.find((p) => p.id === header.id)!.overlay).toBeUndefined();
   });
 });

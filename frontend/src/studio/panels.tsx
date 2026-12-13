@@ -1,4 +1,4 @@
-import { AssetsPanel } from "./assets";
+import { AssetsPanel, ImageField } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useState } from "react";
 import {
@@ -18,6 +18,7 @@ import {
   updateTokens,
   type Doc,
   type TokenList,
+  updateSite,
 } from "./doc";
 import { StyleFields } from "./StyleEditor";
 
@@ -44,7 +45,8 @@ export type Panel =
   | "footer-presets"
   | "menu"
   | "assets"
-  | "structure";
+  | "structure"
+  | "site";
 
 type PanelProps = { doc: Doc; onChange: (d: Doc, select?: string) => void };
 
@@ -67,6 +69,7 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   menu: "Menu items",
   assets: "Images and videos",
   structure: "Templates and parts",
+  site: "Website settings",
 };
 
 export function SitePanel(
@@ -96,6 +99,7 @@ export function SitePanel(
           "header-presets": HeaderPresets,
           "footer-presets": FooterPresets,
           menu: MenuEditor,
+          site: SiteSettingsPanel,
         }[props.panel];
   return (
     <div className="inspector-body">
@@ -439,7 +443,7 @@ function PageBackground({ doc, onChange }: PanelProps) {
         values={doc.tokens.body ?? {}}
         label="Page"
         idPrefix="body"
-        sections={["Background"]}
+        sections={["Background", "Gradient and texture"]}
         onSet={(k, v) => onChange(setStyleToken(doc, "body", k, v))}
       />
     </>
@@ -508,6 +512,78 @@ const MenuDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" ini
 
 // Tagline: the site's description, shown by the tagline element. The
 // element needs a description, so the text comes first.
+// SiteSettingsPanel: website settings (S5, R15; atlas General › Website
+// Preferences, Favicons, Theme Thumbnail, CSS and JavaScript).
+const languages = ["en", "en-GB", "fr", "fr-CA", "de", "es", "pt-BR", "it", "nl", "ar", "he", "fa", "ur", "zh", "ja"];
+function SiteSettingsPanel({ doc, onChange }: PanelProps) {
+  const site = doc.site ?? {};
+  const set = (patch: Parameters<typeof updateSite>[1]) => onChange(updateSite(doc, patch));
+  return (
+    <>
+      <div className="field compact">
+        <label htmlFor="site-language">Language</label>
+        <input
+          id="site-language"
+          list="site-languages"
+          placeholder="en"
+          value={site.language ?? ""}
+          onChange={(e) => set({ language: e.target.value.trim() })}
+        />
+        <datalist id="site-languages">
+          {languages.map((l) => (
+            <option key={l} value={l} />
+          ))}
+        </datalist>
+      </div>
+      <div className="field compact">
+        <label htmlFor="site-direction">Text direction</label>
+        <select
+          id="site-direction"
+          value={site.direction ?? ""}
+          onChange={(e) => set({ direction: e.target.value as "" | "ltr" | "rtl" })}
+        >
+          <option value="">Left to right</option>
+          <option value="rtl">Right to left (Arabic, Hebrew, Persian, Urdu)</option>
+        </select>
+      </div>
+      <div className="field compact">
+        <label htmlFor="site-icon">Site icon (favicon)</label>
+        <ImageField id="site-icon" value={site.icon ?? ""} onChange={(v) => set({ icon: v })} />
+        <small className="muted">A square PNG or SVG from the project's pictures.</small>
+      </div>
+      <div className="field compact">
+        <label htmlFor="site-thumbnail">Theme thumbnail</label>
+        <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
+        <small className="muted">What a CMS shows in its theme list (PNG or JPEG, 1200 × 900).</small>
+      </div>
+      <div className="field compact">
+        <label htmlFor="site-css">Custom CSS</label>
+        <textarea
+          id="site-css"
+          className="code"
+          rows={6}
+          spellCheck={false}
+          value={site.customCss ?? ""}
+          onChange={(e) => set({ customCss: e.target.value })}
+        />
+        <small className="muted">Added after the design's styles, on every page and on the canvas.</small>
+      </div>
+      <div className="field compact">
+        <label htmlFor="site-js">JavaScript</label>
+        <textarea
+          id="site-js"
+          className="code"
+          rows={6}
+          spellCheck={false}
+          value={site.customJs ?? ""}
+          onChange={(e) => set({ customJs: e.target.value })}
+        />
+        <small className="muted">Runs on the exported site only: the canvas runs no script.</small>
+      </div>
+    </>
+  );
+}
+
 function Tagline({ doc, onChange }: PanelProps) {
   const header = doc.parts?.find((p) => p.area === "header");
   const scope = header ? `part:${header.id}` : "";

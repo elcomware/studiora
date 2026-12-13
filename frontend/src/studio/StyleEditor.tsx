@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ImageField } from "./assets";
+import { ImageField, VideoField } from "./assets";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
 import {
   devices,
@@ -144,6 +144,9 @@ function StyleControl(props: {
       break;
     case "image":
       control = <ImageField id={id} value={value} onChange={props.onChange} />;
+      break;
+    case "video":
+      control = <VideoField id={id} value={value} onChange={props.onChange} />;
       break;
     case "fontSize":
       control = (

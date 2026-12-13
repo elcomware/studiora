@@ -8,6 +8,8 @@ const paths = {
   save: <path d="M4 4h13l3 3v13H4zM8 4v5h8V4M7 20v-6h10v6" />,
   search: <path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20" />,
   close: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
+  gradient: <path d="M4 4h16v16H4z" />,
+  texture: <path d="M4 4h16v16H4zM8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" />,
   help: <path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.01" />,
   new: <path d="M12 5v14M5 12h14" />,
   open: <path d="M3 7h6l2 2h10v10H3zM3 7V5h6" />,
@@ -279,6 +281,21 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   save: { ink: "#7b2d6b", fill: <path d="M4 4h13l3 3v13H4z" fill="#f1d9ea" /> },
   search: { ink: "#2f5f8f", fill: <circle cx="10.5" cy="10.5" r="6.5" fill="#e3f1fc" /> },
   close: { ink: "#a3302a" },
+  gradient: {
+    ink: "#5c4a8a",
+    fill: (
+      <>
+        <defs>
+          <linearGradient id="icon-gradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#f2b8d6" />
+            <stop offset="1" stopColor="#8cc4ec" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="16" height="16" fill="url(#icon-gradient)" />
+      </>
+    ),
+  },
+  texture: { ink: "#7a5a2e", fill: <rect x="4" y="4" width="16" height="16" fill="#f3e6cf" /> },
   help: { ink: "#1f5a94", fill: <circle cx="12" cy="12" r="9" fill="#dcebf8" /> },
   new: { ink: "#3c9a3c" },
   open: { ink: "#9a6b12", fill: <path d="M3 7h6l2 2h10v10H3z" fill="#f6c859" /> },

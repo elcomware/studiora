@@ -55,6 +55,41 @@ const soon = (id: string, label: string, icon: IconName, item: string, keywords?
 
 const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p.area === area);
 
+// s5 offers an S5 command once both targets compile S5 (ready.ts); until
+// then it shows, unavailable, with the wave that brings it.
+const s5 = (on: boolean, wave: string, c: Command): Command =>
+  on ? c : soon(c.id, c.label, c.icon, `${wave} · S5, waiting for the targets`, c.keywords);
+
+// focusField puts the cursor in a field of the panel that just opened.
+const focusField = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.focus()));
+
+// siteCmd opens Website settings at one of its fields (R15).
+const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command =>
+  s5(ready.siteSettings, "R15", {
+    id,
+    label,
+    icon,
+    keywords,
+    run: () => {
+      ctx.showPanel("site");
+      focusField(field);
+    },
+  });
+
+// bodyCmd opens Page background at one of the body's style fields.
+const bodyCmd = (ctx: TabContext, id: string, label: string, icon: IconName, prop: string, small = true): Command =>
+  s5(ready.regionDepth, "R16", {
+    id,
+    label,
+    icon,
+    small,
+    keywords: `page body ${prop}`,
+    run: () => {
+      ctx.showPanel("page-background");
+      focusField(`body-${prop}`);
+    },
+  });
+
 // selectIn selects the first node of a type in a site region, or is
 // disabled with the reason when there is none.
 function selectIn(ctx: TabContext, id: string, label: string, icon: IconName, area: "header" | "footer", type?: string): Command {
@@ -279,6 +314,15 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
       run: () => tpl && ctx.edit(setSidebar(ctx.doc, tpl.id, { side: "right" })),
     },
     { id: "sidebar-width", label: "Width", icon: "width", disabled: none, run: () => ctx.showPanel("sidebar"), keywords: "size" },
+    s5(ready.regionDepth, "R16", {
+      id: "sidebar-full",
+      label: "Full height",
+      icon: "height",
+      keywords: "100% height equal to content",
+      disabled: none,
+      pressed: side?.height === "full",
+      run: () => tpl && ctx.edit(setSidebar(ctx.doc, tpl.id, { height: side?.height === "full" ? "" : "full" })),
+    }),
   ];
   return { main, placement };
 }
@@ -371,6 +415,20 @@ function stickyCmd(ctx: TabContext): Command {
   };
 }
 
+// overlayCmd lays the header over the top of the page (S5, R16).
+function overlayCmd(ctx: TabContext): Command {
+  const part = partOf(ctx.doc, "header");
+  return s5(ready.regionDepth, "R16", {
+    id: "header-overlay",
+    label: "Over the slideshow",
+    icon: "overlay",
+    keywords: "header position transparent hero",
+    pressed: !!part?.overlay,
+    disabled: part ? undefined : "This design has no header",
+    run: () => part && ctx.edit(updatePart(ctx.doc, part.id, { overlay: !part.overlay })),
+  });
+}
+
 const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   id: `insert-${type}`,
   label: spec(type)?.label ?? type,
@@ -439,6 +497,16 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: () => ctx.showPanel("colors"),
               keywords: "palette theme",
             },
+          ],
+        },
+        {
+          label: "Site",
+          commands: [
+            siteCmd(ctx, "site-settings", "Website settings", "settings", "site-language", "language direction rtl preferences"),
+            siteCmd(ctx, "favicon", "Favicon", "logo", "site-icon", "site icon browser tab"),
+            siteCmd(ctx, "theme-thumbnail", "Theme thumbnail", "image", "site-thumbnail", "screenshot preview picture"),
+            siteCmd(ctx, "custom-css", "CSS", "code", "site-css", "custom stylesheet code"),
+            siteCmd(ctx, "custom-js", "JavaScript", "code", "site-js", "custom script code"),
           ],
         },
         {
@@ -522,6 +590,15 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: () => ctx.showPanel("page-background"),
               keywords: "page background picture",
             },
+            bodyCmd(ctx, "body-fixed", "Fixed", "pin", "backgroundAttachment"),
+            bodyCmd(ctx, "body-video", "Video", "video", "backgroundVideo"),
+          ],
+        },
+        {
+          label: "Effects",
+          commands: [
+            bodyCmd(ctx, "body-gradient", "Gradient", "gradient", "gradientFrom", false),
+            bodyCmd(ctx, "body-texture", "Texture", "texture", "texture", false),
           ],
         },
         {
@@ -599,6 +676,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           label: "Behaviour",
           commands: [
             stickyCmd(ctx),
+            overlayCmd(ctx),
             {
               id: "header-presets",
               label: "Presets",
@@ -975,7 +1053,14 @@ function regionStyle(ctx: TabContext, region: string, path: string, none: string
     },
   });
   return [
-    { label: "Background", commands: [cmd("bg", "Background", "background", "background", false)] },
+    {
+      label: "Background",
+      commands: [
+        cmd("bg", "Background", "background", "background", false),
+        s5(ready.regionDepth, "R16", cmd("video", "Video", "video", "backgroundVideo")),
+        s5(ready.regionDepth, "R16", cmd("fixed", "Fixed image", "pin", "backgroundAttachment")),
+      ],
+    },
     {
       label: "Layout",
       commands: [
@@ -991,6 +1076,8 @@ function regionStyle(ctx: TabContext, region: string, path: string, none: string
         cmd("border", "Border", "border", "borderWidth"),
         cmd("corners", "Corners", "radius", "borderRadius"),
         cmd("shadow", "Shadow", "shadow", "shadow"),
+        s5(ready.regionDepth, "R16", cmd("gradient", "Gradient", "gradient", "gradientFrom")),
+        s5(ready.regionDepth, "R16", cmd("texture", "Texture", "texture", "texture")),
       ],
     },
   ];
