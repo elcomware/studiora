@@ -1,6 +1,9 @@
 package design
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // s7 returns the S6b document with every S7 field set: a single template
 // with post fields, an archive template with a grid of posts and
@@ -114,4 +117,30 @@ func walkSetMenu(n *Node) int {
 		found += walkSetMenu(&n.Children[i])
 	}
 	return found
+}
+
+// TestSamplePosts keeps the canvas samples usable by every target: unique
+// page-safe slugs, ISO dates newest first, and an excerpt and body each.
+func TestSamplePosts(t *testing.T) {
+	if len(SamplePosts) < 3 {
+		t.Fatalf("want at least 3 sample posts for a grid, got %d", len(SamplePosts))
+	}
+	if pageRe.MatchString(PreviewPosts) || slugRe.MatchString(PreviewPosts) {
+		t.Fatalf("PreviewPosts %q could collide with a page slug", PreviewPosts)
+	}
+	seen := map[string]bool{}
+	prev := "9999-12-31"
+	for _, p := range SamplePosts {
+		if !slugRe.MatchString(p.Slug) || seen[p.Slug] {
+			t.Errorf("sample slug %q invalid or duplicate", p.Slug)
+		}
+		seen[p.Slug] = true
+		if _, err := time.Parse("2006-01-02", p.Date); err != nil || p.Date > prev {
+			t.Errorf("sample %q date %q not ISO or not newest first", p.Slug, p.Date)
+		}
+		prev = p.Date
+		if p.Title == "" || p.Author == "" || p.Excerpt == "" || len(p.Body) == 0 || len(p.Categories) == 0 {
+			t.Errorf("sample %q is missing a field", p.Slug)
+		}
+	}
 }
