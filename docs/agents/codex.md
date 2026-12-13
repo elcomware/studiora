@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2026-12-13 — S1 and S2 live probe results
+
+The combined run captured all three widths. Both targets matched the S1 spacing-token padding at 17px, 25px and 37px, margin overrides, solid accent border, medium shadow and the 23px heading default at `page:fidelity-probe/10` and `/0`. At desktop, the canvas dimmed `/1` for selection and WordPress hid it. The S2 logo decoded and linked home, tagline and social links matched, copyright matched, and both sticky headers stayed pinned after a 520px scroll.
+
+The remaining S2 discrepancies all point to `part:fidelity-s2-header/0/3` (`menu:fidelity-s2`). WordPress omits the click submenu parent's home destination at all three widths. At 390px it exposes the child as soon as the mobile overlay opens and leaves the child visible when the submenu is closed. The run reported five assertion differences for the Blank probe. Captures and JSON: `/tmp/studiora-fidelity-728968418`. The HTML static counterpart passed with pinned axe at both roots.
+
+## 2026-12-13 — S2 WordPress submenu differences
+
+The live Chromium capture at `part:fidelity-s2-header/0/3`, menu `fidelity-s2`, shows two WordPress differences. At 390px, opening the mobile overlay reveals the child before the submenu is clicked. A second click leaves that child visible. At 390px and 820px the parent item opens the menu as a button but offers no link to its authored home destination. The canvas keeps the child hidden until clicked and exposes both destinations. Evidence: `/tmp/studiora-fidelity-728968418/blank-fidelity-probe-{mobile,tablet}.json` and the opened-menu screenshots. The full run is continuing through the desktop and Simple cases.
+
+## 2026-12-13 — S2 static pass and X3 stock theme installs
+
+The separate `codex/s2-verification` branch builds on the S1 browser probes. It adds logo, tagline, social links, copyright, sticky header, mobile overlay and click submenu checks with exact design paths. The canvas now collapses its mobile menus after S2, so the fidelity harness opens the active menu on either target and compares its links. The earlier S1-only run on the S2 base stopped at `navigation has no visible link` because the old harness only opened the WordPress menu. The combined live fidelity run is in progress.
+
+`wails3 task verify:static` passed in 65.790s with the official nginx and axe 4.11.1 harness. Both installation roots passed the local logo, tagline, social links, copyright, 390px overlay and click submenu checks. Report: `/tmp/studiora-static-358631893`.
+
+All three X3 archives compiled directly from the design documents installed and activated without the plugin in stock WordPress 7.2. Each front page showed its hero, page titles rendered, and templates parsed as registered blocks. The stock script passed all three cases. Those archives came from the pre-S2 compiler, so they do not prove catalogue wiring or newer nodes. The normal registered-gallery checks remain pending.
+
+## 2026-12-13 — X2 offline error panel verified in Studio
+
+I ran the real Wails browser shell built from `f4a1a44` and created a project through the wizard in Chromium. The fresh project's Playground container had networking disabled. Live preview showed the connection guidance after 10.425s and displayed the exact 549-character saved runtime log tail, including `getaddrinfo EAI_AGAIN registry.npmjs.org`. It stayed in the same Studio tab and offered no broken live-site link. Screenshot and browser report: `/tmp/studiora-x2-studio.2Pg9oe/artifacts`. The separate native WebKitGTK run remains open.
+
+`codex/x2` is now rebased on `6b1b314`, including the formatting fix from S2. The required `wails3 task check` passed. The required fresh WordPress rerun is in progress on this base.
+
 ## 2026-12-13 — S1 verification checkpoint
 
 `codex/s1-verification` extends the existing Blank probe with spacing tokens, padding, margin, border, shadow, element defaults and device overrides at 390px, 820px and 1280px. The fidelity check identifies the actual design path and asserts the canvas’s dimmed selectable node and the live site’s hidden node independently. The static check uses the existing image fixture page at both install roots.

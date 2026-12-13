@@ -41,15 +41,11 @@ const components = {
 const containers = new Set(["body", "content width", "content child width", "group", "columns", "column geometry"]);
 
 // A difference here has to identify the exact before/after values and scope.
-// Navigation links are still compared in the open WordPress menu.
+// Navigation links are compared in the active menu on each target.
 const knownDifferences = [
   {
     component: "browser chrome", key: "admin toolbar visible", canvas: false, wordpress: true,
     reason: "Playground starts with administrator auto-login, so WordPress displays its editing toolbar above the site.",
-  },
-  {
-    view: "mobile", component: "navigation", key: "initially collapsed", canvas: false, wordpress: true,
-    reason: "WordPress Navigation opens a core mobile menu overlay. The canvas keeps the links visible.",
   },
 ];
 
@@ -116,16 +112,20 @@ async function inspectStyleProbe(page, wordpress, path) {
 async function inspectNavigation(page, wordpress) {
   const menus = [];
   for (const nav of await page.locator(wordpress ? "nav.wp-block-navigation" : "nav.menu").all()) {
-    const links = nav.locator(wordpress ? "a.wp-block-navigation-item__content" : "a");
-    const collapsed = !(await links.first().isVisible());
-    if (collapsed && wordpress) {
-      await nav.locator(".wp-block-navigation__responsive-container-open").click();
+    const toggle = nav.locator(wordpress ? ".wp-block-navigation__responsive-container-open" : ".menu-overlay > summary");
+    const collapsed = await toggle.isVisible();
+    // The canvas has separate desktop and overlay trees. Read the active
+    // tree, including its submenu links, without counting duplicates.
+    const links = nav.locator(wordpress ? "a.wp-block-navigation-item__content" :
+      collapsed ? ":scope > .menu-overlay a" : ":scope > .menu-bar a");
+    if (collapsed) {
+      await toggle.click();
       await links.first().waitFor({ state: "visible" });
     }
     assert.ok(await links.first().isVisible(), "navigation has no visible link");
     menus.push({ collapsed, links: await links.evaluateAll(sample, { properties: link }) });
-    if (collapsed && wordpress) {
-      await nav.locator(".wp-block-navigation__responsive-container-close").click();
+    if (collapsed) {
+      await nav.locator(wordpress ? ".wp-block-navigation__responsive-container-close" : ".menu-overlay > summary").click();
       await links.first().waitFor({ state: "hidden" });
     }
   }
