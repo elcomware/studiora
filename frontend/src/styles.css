@@ -161,7 +161,7 @@ button .icon { margin-top: -2px; }
 .inspector { border-left: 1px solid var(--line); }
 .outline-add { width: 100%; padding: 6px 10px; }
 .stage { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #e7e5e4; }
-.canvas-stage { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 16px; }
+.canvas-stage { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; justify-content: center; padding: 16px; }
 .canvas-empty { margin: auto; }
 .device-tabs { display: flex; justify-content: center; gap: 0; border-top: 1px solid var(--line); background: var(--surface); flex: none; }
 .device-tabs button { border: 0; border-radius: 0; border-top: 2px solid transparent; padding: 6px 16px; display: flex; align-items: center; gap: 6px; font-size: 12px; background: none; }
@@ -170,7 +170,8 @@ button .icon { margin-top: -2px; }
 .tree.nested { padding-left: 12px; }
 .tree summary { cursor: pointer; padding: 6px 4px; }
 .tree .row { padding: 6px 8px; }
-.canvas { width: 100%; height: 100%; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: width .2s; }
+.canvas-fit { flex: none; position: relative; height: 100%; }
+.canvas { display: block; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); transform-origin: 0 0; }
 .inspector-body { display: flex; flex-direction: column; gap: 10px; }
 .inspector-body h3 { margin: 8px 0 0; }
 .crumb { margin: 0; font-size: 12px; }

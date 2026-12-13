@@ -19,6 +19,7 @@ import {
   removePage,
   setColor,
   setProp,
+  setStyleToken,
   spec,
   tokenSlug,
   tokenUses,
@@ -134,7 +135,10 @@ describe("vocabulary", () => {
   it("mirrors the Go icon names and social services", () => {
     const goIcons = [...iconsGo.matchAll(/^\t"([a-z-]+)":/gm)].map((m) => m[1]);
     expect([...iconNames].sort()).toEqual(goIcons.sort());
-    const goServices = /SocialServices = \[\]string\{([^}]*)\}/.exec(vocabularyGo)![1].match(/"([a-z]+)"/g)!.map((q) => q.slice(1, -1));
+    const goServices = /SocialServices = \[\]string\{([^}]*)\}/
+      .exec(vocabularyGo)![1]
+      .match(/"([a-z]+)"/g)!
+      .map((q) => q.slice(1, -1));
     expect(socialServices).toEqual(goServices);
   });
   it("offers template-only nodes only in templates", () => {
@@ -214,6 +218,24 @@ describe("tokens", () => {
     expect(tokenUses(d, "fonts", d.tokens.base.font)).toBeGreaterThan(0);
     const withProp = setProp(d, "page:about/0", "fontSize@tablet", "zz-size");
     expect(tokenUses(withProp, "fontSizes", "zz-size")).toBe(1);
+  });
+
+  it("tokenUses counts spacing words, the page body and element defaults", () => {
+    let d = setProp(simple(), "page:about/0", "padding@desktop", "md 2rem");
+    d = setStyleToken(d, "body", "margin", "0 md");
+    d = setStyleToken(d, "element:button", "color", d.tokens.base.text);
+    expect(tokenUses(d, "spacing", "md")).toBe(2);
+    expect(tokenUses(d, "spacing", "m")).toBe(0);
+    expect(tokenUses(d, "colors", d.tokens.base.text)).toBeGreaterThan(tokenUses(simple(), "colors", d.tokens.base.text));
+  });
+
+  it("setStyleToken drops empty maps", () => {
+    let d = setStyleToken(simple(), "element:link:hover", "color", "x");
+    expect(d.tokens.elements).toEqual({ "link:hover": { color: "x" } });
+    d = setStyleToken(d, "element:link:hover", "color", "");
+    expect(d.tokens.elements).toBeUndefined();
+    d = setStyleToken(setStyleToken(d, "body", "backgroundSize", "cover"), "body", "backgroundSize", "");
+    expect(d.tokens.body).toBeUndefined();
   });
 });
 

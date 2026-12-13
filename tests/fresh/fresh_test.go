@@ -28,7 +28,9 @@ import (
 	"studiora/internal/adapters/targets/registry"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/application/projects"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/application/studio"
+	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	embedded "studiora/starters"
 )
@@ -58,13 +60,21 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		starter string
 		install string // what verify.sh installs
 		expect  string // must appear on the front page
+		// style, if set, adds S1 styles to the design and returns more
+		// strings the front page must contain.
+		style func(d *design.Document) []string
 	}{
-		{project.KindSite, "blank", "theme", "wp-block-site-title"},
-		{project.KindTheme, "simple", "theme", `href="/about/"`},
-		{project.KindPlugin, "wp-block-plugin", "plugin", ""},
+		{project.KindSite, "blank", "theme", "wp-block-site-title", nil},
+		{project.KindTheme, "simple", "theme", `href="/about/"`, nil},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader},
+		{project.KindPlugin, "wp-block-plugin", "plugin", "", nil},
 	}
 	for _, c := range cases {
-		t.Run(string(c.kind)+"/"+c.starter, func(t *testing.T) {
+		name := string(c.kind) + "/" + c.starter
+		if c.style != nil {
+			name += "/styled"
+		}
+		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			reg := registry.New().Add(wordpress.Target{}, nil).Add(html.Target{}, nil)
 			store := &fsstore.Store{}
@@ -79,6 +89,18 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 				t.Fatal(err)
 			}
 			ss := &studio.Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}}
+			expects := []string{c.expect}
+			if c.style != nil {
+				ws, err := ss.Load(ctx, sum.Dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				d := *ws.Design
+				expects = append(expects, c.style(&d)...)
+				if _, err := ss.SaveDesign(ctx, sum.Dir, d); err != nil {
+					t.Fatal(err)
+				}
+			}
 			res, err := ss.ExportAs(ctx, sum.Dir, wordpress.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -86,11 +108,32 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			if len(res.Artifacts) != 1 {
 				t.Fatalf("artifacts = %+v", res.Artifacts)
 			}
-			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), c.install, res.Artifacts[0].Path, companion, c.expect)
+			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
+			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("fresh WordPress verification failed: %v", err)
 			}
 		})
+	}
+}
+
+// styleHeader gives the header's first node box styles and a tablet
+// override; a stock WordPress must serve the class on the block and the
+// rule from theme.json styles.css, with no plugin.
+func styleHeader(d *design.Document) []string {
+	d.Tokens.Spacing = []design.Size{{Slug: "roomy", Name: "Roomy", Value: "2.5rem"}}
+	n := &d.Parts[0].Nodes[0]
+	if n.Props == nil {
+		n.Props = map[string]string{}
+	}
+	n.Props["padding"] = "roomy"
+	n.Props["padding@tablet"] = "3rem"
+	cls := stylecss.Class(*n)
+	return []string{
+		cls,
+		"--wp--preset--spacing--roomy: 2.5rem",
+		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); }",
+		":root ." + cls + " { padding: 3rem; }",
 	}
 }

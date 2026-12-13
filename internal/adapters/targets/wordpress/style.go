@@ -1,0 +1,135 @@
+package wordpress
+
+import (
+	"fmt"
+	"strings"
+
+	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/domain/design"
+)
+
+// Style properties (schema batch S1) on WordPress. Core blocks have no
+// per-device styles, so a styled node's block carries a class (className)
+// and theme.json styles.css holds the rules, the same rules the canvas and
+// the static site use. theme.json custom CSS needs no plugin, so the theme
+// keeps its look on a fresh WordPress.
+//
+// Selectors start with :root so they outrank WordPress's own block and
+// element styles (mostly :root :where(...), specificity 0,1,0).
+
+var styleOpts = stylecss.Options{Vars: stylecss.Vars{
+	Color:   func(s string) string { return "var(--wp--preset--color--" + s + ")" },
+	Font:    func(s string) string { return "var(--wp--preset--font-family--" + s + ")" },
+	Size:    func(s string) string { return "var(--wp--preset--font-size--" + s + ")" },
+	Spacing: func(s string) string { return "var(--wp--preset--spacing--" + s + ")" },
+}}
+
+var wpElementSelectors = map[string]string{
+	"link":                 ":root a:where(:not(.wp-element-button))",
+	"link:hover":           ":root a:where(:not(.wp-element-button)):hover",
+	"button":               ":root .wp-block-button:not(.is-style-outline) .wp-block-button__link",
+	"button:hover":         ":root .wp-block-button:not(.is-style-outline) .wp-block-button__link:hover",
+	"button-outline":       ":root .wp-block-button.is-style-outline .wp-block-button__link",
+	"button-outline:hover": ":root .wp-block-button.is-style-outline .wp-block-button__link:hover",
+	"heading":              ":root :is(h1, h2, h3, h4, h5, h6)",
+	"h1":                   ":root h1", "h2": ":root h2", "h3": ":root h3", "h4": ":root h4", "h5": ":root h5", "h6": ":root h6",
+	"site-title": ":root .wp-block-site-title", "menu": ":root .wp-block-navigation",
+}
+
+// withoutAssets drops background images from design assets: WordPress
+// custom CSS cannot point into the theme folder. Compatibility reports them.
+func withoutAssets(props map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range props {
+		if base, _ := design.SplitProp(k); base == "backgroundImage" && strings.HasPrefix(v, "assets/") {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// nodeSelector is where a node's style goes: buttons style their link, as
+// the canvas does, everything else its block wrapper.
+func nodeSelector(n design.Node, class string) string {
+	if n.Type == design.NodeButton {
+		return ":root ." + class + " .wp-block-button__link"
+	}
+	return ":root ." + class
+}
+
+// customCSS is theme.json styles.css: body, element defaults, node styles.
+func customCSS(d *design.Document) string {
+	var b strings.Builder
+	t := d.Tokens
+	if len(t.Body) > 0 {
+		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
+	}
+	for _, key := range design.ElementKeys {
+		if m := t.Elements[key]; len(m) > 0 {
+			styleOpts.Rules(&b, t, "", wpElementSelectors[key], withoutAssets(m))
+		}
+	}
+	for _, r := range stylecss.Collect(d) {
+		styleOpts.Rules(&b, t, r.Node.Type, nodeSelector(r.Node, r.Class), withoutAssets(stylecss.Props(r.Node)))
+	}
+	return b.String()
+}
+
+// styleIssues reports style values WordPress output leaves out.
+func styleIssues(d *design.Document) []design.Issue {
+	var out []design.Issue
+	report := func(path string, props map[string]string) {
+		for _, k := range design.SortedKeys(props) {
+			if base, _ := design.SplitProp(k); base == "backgroundImage" && strings.HasPrefix(props[k], "assets/") {
+				out = append(out, design.Issue{Path: path,
+					Message: fmt.Sprintf("%s from design assets is not exported to WordPress yet; use a full URL.", k)})
+			}
+		}
+	}
+	report("tokens.body", d.Tokens.Body)
+	for _, key := range sortedKeys(d.Tokens.Elements) {
+		report("tokens.elements."+key, d.Tokens.Elements[key])
+	}
+	var visit func(string, []design.Node)
+	visit = func(p string, ns []design.Node) {
+		for i, n := range ns {
+			np := fmt.Sprintf("%s/%d", p, i)
+			report(np, n.Props)
+			visit(np, n.Children)
+		}
+	}
+	for _, p := range d.Parts {
+		visit("part:"+p.ID, p.Nodes)
+	}
+	for _, tpl := range d.Templates {
+		visit("template:"+tpl.ID, tpl.Nodes)
+	}
+	for _, p := range d.Pages {
+		visit("page:"+p.ID, p.Nodes)
+	}
+	return out
+}
+
+// classed adds a node's style class to a block's attributes and returns it
+// for the saved markup ("" when the node has no style).
+func classed(n design.Node, attrs map[string]any) string {
+	c := stylecss.Class(n)
+	if c == "" {
+		return ""
+	}
+	if prev, ok := attrs["className"].(string); ok && prev != "" {
+		attrs["className"] = prev + " " + c
+	} else {
+		attrs["className"] = c
+	}
+	return c
+}
+
+// join adds a class to a class list when it is set.
+func join(classes, c string) string {
+	if c == "" {
+		return classes
+	}
+	return classes + " " + c
+}

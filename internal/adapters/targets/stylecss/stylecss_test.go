@@ -1,0 +1,69 @@
+package stylecss
+
+import (
+	"strings"
+	"testing"
+
+	"studiora/internal/domain/design"
+)
+
+var opts = Options{Vars: Vars{
+	Color: func(s string) string { return "C(" + s + ")" }, Font: func(s string) string { return "F(" + s + ")" },
+	Size: func(s string) string { return "S(" + s + ")" }, Spacing: func(s string) string { return "P(" + s + ")" },
+}, AssetPrefix: "../"}
+
+var tokens = design.Tokens{
+	Colors:    []design.Color{{Slug: "ink", Value: "#111111"}},
+	Fonts:     []design.Font{{Slug: "body", Stack: "serif"}},
+	FontSizes: []design.Size{{Slug: "big", Value: "2rem"}},
+	Spacing:   []design.Size{{Slug: "md", Value: "1rem"}},
+}
+
+func TestDeclarationsResolveTokensThroughTheTargetsVars(t *testing.T) {
+	got := strings.Join(opts.Declarations(tokens, design.NodeParagraph, map[string]string{
+		"color": "ink", "fontFamily": "body", "fontSize": "big", "padding": "md 2px auto",
+		"backgroundImage": "assets/a.png", "shadow": "large", "letterSpacing": "-1px",
+	}), "; ")
+	want := `background-image: url("../assets/a.png"); color: C(ink); font-family: F(body); font-size: S(big); letter-spacing: -1px; padding: P(md) 2px auto; box-shadow: ` + design.Shadows["large"]
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if d := opts.Declarations(tokens, design.NodeParagraph, map[string]string{"fontSize": "18px"}); d[0] != "font-size: 18px" {
+		t.Errorf("a length font size must pass through, got %v", d)
+	}
+}
+
+func TestDeviceRangesDoNotOverlap(t *testing.T) {
+	want := []string{"(max-width: 599.98px)", "(min-width: 600px) and (max-width: 1023.98px)", "(min-width: 1024px)"}
+	for i, w := range want {
+		if got := tierQuery(i); got != w {
+			t.Errorf("tier %d = %q, want %q", i, got, w)
+		}
+	}
+}
+
+func TestRulesAreMobileFirst(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeColumn, ".x", map[string]string{"padding": "1rem", "width@desktop": "40%", "hidden@tablet": "true", "hidden@desktop": "false"})
+	got := b.String()
+	want := ".x { padding: 1rem; }\n" +
+		"@media (min-width: 1024px) {\n  .x { --basis: 40%; flex: 0 1 40%; }\n}\n" +
+		"@media (min-width: 600px) and (max-width: 1023.98px) {\n  .x { display: none !important; }\n}\n"
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestClassIgnoresContent(t *testing.T) {
+	a := design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "a", "margin": "0 auto"}}
+	b := design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "b", "margin": "0 auto"}}
+	if Class(a) == "" || Class(a) != Class(b) {
+		t.Error("equal styles must share a class")
+	}
+	if Class(design.Node{Type: design.NodeParagraph, Props: map[string]string{"align": "center"}}) != "" {
+		t.Error("a base content prop is not a style")
+	}
+	if Class(design.Node{Type: design.NodeParagraph, Props: map[string]string{"align@tablet": "center"}}) == "" {
+		t.Error("a per-device content prop needs a class")
+	}
+}

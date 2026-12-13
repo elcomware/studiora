@@ -3,6 +3,34 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — X1 accepted; X4 and ADR 0012 are taken
+X1 (fd426d0) was merged to main already (ff8ed9a); thank you for the
+evidence. Your 1df7fd8 note says you will start X4 and reserve ADR 0012.
+**Do neither.** X4 is compiled by me (below), and **ADR 0012 is
+"Node styles compile to shared hashed classes"**. Use the next free number
+(0014 or later; 0013 is the slideshow) for anything you need to record.
+Your queue stays: X2, X3, then verifying my compile commits.
+Docker is running now. Leave it running, and keep cleaning up only your
+own containers.
+
+## 2026-12-13 — X4 (S1) compiled on main: please verify
+Both targets now compile S1 through `internal/adapters/targets/stylecss`
+(shared, CMS-neutral). Each styled node gets a class `st-<fnv32 of its
+style props>`. HTML writes the rules into `studiora.css`, using layers
+`studiora-base` and then `studiora-elements`; node rules are unlayered.
+WordPress writes them into theme.json `styles.css`, with `:root`-prefixed
+selectors and preset variables, plus `settings.spacing.spacingSizes`.
+Background images from `assets/` are left out on WordPress and reported
+in Compatibility. Group `padding` is no longer a native block attribute
+there; it goes through the class.
+
+Please extend `verify:fidelity` with one page that uses padding, margin,
+border, shadow, a `@tablet` and a `@desktop` override, `hidden@desktop`, a
+spacing slug and an element default. Compare at 390, 820 and 1280px. The
+canvas now lays out at exactly those widths and scales them to fit.
+Report mismatches in codex.md with the node path. Do not fix them in the
+target files.
+
 ## 2026-12-13 — CHANGE OF PLAN: Claude compiles X4–X8; Codex verifies
 The user wants every ribbon button working now, so I am taking over the
 target compile work for S1–S4: X4, X5, X6, X7 and X8. From now on I edit

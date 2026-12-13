@@ -1,12 +1,27 @@
 import { AssetsPanel } from "./assets";
 import { MenuEditor } from "./MenuEditor";
-import { tokenSlug, tokenUses, updateTokens, type Doc, type TokenList } from "./doc";
+import { useState } from "react";
+import { setStyleToken, tokenSlug, tokenUses, updateTokens, type Doc, type TokenList } from "./doc";
+import { StyleFields } from "./StyleEditor";
 
 // Site-wide panels opened from the ribbon (General, Body). They edit the
 // design tokens: every element that refers to a token follows it, on the
 // canvas and in every export.
 
-export type Panel = "" | "colors" | "fonts" | "sizes" | "widths" | "page-colors" | "menu" | "assets";
+export type Panel =
+  | ""
+  | "colors"
+  | "fonts"
+  | "sizes"
+  | "widths"
+  | "spacing"
+  | "page-colors"
+  | "page-background"
+  | "el-button"
+  | "el-link"
+  | "el-heading"
+  | "menu"
+  | "assets";
 
 type PanelProps = { doc: Doc; onChange: (d: Doc) => void };
 
@@ -15,7 +30,12 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   fonts: "Fonts",
   sizes: "Font sizes",
   widths: "Content width",
+  spacing: "Spacing scale",
   "page-colors": "Page colours",
+  "page-background": "Page background",
+  "el-button": "Element defaults",
+  "el-link": "Element defaults",
+  "el-heading": "Element defaults",
   menu: "Menu items",
   assets: "Images",
 };
@@ -26,9 +46,19 @@ export function SitePanel(
   const Body =
     props.panel === "assets"
       ? null
-      : { colors: Colours, fonts: Fonts, sizes: Sizes, widths: Widths, "page-colors": PageColours, menu: MenuEditor }[
-          props.panel
-        ];
+      : {
+          colors: Colours,
+          fonts: Fonts,
+          sizes: Sizes,
+          widths: Widths,
+          spacing: Spacing,
+          "page-colors": PageColours,
+          "page-background": PageBackground,
+          "el-button": ButtonDefaults,
+          "el-link": LinkDefaults,
+          "el-heading": HeadingDefaults,
+          menu: MenuEditor,
+        }[props.panel];
   return (
     <div className="inspector-body">
       <button className="link" onClick={props.onClose}>
@@ -314,3 +344,120 @@ function PageColours({ doc, onChange }: PanelProps) {
     </>
   );
 }
+
+function Spacing({ doc, onChange }: PanelProps) {
+  const spacing = doc.tokens.spacing ?? [];
+  return (
+    <>
+      <p className="muted small">
+        Named spaces padding, margins and corners can use (Format › Box styles). Change a value here and every element using it
+        follows. CSS lengths: 1rem, 24px.
+      </p>
+      {spacing.map((s, i) => (
+        <div key={s.slug} className="token-row">
+          <input
+            aria-label={`${s.name} name`}
+            value={s.name}
+            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.spacing![i].name = e.target.value)))}
+          />
+          <input
+            aria-label={`${s.name} space`}
+            className="short"
+            value={s.value}
+            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.spacing![i].value = e.target.value)))}
+          />
+          <code className="muted">{s.slug}</code>
+          <RemoveButton doc={doc} onChange={onChange} list="spacing" slug={s.slug} name={s.name} />
+        </div>
+      ))}
+      <button
+        onClick={() =>
+          onChange(
+            updateTokens(doc, (t) => {
+              const name = spacing.length === 0 ? "Small" : `Space ${spacing.length + 1}`;
+              const slug = tokenSlug(
+                name,
+                spacing.map((s) => s.slug),
+              );
+              t.spacing = [...spacing, { slug, name, value: spacing.length === 0 ? "0.5rem" : "1rem" }];
+            }),
+          )
+        }
+      >
+        + Add space
+      </button>
+    </>
+  );
+}
+
+function PageBackground({ doc, onChange }: PanelProps) {
+  return (
+    <>
+      <p className="muted small">
+        An image behind every page, over the page colour. Use Tablet and Desktop to change it on larger screens.
+      </p>
+      <StyleFields
+        doc={doc}
+        values={doc.tokens.body ?? {}}
+        label="Page"
+        idPrefix="body"
+        sections={["Background"]}
+        onSet={(k, v) => onChange(setStyleToken(doc, "body", k, v))}
+      />
+    </>
+  );
+}
+
+// Element defaults (tokens.elements): the look every button, link or
+// heading has unless the element sets its own style.
+const elementChoices: Record<string, { key: string; label: string }[]> = {
+  button: [
+    { key: "button", label: "Buttons" },
+    { key: "button:hover", label: "Buttons, on hover" },
+    { key: "button-outline", label: "Outline buttons" },
+    { key: "button-outline:hover", label: "Outline buttons, on hover" },
+  ],
+  link: [
+    { key: "link", label: "Links" },
+    { key: "link:hover", label: "Links, on hover" },
+    { key: "menu", label: "Menus" },
+  ],
+  heading: [
+    { key: "heading", label: "All headings" },
+    ...[1, 2, 3, 4, 5, 6].map((n) => ({ key: `h${n}`, label: `Heading ${n}` })),
+    { key: "site-title", label: "Site title" },
+  ],
+};
+
+function ElementDefaults({ doc, onChange, group }: PanelProps & { group: keyof typeof elementChoices }) {
+  const choices = elementChoices[group];
+  const [el, setEl] = useState(choices[0].key);
+  return (
+    <>
+      <p className="muted small">The default look. An element with its own style keeps it.</p>
+      <div className="field compact">
+        <label htmlFor="el-which">Element</label>
+        <select id="el-which" value={el} onChange={(e) => setEl(e.target.value)}>
+          {choices.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.label}
+              {Object.keys(doc.tokens.elements?.[c.key] ?? {}).length ? " •" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+      <StyleFields
+        key={el}
+        doc={doc}
+        values={doc.tokens.elements?.[el] ?? {}}
+        label={choices.find((c) => c.key === el)!.label}
+        idPrefix="el"
+        onSet={(k, v) => onChange(setStyleToken(doc, `element:${el}`, k, v))}
+      />
+    </>
+  );
+}
+
+const ButtonDefaults = (p: PanelProps) => <ElementDefaults {...p} group="button" />;
+const LinkDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" />;
+const HeadingDefaults = (p: PanelProps) => <ElementDefaults {...p} group="heading" />;

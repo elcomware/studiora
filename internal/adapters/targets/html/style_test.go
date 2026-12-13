@@ -51,7 +51,7 @@ func TestTokenStyleFallbacks(t *testing.T) {
 	d := loadStarter(t, "blank")
 	d.Tokens.FontSizes = nil
 	d.Tokens.Base.LineHeight = ""
-	css := stylesheet(d)
+	css := stylesheet(d, false)
 	for _, want := range []string{
 		"--body-size: var(--size-medium, 1rem);",
 		"--title-size: var(--size-large, 1.5rem);",

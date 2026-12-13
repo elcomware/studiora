@@ -107,7 +107,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(added).toHaveCount(1);
   await expect(ribbon.getByRole("tab", { name: "Editor" })).toBeVisible();
   await ribbon.getByRole("tab", { name: "Format" }).click();
-  await expect(page.locator('[data-command="box-padding"]')).toBeDisabled();
+  await expect(page.locator('[data-command="box-padding"]')).toBeEnabled();
   await page.locator('[data-command="duplicate"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(added).toHaveCount(2);
@@ -168,6 +168,65 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await inspector.getByLabel("Content width", { exact: true }).fill("760px");
   await expect(page.getByText("All changes saved")).toBeVisible();
 
+  // Format › Box: padding for all sizes, a tablet-and-up override, and a
+  // spacing size from General › Spacing scale. The canvas follows each.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="box-padding"]').click();
+  const padAll = page.locator('.inspector [id="st-padding"]');
+  await expect(padAll).toBeFocused();
+  await padAll.fill("40px");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("padding-top", "40px");
+  await page.locator('[data-command="box-devices"]').click();
+  await expect(inspector.getByRole("button", { name: "Tablet" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.inspector [id="st-padding@tablet"]').fill("8px");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("padding-top", "8px");
+  await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
+  await expect(freshHeading).toHaveCSS("padding-top", "40px");
+  await page.locator(".device-tabs").getByRole("button", { name: "Desktop" }).click();
+  await expect(freshHeading).toHaveCSS("padding-top", "8px");
+  // Hidden on desktop: dimmed on the canvas so it stays selectable.
+  await inspector.getByRole("button", { name: "Desktop" }).click();
+  await page.locator('[data-command="box-hidden"]').click();
+  await page.locator('.inspector [id="st-hidden@desktop"]').selectOption("true");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("opacity", "0.35");
+  await page.locator('.inspector [id="st-hidden@desktop"]').selectOption("");
+  await expect(freshHeading).toHaveCSS("opacity", "1");
+  await inspector.getByRole("button", { name: "Tablet" }).click();
+  await page.locator('.inspector [id="st-padding@tablet"]').fill("");
+  // A spacing size: add it, use it, and it cannot be removed while used.
+  await ribbon.getByRole("tab", { name: "General" }).click();
+  await page.locator('[data-command="spacing"]').click();
+  await inspector.getByRole("button", { name: "+ Add space" }).click();
+  await expect(inspector.getByLabel("Small space", { exact: true })).toHaveValue("0.5rem");
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="box-padding"]').click();
+  await page.locator('.inspector [id="st-padding"]').fill("small");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("padding-top", "8px");
+  await ribbon.getByRole("tab", { name: "General" }).click();
+  await page.locator('[data-command="spacing"]').click();
+  await expect(inspector.getByRole("button", { name: "Remove Small" })).toBeDisabled();
+  await inspector.getByLabel("Small space", { exact: true }).fill("1rem");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("padding-top", "16px");
+
+  // General › Headings: an element default reaches every heading; a
+  // heading's own style still wins.
+  await page.locator('[data-command="el-headings"]').click();
+  await expect(inspector.getByLabel("Element", { exact: true })).toHaveValue("heading");
+  await inspector.locator("summary", { hasText: /^Text$/ }).click();
+  await page.locator('.inspector [id="el-textTransform"]').selectOption("uppercase");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("text-transform", "uppercase");
+  await page.locator('.inspector [id="el-textTransform"]').selectOption("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("text-transform", "none");
+
   // Menu › Menu items: a link added and nested shows on the canvas as a
   // submenu of the header menu, then goes away when removed.
   const submenuLink = canvas.locator(".menu li ul a", { hasText: "Our team" });
@@ -209,6 +268,16 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await inspector.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(shown).toHaveCount(0);
+  // Body › Image: the uploaded file behind every page.
+  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await page.locator('[data-command="body-image"]').click();
+  await page.locator('.inspector [id="body-backgroundImage"]').selectOption("shop-front.png");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("body")).toHaveCSS("background-image", /assets\/shop-front\.png/);
+  await page.locator('.inspector [id="body-backgroundImage"]').selectOption("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("body")).toHaveCSS("background-image", "none");
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
   await page.locator('[data-command="images"]').click();
   await expect(tile).toContainText("unused");
   page.once("dialog", (d) => d.accept());
@@ -224,9 +293,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(file).toHaveCount(0);
 
   // Device widths resize the canvas.
-  await page.getByRole("button", { name: "Mobile" }).click();
+  await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
   await expect(page.locator("iframe.canvas")).toHaveCSS("width", "390px");
-  await page.getByRole("button", { name: "Desktop" }).click();
+  await page.locator(".device-tabs").getByRole("button", { name: "Desktop" }).click();
 
   // --- Export as…
   await page.getByRole("button", { name: "Export as…" }).click();

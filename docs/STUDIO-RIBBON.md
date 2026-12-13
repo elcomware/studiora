@@ -117,6 +117,23 @@ before Codex compiles it. Codex starts a batch only after Claude's
   refused, a per-device background saved. Switching it on goes with a
   permanent e2e step that checks the canvas.
 
+- **S1 compiled; R1, R2 and R3 working (2026-12-13).** Both targets
+  compile every style property with tablet (600px) and desktop (1024px)
+  overrides, the spacing scale, `tokens.body` and `tokens.elements`
+  through one shared package, `internal/adapters/targets/stylecss`. A
+  styled node carries a class named after a hash of its style. The rules
+  go into `studiora.css` (HTML, in cascade layers so node style beats
+  element defaults, which beat the built-in look) and theme.json
+  `styles.css` (WordPress; no plugin needed). In preview a hidden node is
+  dimmed, not removed, so it stays selectable. WordPress cannot point
+  custom CSS at design assets: background images from `assets/` are left
+  out there and listed in Compatibility (they come with X6). Working now:
+  Format › Box (each command opens its field) and Per device, General ›
+  Spacing scale and Element defaults (buttons, links and menus, headings
+  and site title, hover states), Body › Image. The canvas now lays out
+  Desktop at 1280px, Tablet at 820px and Mobile at 390px, scaled to fit, so
+  each device shows its own styles. Scroll-to-top still needs schema (R2).
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

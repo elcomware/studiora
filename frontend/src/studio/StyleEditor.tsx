@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ImageField } from "./assets";
-import { getNode, setProp, type Doc } from "./doc";
+import { getNode, setProp, type DNode, type Doc } from "./doc";
 import {
   devices,
   inheritedStyle,
@@ -14,29 +14,53 @@ import {
 
 // StyleEditor (Format › Box styles, R3): the style properties of the
 // selected element, for all sizes or from tablet / desktop up.
-
 export function StyleEditor(props: { doc: Doc; path: string; onChange: (d: Doc) => void }) {
   const { doc, path } = props;
-  const [device, setDevice] = useState<Device>("");
   const node = getNode(doc, path);
+  if (!node) return null;
+  return (
+    <StyleFields
+      doc={doc}
+      values={node.props ?? {}}
+      label="Style"
+      idPrefix="st"
+      onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
+    />
+  );
+}
+
+// StyleFields edits a map of style properties with device overrides: a
+// node's props, tokens.body or one tokens.elements entry. sections limits
+// the sections shown (by label); all by default.
+export function StyleFields(props: {
+  doc: Doc;
+  values: Record<string, string | undefined>;
+  label: string;
+  idPrefix: string;
+  onSet: (key: string, value: string) => void;
+  sections?: string[];
+}) {
+  const { doc, values, idPrefix } = props;
+  const [device, setDevice] = useState<Device>("");
+  const holder = { props: values } as DNode;
+  const sections = styleSections.filter((s) => !props.sections || props.sections.includes(s.label));
   // Sections the user opened stay open across device switches; at first,
-  // the ones with values are open.
+  // the ones with values are open (all of them when only one is shown).
   const [open, setOpen] = useState<Set<string>>(
     () =>
       new Set(
-        styleSections
-          .filter((sec) => sec.props.some((p) => devices.some((d) => node?.props?.[styleKey(p.key, d.id)])))
+        sections
+          .filter((sec) => sections.length === 1 || sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)])))
           .map((s) => s.label),
       ),
   );
-  if (!node) return null;
-  const listId = `spacing-${path}`;
+  const listId = `${idPrefix}-spacing`;
   return (
-    <section className="style-editor" aria-label="Style">
-      <h4 className="section-label">Style</h4>
-      <div className="device-switch" role="group" aria-label="Style for">
+    <section className="style-editor" aria-label={props.label}>
+      <h4 className="section-label">{props.label}</h4>
+      <div className="device-switch" role="group" aria-label={`${props.label} for`}>
         {devices.map((d) => {
-          const n = styleCount(node, d.id);
+          const n = styleCount(holder, d.id);
           return (
             <button key={d.id} aria-pressed={device === d.id} onClick={() => setDevice(d.id)} title={d.label}>
               {d.id === "" ? "All" : d.id === "tablet" ? "Tablet" : "Desktop"}
@@ -50,7 +74,7 @@ export function StyleEditor(props: { doc: Doc; path: string; onChange: (d: Doc) 
           <option key={s} value={s} />
         ))}
       </datalist>
-      {styleSections.map((sec) => (
+      {sections.map((sec) => (
         <details
           key={sec.label}
           open={open.has(sec.label)}
@@ -72,11 +96,11 @@ export function StyleEditor(props: { doc: Doc; path: string; onChange: (d: Doc) 
                 key={key}
                 prop={p}
                 doc={doc}
-                id={`st-${key}`}
-                value={node.props?.[key] ?? ""}
-                inherited={inheritedStyle(node, p.key, device)}
+                id={`${idPrefix}-${key}`}
+                value={values[key] ?? ""}
+                inherited={inheritedStyle(holder, p.key, device)}
                 spacingList={listId}
-                onChange={(v) => props.onChange(setProp(doc, path, key, v))}
+                onChange={(v) => props.onSet(key, v)}
               />
             );
           })}

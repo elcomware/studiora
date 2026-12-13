@@ -67,7 +67,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	}
 	root := src.Slug
 	files := map[string][]byte{}
-	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design))
+	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview))
 	for name, data := range src.Assets {
 		if export.Excluded(name) || !safeRel(name) {
 			continue
@@ -273,13 +273,14 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 
 func (r *renderer) node(np string, n design.Node) {
 	m := r.mark(np)
+	sc := styleClass(n)
 	switch n.Type {
 	case design.NodeGroup:
 		tag := n.Prop("tag")
 		if tag == "" || tag == "main" {
 			tag = "div"
 		}
-		classes := []string{"group"}
+		classes := []string{"group", sc}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}
@@ -293,17 +294,14 @@ func (r *renderer) node(np string, n design.Node) {
 			classes = append(classes, "has-"+bg+"-background-color")
 		}
 		var style []string
-		if p := n.Prop("padding"); p != "" {
-			style = append(style, "padding:"+p)
-		}
 		if g := n.Prop("gap"); g != "" {
 			style = append(style, "--gap:"+g)
 		}
-		r.w("<%s class=\"%s\"%s%s>\n", tag, esc(strings.Join(classes, " ")), styleAttr(style), m)
+		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
 		r.nodes(np, n.Children)
 		r.w("</%s>", tag)
 	case design.NodeColumns:
-		r.w("<div class=\"columns\"%s>\n", m)
+		r.w("<div%s%s>\n", classAttr("columns", sc), m)
 		r.nodes(np, n.Children)
 		r.w("</div>")
 	case design.NodeColumn:
@@ -311,19 +309,19 @@ func (r *renderer) node(np string, n design.Node) {
 		if w := n.Prop("width"); w != "" {
 			style = append(style, "--basis:"+w)
 		}
-		r.w("<div class=\"column\"%s%s>\n", styleAttr(style), m)
+		r.w("<div%s%s%s>\n", classAttr("column", sc), styleAttr(style), m)
 		r.nodes(np, n.Children)
 		r.w("</div>")
 	case design.NodeSpacer:
-		r.w("<div class=\"spacer\" style=\"height:%s\" aria-hidden=\"true\"%s></div>", esc(n.Prop("height")), m)
+		r.w("<div%s style=\"height:%s\" aria-hidden=\"true\"%s></div>", classAttr("spacer", sc), esc(n.Prop("height")), m)
 	case design.NodeHeading:
 		level := n.Prop("level")
 		if level == "" {
 			level = "2"
 		}
-		r.w("<h%s%s%s>%s</h%s>", level, alignClass(n), m, esc(n.Prop("text")), level)
+		r.w("<h%s%s%s>%s</h%s>", level, classAttr(alignClass(n), sc), m, esc(n.Prop("text")), level)
 	case design.NodeParagraph:
-		r.w("<p%s%s>%s</p>", alignClass(n), m, esc(n.Prop("text")))
+		r.w("<p%s%s>%s</p>", classAttr(alignClass(n), sc), m, esc(n.Prop("text")))
 	case design.NodeButton:
 		href := n.Prop("url")
 		if pg := n.Prop("page"); pg != "" {
@@ -333,7 +331,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if n.Prop("style") == "outline" {
 			style = "outline"
 		}
-		r.w("<div class=\"buttons\"><a class=\"button is-%s\" href=\"%s\"%s>%s</a></div>", style, esc(href), m, esc(n.Prop("text")))
+		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, esc(n.Prop("text")))
 	case design.NodeImage:
 		src := n.Prop("src")
 		if strings.HasPrefix(src, "assets/") {
@@ -343,7 +341,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if w := n.Prop("width"); w != "" {
 			width = styleAttr([]string{"width:" + w})
 		}
-		r.w("<img src=\"%s\" alt=\"%s\"%s%s>", esc(src), esc(n.Prop("alt")), width, m)
+		r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
 	case design.NodeSiteTitle:
 		home := r.rel()
 		if home == "" {
@@ -351,13 +349,13 @@ func (r *renderer) node(np string, n design.Node) {
 		}
 		level := n.Prop("level")
 		if level == "" || level == "0" {
-			r.w("<p class=\"site-title\"%s><a href=\"%s\">%s</a></p>", m, home, esc(r.siteName()))
+			r.w("<p%s%s><a href=\"%s\">%s</a></p>", classAttr("site-title", sc), m, home, esc(r.siteName()))
 			return
 		}
-		r.w("<h%s class=\"site-title\"%s><a href=\"%s\">%s</a></h%s>", level, m, home, esc(r.siteName()), level)
+		r.w("<h%s%s%s><a href=\"%s\">%s</a></h%s>", level, classAttr("site-title", sc), m, home, esc(r.siteName()), level)
 	case design.NodeMenu:
 		menu, _ := r.doc.Menu(n.Prop("menu"))
-		r.w("<nav class=\"menu\" aria-label=\"%s\"%s>", esc(menu.Name), m)
+		r.w("<nav%s aria-label=\"%s\"%s>", classAttr("menu", sc), esc(menu.Name), m)
 		r.menuItems(menu.Items)
 		r.w("</nav>")
 	case design.NodePart:
@@ -366,15 +364,15 @@ func (r *renderer) node(np string, n design.Node) {
 		if tag != "div" && hasPartLandmark(part.Nodes, tag) {
 			tag = "div"
 		}
-		r.w("<%s class=\"part part-%s\"%s>\n", tag, esc(part.ID), m)
+		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, sc), m)
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
 	case design.NodeContent:
-		r.w("<div class=\"content is-constrained\"%s>\n", m)
+		r.w("<div%s%s>\n", classAttr("content", "is-constrained", sc), m)
 		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
 		r.w("</div>")
 	case design.NodePageTitle:
-		r.w("<h1 class=\"page-title\"%s>%s</h1>", m, esc(r.pageCur.Title))
+		r.w("<h1%s%s>%s</h1>", classAttr("page-title", sc), m, esc(r.pageCur.Title))
 	}
 }
 
@@ -401,9 +399,23 @@ func (r *renderer) menuItems(items []design.MenuItem) {
 
 func alignClass(n design.Node) string {
 	if a := n.Prop("align"); a != "" {
-		return ` class="has-text-align-` + esc(a) + `"`
+		return "has-text-align-" + a
 	}
 	return ""
+}
+
+// classAttr joins the non-empty class names into a class attribute.
+func classAttr(names ...string) string {
+	var keep []string
+	for _, n := range names {
+		if n != "" {
+			keep = append(keep, n)
+		}
+	}
+	if len(keep) == 0 {
+		return ""
+	}
+	return ` class="` + esc(strings.Join(keep, " ")) + `"`
 }
 
 func styleAttr(decls []string) string {

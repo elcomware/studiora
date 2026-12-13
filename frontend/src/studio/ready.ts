@@ -4,6 +4,6 @@
 // ../studiora-codex/docs/agents/codex.md, field by field; flip the switch
 // here and add the e2e step in the same commit.
 export const ready = {
-  // S1 box styles (R3): waiting for X4.
-  boxStyles: false,
+  // S1 box styles (R3): both targets compile them (stylecss, 2026-12-13).
+  boxStyles: true,
 };

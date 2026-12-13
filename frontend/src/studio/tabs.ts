@@ -60,11 +60,27 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   keywords: "insert add element",
 });
 
-// boxCmd opens the selection's style editor; until both targets compile
-// box styles (ready.boxStyles) it says which plan item brings it.
-const boxCmd = (id: string, label: string, icon: IconName): Command =>
+// focusStyle opens the selection's style section holding prop and puts the
+// cursor in that field (whichever device the editor shows).
+export function focusStyle(prop: string) {
+  const editor = document.querySelector<HTMLElement>(".inspector .style-editor");
+  const field = editor?.querySelector<HTMLElement>(`[id="st-${prop}"], [id^="st-${prop}@"]`);
+  const details = field?.closest("details");
+  if (details && !details.open) details.open = true;
+  // Opening fires toggle, which re-renders; focus once that settles.
+  requestAnimationFrame(() => {
+    const again = editor?.querySelector<HTMLElement>(`[id="st-${prop}"], [id^="st-${prop}@"]`);
+    again?.focus();
+    again?.scrollIntoView({ block: "nearest" });
+  });
+}
+
+// boxCmd opens the selection's style editor at a property; until both
+// targets compile box styles (ready.boxStyles) it says which plan item
+// brings it.
+const boxCmd = (id: string, label: string, icon: IconName, prop: string, disabled?: string): Command =>
   ready.boxStyles
-    ? { id, label, icon, run: () => document.querySelector<HTMLElement>(".style-editor summary")?.focus(), keywords: "style box" }
+    ? { id, label, icon, run: () => focusStyle(prop), disabled, keywords: "style box" }
     : soon(id, label, icon, "R3 · box styles (waiting for the targets)");
 
 const textTypes = new Set(["heading", "paragraph", "button"]);
@@ -116,15 +132,39 @@ export function studioTabs(ctx: TabContext): Tab[] {
           label: "Layout",
           commands: [
             { id: "widths", label: "Content width", icon: "width", run: () => ctx.showPanel("widths"), keywords: "wide layout" },
-            soon("spacing", "Spacing scale", "spacing", "R1 · spacing scale"),
+            {
+              id: "spacing",
+              label: "Spacing scale",
+              icon: "spacing",
+              run: () => ctx.showPanel("spacing"),
+              keywords: "padding margin gap sizes",
+            },
           ],
         },
         {
           label: "Element defaults",
           commands: [
-            soon("el-buttons", "Buttons", "button", "R1 · element defaults"),
-            soon("el-links", "Links", "link", "R1 · element defaults"),
-            soon("el-headings", "Headings", "heading", "R1 · element defaults"),
+            {
+              id: "el-buttons",
+              label: "Buttons",
+              icon: "button",
+              run: () => ctx.showPanel("el-button"),
+              keywords: "defaults hover",
+            },
+            {
+              id: "el-links",
+              label: "Links",
+              icon: "link",
+              run: () => ctx.showPanel("el-link"),
+              keywords: "defaults hover menu",
+            },
+            {
+              id: "el-headings",
+              label: "Headings",
+              icon: "heading",
+              run: () => ctx.showPanel("el-heading"),
+              keywords: "defaults h1 h2 site title",
+            },
           ],
         },
       ],
@@ -143,7 +183,13 @@ export function studioTabs(ctx: TabContext): Tab[] {
               run: () => ctx.showPanel("page-colors"),
               keywords: "page background",
             },
-            soon("body-image", "Image", "image", "R2 · background image"),
+            {
+              id: "body-image",
+              label: "Image",
+              icon: "image",
+              run: () => ctx.showPanel("page-background"),
+              keywords: "page background picture",
+            },
           ],
         },
         {
@@ -436,18 +482,32 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Box",
           commands: [
-            boxCmd("box-bg", "Background", "background"),
-            boxCmd("box-padding", "Padding", "padding"),
-            boxCmd("box-margin", "Margin", "margin"),
-            boxCmd("box-border", "Border", "border"),
-            boxCmd("box-radius", "Corners", "radius"),
-            boxCmd("box-shadow", "Shadow", "shadow"),
-            boxCmd("box-height", "Min height", "height"),
+            boxCmd("box-bg", "Background", "background", "background"),
+            boxCmd("box-padding", "Padding", "padding", "padding"),
+            boxCmd("box-margin", "Margin", "margin", "margin"),
+            boxCmd("box-border", "Border", "border", "borderWidth"),
+            boxCmd("box-radius", "Corners", "radius", "borderRadius"),
+            boxCmd("box-shadow", "Shadow", "shadow", "shadow"),
+            boxCmd("box-height", "Min height", "height", "minHeight"),
           ],
         },
         {
           label: "Per device",
-          commands: [boxCmd("box-devices", "Tablet and desktop", "tablet")],
+          commands: [
+            ready.boxStyles
+              ? {
+                  id: "box-devices",
+                  label: "Tablet and desktop",
+                  icon: "tablet",
+                  keywords: "responsive breakpoint hide show",
+                  run: () =>
+                    document
+                      .querySelector<HTMLButtonElement>('.inspector .style-editor [role="group"] button[title^="Tablet"]')
+                      ?.click(),
+                }
+              : soon("box-devices", "Tablet and desktop", "tablet", "R3 · box styles (waiting for the targets)"),
+            boxCmd("box-hidden", "Show or hide", "hidden", "hidden"),
+          ],
         },
       ],
     });

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# verify.sh KIND ZIP COMPANION_DIR [EXPECT]     KIND = theme | plugin
+# verify.sh KIND ZIP COMPANION_DIR [EXPECT...]  KIND = theme | plugin
 #
 # Installs an exported Studiora theme or plugin on a fresh stock WordPress
 # (MySQL, Apache, no Playground, no companion plugin) and checks it works and
-# renders without PHP errors; EXPECT, if given, must appear on the front
-# page. Then activates the companion plugin and checks its REST contract.
+# renders without PHP errors; each EXPECT must appear on the front page. Then activates the companion plugin and checks its REST contract.
 # Exit 0 means every check passed. Requires Docker.
 set -euo pipefail
 
-kind=$1; zip=$(realpath "$2"); plugin=$(realpath "$3"); expect=${4:-}
+kind=$1; zip=$(realpath "$2"); plugin=$(realpath "$3"); shift 3; expects=("$@")
 case "$kind" in theme|plugin) ;; *) echo "kind must be theme or plugin" >&2; exit 2 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 port=${STUDIORA_FRESH_PORT:-8089}
@@ -61,10 +60,11 @@ html=$(curl -fsSL "http://127.0.0.1:$port/")
 grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$html" && fail "PHP errors on the home page"
 grep -q "wp-block-site-title" <<<"$html" || fail "home page does not render the header template part (HTML: $(save home "$html"))"
 pass "home page renders the theme's header with no PHP errors"
-if [ -n "$expect" ]; then
+for expect in "${expects[@]}"; do
+  [ -n "$expect" ] || continue
   grep -qF -- "$expect" <<<"$html" || fail "home page lacks '$expect' (HTML: $(save expect "$html"))"
   pass "home page contains '$expect'"
-fi
+done
 page=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$page_id")
 if ! grep -qE 'wp-block-post-title[^>]*>About Studiora Fresh<' <<<"$page"; then
   fail "page template does not render the page title (HTML: $(save page "$page"))"

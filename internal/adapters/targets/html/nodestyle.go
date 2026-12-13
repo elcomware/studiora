@@ -1,0 +1,64 @@
+package html
+
+import (
+	"fmt"
+	"strings"
+
+	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/domain/design"
+)
+
+// The generated stylesheet puts its defaults in cascade layers, so a node's
+// own style (unlayered) always wins over element defaults, and element
+// defaults (tokens.elements) win over the built-in look.
+const (
+	layerBase     = "studiora-base"
+	layerElements = "studiora-elements"
+)
+
+func styleOptions(preview bool) stylecss.Options {
+	v := func(kind string) func(string) string {
+		return func(slug string) string { return "var(--" + kind + "-" + slug + ")" }
+	}
+	return stylecss.Options{Preview: preview, Vars: stylecss.Vars{
+		Color: v("color"), Font: v("font"), Size: v("size"), Spacing: v("spacing"),
+	}}
+}
+
+func styleClass(n design.Node) string { return stylecss.Class(n) }
+
+// nodeRules writes the rule of every styled node in the document once.
+func nodeRules(b *strings.Builder, d *design.Document, preview bool) {
+	o := styleOptions(preview)
+	for _, r := range stylecss.Collect(d) {
+		o.Rules(b, d.Tokens, r.Node.Type, "."+r.Class, stylecss.Props(r.Node))
+	}
+}
+
+// elementSelectors maps tokens.elements keys to the selectors they style.
+var elementSelectors = map[string]string{
+	"link": "a", "link:hover": "a:hover",
+	"button": ".button.is-fill", "button:hover": ".button.is-fill:hover",
+	"button-outline": ".button.is-outline", "button-outline:hover": ".button.is-outline:hover",
+	"heading": "h1, h2, h3, h4, h5, h6",
+	"h1":      "h1", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6",
+	"site-title": ".site-title", "menu": ".menu",
+}
+
+// elementRules writes tokens.body and tokens.elements in their layer.
+func elementRules(b *strings.Builder, t design.Tokens, preview bool) {
+	if len(t.Body) == 0 && len(t.Elements) == 0 {
+		return
+	}
+	o := styleOptions(preview)
+	var inner strings.Builder
+	if len(t.Body) > 0 {
+		o.Rules(&inner, t, "", "body", t.Body)
+	}
+	for _, key := range design.ElementKeys {
+		if m := t.Elements[key]; len(m) > 0 {
+			o.Rules(&inner, t, "", elementSelectors[key], m)
+		}
+	}
+	fmt.Fprintf(b, "@layer %s {\n%s}\n", layerElements, inner.String())
+}

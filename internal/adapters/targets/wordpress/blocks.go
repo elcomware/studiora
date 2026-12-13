@@ -66,8 +66,10 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeGroup:
 		w.group(n)
 	case design.NodeColumns:
-		w.open("columns", nil)
-		w.raw(`<div class="wp-block-columns">`)
+		attrs := map[string]any{}
+		c := classed(n, attrs)
+		w.open("columns", attrs)
+		w.raw(`<div class="` + join("wp-block-columns", c) + `">`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")
@@ -78,15 +80,18 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["width"] = width
 			style = ` style="flex-basis:` + esc(width) + `"`
 		}
+		c := classed(n, attrs)
 		w.open("column", attrs)
-		w.raw(`<div class="wp-block-column"` + style + `>`)
+		w.raw(`<div class="` + join("wp-block-column", c) + `"` + style + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("column")
 	case design.NodeSpacer:
 		h := n.Prop("height")
-		w.open("spacer", map[string]any{"height": h})
-		w.raw(`<div style="height:` + esc(h) + `" aria-hidden="true" class="wp-block-spacer"></div>`)
+		attrs := map[string]any{"height": h}
+		c := classed(n, attrs)
+		w.open("spacer", attrs)
+		w.raw(`<div style="height:` + esc(h) + `" aria-hidden="true" class="` + join("wp-block-spacer", c) + `"></div>`)
 		w.close("spacer")
 	case design.NodeHeading:
 		level := n.Prop("level")
@@ -102,15 +107,23 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["textAlign"] = a
 			class += " has-text-align-" + a
 		}
+		class = join(class, classed(n, attrs))
 		w.open("heading", attrs)
 		w.raw(fmt.Sprintf(`<h%s class="%s">%s</h%s>`, level, class, esc(n.Prop("text")), level))
 		w.close("heading")
 	case design.NodeParagraph:
 		attrs := map[string]any{}
-		tag := "<p>"
+		class := ""
 		if a := n.Prop("align"); a != "" {
 			attrs["align"] = a
-			tag = `<p class="has-text-align-` + a + `">`
+			class = "has-text-align-" + a
+		}
+		if c := classed(n, attrs); c != "" {
+			class = strings.TrimSpace(join(class, c))
+		}
+		tag := "<p>"
+		if class != "" {
+			tag = `<p class="` + class + `">`
 		}
 		w.open("paragraph", attrs)
 		w.raw(tag + esc(n.Prop("text")) + "</p>")
@@ -125,6 +138,7 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["className"] = "is-style-outline"
 			class += " is-style-outline"
 		}
+		class = join(class, classed(n, attrs))
 		w.open("buttons", nil)
 		w.raw(`<div class="wp-block-buttons">`)
 		w.open("button", attrs)
@@ -133,22 +147,32 @@ func (w *blockWriter) node(n design.Node) {
 		w.raw(`</div>`)
 		w.close("buttons")
 	case design.NodeImage:
-		w.open("image", nil)
-		w.raw(fmt.Sprintf(`<figure class="wp-block-image"><img src="%s" alt="%s"/></figure>`, esc(n.Prop("src")), esc(n.Prop("alt"))))
+		attrs := map[string]any{}
+		c := classed(n, attrs)
+		w.open("image", attrs)
+		w.raw(fmt.Sprintf(`<figure class="`+join("wp-block-image", c)+`"><img src="%s" alt="%s"/></figure>`, esc(n.Prop("src")), esc(n.Prop("alt"))))
 		w.close("image")
 	case design.NodeSiteTitle:
 		// WordPress defaults to h1; the design uses a paragraph when no
 		// level is specified, so a page title can be its only h1.
-		w.void("site-title", map[string]any{"level": atoi(n.Prop("level"))})
+		attrs := map[string]any{"level": atoi(n.Prop("level"))}
+		classed(n, attrs)
+		w.void("site-title", attrs)
 	case design.NodeMenu:
-		w.menu(n.Prop("menu"))
+		w.menu(n)
 	case design.NodePart:
 		part, _ := w.doc.Part(n.Prop("ref"))
-		w.void("template-part", map[string]any{"slug": part.ID, "area": string(part.Area)})
+		attrs := map[string]any{"slug": part.ID, "area": string(part.Area)}
+		classed(n, attrs)
+		w.void("template-part", attrs)
 	case design.NodeContent:
-		w.void("post-content", map[string]any{"layout": map[string]any{"type": "constrained"}})
+		attrs := map[string]any{"layout": map[string]any{"type": "constrained"}}
+		classed(n, attrs)
+		w.void("post-content", attrs)
 	case design.NodePageTitle:
-		w.void("post-title", map[string]any{"level": 1})
+		attrs := map[string]any{"level": 1}
+		classed(n, attrs)
+		w.void("post-title", attrs)
 	}
 }
 
@@ -184,6 +208,9 @@ func (w *blockWriter) group(n design.Node) {
 		attrs["layout"] = map[string]any{"type": "default"}
 	}
 	classes := []string{"wp-block-group"}
+	if c := classed(n, attrs); c != "" {
+		classes = append(classes, c)
+	}
 	var styles []string
 	if c := n.Prop("color"); c != "" {
 		attrs["textColor"] = c
@@ -200,10 +227,6 @@ func (w *blockWriter) group(n design.Node) {
 		classes = append(classes, "has-background")
 	}
 	spacing := map[string]any{}
-	if p := n.Prop("padding"); p != "" {
-		spacing["padding"] = map[string]string{"top": p, "right": p, "bottom": p, "left": p}
-		styles = append(styles, "padding-top:"+p, "padding-right:"+p, "padding-bottom:"+p, "padding-left:"+p)
-	}
 	if g := n.Prop("gap"); g != "" {
 		spacing["blockGap"] = g
 	}
@@ -223,13 +246,15 @@ func (w *blockWriter) group(n design.Node) {
 
 // menu writes a Navigation block with the menu's links inline, so the theme
 // carries its menu without depending on imported content.
-func (w *blockWriter) menu(id string) {
-	m, _ := w.doc.Menu(id)
-	w.open("navigation", map[string]any{
+func (w *blockWriter) menu(n design.Node) {
+	m, _ := w.doc.Menu(n.Prop("menu"))
+	attrs := map[string]any{
 		"overlayMenu": "mobile", "ariaLabel": m.Name,
 		"overlayBackgroundColor": w.doc.Tokens.Base.Background,
 		"overlayTextColor":       w.doc.Tokens.Base.Text,
-	})
+	}
+	classed(n, attrs)
+	w.open("navigation", attrs)
 	w.menuItems(m.Items)
 	w.close("navigation")
 }

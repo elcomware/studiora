@@ -40,8 +40,10 @@ const unsavedReason: Partial<Record<SaveState, string>> = {
 };
 const AUTOSAVE_MS = 600;
 const HISTORY = 50;
-const devices: { label: string; width: number | null; icon: IconName }[] = [
-  { label: "Desktop", width: null, icon: "desktop" },
+// Canvas widths: each sits inside one style range (phone below 600px,
+// tablet from 600px, desktop from 1024px), scaled to fit the stage.
+const devices: { label: string; width: number; icon: IconName }[] = [
+  { label: "Desktop", width: 1280, icon: "desktop" },
   { label: "Tablet", width: 820, icon: "tablet" },
   { label: "Mobile", width: 390, icon: "phone" },
 ];
@@ -57,7 +59,7 @@ export function Studio(props: StudioProps) {
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
   const [panel, setPanel] = useState<Panel>("");
-  const [device, setDevice] = useState<number | null>(null);
+  const [device, setDevice] = useState(1280);
   const [tab, setTab] = useState("general");
   const [fileOpen, setFileOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -409,7 +411,7 @@ export function Studio(props: StudioProps) {
                   key={d.label}
                   aria-pressed={device === d.width}
                   onClick={() => setDevice(d.width)}
-                  title={d.width ? `${d.width}px wide` : "Full width"}
+                  title={`${d.width}px wide, scaled to fit`}
                 >
                   <Icon name={d.icon} size={16} /> {d.label}
                 </button>

@@ -70,7 +70,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	for _, t := range src.Design.Templates {
 		walk("template:"+t.ID, t.Nodes)
 	}
-	return out
+	return append(out, styleIssues(src.Design)...)
 }
 
 // Compile builds a block theme from a design, or packages a plugin.
@@ -169,6 +169,10 @@ func themeJSON(d *design.Document) ([]byte, error) {
 	for _, s := range t.FontSizes {
 		sizes = append(sizes, map[string]string{"slug": s.Slug, "name": s.Name, "size": s.Value})
 	}
+	spacing := []map[string]string{}
+	for _, s := range t.Spacing {
+		spacing = append(spacing, map[string]string{"slug": s.Slug, "name": s.Name, "size": s.Value})
+	}
 	parts := []map[string]string{}
 	for _, p := range d.Parts {
 		parts = append(parts, map[string]string{"name": p.ID, "title": p.Name, "area": string(p.Area)})
@@ -181,18 +185,26 @@ func themeJSON(d *design.Document) ([]byte, error) {
 			customTemplates = append(customTemplates, map[string]any{"name": tpl.ID, "title": tpl.Name, "postTypes": []string{"page"}})
 		}
 	}
-	doc := map[string]any{
-		"$schema": "https://schemas.wp.org/wp/6.6/theme.json",
-		"version": 3,
-		"settings": map[string]any{
-			"appearanceTools": true,
-			"layout":          map[string]string{"contentSize": t.ContentWidth, "wideSize": t.WideWidth},
-			"color":           map[string]any{"defaultPalette": false, "palette": palette},
-			"typography": map[string]any{
-				"fluid": false, "defaultFontSizes": false, "fontFamilies": fonts, "fontSizes": sizes,
-			},
+	settings := map[string]any{
+		"appearanceTools": true,
+		"layout":          map[string]string{"contentSize": t.ContentWidth, "wideSize": t.WideWidth},
+		"color":           map[string]any{"defaultPalette": false, "palette": palette},
+		"typography": map[string]any{
+			"fluid": false, "defaultFontSizes": false, "fontFamilies": fonts, "fontSizes": sizes,
 		},
-		"styles":        designStyles(t),
+	}
+	if len(spacing) > 0 {
+		settings["spacing"] = map[string]any{"defaultSpacingSizes": false, "spacingSizes": spacing}
+	}
+	styles := designStyles(t)
+	if css := customCSS(d); css != "" {
+		styles["css"] = css
+	}
+	doc := map[string]any{
+		"$schema":       "https://schemas.wp.org/wp/6.6/theme.json",
+		"version":       3,
+		"settings":      settings,
+		"styles":        styles,
 		"templateParts": parts,
 	}
 	if len(customTemplates) > 0 {

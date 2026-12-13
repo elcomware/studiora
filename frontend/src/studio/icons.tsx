@@ -215,6 +215,13 @@ const paths = {
       <path d="M9 20h6M12 16v4" />
     </>
   ),
+  hidden: (
+    <>
+      <path d="M3 12c2.5-4 5.5-6 9-6s6.5 2 9 6c-2.5 4-5.5 6-9 6s-6.5-2-9-6z" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M4 4l16 16" />
+    </>
+  ),
   tablet: (
     <>
       <rect x="5" y="3" width="14" height="18" rx="2" />

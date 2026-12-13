@@ -1,0 +1,284 @@
+// Package stylecss turns design style properties (schema batch S1) into CSS
+// rules. Targets share it so the canvas, the static site and every CMS draw
+// the same style: each target only says how its token variables are named
+// and which selector a node's style goes on. It knows no CMS.
+//
+// Every node with style properties, or with per-device layout props, gets a
+// class named after a hash of those properties, so equal styles share one
+// rule and output stays stable. Rules are mobile first: the base value, then
+// one min-width media query per breakpoint. hidden is worked out per device
+// range so a node hidden on desktop only is never hidden on a phone.
+package stylecss
+
+import (
+	"fmt"
+	"hash/fnv"
+	"slices"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+// Vars names a target's CSS custom properties for token slugs.
+type Vars struct {
+	Color, Font, Size, Spacing func(slug string) string
+}
+
+// Options shape the rules for one target.
+type Options struct {
+	Vars Vars
+	// AssetPrefix is prepended to assets/ paths in background images, so
+	// they resolve from wherever the stylesheet is served.
+	AssetPrefix string
+	// Preview dims hidden content instead of removing it, so the canvas can
+	// still select it.
+	Preview bool
+}
+
+// Styled reports whether a node prop takes part in the node's style class.
+func Styled(key string) bool {
+	base, dev := design.SplitProp(key)
+	if _, ok := design.StyleProps[base]; ok {
+		return true
+	}
+	return dev != "" && slices.Contains(design.ResponsiveContentProps, base)
+}
+
+// Class is the class carrying n's style, or "" when it has none.
+func Class(n design.Node) string {
+	h := fnv.New32a()
+	has := false
+	for _, k := range design.SortedKeys(n.Props) {
+		if n.Props[k] == "" || !Styled(k) {
+			continue
+		}
+		has = true
+		fmt.Fprintf(h, "%s\x00%s=%s\n", n.Type, k, n.Props[k])
+	}
+	if !has {
+		return ""
+	}
+	return fmt.Sprintf("st-%08x", h.Sum32())
+}
+
+// Props returns n's styled props (with device suffixes).
+func Props(n design.Node) map[string]string {
+	out := map[string]string{}
+	for k, v := range n.Props {
+		if v != "" && Styled(k) {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func (o Options) value(t design.Tokens, name, val string) string {
+	p := design.StyleProps[name]
+	switch p.Kind {
+	case design.KindColor:
+		return o.Vars.Color(val)
+	case design.KindFont:
+		return o.Vars.Font(val)
+	case design.KindFontSize:
+		if _, ok := t.Size(val); ok {
+			return o.Vars.Size(val)
+		}
+	case design.KindBox:
+		parts := strings.Fields(val)
+		for i, part := range parts {
+			if _, ok := t.Spacer(part); ok {
+				parts[i] = o.Vars.Spacing(part)
+			}
+		}
+		return strings.Join(parts, " ")
+	}
+	return val
+}
+
+var cssName = map[string]string{
+	"background": "background-color", "color": "color", "backgroundSize": "background-size",
+	"backgroundPosition": "background-position", "padding": "padding", "margin": "margin",
+	"borderWidth": "border-width", "borderStyle": "border-style", "borderColor": "border-color",
+	"borderRadius": "border-radius", "minHeight": "min-height", "maxWidth": "max-width",
+	"fontSize": "font-size", "fontFamily": "font-family", "fontWeight": "font-weight",
+	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform",
+	"textAlign": "text-align",
+}
+
+// Declarations turns props without device suffixes into CSS declarations,
+// in a stable order. hidden is left to Rules.
+func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[string]string) []string {
+	var out []string
+	for _, k := range design.SortedKeys(props) {
+		v := props[k]
+		if v == "" {
+			continue
+		}
+		switch k {
+		case "hidden":
+		case "backgroundImage":
+			if strings.HasPrefix(v, "assets/") {
+				v = o.AssetPrefix + v
+			}
+			out = append(out, `background-image: url("`+v+`")`)
+		case "shadow":
+			out = append(out, "box-shadow: "+design.Shadows[v])
+		case "gap":
+			out = append(out, "--gap: "+v, "gap: "+v)
+		case "width":
+			if nt == design.NodeColumn {
+				out = append(out, "--basis: "+v, "flex: 0 1 "+v)
+			} else {
+				out = append(out, "width: "+v)
+			}
+		case "align":
+			out = append(out, "text-align: "+v)
+		case "justify":
+			out = append(out, "justify-content: "+justifyValue(v))
+		case "layout":
+			switch v {
+			case "row":
+				out = append(out, "display: flex", "flex-direction: row", "flex-wrap: wrap", "align-items: center")
+			case "stack":
+				out = append(out, "display: flex", "flex-direction: column", "flex-wrap: nowrap", "align-items: stretch")
+			default:
+				out = append(out, "display: block")
+			}
+		default:
+			if name, ok := cssName[k]; ok {
+				out = append(out, name+": "+o.value(t, k, v))
+			}
+		}
+	}
+	return out
+}
+
+func justifyValue(v string) string {
+	switch v {
+	case "start":
+		return "flex-start"
+	case "end":
+		return "flex-end"
+	}
+	return v
+}
+
+// tierQuery is the media query covering exactly device range i (0 is below
+// the first breakpoint), for rules that must not leak into larger devices.
+func tierQuery(i int) string {
+	bps := design.Breakpoints
+	var conds []string
+	if i > 0 {
+		conds = append(conds, "(min-width: "+bps[i-1].MinWidth+")")
+	}
+	if i < len(bps) {
+		conds = append(conds, "(max-width: "+below(bps[i].MinWidth)+")")
+	}
+	return strings.Join(conds, " and ")
+}
+
+// below returns the width just under a px breakpoint (600px → 599.98px).
+func below(px string) string {
+	var n float64
+	fmt.Sscanf(strings.TrimSuffix(px, "px"), "%g", &n)
+	return fmt.Sprintf("%gpx", n-0.02)
+}
+
+// Rules writes the rules for sel from props that may carry device
+// suffixes.
+func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, sel string, props map[string]string) {
+	byDev := map[design.Device]map[string]string{}
+	for k, v := range props {
+		base, dev := design.SplitProp(k)
+		if byDev[dev] == nil {
+			byDev[dev] = map[string]string{}
+		}
+		byDev[dev][base] = v
+	}
+	constrain := func(indent string) {
+		fmt.Fprintf(b, "%s%s > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }\n", indent, childSel(sel))
+	}
+	if d := o.Declarations(t, nt, byDev[""]); len(d) > 0 {
+		fmt.Fprintf(b, "%s { %s; }\n", sel, strings.Join(d, "; "))
+	}
+	for _, bp := range design.Breakpoints {
+		over := byDev[bp.Device]
+		d := o.Declarations(t, nt, over)
+		constrained := over["layout"] == "constrained"
+		if len(d) == 0 && !constrained {
+			continue
+		}
+		fmt.Fprintf(b, "@media (min-width: %s) {\n", bp.MinWidth)
+		if len(d) > 0 {
+			fmt.Fprintf(b, "  %s { %s; }\n", sel, strings.Join(d, "; "))
+		}
+		if constrained {
+			constrain("  ")
+		}
+		b.WriteString("}\n")
+	}
+	hidden := "false"
+	hide := "display: none !important"
+	if o.Preview {
+		hide = "opacity: .35; outline: 1px dashed currentColor"
+	}
+	devs := []design.Device{""}
+	for _, bp := range design.Breakpoints {
+		devs = append(devs, bp.Device)
+	}
+	for i, dev := range devs {
+		if v := byDev[dev]["hidden"]; v != "" {
+			hidden = v
+		}
+		if hidden != "true" {
+			continue
+		}
+		if q := tierQuery(i); q != "" {
+			fmt.Fprintf(b, "@media %s {\n  %s { %s; }\n}\n", q, sel, hide)
+		} else {
+			fmt.Fprintf(b, "%s { %s; }\n", sel, hide)
+		}
+	}
+}
+
+// childSel makes "a, b" usable before "> *".
+func childSel(sel string) string {
+	if strings.Contains(sel, ",") {
+		return ":is(" + sel + ")"
+	}
+	return sel
+}
+
+// Rule is a styled node and the class it carries.
+type Rule struct {
+	Class string
+	Node  design.Node
+}
+
+// Collect returns one rule per distinct style class in the document, in
+// class order.
+func Collect(d *design.Document) []Rule {
+	seen := map[string]bool{}
+	var rules []Rule
+	var walk func([]design.Node)
+	walk = func(nodes []design.Node) {
+		for _, n := range nodes {
+			if c := Class(n); c != "" && !seen[c] {
+				seen[c] = true
+				rules = append(rules, Rule{c, n})
+			}
+			walk(n.Children)
+		}
+	}
+	for _, p := range d.Parts {
+		walk(p.Nodes)
+	}
+	for _, tpl := range d.Templates {
+		walk(tpl.Nodes)
+	}
+	for _, p := range d.Pages {
+		walk(p.Nodes)
+	}
+	slices.SortFunc(rules, func(a, b Rule) int { return strings.Compare(a.Class, b.Class) })
+	return rules
+}

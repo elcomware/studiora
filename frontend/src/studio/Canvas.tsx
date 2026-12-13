@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // The canvas shows the saved design rendered by the HTML target, served
 // same-origin at /preview/<project>/… with data-studiora marks on every
@@ -17,7 +17,10 @@ export function Canvas(props: {
   src: string;
   selected: string;
   issuePaths: string[];
-  width: number | null;
+  // width is the device width the page is laid out at; when the stage is
+  // narrower the page is scaled down to fit, so desktop styles (1024px and
+  // up) show as they will on a desktop.
+  width: number;
   onSelect: (path: string) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -31,7 +34,8 @@ export function Canvas(props: {
       el.removeAttribute("data-studiora-selected");
       el.removeAttribute("data-studiora-issue");
     });
-    for (const p of props.issuePaths) doc.querySelector(`[data-studiora="${CSS.escape(p)}"]`)?.setAttribute("data-studiora-issue", "");
+    for (const p of props.issuePaths)
+      doc.querySelector(`[data-studiora="${CSS.escape(p)}"]`)?.setAttribute("data-studiora-issue", "");
     if (props.selected) {
       const el = doc.querySelector(`[data-studiora="${CSS.escape(props.selected)}"]`);
       el?.setAttribute("data-studiora-selected", "");
@@ -71,16 +75,40 @@ export function Canvas(props: {
     mark();
   }
 
+  const stage = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+      const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      setRoom({ w: el.clientWidth - padX, h: el.clientHeight - padY });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const scale = room.w > 0 ? Math.min(1, room.w / props.width) : 1;
   return (
-    <div className="canvas-stage">
-      <iframe
-        ref={frame}
-        className="canvas"
-        title="Design canvas"
-        src={initialSrc.current}
-        onLoad={attach}
-        style={props.width ? { width: props.width } : undefined}
-      />
+    <div className="canvas-stage" ref={stage}>
+      <div className="canvas-fit" style={{ width: props.width * scale }}>
+        <iframe
+          ref={frame}
+          className="canvas"
+          title="Design canvas"
+          src={initialSrc.current}
+          onLoad={attach}
+          data-scale={scale.toFixed(3)}
+          style={{
+            width: props.width,
+            height: room.h > 0 ? room.h / scale : "100%",
+            transform: scale < 1 ? `scale(${scale})` : undefined,
+          }}
+        />
+      </div>
     </div>
   );
 }

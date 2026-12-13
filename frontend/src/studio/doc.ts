@@ -122,7 +122,7 @@ export function getNode(doc: Doc, path: string): DNode | undefined {
   return node;
 }
 
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 // listAt returns the child list a path's node lives in, on doc (mutable).
 function siblingsOf(doc: Doc, p: Path): DNode[] | null {
@@ -328,7 +328,7 @@ export function setColor(doc: Doc, slug: string, value: string): Doc {
 // ---- Tokens ------------------------------------------------------------------
 
 export type Tokens = Doc["tokens"];
-export type TokenList = "colors" | "fonts" | "fontSizes";
+export type TokenList = "colors" | "fonts" | "fontSizes" | "spacing";
 
 // updateTokens edits a copy of the tokens.
 export function updateTokens(doc: Doc, mutate: (t: Tokens) => void): Doc {
@@ -348,12 +348,39 @@ export function tokenSlug(name: string, taken: Iterable<string>): string {
   return out;
 }
 
-// Which node props hold a slug of each token list.
+// Which node props hold a slug of each token list. Spacing slugs are words
+// of a box value ("md 2rem").
 const tokenProps: Record<TokenList, string[]> = {
   colors: ["background", "color", "borderColor"],
   fonts: ["fontFamily"],
   fontSizes: ["fontSize"],
+  spacing: ["padding", "margin", "borderRadius"],
 };
+
+// setStyleToken sets one style property of tokens.body (target "body") or
+// of a tokens.elements entry (target "element:<key>"); "" removes it, and
+// empty maps are dropped so the file stays clean.
+export function setStyleToken(doc: Doc, target: string, key: string, value: string): Doc {
+  return updateTokens(doc, (t) => {
+    if (target === "body") {
+      const body = { ...(t.body ?? {}) };
+      if (value === "") delete body[key];
+      else body[key] = value;
+      if (Object.keys(body).length) t.body = body;
+      else delete t.body;
+      return;
+    }
+    const el = target.replace(/^element:/, "");
+    const elements = { ...(t.elements ?? {}) };
+    const m = { ...(elements[el] ?? {}) };
+    if (value === "") delete m[key];
+    else m[key] = value;
+    if (Object.keys(m).length) elements[el] = m;
+    else delete elements[el];
+    if (Object.keys(elements).length) t.elements = elements;
+    else delete t.elements;
+  });
+}
 
 // tokenUses counts what refers to a token: the base style and node props
 // (responsive variants included), so a token in use is never removed.
@@ -363,13 +390,21 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
   if (list === "colors") n += [b.background, b.text].filter((v) => v === slug).length;
   if (list === "fonts") n += [b.font, b.headingFont].filter((v) => v === slug).length;
   const keys = tokenProps[list];
+  const count = (props: Record<string, string | undefined> | null | undefined) => {
+    for (const [k, v] of Object.entries(props ?? {})) {
+      if (!keys.includes(k.split("@")[0])) continue;
+      if (v && (list === "spacing" ? v.split(/\s+/).includes(slug) : v === slug)) n++;
+    }
+  };
   const walk = (nodes: DNode[] | null | undefined) => {
     for (const node of nodes ?? []) {
-      for (const [k, v] of Object.entries(node.props ?? {})) if (v === slug && keys.includes(k.split("@")[0])) n++;
+      count(node.props);
       walk(node.children);
     }
   };
   for (const owner of [...(doc.pages ?? []), ...(doc.parts ?? []), ...(doc.templates ?? [])]) walk(owner.nodes);
+  count(doc.tokens.body);
+  for (const m of Object.values(doc.tokens.elements ?? {})) count(m);
   return n;
 }
 
@@ -406,14 +441,42 @@ const length = (key: string, label: string): Field => ({ key, label, kind: "leng
 
 // Mirrors design.SocialServices.
 export const socialServices = [
-  "bluesky", "facebook", "github", "instagram", "linkedin", "mail", "mastodon",
-  "pinterest", "threads", "tiktok", "whatsapp", "x", "youtube", "link",
+  "bluesky",
+  "facebook",
+  "github",
+  "instagram",
+  "linkedin",
+  "mail",
+  "mastodon",
+  "pinterest",
+  "threads",
+  "tiktok",
+  "whatsapp",
+  "x",
+  "youtube",
+  "link",
 ];
 
 // Mirrors design.IconNames().
 export const iconNames = [
-  "arrow-left", "arrow-right", "calendar", "cart", "chat", "check", "clock", "globe", "heart",
-  "home", "info", "leaf", "mail", "map-pin", "phone", "search", "star", "user",
+  "arrow-left",
+  "arrow-right",
+  "calendar",
+  "cart",
+  "chat",
+  "check",
+  "clock",
+  "globe",
+  "heart",
+  "home",
+  "info",
+  "leaf",
+  "mail",
+  "map-pin",
+  "phone",
+  "search",
+  "star",
+  "user",
 ];
 
 export const specs: Spec[] = [
@@ -422,7 +485,12 @@ export const specs: Spec[] = [
     label: "Group",
     container: true,
     fields: [
-      { key: "tag", label: "HTML element", kind: "select", options: opts("", "div", "header", "footer", "main", "section", "aside", "nav") },
+      {
+        key: "tag",
+        label: "HTML element",
+        kind: "select",
+        options: opts("", "div", "header", "footer", "main", "section", "aside", "nav"),
+      },
       { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained") },
       { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between") },
       { key: "background", label: "Background", kind: "color" },
@@ -453,7 +521,12 @@ export const specs: Spec[] = [
     fields: [length("width", "Width")],
     make: () => ({ type: "column", children: [] }),
   },
-  { type: "spacer", label: "Spacer", fields: [{ ...length("height", "Height"), required: true }], make: () => ({ type: "spacer", props: { height: "2rem" } }) },
+  {
+    type: "spacer",
+    label: "Spacer",
+    fields: [{ ...length("height", "Height"), required: true }],
+    make: () => ({ type: "spacer", props: { height: "2rem" } }),
+  },
   {
     type: "heading",
     label: "Heading",
@@ -530,7 +603,10 @@ export const specs: Spec[] = [
       { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end") },
       { key: "size", label: "Icon size", kind: "select", options: opts("", "small", "normal", "large") },
     ],
-    make: () => ({ type: "social-links", children: [{ type: "social-link", props: { service: "instagram", url: "https://instagram.com/" } }] }),
+    make: () => ({
+      type: "social-links",
+      children: [{ type: "social-link", props: { service: "instagram", url: "https://instagram.com/" } }],
+    }),
   },
   {
     type: "social-link",
@@ -538,7 +614,13 @@ export const specs: Spec[] = [
     parent: "social-links",
     pending: "R4",
     fields: [
-      { key: "service", label: "Service", kind: "select", options: socialServices.map((v) => ({ value: v, label: v })), required: true },
+      {
+        key: "service",
+        label: "Service",
+        kind: "select",
+        options: socialServices.map((v) => ({ value: v, label: v })),
+        required: true,
+      },
       { key: "url", label: "Address", kind: "url", required: true },
       { key: "label", label: "Label", kind: "text" },
     ],
@@ -560,10 +642,24 @@ export const specs: Spec[] = [
     container: true,
     pending: "R8",
     fields: [
-      { key: "ordered", label: "Numbered", kind: "select", options: [{ value: "", label: "No (bullets)" }, { value: "true", label: "Yes" }] },
+      {
+        key: "ordered",
+        label: "Numbered",
+        kind: "select",
+        options: [
+          { value: "", label: "No (bullets)" },
+          { value: "true", label: "Yes" },
+        ],
+      },
       { key: "start", label: "Start at", kind: "text" },
     ],
-    make: () => ({ type: "list", children: [{ type: "list-item", props: { text: "First point" } }, { type: "list-item", props: { text: "Second point" } }] }),
+    make: () => ({
+      type: "list",
+      children: [
+        { type: "list-item", props: { text: "First point" } },
+        { type: "list-item", props: { text: "Second point" } },
+      ],
+    }),
   },
   {
     type: "list-item",
@@ -577,7 +673,11 @@ export const specs: Spec[] = [
     type: "quote",
     label: "Quote",
     pending: "R8",
-    fields: [{ key: "text", label: "Quote", kind: "longtext", required: true }, { key: "cite", label: "Source", kind: "text" }, align],
+    fields: [
+      { key: "text", label: "Quote", kind: "longtext", required: true },
+      { key: "cite", label: "Source", kind: "text" },
+      align,
+    ],
     make: () => ({ type: "quote", props: { text: "A few words worth repeating." } }),
   },
   {
@@ -594,8 +694,24 @@ export const specs: Spec[] = [
     fields: [
       { key: "src", label: "Video file (.mp4, .webm)", kind: "url", required: true },
       { key: "poster", label: "Poster image", kind: "image" },
-      { key: "loop", label: "Loop", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
-      { key: "autoplay", label: "Autoplay (muted)", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+      {
+        key: "loop",
+        label: "Loop",
+        kind: "select",
+        options: [
+          { value: "", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
+      {
+        key: "autoplay",
+        label: "Autoplay (muted)",
+        kind: "select",
+        options: [
+          { value: "", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
     ],
     make: () => ({ type: "video", props: { src: "https://" } }),
   },
@@ -617,14 +733,34 @@ export const specs: Spec[] = [
     pending: "R8",
     fields: [
       { key: "caption", label: "Caption", kind: "text" },
-      { key: "header", label: "First row is a header", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+      {
+        key: "header",
+        label: "First row is a header",
+        kind: "select",
+        options: [
+          { value: "", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
     ],
     make: () => ({
       type: "table",
       props: { header: "true" },
       children: [
-        { type: "table-row", children: [{ type: "table-cell", props: { text: "Day" } }, { type: "table-cell", props: { text: "Hours" } }] },
-        { type: "table-row", children: [{ type: "table-cell", props: { text: "Monday" } }, { type: "table-cell", props: { text: "8–18" } }] },
+        {
+          type: "table-row",
+          children: [
+            { type: "table-cell", props: { text: "Day" } },
+            { type: "table-cell", props: { text: "Hours" } },
+          ],
+        },
+        {
+          type: "table-row",
+          children: [
+            { type: "table-cell", props: { text: "Monday" } },
+            { type: "table-cell", props: { text: "8–18" } },
+          ],
+        },
       ],
     }),
   },
@@ -653,9 +789,33 @@ export const specs: Spec[] = [
     fields: [
       { key: "transition", label: "Transition", kind: "select", options: opts("", "slide", "fade") },
       { key: "interval", label: "Seconds per slide (2–30)", kind: "text" },
-      { key: "autoplay", label: "Autoplay", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
-      { key: "arrows", label: "Arrows", kind: "select", options: [{ value: "", label: "Show" }, { value: "hide", label: "Hide" }] },
-      { key: "dots", label: "Dots", kind: "select", options: [{ value: "", label: "Show" }, { value: "hide", label: "Hide" }] },
+      {
+        key: "autoplay",
+        label: "Autoplay",
+        kind: "select",
+        options: [
+          { value: "", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
+      {
+        key: "arrows",
+        label: "Arrows",
+        kind: "select",
+        options: [
+          { value: "", label: "Show" },
+          { value: "hide", label: "Hide" },
+        ],
+      },
+      {
+        key: "dots",
+        label: "Dots",
+        kind: "select",
+        options: [
+          { value: "", label: "Show" },
+          { value: "hide", label: "Hide" },
+        ],
+      },
     ],
     make: () => ({
       type: "slideshow",
