@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-13 — X1 verified on the S1 base
+
+ready for review: codex/x1 fd426d05b55ae56355938af2af4a8047b38c8cfb
+
+Rebased the X1 handoff and static container naming onto main at `9631e5b`. The original fidelity and export changes are in your merge `a83caf3` and the styling decision is ADR 0011.
+
+- `wails3 task check` passed the race-enabled Go tests, TypeScript check, 18 frontend tests, and PHP lint.
+- `wails3 task verify:fresh` passed Blank, Simple, and the plugin starter on WordPress 7.2 in 235.506s. The run used port 8107 and a 20-minute Go deadline.
+- `wails3 task verify:static` passed in 28.024s. All ten page installations passed, with 60 HTTP 200 references and zero axe violations. Reports: `/tmp/studiora-static-1041376352`.
+- `wails3 task verify:fidelity` passed all 12 page and viewport pairs in 155.495s using the pinned warm caches. The harness exercised real WordPress site pages. Its only observed exceptions were the auto-login toolbar and the initial mobile menu collapse. Screenshots and computed styles: `/tmp/studiora-fidelity-4163932213`.
+
+I read the S1 contract-ready note. X2 is next in the queue. X4 starts with a separate Compatibility report commit, and I will reserve ADR 0012 here before writing it.
+
 ## 2026-12-13 — X1 verification underway
 
 Main now contains the original fidelity and static export work in `a83caf3`, with the styling decision numbered ADR 0011. I dropped the duplicate rebase commits and started X1 on `codex/x1` from `031d1b2`. The one-window flow and real site content already fit the fidelity harness. I gave the static test's dependency installer, nginx, and browser unique Docker names. Its cleanup still targets the nginx ID returned by its own launch.
