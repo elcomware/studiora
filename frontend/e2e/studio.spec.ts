@@ -843,6 +843,41 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toHaveCount(0);
+
+  // The library (R23, atlas screen 43): a section saved on Home is
+  // inserted on About from Elements › Library…, then deleted from it.
+  await outline.getByRole("button", { name: /^Home/ }).click();
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="library-save"]').click();
+  const sectionName = page.getByRole("dialog", { name: "Name this section" });
+  await sectionName.getByRole("textbox").fill("Bread heading");
+  await sectionName.getByRole("button", { name: "Save to library" }).click();
+  await expect(page.getByText("“Bread heading” is in the library.")).toBeVisible();
+  await outline.getByRole("button", { name: "About", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="library"]').click();
+  const library = page.getByRole("dialog", { name: "Library" });
+  const saved = library.getByRole("list", { name: "Saved sections" }).getByRole("listitem");
+  await expect(saved).toHaveCount(1);
+  await expect(saved.first()).toContainText("Bread heading");
+  await saved.first().getByRole("button", { name: "Insert" }).click();
+  await expect(library).toHaveCount(0);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toHaveCount(0);
+  await page.locator('[data-command="library"]').click();
+  await saved.first().getByRole("button", { name: "Delete Bread heading" }).click();
+  await page
+    .getByRole("alertdialog")
+    .filter({ hasText: "Delete “Bread heading”" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(library.getByText("No sections saved yet.")).toBeVisible();
+  await library.getByRole("button", { name: "Close" }).click();
+  await expect(library).toHaveCount(0);
   await outline.getByRole("button", { name: /^Home/ }).click();
 
   // Device widths resize the canvas.

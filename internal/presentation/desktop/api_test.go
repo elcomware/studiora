@@ -17,6 +17,7 @@ import (
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/application/projects"
 	"studiora/internal/application/studio"
+	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 	embedded "studiora/starters"
@@ -322,6 +323,25 @@ func TestDesignHistoryThroughAPI(t *testing.T) {
 		t.Fatalf("versions = %+v, %v", vs, err)
 	}
 	if err := a.DeleteVersion(ctx, dir, v.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLibraryThroughAPI(t *testing.T) {
+	a, _ := newAPI()
+	a.Studio.Library = t.TempDir()
+	dir := create(t, a)
+	item, err := a.SaveToLibrary(ctx, dir, "Hello", design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Hi"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items, err := a.LibraryItems(ctx); err != nil || len(items) != 1 {
+		t.Fatalf("items = %+v, %v", items, err)
+	}
+	if n, err := a.InsertFromLibrary(ctx, dir, item.ID); err != nil || n.Props["text"] != "Hi" {
+		t.Fatalf("insert = %+v, %v", n, err)
+	}
+	if err := a.RemoveFromLibrary(ctx, item.ID); err != nil {
 		t.Fatal(err)
 	}
 }

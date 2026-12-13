@@ -54,6 +54,9 @@ export type TabContext = {
   clipboard: DNode | null;
   copy: () => void;
   paste: () => void;
+  // R23: keep the selection in the library; open the library to insert.
+  saveToLibrary: () => void;
+  openLibrary: () => void;
 };
 
 const soon = (id: string, label: string, icon: IconName, item: string, keywords?: string): Command => ({
@@ -952,7 +955,19 @@ function baseTabs(ctx: TabContext): Tab[] {
             insertCmd(ctx, "table", "table"),
           ],
         },
-        { label: "Clipboard", commands: [{ ...pasteCmd(ctx), small: false }] },
+        {
+          label: "Clipboard",
+          commands: [
+            { ...pasteCmd(ctx), small: false },
+            {
+              id: "library",
+              label: "Library…",
+              icon: "library",
+              keywords: "saved sections bookmark reuse",
+              run: ctx.openLibrary,
+            },
+          ],
+        },
       ],
     },
   ];
@@ -996,6 +1011,14 @@ function baseTabs(ctx: TabContext): Tab[] {
             },
             { id: "copy", label: "Copy", icon: "duplicate", small: true, keywords: "clipboard ctrl+c", run: ctx.copy },
             pasteCmd(ctx),
+            {
+              id: "library-save",
+              label: "Save to library…",
+              icon: "library",
+              small: true,
+              keywords: "bookmark reuse section",
+              run: ctx.saveToLibrary,
+            },
             {
               id: "select-parent",
               label: "Select parent",

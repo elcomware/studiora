@@ -32,6 +32,9 @@ type Service struct {
 	Targets  ports.Targets
 	Archiver ports.Archiver
 	Clock    ports.Clock
+	// Library is the folder of sections saved for every project (R23),
+	// in the user's app folder; "" when there is none.
+	Library string
 
 	mu      sync.Mutex
 	open    map[string]string // project ID → folder, for the preview handler

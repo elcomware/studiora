@@ -1,6 +1,9 @@
 package design
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestAssetUses(t *testing.T) {
 	d := load(t, "simple")
@@ -19,5 +22,22 @@ func TestAssetUses(t *testing.T) {
 	}
 	if n := d.AssetUses("other.png"); n != 1 {
 		t.Fatalf("AssetUses(other) = %d, want 1", n)
+	}
+}
+
+func TestNodeAssetsAndRename(t *testing.T) {
+	n := Node{Type: "group", Props: map[string]string{"backgroundImage": "assets/bg.png"}, Children: []Node{
+		{Type: "image", Props: map[string]string{"src": "assets/a.png", "src@phone": "assets/bg.png", "alt": "A cake"}},
+		{Type: "image", Props: map[string]string{"src": "https://example.com/x.png"}},
+	}}
+	if got := NodeAssets(n); !slices.Equal(got, []string{"a.png", "bg.png"}) {
+		t.Fatalf("assets = %v", got)
+	}
+	r := RenameAssets(n, map[string]string{"bg.png": "bg-2.png"})
+	if r.Props["backgroundImage"] != "assets/bg-2.png" || r.Children[0].Props["src@phone"] != "assets/bg-2.png" || r.Children[0].Props["src"] != "assets/a.png" {
+		t.Fatalf("renamed = %+v", r)
+	}
+	if n.Props["backgroundImage"] != "assets/bg.png" || n.Children[0].Props["src@phone"] != "assets/bg.png" {
+		t.Fatal("RenameAssets changed its input")
 	}
 }

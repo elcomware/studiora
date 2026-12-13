@@ -5,6 +5,7 @@ export type {
     Asset,
     ExportOptions,
     ExportResult,
+    LibraryItem,
     TargetChoice,
     Version,
     Workspace

@@ -11,7 +11,7 @@ const store = (): Store | null => (typeof localStorage === "undefined" ? null : 
 
 type Entry = { v: 1; node: DNode };
 
-const isNode = (n: unknown): n is DNode =>
+export const isNode = (n: unknown): n is DNode =>
   !!n &&
   typeof n === "object" &&
   typeof (n as DNode).type === "string" &&

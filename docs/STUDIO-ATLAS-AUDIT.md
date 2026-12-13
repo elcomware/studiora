@@ -66,10 +66,10 @@ Screens 37–43 are v8 desktop features.
 | 37 | Drupal editing | Same Studio, Drupal target | Drupal listed, planned | Gap: Drupal target [M8] |
 | 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Gap: one-page site, sections with anchors that menu items link to [R21]. Bootstrap version not offered: Studiora writes its own CSS |
 | 39 | Custom video | YouTube URL or local file, show controls, keep aspect ratio, width, height, margins | Video element: file or URL, poster, controls; box styles | Gap: YouTube and Vimeo by link, loaded only on consent; aspect ratio [R21] |
-| 40 | Copy a section | Clone row | Format › Duplicate on any element | Same within a page. Gap: copy and paste between pages and projects [R23] |
+| 40 | Copy a section | Clone row | Format › Duplicate on any element | Built (R23): Format › Duplicate, and Copy and Paste (Ctrl+C, Ctrl+V) between pages and projects |
 | 41 | Clone text area | Position (left, top), width, height, angle, alignment, entrance effects and easing, sticky on all slides, copy | Flow layout with box styles, duplicate, per device | Better for responsive pages (no fixed positions). Gap: rotation and entrance animation, respecting reduced motion [R18] |
 | 42 | Import content | Choose pages, menus, footer to import on theme activation | Live preview syncs pages; theme and content stay separate (ADR 0005) | Gap: content export and import [M3] |
-| 43 | Bookmark | Save a section to a library, insert it later | Header and footer presets | Gap: a library of saved sections, shared by projects [R23] |
+| 43 | Bookmark | Save a section to a library, insert it later | Built (R23): Format › Save to library…; Elements › Library… inserts a saved section in any project, with the images and videos it uses |
 
 ## Progress
 
@@ -99,3 +99,10 @@ Screens 37–43 are v8 desktop features.
   undone) and deletes one. Unit tests in the application and desktop layers;
   `verify:e2e` keeps, restores and deletes in a real browser. Comparing two
   versions is still to do.
+- **2026-12-13, R23 library (rows 40 and 43).** Format › Save to library…
+  keeps the selected element, with the files it uses, in the app folder;
+  Elements › Library… inserts it in any project (a file with the same name
+  but other bytes comes in under a new name, and the library's files are
+  checked as uploads are) or deletes it. Unit tests in the domain,
+  application and desktop layers; `verify:e2e` saves, inserts, undoes and
+  deletes in a real browser.

@@ -203,6 +203,27 @@ func (a *API) DeleteVersion(ctx context.Context, dir, id string) error {
 	return a.Studio.DeleteVersion(ctx, dir, id)
 }
 
+// LibraryItems lists the sections saved for every project, newest first.
+func (a *API) LibraryItems(ctx context.Context) ([]studio.LibraryItem, error) {
+	return a.Studio.LibraryItems(ctx)
+}
+
+// SaveToLibrary keeps an element of the project, with its files, in the library.
+func (a *API) SaveToLibrary(ctx context.Context, dir, name string, node design.Node) (studio.LibraryItem, error) {
+	return a.Studio.SaveToLibrary(ctx, dir, name, node)
+}
+
+// InsertFromLibrary copies a saved section's files into the project and
+// returns the element to insert.
+func (a *API) InsertFromLibrary(ctx context.Context, dir, id string) (design.Node, error) {
+	return a.Studio.InsertFromLibrary(ctx, dir, id)
+}
+
+// RemoveFromLibrary deletes a saved section.
+func (a *API) RemoveFromLibrary(ctx context.Context, id string) error {
+	return a.Studio.RemoveFromLibrary(ctx, id)
+}
+
 // LiveCheck tells Studio whether the live site can run on this machine.
 type LiveCheck struct {
 	OK      bool   `json:"ok"`

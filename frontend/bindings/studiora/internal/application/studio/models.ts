@@ -60,6 +60,21 @@ export interface ExportResult {
 }
 
 /**
+ * LibraryItem describes one saved section.
+ */
+export interface LibraryItem {
+    "id": string;
+    "name": string;
+
+    /**
+     * the node type, for its icon
+     */
+    "type": string;
+    "savedAt": string;
+    "assets": string[] | null;
+}
+
+/**
  * TargetChoice is one row of "Export as…".
  */
 export interface TargetChoice {

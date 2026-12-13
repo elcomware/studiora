@@ -85,10 +85,25 @@ export function Forget(dir: string): $CancellablePromise<void> {
 }
 
 /**
+ * InsertFromLibrary copies a saved section's files into the project and
+ * returns the element to insert.
+ */
+export function InsertFromLibrary(dir: string, id: string): $CancellablePromise<design$0.Node> {
+    return $Call.ByID(2878815968, dir, id);
+}
+
+/**
  * Kinds lists the project kinds in wizard order.
  */
 export function Kinds(): $CancellablePromise<$models.KindOption[] | null> {
     return $Call.ByID(3828828483);
+}
+
+/**
+ * LibraryItems lists the sections saved for every project, newest first.
+ */
+export function LibraryItems(): $CancellablePromise<studio$0.LibraryItem[] | null> {
+    return $Call.ByID(3978501757);
 }
 
 export function LiveStatus(dir: string): $CancellablePromise<ports$0.Site> {
@@ -141,6 +156,13 @@ export function RemoveAsset(dir: string, name: string): $CancellablePromise<void
 }
 
 /**
+ * RemoveFromLibrary deletes a saved section.
+ */
+export function RemoveFromLibrary(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2182165683, id);
+}
+
+/**
  * RestoreVersion makes a kept version the current design. The design it
  * replaces is kept first, so a restore can itself be undone.
  */
@@ -150,6 +172,13 @@ export function RestoreVersion(dir: string, id: string): $CancellablePromise<des
 
 export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePromise<$models.SaveOutcome> {
     return $Call.ByID(2022586983, dir, doc);
+}
+
+/**
+ * SaveToLibrary keeps an element of the project, with its files, in the library.
+ */
+export function SaveToLibrary(dir: string, name: string, node: design$0.Node): $CancellablePromise<studio$0.LibraryItem> {
+    return $Call.ByID(1527532247, dir, name, node);
 }
 
 /**

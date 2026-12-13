@@ -106,7 +106,8 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 
 	store := &fsstore.Store{}
 	clock := systemClock{}
-	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock}
+	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock,
+		Library: filepath.Join(p.Config, "library")}
 	projectSvc := &projects.Service{
 		Store:    store,
 		Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},

@@ -19,6 +19,8 @@ const context = (doc: Doc, selected = ""): TabContext => ({
   clipboard: null,
   copy: () => {},
   paste: () => {},
+  saveToLibrary: () => {},
+  openLibrary: () => {},
 });
 
 describe("ribbon", () => {

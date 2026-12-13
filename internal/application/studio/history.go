@@ -77,19 +77,8 @@ func (s *Service) SaveVersion(ctx context.Context, dir, name string) (Version, e
 }
 
 func (s *Service) keep(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string) (Version, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = "Untitled version"
-	}
-	if r := []rune(name); len(r) > MaxVersionName {
-		name = string(r[:MaxVersionName])
-	}
-	at := s.Clock.Now().UTC()
-	id := at.Format("20060102-150405.000000000")
-	for files[id+".json"] != nil {
-		at = at.Add(time.Nanosecond)
-		id = at.Format("20060102-150405.000000000")
-	}
+	name = clipName(name, "Untitled version")
+	at, id := s.newID(files)
 	v := Version{ID: id, Name: name, At: at, Revision: doc.Revision}
 	data, err := json.MarshalIndent(versionFile{Version: v, Design: doc}, "", "  ")
 	if err != nil {
@@ -104,6 +93,31 @@ func (s *Service) keep(ctx context.Context, dir string, files map[string][]byte,
 		return Version{}, err
 	}
 	return v, nil
+}
+
+// clipName trims a name the user typed, caps it at MaxVersionName
+// characters, and falls back when nothing is left.
+func clipName(name, fallback string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fallback
+	}
+	if r := []rune(name); len(r) > MaxVersionName {
+		name = strings.TrimSpace(string(r[:MaxVersionName]))
+	}
+	return name
+}
+
+// newID names a new entry after the time, which sorts it, moved on a
+// nanosecond at a time until no "<id>.json" in files has it.
+func (s *Service) newID(files map[string][]byte) (time.Time, string) {
+	at := s.Clock.Now().UTC()
+	id := at.Format("20060102-150405.000000000")
+	for files[id+".json"] != nil {
+		at = at.Add(time.Nanosecond)
+		id = at.Format("20060102-150405.000000000")
+	}
+	return at, id
 }
 
 // RestoreVersion makes a saved version the current design: the current

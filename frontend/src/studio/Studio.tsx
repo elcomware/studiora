@@ -3,6 +3,7 @@ import { askConfirm, askText } from "../dialogs";
 import { getPrefs, usePrefs } from "../prefs";
 import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
+import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
@@ -284,6 +285,30 @@ export function Studio(props: StudioProps) {
   }, [doc, page, selected, edit]);
   keys.current = { ...keys.current, copy: copySelection, paste: pasteClipboard };
 
+  // R23: the library keeps sections for every project.
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const saveToLibrary = useCallback(async () => {
+    const n = doc && selected ? getNode(doc, selected) : undefined;
+    if (!n) return;
+    const name = await askText("Name this section", spec(n.type)?.label ?? "Section", "Save to library");
+    if (name === null) return;
+    try {
+      const item = await Desktop.SaveToLibrary(props.dir, name, n as never);
+      setMessage(`“${item.name}” is in the library. Elements › Library… inserts it in any project.`);
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  }, [doc, selected, props.dir]);
+  const insertNode = useCallback(
+    (n: DNode) => {
+      if (!doc) return;
+      const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", n) : null;
+      if (r) edit(r.doc, r.path);
+      else setMessage(`A ${spec(n.type)?.label.toLowerCase() ?? n.type} cannot go here.`);
+    },
+    [doc, page, selected, edit],
+  );
+
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
@@ -324,8 +349,10 @@ export function Studio(props: StudioProps) {
       clipboard: clip,
       copy: copySelection,
       paste: pasteClipboard,
+      saveToLibrary,
+      openLibrary: () => setLibraryOpen(true),
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary]);
 
   if (loadError)
     return (
@@ -646,6 +673,14 @@ export function Studio(props: StudioProps) {
         </div>
 
         {prefsOpen && <PrefsDialog onClose={() => setPrefsOpen(false)} />}
+        {libraryOpen && (
+          <LibraryDialog
+            dir={props.dir}
+            canInsert={page || selected ? undefined : "Add a page first"}
+            onInsert={insertNode}
+            onClose={() => setLibraryOpen(false)}
+          />
+        )}
         {exporting && (
           <ExportDialog
             dir={props.dir}
