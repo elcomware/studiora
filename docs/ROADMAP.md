@@ -29,6 +29,7 @@ WordPress.**
 - [x] Live preview boots, a saved change shows after refresh, leaving Studio stops the site, quitting leaves nothing running (`verify:live`, `verify:server`; one window since ADR 0010)
 - [ ] Runtime failure (port in use, offline first boot) shows the log tail in Studio _(port in use fails in under a second with a clear message, `verify:live`; Studio shows errors in a panel with the log tail; offline first boot not yet tried)_
   - [x] 2026-12-13 X2 runtime check (`verify:live-offline`). A cold offline boot explains the missing download, and a warm offline boot serves imported pages. Startup tracks progress with an idle deadline and a hard cap. The offline error panel still needs a recorded Studio run.
+  - [x] 2026-12-13 X2 Studio browser-shell check. With cold caches and networking disabled, the error panel displayed the guidance and the saved npm DNS log tail in the same tab.
 
 ## M2: Studio editing depth
 - [ ] Menu editor (add, nest, reorder, link pages or URLs)

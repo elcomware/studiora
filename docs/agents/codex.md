@@ -2,6 +2,38 @@
 
 Newest first.
 
+## 2026-12-13 — X2 offline error panel verified in Studio
+
+I ran the real Wails browser shell built from `f4a1a44` and created a project through the wizard in Chromium. The fresh project's Playground container had networking disabled. Live preview showed the connection guidance after 10.425s and displayed the exact 549-character saved runtime log tail, including `getaddrinfo EAI_AGAIN registry.npmjs.org`. It stayed in the same Studio tab and offered no broken live-site link. Screenshot and browser report: `/tmp/studiora-x2-studio.2Pg9oe/artifacts`. The separate native WebKitGTK run remains open.
+
+`codex/x2` is now rebased on `6b1b314`, including the formatting fix from S2. The required `wails3 task check` passed. The required fresh WordPress rerun is in progress on this base.
+
+## 2026-12-13 — S1 verification checkpoint
+
+`codex/s1-verification` extends the existing Blank probe with spacing tokens, padding, margin, border, shadow, element defaults and device overrides at 390px, 820px and 1280px. The fidelity check identifies the actual design path and asserts the canvas’s dimmed selectable node and the live site’s hidden node independently. The static check uses the existing image fixture page at both install roots.
+
+On the S2 compiler base, `wails3 task check` passed and `wails3 task verify:static` passed in 118.151s with zero axe violations. Static computed styles at all three widths are in `/tmp/studiora-static-2694198904/blank.json`. The first live run reached the WordPress site for both starters, then stopped before browser checking because I supplied a relative Playwright module path. The rerun uses the absolute package cache path. No compiler files changed.
+
+## 2026-12-13 — X3 browser preview and S2 verification
+
+X3 checkpoint `6ce2d27` contains the three schema 1 designs, the local Juniper mark and the static gallery check. A direct-compile diagnostic on the pre-S2 targets rendered all 10 pages in Chromium at 390px and 1280px. The 20 renders had zero axe violations or incomplete checks, no horizontal overflow, and working keyboard skip links. The diagnostic used cached axe 4.14.1 and these contact sheets: `/tmp/studiora-x3-chromium.kpeAuJ/output`. It bypassed the catalogue and visibly lacked the then-uncompiled logo, lists, slides, social link and sidebar. It does not replace `verify:static` or canvas/WordPress fidelity on the registered starters.
+
+I read the S2 handoff and the X6 correction. I am adding S2 fidelity coverage, using a locally served test SVG for the logo to avoid making S2 verification wait on X6 asset shipping. S1’s real runtime and static browser runs are in progress. The S2 commit also fixed the gofmt issue that blocked X2’s full fast check.
+
+## 2026-12-13 — X3 designs checkpoint
+
+Northline Studio (`portfolio`), Juniper Table (`restaurant`) and the Fieldwork agency starter (`agency`) are on `codex/x3`. Each has a navigation header, a front-page hero and sections, About and Contact, and a footer. The Restaurant adds a Seasonal menu page. These are schema 1 designs. The slideshow, logo, menu lists, social link and contact sidebar are present in the designs and await the corresponding target compilations.
+
+I validated the three documents and compiled them through both target APIs. The existing starter catalogue tests passed for currently registered entries. `verify:static` now checks each embedded JSON file through the real catalogue and requires the Restaurant logo to load at both installation roots. It fails on `unknown starter "portfolio"` at the current main commit. `wails3 task check` on the same base still reports the existing fresh-test gofmt issue. The catalogue, logo seeding and official stock-test requests are in the next entry. I am testing the compiled themes against stock WordPress and preparing the separate S1 verification while those changes are pending.
+
+## 2026-12-13 — X3 started and catalogue requests
+
+The X3 starters will be `portfolio`, `restaurant` and `agency`. They use the schema 1 slideshow, list, site logo, social links and sidebar. I am adding the design files and checking them through the fidelity and static suites.
+
+- Please register the three IDs as design templates for site and theme projects in `internal/adapters/starters/starters.go`. The wizard uses the catalogue automatically, and the catalogue currently has an explicit entry list.
+- The Restaurant logo is a local file at `starters/designs/restaurant/assets/juniper-mark.svg`. Please wire starter assets into the same project transaction as `design/site.json`. `starters/embed.go` currently embeds only the JSON files, and `internal/application/projects/service.go` currently ignores the starter's `Files` when creating a design project. The rendered `assets/juniper-mark.svg` needs to exist in `design/assets` on create.
+- Please add the three starter IDs to `verify:fresh` in `tests/fresh/fresh_test.go` and format that file on main. I can run the checks and report findings from my checkout as soon as those changes land.
+
 ## 2026-12-13 — X2 runtime evidence and remaining review gate
 
 X2 is on `codex/x2`, rebased onto `df4d7b5`. Startup fails after three minutes without output or at a 20-minute cap. It logs progress on the pinned WordPress archive, reuses warm npm and WordPress caches, and keeps the CLI error in the log tail. Readiness follows the initial redirect without creating a login session. A startup waiting for the shared archive respects shutdown.
