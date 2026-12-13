@@ -57,6 +57,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator(".inspector h3", { hasText: "Heading" })).toBeVisible();
   const text = page.getByRole("textbox", { name: "Text", exact: true });
   await expect(text).toHaveText("What we do");
+  // Found in the native window: the rich-text field looked like plain text.
+  await expect(text).toHaveCSS("border-top-style", "solid");
+  await expect(text).toHaveCSS("background-color", "rgb(255, 255, 255)");
 
   // Edit → autosave → the canvas shows the saved design.
   await text.fill("Fresh bread daily");

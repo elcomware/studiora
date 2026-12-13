@@ -433,3 +433,8 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .device-tabs .view-toggle { padding: 2px 8px 3px; color: #555; }
 .device-tabs .view-toggle[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); border-top-color: var(--pressed-line); color: #262626; box-shadow: none; }
 .canvas-size { font-size: 11px; color: #6e6e6e; padding: 3px 10px 0; white-space: nowrap; }
+
+/* Rich text (heading, paragraph, button text): a field that looks like one. */
+.rich-text { min-height: 26px; padding: 3px 6px; border: 1px solid #c8c8c8; border-radius: 2px; background: #fff; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich-text:hover { border-color: #a6a6a6; }
+.rich-text:focus { outline: 1px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
