@@ -12,7 +12,8 @@ verdict:
 - **Not offered**: a deliberate difference, with the reason.
 
 M1 is not claimed done while a row says Gap with no wave assigned.
-Audited 2026-12-13 against commit a434118.
+Audited 2026-12-13 against commit a434118; screens 28–43 added at
+b835642.
 
 | # | Screen | Atlas | Studiora | Verdict |
 |---|---|---|---|---|
@@ -43,6 +44,32 @@ Audited 2026-12-13 against commit a434118.
 | 25 | Module position | Position bars, cells, draw position | Widget areas | Gap: as 12 [R19] |
 | 26 | Export dialog | Folder or Zip, right-to-left, WooCommerce, folder name, path | Export as…: any CMS, what the CMS leaves out, zip into the project's exports | Better (many CMSs, compatibility report). Gap: export to a folder and choice of place [R20]; right-to-left [R15]; WooCommerce waits for M7 |
 | 27 | Application preferences | Language, export information dialog, hardware acceleration, edition, web-safe or system fonts, font service | Preferences listed, unavailable | Gap: preferences dialog (language, show export report, autosave delay, ruler default, font sources) [R20] |
+
+## Screens 28–43
+
+Screens 29–36 are TemplateToaster's theme options inside WordPress after
+install; Studiora keeps such options in the design, so every CMS gets
+them, and the question is whether the design can express each one.
+Screens 37–43 are v8 desktop features.
+
+| # | Screen | Atlas | Studiora | Verdict |
+|---|---|---|---|---|
+| 28 | Preview RTL | Preview the theme right to left | Text direction in website settings (S5) | Gap: a canvas switch that shows the design right to left without changing it [R24] |
+| 29 | Header identity | Show or hide title and slogan, their sizes, heading tag of the title | Site title and tagline elements with style properties | Same, except the heading tag of the title [R18] |
+| 30 | Post and content | Featured posts, columns, breadcrumbs on pages and posts, prefix and separator | None | Gap: posts and breadcrumbs [R19] |
+| 31 | Footer settings | Footer texts, credit, social links | Copyright, credit, social icons, columns (R17) | Same |
+| 32 | Colours | Credit colour, block heading colour, post title and hover colours | Element defaults for links, buttons, headings, menus | Gap: block heading and post title colours with R18 element styles and R19 posts |
+| 33 | Map | Map type, latitude, longitude, size, marker | None | Gap: a map element that makes no third-party request until the visitor agrees (M4 privacy) [R21] |
+| 34 | Contact | Contact form fields, required, captcha keys, messages, admin email | None | Gap: contact form, sent by the CMS (WordPress through the companion plugin) [R19, M6] |
+| 35 | SEO | SEO mode, home, general, web and social, sitemap, advanced | Tagline is the site description | Gap: per-page title and description, Open Graph, sitemap [M4] |
+| 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Gap: design history, named snapshots and restore, in the project folder [R22]. FTP not offered: export and the CMS's own backups cover it |
+| 37 | Drupal editing | Same Studio, Drupal target | Drupal listed, planned | Gap: Drupal target [M8] |
+| 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Gap: one-page site, sections with anchors that menu items link to [R21]. Bootstrap version not offered: Studiora writes its own CSS |
+| 39 | Custom video | YouTube URL or local file, show controls, keep aspect ratio, width, height, margins | Video element: file or URL, poster, controls; box styles | Gap: YouTube and Vimeo by link, loaded only on consent; aspect ratio [R21] |
+| 40 | Copy a section | Clone row | Format › Duplicate on any element | Same within a page. Gap: copy and paste between pages and projects [R23] |
+| 41 | Clone text area | Position (left, top), width, height, angle, alignment, entrance effects and easing, sticky on all slides, copy | Flow layout with box styles, duplicate, per device | Better for responsive pages (no fixed positions). Gap: rotation and entrance animation, respecting reduced motion [R18] |
+| 42 | Import content | Choose pages, menus, footer to import on theme activation | Live preview syncs pages; theme and content stay separate (ADR 0005) | Gap: content export and import [M3] |
+| 43 | Bookmark | Save a section to a library, insert it later | Header and footer presets | Gap: a library of saved sections, shared by projects [R23] |
 
 ## Progress
 

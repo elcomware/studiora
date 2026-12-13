@@ -63,6 +63,10 @@ reports, starters, fidelity/static/fresh checks).
 | R18 | ELEMENTS styles and EDITOR depth | styles for quote, line, paragraph, lists, table, form fields; underline, strike, sub/superscript, text colour, alignment; table rows and columns | `tokens.elements` additions; rich-text subset additions (S6) | C + X |
 | R19 | Later regions | widget box styles, sidebar menu, mega menu, open on hover or click, menu position, posts and archives, widget area rows, contact form, pagination, breadcrumb, alert, badge | S7, after M2 | C + X |
 | R20 | FILE depth | preferences dialog, help and about, export to a chosen folder | none (app settings) | C |
+| R21 | One-page sites and embeds | sections with anchors that menu items link to; map; YouTube and Vimeo by link, loaded on consent | `anchor` prop; `map` and `embed` nodes (S6) | C + X |
+| R22 | Design history | named snapshots of the design in the project, compare and restore | none (`.studiora/history/`) | C |
+| R23 | Clipboard and library | copy and paste elements between pages and projects; save a section to a library shared by projects and insert it later | none (app data) | C |
+| R24 | Preview right to left | a canvas switch that shows the design right to left without changing it | none | C |
 
 Schema batches S1…S4 are additive changes to `design/site.json` schema 1:
 optional fields and new node types. Each batch is written in
