@@ -17,10 +17,18 @@ func newBlockWriter(src ports.Source) *blockWriter {
 	if name == "" {
 		name = src.Design.Meta.Name
 	}
-	return &blockWriter{doc: src.Design, year: src.Year, name: name}
+	return &blockWriter{doc: src.Design, year: src.Year, name: name, slug: src.Slug}
 }
 
 func (w *blockWriter) siteLogo(n design.Node) {
+	if name := themeAsset(n.Prop("src")); name != "" {
+		w.assetImage(name, func(w *blockWriter, src string) { w.siteLogoBlock(n, src) })
+		return
+	}
+	w.siteLogoBlock(n, n.Prop("src"))
+}
+
+func (w *blockWriter) siteLogoBlock(n design.Node, src string) {
 	attrs := map[string]any{"linkDestination": "custom", "className": "site-logo"}
 	class := "wp-block-image site-logo"
 	style := ""
@@ -35,7 +43,7 @@ func (w *blockWriter) siteLogo(n design.Node) {
 		alt = w.name
 	}
 	w.open("image", attrs)
-	w.raw(fmt.Sprintf(`<figure class="%s"><a href="/"><img src="%s" alt="%s"%s/></a></figure>`, class, esc(n.Prop("src")), esc(alt), style))
+	w.raw(fmt.Sprintf(`<figure class="%s"><a href="/"><img src="%s" alt="%s"%s/></a></figure>`, class, esc(src), esc(alt), style))
 	w.close("image")
 }
 

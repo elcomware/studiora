@@ -13,6 +13,7 @@ package fresh
 
 import (
 	"context"
+	"encoding/base64"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,15 +64,20 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		// style, if set, adds S1 styles to the design and returns more
 		// strings the front page must contain.
 		style func(d *design.Document) []string
+		// assets are uploaded into the project before style runs.
+		assets map[string][]byte
 	}{
-		{project.KindSite, "blank", "theme", "wp-block-site-title", nil},
-		{project.KindTheme, "simple", "theme", `href="/about/"`, nil},
-		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader},
-		{project.KindPlugin, "wp-block-plugin", "plugin", "", nil},
+		{project.KindSite, "blank", "theme", "wp-block-site-title", nil, nil},
+		{project.KindTheme, "simple", "theme", `href="/about/"`, nil, nil},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil},
+		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}},
+		{project.KindPlugin, "wp-block-plugin", "plugin", "", nil, nil},
 	}
 	for _, c := range cases {
 		name := string(c.kind) + "/" + c.starter
-		if c.style != nil {
+		if c.assets != nil {
+			name += "/assets"
+		} else if c.style != nil {
 			name += "/styled"
 		}
 		t.Run(name, func(t *testing.T) {
@@ -90,6 +96,13 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			ss := &studio.Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}}
 			expects := []string{c.expect}
+			for _, n := range []string{"logo.png", "paper.png"} {
+				if data, ok := c.assets[n]; ok {
+					if _, err := ss.AddAsset(ctx, sum.Dir, n, data); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
 			if c.style != nil {
 				ws, err := ss.Load(ctx, sum.Dir)
 				if err != nil {
@@ -149,4 +162,17 @@ func styleHeader(d *design.Document) []string {
 		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); }",
 		":root ." + cls + " { padding: 3rem; }",
 	}
+}
+
+// png is a valid 2×2 image, so the project accepts it as an upload.
+var png, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=")
+
+// assetHeader puts an uploaded logo in the header and an uploaded image
+// behind the page: the theme must ship both and point at them wherever
+// WordPress is installed (ADR 0014).
+func assetHeader(d *design.Document) []string {
+	d.Tokens.Body = map[string]string{"backgroundImage": "assets/paper.png"}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes,
+		design.Node{Type: design.NodeSiteLogo, Props: map[string]string{"src": "assets/logo.png", "alt": "Fresh logo"}})
+	return []string{"/assets/logo.png", `alt="Fresh logo"`, "studiora-assets.css"}
 }

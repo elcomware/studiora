@@ -14,3 +14,4 @@
 | [0010](0010-one-window.md) | One window: the project list and Studio take turns; single instance | Accepted |
 | [0011](0011-token-styling-defaults.md) | Canvas and live site map design tokens to the same styling roles | Accepted |
 | [0012](0012-style-classes.md) | Node styles compile to shared hashed classes (HTML layers, WordPress theme.json custom CSS) | Accepted |
+| [0014](0014-wordpress-theme-assets.md) | The WordPress theme ships design assets (image patterns, a theme stylesheet for backgrounds) | Accepted |

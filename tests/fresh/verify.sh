@@ -65,6 +65,19 @@ for expect in "${expects[@]}"; do
   grep -qF -- "$expect" <<<"$html" || fail "home page lacks '$expect' (HTML: $(save expect "$html"))"
   pass "home page contains '$expect'"
 done
+# Every theme file the home page points at (design assets, the asset
+# stylesheet) must load, and so must the images that stylesheet names.
+for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css)" <<<"$html" | sort -u); do
+  curl -fsS -o /dev/null "$url" || fail "theme file $url does not load"
+  pass "theme file loads: ${url#*/themes/}"
+  if [[ $url == *studiora-assets.css ]]; then
+    css=$(curl -fsSL "$url")
+    for rel in $(grep -oE 'url\("assets/[a-z0-9._-]+"\)' <<<"$css" | sed -E 's/url\("([^"]*)"\)/\1/' | sort -u); do
+      curl -fsS -o /dev/null "${url%/*}/$rel" || fail "background image $rel from studiora-assets.css does not load"
+      pass "background image loads: $rel"
+    done
+  fi
+done
 page=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$page_id")
 if ! grep -qE 'wp-block-post-title[^>]*>About Studiora Fresh<' <<<"$page"; then
   fail "page template does not render the page title (HTML: $(save page "$page"))"

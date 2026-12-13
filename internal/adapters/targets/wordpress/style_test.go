@@ -59,11 +59,11 @@ func TestStylesCompileToThemeCSS(t *testing.T) {
 	}
 }
 
-func TestAssetBackgroundsAreReported(t *testing.T) {
+func TestAssetBackgroundsAreReportedOnlyWhenUnshippable(t *testing.T) {
 	d := loadStarter(t, "simple")
 	d.Tokens.Body = map[string]string{"backgroundImage": "assets/paper.png"}
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeGroup,
-		Props: map[string]string{"backgroundImage@desktop": "assets/hero.jpg"}})
+		Props: map[string]string{"backgroundImage@desktop": "assets/Hero Shot.jpg"}})
 	issues := Target{}.Compatibility(ports.Source{Kind: "theme", Design: d})
 	var found []string
 	for _, is := range issues {
@@ -71,11 +71,11 @@ func TestAssetBackgroundsAreReported(t *testing.T) {
 			found = append(found, is.Path)
 		}
 	}
-	if len(found) != 2 || found[0] != "tokens.body" || !strings.HasPrefix(found[1], "part:") {
+	if len(found) != 1 || !strings.HasPrefix(found[0], "part:") {
 		t.Errorf("asset background issues at %v", found)
 	}
 	b := compileStarterTheme(t, d)
 	if strings.Contains(string(b.Files["my-site/theme.json"]), "assets/") {
-		t.Error("theme.json must not point at design assets WordPress cannot reach")
+		t.Error("theme.json custom CSS is inline in the page and must not point at theme files")
 	}
 }

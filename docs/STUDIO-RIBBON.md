@@ -102,7 +102,7 @@ before Codex compiles it. Codex starts a batch only after Claude's
   JPEG, GIF, WebP, AVIF or SVG (10 MB at most; SVGs with script refused),
   insert, delete when unused. Every image field can pick a project image,
   upload one or take a web address. The canvas and static HTML show them.
-  WordPress shipping them is X6 (Codex).
+  WordPress ships them too since X6 (ADR 0014).
 - **S3 schema landed (2026-12-13)**: contract §2.3 (elements and rich
   text). It is waiting for X7 before the R8 Elements and R9 Editor
   controls switch on.
@@ -127,7 +127,7 @@ before Codex compiles it. Codex starts a batch only after Claude's
   `styles.css` (WordPress; no plugin needed). In preview a hidden node is
   dimmed, not removed, so it stays selectable. WordPress cannot point
   custom CSS at design assets: background images from `assets/` are left
-  out there and listed in Compatibility (they come with X6). Working now:
+  out of theme.json there and go to a theme stylesheet instead (X6, ADR 0014). Working now:
   Format › Box (each command opens its field) and Per device, General ›
   Spacing scale and Element defaults (buttons, links and menus, headings
   and site title, hover states), Body › Image. The canvas now lays out

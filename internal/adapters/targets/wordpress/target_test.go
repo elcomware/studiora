@@ -294,7 +294,13 @@ func TestCompatibility(t *testing.T) {
 	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindSite, Design: d}); len(issues) != 1 {
 		t.Errorf("site issues = %v", issues)
 	}
+	// Asset images compile (assets_test.go); only names WordPress cannot
+	// ship are reported.
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/logo.png"}})
+	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}); len(issues) != 0 {
+		t.Errorf("a shippable asset image is reported: %v", issues)
+	}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/Logo Big.png"}})
 	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}); len(issues) != 1 {
 		t.Errorf("asset image issues = %v", issues)
 	}

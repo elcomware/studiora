@@ -16,7 +16,11 @@ type blockWriter struct {
 	doc  *design.Document
 	year int    // Source.Year, for copyright
 	name string // the site's name
-	b    strings.Builder
+	slug string // the theme's slug, for pattern names
+	// patterns collects theme patterns for images from the design's
+	// assets (assets.go); nil writes them nowhere.
+	patterns map[string][]byte
+	b        strings.Builder
 }
 
 // attrJSON serialises block attributes the way WordPress does, so the
@@ -149,11 +153,18 @@ func (w *blockWriter) node(n design.Node) {
 		w.raw(`</div>`)
 		w.close("buttons")
 	case design.NodeImage:
-		attrs := map[string]any{}
-		c := classed(n, attrs)
-		w.open("image", attrs)
-		w.raw(fmt.Sprintf(`<figure class="`+join("wp-block-image", c)+`"><img src="%s" alt="%s"/></figure>`, esc(n.Prop("src")), esc(n.Prop("alt"))))
-		w.close("image")
+		write := func(w *blockWriter, src string) {
+			attrs := map[string]any{}
+			c := classed(n, attrs)
+			w.open("image", attrs)
+			w.raw(fmt.Sprintf(`<figure class="`+join("wp-block-image", c)+`"><img src="%s" alt="%s"/></figure>`, esc(src), esc(n.Prop("alt"))))
+			w.close("image")
+		}
+		if name := themeAsset(n.Prop("src")); name != "" {
+			w.assetImage(name, write)
+		} else {
+			write(w, n.Prop("src"))
+		}
 	case design.NodeSiteTitle:
 		// WordPress defaults to h1; the design uses a paragraph when no
 		// level is specified, so a page title can be its only h1.

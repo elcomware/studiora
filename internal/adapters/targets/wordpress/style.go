@@ -36,8 +36,9 @@ var wpElementSelectors = map[string]string{
 	"site-title": ":root .wp-block-site-title", "menu": ":root .wp-block-navigation",
 }
 
-// withoutAssets drops background images from design assets: WordPress
-// custom CSS cannot point into the theme folder. Compatibility reports them.
+// withoutAssets drops background images from design assets: theme.json
+// custom CSS is printed into the page and cannot point into the theme
+// folder, so those rules go to studiora-assets.css instead (assets.go).
 func withoutAssets(props map[string]string) map[string]string {
 	out := map[string]string{}
 	for k, v := range props {
@@ -81,9 +82,9 @@ func styleIssues(d *design.Document) []design.Issue {
 	var out []design.Issue
 	report := func(path string, props map[string]string) {
 		for _, k := range design.SortedKeys(props) {
-			if base, _ := design.SplitProp(k); base == "backgroundImage" && strings.HasPrefix(props[k], "assets/") {
+			if base, _ := design.SplitProp(k); base == "backgroundImage" && strings.HasPrefix(props[k], "assets/") && themeAsset(props[k]) == "" {
 				out = append(out, design.Issue{Path: path,
-					Message: fmt.Sprintf("%s from design assets is not exported to WordPress yet; use a full URL.", k)})
+					Message: fmt.Sprintf("%s %q is not a file name WordPress can ship; rename it in Images.", k, props[k])})
 			}
 		}
 	}

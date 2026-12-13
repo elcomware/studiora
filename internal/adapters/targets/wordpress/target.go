@@ -55,9 +55,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
-				if (n.Type == design.NodeImage || n.Type == design.NodeSiteLogo) && strings.HasPrefix(n.Prop("src"), "assets/") {
+				if (n.Type == design.NodeImage || n.Type == design.NodeSiteLogo) && strings.HasPrefix(n.Prop("src"), "assets/") && themeAsset(n.Prop("src")) == "" {
 					out = append(out, design.Issue{Path: np,
-						Message: "Images from design assets in templates and parts are not exported to WordPress yet; use a full URL."})
+						Message: fmt.Sprintf("Image %q is not a file name WordPress can ship (lowercase letters, digits, dots and dashes); rename it in Images.", n.Prop("src"))})
 				}
 				visit(np, n.Children)
 			}
@@ -113,15 +113,35 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		return export.Bundle{}, err
 	}
 	put("theme.json", tj)
-	for _, p := range d.Parts {
+	patterns := map[string][]byte{}
+	writer := func() *blockWriter {
 		w := newBlockWriter(src)
+		w.patterns = patterns
+		return w
+	}
+	for _, p := range d.Parts {
+		w := writer()
 		w.nodes(p.Nodes)
 		put("parts/"+p.ID+".html", []byte(w.b.String()))
 	}
 	for _, tpl := range d.Templates {
-		w := newBlockWriter(src)
+		w := writer()
 		w.nodes(tpl.Nodes)
 		put("templates/"+tpl.ID+".html", []byte(w.b.String()))
+	}
+	if src.Live && src.Kind == project.KindSite {
+		// The live content bundle refers to the same patterns for page images.
+		for _, p := range d.Pages {
+			writer().nodes(p.Nodes)
+		}
+	}
+	for name, data := range patterns {
+		put(name, data)
+	}
+	shipAssets(put, src.Assets)
+	if css := assetStylesheet(d); css != "" {
+		put(assetCSS, []byte(css))
+		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src))))
 	}
 	return export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}, nil
 }
