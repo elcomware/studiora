@@ -246,6 +246,56 @@ async function verifyWordPressWithoutScripts(page, fixture, width) {
   });
 }
 
+async function verifyFadeAutoplay(page, fixture, width) {
+  const options = { target: "WordPress", width };
+  const label = message => failure(page, options, fixture.slideshowPath, message);
+  const first = await verifyMarker(page, fixture.slides[0], options, false);
+  const show = page.locator(".studiora-slideshow").filter({ has: first });
+  const next = show.getByRole("button", { name: "Next slide", exact: true });
+  const current = name => show.getByRole("button", { name, exact: true }).and(show.locator('[aria-current="true"]'));
+  await current("Slide 2").waitFor({ state: "visible", timeout: fixture.intervalMs + 3000 }).catch(error => {
+    throw new Error(label(`autoplay did not reach slide 2: ${error.message}`));
+  });
+  const transition = await show.locator(".slides").evaluate(track => {
+    const style = getComputedStyle(track.firstElementChild);
+    return { properties: style.transitionProperty, durations: style.transitionDuration };
+  });
+  assert.match(transition.properties, /\b(opacity|all)\b/, label("fade must transition opacity"));
+  assert.ok(transition.durations.split(",").some(duration => parseFloat(duration) > 0), label("fade has no transition duration"));
+
+  await next.scrollIntoViewIfNeeded({ timeout: 3000 });
+  const box = await next.boundingBox();
+  assert.ok(box, label("Next needs a visible pointer target"));
+  const pointer = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.mouse.click(pointer.x, pointer.y);
+  await current("Slide 3").waitFor({ state: "visible", timeout: 3000 }).catch(error => {
+    throw new Error(label(`Next did not reach slide 3: ${error.message}`));
+  });
+  const held = await next.evaluate(async (button, { pointer, duration }) => {
+    const dots = button.closest(".studiora-slideshow").querySelector(".slideshow-dots");
+    const currentDot = () => dots.querySelector('[aria-current="true"]')?.getAttribute("aria-label") ?? null;
+    const slide = currentDot();
+    const changes = new Set();
+    const observer = new MutationObserver(() => {
+      const active = currentDot();
+      if (active !== slide) changes.add(active);
+    });
+    observer.observe(dots, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+    await new Promise(resolve => setTimeout(resolve, duration));
+    observer.disconnect();
+    return {
+      slide, changes: [...changes],
+      hovered: button.contains(document.elementFromPoint(pointer.x, pointer.y)),
+      focused: button === document.activeElement,
+    };
+  }, { pointer, duration: fixture.intervalMs + 300 });
+  assert.ok(held.hovered && held.focused, label(`Next must stay hovered and focused during the sample: ${JSON.stringify(held)}`));
+  assert.equal(held.slide, "Slide 3", label("the pause sample must start on slide 3"));
+  assert.deepEqual(held.changes, [], label(`autoplay advanced while Next stayed hovered and focused: ${JSON.stringify(held)}`));
+  return { transition, ...held };
+}
+
 async function verifyLayoutProbe(page, fixture, options) {
   const { target, width, contentSecurityPolicy } = options;
   assert.equal(await page.evaluate(() => innerWidth), width, failure(page, options, fixture.content.path, "unexpected CSS viewport"));
@@ -271,10 +321,14 @@ async function verifyLayoutProbe(page, fixture, options) {
   const beside = verticalOverlap > tol && (fixture.side === "right" ?
     sidebarBox.x >= contentBox.x + contentBox.width - tol : contentBox.x >= sidebarBox.x + sidebarBox.width - tol);
   const stacked = below && horizontalOverlap > tol;
-  const layoutLabel = failure(page, options, fixture.sidebar.path, `expected sidebar beside or below ${fixture.content.path}`);
-  if (width === 390) assert.ok(stacked, `${layoutLabel}; mobile requires stacking below`);
-  else if (width === 1280) assert.ok(beside, `${layoutLabel}; desktop requires the ${fixture.side} side`);
-  else assert.ok(stacked || beside, layoutLabel);
+  if (width < 782) {
+    assert.ok(stacked, failure(page, options, fixture.sidebar.path, `expected sidebar below ${fixture.content.path}`));
+  } else {
+    assert.ok(beside, failure(page, options, fixture.sidebar.path, `expected sidebar to the ${fixture.side} of ${fixture.content.path}`));
+    const rootFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    assert.ok(Math.abs(sidebarBox.width - 18 * rootFontSize) <= tol,
+      failure(page, options, fixture.sidebar.path, `expected 18rem sidebar, measured ${sidebarBox.width}px`));
+  }
   const result = { contentBox, sidebarBox, widgetBox, stacked, beside };
   if (target === "WordPress") {
     result.wordpressSlides = await verifyWordPressSlides(page, fixture, options);
@@ -285,4 +339,4 @@ async function verifyLayoutProbe(page, fixture, options) {
   return result;
 }
 
-module.exports = { verifyLayoutProbe, verifyWordPressWithoutScripts };
+module.exports = { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts };

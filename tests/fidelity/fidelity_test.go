@@ -138,10 +138,10 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 	doc := *workspace.Design
 	probe := addProbePage(&doc)
 	var styleProbe string
-	var layout *layoutprobe.Probe
+	var layouts map[string]*layoutprobe.Probe
 	if id == starters.BlankID {
 		styleProbe = addStyleProbe(&doc.Tokens, probe)
-		layout = layoutprobe.Add(&doc)
+		layouts = layoutprobe.Add(&doc)
 	}
 	if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 		t.Fatal(err)
@@ -167,12 +167,9 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 		}
 		pair := pagePair{Name: id + "-" + page.Slug,
 			Canvas: canvas + desktop.PreviewURL(workspace.Manifest.ID, path), WordPress: site.URL + "/" + path,
-			Probe: page.ID == probe.ID}
+			Probe: page.ID == probe.ID, LayoutProbe: layouts[page.ID]}
 		if pair.Probe {
 			pair.StyleProbe = styleProbe
-		}
-		if layout != nil && page.ID == layout.PageID {
-			pair.LayoutProbe = layout
 		}
 		pairs = append(pairs, pair)
 	}

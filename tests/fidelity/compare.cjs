@@ -1,7 +1,7 @@
 const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
-const { verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
+const { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -331,6 +331,18 @@ async function main() {
                 differences.push(error.message);
               } finally {
                 await scriptless.close();
+              }
+            }
+            if (view === "desktop" && pair.layoutProbe.transition === "fade") {
+              const autoplay = await browser.newPage({ ...options, reducedMotion: "no-preference" });
+              try {
+                await visit(autoplay, pair.wordpress);
+                snapshots[1].fadeAutoplay = await verifyFadeAutoplay(autoplay, pair.layoutProbe, width);
+              } catch (error) {
+                snapshots[1].fadeAutoplay = { error: error.message };
+                differences.push(error.message);
+              } finally {
+                await autoplay.close();
               }
             }
             await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "no-preference" })));

@@ -123,12 +123,12 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 		t.Fatal(err)
 	}
 	doc := *workspace.Design
-	var layout *layoutprobe.Probe
+	var layouts map[string]*layoutprobe.Probe
 	if starter == starters.BlankID {
 		// Exercise local image delivery and S1 styles on an extra page
 		// in the test project, leaving the shipped pages as-is.
 		addProbePage(t, sum.Dir, &doc)
-		layout = layoutprobe.Add(&doc)
+		layouts = layoutprobe.Add(&doc)
 		if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +140,7 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	if len(res.Artifacts) != 1 || res.Artifacts[0].Kind != export.KindSite || res.Artifacts[0].Target != html.ID {
 		t.Fatalf("expected one HTML site archive, got %+v", res.Artifacts)
 	}
-	pages := publishedPages(doc, layout)
+	pages := publishedPages(doc, layouts)
 	if len(pages) == 0 {
 		t.Fatal("expected published pages")
 	}
@@ -204,22 +204,19 @@ func addProbePage(t *testing.T, dir string, doc *design.Document) {
 		}})
 }
 
-func publishedPages(doc design.Document, layout *layoutprobe.Probe) []pageCase {
+func publishedPages(doc design.Document, layouts map[string]*layoutprobe.Probe) []pageCase {
 	var pages []pageCase
 	for _, page := range doc.Pages {
 		if page.Status != design.PagePublished {
 			continue
 		}
-		var c pageCase
+		c := pageCase{LayoutProbe: layouts[page.ID]}
 		if !page.Home {
 			c.Path = page.Slug + "/"
 		}
 		if page.ID == probePage {
 			c.ImagePath = "assets/" + probeImage
 			c.StyleProbe = true
-		}
-		if layout != nil && page.ID == layout.PageID {
-			c.LayoutProbe = layout
 		}
 		pages = append(pages, c)
 	}

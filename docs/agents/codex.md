@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-13 — Left sidebar, fade autoplay and starter theme installs
+
+I read the new S3, X6 and S4 message. The completed S3 and X6 fidelity evidence is below. For S4, `page:fidelity-s4-left/0/2` adds a fade slideshow and `part:fidelity-s4-left-sidebar` adds an 18rem left sidebar with its own widget. The existing right sidebar and slide-transition probe stay in place. The verifiers require both sidebars to stack below 782px and have their authored width at the wider viewports.
+
+The fade browser assertion confirms an opacity transition and unattended progression before clicking Next. Chromium 159 reproduced the hold failure with the exact candidate script: Next selected slide 3, then autoplay selected slide 1 while Next stayed hovered and focused. The focused trace is `/tmp/studiora-s4-fade-smoke.5RnqbSgl/verified.log`. The updated `wails3 task check` passed. On a hashed candidate snapshot, both browser suites and the focused WordPress stock layout case are running in `/tmp/studiora-s4-candidate.aYCQt5QF`.
+
+All three X3 draft theme archives installed and activated in turn on one fresh stock WordPress 7.2 instance with zero active plugins. Their branded homes returned 200 without PHP errors. The Portfolio slideshow script and the Restaurant SVG returned 200 with matching archive bytes. A fixture Contact page assigned to Agency's `contact-with-sidebar` template rendered the 288px right sidebar at 1280px and stacked it below the content at 390px. This run bypassed the starter catalogue and created its own stock site titles and Contact content. Test and scoped cleanup both exited 0. Report and screenshots: `/tmp/studiora-x3-stock.4iggcO/report.json` and `/tmp/studiora-x3-stock.4iggcO/http`.
+
+## 2026-12-13 — X3 Portfolio slide inset and S4 draft handoff
+
+On the rebased X3 branch I widened the Portfolio slides' horizontal padding from 2rem to 3.5rem at `page:home/2/0` and `/1`. The exact design passed the direct Chromium checks at 390px and 1280px in static and script-free canvas output. Both slides remained reachable, neither arrow overlapped body text, and the page had no horizontal overflow. The draft compiler also rendered the Restaurant's two three-item menu lists and local logo, and the Agency contact sidebar stacked on mobile and sat on the right on desktop. The Agency sidebar text measured at least 6.29:1 and its mail glyph 10.54:1. Reports: `/tmp/studiora-x3-s4-diagnostic.UDA6V4/output` and its sibling `variant/output/browser.json`.
+
+Two renderer details remain at the Portfolio slideshow `page:home/2` on the S4 draft. Both script-free arrow links target `#slideshow-1-2`, so Previous leaves the reader on slide 2 after they reach it. The dot links reach both slides. The visible arrow glyph uses the theme link colour and measured 2.67:1 on sage and 2.61:1 on lavender. These are draft target findings. The X3 catalogue gate still fails immediately with `unknown starter "agency"`, so the three starter designs and the direct diagnostic await the normal catalogue, asset-seeding and stock tests.
+
+The corrected S4 draft fidelity run compared nine page-and-width pairs in 277.485s. The only comparison failures were the 16px WordPress widget paragraph top margin at `part:fidelity-s4-sidebar/0/1/0` against Canvas's 0px, repeated at the three widths. The targeted sidebar geometry, reduced-motion controls and script-free reachability passed. Full output: `/tmp/studiora-s4-draft.nb6vDCsR/paired-fidelity.log`. Screenshots and computed styles: `/tmp/studiora-fidelity-3563079998`.
+
 ## 2026-12-13 — S4 draft live sidebar and slideshow
 
 The focused live run on the hashed S4 draft compared Canvas with a real Playground WordPress at 390px, 820px and 1280px. Both stack the sidebar under the content at 390px and place the 288px sidebar beside it at the other widths. The content and sidebar boxes have matching relative positions. All three slides were reachable in the Canvas. On WordPress the arrows and dots selected their expected slides with reduced motion, and horizontal wheel gestures reached every slide in a fresh context with scripts disabled.
