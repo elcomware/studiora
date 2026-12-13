@@ -87,7 +87,7 @@ var StyleProps = map[string]StyleProp{
 	"gradientFrom":         {Kind: KindColor},
 	"gradientTo":           {Kind: KindColor},
 	"gradientAngle":        {Kind: KindEnum, Values: []string{"0", "45", "90", "135", "180", "225", "270", "315"}},
-	"texture":              {Kind: KindEnum, Values: TextureNames},
+	"texture":              {Kind: KindEnum, Values: []string{"dots", "grid", "lines", "diagonal", "cross"}},
 	"textureTone":          {Kind: KindEnum, Values: []string{"dark", "light"}},
 	"backgroundAttachment": {Kind: KindEnum, Values: []string{"scroll", "fixed"}},
 	"backgroundVideo":      {Kind: KindVideo},
@@ -99,7 +99,7 @@ var StyleProps = map[string]StyleProp{
 var WholeProps = []string{"backgroundVideo"}
 
 // TextureNames are the textures every target draws the same way.
-var TextureNames = []string{"dots", "grid", "lines", "diagonal", "cross"}
+var TextureNames = StyleProps["texture"].Values
 
 // textureMarks are the SVG marks of each texture on a 16×16 tile.
 var textureMarks = map[string]string{

@@ -43,7 +43,7 @@ export function StyleFields(props: {
   const { doc, values, idPrefix } = props;
   const [device, setDevice] = useState<Device>("");
   const holder = { props: values } as DNode;
-  const sections = styleSections.filter((s) => !props.sections || props.sections.includes(s.label));
+  const sections = styleSections.filter((s) => !s.pending && (!props.sections || props.sections.includes(s.label)));
   // Sections the user opened stay open across device switches; at first,
   // the ones with values are open (all of them when only one is shown).
   const [open, setOpen] = useState<Set<string>>(

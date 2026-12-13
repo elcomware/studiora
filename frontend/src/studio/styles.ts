@@ -1,10 +1,11 @@
 import type { Doc, DNode } from "./doc";
+import { ready } from "./ready";
 
 // Style properties (schema batch S1), mirroring design.StyleProps in
 // internal/domain/design/style.go. Every node accepts them; "<prop>@tablet"
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
 
-export type StyleKind = "color" | "image" | "enum" | "box" | "length" | "fontSize" | "font" | "number";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
 
 export const devices = [
@@ -14,7 +15,9 @@ export const devices = [
 ] as const;
 export type Device = (typeof devices)[number]["id"];
 
-export const styleSections: { label: string; props: StyleProp[] }[] = [
+// A section with pending set is in the schema but not offered yet: the
+// targets do not compile it (ready.ts).
+export const styleSections: { label: string; props: StyleProp[]; pending?: boolean }[] = [
   {
     label: "Background",
     props: [
@@ -30,7 +33,12 @@ export const styleSections: { label: string; props: StyleProp[] }[] = [
       { key: "color", label: "Colour", kind: "color" },
       { key: "fontFamily", label: "Font", kind: "font" },
       { key: "fontSize", label: "Size", kind: "fontSize" },
-      { key: "fontWeight", label: "Weight", kind: "enum", values: ["100", "200", "300", "400", "500", "600", "700", "800", "900"] },
+      {
+        key: "fontWeight",
+        label: "Weight",
+        kind: "enum",
+        values: ["100", "200", "300", "400", "500", "600", "700", "800", "900"],
+      },
       { key: "lineHeight", label: "Line height", kind: "number" },
       { key: "letterSpacing", label: "Letter spacing", kind: "length" },
       { key: "textTransform", label: "Case", kind: "enum", values: ["none", "uppercase", "lowercase", "capitalize"] },
@@ -60,6 +68,25 @@ export const styleSections: { label: string; props: StyleProp[] }[] = [
       { key: "maxWidth", label: "Max width", kind: "length" },
       { key: "shadow", label: "Shadow", kind: "enum", values: ["none", "small", "medium", "large"] },
       { key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] },
+    ],
+  },
+  {
+    // S5 (R16): the atlas's Effects, Texture, Fixed/Scroll and Video.
+    label: "Gradient and texture",
+    pending: !ready.regionDepth,
+    props: [
+      { key: "gradientFrom", label: "Gradient from", kind: "color" },
+      { key: "gradientTo", label: "Gradient to", kind: "color" },
+      {
+        key: "gradientAngle",
+        label: "Gradient angle",
+        kind: "enum",
+        values: ["0", "45", "90", "135", "180", "225", "270", "315"],
+      },
+      { key: "texture", label: "Texture", kind: "enum", values: ["dots", "grid", "lines", "diagonal", "cross"] },
+      { key: "textureTone", label: "Texture tone", kind: "enum", values: ["dark", "light"] },
+      { key: "backgroundAttachment", label: "Image scrolls", kind: "enum", values: ["scroll", "fixed"] },
+      { key: "backgroundVideo", label: "Background video", kind: "video" },
     ],
   },
 ];
