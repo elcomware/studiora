@@ -25,6 +25,9 @@ import {
   removeTableRow,
   removeTableColumn,
   type Doc,
+  placeSlideshow,
+  slideshowPlace,
+  type SlideshowPlace,
   type DNode,
   type Page,
 } from "./doc";
@@ -808,6 +811,7 @@ function baseTabs(ctx: TabContext): Tab[] {
             slideshowField(ctx, "slide-nav", "Arrows and dots", "slides", "arrows", "navigation controls"),
           ],
         },
+        slideshowPosition(ctx),
         regionAdds(ctx, "slideshow"),
       ],
     },
@@ -1314,7 +1318,49 @@ const containerPath = (ctx: TabContext): string => {
 function slideshowPath(ctx: TabContext): string {
   for (let p = ctx.selected; p; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "")
     if (getNode(ctx.doc, p)?.type === "slideshow") return p;
-  return ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "";
+  return (ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "") || findInHeader(ctx.doc, "slideshow");
+}
+
+// slideshowPosition puts the slideshow at the top of the page on screen,
+// or in the header so every page shows it (atlas: Position).
+function slideshowPosition(ctx: TabContext): Group {
+  const path = slideshowPath(ctx);
+  const at = path ? slideshowPlace(path) : undefined;
+  const place = (where: SlideshowPlace) => () => {
+    const r = placeSlideshow(ctx.doc, path, where, ctx.page?.id ?? "");
+    if (r) ctx.edit(r.doc, r.path);
+  };
+  const none = path ? undefined : "Add a slideshow first";
+  return {
+    label: "Position",
+    commands: [
+      {
+        id: "slide-place-page",
+        label: "Top of page",
+        icon: "page",
+        small: true,
+        pressed: at === "page",
+        keywords: "slideshow position this page content",
+        disabled: none ?? (ctx.page ? undefined : "Add a page first"),
+        run: place("page"),
+      },
+      {
+        id: "slide-place-header",
+        label: "In the header",
+        icon: "header",
+        small: true,
+        pressed: at === "header",
+        keywords: "slideshow position every page header",
+        disabled: none ?? (partOf(ctx.doc, "header") ? undefined : "This design has no header"),
+        run: place("header"),
+      },
+    ],
+  };
+}
+
+function findInHeader(doc: Doc, type: string): string {
+  const h = partOf(doc, "header");
+  return h ? findFirst(doc, `part:${h.id}`, type) : "";
 }
 
 // studioTabs is the ribbon: TemplateToaster's region tabs in its order,

@@ -23,7 +23,7 @@ b835642.
 | 04 | Body | Background, Texture, Effects, Fixed/Scroll, Add Video, Scroll Up | Colour, image, text colour, scroll to top | Gap: texture, gradient, fixed background, video background [R16] |
 | 05 | Container | Background, Layout, Width, Border, Margin, Texture, Effects, Shadow | Select, content width, background, height, width, padding, margin, border, corners, shadow | Gap: texture, gradient [R16] |
 | 06 | Header | Presets, Header Position, Background, Layout, Texture, Effects, Image, Text Areas, Video, Title, Slogan, Logo, Social Icons | Select, background, layout, border, corners, shadow, logo, site title, tagline, social icons, sticky header, presets | Gap: position over the slideshow and video background [R16]; texture and gradient [R16]. Foreground image, text areas and video are built (Header › Add, R17) |
-| 07 | Slideshow | Slide Show add/remove/reorder, Position, Transition, Button, Pagination, Background, Layout, Effects, Image, Text Areas, Logo, Video | Slideshow, background, layout, effects, transition, timing, arrows and dots | Gap: slideshow position [R17]. Foreground image, text areas, logo and video are built (Slideshow › Add, R17) |
+| 07 | Slideshow | Slide Show add/remove/reorder, Position, Transition, Button, Pagination, Background, Layout, Effects, Image, Text Areas, Logo, Video | Slideshow, background, layout, effects, transition, timing, arrows and dots | Same. Built (R17): Slideshow › Position (top of the page, or in the header on every page); Add image, text area, logo and video |
 | 08 | Menu | Presets, Edit Menu, Menu Position, Background, Layout, Effects, Logo, Image, Text Areas, Menu Button (background, border, typography), Hamburger, Open On, Layout (mega, vertical), Submenu container and item | Select, menu items, background, layout, effects, orientation, overlay on phones, submenus, item styles | Gap: mega menu [R19]. Built (R17): Menu › Presets (Plain, Capitals, Bar, Outline), Position (the header presets place the menu), Submenus open on hover or click, Add logo, image and text area |
 | 09 | Sidebar | Layout, Background, Border, Margin, Width, Padding, Texture, Effects, Shadow, 100% Height, Equal To Content | Add sidebar, background, layout, effects, left, right, width | Gap: full height or equal to content [R16]; texture and gradient [R16] |
 | 10 | Content | Page Title (heading, typography), Main, Row and Cell (background, border, margin, padding, shadow, columns, width) | Pages, page settings, templates and parts, page title, template, columns, group, rows and cells; box styles on any selection | Same (Format box styles cover rows and cells) |
@@ -110,3 +110,6 @@ Screens 37–43 are v8 desktop features.
   sets the look of the whole menu as its element defaults, so every target
   draws it; Position opens the header presets, which place the menu.
   Checked in `verify:e2e` (Bar changes the canvas menu, Plain restores it).
+- **2026-12-13, R17 slideshow position (row 07).** Slideshow › Position
+  moves the slideshow to the top of the page or into the header part, below
+  its row, so every page shows it. Checked in `verify:e2e`.

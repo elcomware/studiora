@@ -688,6 +688,23 @@ export function presetOf(doc: Doc, area: "header" | "footer"): string {
   return "";
 }
 
+// placeSlideshow moves a slideshow to the top of a page, or into the
+// header part (below its row, so on every page). R17, atlas screen 7.
+export type SlideshowPlace = "page" | "header";
+export function slideshowPlace(path: string): SlideshowPlace {
+  return path.startsWith("part:") ? "header" : "page";
+}
+export function placeSlideshow(doc: Doc, path: string, where: SlideshowPlace, pageId: string): { doc: Doc; path: string } | null {
+  const node = getNode(doc, path);
+  const header = doc.parts?.find((p) => p.area === "header");
+  if (node?.type !== "slideshow" || (where === "header" && !header) || (where === "page" && !pageId)) return null;
+  if (slideshowPlace(path) === where && (where === "header" || path.startsWith(`page:${pageId}/`))) return { doc, path };
+  const without = remove(doc, path);
+  return where === "header"
+    ? insert(without, `part:${header!.id}`, node, header!.nodes?.length ?? 0)
+    : insert(without, `page:${pageId}`, node, 0);
+}
+
 // Menu presets (R17, atlas screen 8): looks for the whole menu, set as
 // the menu's element defaults (tokens.elements.menu), so every target draws
 // them. Colours come from the base text and background, which every design

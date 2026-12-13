@@ -48,6 +48,7 @@ import {
   type DNode,
   type Doc,
   applyMenuPreset,
+  placeSlideshow,
   menuPresetOf,
   menuPresets,
 } from "./doc";
@@ -428,5 +429,24 @@ describe("menu presets", () => {
     expect(bar.tokens.elements?.menu?.color).toBe(d.tokens.base.background);
     expect(applyMenuPreset(bar, "plain").tokens.elements?.menu).toBeUndefined();
     expect(applyMenuPreset(d, "nope")).toBe(d);
+  });
+});
+
+describe("slideshow position", () => {
+  it("moves a slideshow between the top of a page and the header", () => {
+    const d = simple();
+    const home = d.pages!.find((p) => p.home)!;
+    const header = d.parts!.find((p) => p.area === "header")!;
+    const show = { type: "slideshow", children: [{ type: "slide", children: [] }] };
+    const withShow = insert(d, `page:${home.id}`, show, 1)!;
+    const up = placeSlideshow(withShow.doc, withShow.path, "header", home.id)!;
+    expect(up.path).toBe(`part:${header.id}/${header.nodes!.length}`);
+    expect(getNode(up.doc, up.path)?.type).toBe("slideshow");
+    expect(up.doc.pages!.find((p) => p.home)!.nodes).toEqual(d.pages!.find((p) => p.home)!.nodes);
+    const down = placeSlideshow(up.doc, up.path, "page", home.id)!;
+    expect(down.path).toBe(`page:${home.id}/0`);
+    expect(down.doc.parts).toEqual(d.parts);
+    expect(placeSlideshow(down.doc, down.path, "page", home.id)!.doc).toBe(down.doc);
+    expect(placeSlideshow(d, `page:${home.id}/0`, "header", home.id)).toBeNull(); // not a slideshow
   });
 });

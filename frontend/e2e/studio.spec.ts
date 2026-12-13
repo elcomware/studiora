@@ -719,6 +719,17 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="slideshow-add-text"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow .slide").first().getByText("Write something…")).toHaveCount(1);
+  // Position (R17): into the header, so every page shows it, then back to
+  // the top of this page.
+  await page.locator('[data-command="slide-place-header"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator('[data-command="slide-place-header"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.locator('.studiora-slideshow[data-studiora^="part:"]')).toHaveCount(1);
+  await page.locator('[data-command="slide-place-page"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator('[data-command="slide-place-page"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.locator('.studiora-slideshow[data-studiora^="part:"]')).toHaveCount(0);
+  await expect(canvas.locator(".studiora-slideshow")).toHaveCount(1);
 
   // Sidebar (R10): the page's template gets a sidebar, moved left and narrowed.
   await ribbon.getByRole("tab", { name: "Sidebar" }).click();
