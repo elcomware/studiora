@@ -688,6 +688,60 @@ export function presetOf(doc: Doc, area: "header" | "footer"): string {
   return "";
 }
 
+// Menu presets (R17, atlas screen 8): looks for the whole menu, set as
+// the menu's element defaults (tokens.elements.menu), so every target draws
+// them. Colours come from the base text and background, which every design
+// has. Applying one replaces the menu defaults; Plain clears them.
+export type MenuPreset = { id: string; label: string; props: (doc: Doc) => Record<string, string> };
+export const menuPresets: MenuPreset[] = [
+  { id: "plain", label: "Plain", props: () => ({}) },
+  {
+    id: "caps",
+    label: "Capitals",
+    props: () => ({ textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: "600" }),
+  },
+  {
+    id: "bar",
+    label: "Bar",
+    props: (doc) => ({
+      background: doc.tokens.base.text,
+      color: doc.tokens.base.background,
+      padding: "0.5rem 1rem",
+      borderRadius: "4px",
+    }),
+  },
+  {
+    id: "outline",
+    label: "Outline",
+    props: (doc) => ({
+      borderWidth: "1px",
+      borderStyle: "solid",
+      borderColor: doc.tokens.base.text,
+      borderRadius: "999px",
+      padding: "0.25rem 1rem",
+    }),
+  },
+];
+
+export function applyMenuPreset(doc: Doc, id: string): Doc {
+  const p = menuPresets.find((x) => x.id === id);
+  if (!p) return doc;
+  const props = p.props(doc);
+  return updateTokens(doc, (t) => {
+    const elements = { ...(t.elements ?? {}) };
+    if (Object.keys(props).length) elements.menu = props;
+    else delete elements.menu;
+    if (Object.keys(elements).length) t.elements = elements;
+    else delete t.elements;
+  });
+}
+
+// menuPresetOf names the preset the menu defaults match, or "".
+export function menuPresetOf(doc: Doc): string {
+  const cur = stable(doc.tokens.elements?.menu ?? {});
+  return menuPresets.find((p) => stable(p.props(doc)) === cur)?.id ?? "";
+}
+
 // uniqueAreaName is a widget area name not yet used in the design.
 export function uniqueAreaName(doc: Doc): string {
   const used = new Set<string>();

@@ -47,6 +47,9 @@ import {
   footerPresets,
   type DNode,
   type Doc,
+  applyMenuPreset,
+  menuPresetOf,
+  menuPresets,
 } from "./doc";
 
 // The real starter, so these tests break if the format drifts.
@@ -408,5 +411,22 @@ describe("table rows and columns", () => {
     expect(shape(col, table)).toEqual([1]);
     expect(getNode(col, `${table}/0/0`)!.props?.text).toBe("Monday");
     expect(removeTableColumn(col, table, 0)).toBeNull();
+  });
+});
+
+describe("menu presets", () => {
+  it("set the menu defaults, are recognised, and Plain clears them", () => {
+    const d = simple();
+    expect(menuPresetOf(d)).toBe(d.tokens.elements?.menu ? "" : "plain");
+    for (const p of menuPresets) {
+      const next = applyMenuPreset(d, p.id);
+      expect(menuPresetOf(next)).toBe(p.id);
+      expect(d.tokens.elements?.menu).toEqual(simple().tokens.elements?.menu); // input untouched
+    }
+    const bar = applyMenuPreset(d, "bar");
+    expect(bar.tokens.elements?.menu?.background).toBe(d.tokens.base.text);
+    expect(bar.tokens.elements?.menu?.color).toBe(d.tokens.base.background);
+    expect(applyMenuPreset(bar, "plain").tokens.elements?.menu).toBeUndefined();
+    expect(applyMenuPreset(d, "nope")).toBe(d);
   });
 });

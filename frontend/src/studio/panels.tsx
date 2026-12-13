@@ -5,6 +5,9 @@ import {
   applyPartPreset,
   footerPresets,
   headerPresets,
+  applyMenuPreset,
+  menuPresetOf,
+  menuPresets,
   presetOf,
   type DNode,
   findFirst,
@@ -43,6 +46,7 @@ export type Panel =
   | "sidebar"
   | "header-presets"
   | "footer-presets"
+  | "menu-presets"
   | "menu"
   | "assets"
   | "structure"
@@ -66,6 +70,7 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   sidebar: "Sidebar",
   "header-presets": "Header presets",
   "footer-presets": "Footer presets",
+  "menu-presets": "Menu presets",
   menu: "Menu items",
   assets: "Images and videos",
   structure: "Templates and parts",
@@ -98,6 +103,7 @@ export function SitePanel(
           sidebar: SidebarPanel,
           "header-presets": HeaderPresets,
           "footer-presets": FooterPresets,
+          "menu-presets": MenuPresets,
           menu: MenuEditor,
           site: SiteSettingsPanel,
         }[props.panel];
@@ -729,5 +735,54 @@ function presetPanel(area: "header" | "footer") {
     );
   };
 }
+// MenuPresets sets the menu's look as a whole (tokens.elements.menu); a
+// small menu drawn in the preset's colours shows each one.
+function MenuPresets({ doc, onChange }: PanelProps) {
+  const current = menuPresetOf(doc);
+  const colour = (slug?: string) => (slug ? doc.tokens.colors?.find((c) => c.slug === slug)?.value : undefined);
+  return (
+    <>
+      <p className="muted small">
+        A preset sets the look of the whole menu: every menu in the design follows it. Item styles fine-tune it; Undo brings the
+        old look back.
+      </p>
+      <div className="preset-list" role="radiogroup" aria-label="Menu presets">
+        {menuPresets.map((p) => {
+          const v = p.props(doc);
+          return (
+            <button
+              key={p.id}
+              role="radio"
+              aria-checked={current === p.id}
+              data-preset={p.id}
+              onClick={() => onChange(applyMenuPreset(doc, p.id))}
+            >
+              <span
+                className="menu-sample"
+                style={{
+                  background: colour(v.background),
+                  color: colour(v.color),
+                  textTransform: v.textTransform as React.CSSProperties["textTransform"],
+                  letterSpacing: v.letterSpacing,
+                  fontWeight: v.fontWeight ? Number(v.fontWeight) : undefined,
+                  borderStyle: v.borderStyle,
+                  borderWidth: v.borderWidth,
+                  borderColor: colour(v.borderColor),
+                  borderRadius: v.borderRadius,
+                }}
+              >
+                <span>Home</span>
+                <span>About</span>
+                <span>Contact</span>
+              </span>
+              <span>{p.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 const HeaderPresets = presetPanel("header");
 const FooterPresets = presetPanel("footer");

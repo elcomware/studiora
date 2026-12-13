@@ -498,3 +498,5 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .library-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; border-top: 1px solid #e8e8e8; }
 .library-list li { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #efefef; font-size: 12px; }
 .library-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Menu presets (R17) */
+.menu-sample { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 6px 10px; font-size: 12px; border-color: transparent; }

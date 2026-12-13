@@ -521,6 +521,21 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("nav.menu .menu-bar")).toBeVisible();
 
+  // Menu › Presets (R17): Bar draws the menu in the inverted base colours
+  // on the canvas; Plain takes it back. Position opens the header presets.
+  await page.locator('[data-command="menu-presets"]').click();
+  const menuPresetList = page.getByRole("radiogroup", { name: "Menu presets" });
+  const menuBg = await canvas.locator("nav.menu").evaluate((e) => getComputedStyle(e).backgroundColor);
+  await menuPresetList.getByRole("radio", { name: /Bar/ }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(menuPresetList.getByRole("radio", { name: /Bar/ })).toHaveAttribute("aria-checked", "true");
+  await expect(canvas.locator("nav.menu")).not.toHaveCSS("background-color", menuBg);
+  await menuPresetList.getByRole("radio", { name: /Plain/ }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("nav.menu")).toHaveCSS("background-color", menuBg);
+  await page.locator('[data-command="menu-position"]').click();
+  await expect(page.getByRole("radiogroup", { name: "Header presets" })).toBeVisible();
+
   // Footer (R7): a copyright line with this year.
   await ribbon.getByRole("tab", { name: "Footer" }).click();
   await page.locator('[data-command="copyright"]').click();

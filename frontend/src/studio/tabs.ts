@@ -758,6 +758,26 @@ function baseTabs(ctx: TabContext): Tab[] {
           ],
         },
         {
+          label: "Presets",
+          commands: [
+            {
+              id: "menu-presets",
+              label: "Presets",
+              icon: "template",
+              keywords: "menu look bar outline capitals plain",
+              run: () => ctx.showPanel("menu-presets"),
+            },
+            {
+              id: "menu-position",
+              label: "Position",
+              icon: "header",
+              keywords: "menu place beside logo centred below header layout",
+              disabled: partOf(ctx.doc, "header") ? undefined : "This design has no header",
+              run: () => ctx.showPanel("header-presets"),
+            },
+          ],
+        },
+        {
           label: "Style",
           commands: [
             {
