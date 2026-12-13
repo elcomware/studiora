@@ -154,7 +154,7 @@ func (s *Service) SaveDesign(ctx context.Context, dir string, doc design.Documen
 // source gathers what targets compile.
 func (s *Service) source(ctx context.Context, m project.Manifest, dir string, preview bool) (ports.Source, error) {
 	l := project.Layout{Root: dir}
-	src := ports.Source{Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview}
+	src := ports.Source{Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview, Year: s.Clock.Now().Year()}
 	if m.Kind.HasDesign() {
 		d, err := s.Designs.LoadDesign(ctx, l)
 		if err != nil {

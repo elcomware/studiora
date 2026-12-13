@@ -17,7 +17,13 @@ const (
 	NodeImage     NodeType = "image"     // props: src, alt, width
 	// Site
 	NodeSiteTitle NodeType = "site-title" // the site's name, linked home; props: level
-	NodeMenu      NodeType = "menu"       // props: menu (menu ID)
+	NodeMenu      NodeType = "menu"       // props: menu (menu ID), orientation, overlay, submenu
+	// Site, batch S2
+	NodeSiteLogo    NodeType = "site-logo"    // the logo image, linked home; props: src, alt, width
+	NodeSiteTagline NodeType = "site-tagline" // the site's tagline (meta.description); props: align
+	NodeSocialLinks NodeType = "social-links" // children must be social-link nodes; props: justify, size
+	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
+	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
 	NodeContent   NodeType = "content"    // where the page's own nodes go
@@ -55,10 +61,32 @@ var Vocabulary = map[NodeType]Spec{
 	NodeButton:    {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
 	NodeImage:     {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
 	NodeSiteTitle: {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
-	NodeMenu:      {Required: []string{"menu"}, Props: []string{"menu"}},
+	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
+		"orientation": {"", "horizontal", "vertical"},
+		// overlay: when the menu collapses behind a toggle button.
+		"overlay": {"", "mobile", "always", "never"},
+		// submenu: how nested links open.
+		"submenu": {"", "hover", "click"},
+	}},
+	NodeSiteLogo:    {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
+	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeSocialLinks: {Container: true, Props: []string{"justify", "size"}, Allowed: map[string][]string{
+		"justify": {"", "start", "center", "end"},
+		"size":    {"", "small", "normal", "large"},
+	}},
+	NodeSocialLink: {Required: []string{"service", "url"}, Props: []string{"service", "url", "label"},
+		Allowed: map[string][]string{"service": SocialServices}},
+	NodeCopyright: {Props: []string{"holder", "from"}},
 	NodePart:      {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
 	NodeContent:   {TemplateOnly: true},
 	NodePageTitle: {TemplateOnly: true},
+}
+
+// SocialServices are the profiles a social-link may point to. "link" is
+// any other site; "mail" takes a mailto: address.
+var SocialServices = []string{
+	"bluesky", "facebook", "github", "instagram", "linkedin", "mail", "mastodon",
+	"pinterest", "threads", "tiktok", "whatsapp", "x", "youtube", "link",
 }
 
 // The group's padding, background and color are now style properties

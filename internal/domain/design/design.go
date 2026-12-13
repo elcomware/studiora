@@ -97,6 +97,9 @@ type Part struct {
 	Name  string   `json:"name"`
 	Area  PartArea `json:"area"`
 	Nodes []Node   `json:"nodes"`
+	// Sticky keeps a header part at the top of the window while the page
+	// scrolls. Header parts only (S2).
+	Sticky bool `json:"sticky,omitempty"`
 }
 
 // Template lays out a kind of page. Known IDs: "index" (fallback, required),

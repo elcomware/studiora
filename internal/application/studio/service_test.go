@@ -278,3 +278,23 @@ func TestLiveUnavailableWithoutRuntime(t *testing.T) {
 		t.Fatalf("status %+v %v", st, err)
 	}
 }
+
+// Targets get the year from the application's clock, so copyright lines
+// need no clock inside the pure Compile.
+func TestSourceCarriesTheClocksYear(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	m, err := e.studio.Store.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, preview := range []bool{false, true} {
+		src, err := e.studio.source(ctx, m, dir, preview)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if src.Year != 2026 {
+			t.Fatalf("preview=%v: Year = %d, want the clock's 2026", preview, src.Year)
+		}
+	}
+}

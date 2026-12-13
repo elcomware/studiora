@@ -34,6 +34,7 @@ var (
 	cssBad  = regexp.MustCompile(`[;{}<>\\]`)
 	pageRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
 	idRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	yearRe  = regexp.MustCompile(`^[12][0-9]{3}$`)
 	schemes = []string{"http://", "https://", "mailto:", "tel:", "/", "#"}
 )
 
@@ -66,6 +67,9 @@ func (d Document) Validate() error {
 type validator struct {
 	doc    Document
 	issues []Issue
+	// parent is the type of the node whose children are being checked
+	// ("" at the top of a scope).
+	parent NodeType
 }
 
 func (v *validator) add(path, format string, a ...any) {
@@ -121,6 +125,9 @@ func (v *validator) run() {
 	for _, p := range d.Parts {
 		if !slices.Contains([]PartArea{AreaHeader, AreaFooter, AreaGeneral}, p.Area) {
 			v.add("part:"+p.ID, "area must be header, footer or general")
+		}
+		if p.Sticky && p.Area != AreaHeader {
+			v.add("part:"+p.ID, "only a header part can be sticky")
 		}
 		v.nodes("part:"+p.ID, p.Nodes, scopePart)
 	}
@@ -289,13 +296,45 @@ func (v *validator) node(path string, n Node, sc scope) {
 				v.add(fmt.Sprintf("%s/%d", path, i), "columns may only contain column nodes")
 			}
 		}
+	case NodeSiteLogo:
+		if src := n.Prop("src"); src != "" && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
+			v.add(path, "logo src must be a safe URL or a file under assets/")
+		}
+	case NodeSiteTagline:
+		if strings.TrimSpace(v.doc.Meta.Description) == "" {
+			v.add(path, "the site has no tagline: set meta.description")
+		}
+	case NodeSocialLinks:
+		for i, c := range n.Children {
+			if c.Type != NodeSocialLink {
+				v.add(fmt.Sprintf("%s/%d", path, i), "social links may only contain social-link nodes")
+			}
+		}
+	case NodeSocialLink:
+		if v.parent != NodeSocialLinks {
+			v.add(path, "a social link must be inside social links")
+		}
+		if u := n.Prop("url"); u != "" {
+			if !SafeURL(u) {
+				v.add(path, "unsafe URL %q", u)
+			} else if (n.Prop("service") == "mail") != strings.HasPrefix(u, "mailto:") {
+				v.add(path, `the mail service takes a "mailto:" address, and only it does`)
+			}
+		}
+	case NodeCopyright:
+		if from := n.Prop("from"); from != "" && !yearRe.MatchString(from) {
+			v.add(path, "from must be a year like 2019, got %q", from)
+		}
 	}
 	if len(n.Children) > 0 && !spec.Container {
 		v.add(path, "%s cannot have children", n.Type)
 	}
+	outer := v.parent
+	v.parent = n.Type
 	for i, c := range n.Children {
 		v.node(fmt.Sprintf("%s/%d", path, i), c, sc)
 	}
+	v.parent = outer
 }
 
 // props checks every property: content props the type accepts, style

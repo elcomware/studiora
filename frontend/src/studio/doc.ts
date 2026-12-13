@@ -27,6 +27,7 @@ export interface Part {
   name: string;
   area: "header" | "footer" | "general";
   nodes: DNode[] | null;
+  sticky?: boolean; // header parts only (S2)
 }
 export interface Template {
   id: string;
@@ -157,6 +158,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
     const parent = getNode(next, into);
     if (!parent || !spec(parent.type)?.container) return null;
     if (parent.type === "columns" && node.type !== "column") return null;
+    if (parent.type === "social-links" && node.type !== "social-link") return null;
     if (!parent.children) parent.children = [];
     list = parent.children;
   }
@@ -384,6 +386,11 @@ export interface Spec {
   label: string;
   container?: boolean;
   templateOnly?: boolean;
+  // pending: in the schema, but not yet compiled (or reported) by every
+  // target, so Studio does not offer it. The value names the plan item.
+  pending?: string;
+  // parent: the only container type this node may go in.
+  parent?: string;
   fields: Field[];
   // make returns a valid new node of this type for doc.
   make: (doc: Doc) => DNode;
@@ -392,6 +399,12 @@ export interface Spec {
 const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v === "" ? "Default" : v }));
 const align: Field = { key: "align", label: "Alignment", kind: "select", options: opts("", "left", "center", "right") };
 const length = (key: string, label: string): Field => ({ key, label, kind: "length" });
+
+// Mirrors design.SocialServices.
+export const socialServices = [
+  "bluesky", "facebook", "github", "instagram", "linkedin", "mail", "mastodon",
+  "pinterest", "threads", "tiktok", "whatsapp", "x", "youtube", "link",
+];
 
 export const specs: Spec[] = [
   {
@@ -474,6 +487,57 @@ export const specs: Spec[] = [
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
   },
   {
+    type: "site-logo",
+    label: "Site logo",
+    pending: "R4",
+    fields: [
+      { key: "src", label: "Image URL", kind: "url", required: true },
+      { key: "alt", label: "Alternative text", kind: "text" },
+      length("width", "Width"),
+    ],
+    make: () => ({ type: "site-logo", props: { src: "https://", alt: "" } }),
+  },
+  {
+    type: "site-tagline",
+    label: "Site tagline",
+    pending: "R4",
+    fields: [align],
+    make: () => ({ type: "site-tagline" }),
+  },
+  {
+    type: "social-links",
+    label: "Social links",
+    container: true,
+    pending: "R4",
+    fields: [
+      { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end") },
+      { key: "size", label: "Icon size", kind: "select", options: opts("", "small", "normal", "large") },
+    ],
+    make: () => ({ type: "social-links", children: [{ type: "social-link", props: { service: "instagram", url: "https://instagram.com/" } }] }),
+  },
+  {
+    type: "social-link",
+    label: "Social link",
+    parent: "social-links",
+    pending: "R4",
+    fields: [
+      { key: "service", label: "Service", kind: "select", options: socialServices.map((v) => ({ value: v, label: v })), required: true },
+      { key: "url", label: "Address", kind: "url", required: true },
+      { key: "label", label: "Label", kind: "text" },
+    ],
+    make: () => ({ type: "social-link", props: { service: "link", url: "https://" } }),
+  },
+  {
+    type: "copyright",
+    label: "Copyright",
+    pending: "R7",
+    fields: [
+      { key: "holder", label: "Holder (default: site name)", kind: "text" },
+      { key: "from", label: "From year", kind: "text" },
+    ],
+    make: () => ({ type: "copyright" }),
+  },
+  {
     type: "part",
     label: "Part",
     templateOnly: true,
@@ -492,8 +556,10 @@ export function spec(type: string): Spec | undefined {
 // to point at; column only goes inside columns.
 export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
   if (parentType === "columns") return specs.filter((s) => s.type === "column");
+  // Some containers hold only one child type (social-links: social-link).
+  if (parentType && specs.some((s) => s.parent === parentType)) return specs.filter((s) => s.parent === parentType && !s.pending);
   return specs.filter((s) => {
-    if (s.type === "column") return false;
+    if (s.type === "column" || s.parent || s.pending) return false;
     if (s.templateOnly && scope !== "template") return false;
     if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;
     return true;

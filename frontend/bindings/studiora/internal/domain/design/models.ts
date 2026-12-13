@@ -127,7 +127,7 @@ export enum NodeType {
 
     /**
      * Layout
-     * container; props: tag, layout, justify, gap, background, color (text colour), padding
+     * container; props: tag, layout, justify, gap (plus style props)
      */
     NodeGroup = "group",
 
@@ -174,9 +174,35 @@ export enum NodeType {
     NodeSiteTitle = "site-title",
 
     /**
-     * props: menu (menu ID)
+     * props: menu (menu ID), orientation, overlay, submenu
      */
     NodeMenu = "menu",
+
+    /**
+     * Site, batch S2
+     * the logo image, linked home; props: src, alt, width
+     */
+    NodeSiteLogo = "site-logo",
+
+    /**
+     * the site's tagline (meta.description); props: align
+     */
+    NodeSiteTagline = "site-tagline",
+
+    /**
+     * children must be social-link nodes; props: justify, size
+     */
+    NodeSocialLinks = "social-links",
+
+    /**
+     * one profile; props: service, url, label
+     */
+    NodeSocialLink = "social-link",
+
+    /**
+     * "© [from–]year holder"; props: holder, from
+     */
+    NodeCopyright = "copyright",
 
     /**
      * Template structure (templates and parts only)
@@ -234,6 +260,12 @@ export interface Part {
     "name": string;
     "area": PartArea;
     "nodes": Node[] | null;
+
+    /**
+     * Sticky keeps a header part at the top of the window while the page
+     * scrolls. Header parts only (S2).
+     */
+    "sticky"?: boolean;
 }
 
 /**
@@ -281,4 +313,22 @@ export interface Tokens {
     "contentWidth": string;
     "wideWidth": string;
     "base": Base;
+
+    /**
+     * Spacing is the spacing scale; box props (padding, margin, radius)
+     * may use its slugs. Optional (S1).
+     */
+    "spacing"?: Size[] | null;
+
+    /**
+     * Body styles the page itself (background image, …) with style
+     * properties. Base background and text stay in Base. Optional (S1).
+     */
+    "body"?: { [_ in string]?: string } | null;
+
+    /**
+     * Elements override the default look of elements (keys: ElementKeys)
+     * with style properties. Optional (S1).
+     */
+    "elements"?: { [_ in string]?: { [_ in string]?: string } | null } | null;
 }

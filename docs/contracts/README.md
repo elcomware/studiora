@@ -63,6 +63,41 @@ path, until it is. The canvas (HTML target) and WordPress must agree
 (`verify:fidelity`).
 
 
+### 2.2 Batch S2: header, menu and footer (additive)
+Defined in `internal/domain/design/vocabulary.go` and `validate.go`; tests
+in `site_nodes_test.go`. Plan: `docs/STUDIO-RIBBON.md` (R4, R5, R7).
+
+**New nodes** (allowed in pages, parts and templates):
+
+| Node | Props | Output |
+|---|---|---|
+| `site-logo` | `src` (required: safe URL or `assets/…`), `alt`, `width` | the logo image, linked to the home page |
+| `site-tagline` | `align` | the text of `meta.description`, which must not be empty |
+| `social-links` | `justify` (`start` `center` `end`), `size` (`small` `normal` `large`) | a row of profile links; children must be `social-link` |
+| `social-link` | `service` (required, one of `design.SocialServices`), `url` (required, safe URL), `label` | one profile link, only inside `social-links`. `mail` takes a `mailto:` URL, and no other service may. `link` means any other site. The label defaults to the service name. |
+| `copyright` | `holder` (default `meta.name`), `from` (a year, e.g. `2019`) | `© 2019–2026 Holder`, or `© 2026 Holder` without `from` or when `from` is the current year |
+
+**Menu node props:** `orientation` (`horizontal` default, `vertical`),
+`overlay` (when the menu collapses behind a toggle button: `mobile`
+default, `always`, `never`), `submenu` (`hover` default, `click`).
+
+**Part:** `sticky: true` keeps a header part at the top of the window
+while the page scrolls. It is allowed on header parts only.
+
+**Port:** `Source.Year` is the current year, which the application reads
+from its clock. Targets use it for `copyright` and never read a clock
+themselves, so `Compile` stays pure. A static export therefore shows the
+year it was built. Where a target can compute the year at request time
+instead (WordPress with PHP), it may do so, as long as the theme still
+works without the companion plugin.
+
+**Targets.** As in S1: compile each field, or list it in
+`Compatibility()` by path until it is compiled. Studio offers none of these
+nodes or props until the targets do one or the other (`pending` in
+`frontend/src/studio/doc.ts`). Social icons must be drawn for Studiora or
+come from the CMS, such as WordPress's `core/social-link`. Never copy
+icons from another product.
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -112,3 +147,4 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | Generic core (ADR 0008). Manifest schema 2: `target` and `pins` replace `cms` and `wordpress`. Design schema 1 added. `window.studiora` boot contract removed with the in-WordPress Studio. REST contract 2: `theme/sync` removed (themes are compiled from the design). Canvas preview contract added. |
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
+| 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |

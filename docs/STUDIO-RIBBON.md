@@ -96,6 +96,8 @@ before Codex compiles it. Codex starts a batch only after Claude's
   missing, delete an unused menu (`menus.ts`, `MenuEditor.tsx`). Menus
   were already in schema 1 and both targets compile nested menus.
   Orientation, overlay and submenu behaviour wait for S2.
+- **S2 schema landed (2026-12-13)**: contract §2.2. It is waiting for
+  X5 (both targets) before R4, the rest of R5, and R7 get controls.
 
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4

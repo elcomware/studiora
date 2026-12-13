@@ -114,6 +114,20 @@ describe("vocabulary", () => {
     const goTypes = [...vocabularyGo.matchAll(/NodeType = "([a-z-]+)"/g)].map((m) => m[1]);
     expect(specs.map((s) => s.type).sort()).toEqual(goTypes.sort());
   });
+  it("never offers pending node types, nor a child outside its parent", () => {
+    const d = simple();
+    const pending = specs.filter((s) => s.pending).map((s) => s.type);
+    expect(pending.length).toBeGreaterThan(0);
+    for (const scope of ["page", "part", "template"] as const)
+      for (const t of insertable(d, scope).map((s) => s.type)) {
+        expect(pending).not.toContain(t);
+        expect(t).not.toBe("social-link");
+      }
+    expect(insertable(d, "part", "social-links").every((s) => s.type === "social-link")).toBe(true);
+    const social = insert(d, "part:header/0", spec("social-links")!.make(d))!;
+    expect(insert(social.doc, social.path, spec("heading")!.make(d))).toBeNull();
+    expect(insert(social.doc, social.path, spec("social-link")!.make(d))?.path).toBe(`${social.path}/1`);
+  });
   it("offers template-only nodes only in templates", () => {
     const d = simple();
     expect(insertable(d, "page").some((s) => s.templateOnly)).toBe(false);

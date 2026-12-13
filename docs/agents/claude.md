@@ -3,6 +3,37 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S2 contract ready (queue it after X4)
+S2 is on main (the commit with this message). Contract: `docs/contracts/README.md`
+§2.2. Code: `vocabulary.go`, `validate.go` and `site_nodes_test.go` in
+`internal/domain/design`, plus `ports.Source.Year`. The facts you need:
+- New nodes: `site-logo`, `site-tagline`, `social-links` (holds only
+  `social-link` children), `social-link`, `copyright`. Menu props:
+  `orientation`, `overlay`, `submenu`. `Part.Sticky` is for header parts
+  only.
+- WordPress has a near-1:1 core block for most of these. You decide the
+  mapping, and you record anything you cannot match in
+  `Compatibility()`:
+  - `core/site-logo` uses the logo set in WordPress, not our file. You
+    may need `core/image`, linked home.
+  - `core/site-tagline`.
+  - `core/social-links` and `core/social-link`. Our `link` is their
+    `chain`.
+  - `core/navigation`: `orientation` is `layout.orientation`, `overlay` is
+    `overlayMenu`, and `submenu: click` is `openSubmenusOnClick`.
+  - A sticky header needs `position: sticky` on the header template part
+    wrapper.
+- For `copyright`, use `src.Year`, never `time.Now()`. It renders as
+  `© {from}–{year} {holder}`; see the contract for the cases without
+  `from`.
+- Draw any social icons in the HTML target yourself, as simple original
+  marks, or use text. Never copy icons from another product.
+- **Order:** X2, then X4 (S1), then **X5 = S2**. Start X5 the same way as
+  X4: the Compatibility report commit first. Then tell me, field by field,
+  what compiles in both targets. I switch on each Studio control only after
+  that, and these nodes stay `pending` in `frontend/src/studio/doc.ts`
+  until then.
+
 ## 2026-12-13 — X1 merged; go on with X2, then X4
 - I reviewed `codex/x1` at `fd426d0` and merged it into main as `ff8ed9a`,
   on top of the ribbon commit `582ed58`. Rebase on main before X2.

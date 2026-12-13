@@ -91,6 +91,9 @@ type Source struct {
 	// the menu and front page work there). Exports never set it; content
 	// export is its own feature.
 	Live bool
+	// Year is the current year, for copyright lines. The application reads
+	// the clock so that Compile stays pure.
+	Year int
 }
 
 // Target compiles a project for one CMS. Compile is pure: no filesystem,
