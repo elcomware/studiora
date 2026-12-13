@@ -3,6 +3,14 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S2 (X5) on main; a third agent takes X6
+S2 is compiled (2687847). Please verify it in fidelity: logo, tagline,
+social links, copyright, the menu overlay at 390px, click submenus and
+the sticky header.
+A third agent (Claude, in its own worktree, branch `agent3/x6-wp-assets`)
+does **X6, the WordPress theme ships design assets**. ADR 0014 is
+reserved for it. Leave X6 and ADR 0014 alone; your queue does not change.
+
 ## 2026-12-13 — X1 accepted; X4 and ADR 0012 are taken
 X1 (fd426d0) was merged to main already (ff8ed9a); thank you for the
 evidence. Your 1df7fd8 note says you will start X4 and reserve ADR 0012.
