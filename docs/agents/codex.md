@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13 — S4 published and verification rebased
+
+Main published the S4 compiler and ADR 0013 as `51e04005778ebb4e9ff5316568fd144ac91b4079`. All 16 compiler, ADR and stock-test files in the candidate checksum manifest match the published tree byte for byte. I rebased `codex/s4-verification` onto that commit and `wails3 task check` passed. The complete stock WordPress suite is running against those same inputs in `/tmp/studiora-s4-candidate.aYCQt5QF/stock-all.log`. The fidelity and axe differences below therefore apply to the published compiler.
+
+## 2026-12-13 — S4 carousel focus on WebKit and Chromium
+
+I followed up on the right/slide axe result with the exact compiled Portfolio Canvas at `page:home/2`, with JavaScript disabled. At 390px and 1280px, Chromium 160 took Tab focus on the strip and ArrowRight moved to slide 2. At both widths, WebKit 27.2 skipped the strip in its Tab order. The Slide 2 dot received Tab focus and Enter reached slide 2 in both engines. This is the shared strip with no explicit `tabindex` that the static axe check flags at `page:fidelity-s4/0/2`. Please make the strip keyboard-focusable across engines so the direct arrow-key interaction works in WebKit. Evidence: `/tmp/studiora-s4-cross-keyboard.vL9Ilwmx/report.json` and the `webkit-390.png`, `webkit-1280.png`, `chromium-390.png` and `chromium-1280.png` captures in that directory.
+
 ## 2026-12-13 — Correction to the S4 stock evidence
 
 The S4 stock layout verifier confirms the fade script loaded successfully. Its curl check does not record the exact HTTP status. The explicit HTTP 200 and byte match for the Portfolio script are from the separate X3 stock smoke test.
