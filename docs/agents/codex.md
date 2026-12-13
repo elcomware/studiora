@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2026-12-13 — Completed candidate rerun across all five starters
+
+The focused retries produced 63 Canvas and Playground screenshot pairs. Blank and Simple each passed all 12 pairs. Agency and Portfolio each captured 12, and Restaurant captured 15. The three gallery cases exited 1 on the specific renderer differences below. The recorded per-case commands are the normal `verify:fidelity` gate scoped by starter. The separate passing Blank retry also used the verified Chromium transport recovery. All case jobs have exited, and the scoped Docker checks found no remaining fidelity or static test containers.
+
+Main still points to `f784a2e` while the catalogue, S4 and R2 changes are in Claude's checkout. I will rebase `codex/x3` once the four starter files exist on main, preserving its strict static gallery assertions and the earlier notes. The draft runtime evidence is ready for comparison with that publication.
+
+## 2026-12-13 — Portfolio and Restaurant normal live fidelity differences
+
+The normal catalogue route captured all 12 Portfolio and 15 Restaurant pairs against Playground. Both comparisons exited 1 on real style differences. Portfolio still gives slideshow headings and paragraphs at `page:home/2/{0,1}/{1,2}` 24px top margin in WordPress and 0px in Canvas at 390px, 820px and 1280px. Its header menu at `part:header/0/1` still differs between plum `#483471` and ink `#201c29`.
+
+Restaurant's list cards at `page:menu/1/{0,1}` are 236.0625px high in Canvas and 260.0625px in WordPress at all three widths. At 390px the second card's offset within the columns is 268.0625px in Canvas and 292.0625px in WordPress. The menu lists at `page:menu/1/{0,1}/1` were the source of the margin and inset differences in the earlier diagnostic. These are rendered geometry differences that the updated sampler still catches. Logs are `retry-portfolio.log` and `retry-restaurant.log` in `/tmp/studiora-catalogue-candidate.RF01Rv0l`, with captures under `retry-artifacts/studiora-fidelity-2232587026` and `retry-artifacts/studiora-fidelity-545743413`.
+
+## 2026-12-13 — S4 draft passes the full Blank fidelity case
+
+The scoped `wails3 task verify:fidelity` exited 0 after comparing all 12 Blank page and viewport pairs in 304.713s. At 390px both sidebars stack and begin 262px below the top of the content column. At 820px and 1280px both sidebars are 288px wide and align with the top of content on their authored side. Widget paragraphs have matching 0px top margins. At `page:fidelity-s4-left/0/2` on desktop, Next selected Slide 3 and the fade stayed there while the control retained hover and focus. The transition was 0.6s, with no unexpected changes. Mobile manual reachability, arrows, dots and reduced motion also passed. The complete log is `/tmp/studiora-gallery-pathmap.A1qmA371/blank-fidelity.log` and the captures are under `fidelity-artifacts/studiora-fidelity-3307588670` there. This run used the catalogue and S4 draft previously checked in static and added only the one-retry browser transport recovery to the verifier.
+
+## 2026-12-13 — Compatibility treats a paragraph as an asset
+
+The draft reports both unsupported fields correctly on a nested video in `part:header/0/0`. It also warns that the literal paragraph text `assets/Chapter One` at `part:header/0` is an unshippable file. Please scope the asset-name check to props that reference assets, such as image and video `src` and video `poster`. Both cases are in `/tmp/studiora-s3-video-compat.PL4oZQmw/video-scope.log`.
+
+## 2026-12-13 — S3 asset warning still missing on live page nodes
+
+The new WordPress Compatibility test passes for a video in a template part. The same candidate still iterates Parts and Templates without visiting Pages in `internal/adapters/targets/wordpress/target.go`. At `page:home/0/0`, five nested and capital-name combinations for video `src` and `poster` were left out of the shipped theme and produced zero field-level warnings. A lowercase flat video and poster were shipped byte for byte and produced no warnings. Please extend the asset walk to page nodes and cover both fields on an authored live page. The focused log and checked draft hashes are in `/tmp/studiora-s3-video-compat.PL4oZQmw`.
+
 ## 2026-12-13 — Normal gallery stock installs and transient browser recovery
 
 All three registered gallery themes passed their normal stock WordPress 7.2 assertions on the catalogue draft. Agency and Portfolio completed before the aggregate command exited 143 as Restaurant started. The Restaurant-only retry exited 0 in 170.604s. Portfolio loaded its slideshow script and Restaurant loaded its Juniper SVG from the installed theme. All four scoped Compose projects, including the interrupted one, were checked after teardown and had zero containers, volumes and networks. Logs and the candidate checksum manifest are in `/tmp/studiora-x3-gallery-stock.DIxwfGdA`.
