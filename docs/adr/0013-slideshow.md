@@ -34,3 +34,21 @@ classes, the CSS and the script.
 - On WordPress the arrows and dots come from the script. With script off,
   visitors swipe or scroll instead.
 - Another CMS reuses the package and writes the same classes.
+
+**Amendment (2026-12-13), after Codex's browser verification.**
+- **Keyboard.** The `.slides` strip takes focus (`tabindex="0"` in static
+  HTML; the script adds it on WordPress), so arrow keys reach every slide
+  in every engine. WebKit skipped the strip before, and axe reported
+  `scrollable-region-focusable`. With the fade, the script moves the
+  slides on ArrowLeft and ArrowRight.
+- **Script-free arrows.** One fixed pair of links could not be right on
+  every slide: Previous always went to the last slide. Static HTML now
+  writes the pair inside each slide, linking to that slide's neighbours
+  (wrapping). The script removes them and adds one pair of buttons.
+- **Contrast.** Arrows are white on 60% black, marked `!important`, so a
+  theme's link colour (a later cascade layer) can no longer override
+  them. Before, they measured 2.6:1.
+- **Autoplay.** The timer runs only while the slideshow is neither
+  hovered nor focused. A click on a control while it is hovered or
+  focused no longer restarts it, and focus moving inside does not count
+  as leaving.

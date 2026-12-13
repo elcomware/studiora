@@ -176,6 +176,18 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
                   checked={s.starterId === st.id}
                   onChange={() => dispatch({ type: "setStarter", starterId: st.id })}
                 />
+                {s.kind !== "plugin" && (
+                  // The starter as the canvas renders it: a picture, not a page to use.
+                  <span className="starter-thumb" aria-hidden="true">
+                    <iframe
+                      src={`/starter-preview/${encodeURIComponent(st.id)}/`}
+                      tabIndex={-1}
+                      loading="lazy"
+                      sandbox=""
+                      title=""
+                    />
+                  </span>
+                )}
                 <strong>{st.name}</strong>
                 <small className="muted">{st.description}</small>
               </label>
@@ -199,8 +211,8 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
                   Creates <code>{preview.dir}</code>.{" "}
                 </>
               ) : null}
-              The browser cannot show your folders, so type the path. Existing folders are never overwritten. Local CMS
-              data stays inside the project's hidden .studiora folder.
+              The browser cannot show your folders, so type the path. Existing folders are never overwritten. Local CMS data stays
+              inside the project's hidden .studiora folder.
             </small>
           </label>
         )}
@@ -215,8 +227,8 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
               <code>{preview.dir || "No folder chosen"}</code>
             </div>
             <small className="muted">
-              A new folder named after the project is created here. Existing folders are never overwritten. Local CMS data
-              stays inside the project's hidden .studiora folder.
+              A new folder named after the project is created here. Existing folders are never overwritten. Local CMS data stays
+              inside the project's hidden .studiora folder.
             </small>
           </div>
         )}

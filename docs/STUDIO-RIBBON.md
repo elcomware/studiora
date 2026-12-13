@@ -205,6 +205,24 @@ before Codex compiles it. Codex starts a batch only after Claude's
   colours and spacing, and undo restores the old layout. Presets combine
   existing nodes, so no target changes.
 
+- **R2 finished: Scroll to top (2026-12-13).** Body › Scroll to top turns
+  on `tokens.scrollToTop` (additive). Every page gets a "Back to top" link
+  fixed in the corner, in the base text and background colours, with no
+  script (shared `totop` package). On WordPress the theme's
+  `functions.php` prints it in `wp_footer`, and its CSS goes into
+  theme.json. With this, **every ribbon command is built**: a vitest walks
+  every tab in four selection states and finds none unavailable, and e2e
+  finds no "soon" on any region tab.
+- **R14: template gallery (2026-12-13).** Codex's three X3 starters
+  (Agency, Portfolio, Restaurant) are in the catalogue. A design starter's
+  `designs/<id>/assets/` are copied into the new project's
+  `design/assets/`. The catalogue test requires every asset a design
+  names to ship with it, and every shipped file to be used. New Project's
+  starter step is a gallery: each design starter is pictured as the
+  canvas renders it, served from `/starter-preview/<id>/` under the
+  canvas's no-script policy, and New project in File opens the same
+  wizard.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

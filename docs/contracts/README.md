@@ -52,6 +52,9 @@ target can drop one silently.
   values.
 - `tokens.body`: style properties for the page itself (e.g. a background
   image). `base.background` and `base.text` stay where they are.
+- `tokens.scrollToTop`: `true` adds a "back to top" button to every page
+  (R2): a plain link to the top of the page, fixed in the corner, in the
+  base text and background colours. It needs no script.
 - `tokens.elements`: `{key: {style props}}`, where key is one of `link`,
   `link:hover`, `button`, `button:hover`, `button-outline`,
   `button-outline:hover`, `heading`, `h1`…`h6`, `site-title`, `menu`. They
@@ -216,6 +219,7 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | Generic core (ADR 0008). Manifest schema 2: `target` and `pins` replace `cms` and `wordpress`. Design schema 1 added. `window.studiora` boot contract removed with the in-WordPress Studio. REST contract 2: `theme/sync` removed (themes are compiled from the design). Canvas preview contract added. |
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
+| 2026-12-13 | Design schema 1 (additive): `tokens.scrollToTop` (R2). |
 | 2026-12-13 | Design schema 1, batch S4 (additive): part area `sidebar`, `Template.sidebar`, `slideshow`/`slide`, `area` nodes. |
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |

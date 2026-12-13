@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -69,6 +70,28 @@ func TestCreateSiteWritesNamedDesign(t *testing.T) {
 	}
 	if len(rec.list) != 1 || rec.list[0].Dir != sum.Dir {
 		t.Fatal("not recorded as recent")
+	}
+}
+
+// A starter's assets (Restaurant's logo) become the new project's design
+// assets, so its design opens and exports with them.
+func TestCreateCopiesStarterAssets(t *testing.T) {
+	s, _ := newService()
+	sum, err := s.Create(ctx, CreateRequest{Kind: project.KindTheme, Name: "Juniper", Target: "wordpress", StarterID: "restaurant", ParentDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logo, err := os.ReadFile(filepath.Join(sum.Dir, "design", "assets", "juniper-mark.svg"))
+	if err != nil || !bytes.HasPrefix(logo, []byte("<svg")) {
+		t.Fatalf("logo not copied: %v", err)
+	}
+	d, err := (&fsstore.Store{}).LoadDesign(ctx, project.Layout{Root: sum.Dir})
+	if err != nil || d.AssetUses("juniper-mark.svg") == 0 {
+		t.Fatalf("the design should use the copied logo: %v", err)
+	}
+	st := ports.Starter{Info: ports.StarterInfo{ID: "bad"}, Design: &d, Files: map[string][]byte{"assets/../x.svg": nil}}
+	if _, err := initialFiles(nil, st, sum.Manifest); err == nil {
+		t.Error("a starter file outside design/assets must be refused")
 	}
 }
 

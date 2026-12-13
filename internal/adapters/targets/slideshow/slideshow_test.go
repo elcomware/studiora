@@ -31,3 +31,38 @@ func TestMotionRespectsReducedMotion(t *testing.T) {
 		t.Error("without script, slides must stay reachable (scroll-snap)")
 	}
 }
+
+// TestAutoplayWaitsForTheReader pins ADR 0013's promise in the script: the
+// timer runs only when the slideshow is neither hovered nor focused, a
+// click on a control does not restart it, and focus moving inside does
+// not count as leaving.
+func TestAutoplayWaitsForTheReader(t *testing.T) {
+	for _, want := range []string{
+		"if (hovered || focused) return;",
+		`show.addEventListener("mouseenter", function () { hovered = true; stop(); });`,
+		`show.addEventListener("focusin", function () { focused = true; stop(); });`,
+		"if (e.relatedTarget && show.contains(e.relatedTarget)) return;",
+	} {
+		if !strings.Contains(JS, want) {
+			t.Errorf("JS lacks %q", want)
+		}
+	}
+}
+
+func TestStripAndArrowsAreAccessible(t *testing.T) {
+	for _, want := range []string{
+		"track.tabIndex = 0",
+		`e.key !== "ArrowLeft" && e.key !== "ArrowRight"`,
+		`show.querySelectorAll(".slides .slideshow-arrow")`,
+	} {
+		if !strings.Contains(JS, want) {
+			t.Errorf("JS lacks %q", want)
+		}
+	}
+	// Arrows keep white on dark whatever link colour the theme sets.
+	for _, want := range []string{"background: rgba(0,0,0,.6) !important; color: #fff !important;", ".slides:focus-visible"} {
+		if !strings.Contains(CSS, want) {
+			t.Errorf("CSS lacks %q", want)
+		}
+	}
+}

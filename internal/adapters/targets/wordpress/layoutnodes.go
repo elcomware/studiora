@@ -115,6 +115,11 @@ func layoutCSS(d *design.Document) string {
 	if slideshow.Uses(d) {
 		b.WriteString(slideshow.CSS)
 	}
+	if len(areas(d)) > 0 {
+		// Widgets in an area are spaced like the canvas's flow: none above
+		// the first, the block gap between (a template part has no layout).
+		b.WriteString(":root .wp-block-template-part.area > * { margin-block: 0; }\n:root .wp-block-template-part.area > * + * { margin-block-start: var(--wp--style--block-gap, 1.5rem); }\n")
+	}
 	for _, t := range d.Templates {
 		if t.Sidebar != nil && t.Sidebar.Side == "left" {
 			b.WriteString("@media (min-width: 782px) {\n  :root .wp-block-columns.with-sidebar.sidebar-left { flex-direction: row-reverse; }\n}\n")

@@ -25,6 +25,13 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("Coming in M8")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
 
+  // The template gallery (R14): every design starter, each pictured as the
+  // canvas renders it (Restaurant's thumbnail shows its own logo).
+  for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
+    await expect(page.getByRole("radio", { name: new RegExp(`^${name}`) })).toBeVisible();
+  await expect(page.locator(".starter-thumb iframe")).toHaveCount(5);
+  const restaurant = page.locator('.starter-thumb iframe[src="/starter-preview/restaurant/"]').contentFrame();
+  await expect(restaurant.locator('img[src="assets/juniper-mark.svg"]')).toBeVisible();
   await page.getByRole("radio", { name: /^Simple business/ }).check();
   await page.getByRole("button", { name: "Next" }).click();
 
@@ -84,11 +91,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
   await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
 
-  // Unbuilt commands are shown, disabled, with the plan item that brings them.
-  await ribbon.getByRole("tab", { name: "Body" }).click();
-  const toTop = page.locator('[data-command="to-top"]');
-  await expect(toTop).toBeDisabled();
-  await expect(toTop).toHaveAttribute("title", /R2/);
+  // Every command on every region tab is built: none says "soon".
+  for (const name of ["General", "Body", "Header", "Menu", "Slideshow", "Content", "Sidebar", "Footer", "Elements"]) {
+    await ribbon.getByRole("tab", { name, exact: true }).click();
+    await expect(page.locator(".ribbon-panel .cmd").first()).toBeVisible();
+    await expect(page.locator(".cmd.unavailable, .soon")).toHaveCount(0);
+  }
 
   // General › Site colours opens the colour scheme in the inspector.
   await ribbon.getByRole("tab", { name: "General" }).click();
@@ -134,7 +142,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // unbuilt one comes.
   const search = page.getByRole("searchbox", { name: "Find a command" });
   await search.fill("scroll to top");
-  await expect(page.getByRole("option", { name: /Scroll to top/ })).toContainText("R2");
+  await expect(page.getByRole("option", { name: /Scroll to top/ })).not.toContainText("Coming");
   await search.fill("site colours");
   await search.press("Enter");
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
@@ -326,6 +334,13 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="copyright"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
+
+  // Body › Scroll to top (R2): a back-to-top button on every page.
+  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await page.locator('[data-command="to-top"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator('[data-command="to-top"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(canvas.locator('a.to-top[href="#"]')).toHaveCSS("position", "fixed");
 
   // Header and footer presets (R4, R7): the header is laid out again,
   // centred, with every piece kept; the footer gets three columns.

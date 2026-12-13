@@ -62,7 +62,7 @@ func TestSidebarSlideshowAndAreas(t *testing.T) {
 		}
 	}
 	side := string(f["bake/parts/side.html"])
-	if !strings.Contains(side, `<!-- wp:template-part {"area":"uncategorized","slug":"area-side-widgets"} /-->`) {
+	if !strings.Contains(side, `<!-- wp:template-part {"area":"uncategorized","className":"area area-side-widgets","slug":"area-side-widgets"} /-->`) {
 		t.Errorf("the sidebar refers to its widget area:\n%s", side)
 	}
 	if !strings.Contains(string(f["bake/parts/area-side-widgets.html"]), "Default widget") {
@@ -76,6 +76,9 @@ func TestSidebarSlideshowAndAreas(t *testing.T) {
 	}
 	if err := json.Unmarshal(f["bake/theme.json"], &tj); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(tj.Styles.CSS, ":root .wp-block-template-part.area > * { margin-block: 0; }") {
+		t.Errorf("areas need the canvas's flow spacing:\n%s", tj.Styles.CSS)
 	}
 	found := map[string]string{}
 	for _, p := range tj.TemplateParts {
@@ -92,5 +95,42 @@ func TestSidebarSlideshowAndAreas(t *testing.T) {
 	}
 	if fn := string(f["bake/functions.php"]); !strings.Contains(fn, "wp_enqueue_script( 'bake-slideshow', get_theme_file_uri( 'studiora-slideshow.js' )") || strings.Contains(fn, "studiora-assets.css") {
 		t.Errorf("functions.php = %s", fn)
+	}
+}
+
+func TestScrollToTop(t *testing.T) {
+	d := loadStarter(t, "simple")
+	compileTheme := func() map[string][]byte {
+		bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Version: "1.0.0", Design: d})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return bundles[0].Files
+	}
+	if _, ok := compileTheme()["bake/functions.php"]; ok {
+		t.Error("a design without extras needs no functions.php")
+	}
+	d.Tokens.ScrollToTop = true
+	f := compileTheme()
+	php := string(f["bake/functions.php"])
+	for _, want := range []string{"add_action( 'wp_footer'", `echo '<a class="to-top" href="#" aria-label="Back to top">`} {
+		if !strings.Contains(php, want) {
+			t.Errorf("functions.php lacks %q:\n%s", want, php)
+		}
+	}
+	if strings.Contains(php, "wp_enqueue_scripts") {
+		t.Error("the button loads no stylesheet or script")
+	}
+	var tj struct {
+		Styles struct {
+			CSS string `json:"css"`
+		} `json:"styles"`
+	}
+	if err := json.Unmarshal(f["bake/theme.json"], &tj); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tj.Styles.CSS, ":root .to-top { position: fixed;") ||
+		!strings.Contains(tj.Styles.CSS, "background: var(--wp--preset--color--"+d.Tokens.Base.Text+")") {
+		t.Errorf("theme.json styles.css lacks the button:\n%s", tj.Styles.CSS)
 	}
 }

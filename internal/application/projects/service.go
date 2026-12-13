@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
@@ -35,6 +36,9 @@ type Service struct {
 	Targets  ports.Targets
 	Clock    ports.Clock
 	IDs      ports.IDs
+
+	previewMu sync.Mutex
+	previews  map[string]map[string][]byte // starter ID → rendered files
 }
 
 // CreateRequest is the New Project wizard's output.
@@ -131,7 +135,17 @@ func initialFiles(target ports.Target, st ports.Starter, m project.Manifest) (ma
 		if err != nil {
 			return nil, err
 		}
-		return map[string][]byte{project.DesignFile: append(raw, '\n')}, nil
+		files := map[string][]byte{project.DesignFile: append(raw, '\n')}
+		// The starter's own files (its logo, …) become the project's design
+		// assets, which its design refers to as assets/<name>.
+		for p, b := range st.Files {
+			name, ok := strings.CutPrefix(p, "assets/")
+			if !ok || name == "" || path.Base(name) != name || strings.HasPrefix(name, ".") {
+				return nil, fmt.Errorf("starter %s: %q is not a design asset", st.Info.ID, p)
+			}
+			files[path.Join(path.Dir(project.DesignFile), "assets", name)] = b
+		}
+		return files, nil
 	}
 	pt, ok := target.(ports.PluginTarget)
 	if !ok || st.Files == nil {

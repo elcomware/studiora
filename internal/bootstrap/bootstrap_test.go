@@ -69,4 +69,9 @@ func TestHandlerRoutesPreview(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("preview of unknown project: %d", rec.Code)
 	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/starter-preview/simple/", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Security-Policy") == "" {
+		t.Fatalf("starter preview: %d", rec.Code)
+	}
 }

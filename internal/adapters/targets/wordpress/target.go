@@ -56,9 +56,16 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
-				if (n.Type == design.NodeImage || n.Type == design.NodeSiteLogo) && strings.HasPrefix(n.Prop("src"), "assets/") && themeAsset(n.Prop("src")) == "" {
+				// Any content prop naming a design asset (an image or logo
+				// src, a video src or poster, …); style props are styleIssues'.
+				for _, k := range design.SortedKeys(n.Props) {
+					v := n.Props[k]
+					base, _, _ := strings.Cut(k, "@")
+					if _, style := design.StyleProps[base]; style || !strings.HasPrefix(v, "assets/") || themeAsset(v) != "" {
+						continue
+					}
 					out = append(out, design.Issue{Path: np,
-						Message: fmt.Sprintf("Image %q is not a file name WordPress can ship (lowercase letters, digits, dots and dashes); rename it in Images.", n.Prop("src"))})
+						Message: fmt.Sprintf("File %q (%s) is not a file name WordPress can ship (lowercase letters, digits, dots and dashes, no folders); rename it in Images.", v, k)})
 				}
 				visit(np, n.Children)
 			}
@@ -150,8 +157,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	if shows {
 		put(slideshow.Script, []byte(slideshow.JS))
 	}
-	if css != "" || shows {
-		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), css != "", shows)))
+	if f := (themeFeatures{CSS: css != "", Slideshow: shows, ToTop: d.Tokens.ScrollToTop}); f.any() {
+		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), f)))
 	}
 	// Each widget area is a template part the site owner fills in the Site
 	// Editor; its default content is the area's children.

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -186,6 +187,9 @@ func (r *renderer) page(p design.Page) string {
 	}
 	r.w("</head>\n<body>\n")
 	r.b.WriteString(body)
+	if r.doc.Tokens.ScrollToTop {
+		r.w("%s\n", totop.Markup)
+	}
 	r.w("</body>\n</html>\n")
 	return r.b.String()
 }

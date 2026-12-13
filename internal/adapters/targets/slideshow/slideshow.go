@@ -81,7 +81,10 @@ const CSS = `:root .studiora-slideshow { position: relative; }
 :root .studiora-slideshow .slides { display: flex; gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
 :root .studiora-slideshow .slides::-webkit-scrollbar { display: none; }
 :root .studiora-slideshow .slides > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
-:root .studiora-slideshow .slideshow-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 1.25rem; line-height: 1; text-decoration: none; cursor: pointer; }
+:root .studiora-slideshow .slides > * { position: relative; }
+:root .studiora-slideshow .slides:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+:root .studiora-slideshow .slideshow-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: rgba(0,0,0,.6) !important; color: #fff !important; font-size: 1.25rem; line-height: 1; text-decoration: none !important; cursor: pointer; }
+:root .studiora-slideshow .slideshow-arrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.6); }
 :root .studiora-slideshow .slideshow-prev { left: .75rem; }
 :root .studiora-slideshow .slideshow-next { right: .75rem; }
 :root .studiora-slideshow .slideshow-dots { position: absolute; left: 0; right: 0; bottom: .75rem; z-index: 2; display: flex; justify-content: center; gap: .5rem; margin: 0; padding: 0; list-style: none; }
@@ -111,6 +114,10 @@ const JS = `(function () {
     var fade = show.classList.contains("has-fade");
     var cur = 0, timer = null;
     if (fade) show.classList.add("is-fading");
+    // Script-free pages link each slide to its neighbours; with script one
+    // pair of buttons moves through the slides instead.
+    Array.prototype.forEach.call(show.querySelectorAll(".slides .slideshow-arrow"), function (a) { a.parentNode.removeChild(a); });
+    if (!track.hasAttribute("tabindex")) track.tabIndex = 0;
     var prev = show.querySelector(".slideshow-prev"), next = show.querySelector(".slideshow-next");
     var dots = show.querySelector(".slideshow-dots");
     function button(cls, label, text) {
@@ -151,15 +158,26 @@ const JS = `(function () {
     }
     var m = /(?:^| )interval-(\d+)(?: |$)/.exec(show.className);
     var every = (m ? parseInt(m[1], 10) : 5) * 1000;
+    // Autoplay waits while the reader points at or works in the slideshow:
+    // it runs only when neither is the case (ADR 0013).
+    var hovered = false, focused = false;
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
     function restart() {
       stop();
+      if (hovered || focused) return;
       if (show.classList.contains("has-autoplay") && !reduce && slides.length > 1) timer = setInterval(function () { go(cur + 1); }, every);
     }
-    show.addEventListener("mouseenter", stop);
-    show.addEventListener("mouseleave", restart);
-    show.addEventListener("focusin", stop);
-    show.addEventListener("focusout", restart);
+    show.addEventListener("mouseenter", function () { hovered = true; stop(); });
+    show.addEventListener("mouseleave", function () { hovered = false; restart(); });
+    show.addEventListener("focusin", function () { focused = true; stop(); });
+    show.addEventListener("focusout", function (e) {
+      if (e.relatedTarget && show.contains(e.relatedTarget)) return;
+      focused = false; restart();
+    });
+    track.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault(); go(cur + (e.key === "ArrowRight" ? 1 : -1));
+    });
     mark();
     restart();
   }

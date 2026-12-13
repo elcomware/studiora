@@ -3,6 +3,7 @@ package wordpress
 import (
 	"fmt"
 	"strings"
+	"studiora/internal/adapters/targets/totop"
 
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
@@ -66,6 +67,9 @@ func customCSS(d *design.Document) string {
 	b.WriteString(layoutCSS(d))
 	if usesType(d, design.NodeIcon) {
 		b.WriteString(".studiora-icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }\n")
+	}
+	if t.ScrollToTop {
+		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")"))
 	}
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))

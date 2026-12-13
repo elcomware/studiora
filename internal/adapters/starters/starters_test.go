@@ -1,6 +1,11 @@
 package starters
 
 import (
+	"encoding/json"
+	"regexp"
+	"strings"
+
+	"studiora/internal/domain/design"
 	"testing"
 
 	"studiora/internal/adapters/targets/html"
@@ -12,6 +17,9 @@ import (
 
 // Every shipped starter must compile for every target it serves; this is
 // what lets "New Project" promise a working result.
+// assetRef finds asset references in a design's JSON.
+var assetRef = regexp.MustCompile(`"assets/([^"]+)"`)
+
 func TestEveryStarterCompiles(t *testing.T) {
 	c := New(starters.Designs, starters.Plugins)
 	if c.List()[0].ID != BlankID {
@@ -33,12 +41,29 @@ func TestEveryStarterCompiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if (st.Design == nil) == (st.Files == nil) {
-				t.Fatal("a starter has either a design or files")
+			if st.Design == nil && st.Files == nil {
+				t.Fatal("a starter has a design or files")
 			}
+			var assets map[string][]byte
 			if st.Design != nil {
 				if err := st.Design.Validate(); err != nil {
 					t.Fatal(err)
+				}
+				// A design starter's files are its assets: each one used,
+				// and every asset its design names shipped with it.
+				assets = map[string][]byte{}
+				for p, b := range st.Files {
+					name, ok := strings.CutPrefix(p, design.AssetPrefix)
+					if !ok || st.Design.AssetUses(name) == 0 {
+						t.Errorf("%s is not an asset the design uses", p)
+					}
+					assets[name] = b
+				}
+				raw, _ := json.Marshal(st.Design)
+				for _, m := range assetRef.FindAllStringSubmatch(string(raw), -1) {
+					if _, ok := assets[m[1]]; !ok {
+						t.Errorf("the design uses assets/%s, which the starter lacks", m[1])
+					}
 				}
 			}
 			for _, tg := range targets {
@@ -46,7 +71,10 @@ func TestEveryStarterCompiles(t *testing.T) {
 					if !s.Serves(k, tg.Info().ID) || !tg.Info().Supports(k) {
 						continue
 					}
-					src := ports.Source{Kind: k, Name: "Acme", Slug: "acme", Design: st.Design, Files: st.Files}
+					src := ports.Source{Kind: k, Name: "Acme", Slug: "acme", Design: st.Design, Assets: assets}
+					if st.Design == nil {
+						src.Files = st.Files
+					}
 					if pt, ok := tg.(ports.PluginTarget); ok && k == project.KindPlugin {
 						if src.Files, err = pt.PersonalizePlugin(st.Files, "Acme", "acme"); err != nil {
 							t.Fatal(err)

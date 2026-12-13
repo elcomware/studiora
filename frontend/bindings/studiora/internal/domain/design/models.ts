@@ -419,6 +419,11 @@ export interface Tokens {
     "body"?: { [_ in string]?: string } | null;
 
     /**
+     * ScrollToTop adds a "back to top" button to every page. Optional (R2).
+     */
+    "scrollToTop"?: boolean;
+
+    /**
      * Elements override the default look of elements (keys: ElementKeys)
      * with style properties. Optional (S1).
      */

@@ -201,7 +201,8 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeSlideshow:
 		w.slideshow(n)
 	case design.NodeArea:
-		attrs := map[string]any{"slug": areaSlug(n), "area": "uncategorized"}
+		// The area class gives its widgets the canvas's flow spacing.
+		attrs := map[string]any{"slug": areaSlug(n), "area": "uncategorized", "className": "area " + areaSlug(n)}
 		classed(n, attrs)
 		w.void("template-part", attrs)
 	case design.NodePageTitle:

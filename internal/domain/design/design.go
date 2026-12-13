@@ -49,6 +49,8 @@ type Tokens struct {
 	// Body styles the page itself (background image, …) with style
 	// properties. Base background and text stay in Base. Optional (S1).
 	Body map[string]string `json:"body,omitempty"`
+	// ScrollToTop adds a "back to top" button to every page. Optional (R2).
+	ScrollToTop bool `json:"scrollToTop,omitempty"`
 	// Elements override the default look of elements (keys: ElementKeys)
 	// with style properties. Optional (S1).
 	Elements map[string]map[string]string `json:"elements,omitempty"`

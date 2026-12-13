@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "revision": 0,
+  "meta": {
+    "name": "Fieldwork Strategy",
+    "version": "0.1.0",
+    "description": "An agency landing page with services, a working process and a contact sidebar.",
+    "author": ""
+  },
+  "tokens": {
+    "colors": [
+      { "slug": "paper", "name": "Paper", "value": "#f7faf5" },
+      { "slug": "ink", "name": "Ink", "value": "#142c2c" },
+      { "slug": "deep", "name": "Deep teal", "value": "#113b39" },
+      { "slug": "mist", "name": "Mint mist", "value": "#e3f1e8" },
+      { "slug": "accent", "name": "Chartreuse", "value": "#d9ef89" },
+      { "slug": "accent-hover", "name": "Bright chartreuse", "value": "#c4e66a" },
+      { "slug": "muted", "name": "Muted teal", "value": "#435b54" }
+    ],
+    "fonts": [
+      { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" }
+    ],
+    "fontSizes": [
+      { "slug": "small", "name": "Small", "value": "0.9375rem" },
+      { "slug": "medium", "name": "Medium", "value": "1rem" },
+      { "slug": "large", "name": "Large", "value": "1.75rem" },
+      { "slug": "huge", "name": "Huge", "value": "2.75rem" },
+      { "slug": "display", "name": "Display", "value": "4.25rem" }
+    ],
+    "spacing": [
+      { "slug": "gutter", "name": "Gutter", "value": "1.25rem" },
+      { "slug": "gutter-wide", "name": "Wide gutter", "value": "2.5rem" },
+      { "slug": "card", "name": "Card", "value": "1.5rem" },
+      { "slug": "section", "name": "Section", "value": "3.5rem" },
+      { "slug": "section-wide", "name": "Wide section", "value": "5rem" }
+    ],
+    "contentWidth": "68rem",
+    "wideWidth": "76rem",
+    "base": { "background": "paper", "text": "ink", "font": "body", "lineHeight": "1.6" },
+    "elements": {
+      "h1": { "fontSize": "huge", "lineHeight": "1.08", "letterSpacing": "-0.035em", "fontSize@tablet": "display" },
+      "h2": { "fontSize": "large", "lineHeight": "1.2", "letterSpacing": "-0.025em" },
+      "h3": { "fontSize": "1.25rem", "lineHeight": "1.3" },
+      "link": { "color": "deep" },
+      "link:hover": { "color": "ink" },
+      "button": { "background": "accent", "color": "ink", "borderColor": "ink", "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "0.375rem", "padding": "0.75rem 1.125rem", "fontWeight": "700" },
+      "button:hover": { "background": "accent-hover", "color": "ink" },
+      "site-title": { "fontSize": "1.25rem", "letterSpacing": "-0.025em" },
+      "menu": { "fontSize": "small", "fontWeight": "600" }
+    }
+  },
+  "parts": [
+    { "id": "header", "name": "Header", "area": "header", "nodes": [
+      { "type": "group", "props": { "tag": "header", "layout": "constrained", "padding": "1rem gutter", "padding@tablet": "1.25rem gutter-wide" }, "children": [
+        { "type": "group", "props": { "layout": "row", "justify": "space-between", "gap": "0.75rem" }, "children": [
+          { "type": "site-title", "props": { "level": "0" } },
+          { "type": "menu", "props": { "menu": "main" } }
+        ] }
+      ] }
+    ] },
+    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
+      { "type": "group", "props": { "tag": "footer", "layout": "constrained", "background": "mist", "color": "ink", "padding": "card gutter", "padding@tablet": "card gutter-wide" }, "children": [
+        { "type": "group", "props": { "layout": "row", "justify": "space-between", "gap": "1rem" }, "children": [
+          { "type": "site-title", "props": { "level": "0" } },
+          { "type": "social-links", "props": { "justify": "start", "size": "normal" }, "children": [
+            { "type": "social-link", "props": { "service": "mail", "url": "mailto:hello@example.com", "label": "Email Fieldwork Strategy" } }
+          ] }
+        ] }
+      ] }
+    ] },
+    { "id": "project-notes", "name": "Project notes", "area": "sidebar", "nodes": [
+      { "type": "group", "props": { "layout": "stack", "gap": "0.875rem", "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
+        { "type": "heading", "props": { "level": "2", "text": "What to include" } },
+        { "type": "paragraph", "props": { "text": "Tell us who you need to reach, what you want them to do, and what is getting in the way.", "color": "muted" } },
+        { "type": "paragraph", "props": { "text": "If you have a launch date, a budget range or an existing site, share those too.", "color": "muted" } }
+      ] }
+    ] }
+  ],
+  "templates": [
+    { "id": "index", "name": "Index", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
+        { "type": "page-title" }, { "type": "content" }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "page", "name": "Page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
+        { "type": "page-title" }, { "type": "content" }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "front-page", "name": "Front page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "stack", "gap": "0" }, "children": [
+        { "type": "group", "props": { "tag": "section", "layout": "constrained", "background": "deep", "color": "paper", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
+          { "type": "group", "props": { "layout": "stack", "gap": "1.25rem", "maxWidth": "46rem" }, "children": [
+            { "type": "heading", "props": { "level": "1", "text": "Make it easier to choose you." } },
+            { "type": "paragraph", "props": { "text": "Fieldwork Strategy helps small teams explain what they do, build a brand around it, and launch a website they can keep current.", "fontSize": "1.125rem", "maxWidth": "36rem" } },
+            { "type": "button", "props": { "text": "Tell us about your project", "page": "contact" } }
+          ] }
+        ] },
+        { "type": "group", "props": { "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
+          { "type": "content" }
+        ] }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "contact-with-sidebar", "name": "Contact with project notes", "sidebar": { "part": "project-notes", "side": "right", "width": "18rem" }, "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
+        { "type": "page-title" }, { "type": "content" }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] }
+  ],
+  "pages": [
+    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
+      { "type": "heading", "props": { "level": "2", "text": "What we do" } },
+      { "type": "columns", "props": { "gap": "1.5rem" }, "children": [
+        { "type": "column", "props": { "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
+          { "type": "heading", "props": { "level": "3", "text": "Strategy" } },
+          { "type": "paragraph", "props": { "text": "Work out who you serve, what makes your offer useful, and how to explain it.", "color": "muted" } }
+        ] },
+        { "type": "column", "props": { "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
+          { "type": "heading", "props": { "level": "3", "text": "Brand identity" } },
+          { "type": "paragraph", "props": { "text": "Turn that direction into a visual identity and practical rules for using it.", "color": "muted" } }
+        ] },
+        { "type": "column", "props": { "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
+          { "type": "heading", "props": { "level": "3", "text": "Web design" } },
+          { "type": "paragraph", "props": { "text": "Give visitors a clear path from the first page they see to the next useful action.", "color": "muted" } }
+        ] }
+      ] },
+      { "type": "group", "props": { "tag": "section", "layout": "stack", "gap": "0.875rem", "margin": "section 0 0" }, "children": [
+        { "type": "heading", "props": { "level": "2", "text": "How we work" } },
+        { "type": "paragraph", "props": { "text": "We begin with one focused conversation about your goals. We agree on a direction together, show work in short rounds, and finish with files and guidance your team can use." } },
+        { "type": "button", "props": { "text": "Get to know Fieldwork", "page": "about" } }
+      ] }
+    ] },
+    { "id": "about", "slug": "about", "title": "About", "status": "publish", "nodes": [
+      { "type": "paragraph", "props": { "text": "Fieldwork Strategy is an independent practice for teams that need a clearer story and a practical way to tell it.", "fontSize": "1.125rem" } },
+      { "type": "heading", "props": { "level": "2", "text": "What you take away" } },
+      { "type": "paragraph", "props": { "text": "You get the decisions behind the design, working files, and guidance for making the next change yourself." } },
+      { "type": "button", "props": { "text": "Talk through a project", "page": "contact" } }
+    ] },
+    { "id": "contact", "slug": "contact", "title": "Contact", "status": "publish", "template": "contact-with-sidebar", "nodes": [
+      { "type": "paragraph", "props": { "text": "Tell us what you are building and where you could use help. We’ll figure out together whether a conversation makes sense.", "fontSize": "1.125rem" } },
+      { "type": "button", "props": { "text": "Email Fieldwork Strategy", "url": "mailto:hello@example.com" } }
+    ] }
+  ],
+  "menus": [
+    { "id": "main", "name": "Main navigation", "items": [
+      { "label": "Home", "page": "home" },
+      { "label": "About", "page": "about" },
+      { "label": "Contact", "page": "contact" }
+    ] }
+  ]
+}

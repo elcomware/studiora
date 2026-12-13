@@ -1,6 +1,7 @@
 package html
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -64,12 +65,27 @@ func TestSlideshowWorksWithoutScript(t *testing.T) {
 	for _, want := range []string{
 		`<div class="studiora-slideshow has-fade has-autoplay interval-4" role="region" aria-roledescription="carousel" aria-label="Slideshow">`,
 		`id="slideshow-1-1" role="group" aria-roledescription="slide" aria-label="1 of 2"`,
-		`<a class="slideshow-arrow slideshow-next" href="#slideshow-1-2" aria-label="Next slide">`,
 		`<li><a href="#slideshow-1-2" aria-label="Slide 2"></a></li>`,
 		`<script src="studiora-slideshow.js" defer></script>`,
 	} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home lacks %q", want)
+		}
+	}
+	// Each slide links to its own neighbours (wrapping), so Previous and
+	// Next are right without script; the strip itself takes focus.
+	if !strings.Contains(home, `<div class="slides" tabindex="0">`) {
+		t.Error("the strip must be keyboard focusable")
+	}
+	for slide, links := range map[int][2]int{1: {2, 2}, 2: {1, 1}} {
+		i := strings.Index(home, fmt.Sprintf(`id="slideshow-1-%d"`, slide))
+		end := strings.Index(home[i:], "</div>\n")
+		own := home[i : i+end]
+		for k, dir := range []string{"prev", "next"} {
+			want := fmt.Sprintf(`<a class="slideshow-arrow slideshow-%s" href="#slideshow-1-%d"`, dir, links[k])
+			if !strings.Contains(own, want) {
+				t.Errorf("slide %d lacks %s", slide, want)
+			}
 		}
 	}
 	if string(b.Files["site/"+slideshow.Script]) != slideshow.JS {
@@ -84,5 +100,30 @@ func TestSlideshowWorksWithoutScript(t *testing.T) {
 	preview := compile(t, ports.Source{Design: d, Preview: true})
 	if strings.Contains(string(preview.Files["site/index.html"]), "<script") || preview.Files["site/"+slideshow.Script] != nil {
 		t.Error("the canvas runs no script")
+	}
+}
+
+func TestScrollToTop(t *testing.T) {
+	d := loadStarter(t, "simple")
+	b := compile(t, ports.Source{Design: d})
+	if strings.Contains(string(b.Files["site/index.html"]), "to-top") {
+		t.Error("the button is off by default")
+	}
+	d.Tokens.ScrollToTop = true
+	for _, preview := range []bool{false, true} {
+		b = compile(t, ports.Source{Design: d, Preview: preview})
+		for _, page := range []string{"site/index.html", "site/about/index.html"} {
+			html := string(b.Files[page])
+			if !strings.Contains(html, `<a class="to-top" href="#" aria-label="Back to top">`) {
+				t.Errorf("%s (preview %v) lacks the button", page, preview)
+			}
+			if i, j := strings.Index(html, "to-top"), strings.Index(html, "</body>"); i < 0 || j < i {
+				t.Errorf("%s: the button belongs at the end of the body", page)
+			}
+		}
+		css := string(b.Files["site/"+Stylesheet])
+		if !strings.Contains(css, ".to-top { position: fixed;") || !strings.Contains(css, "background: var(--color-"+d.Tokens.Base.Text+")") {
+			t.Errorf("stylesheet lacks the button:\n%s", css)
+		}
 	}
 }

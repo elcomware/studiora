@@ -304,6 +304,20 @@ func TestCompatibility(t *testing.T) {
 	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}); len(issues) != 1 {
 		t.Errorf("asset image issues = %v", issues)
 	}
+	// A video in a folder with a mixed-case name (both allowed by the
+	// contract) cannot ship either: its src and poster are each reported.
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeVideo,
+		Props: map[string]string{"src": "assets/clips/Demo.WEBM", "poster": "assets/Poster.png"}})
+	issues := (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d})
+	var video []string
+	for _, i := range issues {
+		if strings.Contains(i.Message, "(src)") || strings.Contains(i.Message, "(poster)") {
+			video = append(video, i.Message)
+		}
+	}
+	if len(video) != 3 || !strings.Contains(video[1], `"assets/Poster.png" (poster)`) || !strings.Contains(video[2], `"assets/clips/Demo.WEBM" (src)`) {
+		t.Errorf("video asset issues = %v", video)
+	}
 }
 
 func TestCompilePlugin(t *testing.T) {

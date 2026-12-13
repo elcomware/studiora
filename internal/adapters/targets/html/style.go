@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 )
 
@@ -69,7 +70,8 @@ a { color: inherit; text-decoration: underline; }
 body > :not(.skip-link) + *,
 .page-main > * + *,
 .content > * + *,
-.column > * + * { margin-block-start: var(--block-gap); }
+.column > * + *,
+.area > * + * { margin-block-start: var(--block-gap); }
 .group:not(.is-row, .is-stack) > * + * { margin-block-start: var(--gap); }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
 .is-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
@@ -145,6 +147,9 @@ body > :not(.skip-link) + *,
 `)
 	if slideshow.Uses(d) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, slideshow.CSS)
+	}
+	if t.ScrollToTop {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, totop.CSS("", "var(--color-"+t.Base.Text+")", "var(--color-"+t.Base.Background+")"))
 	}
 	b.WriteString(`@layer ` + layerBase + ` {
 .with-sidebar { display: flex; flex-direction: column; gap: 2rem; }

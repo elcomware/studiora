@@ -70,6 +70,7 @@ type Services struct {
 	stopOnce sync.Once
 	API      *desktop.API
 	Preview  desktop.PreviewHandler
+	Starters desktop.StarterPreviewHandler
 	Targets  *registry.Registry
 	// Runtimes are stopped on shutdown.
 	Runtimes []interface{ StopAll(context.Context) error }
@@ -106,31 +107,38 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 	store := &fsstore.Store{}
 	clock := systemClock{}
 	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock}
+	projectSvc := &projects.Service{
+		Store:    store,
+		Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},
+		Starters: starters.New(embedded.Designs, embedded.Plugins),
+		Targets:  targets,
+		Clock:    clock,
+		IDs:      randomIDs{},
+	}
 	api := &desktop.API{
-		Projects: &projects.Service{
-			Store:    store,
-			Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},
-			Starters: starters.New(embedded.Designs, embedded.Plugins),
-			Targets:  targets,
-			Clock:    clock,
-			IDs:      randomIDs{},
-		},
-		Studio:  studioSvc,
-		Windows: windows,
-		Dialogs: dialogs,
+		Projects: projectSvc,
+		Studio:   studioSvc,
+		Windows:  windows,
+		Dialogs:  dialogs,
 	}
 	return &Services{
-		API: api, Preview: desktop.PreviewHandler{Studio: studioSvc}, Targets: targets,
+		API: api, Preview: desktop.PreviewHandler{Studio: studioSvc}, Starters: desktop.StarterPreviewHandler{Projects: projectSvc},
+		Targets:      targets,
 		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime},
 		CompanionDir: companionDir,
 	}, nil
 }
 
-// Handler serves the frontend and, under /preview/, the canvas.
+// Handler serves the frontend, the canvas under /preview/ and the starter
+// gallery's thumbnails under /starter-preview/.
 func (s *Services) Handler(assets http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, desktop.PreviewPrefix) {
 			s.Preview.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, desktop.StarterPreviewPrefix) {
+			s.Starters.ServeHTTP(w, r)
 			return
 		}
 		assets.ServeHTTP(w, r)

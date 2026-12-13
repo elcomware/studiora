@@ -160,6 +160,33 @@ func TestPreviewHandler(t *testing.T) {
 	}
 }
 
+// The gallery (R14) shows each design starter as the canvas renders it,
+// under the same no-script policy; plugin starters have no preview.
+func TestStarterPreviewHandler(t *testing.T) {
+	a, _ := newAPI()
+	h := StarterPreviewHandler{Projects: a.Projects}
+	get := func(p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		return rec
+	}
+	rec := get("/starter-preview/restaurant/")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `src="assets/juniper-mark.svg"`) {
+		t.Fatalf("restaurant: %d %.300s", rec.Code, rec.Body.String())
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'none'") {
+		t.Fatalf("csp = %q", csp)
+	}
+	if rec := get("/starter-preview/restaurant/assets/juniper-mark.svg"); rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "<svg") {
+		t.Fatalf("starter asset: %d", rec.Code)
+	}
+	for _, p := range []string{"/starter-preview/wp-block-plugin/", "/starter-preview/nope/", "/starter-preview/simple/../x", "/starter-preview/simple/missing.html"} {
+		if rec := get(p); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+	}
+}
+
 func TestOpenLiveOnlyLoopback(t *testing.T) {
 	a, ui := newAPI()
 	if err := a.OpenLive("http://127.0.0.1:9400/"); err != nil || len(ui.browser) != 1 {

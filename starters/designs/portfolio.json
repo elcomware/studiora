@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "revision": 0,
+  "meta": { "name": "Northline Studio", "version": "0.1.0", "description": "An independent design portfolio with selected projects, a studio profile and a contact page.", "author": "" },
+  "tokens": {
+    "colors": [
+      { "slug": "base", "name": "Paper", "value": "#faf7ef" },
+      { "slug": "contrast", "name": "Ink", "value": "#201c29" },
+      { "slug": "accent", "name": "Plum", "value": "#483471" },
+      { "slug": "lavender", "name": "Lavender", "value": "#ebe3fb" },
+      { "slug": "sage", "name": "Sage", "value": "#e4edd8" },
+      { "slug": "muted", "name": "Muted ink", "value": "#554b61" }
+    ],
+    "fonts": [
+      { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" },
+      { "slug": "heading", "name": "Georgia", "stack": "Georgia, 'Times New Roman', serif" }
+    ],
+    "fontSizes": [
+      { "slug": "small", "name": "Small", "value": "0.875rem" },
+      { "slug": "medium", "name": "Medium", "value": "1.0625rem" },
+      { "slug": "large", "name": "Large", "value": "1.75rem" },
+      { "slug": "huge", "name": "Huge", "value": "2.75rem" },
+      { "slug": "display", "name": "Display", "value": "4.5rem" }
+    ],
+    "spacing": [
+      { "slug": "gutter", "name": "Page gutter", "value": "1.25rem" },
+      { "slug": "panel", "name": "Panel padding", "value": "2rem" },
+      { "slug": "section", "name": "Section spacing", "value": "3.5rem" },
+      { "slug": "hero", "name": "Hero spacing", "value": "5.5rem" }
+    ],
+    "contentWidth": "740px",
+    "wideWidth": "1120px",
+    "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" },
+    "elements": {
+      "h1": { "fontWeight": "400", "lineHeight": "1.05", "letterSpacing": "-0.035em" },
+      "h2": { "fontWeight": "400", "lineHeight": "1.18" },
+      "site-title": { "fontWeight": "700", "fontSize": "medium" },
+      "menu": { "color": "contrast", "fontSize": "small" },
+      "link": { "color": "accent" },
+      "button": { "background": "accent", "color": "base", "borderRadius": "2px" },
+      "button:hover": { "background": "contrast", "color": "base" }
+    }
+  },
+  "parts": [
+    { "id": "header", "name": "Header", "area": "header", "nodes": [
+      { "type": "group", "props": { "tag": "header", "layout": "row", "justify": "space-between", "gap": "0.75rem", "padding": "gutter", "background": "base" }, "children": [
+        { "type": "site-title", "props": { "level": "0" } },
+        { "type": "menu", "props": { "menu": "main" } }
+      ] }
+    ] },
+    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
+      { "type": "group", "props": { "tag": "footer", "layout": "constrained", "padding": "panel gutter", "background": "lavender", "color": "contrast" }, "children": [
+        { "type": "site-title", "props": { "level": "0" } },
+        { "type": "paragraph", "props": { "text": "Independent design and art direction.", "color": "muted", "fontSize": "small" } }
+      ] }
+    ] }
+  ],
+  "templates": [
+    { "id": "index", "name": "Index", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter" }, "children": [
+        { "type": "page-title" }, { "type": "content" }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "page", "name": "Page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter" }, "children": [
+        { "type": "page-title" }, { "type": "content" }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] },
+    { "id": "front-page", "name": "Front page", "nodes": [
+      { "type": "part", "props": { "ref": "header" } },
+      { "type": "group", "props": { "tag": "main" }, "children": [
+        { "type": "group", "props": { "tag": "section", "layout": "constrained", "padding": "section gutter", "padding@desktop": "hero gutter", "background": "lavender" }, "children": [
+          { "type": "paragraph", "props": { "text": "Design and art direction", "color": "muted", "fontSize": "small", "fontWeight": "700", "letterSpacing": "0.08em", "textTransform": "uppercase" } },
+          { "type": "heading", "props": { "level": "1", "text": "An identity for the work you do", "fontSize": "huge", "fontSize@desktop": "display" } },
+          { "type": "paragraph", "props": { "text": "I help publishers, cultural organisations and independent businesses turn complex ideas into clear visual systems." } },
+          { "type": "button", "props": { "text": "Tell me about your project", "page": "contact" } }
+        ] },
+        { "type": "group", "props": { "layout": "constrained", "padding": "section gutter" }, "children": [
+          { "type": "content" }
+        ] }
+      ] },
+      { "type": "part", "props": { "ref": "footer" } }
+    ] }
+  ],
+  "pages": [
+    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
+      { "type": "heading", "props": { "level": "2", "text": "Selected work" } },
+      { "type": "paragraph", "props": { "text": "Two projects show how an identity can carry the same idea from a printed page to a roomful of people." } },
+      { "type": "slideshow", "props": { "transition": "slide" }, "children": [
+        { "type": "slide", "props": { "background": "sage", "color": "contrast", "padding": "panel section", "minHeight": "14rem" }, "children": [
+          { "type": "paragraph", "props": { "text": "Identity and wayfinding", "fontSize": "small", "color": "muted" } },
+          { "type": "heading", "props": { "level": "3", "text": "Fieldwork Film Weekend" } },
+          { "type": "paragraph", "props": { "text": "A grid borrowed from film contact sheets ties together the festival programme, venue signs and screen titles." } }
+        ] },
+        { "type": "slide", "props": { "background": "lavender", "color": "contrast", "padding": "panel section", "minHeight": "14rem" }, "children": [
+          { "type": "paragraph", "props": { "text": "Editorial design", "fontSize": "small", "color": "muted" } },
+          { "type": "heading", "props": { "level": "3", "text": "Lowbank Press" } },
+          { "type": "paragraph", "props": { "text": "A cover system for an essay series gives each author a distinct title treatment and each edition the same unmistakable spine." } }
+        ] }
+      ] },
+      { "type": "group", "props": { "tag": "section", "layout": "constrained", "margin": "panel 0 0", "padding": "panel", "background": "sage" }, "children": [
+        { "type": "heading", "props": { "level": "2", "text": "How I work" } },
+        { "type": "paragraph", "props": { "text": "Each project starts with the people who will use it. Together we test a small set of visual directions against real materials, then build a guide your team can use after launch." } },
+        { "type": "button", "props": { "text": "About the studio", "page": "about" } }
+      ] }
+    ] },
+    { "id": "about", "slug": "about", "title": "About", "status": "publish", "nodes": [
+      { "type": "paragraph", "props": { "text": "Northline is an independent studio working across identity, editorial design and art direction. I work directly with small teams who need thoughtful design they can keep using when a project is over." } },
+      { "type": "group", "props": { "tag": "section", "layout": "constrained", "padding": "panel", "background": "lavender" }, "children": [
+        { "type": "heading", "props": { "level": "2", "text": "What a project includes" } },
+        { "type": "paragraph", "props": { "text": "We begin with a brief and a review of your existing materials. You see working examples along the way, and the final handoff includes production files and a short guide for everyday decisions." } }
+      ] },
+      { "type": "button", "props": { "text": "Discuss a project", "page": "contact" } }
+    ] },
+    { "id": "contact", "slug": "contact", "title": "Contact", "status": "publish", "nodes": [
+      { "type": "paragraph", "props": { "text": "Tell me what you are making, who it is for and when it needs to be ready. A short note is enough to start a conversation." } },
+      { "type": "button", "props": { "text": "Email Northline Studio", "url": "mailto:hello@northline.example" } },
+      { "type": "heading", "props": { "level": "2", "text": "Existing clients" } },
+      { "type": "paragraph", "props": { "text": "Reply to your project thread for production questions or a new edition. That keeps the print specifications, files and deadlines together." } }
+    ] }
+  ],
+  "menus": [
+    { "id": "main", "name": "Main", "items": [
+      { "label": "Work", "page": "home" },
+      { "label": "About", "page": "about" },
+      { "label": "Contact", "page": "contact" }
+    ] }
+  ]
+}

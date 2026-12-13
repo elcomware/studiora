@@ -74,6 +74,10 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil, "styled"},
 		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}, "assets"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", layoutPage, nil, "layout"},
+		// The gallery starters (R14) with the assets they ship.
+		{project.KindTheme, "agency", "theme", "wp-block-site-title", nil, nil, ""},
+		{project.KindTheme, "portfolio", "theme", "studiora-slideshow.js", nil, nil, ""},
+		{project.KindTheme, "restaurant", "theme", "/assets/juniper-mark.svg", nil, nil, ""},
 		{project.KindPlugin, "wp-block-plugin", "plugin", "", nil, nil, ""},
 	}
 	for _, c := range cases {
@@ -190,7 +194,8 @@ func assetHeader(d *design.Document) []string {
 }
 
 // layoutPage adds the S4 layout nodes: a fading slideshow in the header, and
-// a left sidebar on every template holding a widget area. A stock WordPress
+// a left sidebar on every template holding a widget area, plus the R2
+// back-to-top button. A stock WordPress
 // must render the slides, load the slideshow script, place the sidebar and
 // show the area's default content from its template part.
 func layoutPage(d *design.Document) []string {
@@ -208,7 +213,10 @@ func layoutPage(d *design.Document) []string {
 	for i := range d.Templates {
 		d.Templates[i].Sidebar = &design.TemplateSidebar{Part: "sidebar", Side: "left", Width: "18rem"}
 	}
+	// R2: the back-to-top button, printed by the theme's functions.php.
+	d.Tokens.ScrollToTop = true
 	return []string{
+		`<a class="to-top" href="#" aria-label="Back to top">`, ":root .to-top { position: fixed;",
 		"studiora-slideshow has-fade", "Warm rolls", "Sourdough", "studiora-slideshow.js",
 		"with-sidebar sidebar-left", "flex-basis:18rem", "Open 8 to 18",
 	}

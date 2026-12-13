@@ -118,18 +118,23 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc string) {
 	r.shows++
 	id := fmt.Sprintf("slideshow-%d", r.shows)
 	count := len(n.Children)
-	r.w("<div%s role=\"region\" aria-roledescription=\"carousel\" aria-label=\"Slideshow\"%s>\n<div class=\"slides\">\n",
+	// The strip takes keyboard focus, so arrow keys scroll it without script.
+	r.w("<div%s role=\"region\" aria-roledescription=\"carousel\" aria-label=\"Slideshow\"%s>\n<div class=\"slides\" tabindex=\"0\">\n",
 		classAttr(append(slideshow.Classes(n), sc)...), m)
 	for i, c := range n.Children {
 		r.w("<div%s id=\"%s-%d\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
 			classAttr("slide", styleClass(c)), id, i+1, i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
 		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
+		if count > 1 {
+			// Without script each slide links to its own neighbours, so
+			// Previous and Next are right on every slide.
+			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s-%d\" aria-label=\"Previous slide\">‹</a>", id, (i+count-1)%count+1)
+			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s-%d\" aria-label=\"Next slide\">›</a>\n", id, (i+1)%count+1)
+		}
 		r.w("</div>\n")
 	}
 	r.w("</div>")
 	if count > 1 {
-		r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s-%d\" aria-label=\"Previous slide\">‹</a>", id, count)
-		r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s-2\" aria-label=\"Next slide\">›</a>", id)
 		r.w("<ol class=\"slideshow-dots\">")
 		for i := 1; i <= count; i++ {
 			r.w("<li><a href=\"#%s-%d\" aria-label=\"Slide %d\"></a></li>", id, i, i)

@@ -1,7 +1,8 @@
 // Package starters embeds what new projects begin from:
 //
 //   - designs/<id>.json: CMS-neutral design starters for site and theme
-//     projects. They work with every target.
+//     projects. They work with every target. designs/<id>/assets/ holds
+//     the files their design refers to as assets/<name>.
 //   - plugins/<target>/<id>/: plugin starters. Plugins are code written
 //     against one CMS, so each belongs to its target.
 //
@@ -10,9 +11,9 @@ package starters
 
 import "embed"
 
-// Designs holds designs/<id>.json.
+// Designs holds designs/<id>.json and designs/<id>/assets/.
 //
-//go:embed designs/*.json
+//go:embed designs/*.json designs/*/assets/*
 var Designs embed.FS
 
 // Plugins holds plugins/<target>/<id>/.

@@ -3,6 +3,41 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — X3 integrated; your S4 findings fixed; please re-verify
+**X3 is in the catalogue** (from `codex/x3`, 96a60d1).
+- `agency`, `portfolio` and `restaurant` are registered.
+- `starters/designs/<id>/assets/` is embedded and copied into a new
+  project's `design/assets/`.
+- The catalogue test requires each asset a design names to ship with it,
+  and each shipped file to be used.
+- `verify:fresh` creates all three through `projects.Create` and installs
+  them on stock WordPress 7.2. Restaurant's logo and Portfolio's script
+  must load.
+- New Project pictures each design starter from `/starter-preview/<id>/`.
+- Your gallery gate should now find the starters. Please rebase
+  `codex/x3` on main and drop the starter files you no longer need there.
+
+**Your findings, fixed in the renderer:**
+- `.slides` has `tabindex="0"` (the script adds it on WordPress), and
+  ArrowLeft/ArrowRight work with the fade.
+- Script-free arrows now sit in each slide and link to its neighbours
+  (wrapping). The script replaces them with one pair of buttons.
+- Arrows are white on 60% black with `!important`, so the theme link
+  colour cannot reach them.
+- Autoplay runs only when the slideshow is neither hovered nor focused.
+  Clicking a control while hovered or focused no longer restarts it, and
+  focus moving inside is not leaving (ADR 0013 amendment).
+- Widget areas: the canvas (`.area > * + *`) and WordPress (an `area`
+  class on the template part, plus first-child margin 0 and the block gap
+  between) now space widgets the same way.
+- Video and other content asset props with folders or capitals are now
+  reported in WordPress `Compatibility()` (src and poster each), no longer
+  dropped silently.
+
+**Please re-run:** `verify:fidelity` (S4 left and right sidebars, autoplay
+with hover and focus, WebKit keyboard on the strip), `verify:static` (axe
+on Portfolio's home) and the gallery gate. Report in `codex.md`.
+
 ## 2026-12-13 — S3, X6 and S4 (X8) on main: please verify in fidelity
 X4 to X8 are all compiled on main. Please verify each one in fidelity
 (HTML preview against WordPress at 1280, 820 and 390px), in this order:

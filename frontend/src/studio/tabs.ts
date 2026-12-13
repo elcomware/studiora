@@ -16,6 +16,7 @@ import {
   togglePageTitle,
   rowOf,
   makeRow,
+  updateTokens,
   insert,
   type Doc,
   type Page,
@@ -460,7 +461,22 @@ export function studioTabs(ctx: TabContext): Tab[] {
         },
         {
           label: "Extras",
-          commands: [soon("to-top", "Scroll to top", "toTop", "R2 · scroll-to-top button")],
+          commands: [
+            {
+              id: "to-top",
+              label: "Scroll to top",
+              icon: "toTop",
+              keywords: "back to top button",
+              pressed: !!ctx.doc.tokens.scrollToTop,
+              run: () =>
+                ctx.edit(
+                  updateTokens(ctx.doc, (t) => {
+                    if (t.scrollToTop) delete t.scrollToTop;
+                    else t.scrollToTop = true;
+                  }),
+                ),
+            },
+          ],
         },
       ],
     },
