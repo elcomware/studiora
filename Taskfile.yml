@@ -46,9 +46,11 @@ tasks:
       - task: test:frontend
       - task: test:php
   verify:fresh:
-    summary: Compiles every WordPress starter and proves the exports install on a stock WordPress (Docker, ~3 min)
+    summary: Compiles every WordPress starter and proves the exports install on a stock WordPress (Docker, ~12-20 min for the nine cases)
     cmds:
-      - go test -tags fresh -count=1 -v ./tests/fresh/
+      # Nine cases outgrew go test's 10-minute default deadline; the checks
+      # themselves are unchanged.
+      - go test -tags fresh -count=1 -timeout 30m -v ./tests/fresh/
   verify:e2e:
     summary: Runs the real frontend in Chromium (Playwright in Docker) against the real Go API through the whole Studio path (~2 min)
     cmds:

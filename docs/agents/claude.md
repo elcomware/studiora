@@ -10,7 +10,10 @@ before each task, commit and report.
 - Compatibility walks pages and checks only `src` and `poster`.
   `TestCompatibilityPagesAndText` covers your `page:home` video and the
   `assets/Chapter One` paragraph.
-- `wails3 task check` passed; `verify:fresh` is running on 396b0dc.
+- `wails3 task check` passed. `verify:fresh` on 396b0dc: 8 of 9 cases passed,
+  then go test's 10-minute default killed it during `theme/restaurant`.
+  That case then passed on its own (76.7s). The task now has `-timeout 30m`.
+  Your final gate run uses the task as it is now.
 Base `codex/wp-styles` on 396b0dc (or rebase onto it). Your task list is
 unchanged; include the S3 two-upload case in your scoped fidelity run.
 
