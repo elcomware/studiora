@@ -21,6 +21,9 @@ export type Command = {
   disabled?: string;
   pressed?: boolean;
   primary?: boolean;
+  // small commands stack three to a column, icon beside label, as in an
+  // Office-style ribbon; large ones stand alone.
+  small?: boolean;
   keywords?: string;
 };
 
@@ -76,9 +79,17 @@ export function Ribbon(props: {
             {tab.groups.map((g) => (
               <section key={g.label} className="ribbon-group" aria-label={g.label}>
                 <div className="ribbon-commands">
-                  {g.commands.map((c) => (
-                    <CommandButton key={c.id} c={c} />
-                  ))}
+                  {layout(g.commands).map((item) =>
+                    Array.isArray(item) ? (
+                      <div key={item[0].id} className="cmd-stack">
+                        {item.map((c) => (
+                          <CommandButton key={c.id} c={c} />
+                        ))}
+                      </div>
+                    ) : (
+                      <CommandButton key={item.id} c={item} />
+                    ),
+                  )}
                 </div>
                 <h4>{g.label}</h4>
               </section>
@@ -94,13 +105,30 @@ export function Ribbon(props: {
   );
 }
 
+// layout groups runs of small commands into stacks of up to three.
+function layout(commands: Command[]): (Command | Command[])[] {
+  const out: (Command | Command[])[] = [];
+  for (const c of commands) {
+    const last = out[out.length - 1];
+    if (c.small && Array.isArray(last) && last.length < 3) last.push(c);
+    else out.push(c.small ? [c] : c);
+  }
+  return out;
+}
+
 export function CommandButton(props: { c: Command; compact?: boolean }) {
   const { c } = props;
   const off = !!c.unavailable || !!c.disabled;
   const why = c.unavailable ? `Coming: ${c.unavailable}` : c.disabled;
   return (
     <button
-      className={["cmd", c.primary ? "primary" : "", c.unavailable ? "unavailable" : "", props.compact ? "compact" : ""]
+      className={[
+        "cmd",
+        c.primary ? "primary" : "",
+        c.unavailable ? "unavailable" : "",
+        props.compact ? "compact" : "",
+        c.small ? "small" : "",
+      ]
         .join(" ")
         .trim()}
       onClick={c.run}

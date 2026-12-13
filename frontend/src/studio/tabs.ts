@@ -21,7 +21,7 @@ import {
   type Doc,
   type Page,
 } from "./doc";
-import type { Command, Tab } from "./Ribbon";
+import type { Command, Group, Tab } from "./Ribbon";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
@@ -340,7 +340,7 @@ const richCmd = (ctx: TabContext, id: string, label: string, icon: IconName, cmd
   },
 });
 
-export function studioTabs(ctx: TabContext): Tab[] {
+function baseTabs(ctx: TabContext): Tab[] {
   const { doc, page, selected } = ctx;
   const node = selected ? getNode(doc, selected) : undefined;
   const p = selected ? parsePath(selected) : null;
@@ -550,7 +550,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
           ],
         },
         {
-          label: "Layout",
+          label: "Menu layout",
           commands: [
             fieldCmd(
               ctx,
@@ -672,10 +672,6 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Placement",
           commands: [...sidebarCmds(ctx).placement],
-        },
-        {
-          label: "Areas",
-          commands: [areaCmd(ctx)],
         },
       ],
     },
@@ -854,3 +850,134 @@ export function studioTabs(ctx: TabContext): Tab[] {
 }
 
 const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
+
+// regionStyle gives a region tab TemplateToaster's Background, Layout and
+// Effects groups. Each command selects the region's box (path) and opens
+// that style field in the inspector; none says why when there is no box.
+function regionStyle(ctx: TabContext, region: string, path: string, none: string): Group[] {
+  const cmd = (id: string, label: string, icon: IconName, prop: string, small = true): Command => ({
+    id: `${region}-box-${id}`,
+    label,
+    icon,
+    small,
+    keywords: `${region} style ${prop}`,
+    disabled: path ? undefined : none,
+    run: () => {
+      ctx.select(path);
+      requestAnimationFrame(() => requestAnimationFrame(() => focusStyle(prop)));
+    },
+  });
+  return [
+    { label: "Background", commands: [cmd("bg", "Background", "background", "background", false)] },
+    {
+      label: "Layout",
+      commands: [
+        cmd("height", "Height", "height", "minHeight"),
+        cmd("width", "Width", "width", "maxWidth"),
+        cmd("padding", "Padding", "padding", "padding"),
+        cmd("margin", "Margin", "margin", "margin"),
+      ],
+    },
+    {
+      label: "Effects",
+      commands: [
+        cmd("border", "Border", "border", "borderWidth"),
+        cmd("corners", "Corners", "radius", "borderRadius"),
+        cmd("shadow", "Shadow", "shadow", "shadow"),
+      ],
+    },
+  ];
+}
+
+// regionBox is the path of a part's outer box ("part:header/0"), or "".
+const regionBox = (ctx: TabContext, area: string): string => {
+  const part = ctx.doc.parts?.find((p) => p.area === area);
+  return part?.nodes?.length ? `part:${part.id}/0` : "";
+};
+
+// containerPath is the content slot of the page's template: the box that
+// holds every page's own elements (TemplateToaster's Container).
+const containerPath = (ctx: TabContext): string => {
+  const tpl = templateFor(ctx.doc, ctx.page);
+  return tpl ? findFirst(ctx.doc, `template:${tpl.id}`, "content") : "";
+};
+
+const slideshowPath = (ctx: TabContext): string => {
+  for (let p = ctx.selected; p; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "")
+    if (getNode(ctx.doc, p)?.type === "slideshow") return p;
+  return ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "";
+};
+
+// studioTabs is the ribbon: TemplateToaster's region tabs in its order,
+// each region with its own commands and its box's style groups.
+export function studioTabs(ctx: TabContext): Tab[] {
+  const tabs = baseTabs(ctx);
+  const header = ctx.doc.parts?.find((p) => p.area === "header");
+  const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
+  const styles: Record<string, Group[]> = {
+    header: regionStyle(ctx, "header", regionBox(ctx, "header"), "This design has no header"),
+    menu: regionStyle(ctx, "menu", menu, "Add a menu to the header first"),
+    slideshow: regionStyle(ctx, "slideshow", slideshowPath(ctx), "Add a slideshow first"),
+    sidebar: regionStyle(ctx, "sidebar", regionBox(ctx, "sidebar"), "Add a sidebar first"),
+    footer: regionStyle(ctx, "footer", regionBox(ctx, "footer"), "This design has no footer"),
+  };
+  for (const t of tabs) if (styles[t.id]) t.groups.push(...styles[t.id]);
+  const container = containerPath(ctx);
+  const containerTab: Tab = {
+    id: "container",
+    label: "Container",
+    groups: [
+      {
+        label: "Container",
+        commands: [
+          {
+            id: "select-container",
+            label: "Select container",
+            icon: "group",
+            keywords: "content area box",
+            disabled: container ? undefined : "The page's template has no content slot",
+            run: () => ctx.select(container),
+          },
+          {
+            id: "container-width",
+            label: "Content width",
+            icon: "width",
+            keywords: "max width",
+            run: () => ctx.showPanel("widths"),
+          },
+        ],
+      },
+      ...regionStyle(ctx, "container", container, "The page's template has no content slot"),
+    ],
+  };
+  const areasTab: Tab = {
+    id: "widget-areas",
+    label: "Widget areas",
+    groups: [
+      {
+        label: "Areas",
+        commands: [
+          areaCmd(ctx),
+          (() => {
+            const first = ["header", "footer", "sidebar"]
+              .map((a) => ctx.doc.parts?.find((p) => p.area === a))
+              .map((p) => (p ? findFirst(ctx.doc, `part:${p.id}`, "area") : ""))
+              .find(Boolean);
+            return {
+              id: "select-area",
+              label: "Select area",
+              icon: "part",
+              keywords: "widget area region position",
+              disabled: first ? undefined : "No widget area yet",
+              run: () => ctx.select(first!),
+            } as Command;
+          })(),
+        ],
+      },
+    ],
+  };
+  const at = (id: string) => tabs.findIndex((t) => t.id === id);
+  tabs.splice(at("body") + 1, 0, containerTab);
+  tabs.splice(at("footer") + 1, 0, areasTab);
+  return tabs;
+}

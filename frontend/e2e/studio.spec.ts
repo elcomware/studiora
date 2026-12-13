@@ -88,16 +88,57 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // --- The ribbon: one tab per site region, a File panel, contextual tabs.
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  for (const name of ["File", "General", "Body", "Header", "Menu", "Slideshow", "Content", "Sidebar", "Footer", "Elements"])
+  for (const name of [
+    "File",
+    "General",
+    "Body",
+    "Container",
+    "Header",
+    "Menu",
+    "Slideshow",
+    "Content",
+    "Sidebar",
+    "Footer",
+    "Widget areas",
+    "Elements",
+  ])
     await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
   await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
 
   // Every command on every region tab is built: none says "soon".
-  for (const name of ["General", "Body", "Header", "Menu", "Slideshow", "Content", "Sidebar", "Footer", "Elements"]) {
+  for (const name of [
+    "General",
+    "Body",
+    "Container",
+    "Header",
+    "Menu",
+    "Slideshow",
+    "Content",
+    "Sidebar",
+    "Footer",
+    "Widget areas",
+    "Elements",
+  ]) {
     await ribbon.getByRole("tab", { name, exact: true }).click();
     await expect(page.locator(".ribbon-panel .cmd").first()).toBeVisible();
     await expect(page.locator(".cmd.unavailable, .soon")).toHaveCount(0);
   }
+
+  // Region tabs carry TemplateToaster's Background, Layout and Effects
+  // groups: each selects the region's box and opens that style field.
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await expect(page.locator('.ribbon-group[aria-label="Layout"] .cmd-stack .cmd.small')).toHaveCount(4);
+  await page.locator('[data-command="header-box-bg"]').click();
+  await expect(page.locator(".inspector h3", { hasText: "Group" })).toBeVisible();
+  await expect(page.locator('.inspector [id^="st-background"]').first()).toBeFocused();
+  await page.locator('[data-command="header-box-padding"]').click();
+  await expect(page.locator('.inspector [id^="st-padding"]').first()).toBeFocused();
+  // Container: the template's content slot, its width and its box.
+  await ribbon.getByRole("tab", { name: "Container" }).click();
+  await page.locator('[data-command="select-container"]').click();
+  await expect(page.locator(".inspector h3", { hasText: "Page content" })).toBeVisible();
+  await page.locator('[data-command="container-box-shadow"]').click();
+  await expect(page.locator('.inspector [id^="st-shadow"]').first()).toBeFocused();
 
   // General › Site colours opens the colour scheme in the inspector.
   await ribbon.getByRole("tab", { name: "General" }).click();
@@ -517,6 +558,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator(".with-sidebar")).toHaveAttribute("style", /--sidebar-width:\s*18rem/);
 
   // Widget area (R12): an area for widgets in the new sidebar.
+  await ribbon.getByRole("tab", { name: "Widget areas" }).click();
   await page.locator('[data-command="widget-area"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);

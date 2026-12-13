@@ -23,7 +23,19 @@ describe("ribbon", () => {
     for (const selected of ["", findFirst(d, "page:home", "heading"), "part:header/0", "template:page/0"]) {
       const tabs = studioTabs(context(d, selected));
       expect(tabs.map((t) => t.label)).toEqual(
-        expect.arrayContaining(["General", "Body", "Header", "Menu", "Slideshow", "Content", "Sidebar", "Footer", "Elements"]),
+        expect.arrayContaining([
+          "General",
+          "Body",
+          "Container",
+          "Header",
+          "Menu",
+          "Slideshow",
+          "Content",
+          "Sidebar",
+          "Footer",
+          "Widget areas",
+          "Elements",
+        ]),
       );
       for (const tab of tabs)
         for (const g of tab.groups)
@@ -31,6 +43,28 @@ describe("ribbon", () => {
             expect(c.unavailable, `${tab.label} › ${c.label}`).toBeUndefined();
             expect(c.run, `${tab.label} › ${c.label} does something`).toBeTypeOf("function");
           }
+    }
+  });
+  it("follows TemplateToaster's region tabs, in order, each region with its style groups", () => {
+    const tabs = studioTabs(context(simple()));
+    expect(tabs.filter((t) => !t.contextual).map((t) => t.label)).toEqual([
+      "General",
+      "Body",
+      "Container",
+      "Header",
+      "Menu",
+      "Slideshow",
+      "Content",
+      "Sidebar",
+      "Footer",
+      "Widget areas",
+      "Elements",
+    ]);
+    for (const id of ["container", "header", "menu", "slideshow", "sidebar", "footer"]) {
+      const groups = tabs.find((t) => t.id === id)!.groups.map((g) => g.label);
+      expect(groups, id).toEqual(expect.arrayContaining(["Background", "Layout", "Effects"]));
+      const layout = tabs.find((t) => t.id === id)!.groups.find((g) => g.label === "Layout")!;
+      expect(layout.commands.every((c) => c.small)).toBe(true);
     }
   });
 });

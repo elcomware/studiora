@@ -82,6 +82,14 @@ func TestStudioInBrowser(t *testing.T) {
 	args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
 		"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1", "-e", "PW_OUTPUT_DIR=test-results/e2e",
 		"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test", "e2e/studio.spec.ts"}
+	// STUDIORA_E2E_SPEC runs another spec against the same server (e.g.
+	// e2e/look.spec.ts, which only captures the ribbon for review); the
+	// disk checks below belong to studio.spec.ts and are skipped.
+	if spec := os.Getenv("STUDIORA_E2E_SPEC"); spec != "" {
+		args[len(args)-1] = spec
+		run(t, root, "docker", args...)
+		return
+	}
 	run(t, root, "docker", args...)
 
 	// The browser's edits and exports landed on disk.
