@@ -18,6 +18,12 @@ import {
   makeRow,
   updateTokens,
   insert,
+  setProp,
+  tableAt,
+  insertTableRow,
+  insertTableColumn,
+  removeTableRow,
+  removeTableColumn,
   type Doc,
   type Page,
 } from "./doc";
@@ -1027,11 +1033,156 @@ function baseTabs(ctx: TabContext): Tab[] {
               richCmd(ctx, "line-break", "Line break", "lineBreak", "line-break"),
             ],
           },
+          {
+            label: "Paragraph",
+            commands: (["left", "center", "right"] as const).map((a) => alignCmd(ctx, node.props?.textAlign ?? "", a)),
+          },
+          {
+            label: "Font",
+            commands: [
+              { id: "text-size", label: "Size", icon: "font", keywords: "font size", run: () => focusStyle("fontSize") },
+              {
+                id: "text-colour",
+                label: "Colour",
+                icon: "textColor",
+                keywords: "font colour color",
+                run: () => focusStyle("color"),
+              },
+              {
+                id: "text-weight",
+                label: "Weight",
+                icon: "bold",
+                keywords: "font weight",
+                small: true,
+                run: () => focusStyle("fontWeight"),
+              },
+              { id: "text-line", label: "Line height", icon: "height", small: true, run: () => focusStyle("lineHeight") },
+              {
+                id: "text-case",
+                label: "Case",
+                icon: "title",
+                small: true,
+                keywords: "uppercase",
+                run: () => focusStyle("textTransform"),
+              },
+            ],
+          },
         ],
       });
     }
+    const t = tableAt(doc, selected);
+    if (t) tabs.push(tableTab(ctx, t));
   }
   return tabs;
+}
+
+// alignCmd sets the selected text's alignment; pressing it again clears it.
+function alignCmd(ctx: TabContext, current: string, a: "left" | "center" | "right"): Command {
+  const label = { left: "Align left", center: "Centre", right: "Align right" }[a];
+  const icon = ({ left: "alignLeft", center: "alignCenter", right: "alignRight" } as const)[a];
+  return {
+    id: `align-${a}`,
+    label,
+    icon,
+    small: true,
+    keywords: "alignment justify paragraph",
+    pressed: current === a,
+    run: () => ctx.edit(setProp(ctx.doc, ctx.selected, "textAlign", current === a ? "" : a), ctx.selected),
+  };
+}
+
+// tableTab: rows and columns of the selected table (atlas Editor › Insert).
+function tableTab(ctx: TabContext, t: { table: string; row: number; col: number }): Tab {
+  const inRow = t.row >= 0;
+  const inCell = t.col >= 0;
+  const pick = (r: { doc: Doc; path: string } | null) => r && ctx.edit(r.doc, r.path);
+  const rows = getNode(ctx.doc, t.table)?.children?.length ?? 0;
+  const cols = Math.max(0, ...(getNode(ctx.doc, t.table)?.children ?? []).map((r) => r.children?.length ?? 0));
+  const noRow = "Select a cell or a row first";
+  const noCell = "Select a cell first";
+  return {
+    id: "table",
+    label: "Table",
+    contextual: true,
+    groups: [
+      {
+        label: "Rows",
+        commands: [
+          {
+            id: "row-above",
+            label: "Insert row above",
+            icon: "rowAbove",
+            small: true,
+            disabled: inRow ? undefined : noRow,
+            run: () => pick(insertTableRow(ctx.doc, t.table, t.row)),
+          },
+          {
+            id: "row-below",
+            label: "Insert row below",
+            icon: "rowBelow",
+            small: true,
+            disabled: inRow ? undefined : noRow,
+            run: () => pick(insertTableRow(ctx.doc, t.table, t.row + 1)),
+          },
+          {
+            id: "row-remove",
+            label: "Remove row",
+            icon: "rowRemove",
+            small: true,
+            disabled: !inRow ? noRow : rows < 2 ? "A table keeps at least one row" : undefined,
+            run: () => {
+              const d = removeTableRow(ctx.doc, t.table, t.row);
+              if (d) ctx.edit(d, `${t.table}/${Math.max(0, t.row - 1)}/${Math.max(0, t.col)}`);
+            },
+          },
+        ],
+      },
+      {
+        label: "Columns",
+        commands: [
+          {
+            id: "col-left",
+            label: "Insert column left",
+            icon: "colLeft",
+            small: true,
+            disabled: inCell ? undefined : noCell,
+            run: () => pick(insertTableColumn(ctx.doc, t.table, t.col, t.row)),
+          },
+          {
+            id: "col-right",
+            label: "Insert column right",
+            icon: "colRight",
+            small: true,
+            disabled: inCell ? undefined : noCell,
+            run: () => pick(insertTableColumn(ctx.doc, t.table, t.col + 1, t.row)),
+          },
+          {
+            id: "col-remove",
+            label: "Remove column",
+            icon: "colRemove",
+            small: true,
+            disabled: !inCell ? noCell : cols < 2 ? "A table keeps at least one column" : undefined,
+            run: () => {
+              const d = removeTableColumn(ctx.doc, t.table, t.col);
+              if (d) ctx.edit(d, `${t.table}/${t.row}/${Math.max(0, t.col - 1)}`);
+            },
+          },
+        ],
+      },
+      {
+        label: "Table",
+        commands: [
+          {
+            id: "select-table",
+            label: "Select table",
+            icon: "table",
+            run: () => ctx.select(t.table),
+            pressed: ctx.selected === t.table,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];

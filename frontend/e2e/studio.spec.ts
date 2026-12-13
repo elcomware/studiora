@@ -572,6 +572,20 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="insert-table"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("figure.table th").first()).toHaveText("Day");
+  // Table (R18): rows and columns around the selected cell.
+  await canvas.locator("figure.table td", { hasText: "Monday" }).click();
+  await ribbon.getByRole("tab", { name: "Table" }).click();
+  await page.locator('[data-command="row-below"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("figure.table tr")).toHaveCount(3);
+  await canvas.locator("figure.table td", { hasText: "Monday" }).click();
+  await page.locator('[data-command="col-right"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("figure.table tr").first().locator("th, td")).toHaveCount(3);
+  await page.locator('[data-command="col-remove"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("figure.table tr").first().locator("th, td")).toHaveCount(2);
+  await page.locator('[data-command="select-table"]').click();
   await ribbon.getByRole("tab", { name: "Format" }).click();
   await page.locator('[data-command="delete"]').click();
   await canvas.locator("ul.list li").first().click();
@@ -585,6 +599,14 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // formatting, and the heading keeps its plain words.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
   await ribbon.getByRole("tab", { name: "Editor" }).click();
+  // Editor › Paragraph (R18): alignment, pressed while it applies.
+  await page.locator('[data-command="align-center"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("text-align", "center");
+  await expect(page.locator('[data-command="align-center"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[data-command="align-center"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator('[data-command="align-center"]')).toHaveAttribute("aria-pressed", "false");
   const selectWord = (word: string) =>
     page.locator("#f-text").evaluate((el, w) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);

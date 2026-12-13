@@ -1278,3 +1278,62 @@ export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] 
 export function issuesAt<T extends { path: string }>(issues: T[], path: string): T[] {
   return issues.filter((i) => i.path === path || i.path.startsWith(path + "/"));
 }
+
+// ---- Tables (R18, atlas Editor › Insert): rows and columns ----------------
+
+// tableAt finds the table holding path (the table itself, a row or a
+// cell) and the row and column of the selection (-1 when not in a cell
+// or row).
+export function tableAt(doc: Doc, path: string): { table: string; row: number; col: number } | null {
+  const p = parsePath(path);
+  if (!p) return null;
+  for (let depth = p.indexes.length; depth >= 1; depth--) {
+    const at = formatPath({ ...p, indexes: p.indexes.slice(0, depth) });
+    if (getNode(doc, at)?.type !== "table") continue;
+    const rest = p.indexes.slice(depth);
+    return { table: at, row: rest[0] ?? -1, col: rest[1] ?? -1 };
+  }
+  return null;
+}
+
+const columnsOf = (t: DNode) => Math.max(1, ...(t.children ?? []).map((r) => r.children?.length ?? 0));
+
+// insertTableRow adds an empty row at index at (cells for every column)
+// and returns the path of its first cell.
+export function insertTableRow(doc: Doc, table: string, at: number): { doc: Doc; path: string } | null {
+  const t = getNode(doc, table);
+  if (t?.type !== "table") return null;
+  const cells: DNode[] = Array.from({ length: columnsOf(t) }, () => ({ type: "table-cell" }));
+  const r = insert(doc, table, { type: "table-row", children: cells }, at);
+  return r && { doc: r.doc, path: `${r.path}/0` };
+}
+
+// insertTableColumn adds an empty cell at column at in every row and
+// returns the path of the new cell in row row (or the first row).
+export function insertTableColumn(doc: Doc, table: string, at: number, row = 0): { doc: Doc; path: string } | null {
+  const next = clone(doc);
+  const t = getNode(next, table);
+  if (t?.type !== "table" || !t.children?.length) return null;
+  for (const r of t.children) {
+    r.children = r.children ?? [];
+    r.children.splice(Math.max(0, Math.min(at, r.children.length)), 0, { type: "table-cell" });
+  }
+  const rowAt = Math.max(0, Math.min(row, t.children.length - 1));
+  return { doc: next, path: `${table}/${rowAt}/${Math.max(0, Math.min(at, (t.children[rowAt].children?.length ?? 1) - 1))}` };
+}
+
+// removeTableRow and removeTableColumn keep at least one row and one
+// column: a table with no cells cannot be edited.
+export function removeTableRow(doc: Doc, table: string, row: number): Doc | null {
+  const t = getNode(doc, table);
+  if (t?.type !== "table" || (t.children?.length ?? 0) < 2 || row < 0 || row >= t.children!.length) return null;
+  return remove(doc, `${table}/${row}`);
+}
+
+export function removeTableColumn(doc: Doc, table: string, col: number): Doc | null {
+  const next = clone(doc);
+  const t = getNode(next, table);
+  if (t?.type !== "table" || col < 0 || columnsOf(t) < 2) return null;
+  for (const r of t.children ?? []) r.children?.splice(col, 1);
+  return next;
+}

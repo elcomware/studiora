@@ -5,6 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   updatePart,
   updateSite,
+  tableAt,
+  insertTableRow,
+  insertTableColumn,
+  removeTableRow,
+  removeTableColumn,
   addPage,
   duplicate,
   findFirst,
@@ -367,5 +372,41 @@ describe("S5 document helpers", () => {
     expect(d.parts!.find((p) => p.id === header.id)!.sticky).toBeUndefined();
     d = updatePart(d, header.id, { overlay: false });
     expect(d.parts!.find((p) => p.id === header.id)!.overlay).toBeUndefined();
+  });
+});
+
+describe("table rows and columns", () => {
+  const withTable = () => {
+    const d: Doc = JSON.parse(simpleJSON);
+    const r = insert(d, "page:home", spec("table")!.make(d))!;
+    return { doc: r.doc, table: r.path };
+  };
+  const shape = (d: Doc, table: string) => getNode(d, table)!.children!.map((r) => r.children!.length);
+  it("finds the table, row and column of a selection", () => {
+    const { doc, table } = withTable();
+    expect(tableAt(doc, `${table}/1/0`)).toEqual({ table, row: 1, col: 0 });
+    expect(tableAt(doc, `${table}/1`)).toEqual({ table, row: 1, col: -1 });
+    expect(tableAt(doc, table)).toEqual({ table, row: -1, col: -1 });
+    expect(tableAt(doc, "page:home/0")).toBeNull();
+  });
+  it("inserts rows with a cell per column and columns in every row", () => {
+    const { doc, table } = withTable();
+    const r = insertTableRow(doc, table, 1)!;
+    expect(shape(r.doc, table)).toEqual([2, 2, 2]);
+    expect(r.path).toBe(`${table}/1/0`);
+    const c = insertTableColumn(r.doc, table, 0, 2)!;
+    expect(shape(c.doc, table)).toEqual([3, 3, 3]);
+    expect(getNode(c.doc, `${table}/2/1`)!.props?.text).toBe("Monday");
+    expect(c.path).toBe(`${table}/2/0`);
+  });
+  it("removes rows and columns but never the last one", () => {
+    const { doc, table } = withTable();
+    const one = removeTableRow(doc, table, 0)!;
+    expect(shape(one, table)).toEqual([2]);
+    expect(removeTableRow(one, table, 0)).toBeNull();
+    const col = removeTableColumn(one, table, 1)!;
+    expect(shape(col, table)).toEqual([1]);
+    expect(getNode(col, `${table}/0/0`)!.props?.text).toBe("Monday");
+    expect(removeTableColumn(col, table, 0)).toBeNull();
   });
 });
