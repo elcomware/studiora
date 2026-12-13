@@ -12,6 +12,57 @@ Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 `internal/domain/design`. The node vocabulary is part of the contract. The
 frontend mirror (`frontend/src/studio/doc.ts`) is tested against the Go list.
 
+### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
+Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).
+
+**Style properties.** Every node accepts them, as plain string props:
+
+| Property | Value |
+|---|---|
+| `background`, `color`, `borderColor` | colour token slug |
+| `backgroundImage` | safe URL or `assets/…`; no quotes, parentheses or backslashes |
+| `backgroundSize` | `cover` `contain` `auto` |
+| `backgroundPosition` | `center` `top` `bottom` `left` `right` |
+| `padding`, `borderRadius` | 1–4 values, each a CSS length or a `tokens.spacing` slug (CSS shorthand order) |
+| `margin` | as padding, plus `auto` and negative lengths |
+| `borderWidth`, `minHeight`, `maxWidth` | CSS length |
+| `letterSpacing` | CSS length, may be negative |
+| `borderStyle` | `none` `solid` `dashed` `dotted` |
+| `shadow` | `none` `small` `medium` `large` (CSS values fixed in `design.Shadows`) |
+| `fontSize` | `tokens.fontSizes` slug or CSS length |
+| `fontFamily` | `tokens.fonts` slug |
+| `fontWeight` | `100` … `900` |
+| `lineHeight` | unitless number |
+| `textTransform` | `none` `uppercase` `lowercase` `capitalize` |
+| `textAlign` | `left` `center` `right` |
+| `hidden` | `true` `false` (hide the node, usually per device) |
+
+**Device overrides (mobile first).** `<prop>@tablet` applies from 600px up
+and `<prop>@desktop` from 1024px up, over the base value, which applies at
+every width. Allowed on every style property, and on the content props
+`gap`, `width`, `align`, `layout`, `justify`. A `@tablet` value applies on
+desktop too unless `@desktop` overrides it.
+
+**Strict properties.** Each node type lists the content properties it
+accepts (`Spec.Props`). Any other property is refused by validation, so no
+target can drop one silently.
+
+**Tokens (all optional):**
+- `tokens.spacing`: `[{slug, name, value}]`, the spacing scale used by box
+  values.
+- `tokens.body`: style properties for the page itself (e.g. a background
+  image). `base.background` and `base.text` stay where they are.
+- `tokens.elements`: `{key: {style props}}`, where key is one of `link`,
+  `link:hover`, `button`, `button:hover`, `button-outline`,
+  `button-outline:hover`, `heading`, `h1`…`h6`, `site-title`, `menu`. They
+  override the ADR 0011 defaults for that element. Device suffixes are
+  allowed.
+
+**Targets.** Every S1 field is compiled, or listed in `Compatibility()` by
+path, until it is. The canvas (HTML target) and WordPress must agree
+(`verify:fidelity`).
+
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -60,3 +111,4 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | Initial: manifest schema 1 (with `kind`), boot contract 1, REST contract 1 |
 | 2026-12-12 | Generic core (ADR 0008). Manifest schema 2: `target` and `pins` replace `cms` and `wordpress`. Design schema 1 added. `window.studiora` boot contract removed with the in-WordPress Studio. REST contract 2: `theme/sync` removed (themes are compiled from the design). Canvas preview contract added. |
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
+| 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |

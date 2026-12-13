@@ -1,0 +1,275 @@
+package design
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+)
+
+// Style properties (schema batch S1, docs/contracts/README.md §2.1).
+//
+// Every node accepts the style properties in StyleProps. A style property
+// may carry a device suffix, "padding@tablet", to override the base value
+// from that breakpoint up: styles are mobile first, the base value applies
+// everywhere and overrides apply at and above their breakpoint.
+
+// Device is a breakpoint name used as a property suffix.
+type Device string
+
+const (
+	DeviceTablet  Device = "tablet"
+	DeviceDesktop Device = "desktop"
+)
+
+// Breakpoint is the minimum viewport width at which a device's overrides
+// apply. Targets emit min-width media queries (or the CMS equivalent).
+type Breakpoint struct {
+	Device   Device
+	MinWidth string
+}
+
+// Breakpoints in ascending order.
+var Breakpoints = []Breakpoint{{DeviceTablet, "600px"}, {DeviceDesktop, "1024px"}}
+
+// StyleKind says how a style value is written and checked.
+type StyleKind int
+
+const (
+	KindColor    StyleKind = iota // colour token slug
+	KindLength                    // one CSS length
+	KindBox                       // 1-4 lengths or spacing slugs (padding, margin, radius)
+	KindEnum                      // one of Values
+	KindFontSize                  // font-size token slug or a CSS length
+	KindFont                      // font token slug
+	KindNumber                    // unitless number, e.g. line height
+	KindImage                     // safe URL or a file under assets/
+)
+
+// StyleProp describes one style property.
+type StyleProp struct {
+	Kind StyleKind
+	// Values lists the allowed values of an enum ("" is always allowed).
+	Values []string
+	// Auto allows "auto" in a box value (margins).
+	Auto bool
+}
+
+// StyleProps is the complete set of style properties. Targets must
+// compile each one or report it in their compatibility check.
+var StyleProps = map[string]StyleProp{
+	"background":         {Kind: KindColor},
+	"color":              {Kind: KindColor},
+	"backgroundImage":    {Kind: KindImage},
+	"backgroundSize":     {Kind: KindEnum, Values: []string{"cover", "contain", "auto"}},
+	"backgroundPosition": {Kind: KindEnum, Values: []string{"center", "top", "bottom", "left", "right"}},
+	"padding":            {Kind: KindBox},
+	"margin":             {Kind: KindBox, Auto: true},
+	"borderWidth":        {Kind: KindLength},
+	"borderStyle":        {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
+	"borderColor":        {Kind: KindColor},
+	"borderRadius":       {Kind: KindBox},
+	"shadow":             {Kind: KindEnum, Values: []string{"none", "small", "medium", "large"}},
+	"minHeight":          {Kind: KindLength},
+	"maxWidth":           {Kind: KindLength},
+	"fontSize":           {Kind: KindFontSize},
+	"fontFamily":         {Kind: KindFont},
+	"fontWeight":         {Kind: KindEnum, Values: []string{"100", "200", "300", "400", "500", "600", "700", "800", "900"}},
+	"lineHeight":         {Kind: KindNumber},
+	"letterSpacing":      {Kind: KindLength},
+	"textTransform":      {Kind: KindEnum, Values: []string{"none", "uppercase", "lowercase", "capitalize"}},
+	"textAlign":          {Kind: KindEnum, Values: []string{"left", "center", "right"}},
+	// hidden hides the node, usually per device: "hidden@desktop": "true".
+	"hidden": {Kind: KindEnum, Values: []string{"true", "false"}},
+}
+
+// ResponsiveContentProps are layout props (not in StyleProps) that may also
+// take device overrides.
+var ResponsiveContentProps = []string{"gap", "width", "align", "layout", "justify"}
+
+// ElementKeys are the elements whose defaults tokens.elements may set. A
+// ":hover" suffix styles the hover state of links and buttons.
+var ElementKeys = []string{
+	"link", "link:hover", "button", "button:hover", "button-outline", "button-outline:hover",
+	"heading", "h1", "h2", "h3", "h4", "h5", "h6", "site-title", "menu",
+}
+
+// Shadows are the CSS box-shadow values every target uses for the shadow
+// property, so the canvas and each CMS draw the same shadow.
+var Shadows = map[string]string{
+	"none":   "none",
+	"small":  "0 1px 3px rgba(0,0,0,.12)",
+	"medium": "0 4px 12px rgba(0,0,0,.15)",
+	"large":  "0 12px 32px rgba(0,0,0,.2)",
+}
+
+// SplitProp splits "padding@tablet" into ("padding", "tablet"). A name
+// without a suffix returns an empty device.
+func SplitProp(name string) (base string, device Device) {
+	b, d, ok := strings.Cut(name, "@")
+	if !ok {
+		return name, ""
+	}
+	return b, Device(d)
+}
+
+// KnownDevice reports whether d is a breakpoint name.
+func KnownDevice(d Device) bool {
+	for _, b := range Breakpoints {
+		if b.Device == d {
+			return true
+		}
+	}
+	return false
+}
+
+// StyleSet is the style of one node or element at each device: Base, then
+// overrides per breakpoint (only the properties that change).
+type StyleSet struct {
+	Base      map[string]string
+	Overrides map[Device]map[string]string
+}
+
+// Styles collects a node's style properties by device. Content props
+// (text, level, …) are not included.
+func Styles(props map[string]string) StyleSet {
+	s := StyleSet{Base: map[string]string{}, Overrides: map[Device]map[string]string{}}
+	for k, v := range props {
+		base, dev := SplitProp(k)
+		if _, ok := StyleProps[base]; !ok || v == "" {
+			continue
+		}
+		if dev == "" {
+			s.Base[base] = v
+			continue
+		}
+		if s.Overrides[dev] == nil {
+			s.Overrides[dev] = map[string]string{}
+		}
+		s.Overrides[dev][base] = v
+	}
+	return s
+}
+
+// Empty reports whether the set has no style at all.
+func (s StyleSet) Empty() bool { return len(s.Base) == 0 && len(s.Overrides) == 0 }
+
+// SortedKeys returns m's keys in order, so targets emit stable output.
+func SortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+var (
+	numberRe   = regexp.MustCompile(`^[0-9](\.[0-9]+)?$`)
+	boxPartRe  = regexp.MustCompile(`^(0|-?[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
+	signedLen  = regexp.MustCompile(`^(0|-?[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
+	maxBoxPart = 4
+)
+
+// checkStyle validates one style value. It returns "" when the value is
+// valid, otherwise a message.
+func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
+	switch p.Kind {
+	case KindColor:
+		if _, ok := t.Color(val); !ok {
+			return fmt.Sprintf("unknown colour %q", val)
+		}
+	case KindLength:
+		allowed := lenRe
+		if name == "letterSpacing" {
+			allowed = signedLen
+		}
+		if !allowed.MatchString(val) {
+			return fmt.Sprintf("%s must be a CSS length, got %q", name, val)
+		}
+	case KindBox:
+		parts := strings.Fields(val)
+		if len(parts) == 0 || len(parts) > maxBoxPart {
+			return fmt.Sprintf("%s takes 1 to 4 values, got %q", name, val)
+		}
+		for _, part := range parts {
+			if (p.Auto && part == "auto") || t.spacingOK(part) {
+				continue
+			}
+			ok := lenRe.MatchString(part)
+			if name == "margin" {
+				ok = boxPartRe.MatchString(part) // margins may be negative
+			}
+			if !ok {
+				return fmt.Sprintf("%s: %q is not a length or a spacing size", name, part)
+			}
+		}
+	case KindEnum:
+		if !slices.Contains(p.Values, val) {
+			return fmt.Sprintf("%q is not a valid %s", val, name)
+		}
+	case KindFontSize:
+		if _, ok := t.Size(val); !ok && !lenRe.MatchString(val) {
+			return fmt.Sprintf("fontSize must be a size token or a CSS length, got %q", val)
+		}
+	case KindFont:
+		if _, ok := t.Font(val); !ok {
+			return fmt.Sprintf("unknown font %q", val)
+		}
+	case KindNumber:
+		if !numberRe.MatchString(val) {
+			return fmt.Sprintf("%s must be a unitless number like 1.6", name)
+		}
+	case KindImage:
+		if !SafeURL(val) && !strings.HasPrefix(val, "assets/") {
+			return fmt.Sprintf("%s must be a safe URL or a file under assets/", name)
+		}
+		if strings.ContainsAny(val, `"'()\`) {
+			return fmt.Sprintf("%s must not contain quotes, parentheses or backslashes", name)
+		}
+	}
+	return ""
+}
+
+func (t Tokens) spacingOK(slug string) bool {
+	for _, s := range t.Spacing {
+		if s.Slug == slug {
+			return true
+		}
+	}
+	return false
+}
+
+// Spacer returns the spacing token with slug.
+func (t Tokens) Spacer(slug string) (Size, bool) {
+	for _, s := range t.Spacing {
+		if s.Slug == slug {
+			return s, true
+		}
+	}
+	return Size{}, false
+}
+
+// checkStyleMap validates a map of style properties (tokens.body and each
+// tokens.elements entry), with device suffixes allowed.
+func (v *validator) checkStyleMap(path string, m map[string]string) {
+	for _, k := range SortedKeys(m) {
+		base, dev := SplitProp(k)
+		p, ok := StyleProps[base]
+		if !ok {
+			v.add(path, "unknown style property %q", k)
+			continue
+		}
+		if dev != "" && !KnownDevice(dev) {
+			v.add(path, "unknown device %q in %q", dev, k)
+			continue
+		}
+		if m[k] == "" {
+			continue
+		}
+		if msg := v.doc.Tokens.checkStyle(base, p, m[k]); msg != "" {
+			v.add(path, "%s", msg)
+		}
+	}
+}

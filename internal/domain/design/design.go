@@ -43,6 +43,15 @@ type Tokens struct {
 	ContentWidth string  `json:"contentWidth"`
 	WideWidth    string  `json:"wideWidth"`
 	Base         Base    `json:"base"`
+	// Spacing is the spacing scale; box props (padding, margin, radius)
+	// may use its slugs. Optional (S1).
+	Spacing []Size `json:"spacing,omitempty"`
+	// Body styles the page itself (background image, …) with style
+	// properties. Base background and text stay in Base. Optional (S1).
+	Body map[string]string `json:"body,omitempty"`
+	// Elements override the default look of elements (keys: ElementKeys)
+	// with style properties. Optional (S1).
+	Elements map[string]map[string]string `json:"elements,omitempty"`
 }
 
 type Color struct {
@@ -224,6 +233,16 @@ func (t Tokens) Color(slug string) (Color, bool) {
 }
 
 // Font returns a font token by slug.
+// Size returns the font size with slug.
+func (t Tokens) Size(slug string) (Size, bool) {
+	for _, s := range t.FontSizes {
+		if s.Slug == slug {
+			return s, true
+		}
+	}
+	return Size{}, false
+}
+
 func (t Tokens) Font(slug string) (Font, bool) {
 	for _, f := range t.Fonts {
 		if f.Slug == slug {

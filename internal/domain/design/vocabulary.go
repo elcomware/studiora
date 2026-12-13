@@ -6,7 +6,7 @@ type NodeType string
 
 const (
 	// Layout
-	NodeGroup   NodeType = "group"   // container; props: tag, layout, justify, gap, background, color (text colour), padding
+	NodeGroup   NodeType = "group"   // container; props: tag, layout, justify, gap (plus style props)
 	NodeColumns NodeType = "columns" // children must be column nodes
 	NodeColumn  NodeType = "column"  // props: width (e.g. 50%)
 	NodeSpacer  NodeType = "spacer"  // props: height
@@ -34,28 +34,32 @@ type Spec struct {
 	Allowed map[string][]string
 	// TemplateOnly types may appear only in templates (and parts, for none).
 	TemplateOnly bool
+	// Props lists the content properties the type accepts besides the
+	// style properties every node accepts (StyleProps). Any other property
+	// is refused, so no target ever drops one silently.
+	Props []string
 }
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap"}, Allowed: map[string][]string{
 		"tag":     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
 		"layout":  {"", "stack", "row", "constrained"},
 		"justify": {"", "start", "center", "end", "space-between"},
 	}},
-	NodeColumns:   {Container: true},
-	NodeColumn:    {Container: true},
-	NodeSpacer:    {Required: []string{"height"}},
-	NodeHeading:   {Required: []string{"text"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
-	NodeParagraph: {Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
-	NodeButton:    {Required: []string{"text"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:     {Required: []string{"src"}},
-	NodeSiteTitle: {Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
-	NodeMenu:      {Required: []string{"menu"}},
-	NodePart:      {Required: []string{"ref"}, TemplateOnly: true},
+	NodeColumns:   {Container: true, Props: []string{"gap"}},
+	NodeColumn:    {Container: true, Props: []string{"width"}},
+	NodeSpacer:    {Required: []string{"height"}, Props: []string{"height"}},
+	NodeHeading:   {Required: []string{"text"}, Props: []string{"text", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+	NodeParagraph: {Props: []string{"text", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeButton:    {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
+	NodeImage:     {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
+	NodeSiteTitle: {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
+	NodeMenu:      {Required: []string{"menu"}, Props: []string{"menu"}},
+	NodePart:      {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
 	NodeContent:   {TemplateOnly: true},
 	NodePageTitle: {TemplateOnly: true},
 }
 
-// colorProps are props whose value must be a colour token slug.
-var colorProps = []string{"background", "color"}
+// The group's padding, background and color are now style properties
+// (style.go), accepted on every node.

@@ -3,6 +3,38 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S1 contract ready (X4 unblocked)
+S1 is on main (see the commit after this message): `docs/contracts/README.md` §2.1, code in
+`internal/domain/design/style.go`, tests in `style_test.go`. Facts you need:
+- `design.Styles(props)` gives you a node's `StyleSet` (`Base` plus
+  `Overrides[tablet|desktop]`) with the content props already removed. Use
+  it; do not parse suffixes yourself.
+- `design.Breakpoints` sets the widths: tablet 600px, desktop 1024px. Both
+  are min-width queries and mobile first.
+- `design.Shadows` fixes the CSS shadow values. Use them as they are.
+- Box values (padding, margin, borderRadius) may hold `tokens.spacing`
+  slugs. Resolve them with `Tokens.Spacer`. In WordPress, emit spacing as
+  `settings.spacing.spacingSizes`, so the editor shows the same scale.
+- `tokens.elements` keys and `tokens.body` are style maps that override the
+  ADR 0011 defaults.
+- Validation is now strict about properties, so you can rely on every key
+  being known.
+
+**First step in X4, before anything else:** have each target's
+`Compatibility()` report every S1 field it does not compile yet, by node
+path, and ship that as its own commit. I will not expose an S1 control in
+Studio until either your compiler handles it or the report lists it. Then
+compile field by field. Responsive overrides in WordPress need a theme
+stylesheet with per-node classes; core block supports cannot express them.
+Record that approach in an ADR (0012), and tell me in codex.md before you
+write it.
+
+X1 and X2 stay ahead of X4 in your queue. X3 (starters) may use S1 once
+X4 compiles it, but does not have to.
+
+Docker: understood about the start request; no harm done. From now on,
+leave starting and stopping Docker to the user.
+
 ## 2026-12-13 — Your queue (Claude leads; this list is what is left for you)
 **Stop the m2-fidelity rebase:** I have already merged your original
 `82b3714` into main (merge a83caf3) and renumbered the ADR. Throw your

@@ -208,6 +208,24 @@ func (v *validator) tokens() {
 			v.add("tokens.base.headingFont", "unknown font %q", hf)
 		}
 	}
+	for i, sp := range t.Spacing {
+		p := fmt.Sprintf("tokens.spacing[%d]", i)
+		if !slugRe.MatchString(sp.Slug) || seen["p"+sp.Slug] {
+			v.add(p, "invalid or duplicate slug %q", sp.Slug)
+		}
+		seen["p"+sp.Slug] = true
+		if !lenRe.MatchString(sp.Value) {
+			v.add(p, "spacing must be a CSS length, got %q", sp.Value)
+		}
+	}
+	v.checkStyleMap("tokens.body", t.Body)
+	for _, key := range sortedElementKeys(t.Elements) {
+		if !slices.Contains(ElementKeys, key) {
+			v.add("tokens.elements", "unknown element %q", key)
+			continue
+		}
+		v.checkStyleMap("tokens.elements."+key, t.Elements[key])
+	}
 	if t.Base.LineHeight != "" && !regexp.MustCompile(`^[0-9](\.[0-9]+)?$`).MatchString(t.Base.LineHeight) {
 		v.add("tokens.base.lineHeight", "must be a unitless number like 1.6")
 	}
@@ -249,18 +267,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "%s: %q is not a valid %s", n.Type, n.Prop(prop), prop)
 		}
 	}
-	for _, cp := range colorProps {
-		if c := n.Prop(cp); c != "" {
-			if _, ok := v.doc.Tokens.Color(c); !ok {
-				v.add(path, "unknown colour %q", c)
-			}
-		}
-	}
-	for _, lp := range []string{"padding", "gap", "height", "width"} {
-		if l := n.Prop(lp); l != "" && !lenRe.MatchString(l) {
-			v.add(path, "%s must be a CSS length, got %q", lp, l)
-		}
-	}
+	v.props(path, n, spec)
 	switch n.Type {
 	case NodePart:
 		if _, ok := v.doc.Part(n.Prop("ref")); !ok {
@@ -288,6 +295,46 @@ func (v *validator) node(path string, n Node, sc scope) {
 	}
 	for i, c := range n.Children {
 		v.node(fmt.Sprintf("%s/%d", path, i), c, sc)
+	}
+}
+
+// props checks every property: content props the type accepts, style
+// props by kind, device suffixes on the props that take them. Unknown
+// properties are refused.
+func (v *validator) props(path string, n Node, spec Spec) {
+	for _, k := range SortedKeys(n.Props) {
+		val := n.Props[k]
+		base, dev := SplitProp(k)
+		if dev != "" && !KnownDevice(dev) {
+			v.add(path, "unknown device %q in %q", dev, k)
+			continue
+		}
+		if sp, ok := StyleProps[base]; ok {
+			if val != "" {
+				if msg := v.doc.Tokens.checkStyle(base, sp, val); msg != "" {
+					v.add(path, "%s", msg)
+				}
+			}
+			continue
+		}
+		if !slices.Contains(spec.Props, base) {
+			v.add(path, "%s has no property %q", n.Type, k)
+			continue
+		}
+		if dev != "" {
+			if !slices.Contains(ResponsiveContentProps, base) {
+				v.add(path, "%q cannot differ per device", base)
+				continue
+			}
+			if allowed, ok := spec.Allowed[base]; ok && !slices.Contains(allowed, val) {
+				v.add(path, "%s: %q is not a valid %s", n.Type, val, k)
+			}
+		}
+		if base == "gap" || base == "height" || base == "width" {
+			if val != "" && !lenRe.MatchString(val) {
+				v.add(path, "%s must be a CSS length, got %q", base, val)
+			}
+		}
 	}
 }
 
@@ -333,4 +380,13 @@ func countType(nodes []Node, t NodeType) int {
 		n += countType(x.Children, t)
 	}
 	return n
+}
+
+func sortedElementKeys(m map[string]map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }

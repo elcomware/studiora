@@ -60,6 +60,10 @@ export interface Doc {
     contentWidth: string;
     wideWidth: string;
     base: { background: string; text: string; font: string; headingFont?: string; lineHeight: string };
+    // Batch S1 (optional): spacing scale, page body style, element defaults.
+    spacing?: { slug: string; name: string; value: string }[] | null;
+    body?: Record<string, string> | null;
+    elements?: Record<string, Record<string, string>> | null;
   };
   parts: Part[] | null;
   templates: Template[] | null;
