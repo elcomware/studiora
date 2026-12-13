@@ -12,5 +12,5 @@ export const ready = {
   siteSettings: true,
   // S6b (R18 element defaults, rotation and entrance animation; R21
   // anchors, map and video embeds): waiting for Codex (X6, contract §2.7).
-  s6b: false,
+  s6b: true,
 };

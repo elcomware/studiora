@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { askConfirm, askText } from "../dialogs";
-import type { Doc, MenuItem } from "./doc";
+import { anchorsOf, type Doc, type MenuItem } from "./doc";
+import { ready } from "./ready";
 import { Icon } from "./icons";
 import {
   addItem,
@@ -132,6 +133,8 @@ const editMenuName = (doc: Doc, id: string, name: string): Doc => {
 function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[]; onChange: (d: Doc) => void }) {
   const { doc, menuId, onChange } = props;
   const menu = doc.menus!.find((m) => m.id === menuId)!;
+  // S6b: sections with an anchor are link choices too (one-page sites).
+  const anchors = ready.s6b ? anchorsOf(doc) : [];
   return (
     <>
       {props.items.map((it, i) => {
@@ -157,14 +160,18 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
             </div>
             <select
               aria-label={`Link of ${name}`}
-              value={it.page || URL_CHOICE}
+              value={it.page || (it.url && anchors.some((a) => `#${a.anchor}` === it.url) ? it.url : URL_CHOICE)}
               onChange={(e) =>
                 onChange(
                   updateItem(
                     doc,
                     menuId,
                     path,
-                    e.target.value === URL_CHOICE ? { url: it.url || "#" } : { page: e.target.value },
+                    e.target.value === URL_CHOICE
+                      ? { url: it.url || "#" }
+                      : e.target.value.startsWith("#")
+                        ? { url: e.target.value }
+                        : { page: e.target.value },
                   ),
                 )
               }
@@ -172,6 +179,11 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
               {doc.pages?.map((p) => (
                 <option key={p.id} value={p.id}>
                   Page: {p.title}
+                </option>
+              ))}
+              {anchors.map((a) => (
+                <option key={a.anchor + a.page} value={`#${a.anchor}`}>
+                  Section: #{a.anchor} ({a.page})
                 </option>
               ))}
               <option value={URL_CHOICE}>Web address…</option>

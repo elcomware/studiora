@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import brandIcon from "../assets/studiora-icon.png";
+import brandLogo from "../assets/studiora-logo.png";
 import { Desktop, errorMessage, type RecentEntry, type Workspace } from "../api";
 import { askConfirm, askText } from "../dialogs";
 import { Icon, type IconName } from "./icons";
@@ -216,7 +216,7 @@ export function FileMenu(props: {
           {pane === "about" && (
             <>
               <p className="about-brand">
-                <img src={brandIcon} alt="Studiora" width={48} height={48} />
+                <img src={brandLogo} alt="Studiora" height={28} />
                 <span>
                   <strong>Studiora</strong> {version}
                   <br />

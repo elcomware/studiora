@@ -42,6 +42,7 @@ export type Panel =
   | "el-link"
   | "el-heading"
   | "el-menu"
+  | "el-content"
   | "tagline"
   | "sidebar"
   | "header-presets"
@@ -66,6 +67,7 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "el-link": "Element defaults",
   "el-heading": "Element defaults",
   "el-menu": "Element defaults",
+  "el-content": "Element defaults",
   tagline: "Tagline",
   sidebar: "Sidebar",
   "header-presets": "Header presets",
@@ -99,6 +101,7 @@ export function SitePanel(
           "el-link": LinkDefaults,
           "el-heading": HeadingDefaults,
           "el-menu": MenuDefaults,
+          "el-content": ContentDefaults,
           tagline: Tagline,
           sidebar: SidebarPanel,
           "header-presets": HeaderPresets,
@@ -476,6 +479,15 @@ const elementChoices: Record<string, { key: string; label: string }[]> = {
     ...[1, 2, 3, 4, 5, 6].map((n) => ({ key: `h${n}`, label: `Heading ${n}` })),
     { key: "site-title", label: "Site title" },
   ],
+  // S6b (R18): the atlas's Elements styles for text and tables.
+  content: [
+    { key: "paragraph", label: "Paragraphs" },
+    { key: "quote", label: "Quotes" },
+    { key: "separator", label: "Lines" },
+    { key: "list", label: "Lists" },
+    { key: "table", label: "Tables" },
+    { key: "table-header", label: "Table header cells" },
+  ],
 };
 
 function ElementDefaults({
@@ -516,6 +528,7 @@ const ButtonDefaults = (p: PanelProps) => <ElementDefaults {...p} group="button"
 const LinkDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" />;
 const HeadingDefaults = (p: PanelProps) => <ElementDefaults {...p} group="heading" />;
 const MenuDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" initial="menu" />;
+const ContentDefaults = (p: PanelProps) => <ElementDefaults {...p} group="content" />;
 
 // Tagline: the site's description, shown by the tagline element. The
 // element needs a description, so the text comes first.

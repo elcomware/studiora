@@ -183,7 +183,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(await css(".ribbon-group", "border-right-color")).toBe("rgb(225, 225, 225)");
   expect(await css(".studio", "font-family")).toMatch(/^"Segoe UI"/);
   await page.locator('[data-command="select-container"]').hover();
-  await expect(page.locator('[data-command="select-container"]')).toHaveCSS("background-color", "rgb(234, 242, 255)");
+  await expect(page.locator('[data-command="select-container"]')).toHaveCSS("background-color", "rgb(238, 241, 246)");
   await ribbon.getByRole("tab", { name: "Header" }).click();
   const hues = await page
     .locator(".ribbon-panel .cmd .icon")
@@ -999,6 +999,78 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await library.getByRole("button", { name: "Close" }).click();
   await expect(library).toHaveCount(0);
   await outline.getByRole("button", { name: /^Home/ }).click();
+
+  // S6b (R21, atlas screens 33 and 39): a map and a YouTube video show as
+  // consent placeholders; nothing loads from another site on the canvas.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="insert-map"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".studiora-consent[aria-label='Our place']")).toBeVisible();
+  await page.locator('[data-command="insert-embed"]').click();
+  await inspector.getByLabel("Video ID").fill("M7lc1UVf-VE");
+  await inspector.getByLabel("Title (for screen readers)").fill("Our bakery");
+  await inspector.getByLabel("Shape").selectOption("4:3");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".studiora-consent.studiora-ratio-4-3[aria-label='Our bakery']")).toBeVisible();
+  await expect(canvas.locator("iframe")).toHaveCount(0);
+  for (const label of ["Our bakery", "Our place"]) {
+    await canvas.locator(`.studiora-consent[aria-label='${label}']`).click();
+    await ribbon.getByRole("tab", { name: "Format" }).click();
+    await page.locator('[data-command="delete"]').click();
+    await expect(page.getByText("All changes saved")).toBeVisible();
+  }
+  await expect(canvas.locator(".studiora-consent")).toHaveCount(0);
+
+  // S6b (R18, atlas screen 41): rotate the heading, give it an entrance
+  // that runs only for visitors who allow motion, and (R21, screen 38) an
+  // anchor that a menu item can link to.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="rotate"]').click();
+  await expect(page.locator("#st-rotate")).toBeFocused();
+  await page.locator("#st-rotate").fill("5");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("rotate", "5deg");
+  await page.locator('[data-command="entrance"]').click();
+  await page.locator("#st-animation").selectOption("rise");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("animation-name", "studiora-enter-rise");
+  await page.locator('[data-command="anchor"]').click();
+  await expect(page.locator("#f-anchor")).toBeFocused();
+  await page.locator("#f-anchor").fill("bread");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveAttribute("id", "bread");
+  await ribbon.getByRole("tab", { name: "Menu" }).click();
+  await page.locator('[data-command="menu-editor"]').click();
+  await expect(inspector.locator("option", { hasText: "Section: #bread (Home)" }).first()).toBeAttached();
+  // Back to how it was, through the same commands.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="rotate"]').click();
+  await page.locator("#st-rotate").fill("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.locator('[data-command="entrance"]').click();
+  await page.locator("#st-animation").selectOption("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.locator('[data-command="anchor"]').click();
+  await page.locator("#f-anchor").fill("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).not.toHaveAttribute("id", "bread");
+  await expect(freshHeading).toHaveCSS("animation-name", "none");
+
+  // S6b (R18, atlas screen 13): default looks for quotes, lines, lists and tables.
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="content-defaults"]').click();
+  await expect(page.locator("#el-which option")).toHaveText([
+    "Paragraphs",
+    "Quotes",
+    "Lines",
+    "Lists",
+    "Tables",
+    "Table header cells",
+  ]);
+  await inspector.getByRole("button", { name: "← Page settings" }).click();
 
   // Device widths resize the canvas.
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();

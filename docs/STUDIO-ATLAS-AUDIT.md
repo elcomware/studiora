@@ -29,7 +29,7 @@ b835642.
 | 10 | Content | Page Title (heading, typography), Main, Row and Cell (background, border, margin, padding, shadow, columns, width) | Pages, page settings, templates and parts, page title, template, columns, group, rows and cells; box styles on any selection | Same (Format box styles cover rows and cells) |
 | 11 | Footer | Presets, Layout, Background, Layout, Texture, Effects, Image, Text Areas, Footer Row, Footer Cell, Copyright, Designed By text and link, Social Icons, Typography | Select, background, layout, effects, copyright, footer columns, presets, social icons, credit text and link; Footer › Add image, text area, video | Same. Built: texture and gradient (R16); Footer › Typography (font, size, text colour, weight for the whole footer; the header has the same) (R17) |
 | 12 | Widget areas | Add Row, columns, background, border, shadow, Add Cell, Widget Areas, Draw Position | Widget area, select area; box styles on rows and cells | Same. Built (R19): Widget areas › Row of areas (2, 3 or 4 cells, each its own area) and Add in (header, sidebar, footer) for the position |
-| 13 | Elements | Styles of Button, Input, Pagination, Breadcrumb, Block Quote, Label, Alert, Badges, Line, Headings, Paragraph, Lists, Links, Table, Check Box, Radio Button | Inserts heading, paragraph, button, image, video, images, spacer, group, columns, list, quote, separator, icon, table; defaults for buttons, links, headings in General | Gap: element styles for quote, line, paragraph, lists, table, form fields [R18]. Pagination, breadcrumb, alert, badge and label wait for those elements [R19] |
+| 13 | Elements | Styles of Button, Input, Pagination, Breadcrumb, Block Quote, Label, Alert, Badges, Line, Headings, Paragraph, Lists, Links, Table, Check Box, Radio Button | Inserts heading, paragraph, button, image, video, images, spacer, group, columns, list, quote, separator, icon, table; defaults for buttons, links, headings in General | Built (R18, S6b): Elements › Text and tables sets paragraphs, quotes, lines, lists, tables and table headers. Gap: form fields wait for the contact form [M6]; pagination and breadcrumb styles come with S7 [R19]; alert, badge and label have no element yet |
 | 14 | Content editor | Font, size, grow/shrink, highlight, style, underline, strike, sub/superscript, colour, lists, indent, align, line height, image, video, button, contact form, hyperlink, table rows and columns | Editor tab: bold, italic, link, code, line break; Paragraph: align left, centre, right; Font: size, colour, weight, line height, case; contextual Table tab: rows and columns above, below, left, right, remove; Format: arrange, box, per device | Gap: contact form [R19]. Built (R18, S6a): Editor › Text effects: underline, strike, highlight, subscript, superscript, colour of words |
 | 15 | Modules | Module container, header and content styles | Widget areas are placeholders filled in the CMS | Gap: widget box styles [R19] |
 | 16 | Vertical menu | Sidebar menu with its own button and submenu styles | Menu orientation vertical | Same. Built (R19): Sidebar › Add menu (vertical, never collapsed) and Menu style (its own box styles) |
@@ -59,19 +59,26 @@ Screens 37–43 are v8 desktop features.
 | 30 | Post and content | Featured posts, columns, breadcrumbs on pages and posts, prefix and separator | None | Gap: posts and breadcrumbs [R19] |
 | 31 | Footer settings | Footer texts, credit, social links | Copyright, credit, social icons, columns (R17) | Same |
 | 32 | Colours | Credit colour, block heading colour, post title and hover colours | Element defaults for links, buttons, headings, menus | Gap: block heading and post title colours with R18 element styles and R19 posts |
-| 33 | Map | Map type, latitude, longitude, size, marker | None | Gap: a map element that makes no third-party request until the visitor agrees (M4 privacy) [R21] |
+| 33 | Map | Map type, latitude, longitude, size, marker | None | Built (R21, S6b): Elements › Map, an OpenStreetMap placeholder that loads nothing until the visitor agrees; lat, lng, zoom, label, height |
 | 34 | Contact | Contact form fields, required, captcha keys, messages, admin email | None | Gap: contact form, sent by the CMS (WordPress through the companion plugin) [R19, M6] |
 | 35 | SEO | SEO mode, home, general, web and social, sitemap, advanced | Tagline is the site description | Gap: per-page title and description, Open Graph, sitemap [M4] |
 | 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Built (R22): File › History keeps named versions in `.studiora/history/`, restores one (keeping the replaced design first), compares one with the current design, and deletes one. FTP not offered: export and the CMS's own backups cover it |
 | 37 | Drupal editing | Same Studio, Drupal target | Drupal listed, planned | Gap: Drupal target [M8] |
-| 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Gap: one-page site, sections with anchors that menu items link to [R21]. Bootstrap version not offered: Studiora writes its own CSS |
-| 39 | Custom video | YouTube URL or local file, show controls, keep aspect ratio, width, height, margins | Video element: file or URL, poster, controls; box styles | Gap: YouTube and Vimeo by link, loaded only on consent; aspect ratio [R21] |
+| 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Built (R21, S6b): Format › Anchor on any element; Menu items offer "Section: #anchor" links. Bootstrap version not offered: Studiora writes its own CSS |
+| 39 | Custom video | YouTube URL or local file, show controls, keep aspect ratio, width, height, margins | Video element: file or URL, poster, controls; box styles | Built (R21, S6b): Elements › YouTube or Vimeo, loaded only on consent; video and embed Shape (16:9, 4:3, 1:1, 9:16) |
 | 40 | Copy a section | Clone row | Format › Duplicate on any element | Built (R23): Format › Duplicate, and Copy and Paste (Ctrl+C, Ctrl+V) between pages and projects |
-| 41 | Clone text area | Position (left, top), width, height, angle, alignment, entrance effects and easing, sticky on all slides, copy | Flow layout with box styles, duplicate, per device | Better for responsive pages (no fixed positions). Gap: rotation and entrance animation, respecting reduced motion [R18] |
+| 41 | Clone text area | Position (left, top), width, height, angle, alignment, entrance effects and easing, sticky on all slides, copy | Flow layout with box styles, duplicate, per device | Better for responsive pages (no fixed positions). Built (R18, S6b): Format › Rotate and Entrance (fade, rise, zoom, slides, delay), only for visitors who allow motion |
 | 42 | Import content | Choose pages, menus, footer to import on theme activation | Live preview syncs pages; theme and content stay separate (ADR 0005) | Gap: content export and import [M3] |
 | 43 | Bookmark | Save a section to a library, insert it later | Built (R23): Format › Save to library…; Elements › Library… inserts a saved section in any project, with the images and videos it uses |
 
 ## Progress
+
+- **2026-12-13, S6b switched on.** Codex's X6 merged (both targets compile
+  S6b); Studio's S6b commands are on with e2e steps: map and YouTube
+  placeholders with no third-party request, rotate, entrance, anchors and
+  section links in menus, text and table defaults. Rows 13, 33, 38, 39
+  and 41 updated. The chrome uses the brand quietly (Cobalt FILE tab and
+  primary buttons, slate neutrals) with the monochrome mark and lockup.
 
 - **2026-12-13, S7 Studio built, switched off (branch `claude/s7-ui`).**
   Content › Posts (Post templates, Posts page, One post; Post list,

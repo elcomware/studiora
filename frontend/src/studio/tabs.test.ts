@@ -29,7 +29,12 @@ describe("ribbon", () => {
   // wave. With every switch on, nothing is unbuilt and everything runs, so
   // a switch is never turned on over a half-built command. (This replaces
   // "no unbuilt command at all", which held while no batch was pending.)
-  const gated: Record<string, keyof typeof ready> = { R15: "siteSettings", R16: "regionDepth" };
+  const gated: Record<string, keyof typeof ready> = {
+    "R15 · S5": "siteSettings",
+    "R16 · S5": "regionDepth",
+    "R18 · S6b": "s6b",
+    "R21 · S6b": "s6b",
+  };
   it("has no unbuilt command on any tab once its batch is ready, whatever is selected", () => {
     const saved = { ...ready };
     try {
@@ -66,7 +71,7 @@ describe("ribbon", () => {
           for (const c of g.commands) {
             const where = `${tab.label} › ${c.label}`;
             if (c.unavailable && !allOn) {
-              const wave = /^(R\d+) · S5, waiting for the targets$/.exec(c.unavailable)?.[1] ?? "";
+              const wave = /^(R\d+ · S\d+b?), waiting for the targets$/.exec(c.unavailable)?.[1] ?? "";
               expect(gated[wave], `${where}: ${c.unavailable}`).toBeDefined();
               expect(ready[gated[wave]], `${where} is gated by a switch that is on`).toBe(false);
               continue;

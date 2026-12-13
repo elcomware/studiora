@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import brandIcon from "../assets/studiora-icon.png";
+import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, usePrefs } from "../prefs";
 import { copyNode, readClipboard } from "./clipboard";
@@ -255,7 +255,8 @@ export function Studio(props: StudioProps) {
             setStatus("conflict");
           } else {
             setIssues(out.issues ?? []);
-            setStatus("invalid");
+            // An edit made during the save may fix the problems: save it.
+            setStatus(docRef.current !== snapshot ? "dirty" : "invalid");
           }
         } catch (e) {
           setMessage(errorMessage(e));
@@ -406,7 +407,7 @@ export function Studio(props: StudioProps) {
             <BackButton onBack={props.onBack} />
             {quick}
             <div className="grow title">
-              <img className="app-icon" src={brandIcon} alt="" width={18} height={18} />
+              <img className="app-icon" src={brandMark} alt="" height={16} />
               <strong>{ws.manifest.name}</strong> <span className="muted">— Studiora</span>
             </div>
             <span className="badge" title="Home CMS: live preview and default export">
