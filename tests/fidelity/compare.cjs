@@ -55,7 +55,15 @@ function sample(elements, { properties, text = true }) {
     return {
       tag: element.localName,
       text: text ? element.textContent.replace(/\s+/g, " ").trim() : "",
-      style: Object.fromEntries(properties.map(key => [key, style.getPropertyValue(key)])),
+      // justify-content only acts in flex and grid containers. On a block
+      // container browsers report different spellings ("normal" in the
+      // canvas, "flow-start" from WordPress's layout CSS) for the same
+      // geometry. Record the display instead, so a block/flex mismatch
+      // still fails while a spelling with no effect does not.
+      style: Object.fromEntries(properties.map(key => [key,
+        key === "justify-content" && !/flex|grid/.test(style.display)
+          ? `no effect (display: ${style.display})`
+          : style.getPropertyValue(key)])),
     };
   });
 }

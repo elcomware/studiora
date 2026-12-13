@@ -63,3 +63,26 @@ func TestTokenStyleFallbacks(t *testing.T) {
 		}
 	}
 }
+
+// Found by the fidelity gate: the list, quote and video resets cancelled
+// the flow spacing above them, and slides had none, while WordPress spaces
+// both with the block gap. Resets now sit in :where(); slides space like
+// groups.
+func TestFlowSpacingReachesListsQuotesAndSlides(t *testing.T) {
+	d := loadStarter(t, "simple")
+	css := string(compile(t, ports.Source{Design: d}).Files["site/"+Stylesheet])
+	for _, want := range []string{
+		":where(.list, .quote, .video) { margin: 0; }",
+		".group, .slide { --gap: var(--block-gap); }",
+		".slide > * + * { margin-block-start: var(--gap); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, gone := range []string{".list { margin: 0", ".quote { margin: 0", ".video { margin: 0"} {
+		if strings.Contains(css, gone) {
+			t.Errorf("a reset that beats the flow spacing is back: %q", gone)
+		}
+	}
+}

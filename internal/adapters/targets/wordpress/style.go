@@ -60,6 +60,35 @@ func nodeSelector(n design.Node, class string) string {
 	return ":root ." + class
 }
 
+// linkReach gives the link colour to the links WordPress keeps from it, as
+// the canvas does: there every <a> takes the element layer's link colour
+// unless a rule of that layer is more specific. Core Navigation sets its
+// links to inherit at (0,2,0), above the global link rule, and the outline
+// button variation colours its text and border with currentColor.
+func linkReach(b *strings.Builder, t design.Tokens) {
+	for _, state := range []string{"", ":hover"} {
+		color := map[string]string{}
+		for k, v := range t.Elements["link"+state] {
+			if base, _ := design.SplitProp(k); base == "color" {
+				color[k] = v
+			}
+		}
+		if len(color) == 0 {
+			continue
+		}
+		styleOpts.Rules(b, t, "", ":root .wp-block-navigation a.wp-block-navigation-item__content"+state, color)
+		outline := map[string]string{}
+		for k, v := range color {
+			if _, own := t.Elements["button-outline"+state][k]; !own {
+				outline[k] = v
+			}
+		}
+		if len(outline) > 0 {
+			styleOpts.Rules(b, t, "", ":root .wp-block-button.is-style-outline > .wp-block-button__link:not(.has-text-color)"+state, outline)
+		}
+	}
+}
+
 // customCSS is theme.json styles.css: body, element defaults, node styles.
 func customCSS(d *design.Document) string {
 	var b strings.Builder
@@ -79,6 +108,7 @@ func customCSS(d *design.Document) string {
 			styleOpts.Rules(&b, t, "", wpElementSelectors[key], withoutAssets(m))
 		}
 	}
+	linkReach(&b, t)
 	for _, r := range stylecss.Collect(d) {
 		styleOpts.Rules(&b, t, r.Node.Type, nodeSelector(r.Node, r.Class), withoutAssets(stylecss.Props(r.Node)))
 	}

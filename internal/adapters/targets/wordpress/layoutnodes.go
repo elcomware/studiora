@@ -120,6 +120,16 @@ func layoutCSS(d *design.Document) string {
 		// the first, the block gap between (a template part has no layout).
 		b.WriteString(":root .wp-block-template-part.area > * { margin-block: 0; }\n:root .wp-block-template-part.area > * + * { margin-block-start: var(--wp--style--block-gap, 1.5rem); }\n")
 	}
+	// Lists and quotes as the canvas draws them (html/style.go): the block
+	// gap above, nothing below or beside, the same indent and quote size.
+	if usesType(d, design.NodeList) {
+		b.WriteString(":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-left: 1.5em; }\n")
+	}
+	if usesType(d, design.NodeQuote) {
+		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+			":root .wp-block-quote p { font-size: var(--wp--preset--font-size--large, 1.5rem); }\n" +
+			":root .wp-block-quote cite { display: block; margin-top: .5rem; font-size: var(--wp--preset--font-size--small, .875rem); font-style: normal; }\n")
+	}
 	for _, t := range d.Templates {
 		if t.Sidebar != nil && t.Sidebar.Side == "left" {
 			b.WriteString("@media (min-width: 782px) {\n  :root .wp-block-columns.with-sidebar.sidebar-left { flex-direction: row-reverse; }\n}\n")

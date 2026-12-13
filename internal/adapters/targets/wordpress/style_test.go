@@ -79,3 +79,52 @@ func TestAssetBackgroundsAreReportedOnlyWhenUnshippable(t *testing.T) {
 		t.Error("theme.json custom CSS is inline in the page and must not point at theme files")
 	}
 }
+
+// Found by the fidelity gate (Agency): navigation links and outline buttons
+// showed ink where the canvas shows the link colour.
+func TestLinkColourReachesNavigationAndOutlineButtons(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Tokens.Elements = map[string]map[string]string{
+		"link":       {"color": "contrast", "textDecoration": "none"},
+		"link:hover": {"color": "base"},
+	}
+	css := customCSS(d)
+	for _, want := range []string{
+		":root .wp-block-navigation a.wp-block-navigation-item__content { color: var(--wp--preset--color--contrast); }",
+		":root .wp-block-button.is-style-outline > .wp-block-button__link:not(.has-text-color) { color: var(--wp--preset--color--contrast); }",
+		":root .wp-block-navigation a.wp-block-navigation-item__content:hover { color: var(--wp--preset--color--base); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in\n%s", want, css)
+		}
+	}
+	if strings.Contains(css, "wp-block-navigation-item__content { text-decoration") {
+		t.Error("only the colour is carried, not other link props")
+	}
+	// An outline button with its own colour keeps it.
+	d.Tokens.Elements["button-outline"] = map[string]string{"color": "base"}
+	if strings.Contains(customCSS(d), "is-style-outline > .wp-block-button__link:not(.has-text-color) { color: var(--wp--preset--color--contrast)") {
+		t.Error("the link colour must not override the outline button's own colour")
+	}
+}
+
+// Found by the fidelity gate: WordPress quotes used the body size and lists
+// a 40px indent; the canvas uses the large size and 1.5em.
+func TestListAndQuoteMatchTheCanvas(t *testing.T) {
+	d := loadStarter(t, "simple")
+	if css := customCSS(d); strings.Contains(css, "wp-block-quote") || strings.Contains(css, "wp-block-list") {
+		t.Error("no list or quote CSS when the design has none")
+	}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
+		design.Node{Type: design.NodeList, Props: map[string]string{"items": "a\nb"}},
+		design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "q"}})
+	css := customCSS(d)
+	for _, want := range []string{
+		":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-left: 1.5em; }",
+		":root .wp-block-quote p { font-size: var(--wp--preset--font-size--large, 1.5rem); }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}
