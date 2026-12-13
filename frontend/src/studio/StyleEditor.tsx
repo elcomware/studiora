@@ -154,6 +154,20 @@ function StyleControl(props: {
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;
       break;
+    case "angle":
+      control = (
+        <input
+          id={id}
+          type="number"
+          min={-180}
+          max={180}
+          step={5}
+          value={value}
+          placeholder={props.inherited || "0"}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
+      );
+      break;
     case "fontSize":
       control = (
         <>

@@ -2,6 +2,7 @@ import simpleJSON from "../../../starters/designs/simple.json?raw";
 import iconsGo from "../../../internal/domain/design/icons.go?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import { describe, expect, it } from "vitest";
+import { ready } from "./ready";
 import {
   updatePart,
   updateSite,
@@ -143,8 +144,12 @@ describe("vocabulary", () => {
   });
   it("never offers pending node types, nor a child outside its parent", () => {
     const d = simple();
-    // Every node in the vocabulary is built (S4 closed the last ones), so none may be pending.
-    expect(specs.filter((s) => s.pending).map((s) => s.type)).toEqual([]);
+    // Only S6b's nodes may be pending, and only while ready.s6b is off.
+    // (Replaces "none pending", which held from S4 until S6b's schema.)
+    expect(specs.filter((s) => s.pending).map((s) => s.type)).toEqual(ready.s6b ? [] : ["map", "embed"]);
+    for (const s of specs) if (s.pending) expect(s.pending, s.type).toBe("R21 · S6b");
+    for (const scope of ["page", "part", "template"] as const)
+      for (const t of insertable(d, scope)) expect(t.pending, t.type).toBeUndefined();
     const children = specs.filter((s) => s.parent).map((s) => s.type);
     expect(children).toEqual(expect.arrayContaining(["social-link", "slide", "list-item"]));
     for (const scope of ["page", "part", "template"] as const)

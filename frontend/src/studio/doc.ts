@@ -7,6 +7,8 @@
 // page), the same paths preview output carries in data-studiora and the
 // validator uses in issues.
 
+import { ready } from "./ready";
+
 export type Props = Record<string, string | undefined>;
 export interface DNode {
   type: string;
@@ -1215,6 +1217,52 @@ export const specs: Spec[] = [
       },
     ],
     make: () => ({ type: "video", props: { src: "https://" } }),
+  },
+  // S6b (R21): embeds that ask the visitor before loading anything from
+  // another site. Pending until both targets compile them (ready.s6b).
+  {
+    type: "map",
+    label: "Map",
+    get pending() {
+      return ready.s6b ? undefined : "R21 · S6b";
+    },
+    fields: [
+      { key: "label", label: "Place name", kind: "text", required: true },
+      { key: "lat", label: "Latitude", kind: "text", required: true },
+      { key: "lng", label: "Longitude", kind: "text", required: true },
+      { key: "zoom", label: "Zoom (1–19)", kind: "text" },
+      length("height", "Height"),
+    ],
+    make: () => ({ type: "map", props: { label: "Our place", lat: "51.5074", lng: "-0.1278", zoom: "15" } }),
+  },
+  {
+    type: "embed",
+    label: "YouTube or Vimeo",
+    get pending() {
+      return ready.s6b ? undefined : "R21 · S6b";
+    },
+    fields: [
+      {
+        key: "provider",
+        label: "Site",
+        kind: "select",
+        options: [
+          { value: "youtube", label: "YouTube" },
+          { value: "vimeo", label: "Vimeo" },
+        ],
+        required: true,
+      },
+      { key: "video", label: "Video ID", kind: "text", required: true },
+      { key: "title", label: "Title (for screen readers)", kind: "text", required: true },
+      {
+        key: "ratio",
+        label: "Shape",
+        kind: "select",
+        options: ["16:9", "4:3", "1:1", "9:16"].map((v) => ({ value: v, label: v })),
+      },
+      { key: "start", label: "Start at (seconds)", kind: "text" },
+    ],
+    make: () => ({ type: "embed", props: { provider: "youtube", video: "", title: "Video" } }),
   },
   {
     type: "icon",
