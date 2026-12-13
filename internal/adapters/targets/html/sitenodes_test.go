@@ -100,3 +100,48 @@ func TestMenuOverlayAndSubmenus(t *testing.T) {
 		t.Errorf("submenu click must open with a details element:\n%s", always)
 	}
 }
+
+func TestMegaMenuGroupsNestedItemsInBothMenuLayouts(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Menus[0].Items[0].Items = []design.MenuItem{
+		{Label: "First column", Page: "home"},
+		{Label: "Second column", Page: "home"},
+	}
+	var menu *design.Node
+	var setMega func([]design.Node)
+	setMega = func(nodes []design.Node) {
+		for i := range nodes {
+			if nodes[i].Type == design.NodeMenu {
+				nodes[i].Props["submenu"] = "mega"
+				menu = &nodes[i]
+			}
+			setMega(nodes[i].Children)
+		}
+	}
+	for _, part := range d.Parts {
+		setMega(part.Nodes)
+	}
+	bundle := compile(t, ports.Source{Design: d})
+	markup := string(bundle.Files["site/index.html"])
+	if strings.Count(markup, `<ul class="studiora-mega-panel">`) != 2 || strings.Count(markup, `>Second column</a>`) != 2 {
+		t.Error("both the mobile overlay and desktop bar must group top-level mega items")
+	}
+	// Test the column's links at the renderer boundary while schema validation
+	// rejects the empty children of third-level menu items.
+	d.Menus[0].Items[0].Items[0].Items = []design.MenuItem{{Label: "Nested link", Page: "home"}}
+	if menu == nil {
+		t.Fatal("simple has no menu")
+	}
+	r := renderer{doc: d}
+	r.menu(*menu, "", "")
+	if markup := r.b.String(); strings.Count(markup, `>Nested link</a>`) != 2 || strings.Count(markup, `class="studiora-mega-panel"`) != 2 {
+		t.Error("a column's links must be rendered in both menus without creating a second panel")
+	}
+	css := string(bundle.Files["site/"+Stylesheet])
+	for _, selector := range []string{`.has-studiora-mega:is(:hover, :focus-within) > .studiora-mega-panel`,
+		`.menu-overlay .has-studiora-mega > .studiora-mega-panel`} {
+		if !strings.Contains(css, selector) {
+			t.Errorf("mega menu CSS is missing %s", selector)
+		}
+	}
+}

@@ -125,8 +125,12 @@ func TestPageLandmarks(t *testing.T) {
 						t.Errorf("%s: %q outside the skip link's main landmark", filename, marker)
 					}
 				}
-				if !strings.Contains(html, `data-studiora="page:`) {
-					t.Errorf("%s: missing page node selection marks", filename)
+				scope := "page:"
+				if strings.HasPrefix(filename, path.Join(b.Root, design.PreviewPosts)+"/") {
+					scope = "template:index/"
+				}
+				if !strings.Contains(html, `data-studiora="`+scope) {
+					t.Errorf("%s: missing %s node selection marks", filename, scope)
 				}
 			}
 		})

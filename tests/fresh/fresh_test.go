@@ -84,6 +84,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", siteSettings,
 			map[string][]byte{"icon.png": png, "paper.png": png, "preview.png": png, "depth.webm": regionprobe.VideoBytes()}, "site-settings"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", consentHeader, nil, "consent"},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", postTemplates, nil, "post-templates"},
 		// The gallery starters (R14) with the assets they ship.
 		{project.KindTheme, "agency", "theme", "wp-block-site-title", nil, nil, ""},
 		{project.KindTheme, "portfolio", "theme", "studiora-slideshow.js", nil, nil, ""},
@@ -136,15 +137,21 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
-			siteSettingsFlag, consentFlag := "0", "0"
+			siteSettingsFlag, consentFlag, postTemplatesFlag := "0", "0", "0"
 			switch c.label {
 			case "site-settings":
 				checkThemeScreenshot(t, res.Artifacts[0].Path)
 				siteSettingsFlag = "1"
 			case "consent":
 				consentFlag = "1"
+			case "post-templates":
+				postTemplatesFlag = "1"
 			}
-			cmd.Env = append(os.Environ(), "STUDIORA_FRESH_SITE_SETTINGS="+siteSettingsFlag, "STUDIORA_FRESH_CONSENT="+consentFlag)
+			cmd.Env = append(os.Environ(),
+				"STUDIORA_FRESH_SITE_SETTINGS="+siteSettingsFlag,
+				"STUDIORA_FRESH_CONSENT="+consentFlag,
+				"STUDIORA_FRESH_POST_TEMPLATES="+postTemplatesFlag,
+			)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("fresh WordPress verification failed: %v", err)
@@ -264,6 +271,27 @@ func consentHeader(d *design.Document) []string {
 		"studiora-ratio-1-1", "studiora-ratio-4-3",
 		"rotate: -9deg", "animation-name: studiora-enter-rise", "animation-delay: 300ms",
 	}
+}
+
+// postTemplates uses native WordPress routing. The stock verifier seeds
+// real posts and a category after activation, before installing the companion.
+func postTemplates(d *design.Document) []string {
+	header := design.Node{Type: design.NodePart, Props: map[string]string{"ref": d.Parts[0].ID}}
+	crumbs := design.Node{Type: design.NodeBreadcrumbs, Props: map[string]string{"home": "Stock home", "separator": "»"}}
+	title := design.Node{Type: design.NodePostTitle, Props: map[string]string{"level": "2", "link": "true"}}
+	d.Templates = append(d.Templates,
+		design.Template{ID: "single", Name: "Post", Nodes: []design.Node{
+			header, crumbs, {Type: design.NodePostTitle, Props: map[string]string{"level": "1"}},
+			{Type: design.NodePostDate}, {Type: design.NodePostAuthor}, {Type: design.NodePostCategories}, {Type: design.NodeContent},
+		}},
+		design.Template{ID: "archive", Name: "Archive", Nodes: []design.Node{
+			header, crumbs, {Type: design.NodePageTitle},
+			{Type: design.NodePostList, Props: map[string]string{"source": "current", "layout": "grid", "columns": "3"},
+				Children: []design.Node{title, {Type: design.NodePostExcerpt, Props: map[string]string{"words": "13"}}}},
+			{Type: design.NodePagination, Props: map[string]string{"style": "numbers"}},
+		}},
+	)
+	return nil
 }
 
 // siteSettings exercises the theme's own hooks without the companion plugin.

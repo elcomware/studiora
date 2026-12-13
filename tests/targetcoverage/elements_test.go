@@ -34,6 +34,13 @@ func TestEveryElementDefaultIsCompiledOrReported(t *testing.T) {
 		"list":                 {".list", ":root .wp-block-list"},
 		"table":                {".table", ":root .wp-block-table"},
 		"table-header":         {".table thead th", ":root .wp-block-table :where(thead) th"},
+		"widget":               {".area > :where(*)", ":root :where(.wp-block-template-part.area) > :where(*)"},
+		"widget-title":         {".area :where(h1, h2, h3, h4, h5, h6)", ":root :where(.wp-block-template-part.area) :where(h1, h2, h3, h4, h5, h6)"},
+		"post-title":           {".studiora-post-title", ":root .studiora-post-title"},
+		"post-title:hover":     {".studiora-post-title > a:hover", ":root .studiora-post-title > a:hover"},
+		"post-meta":            {".studiora-post-meta", ":root .studiora-post-meta"},
+		"breadcrumbs":          {".studiora-breadcrumbs", ":root .studiora-breadcrumbs"},
+		"pagination":           {".studiora-pagination", ":root .studiora-pagination"},
 	}
 	position := map[string]int{html.ID: 0, wordpress.ID: 1}
 	for _, target := range targets {

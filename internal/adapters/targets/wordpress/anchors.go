@@ -43,6 +43,9 @@ func dynamicAnchorBlock(node design.NodeType) string {
 	case design.NodePageTitle:
 		return "core/post-title"
 	default:
+		if block := postBlock(node); block != "" {
+			return "core/" + block
+		}
 		return ""
 	}
 }
@@ -80,7 +83,11 @@ func usesDynamicAnchors(d *design.Document) bool {
 // versions before server-side anchor support. Native IDs take precedence.
 func writeAnchorHook(b *strings.Builder) {
 	fmt.Fprintf(b, `add_filter( 'render_block', function ( $content, $block ) {
-	static $blocks = array( 'core/site-title', 'core/navigation', 'core/social-link', 'core/template-part', 'core/post-content', 'core/post-title' );
+	static $blocks = array(
+		'core/site-title', 'core/navigation', 'core/social-link', 'core/template-part',
+		'core/post-content', 'core/post-title', 'core/query-title', 'core/post-date', 'core/post-author',
+		'core/post-terms', 'core/post-excerpt', 'core/post-featured-image', 'core/read-more', 'core/query-pagination'
+	);
 	$class_name = $block['attrs']['className'] ?? '';
 	if ( ! is_string( $class_name ) || ! in_array( $block['blockName'] ?? '', $blocks, true ) ) {
 		return $content;

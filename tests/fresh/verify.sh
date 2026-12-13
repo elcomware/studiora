@@ -119,6 +119,57 @@ fi
 grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$page" && fail "PHP errors on a page"
 pass "page template renders the page title with no PHP errors"
 
+if [[ ${STUDIORA_FRESH_POST_TEMPLATES:-0} == 1 ]]; then
+  seed=$(wp eval '
+    $term = wp_insert_term("Stock S7 archive", "category", array("slug" => "stock-s7"));
+    if (is_wp_error($term)) { WP_CLI::error($term); }
+    $category = (int) $term["term_id"];
+    $posts = array();
+    foreach (array("Third", "Second", "First") as $offset => $name) {
+      $date = sprintf("2026-01-%02d 12:00:00", $offset + 1);
+      $id = wp_insert_post(array(
+        "post_title" => "Stock article " . $name,
+        "post_content" => "<!-- wp:paragraph --><p>Stock body for " . $name . "</p><!-- /wp:paragraph -->",
+        "post_excerpt" => "Stock excerpt for " . $name . " with distinct fixture text.",
+        "post_date" => $date,
+        "post_date_gmt" => $date,
+        "post_author" => 1,
+        "post_status" => "publish",
+        "post_type" => "post",
+        "post_category" => array($category),
+      ), true);
+      if (is_wp_error($id)) { WP_CLI::error($id); }
+      $posts[] = $id;
+    }
+    update_option("posts_per_page", 2);
+    printf("%d %d", $category, $posts[0]);
+  ') || fail "failed to seed stock S7 posts"
+  read -r category post_id <<<"$seed"
+  [[ $category =~ ^[0-9]+$ && $post_id =~ ^[0-9]+$ ]] || fail "post fixture returned invalid IDs"
+  site="http://127.0.0.1:$port"
+  archive=$(curl -fsSL "$site/?cat=$category")
+  archive_two=$(curl -fsSL "$site/?cat=$category&paged=2")
+  single=$(curl -fsSL "$site/?p=$post_id")
+  search=$(curl -fsSL -G --data-urlencode 's=Stock article Second' "$site/")
+  for response in "$archive" "$archive_two" "$single" "$search"; do
+    grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$response" && fail "PHP errors on an S7 stock route"
+  done
+  [[ $archive == *'wp-block-post-template'* && $archive == *'columns-3'* && $archive == *'Stock article First'* &&
+     $archive == *'Stock article Second'* && $archive != *'Stock article Third'* &&
+     $archive == *'wp-block-query-pagination'* ]] ||
+    fail "category archive did not render the native paginated grid (HTML: $(save posts-archive "$archive"))"
+  [[ $archive_two == *'Stock article Third'* && $archive_two != *'Stock article First'* ]] ||
+    fail "native pagination did not advance the category results (HTML: $(save posts-page-two "$archive_two"))"
+  [[ $single == *'studiora-post-title'* && $single == *'Stock article Third'* &&
+     $single == *'Stock body for Third'* && $single == *'<time datetime='* &&
+     $single == *'studiora-breadcrumbs'* && $single == *'Stock home'* && $single == *'aria-current="page"'* ]] ||
+    fail "single template lost post fields, content, or breadcrumbs (HTML: $(save posts-single "$single"))"
+  [[ $search == *'wp-block-post-template'* && $search == *'Stock article Second'* &&
+     $search != *'Stock article First'* ]] ||
+    fail "search did not use the archive layout and route filters (HTML: $(save posts-search "$search"))"
+  pass "native single, category grid, pagination, and search render without the companion plugin"
+fi
+
 else
 wp plugin install /exports/export.zip --activate >/dev/null || fail "plugin zip did not install"
 slug=$(wp plugin list --status=active --field=name)

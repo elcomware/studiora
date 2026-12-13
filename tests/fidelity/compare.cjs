@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { verifyFadeAutoplay, verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
 const { verifyRegionProbe, verifySiteSettings } = require("./regionprobe.cjs");
 const { createConsentTraffic, verifyS6bProbe } = require("./s6bprobe.cjs");
+const { verifyS7Probe } = require("./s7probe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -321,6 +322,57 @@ function requireCoverage(pair, view, snapshot, target) {
   }
 }
 
+async function captureS7Pair(browser, canvas, wordpress, pair, view, width, output, differences) {
+  const traces = await Promise.all([
+    { target: "Canvas", key: "canvas", page: canvas, url: pair.canvas },
+    { target: "WordPress", key: "wordpress", page: wordpress, url: pair.wordpress },
+  ].map(async trace => {
+    const origin = new URL(trace.url).origin;
+    const external = [];
+    const images = [];
+    const handle = route => {
+      const request = route.request();
+      const url = request.url();
+      if (new URL(url).origin !== origin) {
+        external.push(url);
+        return route.abort();
+      }
+      if (trace.key === "canvas" && ["image", "media"].includes(request.resourceType())) images.push(url);
+      return route.continue();
+    };
+    await trace.page.route("**/*", handle);
+    return { ...trace, external, images, handle };
+  }));
+  const snapshots = { viewport: { width, height: 800 } };
+  try {
+    const responses = await Promise.all(traces.map(trace => visit(trace.page, trace.url)));
+    await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
+    await Promise.all(traces.map(async (trace, index) => {
+      const { target, key, page, external, images } = trace;
+      const snapshot = snapshots[key] = {
+        adminToolbar: await page.locator("#wpadminbar").isVisible(),
+      };
+      try {
+        assert.equal(await page.locator("#wpadminbar").count(), 0, `${pair.name}/${view} ${target} admin toolbar absent`);
+        snapshot.s7Probe = await verifyS7Probe(page, pair.s7Probe, {
+          target, width, contentSecurityPolicy: responses[index].headers()["content-security-policy"],
+        });
+        assert.deepEqual(external, [], `${pair.name}/${view} ${target} post probe external requests`);
+        const icons = await page.locator('link[rel~="icon"]').evaluateAll(links => links.map(link => link.href));
+        snapshot.postMediaRequests = images.filter(url => !icons.includes(url));
+        assert.deepEqual(snapshot.postMediaRequests, [], `${pair.name}/${view} ${target} sample post requested media`);
+      } catch (error) {
+        snapshot.s7Probe = { error: error.message };
+        differences.push(error.message);
+      }
+    }));
+    await fs.writeFile(`${output}.json`, JSON.stringify(snapshots, null, 2));
+    console.log(`Compared ${pair.name}/${view} (${output}.png)`);
+  } finally {
+    await Promise.all(traces.map(trace => trace.page.unroute("**/*", trace.handle)));
+  }
+}
+
 async function main() {
   const pairs = JSON.parse(await fs.readFile("/check/pages.json", "utf8"));
   const browser = await chromium.launch();
@@ -334,8 +386,9 @@ async function main() {
       let visitorWordPress;
       try {
         for (const pair of pairs) {
-          if (pair.s6bProbe) {
-            // Consent is measured as a visitor. The logged-in toolbar can
+          const visitor = pair.s6bProbe || pair.s7Probe;
+          if (visitor) {
+            // Measure consent and posts as a visitor. The logged-in toolbar can
             // request an external avatar independently of the authored page.
             visitorWordPress ??= await browser.newPage({ ...options, serviceWorkers: "block" });
             const visitorContext = visitorWordPress.context();
@@ -345,7 +398,12 @@ async function main() {
               url: new URL("/", pair.wordpress).href,
             }]);
           }
-          const wordpress = pair.s6bProbe ? visitorWordPress : adminWordPress;
+          const wordpress = visitor ? visitorWordPress : adminWordPress;
+          const output = `/out/${pair.name}-${view}`;
+          if (pair.s7Probe) {
+            await captureS7Pair(browser, canvas, wordpress, pair, view, width, output, differences);
+            continue;
+          }
           if (pair.layoutProbe) {
             await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "reduce" })));
           }
@@ -365,7 +423,6 @@ async function main() {
             assert.equal(await wordpress.locator("#wpadminbar").count(), 0,
               `${pair.name}/${view} WordPress admin toolbar absent in the consent probe's visitor session`);
           }
-          const output = `/out/${pair.name}-${view}`;
           await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
           const snapshots = await Promise.all([inspect(canvas, 0, pair), inspect(wordpress, 1, pair)]);
           [snapshots[0].navigation, snapshots[1].navigation] =

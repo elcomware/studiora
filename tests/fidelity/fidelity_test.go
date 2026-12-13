@@ -42,6 +42,7 @@ import (
 	"studiora/tests/fidelity/fixtures/layoutprobe"
 	"studiora/tests/fidelity/fixtures/regionprobe"
 	"studiora/tests/fidelity/fixtures/s6bprobe"
+	"studiora/tests/fidelity/fixtures/s7probe"
 )
 
 // Match the browser version pinned by the existing browser checks.
@@ -67,6 +68,7 @@ type pagePair struct {
 	LayoutProbe *layoutprobe.Probe `json:"layoutProbe,omitempty"`
 	RegionProbe *regionprobe.Probe `json:"regionProbe,omitempty"`
 	S6bProbe    *s6bprobe.Probe    `json:"s6bProbe,omitempty"`
+	S7Probe     *s7probe.Probe     `json:"s7Probe,omitempty"`
 }
 
 func TestCanvasMatchesWordPress(t *testing.T) {
@@ -153,6 +155,7 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 			t.Fatal(err)
 		}
 		s6b = s6bprobe.Add(&doc)
+		s7probe.Add(&doc)
 	}
 	if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 		t.Fatal(err)
@@ -192,6 +195,29 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 	}
 	if len(pairs) < 2 {
 		t.Fatalf("expected the probe and at least one published starter page, got %d pages", len(pairs))
+	}
+	if id == starters.BlankID {
+		seed, err := s7probe.Seed(ctx, site.URL)
+		if err != nil {
+			t.Fatalf("seed S7 posts in the disposable WordPress fixture: %v", err)
+		}
+		if len(seed.Posts) != len(design.SamplePosts) || len(seed.Posts) == 0 {
+			t.Fatalf("missing seeded S7 posts: %+v", seed.Posts)
+		}
+		t.Logf("seeded %d S7 posts in WordPress archive %s", len(seed.Posts), seed.Archive)
+		canvasHome := canvas + desktop.PreviewURL(workspace.Manifest.ID, "")
+		archiveCanvas := canvas + desktop.PreviewURL(workspace.Manifest.ID, design.PreviewPosts+"/")
+		first := seed.Posts[0]
+		archiveProbe := &s7probe.Probe{
+			Kind: "archive", CanvasHome: canvasHome, CanvasArchive: archiveCanvas,
+			WordPressHome: site.URL + "/", Posts: seed.Posts,
+		}
+		singleProbe := *archiveProbe
+		singleProbe.Kind = "single"
+		pairs = append(pairs,
+			pagePair{Name: s7probe.ArchiveName, Canvas: archiveCanvas, WordPress: seed.Archive, S7Probe: archiveProbe},
+			pagePair{Name: s7probe.SingleName, Canvas: archiveCanvas + first.Slug + "/", WordPress: first.WordPress, S7Probe: &singleProbe},
+		)
 	}
 	runBrowser(t, output, pairs)
 }
@@ -288,7 +314,7 @@ func runBrowser(t *testing.T, output string, pairs []pagePair) {
 	}
 	for name, contents := range map[string][]byte{
 		"compare.cjs": compareScript, "pages.json": manifest, "layoutprobe.cjs": layoutprobe.Browser,
-		"regionprobe.cjs": regionprobe.Browser, "s6bprobe.cjs": s6bprobe.Browser,
+		"regionprobe.cjs": regionprobe.Browser, "s6bprobe.cjs": s6bprobe.Browser, "s7probe.cjs": s7probe.Browser,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
 			t.Fatal(err)

@@ -40,6 +40,13 @@ var wpElementSelectors = map[string]string{
 	"paragraph": ":root p:where(:not(.wp-block-site-title, .site-tagline, .copyright, .wp-block-quote p))",
 	"quote":     ":root .wp-block-quote", "separator": ":root .wp-block-separator", "list": ":root .wp-block-list",
 	"table": ":root .wp-block-table", "table-header": ":root .wp-block-table :where(thead) th",
+	"widget":           ":root :where(.wp-block-template-part.area) > :where(*)",
+	"widget-title":     ":root :where(.wp-block-template-part.area) :where(h1, h2, h3, h4, h5, h6)",
+	"post-title":       ":root .studiora-post-title",
+	"post-title:hover": ":root .studiora-post-title > a:hover",
+	"post-meta":        ":root .studiora-post-meta",
+	"breadcrumbs":      ":root .studiora-breadcrumbs",
+	"pagination":       ":root .studiora-pagination",
 }
 
 func elementNodeType(key string) design.NodeType {
@@ -112,6 +119,12 @@ func customCSS(d *design.Document) string {
 	t := d.Tokens
 	b.WriteString(layoutCSS(d))
 	b.WriteString(depthLayoutCSS(d))
+	if usesType(d, design.NodeBreadcrumbs) {
+		b.WriteString(breadcrumbsCSS)
+	}
+	if usesMegaMenu(d) {
+		writeMegaCSS(&b)
+	}
 	if usesType(d, design.NodeIcon) {
 		b.WriteString(".studiora-icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }\n")
 	}

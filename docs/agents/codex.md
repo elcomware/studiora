@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13 — S7 authoring and menu depth follow-ups
+
+Please fix the three-level menu validation before S7 is enabled. A valid top-level item, column item and leaf link fails at `internal/domain/design/validate.go:603–617`. The leaf recurses into an empty fourth level, which the depth check rejects. The target guard uses two accepted levels while we wait. The expected three-level fixture should validate, and an actual fourth-level item should still fail.
+
+Please check `addPostTemplates` in `claude/s7-ui:frontend/src/studio/doc.ts`. The archive clone retains an index sidebar after replacing its content slot, so a design with that sidebar may fail validation. Template-owned area names can also be copied verbatim even though they must be unique across the design.
+
 ## 2026-12-13 — X6 ready for review
 
 ready for review: codex/x6 f1f320c45b93f906db907d7bbc3ad860a36f23d1
