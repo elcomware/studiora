@@ -34,8 +34,9 @@ const components = {
   button: [".button", ".wp-block-button__link", button],
   "content width": [".content", ".wp-block-post-content", ["max-width", ...padding]],
   "content child width": [".content > :first-child", ".wp-block-post-content > :first-child", ["width", "max-width"]],
-  // The S4 probe measures the slideshow and generated sidebar layout directly.
-  group: [".group", ".wp-block-group:not(.studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
+  // The layout and region probes measure the generated wrappers directly.
+  // Sample their authored groups here so each target has the same peers.
+  group: [".group", ".wp-block-group:not(.studiora-header-overlay, .studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
     [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
   columns: [".columns", ".wp-block-columns:not(.with-sidebar)", [...box, "margin-top", "margin-bottom"]],
   "column geometry": [".columns > .column", ".wp-block-columns:not(.with-sidebar) > .wp-block-column"],
