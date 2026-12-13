@@ -13,8 +13,10 @@ import (
 // blockWriter turns design nodes into WordPress block markup, the format of
 // block theme templates and parts.
 type blockWriter struct {
-	doc *design.Document
-	b   strings.Builder
+	doc  *design.Document
+	year int    // Source.Year, for copyright
+	name string // the site's name
+	b    strings.Builder
 }
 
 // attrJSON serialises block attributes the way WordPress does, so the
@@ -161,10 +163,15 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeMenu:
 		w.menu(n)
 	case design.NodePart:
-		part, _ := w.doc.Part(n.Prop("ref"))
-		attrs := map[string]any{"slug": part.ID, "area": string(part.Area)}
-		classed(n, attrs)
-		w.void("template-part", attrs)
+		w.templatePart(n)
+	case design.NodeSiteLogo:
+		w.siteLogo(n)
+	case design.NodeSiteTagline:
+		w.paragraph(n, "site-tagline", w.doc.Meta.Description)
+	case design.NodeCopyright:
+		w.paragraph(n, "copyright", design.CopyrightText(n, w.name, w.year))
+	case design.NodeSocialLinks:
+		w.socialLinks(n)
 	case design.NodeContent:
 		attrs := map[string]any{"layout": map[string]any{"type": "constrained"}}
 		classed(n, attrs)
@@ -248,10 +255,20 @@ func (w *blockWriter) group(n design.Node) {
 // carries its menu without depending on imported content.
 func (w *blockWriter) menu(n design.Node) {
 	m, _ := w.doc.Menu(n.Prop("menu"))
+	overlay := n.Prop("overlay")
+	if overlay == "" {
+		overlay = "mobile"
+	}
 	attrs := map[string]any{
-		"overlayMenu": "mobile", "ariaLabel": m.Name,
+		"overlayMenu": overlay, "ariaLabel": m.Name,
 		"overlayBackgroundColor": w.doc.Tokens.Base.Background,
 		"overlayTextColor":       w.doc.Tokens.Base.Text,
+	}
+	if n.Prop("orientation") == "vertical" {
+		attrs["layout"] = map[string]any{"type": "flex", "orientation": "vertical"}
+	}
+	if n.Prop("submenu") == "click" {
+		attrs["openSubmenusOnClick"] = true
 	}
 	classed(n, attrs)
 	w.open("navigation", attrs)

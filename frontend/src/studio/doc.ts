@@ -325,6 +325,25 @@ export function setColor(doc: Doc, slug: string, value: string): Doc {
   return next;
 }
 
+// updatePart changes a part's settings (sticky); false removes the flag.
+export function updatePart(doc: Doc, id: string, patch: { sticky?: boolean }): Doc {
+  const next = clone(doc);
+  const part = next.parts?.find((p) => p.id === id);
+  if (!part) return doc;
+  if (patch.sticky !== undefined) {
+    if (patch.sticky) part.sticky = true;
+    else delete part.sticky;
+  }
+  return next;
+}
+
+// setMeta changes the design's description (the site tagline).
+export function setDescription(doc: Doc, description: string): Doc {
+  const next = clone(doc);
+  next.meta.description = description;
+  return next;
+}
+
 // ---- Tokens ------------------------------------------------------------------
 
 export type Tokens = Doc["tokens"];
@@ -573,13 +592,42 @@ export const specs: Spec[] = [
   {
     type: "menu",
     label: "Menu",
-    fields: [{ key: "menu", label: "Menu", kind: "menu", required: true }],
+    fields: [
+      { key: "menu", label: "Menu", kind: "menu", required: true },
+      {
+        key: "orientation",
+        label: "Orientation",
+        kind: "select",
+        options: [
+          { value: "", label: "Horizontal" },
+          { value: "vertical", label: "Vertical" },
+        ],
+      },
+      {
+        key: "overlay",
+        label: "Collapse behind a menu button",
+        kind: "select",
+        options: [
+          { value: "", label: "On phones" },
+          { value: "always", label: "Always" },
+          { value: "never", label: "Never" },
+        ],
+      },
+      {
+        key: "submenu",
+        label: "Submenus open",
+        kind: "select",
+        options: [
+          { value: "", label: "On hover" },
+          { value: "click", label: "On click" },
+        ],
+      },
+    ],
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
   },
   {
     type: "site-logo",
     label: "Site logo",
-    pending: "R4",
     fields: [
       { key: "src", label: "Image", kind: "image", required: true },
       { key: "alt", label: "Alternative text", kind: "text" },
@@ -590,7 +638,6 @@ export const specs: Spec[] = [
   {
     type: "site-tagline",
     label: "Site tagline",
-    pending: "R4",
     fields: [align],
     make: () => ({ type: "site-tagline" }),
   },
@@ -598,7 +645,6 @@ export const specs: Spec[] = [
     type: "social-links",
     label: "Social links",
     container: true,
-    pending: "R4",
     fields: [
       { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end") },
       { key: "size", label: "Icon size", kind: "select", options: opts("", "small", "normal", "large") },
@@ -612,7 +658,6 @@ export const specs: Spec[] = [
     type: "social-link",
     label: "Social link",
     parent: "social-links",
-    pending: "R4",
     fields: [
       {
         key: "service",
@@ -629,7 +674,6 @@ export const specs: Spec[] = [
   {
     type: "copyright",
     label: "Copyright",
-    pending: "R7",
     fields: [
       { key: "holder", label: "Holder (default: site name)", kind: "text" },
       { key: "from", label: "From year", kind: "text" },

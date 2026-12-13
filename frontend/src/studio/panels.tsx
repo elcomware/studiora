@@ -1,7 +1,18 @@
 import { AssetsPanel } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useState } from "react";
-import { setStyleToken, tokenSlug, tokenUses, updateTokens, type Doc, type TokenList } from "./doc";
+import {
+  findFirst,
+  insertNear,
+  setDescription,
+  setStyleToken,
+  spec,
+  tokenSlug,
+  tokenUses,
+  updateTokens,
+  type Doc,
+  type TokenList,
+} from "./doc";
 import { StyleFields } from "./StyleEditor";
 
 // Site-wide panels opened from the ribbon (General, Body). They edit the
@@ -20,10 +31,12 @@ export type Panel =
   | "el-button"
   | "el-link"
   | "el-heading"
+  | "el-menu"
+  | "tagline"
   | "menu"
   | "assets";
 
-type PanelProps = { doc: Doc; onChange: (d: Doc) => void };
+type PanelProps = { doc: Doc; onChange: (d: Doc, select?: string) => void };
 
 export const panelTitles: Record<Exclude<Panel, "">, string> = {
   colors: "Site colours",
@@ -36,6 +49,8 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "el-button": "Element defaults",
   "el-link": "Element defaults",
   "el-heading": "Element defaults",
+  "el-menu": "Element defaults",
+  tagline: "Tagline",
   menu: "Menu items",
   assets: "Images",
 };
@@ -57,6 +72,8 @@ export function SitePanel(
           "el-button": ButtonDefaults,
           "el-link": LinkDefaults,
           "el-heading": HeadingDefaults,
+          "el-menu": MenuDefaults,
+          tagline: Tagline,
           menu: MenuEditor,
         }[props.panel];
   return (
@@ -429,9 +446,14 @@ const elementChoices: Record<string, { key: string; label: string }[]> = {
   ],
 };
 
-function ElementDefaults({ doc, onChange, group }: PanelProps & { group: keyof typeof elementChoices }) {
+function ElementDefaults({
+  doc,
+  onChange,
+  group,
+  initial,
+}: PanelProps & { group: keyof typeof elementChoices; initial?: string }) {
   const choices = elementChoices[group];
-  const [el, setEl] = useState(choices[0].key);
+  const [el, setEl] = useState(initial ?? choices[0].key);
   return (
     <>
       <p className="muted small">The default look. An element with its own style keeps it.</p>
@@ -461,3 +483,39 @@ function ElementDefaults({ doc, onChange, group }: PanelProps & { group: keyof t
 const ButtonDefaults = (p: PanelProps) => <ElementDefaults {...p} group="button" />;
 const LinkDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" />;
 const HeadingDefaults = (p: PanelProps) => <ElementDefaults {...p} group="heading" />;
+const MenuDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" initial="menu" />;
+
+// Tagline: the site's description, shown by the tagline element. The
+// element needs a description, so the text comes first.
+function Tagline({ doc, onChange }: PanelProps) {
+  const header = doc.parts?.find((p) => p.area === "header");
+  const scope = header ? `part:${header.id}` : "";
+  const shown = scope ? findFirst(doc, scope, "site-tagline") : "";
+  const text = doc.meta.description;
+  const add = () => {
+    if (!header) return;
+    const anchor = findFirst(doc, scope, "site-title");
+    const first = header.nodes?.[0];
+    const fallback = first && spec(first.type)?.container ? `${scope}/0` : scope;
+    const r = insertNear(doc, anchor, fallback, { type: "site-tagline" });
+    if (r) onChange(r.doc, r.path);
+  };
+  return (
+    <>
+      <p className="muted small">A short line about the site. Search engines use it too, as the site's description.</p>
+      <div className="field compact">
+        <label htmlFor="site-description">Tagline text</label>
+        <textarea id="site-description" rows={2} value={text} onChange={(e) => onChange(setDescription(doc, e.target.value))} />
+      </div>
+      {!header ? (
+        <p className="muted small">This design has no header to show it in.</p>
+      ) : shown ? (
+        <button onClick={() => onChange(doc, shown)}>Select it in the header</button>
+      ) : (
+        <button onClick={add} disabled={!text.trim()} title={text.trim() ? undefined : "Write the tagline first"}>
+          Show it in the header
+        </button>
+      )}
+    </>
+  );
+}

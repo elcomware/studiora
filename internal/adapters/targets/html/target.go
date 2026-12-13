@@ -354,17 +354,26 @@ func (r *renderer) node(np string, n design.Node) {
 		}
 		r.w("<h%s%s%s><a href=\"%s\">%s</a></h%s>", level, classAttr("site-title", sc), m, home, esc(r.siteName()), level)
 	case design.NodeMenu:
-		menu, _ := r.doc.Menu(n.Prop("menu"))
-		r.w("<nav%s aria-label=\"%s\"%s>", classAttr("menu", sc), esc(menu.Name), m)
-		r.menuItems(menu.Items)
-		r.w("</nav>")
+		r.menu(n, m, sc)
+	case design.NodeSiteLogo:
+		r.siteLogo(n, m, sc)
+	case design.NodeSiteTagline:
+		r.siteTagline(n, m, sc)
+	case design.NodeSocialLinks:
+		r.socialLinks(np, n, m, sc)
+	case design.NodeCopyright:
+		r.copyright(n, m, sc)
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
 		tag := partLandmark(part.Area)
 		if tag != "div" && hasPartLandmark(part.Nodes, tag) {
 			tag = "div"
 		}
-		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, sc), m)
+		sticky := ""
+		if part.Sticky {
+			sticky = "is-sticky"
+		}
+		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, sticky, sc), m)
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
 	case design.NodeContent:
@@ -376,25 +385,39 @@ func (r *renderer) node(np string, n design.Node) {
 	}
 }
 
-func (r *renderer) menuItems(items []design.MenuItem) {
+func (r *renderer) menuItems(items []design.MenuItem, click bool) {
 	if len(items) == 0 {
 		return
 	}
 	r.w("<ul>")
 	for _, it := range items {
-		href := it.URL
-		current := ""
-		if it.Page != "" {
-			href = r.pageHref(it.Page)
-			if it.Page == r.pageCur.ID {
-				current = ` aria-current="page"`
-			}
-		}
-		r.w("<li><a href=\"%s\"%s>%s</a>", esc(href), current, esc(it.Label))
-		r.menuItems(it.Items)
-		r.w("</li>")
+		r.menuItem(it, click)
 	}
 	r.w("</ul>")
+}
+
+func (r *renderer) menuItem(it design.MenuItem, click bool) {
+	href := it.URL
+	current := ""
+	if it.Page != "" {
+		href = r.pageHref(it.Page)
+		if it.Page == r.pageCur.ID {
+			current = ` aria-current="page"`
+		}
+	}
+	if click && len(it.Items) > 0 {
+		// The label opens the submenu; the link itself is its first entry.
+		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", esc(it.Label))
+		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, esc(it.Label))
+		for _, sub := range it.Items {
+			r.menuItem(sub, click)
+		}
+		r.w("</ul></details></li>")
+		return
+	}
+	r.w("<li><a href=\"%s\"%s>%s</a>", esc(href), current, esc(it.Label))
+	r.menuItems(it.Items, click)
+	r.w("</li>")
 }
 
 func alignClass(n design.Node) string {

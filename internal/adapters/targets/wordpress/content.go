@@ -48,7 +48,7 @@ func compileLiveContent(src ports.Source) (export.Bundle, error) {
 	d := src.Design
 	out := liveContent{Version: ContentVersion, Pages: []LivePage{}}
 	for _, p := range d.Pages {
-		w := &blockWriter{doc: d}
+		w := newBlockWriter(src)
 		w.nodes(p.Nodes)
 		status := "publish"
 		if p.Status == design.PageDraft {

@@ -96,6 +96,31 @@ body > :not(.skip-link) + *,
 .menu li { position: relative; }
 .menu li ul { display: none; position: absolute; top: 100%; left: 0; flex-direction: column; gap: .25rem; padding: .5rem; min-width: 12rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 10; }
 .menu li:hover > ul, .menu li:focus-within > ul { display: flex; }
+.screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.menu-overlay { position: relative; }
+.menu-overlay > summary { display: inline-flex; padding: .25rem; cursor: pointer; list-style: none; }
+.menu-overlay > summary::-webkit-details-marker { display: none; }
+.menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
+.overlay-mobile > .menu-bar { display: none; }
+.overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary { display: inline-flex; }
+@media (min-width: 600px) {
+  .overlay-mobile > .menu-overlay { display: none; }
+  .overlay-mobile > .menu-bar { display: block; }
+}
+.menu.is-vertical .menu-bar > ul { flex-direction: column; gap: .5rem; }
+.menu.is-vertical .menu-bar li ul { top: 0; left: 100%; }
+.menu .has-submenu > details > summary { cursor: pointer; list-style: none; }
+.menu .has-submenu > details > summary::-webkit-details-marker { display: none; }
+.menu .has-submenu > details > summary::after { content: " ▾"; }
+.menu .has-submenu > details[open] > ul { display: flex; }
+.social-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; font-size: 1.5rem; }
+.social-links.is-size-small { font-size: 1rem; }
+.social-links.is-size-large { font-size: 2.25rem; }
+.social-link { display: inline-flex; color: inherit; text-decoration: none; }
+.site-logo { display: inline-block; line-height: 0; }
+.site-logo img { display: block; height: auto; }
+.part.is-sticky { position: sticky; top: 0; z-index: 20; background: var(--color-` + t.Base.Background + `); }
 @media (min-width: 782px) {
   .columns { flex-direction: row; }
   .column[style*="--basis"] { flex: 0 1 var(--basis); }

@@ -1,4 +1,17 @@
-import { duplicate, findFirst, getNode, move, parentOf, parsePath, remove, spec, type Doc, type Page } from "./doc";
+import {
+  duplicate,
+  findFirst,
+  getNode,
+  insertNear,
+  move,
+  parentOf,
+  parsePath,
+  remove,
+  spec,
+  updatePart,
+  type Doc,
+  type Page,
+} from "./doc";
 import type { Command, Tab } from "./Ribbon";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
@@ -48,6 +61,81 @@ function selectIn(ctx: TabContext, id: string, label: string, icon: IconName, ar
         ? `The ${area} has no ${type ? spec(type)?.label.toLowerCase() : "elements"}`
         : `This design has no ${area}`,
     pressed: !!path && ctx.selected === path,
+  };
+}
+
+// placeCmd selects the region's element of a type, or adds one after the
+// first anchor type found there (or at the end of the region's first
+// container), so a header or footer feature is one click either way.
+export function placeCmd(
+  ctx: TabContext,
+  id: string,
+  label: string,
+  icon: IconName,
+  area: "header" | "footer",
+  type: string,
+  anchors: string[],
+  keywords?: string,
+): Command {
+  const part = partOf(ctx.doc, area);
+  const scope = part ? `part:${part.id}` : "";
+  const found = part ? findFirst(ctx.doc, scope, type) : "";
+  return {
+    id,
+    label,
+    icon,
+    keywords,
+    pressed: !!found && ctx.selected === found,
+    disabled: part ? undefined : `This design has no ${area}`,
+    run: () => {
+      if (found) return ctx.select(found);
+      const make = spec(type)?.make;
+      if (!part || !make) return;
+      const anchor = anchors.map((a) => findFirst(ctx.doc, scope, a)).find(Boolean) ?? "";
+      const first = part.nodes?.[0];
+      const fallback = first && spec(first.type)?.container ? `${scope}/0` : scope;
+      const r = insertNear(ctx.doc, anchor, fallback, make(ctx.doc));
+      if (r) ctx.edit(r.doc, r.path);
+    },
+  };
+}
+
+// fieldCmd selects the region's element of a type and puts the cursor in
+// one of its inspector fields.
+function fieldCmd(
+  ctx: TabContext,
+  id: string,
+  label: string,
+  icon: IconName,
+  area: "header" | "footer",
+  type: string,
+  field: string,
+  keywords?: string,
+): Command {
+  const base = selectIn(ctx, id, label, icon, area, type);
+  return {
+    ...base,
+    keywords,
+    pressed: undefined,
+    run: () => {
+      base.run?.();
+      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+    },
+  };
+}
+
+// stickyCmd keeps the header at the top of the window while the page
+// scrolls (Part.sticky).
+function stickyCmd(ctx: TabContext): Command {
+  const part = partOf(ctx.doc, "header");
+  return {
+    id: "sticky",
+    label: "Sticky header",
+    icon: "pin",
+    keywords: "fixed top scroll",
+    pressed: !!part?.sticky,
+    disabled: part ? undefined : "This design has no header",
+    run: () => part && ctx.edit(updatePart(ctx.doc, part.id, { sticky: !part.sticky })),
   };
 }
 
@@ -221,21 +309,35 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Branding",
           commands: [
-            soon("logo", "Logo", "logo", "R4 · header logo"),
+            placeCmd(ctx, "logo", "Logo", "logo", "header", "site-logo", ["site-title"], "image brand"),
             selectIn(ctx, "select-site-title", "Site title", "title", "header", "site-title"),
-            soon("tagline", "Tagline", "title", "R4 · site tagline"),
+            {
+              id: "tagline",
+              label: "Tagline",
+              icon: "title",
+              run: () => ctx.showPanel("tagline"),
+              keywords: "description slogan",
+            },
           ],
         },
         {
           label: "Social",
-          commands: [soon("social", "Social icons", "social", "R4 · social links")],
+          commands: [
+            placeCmd(
+              ctx,
+              "social",
+              "Social icons",
+              "social",
+              "header",
+              "social-links",
+              ["menu", "site-title"],
+              "instagram facebook links",
+            ),
+          ],
         },
         {
           label: "Behaviour",
-          commands: [
-            soon("sticky", "Sticky header", "pin", "R4 · sticky header"),
-            soon("header-presets", "Presets", "template", "R4 · header presets"),
-          ],
+          commands: [stickyCmd(ctx), soon("header-presets", "Presets", "template", "R4 · header presets")],
         },
       ],
     },
@@ -259,14 +361,40 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Layout",
           commands: [
-            soon("menu-orientation", "Orientation", "orientation", "R5 · menu orientation"),
-            soon("menu-overlay", "Overlay on phones", "overlay", "R5 · mobile overlay", "mobile hamburger"),
-            soon("menu-submenu", "Submenus", "submenu", "R5 · submenu behaviour"),
+            fieldCmd(
+              ctx,
+              "menu-orientation",
+              "Orientation",
+              "orientation",
+              "header",
+              "menu",
+              "orientation",
+              "vertical horizontal",
+            ),
+            fieldCmd(
+              ctx,
+              "menu-overlay",
+              "Overlay on phones",
+              "overlay",
+              "header",
+              "menu",
+              "overlay",
+              "mobile hamburger collapse",
+            ),
+            fieldCmd(ctx, "menu-submenu", "Submenus", "submenu", "header", "menu", "submenu", "dropdown hover click"),
           ],
         },
         {
           label: "Style",
-          commands: [soon("menu-styles", "Item styles", "palette", "R5 · menu item styles")],
+          commands: [
+            {
+              id: "menu-styles",
+              label: "Item styles",
+              icon: "palette",
+              run: () => ctx.showPanel("el-menu"),
+              keywords: "links hover defaults",
+            },
+          ],
         },
       ],
     },
@@ -379,8 +507,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "Content",
           commands: [
-            soon("copyright", "Copyright", "copyright", "R7 · copyright with year"),
-            soon("footer-columns", "Footer columns", "columns", "R7 · footer columns"),
+            placeCmd(ctx, "copyright", "Copyright", "copyright", "footer", "copyright", ["paragraph", "menu"], "year holder"),
+            placeCmd(ctx, "footer-columns", "Footer columns", "columns", "footer", "columns", ["paragraph"], "layout"),
           ],
         },
         {

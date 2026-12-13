@@ -1,0 +1,100 @@
+package wordpress
+
+import (
+	"fmt"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/ports"
+)
+
+// Schema batch S2 on WordPress. Logo, tagline and copyright are plain core
+// blocks carrying the design's own text and image, so a fresh WordPress
+// shows them with no settings to fill in. Social links use core's
+// social-link blocks, whose icons WordPress draws.
+
+func newBlockWriter(src ports.Source) *blockWriter {
+	name := src.Name
+	if name == "" {
+		name = src.Design.Meta.Name
+	}
+	return &blockWriter{doc: src.Design, year: src.Year, name: name}
+}
+
+func (w *blockWriter) siteLogo(n design.Node) {
+	attrs := map[string]any{"linkDestination": "custom", "className": "site-logo"}
+	class := "wp-block-image site-logo"
+	style := ""
+	if width := n.Prop("width"); width != "" {
+		attrs["width"] = width
+		class += " is-resized"
+		style = ` style="width:` + esc(width) + `"`
+	}
+	class = join(class, classed(n, attrs))
+	alt := n.Prop("alt")
+	if alt == "" {
+		alt = w.name
+	}
+	w.open("image", attrs)
+	w.raw(fmt.Sprintf(`<figure class="%s"><a href="/"><img src="%s" alt="%s"%s/></a></figure>`, class, esc(n.Prop("src")), esc(alt), style))
+	w.close("image")
+}
+
+// paragraph writes a core paragraph with extra classes and plain text.
+func (w *blockWriter) paragraph(n design.Node, className, text string) {
+	attrs := map[string]any{"className": className}
+	class := className
+	if a := n.Prop("align"); a != "" {
+		attrs["align"] = a
+		class = "has-text-align-" + a + " " + class
+	}
+	class = join(class, classed(n, attrs))
+	w.open("paragraph", attrs)
+	w.raw(`<p class="` + class + `">` + esc(text) + `</p>`)
+	w.close("paragraph")
+}
+
+var justifyWP = map[string]string{"start": "left", "center": "center", "end": "right"}
+
+func (w *blockWriter) socialLinks(n design.Node) {
+	size := n.Prop("size")
+	if size == "" {
+		size = "normal"
+	}
+	sizeClass := "has-" + size + "-icon-size"
+	attrs := map[string]any{"size": sizeClass, "className": "is-style-logos-only"}
+	if j := n.Prop("justify"); j != "" {
+		attrs["layout"] = map[string]any{"type": "flex", "justifyContent": justifyWP[j]}
+	}
+	class := join("wp-block-social-links "+sizeClass+" is-style-logos-only", classed(n, attrs))
+	w.open("social-links", attrs)
+	w.raw(`<ul class="` + class + `">`)
+	for _, c := range n.Children {
+		a := map[string]any{"url": c.Prop("url"), "service": c.Prop("service"), "label": design.SocialLabel(c)}
+		classed(c, a)
+		w.void("social-link", a)
+	}
+	w.raw(`</ul>`)
+	w.close("social-links")
+}
+
+// templatePart writes a part reference; a sticky header part sits in a
+// sticky group, which WordPress keeps at the top while the page scrolls.
+func (w *blockWriter) templatePart(n design.Node) {
+	part, _ := w.doc.Part(n.Prop("ref"))
+	attrs := map[string]any{"slug": part.ID, "area": string(part.Area)}
+	classed(n, attrs)
+	if !part.Sticky {
+		w.void("template-part", attrs)
+		return
+	}
+	bg := w.doc.Tokens.Base.Background
+	w.open("group", map[string]any{
+		"style":           map[string]any{"position": map[string]any{"type": "sticky", "top": "0px"}},
+		"backgroundColor": bg,
+		"layout":          map[string]any{"type": "default"},
+	})
+	w.raw(`<div class="wp-block-group has-` + bg + `-background-color has-background">`)
+	w.void("template-part", attrs)
+	w.raw(`</div>`)
+	w.close("group")
+}

@@ -26,9 +26,9 @@ import (
 	"studiora/internal/adapters/starters"
 	"studiora/internal/adapters/targets/html"
 	"studiora/internal/adapters/targets/registry"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/application/projects"
-	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/application/studio"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
@@ -130,7 +130,20 @@ func styleHeader(d *design.Document) []string {
 	n.Props["padding"] = "roomy"
 	n.Props["padding@tablet"] = "3rem"
 	cls := stylecss.Class(*n)
+	// S2: a sticky header with tagline, social links and a copyright line.
+	d.Meta.Description = "Fresh from the oven"
+	d.Parts[0].Sticky = true
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes,
+		design.Node{Type: design.NodeSiteTagline},
+		design.Node{Type: design.NodeSocialLinks, Children: []design.Node{
+			{Type: design.NodeSocialLink, Props: map[string]string{"service": "mastodon", "url": "https://mastodon.social/@fresh"}},
+		}},
+		design.Node{Type: design.NodeCopyright, Props: map[string]string{"holder": "Fresh Bakers"}},
+	)
 	return []string{
+		`<p class="site-tagline`, "Fresh from the oven</p>",
+		"wp-block-social-links", `href="https://mastodon.social/@fresh"`,
+		`<p class="copyright`, "Fresh Bakers</p>", "is-position-sticky",
 		cls,
 		"--wp--preset--spacing--roomy: 2.5rem",
 		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); }",

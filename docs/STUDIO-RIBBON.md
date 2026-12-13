@@ -134,6 +134,19 @@ before Codex compiles it. Codex starts a batch only after Claude's
   Desktop at 1280px, Tablet at 820px and Mobile at 390px, scaled to fit, so
   each device shows its own styles. Scroll-to-top still needs schema (R2).
 
+- **S2 compiled; R4, R5 and R7 working (2026-12-13).** Header › Logo,
+  Tagline (edits the site description, then shows it), Social icons and
+  Sticky header; Menu › Orientation, Overlay on phones and Submenus (open
+  the menu's field), and Item styles (menu element defaults); Footer ›
+  Copyright (with the build year) and Footer columns. On the canvas and in
+  static sites the menu collapses behind a details toggle and opens
+  submenus on click without script; social services show Studiora's own
+  monogram badges. WordPress uses core blocks: an image linked home, plain
+  paragraphs, core social links (WordPress draws the icons), navigation
+  `overlayMenu`, vertical layout and `openSubmenusOnClick`, and a sticky
+  group around the header part. Header and footer presets wait for
+  starters (X3).
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

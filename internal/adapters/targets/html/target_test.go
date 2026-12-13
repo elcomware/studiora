@@ -86,7 +86,7 @@ func TestPageStructure(t *testing.T) {
 	d := loadStarter(t, "simple")
 	b := compile(t, ports.Source{Name: "Acme", Design: d})
 	home := string(b.Files["site/index.html"])
-	for _, want := range []string{"<!DOCTYPE html>", `<meta name="viewport"`, `<main id="main"`, `href="#main"`, "<header", "<footer", `<nav class="menu"`, `href="studiora.css"`} {
+	for _, want := range []string{"<!DOCTYPE html>", `<meta name="viewport"`, `<main id="main"`, `href="#main"`, "<header", "<footer", `<nav class="menu overlay-mobile"`, `href="studiora.css"`} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home lacks %q", want)
 		}

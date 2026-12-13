@@ -4,6 +4,9 @@ import { expect, test } from "@playwright/test";
 // New Project → Studio → select on the canvas → edit → autosave →
 // invalid edit is refused and fixed → add page → undo → Export as.
 test("create a website, design it in Studio and export it", async ({ page }) => {
+  // One test walks every ribbon tab in order, so it takes minutes, not the
+  // default 60 seconds. Each step still has its own short expectation.
+  test.setTimeout(240_000);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Build sites, themes and plugins visually" })).toBeVisible();
 
@@ -130,8 +133,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // The command search finds commands on any tab, and says when an
   // unbuilt one comes.
   const search = page.getByRole("searchbox", { name: "Find a command" });
-  await search.fill("logo");
-  await expect(page.getByRole("option", { name: /Logo/ })).toContainText("R4");
+  await search.fill("video");
+  await expect(page.getByRole("option", { name: /Video/ })).toContainText("R8");
   await search.fill("site colours");
   await search.press("Enter");
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
@@ -229,7 +232,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Menu › Menu items: a link added and nested shows on the canvas as a
   // submenu of the header menu, then goes away when removed.
-  const submenuLink = canvas.locator(".menu li ul a", { hasText: "Our team" });
+  const submenuLink = canvas.locator(".menu .menu-bar li ul a", { hasText: "Our team" });
   await ribbon.getByRole("tab", { name: "Menu" }).click();
   await page.locator('[data-command="menu-editor"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Menu items" })).toBeVisible();
@@ -283,6 +286,46 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   page.once("dialog", (d) => d.accept());
   await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
   await expect(tile).toHaveCount(0);
+
+  // Header (R4): sticky header, tagline, social icons and a logo.
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await page.locator('[data-command="sticky"]').click();
+  await expect(page.locator('[data-command="sticky"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".part.is-sticky")).toHaveCSS("position", "sticky");
+  await page.locator('[data-command="tagline"]').click();
+  await inspector.getByLabel("Tagline text").fill("Baked before sunrise");
+  await inspector.getByRole("button", { name: "Show it in the header" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".site-tagline")).toHaveText("Baked before sunrise");
+  await page.locator('[data-command="social"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("a.social-link.is-instagram")).toHaveAttribute("href", "https://instagram.com/");
+  await expect(canvas.locator("a.social-link.is-instagram")).toContainText("Instagram");
+  await page.locator('[data-command="logo"]').click();
+  await inspector.getByRole("combobox", { name: "Image", exact: true }).selectOption({ label: "Web address…" });
+  await inspector.getByLabel("Image web address").fill("https://example.com/logo.png");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("a.site-logo img")).toHaveAttribute("src", "https://example.com/logo.png");
+
+  // Menu (R5): the menu collapses behind a button on every width, then
+  // only on phones again.
+  await ribbon.getByRole("tab", { name: "Menu" }).click();
+  await page.locator('[data-command="menu-overlay"]').click();
+  await expect(page.locator("#f-overlay")).toBeFocused();
+  await page.locator("#f-overlay").selectOption({ label: "Always" });
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("nav.menu details.menu-overlay summary")).toBeVisible();
+  await expect(canvas.locator("nav.menu .menu-bar")).toHaveCount(0);
+  await page.locator("#f-overlay").selectOption({ label: "On phones" });
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("nav.menu .menu-bar")).toBeVisible();
+
+  // Footer (R7): a copyright line with this year.
+  await ribbon.getByRole("tab", { name: "Footer" }).click();
+  await page.locator('[data-command="copyright"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
 
   // File shows the project and closes back to the design.
   await ribbon.getByRole("tab", { name: "File" }).click();

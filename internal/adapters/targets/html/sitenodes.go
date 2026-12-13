@@ -1,0 +1,131 @@
+package html
+
+import (
+	"fmt"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+// Schema batch S2: site logo, tagline, social links, copyright, and the
+// menu's orientation, overlay and submenu behaviour. Everything works
+// without script: the canvas forbids it, and a static site should not need
+// it for navigation.
+
+func (r *renderer) home() string {
+	if h := r.rel(); h != "" {
+		return h
+	}
+	return "./"
+}
+
+func (r *renderer) assetSrc(src string) string {
+	if strings.HasPrefix(src, "assets/") {
+		return r.rel() + src
+	}
+	return src
+}
+
+func (r *renderer) siteLogo(n design.Node, m, sc string) {
+	alt := n.Prop("alt")
+	if alt == "" {
+		alt = r.siteName()
+	}
+	width := ""
+	if w := n.Prop("width"); w != "" {
+		width = styleAttr([]string{"width:" + w})
+	}
+	r.w("<a%s href=\"%s\"%s><img src=\"%s\" alt=\"%s\"%s></a>", classAttr("site-logo", sc), r.home(), m,
+		esc(r.assetSrc(n.Prop("src"))), esc(alt), width)
+}
+
+func (r *renderer) siteTagline(n design.Node, m, sc string) {
+	r.w("<p%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, esc(r.doc.Meta.Description))
+}
+
+func (r *renderer) copyright(n design.Node, m, sc string) {
+	r.w("<p%s%s>%s</p>", classAttr("copyright", sc), m, esc(design.CopyrightText(n, r.siteName(), r.src.Year)))
+}
+
+func (r *renderer) socialLinks(np string, n design.Node, m, sc string) {
+	size := n.Prop("size")
+	if size == "" {
+		size = "normal"
+	}
+	classes := []string{"social-links", "is-size-" + size, sc}
+	if j := n.Prop("justify"); j != "" {
+		classes = append(classes, "justify-"+j)
+	}
+	r.w("<ul%s%s>", classAttr(classes...), m)
+	for i, c := range n.Children {
+		service := c.Prop("service")
+		rel := ` rel="me noopener"`
+		if service == "mail" {
+			rel = ""
+		}
+		r.w("<li%s%s><a class=\"social-link is-%s\" href=\"%s\"%s>%s<span class=\"screen-reader-text\">%s</span></a></li>",
+			classAttr(styleClass(c)), r.mark(fmt.Sprintf("%s/%d", np, i)), esc(service), esc(c.Prop("url")), rel,
+			socialGlyph(service), esc(design.SocialLabel(c)))
+	}
+	r.w("</ul>")
+}
+
+// monograms are the letters on Studiora's own social glyphs. Brand logos
+// are not copied: a service shows as a rounded badge with its initials.
+var monograms = map[string]string{
+	"bluesky": "Bs", "facebook": "f", "github": "GH", "instagram": "IG", "linkedin": "in",
+	"mastodon": "M", "pinterest": "P", "threads": "Th", "tiktok": "TT", "whatsapp": "WA",
+	"x": "X", "youtube": "YT",
+}
+
+func socialGlyph(service string) string {
+	switch service {
+	case "mail":
+		return design.IconSVG("mail", "")
+	case "link":
+		return design.IconSVG("globe", "")
+	}
+	text := monograms[service]
+	size := "10"
+	if len(text) == 1 {
+		size = "12"
+	}
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false">` +
+		`<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="1.8"/>` +
+		`<text x="12" y="16" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="700" font-size="` + size +
+		`" fill="currentColor">` + esc(text) + `</text></svg>`
+}
+
+const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`
+
+// menu renders a navigation menu. overlay "mobile" (the default) shows the
+// links in a row from 600px and behind a toggle button below; "always"
+// always uses the toggle; "never" never does. A details element is the
+// toggle, so it works without script.
+func (r *renderer) menu(n design.Node, m, sc string) {
+	menu, _ := r.doc.Menu(n.Prop("menu"))
+	overlay := n.Prop("overlay")
+	if overlay == "" {
+		overlay = "mobile"
+	}
+	classes := []string{"menu", "overlay-" + overlay, sc}
+	if n.Prop("orientation") == "vertical" {
+		classes = append(classes, "is-vertical")
+	}
+	click := n.Prop("submenu") == "click"
+	if click {
+		classes = append(classes, "submenu-click")
+	}
+	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
+	if overlay != "never" {
+		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
+		r.menuItems(menu.Items, click)
+		r.w("</details>")
+	}
+	if overlay != "always" {
+		r.w("<div class=\"menu-bar\">")
+		r.menuItems(menu.Items, click)
+		r.w("</div>")
+	}
+	r.w("</nav>")
+}

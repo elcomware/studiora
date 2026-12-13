@@ -55,7 +55,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
-				if n.Type == design.NodeImage && strings.HasPrefix(n.Prop("src"), "assets/") {
+				if (n.Type == design.NodeImage || n.Type == design.NodeSiteLogo) && strings.HasPrefix(n.Prop("src"), "assets/") {
 					out = append(out, design.Issue{Path: np,
 						Message: "Images from design assets in templates and parts are not exported to WordPress yet; use a full URL."})
 				}
@@ -114,12 +114,12 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	put("theme.json", tj)
 	for _, p := range d.Parts {
-		w := &blockWriter{doc: d}
+		w := newBlockWriter(src)
 		w.nodes(p.Nodes)
 		put("parts/"+p.ID+".html", []byte(w.b.String()))
 	}
 	for _, tpl := range d.Templates {
-		w := &blockWriter{doc: d}
+		w := newBlockWriter(src)
 		w.nodes(tpl.Nodes)
 		put("templates/"+tpl.ID+".html", []byte(w.b.String()))
 	}
