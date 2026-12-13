@@ -88,8 +88,8 @@ export function OpenProject(dir: string): $CancellablePromise<projects$0.Summary
 }
 
 /**
- * OpenStudio opens a project in its own Studio window. In the browser shell
- * it only checks the project: the frontend opens Studio in a tab.
+ * OpenStudio checks a folder is a project and records it as recent before
+ * the frontend switches its one window to Studio.
  */
 export function OpenStudio(dir: string): $CancellablePromise<projects$0.Summary> {
     return $Call.ByID(2961343918, dir);
@@ -124,14 +124,6 @@ export function Starters(): $CancellablePromise<ports$0.StarterInfo[] | null> {
 
 export function StopLive(dir: string): $CancellablePromise<void> {
     return $Call.ByID(1879749914, dir);
-}
-
-/**
- * StudioClosed stops a project's live site when its window closes, so no
- * CMS outlives the window that started it.
- */
-export function StudioClosed(projectID: string): $CancellablePromise<void> {
-    return $Call.ByID(2864793970, projectID);
 }
 
 /**

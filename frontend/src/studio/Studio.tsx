@@ -11,6 +11,17 @@ import { NodeInspector } from "./Inspector";
 // the last saved design, so what you see is what every target compiles.
 
 type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error";
+
+// LeaveGuard resolves true when Studio may close: pending edits are saved,
+// or the user agreed to leave changes that cannot be saved.
+export type LeaveGuard = () => Promise<boolean>;
+type StudioProps = { dir: string; onBack: () => void; guard: { current: LeaveGuard | null } };
+
+const unsavedReason: Partial<Record<SaveState, string>> = {
+  invalid: "the design has problems to fix",
+  conflict: "the design changed elsewhere",
+  error: "the last save failed",
+};
 const AUTOSAVE_MS = 600;
 const devices = [
   { label: "Desktop", width: null },
@@ -18,7 +29,7 @@ const devices = [
   { label: "Mobile", width: 390 },
 ] as const;
 
-export function Studio(props: { dir: string }) {
+export function Studio(props: StudioProps) {
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
   const [past, setPast] = useState<Doc[]>([]);
@@ -33,6 +44,27 @@ export function Studio(props: { dir: string }) {
   const [liveError, setLiveError] = useState("");
   const docRef = useRef<Doc | null>(null);
   const inFlight = useRef(false);
+  const statusRef = useRef<SaveState>("saved");
+  statusRef.current = status;
+
+  // Before Studio closes: wait for autosave (it runs within a second of the
+  // last edit), then ask only if something cannot be saved.
+  const { guard } = props;
+  useEffect(() => {
+    guard.current = async () => {
+      for (let waited = 0; waited < 15_000; waited += 100) {
+        const s = statusRef.current;
+        if (s === "saved") return true;
+        if (s !== "dirty" && s !== "saving") break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const why = unsavedReason[statusRef.current] ?? "saving is taking too long";
+      return window.confirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`);
+    };
+    return () => {
+      guard.current = null;
+    };
+  }, [guard]);
 
   const load = useCallback(async () => {
     try {
@@ -123,9 +155,15 @@ export function Studio(props: { dir: string }) {
     return () => clearTimeout(t);
   }, [status, doc, props.dir]);
 
-  if (loadError) return <p className="banner error studio-error">{loadError}</p>;
+  if (loadError)
+    return (
+      <div className="studio-error">
+        <BackButton onBack={props.onBack} />
+        <p className="banner error">{loadError}</p>
+      </div>
+    );
   if (!ws) return <p className="muted studio-error">Loading…</p>;
-  if (!doc) return <PluginStudio ws={ws} />;
+  if (!doc) return <PluginStudio ws={ws} onBack={props.onBack} />;
 
   const page = doc.pages?.find((p) => p.id === pageId) ?? doc.pages?.[0];
   const canvasSrc = page ? `/preview/${encodeURIComponent(ws.manifest.id)}/${previewPath(page)}?v=${doc.revision}` : "";
@@ -141,6 +179,7 @@ export function Studio(props: { dir: string }) {
   return (
     <div className="studio">
       <header className="topbar">
+        <BackButton onBack={props.onBack} />
         <strong>{ws.manifest.name}</strong>
         <span className="badge" title="Home CMS: live preview and default export">
           {home?.name ?? ws.manifest.target}
@@ -468,9 +507,19 @@ function LiveControl(props: { dir: string; onError: (message: string) => void })
   );
 }
 
+// BackButton returns to the project list in the same window. Leaving saves
+// what is pending and stops this project's live preview.
+function BackButton(props: { onBack: () => void }) {
+  return (
+    <button className="back" onClick={props.onBack} title="Back to your projects (stops this project's live preview)">
+      ← Projects
+    </button>
+  );
+}
+
 // PluginStudio: plugins are code, edited in the user's editor; Studio runs
 // and exports them.
-function PluginStudio(props: { ws: Workspace }) {
+function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
   const { ws } = props;
   const [exporting, setExporting] = useState(false);
   const [liveError, setLiveError] = useState("");
@@ -478,6 +527,7 @@ function PluginStudio(props: { ws: Workspace }) {
   return (
     <div className="studio plugin">
       <header className="topbar">
+        <BackButton onBack={props.onBack} />
         <strong>{ws.manifest.name}</strong>
         <span className="badge">{home?.name ?? ws.manifest.target} plugin</span>
         <div className="grow" />

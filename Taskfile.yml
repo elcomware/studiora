@@ -56,7 +56,7 @@ tasks:
   verify:server:
     summary: Builds the app in server mode (browser shell) and drives the whole M1 path in Chromium, incl. a real live preview with pages and exports (~3 min)
     cmds:
-      - go test -tags server_e2e -count=1 -v ./tests/server/
+      - go test -tags server_e2e -count=1 -timeout 20m -v ./tests/server/
   verify:live:
     summary: Boots a real WordPress live preview (Node.js 24.18+ or Docker), checks the theme renders and a saved change appears (~3 min)
     cmds:

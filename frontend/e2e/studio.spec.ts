@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // The M1 path in a real browser engine against the real Go API:
 // New Project → Studio → select on the canvas → edit → autosave →
 // invalid edit is refused and fixed → add page → undo → Export as.
-test("create a website, design it in Studio and export it", async ({ page, request }) => {
+test("create a website, design it in Studio and export it", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Build sites, themes and plugins visually" })).toBeVisible();
 
@@ -33,13 +33,11 @@ test("create a website, design it in Studio and export it", async ({ page, reque
   // --- Project panel
   await expect(page.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
   await expect(page.getByText("Static HTML")).toBeVisible(); // "Also exports to"
+  // --- Studio opens in the same window, in place of the list
   await page.getByRole("button", { name: "Open Studio" }).click();
-  const opened = await (await request.get("/e2e/opened")).text();
-  expect(opened).toContain("/?studio=");
-
-  // --- Studio
-  await page.goto(opened);
+  await expect(page).toHaveURL(/\/\?studio=/);
   await expect(page.getByText("All changes saved")).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
   const canvas = page.frameLocator("iframe.canvas");
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
 
@@ -99,4 +97,27 @@ test("create a website, design it in Studio and export it", async ({ page, reque
   await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-theme-0.1.0.zip" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
+
+  // --- Back to the project list, in the same window. An edit made just
+  // before leaving is saved first.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await text.fill("Fresh bread, every morning");
+  await page.getByRole("button", { name: "← Projects" }).click();
+  await expect(page.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
+  await expect(page).not.toHaveURL(/studio=/);
+
+  // The browser's Back and Forward move between the list and Studio too.
+  await page.getByRole("button", { name: "Open Studio" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  // A reload stays in Studio, and "← Projects" still returns to the list.
+  await page.reload();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("button", { name: "← Projects" }).click();
+  await expect(page.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
 });

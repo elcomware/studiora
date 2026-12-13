@@ -56,8 +56,7 @@ export interface SaveOutcome {
  */
 export interface ShellInfo {
     /**
-     * Browser: no native windows or folder dialogs. Folders are typed as
-     * paths and Studio opens in a browser tab.
+     * Browser: no native folder dialog, so folders are typed as paths.
      */
     "browser": boolean;
 }

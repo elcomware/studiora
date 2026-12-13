@@ -12,7 +12,6 @@ import (
 
 type nopUI struct{}
 
-func (nopUI) OpenStudio(string, string, string)   {}
 func (nopUI) OpenBrowser(string) error            { return nil }
 func (nopUI) ChooseFolder(string) (string, error) { return "", nil }
 

@@ -22,7 +22,8 @@ the [contracts](docs/contracts/README.md) first.
 - Never write into a non-empty folder when creating a project. Never delete
   anything outside `.studiora/` without asking.
 - Writes that replace a file (manifest, exports) go through temp file + rename.
-- One Studio window per project. Never open two editors on the same draft.
+- One window, one instance (ADR 0010): Studio replaces the project list and
+  "← Projects" goes back. Never open two editors on the same draft.
 
 ## Architecture rules
 

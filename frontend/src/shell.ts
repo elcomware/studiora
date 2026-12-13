@@ -1,6 +1,7 @@
-// What the shell around the frontend can do. The desktop app has native
-// windows and folder dialogs; the browser shell (Wails server mode) has
-// neither, so folders are typed as paths and Studio opens in a tab.
+// What the shell around the frontend can do. The desktop app has a native
+// folder dialog; the browser shell (Wails server mode) does not, so folders
+// are typed as paths. Both have one window: the project list and Studio
+// take turns in it (ADR 0010).
 import { Desktop } from "./api";
 
 export type Shell = { browser: boolean };
@@ -12,9 +13,9 @@ export function shell(): Promise<Shell> {
   return cached;
 }
 
-// studioPath is the route of a project's Studio (read by main.tsx).
+// studioPath is the URL of a project's Studio. It lives in the address so a
+// reload stays in Studio and Back returns to the project list.
 export const studioPath = (dir: string) => "/?studio=" + encodeURIComponent(dir);
 
-// studioTab names a project's Studio tab, so opening it again focuses the
-// same tab instead of a second editor on the same draft.
-export const studioTab = (projectID: string) => "studiora-studio-" + projectID;
+// studioDirFromURL reads the project Studio is showing, or "" on the list.
+export const studioDirFromURL = () => new URLSearchParams(window.location.search).get("studio") ?? "";

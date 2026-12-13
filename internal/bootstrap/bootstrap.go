@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"studiora/internal/adapters/archive"
@@ -66,9 +67,10 @@ func DefaultPaths() (Paths, error) {
 // Services is the wired object graph, separate from Wails so it can be
 // built and tested headless.
 type Services struct {
-	API     *desktop.API
-	Preview desktop.PreviewHandler
-	Targets *registry.Registry
+	stopOnce sync.Once
+	API      *desktop.API
+	Preview  desktop.PreviewHandler
+	Targets  *registry.Registry
 	// Runtimes are stopped on shutdown.
 	Runtimes []interface{ StopAll(context.Context) error }
 	// CompanionDir is the extracted companion plugin (WordPress target).
@@ -136,10 +138,16 @@ func (s *Services) Handler(assets http.Handler) http.Handler {
 }
 
 // Shutdown stops every running site so no CMS outlives the app.
+//
+// It runs once; a second call (Wails' shutdown hook and the end of Run can
+// both call it) waits until the first has finished, so the process never
+// exits while live sites are still being stopped.
 func (s *Services) Shutdown() {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	for _, rt := range s.Runtimes {
-		_ = rt.StopAll(ctx)
-	}
+	s.stopOnce.Do(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		for _, rt := range s.Runtimes {
+			_ = rt.StopAll(ctx)
+		}
+	})
 }

@@ -1,13 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { NewProject } from "./screens/NewProject";
 import { ProjectPanel } from "./screens/ProjectPanel";
-import { shell } from "./shell";
+import { shell, studioDirFromURL, studioPath } from "./shell";
+import { Studio, type LeaveGuard } from "./studio/Studio";
 
-type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string };
+type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
+
+// One window (ADR 0010): the project list and Studio take turns. Studio's
+// address is /?studio=<dir>, so Back (the browser's, or "← Projects")
+// returns to the list.
+const initialView = (): View => {
+  const dir = studioDirFromURL();
+  return dir ? { kind: "studio", dir } : { kind: "home" };
+};
 
 export default function App() {
-  const [view, setView] = useState<View>({ kind: "home" });
+  const [view, setView] = useState<View>(initialView);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // Studio sets this: it finishes saving (or asks) before Studio closes.
+  const leaveGuard = useRef<LeaveGuard | null>(null);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [error, setError] = useState("");
 
@@ -22,6 +35,61 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  const openStudio = useCallback((dir: string) => {
+    window.history.pushState({ studiora: "studio" }, "", studioPath(dir));
+    setView({ kind: "studio", dir });
+  }, []);
+
+  // leaveStudio saves what is pending, then stops the project's live site,
+  // as closing a Studio window used to. False: the user chose to stay.
+  const leaveStudio = useCallback(async (dir: string) => {
+    if (leaveGuard.current && !(await leaveGuard.current())) return false;
+    try {
+      const site = await Desktop.LiveStatus(dir);
+      if (site.state === "running" || site.state === "starting") await Desktop.StopLive(dir);
+    } catch (e) {
+      setError(`The live preview could not be stopped: ${errorMessage(e)}`);
+    }
+    document.title = "Studiora";
+    return true;
+  }, []);
+
+  // The browser's Back (or "← Projects") left Studio's address.
+  useEffect(() => {
+    const onPop = async () => {
+      const cur = viewRef.current;
+      const dir = studioDirFromURL();
+      if (cur.kind === "studio" && dir !== cur.dir) {
+        if (!(await leaveStudio(cur.dir))) {
+          window.history.pushState({ studiora: "studio" }, "", studioPath(cur.dir));
+          return;
+        }
+        await refresh();
+        setView(dir ? { kind: "studio", dir } : { kind: "project", dir: cur.dir });
+      } else if (cur.kind !== "studio" && dir) {
+        setView({ kind: "studio", dir });
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [leaveStudio, refresh]);
+
+  const backToProjects = useCallback(async (dir: string) => {
+    if (window.history.state?.studiora === "studio") {
+      window.history.back(); // handled by onPop, like the browser's Back
+      return;
+    }
+    // Opened straight at Studio's address (a reload): replace, don't go back.
+    if (!(await leaveStudio(dir))) return;
+    window.history.replaceState(null, "", "/");
+    await refresh();
+    setView({ kind: "project", dir });
+  }, [leaveStudio, refresh]);
+
+  if (view.kind === "studio") {
+    return <Studio key={view.dir} dir={view.dir} onBack={() => backToProjects(view.dir)} guard={leaveGuard} />;
+  }
 
   async function openExisting() {
     setError("");
@@ -100,6 +168,7 @@ export default function App() {
           <ProjectPanel
             key={view.dir}
             dir={view.dir}
+            onOpenStudio={openStudio}
             onForget={async () => {
               await Desktop.Forget(view.dir);
               await refresh();

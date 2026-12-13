@@ -3,9 +3,9 @@
 ## The idea in one picture
 
 ```
- Desktop app (Wails 3), one frontend, two kinds of window
+ Desktop app (Wails 3), one frontend, one window (ADR 0010)
  ┌───────────────────────────────────────────────────────────────────────┐
- │ Launcher            Studio window (one per project, /?studio=<dir>)   │
+ │ Project list  ⇄  Studio (/?studio=<dir>, "← Projects" goes back)      │
  │ projects, wizard    pages │ canvas (iframe /preview/…) │ inspector      │
  │        │                    │ autosave, Export as…, Live preview      │
  │        ▼ Wails bindings     ▼                                         │
@@ -89,8 +89,8 @@ Playground runs with these mounts:
 | extracted companion plugin | `plugins/studiora` | after install |
 
 Saving the design while the site runs rebuilds the build folder in place, so
-a browser refresh shows the change. Closing the Studio window stops its site;
-quitting stops every site (process-group kill, tested).
+a browser refresh shows the change. Leaving Studio stops its site; quitting
+stops every site and waits for them (process-group kill, `verify:server`).
 
 **Export.** `ExportAs(target)` compiles and writes one zip per bundle into
 `exports/` as `<slug>-<target>-<kind>-<version>.zip`, with the bundle root as

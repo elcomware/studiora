@@ -19,12 +19,10 @@ import (
 	"studiora/internal/ports"
 )
 
-// Windows opens Studio windows and external pages. The Wails implementation
-// lives in bootstrap so this package stays testable without a GUI.
+// Windows opens external pages. Studio itself is never a second window: it
+// replaces the project list in the app's one window (ADR 0010). The Wails
+// implementation lives in bootstrap so this package stays testable.
 type Windows interface {
-	// OpenStudio shows Studio for a project, focusing an existing window
-	// instead of opening a second copy of the same project.
-	OpenStudio(projectID, title, url string)
 	// OpenBrowser opens a URL in the user's browser.
 	OpenBrowser(url string) error
 }
@@ -48,8 +46,7 @@ type API struct {
 // ShellInfo tells the frontend what kind of shell it runs in, so it offers
 // only what that shell can do.
 type ShellInfo struct {
-	// Browser: no native windows or folder dialogs. Folders are typed as
-	// paths and Studio opens in a browser tab.
+	// Browser: no native folder dialog, so folders are typed as paths.
 	Browser bool `json:"browser"`
 }
 
@@ -117,21 +114,13 @@ func (a *API) OpenProject(ctx context.Context, dir string) (projects.Summary, er
 	return a.Projects.Open(ctx, dir)
 }
 
-// OpenStudio opens a project in its own Studio window. In the browser shell
-// it only checks the project: the frontend opens Studio in a tab.
+// OpenStudio checks a folder is a project and records it as recent before
+// the frontend switches its one window to Studio.
 func (a *API) OpenStudio(ctx context.Context, dir string) (projects.Summary, error) {
-	sum, err := a.Projects.Open(ctx, dir)
-	if err != nil || a.Browser {
-		return sum, err
-	}
-	a.Windows.OpenStudio(sum.Manifest.ID, sum.Manifest.Name+" — Studiora", StudioURL(dir))
-	return sum, nil
+	return a.Projects.Open(ctx, dir)
 }
 
-// StudioURL is the frontend route of a project's Studio window.
-func StudioURL(dir string) string { return "/?studio=" + url.QueryEscape(dir) }
-
-// ---- Studio window -------------------------------------------------------------
+// ---- Studio ---------------------------------------------------------------------
 
 // LoadWorkspace opens a project for editing.
 func (a *API) LoadWorkspace(ctx context.Context, dir string) (studio.Workspace, error) {
@@ -201,14 +190,6 @@ func (a *API) OpenLive(rawURL string) error {
 		return errors.New("only local sites can be opened")
 	}
 	return a.Windows.OpenBrowser(u.String())
-}
-
-// StudioClosed stops a project's live site when its window closes, so no
-// CMS outlives the window that started it.
-func (a *API) StudioClosed(ctx context.Context, projectID string) {
-	if dir, ok := a.Studio.Dir(projectID); ok {
-		_ = a.Studio.StopLive(ctx, dir)
-	}
 }
 
 // PreviewPrefix is the URL path the canvas loads from.

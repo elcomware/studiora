@@ -1,18 +1,12 @@
 import { useEffect, useState } from "react";
 import { Desktop, errorMessage, type Workspace } from "../api";
-import { shell, studioPath, studioTab } from "../shell";
 
 const kindLabel: Record<string, string> = { site: "Website", theme: "Theme only", plugin: "Plugin only" };
 
-export function ProjectPanel(props: { dir: string; onForget: () => void }) {
+export function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
   const [ws, setWs] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [browser, setBrowser] = useState(false);
-
-  useEffect(() => {
-    shell().then((sh) => setBrowser(sh.browser));
-  }, []);
 
   useEffect(() => {
     Desktop.LoadWorkspace(props.dir)
@@ -23,20 +17,11 @@ export function ProjectPanel(props: { dir: string; onForget: () => void }) {
   async function openStudio() {
     setBusy(true);
     setError("");
-    // Open the tab before any await: browsers only allow a new tab in direct
-    // response to the click. It is pointed at Studio once the project checks out.
-    const tab = browser && ws ? window.open("", studioTab(ws.manifest.id)) : null;
     try {
       const sum = await Desktop.OpenStudio(props.dir);
-      if (browser) {
-        if (!tab) throw new Error("The browser blocked the Studio tab. Allow pop-ups for this page and try again.");
-        if (!tab.location.search.includes("studio=")) tab.location.href = studioPath(sum.dir);
-        tab.focus();
-      }
+      props.onOpenStudio(sum.dir);
     } catch (e) {
-      if (tab && tab.location.href === "about:blank") tab.close();
       setError(errorMessage(e));
-    } finally {
       setBusy(false);
     }
   }
@@ -90,7 +75,7 @@ export function ProjectPanel(props: { dir: string; onForget: () => void }) {
         </button>
       </div>
       <p className="muted">
-        Studio opens in its own {browser ? "browser tab" : "window"}: pages on the left, the canvas in the middle, settings for whatever you select on
+        Studio opens here, in place of this list; "← Projects" brings you back. Pages on the left, the canvas in the middle, settings for whatever you select on
         the right. Export and the live preview are in Studio's top bar.
       </p>
       {error && (

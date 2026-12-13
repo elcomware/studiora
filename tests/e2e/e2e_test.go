@@ -3,7 +3,7 @@
 // Package e2e runs the real frontend in a real browser engine (Chromium via
 // Playwright, in Docker) against the real Go API, wired by bootstrap.Build
 // and exposed through internal/presentation/httpbridge. Only the native
-// window and folder dialog are replaced.
+// folder dialog is replaced.
 //
 //	go test -tags e2e -count=1 -v ./tests/e2e/
 //
@@ -20,7 +20,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"testing"
 
 	"studiora/internal/bootstrap"
@@ -30,14 +29,10 @@ import (
 // PlaywrightImage must match frontend/package.json's @playwright/test.
 const PlaywrightImage = "mcr.microsoft.com/playwright:v1.66.0-noble"
 
-type fakeUI struct {
-	parent string
-	mu     sync.Mutex
-	opened string
-}
+// fakeUI replaces only the native folder dialog (which returns parent).
+type fakeUI struct{ parent string }
 
-func (u *fakeUI) OpenStudio(_, _, url string) { u.mu.Lock(); u.opened = url; u.mu.Unlock() }
-func (u *fakeUI) OpenBrowser(string) error    { return nil }
+func (u *fakeUI) OpenBrowser(string) error { return nil }
 func (u *fakeUI) ChooseFolder(string) (string, error) {
 	return u.parent, nil
 }
@@ -74,11 +69,6 @@ func TestStudioInBrowser(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.Handle(httpbridge.Prefix, httpbridge.New(svc.API))
-	mux.HandleFunc("/e2e/opened", func(w http.ResponseWriter, _ *http.Request) {
-		ui.mu.Lock()
-		defer ui.mu.Unlock()
-		w.Write([]byte(ui.opened))
-	})
 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -91,7 +81,7 @@ func TestStudioInBrowser(t *testing.T) {
 
 	args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
 		"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1",
-		"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test"}
+		"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test", "e2e/studio.spec.ts"}
 	run(t, root, "docker", args...)
 
 	// The browser's edits and exports landed on disk.

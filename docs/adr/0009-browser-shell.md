@@ -13,7 +13,7 @@ can do:
 | | Desktop | Browser shell |
 |---|---|---|
 | Project location | folder dialog | typed full path; must exist |
-| Studio | one window per project | one named tab per project |
+| Studio | same window as the list (ADR 0010) | same tab as the list (ADR 0010) |
 | Open live site | system browser | new tab |
 
 It binds to localhost only (Wails' default, with its DNS-rebinding host
@@ -25,6 +25,6 @@ binary: real Wails runtime, real live WordPress, real exports. The rule that
 a project's location is never created for the user now applies to the
 desktop shell too, so a mistyped path cannot leave a stray folder tree.
 
-Closing a Studio tab does not stop its live site, because a browser gives no
-dependable "tab closed" event. The site stops with **Stop** or when the app
-quits. The desktop window still stops it on close.
+Leaving Studio stops its live site in both shells (ADR 0010). Closing the
+browser tab outright does not, because a browser gives no dependable "tab
+closed" event. The site then stops with **Stop** or when the app quits.

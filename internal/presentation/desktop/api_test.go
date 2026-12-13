@@ -38,11 +38,9 @@ func (recents) Touch(context.Context, ports.RecentEntry) error    { return nil }
 func (recents) Forget(context.Context, string) error              { return nil }
 
 type fakeUI struct {
-	opened  []string
 	browser []string
 }
 
-func (f *fakeUI) OpenStudio(id, title, url string)    { f.opened = append(f.opened, id+" "+url) }
 func (f *fakeUI) OpenBrowser(url string) error        { f.browser = append(f.browser, url); return nil }
 func (f *fakeUI) ChooseFolder(string) (string, error) { return "", nil }
 
@@ -83,37 +81,24 @@ func TestCatalogues(t *testing.T) {
 	}
 }
 
-func TestOpenStudioOpensOneWindowURL(t *testing.T) {
-	a, ui := newAPI()
+// OpenStudio only checks the project and records it as recent: Studio is
+// shown in the app's one window, never a second one (ADR 0010).
+func TestOpenStudioChecksTheProject(t *testing.T) {
+	a, _ := newAPI()
 	dir := create(t, a)
-	if _, err := a.OpenStudio(ctx, dir); err != nil {
-		t.Fatal(err)
+	sum, err := a.OpenStudio(ctx, dir)
+	if err != nil || sum.Dir != dir {
+		t.Fatalf("open: %+v %v", sum, err)
 	}
-	if len(ui.opened) != 1 || !strings.Contains(ui.opened[0], "/?studio=") {
-		t.Fatalf("opened = %v", ui.opened)
+	if _, err := a.OpenStudio(ctx, t.TempDir()); err == nil {
+		t.Fatal("a folder that is not a project must be refused")
 	}
-}
-
-// In the browser shell there are no native windows: OpenStudio checks the
-// project and leaves opening the tab to the frontend.
-func TestBrowserShellOpensNoWindow(t *testing.T) {
-	a, ui := newAPI()
 	if a.Shell().Browser {
 		t.Fatal("desktop shell reported as browser")
 	}
 	a.Browser = true
 	if !a.Shell().Browser {
 		t.Fatal("browser shell not reported")
-	}
-	dir := create(t, a)
-	if _, err := a.OpenStudio(ctx, dir); err != nil {
-		t.Fatal(err)
-	}
-	if len(ui.opened) != 0 {
-		t.Fatalf("opened a native window in the browser shell: %v", ui.opened)
-	}
-	if _, err := a.OpenStudio(ctx, t.TempDir()); err == nil {
-		t.Fatal("a folder that is not a project must still be refused")
 	}
 }
 
@@ -218,8 +203,8 @@ func (f *fakeRuntime) Status(id string) ports.Site {
 }
 func (f *fakeRuntime) StopAll(context.Context) error { f.running = map[string]bool{}; return nil }
 
-// Closing a project's Studio window stops its live site (and only its own).
-func TestStudioClosedStopsLiveSite(t *testing.T) {
+// Leaving Studio stops the project's live site through StopLive.
+func TestLeavingStudioStopsLiveSite(t *testing.T) {
 	rt := &fakeRuntime{running: map[string]bool{}}
 	reg := registry.New().Add(wordpress.Target{}, rt).Add(html.Target{}, nil)
 	store := &fsstore.Store{}
@@ -238,12 +223,14 @@ func TestStudioClosedStopsLiveSite(t *testing.T) {
 	if site, err := a.StartLive(ctx, dir); err != nil || site.State != ports.SiteRunning {
 		t.Fatalf("start: %+v %v", site, err)
 	}
-	a.StudioClosed(ctx, "some-other-project")
-	if !rt.running[w.Manifest.ID] {
-		t.Fatal("closing another window stopped this site")
+	if err := a.StopLive(ctx, dir); err != nil {
+		t.Fatal(err)
 	}
-	a.StudioClosed(ctx, w.Manifest.ID)
 	if rt.running[w.Manifest.ID] {
-		t.Fatal("closing the Studio window left its site running")
+		t.Fatal("leaving Studio left its site running")
+	}
+	// Leaving Studio always calls StopLive; with no site running it is a no-op.
+	if err := a.StopLive(ctx, dir); err != nil {
+		t.Fatalf("stop with nothing running: %v", err)
 	}
 }

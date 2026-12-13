@@ -26,7 +26,7 @@ WordPress.**
 - [x] Pages and menu built in Studio work on the live site: a website's pages are synced into the running WordPress (live content, contract 6); edits, new and removed pages follow on save (`verify:live`)
 - [x] Whole path on the real app binary in the browser shell (Wails server mode, real runtime and bindings, real live WordPress, exports, nothing left running after quit) (`verify:server`, ADR 0009)
 - [ ] Manual run of the whole path in the desktop window (WebKitGTK), recorded in STATUS
-- [ ] Live preview boots, a saved change shows after refresh, closing the window stops the site, no orphan `node` processes _(boot, change after refresh and nothing left after quit proven by `verify:live` and `verify:server`; window close→stop proven with a fake runtime only)_
+- [x] Live preview boots, a saved change shows after refresh, leaving Studio stops the site, quitting leaves nothing running (`verify:live`, `verify:server`; one window since ADR 0010)
 - [ ] Runtime failure (port in use, offline first boot) shows the log tail in Studio _(port in use fails in under a second with a clear message, `verify:live`; Studio shows errors in a panel with the log tail; offline first boot not yet tried)_
 
 ## M2: Studio editing depth

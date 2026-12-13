@@ -41,6 +41,17 @@ export function Canvas(props: {
 
   useEffect(mark, [props.selected, props.issuePaths]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Reload the canvas in place. Changing the iframe's src would add a
+  // browser-history entry per save, and Back would step through canvas
+  // versions instead of leaving Studio.
+  const initialSrc = useRef(props.src);
+  useEffect(() => {
+    const win = frame.current?.contentWindow;
+    if (!win) return;
+    const want = new URL(props.src, window.location.href).href;
+    if (win.location.href !== want) win.location.replace(want);
+  }, [props.src]);
+
   function attach() {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
@@ -66,7 +77,7 @@ export function Canvas(props: {
         ref={frame}
         className="canvas"
         title="Design canvas"
-        src={props.src}
+        src={initialSrc.current}
         onLoad={attach}
         style={props.width ? { width: props.width } : undefined}
       />

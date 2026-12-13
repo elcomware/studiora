@@ -5,7 +5,7 @@
 // real Wails runtime and bindings, a real live WordPress (Playground), real
 // exports. Then it quits the app and checks no live site is left running.
 //
-//	go test -tags server_e2e -count=1 -v ./tests/server/
+//	go test -tags server_e2e -count=1 -timeout 20m -v ./tests/server/
 //
 // Requires Docker and Bun; network on the first live boot.
 package server
@@ -47,20 +47,29 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-func containers(t *testing.T) string {
-	out, err := exec.Command("docker", "ps", "--format", "{{.Names}}", "--filter", "name=studiora-").Output()
+// containers lists running containers that mount a folder under root, so
+// live sites from other checks running at the same time are not counted.
+func containers(t *testing.T, root string) string {
+	ids, err := exec.Command("docker", "ps", "-q").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.TrimSpace(string(out))
+	var mine []string
+	for _, id := range strings.Fields(string(ids)) {
+		out, err := exec.Command("docker", "inspect", "--format", "{{.Name}} {{range .Mounts}}{{.Source}} {{end}}", id).Output()
+		if err != nil {
+			continue // gone meanwhile
+		}
+		if strings.Contains(string(out), root) {
+			mine = append(mine, strings.Fields(string(out))[0])
+		}
+	}
+	return strings.Join(mine, " ")
 }
 
 func TestBrowserShell(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker not installed")
-	}
-	if c := containers(t); c != "" {
-		t.Skipf("live sites already running (%s); stop them first", c)
 	}
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
@@ -115,7 +124,11 @@ func TestBrowserShell(t *testing.T) {
 		}
 	}
 
-	// Quitting the app stops every live site it started.
+	// Quitting the app stops every live site it started. The spec leaves one
+	// running on purpose; without it this check would prove nothing.
+	if containers(t, tmp) == "" {
+		t.Fatal("expected the spec to leave a live site running before quit")
+	}
 	app.Process.Signal(syscall.SIGTERM)
 	done := make(chan error, 1)
 	go func() { done <- app.Wait() }()
@@ -125,7 +138,7 @@ func TestBrowserShell(t *testing.T) {
 	case <-time.After(60 * time.Second):
 		t.Fatal("app did not quit within 60s")
 	}
-	if c := containers(t); c != "" {
+	if c := containers(t, tmp); c != "" {
 		t.Fatalf("live site left running after quit: %s", c)
 	}
 	t.Log("browser shell: full path passed, exports on disk, nothing left running after quit")

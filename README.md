@@ -36,7 +36,7 @@ wails3 task verify:fresh   # prove WordPress exports install on a stock WordPres
 | Path | What it is |
 | --- | --- |
 | `main.go`, `internal/` | Go core: domain (neutral design, projects, exports), application, ports, adapters (one per CMS target), Wails presentation |
-| `frontend/` | The app UI: launcher and Studio (one per project window) |
+| `frontend/` | The app UI: project list and Studio, in one window |
 | `starters/` | Neutral design starters (`designs/`) and per-CMS plugin starters (`plugins/<cms>/`) |
 | `internal/adapters/targets/<cms>/` | One adapter per CMS. WordPress also embeds its companion plugin for local previews (`companion/`) |
 | `tests/fresh/` | Installs exported themes and plugins on a stock WordPress in Docker |

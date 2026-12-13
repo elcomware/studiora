@@ -8,7 +8,7 @@ const parent = process.env.STUDIORA_SERVER_PARENT ?? "";
 
 test("browser shell: create, edit, live preview with pages, export", async ({ page, context }) => {
   test.skip(!parent, "run by tests/server");
-  test.setTimeout(6 * 60_000);
+  test.setTimeout(12 * 60_000); // two live boots; slower when other checks share the machine
 
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).first().click();
@@ -31,12 +31,11 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("heading", { name: "Corner Bakery" })).toBeVisible();
 
-  // Studio opens in one named tab; opening again reuses it.
-  const [studio] = await Promise.all([context.waitForEvent("page"), page.getByRole("button", { name: "Open Studio" }).click()]);
-  await expect(studio.getByText("All changes saved")).toBeVisible({ timeout: 15_000 });
+  // Studio opens in the same tab, in place of the list (ADR 0010).
   await page.getByRole("button", { name: "Open Studio" }).click();
-  await expect(page.getByRole("button", { name: "Open Studio" })).toBeEnabled();
-  expect(context.pages()).toHaveLength(2);
+  const studio = page;
+  await expect(studio.getByText("All changes saved")).toBeVisible({ timeout: 15_000 });
+  expect(context.pages()).toHaveLength(1);
 
   const canvas = studio.frameLocator("iframe.canvas");
   await canvas.getByRole("heading", { name: "What we do" }).click();
@@ -72,4 +71,16 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   await dialog.getByRole("radio", { name: /^Static HTML/ }).check();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "corner-bakery-html-site-0.1.0.zip" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // Leave a live site running: going back to the list stops it, then start
+  // one again and leave it for tests/server to check that quitting stops it.
+  await studio.getByRole("button", { name: "Live preview" }).click();
+  await expect(studio.getByRole("button", { name: "Open live site" })).toBeVisible({ timeout: 4 * 60_000 });
+  await studio.getByRole("button", { name: "← Projects" }).click();
+  await expect(page.getByRole("heading", { name: "Corner Bakery" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Open Studio" }).click();
+  await expect(studio.getByRole("button", { name: "Live preview" })).toBeVisible();
+  await studio.getByRole("button", { name: "Live preview" }).click();
+  await expect(studio.getByRole("button", { name: "Open live site" })).toBeVisible({ timeout: 4 * 60_000 });
 });
