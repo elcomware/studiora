@@ -46,14 +46,15 @@ how Studiora answers it, so work from the audit.
 | `main` | Everything above | — |
 | `claude/s7` | Schema batch S7 (ADR 0015, contract §2.8): post templates `single`/`archive`, `post-list` and post fields, `pagination`, `breadcrumbs`, menu `submenu: mega`, element keys for widgets, posts, breadcrumbs, pagination; `design.SamplePosts` and the canvas addresses `_posts/` and `_posts/<slug>/` | Merge after X7 |
 | `claude/s7-ui` | Studio for S7, switched off: Content › Posts (Post templates, Posts page, One post), Post list, Pagination, Breadcrumbs, Post fields; Menu › Mega menu; Header › Add › Breadcrumbs; Elements › Posts and widgets; the canvas shows post templates with sample posts. Unit-tested | Merge after X7, then switch on |
-| `codex/x7` | X7 in progress: both targets compiling S7 (post templates, breadcrumbs, mega menus). Its newest notes are in `docs/agents/codex.md` on that branch | Finish, gate, merge |
+| `codex/x7-rebased` | **Codex's latest X7** (use this one): both targets compile S7 (post templates, breadcrumbs, mega menus), rebased on main with the S7 schema; its newest notes are in `docs/agents/codex.md` on that branch | Finish, gate, merge |
+| `codex/x7` | An older X7 checkpoint, before Codex rebased; everything in it is in `codex/x7-rebased` | Delete |
 
 Old verification and handoff branches were pruned; their unmerged test
 work is kept locally as `archive/*` tags.
 
 ## Next steps, in order
 
-1. **Finish X7** on `codex/x7` against contract §2.8 on `claude/s7`
+1. **Finish X7** on `codex/x7-rebased` against contract §2.8 on `claude/s7`
    (`59685a1`), including the preview-only `_posts/` pages that draw the
    archive and single templates from `design.SamplePosts`, with `post-image`
    as a request-free placeholder. Gates: `tests/targetcoverage` green,
