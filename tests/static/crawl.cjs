@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const { setTimeout: delay } = require("node:timers/promises");
 const { chromium, request } = require("playwright");
+const { verifyLayoutProbe } = require("./layoutprobe.cjs");
 
 const origin = "http://127.0.0.1";
 const axeScript = require.resolve("axe-core/axe.min.js");
@@ -127,8 +128,32 @@ async function checkStyleProbe(page, report) {
   }
 }
 
+async function checkLayoutProbe(page, fixture, report) {
+  report.layoutProbe = [];
+  for (const width of [390, 820, 1280]) {
+    try {
+      await page.setViewportSize({ width, height: 720 });
+      let response = await page.goto(report.url, { timeout: 15_000, waitUntil: "load" });
+      // Returning from the skip link or a slide fragment can leave this in
+      // the same document. Reload so each viewport starts before interaction.
+      if (!response) response = await page.reload({ timeout: 15_000, waitUntil: "load" });
+      if (response?.status() !== 200 || page.url() !== report.url) {
+        throw new Error(`S4 viewport ${width}px failed to load: ${page.url()} (${response?.status()})`);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const result = await verifyLayoutProbe(page, fixture, { target: "static HTML", width });
+      report.layoutProbe.push({ width, ...result });
+    } catch (error) {
+      report.layoutProbe.push({ width, error: error.message });
+      report.errors.push(error.message);
+    }
+  }
+}
+
 async function crawl(browser, mount, entry, report) {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({
+    serviceWorkers: "block", reducedMotion: entry.layoutProbe ? "reduce" : "no-preference",
+  });
   const { errors } = report;
   try {
     await context.route("**/*", route => {
@@ -184,6 +209,7 @@ async function crawl(browser, mount, entry, report) {
     console.log(`${report.url}: ${report.references.length} references, ${report.axe.violations.length} axe violations`);
     await checkSkipLink(page, report);
     if (entry.styleProbe) await checkStyleProbe(page, report);
+    if (entry.layoutProbe) await checkLayoutProbe(page, entry.layoutProbe, report);
   } finally {
     await context.close();
   }

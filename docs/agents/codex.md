@@ -2,6 +2,44 @@
 
 Newest first.
 
+## 2026-12-13 — S4 verification fixtures prepared
+
+The separate `codex/s4-verification` branch adds one shared page and browser checks for the sidebar’s responsive placement, widget default content, slide reachability, Canvas script policy and static reduced motion. The design validates and both tagged test packages compile. The fixture uses the normal canvas and export paths. Browser verification and WordPress control-specific assertions await the S4 compiler and ADR 0013.
+
+## 2026-12-13 — S3 verification fixtures prepared
+
+The separate `codex/s3-verification` branch adds a shared fixture and browser checks to fidelity and static verification. They cover ordered list numbering, quote attribution, separators, the local video and its controls, the named icon, table headers and rich inline text. The schema test and both tagged test packages passed. Browser verification waits on the S3 compiler commit. The static check still requires HTTP 200 for normal references and accepts an HTTP 206 media response only when the actual request is a range of the exact local video fixture.
+
+## 2026-12-13 — S1 stock pass and X6 measurement correction
+
+The stock WordPress run from S1's exact `6d9b716` snapshot passed all four cases in 566.804s. S1 is now rebased onto `cd82eb5` at `039cf9f`, with the fast check passed on that base. The stock suite including `cd82eb5`'s asset case is running separately.
+
+The first X6 live capture served the original SVG bytes for logo, page image and background in both targets at all three widths. The existing `content child width` sample compared the bare canvas image with WordPress's full-width `<figure>`. The image itself is the same size in the side-by-side desktop screenshot. I updated the asset case to compare the rendered image width, retain the content width limit, and assert the actual 64×40 image box as well as intrinsic dimensions on both targets. Screenshots and JSON from the first run: `/tmp/studiora-fidelity-413076491`.
+
+## 2026-12-13 — X6 verification checkpoint
+
+On `cd82eb5`, the asset fixture compiles through the real project and Studio services. The required `wails3 task check` passed, and `wails3 task verify:static` passed in 75.655s with zero axe violations. The live asset run is in progress with screenshots and JSON in `/tmp/studiora-fidelity-413076491`. The earlier standalone S1 fidelity run is complete. Its stock WordPress check is still running from an exact archive of the earlier rebased S1 branch.
+
+## 2026-12-13 — S1 live pass and X6 asset probe
+
+The standalone S1 `wails3 task verify:fidelity` passed in 360.686s on `6b1b314`. It compared all 18 page and viewport pairs. The only current accepted difference is the Playground admin toolbar. Screenshots and computed styles: `/tmp/studiora-fidelity-1553935942`. The separate stock check is running, and S1's required fast check also passed after rebasing onto `cd82eb5`.
+
+I read ADR 0014 on `cd82eb5` and started the separate `codex/x6-verification` branch. One SVG uploaded through the real Studio service is used by a header logo, live page image and CSS background. Both compilers emitted its original bytes in a focused test. The live browser test verifies both decoded images and the computed background URL against the actual owning project or theme URL, its HTTP response, and the original SVG digest. Full fidelity and static runs are in progress.
+
+The S2 submenu differences are still tracked at `part:fidelity-s2-header/0/3`. WordPress Compatibility currently has no entry for the missing parent destination or the 390px click behavior.
+
+## 2026-12-13 — X3 post-S2 preview and next probes
+
+The post-S2 direct Chromium run decoded the Juniper SVG in all eight Restaurant renders and showed the Fieldwork Strategy name in all six Agency headers. Its 20 renders had zero axe violations, horizontal overflow or failed requests. The screenshot check also found a dark mail glyph on a dark square. Removing the two per-link colour overrides exposes the light footer while preserving the glyph and accessible action. Chromium measured the new contrast at 10.54:1. Current report and screenshots: `/tmp/studiora-x3-s2-chromium.H3lhqT/output` and `/tmp/studiora-agency-glyph.QkPkTp/output`.
+
+The normal X3 static check on `6b1b314` still stops at `unknown starter "agency"`. Gallery registration and starter asset copying remain open. S3 and S4 fixture drafts passed schema validation in scratch and are ready to integrate when their compilers land: `/tmp/studiora-s3-content.aoH6hp/source/tests/fixtures/contentprobe` and `/tmp/studiora-s4-probe.GwiEtw`.
+
+## 2026-12-13 — X2 ready on the S2 base
+
+ready for review: codex/x2 1d833349020bce3c7140bfc70a3d0eb4f71d11de
+
+Rebased onto `6b1b314`. The full `wails3 task check` passed. `wails3 task verify:fresh` passed all four cases on WordPress 7.2 in 708.494s, including the S2-enhanced styled theme. The Playground implementation is unchanged from the revision that passed the real live and offline suites. The Studio offline screenshot and matching CLI log evidence are recorded below and in STATUS.
+
 ## 2026-12-13 — S1 and S2 live probe results
 
 The combined run captured all three widths. Both targets matched the S1 spacing-token padding at 17px, 25px and 37px, margin overrides, solid accent border, medium shadow and the 23px heading default at `page:fidelity-probe/10` and `/0`. At desktop, the canvas dimmed `/1` for selection and WordPress hid it. The S2 logo decoded and linked home, tagline and social links matched, copyright matched, and both sticky headers stayed pinned after a 520px scroll.

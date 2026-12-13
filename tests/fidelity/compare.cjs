@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const { verifyLayoutProbe } = require("./layoutprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -137,6 +138,7 @@ async function visit(page, url) {
   assert.equal(response?.status(), 200, url);
   assert.equal(new URL(page.url()).pathname, new URL(url).pathname, `unexpected redirect from ${url}`);
   await page.evaluate(() => document.fonts.ready);
+  return response;
 }
 
 async function sideBySide(browser, canvas, wordpress, output, width) {
@@ -284,12 +286,27 @@ async function main() {
       const wordpress = await browser.newPage(options);
       try {
         for (const pair of pairs) {
-          await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
+          if (pair.layoutProbe) await canvas.emulateMedia({ reducedMotion: "reduce" });
+          const [canvasResponse] = await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
           const output = `/out/${pair.name}-${view}`;
           await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
           const snapshots = await Promise.all([inspect(canvas, 0, pair), inspect(wordpress, 1, pair)]);
           [snapshots[0].navigation, snapshots[1].navigation] =
             await Promise.all([inspectNavigation(canvas, false), inspectNavigation(wordpress, true)]);
+          if (pair.layoutProbe) {
+            for (const [target, page, snapshot, contentSecurityPolicy] of [
+              ["canvas", canvas, snapshots[0], canvasResponse.headers()["content-security-policy"]],
+              ["WordPress", wordpress, snapshots[1]],
+            ]) {
+              try {
+                snapshot.layoutProbe = await verifyLayoutProbe(page, pair.layoutProbe, { target, width, contentSecurityPolicy });
+              } catch (error) {
+                snapshot.layoutProbe = { error: error.message };
+                differences.push(error.message);
+              }
+            }
+            await canvas.emulateMedia({ reducedMotion: "no-preference" });
+          }
           await fs.writeFile(`${output}.json`, JSON.stringify({
             viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],
           }, null, 2));

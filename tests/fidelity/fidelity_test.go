@@ -39,6 +39,7 @@ import (
 	"studiora/internal/domain/project"
 	"studiora/internal/presentation/desktop"
 	embedded "studiora/starters"
+	"studiora/tests/fidelity/fixtures/layoutprobe"
 )
 
 // Match the browser version pinned by the existing browser checks.
@@ -56,11 +57,12 @@ type ids struct{}
 func (ids) New() string { return "p_fidelity_" + rand.Text() }
 
 type pagePair struct {
-	Name       string `json:"name"`
-	Canvas     string `json:"canvas"`
-	WordPress  string `json:"wordpress"`
-	Probe      bool   `json:"probe"`
-	StyleProbe string `json:"styleProbe,omitempty"`
+	Name        string             `json:"name"`
+	Canvas      string             `json:"canvas"`
+	WordPress   string             `json:"wordpress"`
+	Probe       bool               `json:"probe"`
+	StyleProbe  string             `json:"styleProbe,omitempty"`
+	LayoutProbe *layoutprobe.Probe `json:"layoutProbe,omitempty"`
 }
 
 func TestCanvasMatchesWordPress(t *testing.T) {
@@ -136,8 +138,10 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 	doc := *workspace.Design
 	probe := addProbePage(&doc)
 	var styleProbe string
+	var layout *layoutprobe.Probe
 	if id == starters.BlankID {
 		styleProbe = addStyleProbe(&doc.Tokens, probe)
+		layout = layoutprobe.Add(&doc)
 	}
 	if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 		t.Fatal(err)
@@ -166,6 +170,9 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, canva
 			Probe: page.ID == probe.ID}
 		if pair.Probe {
 			pair.StyleProbe = styleProbe
+		}
+		if layout != nil && page.ID == layout.PageID {
+			pair.LayoutProbe = layout
 		}
 		pairs = append(pairs, pair)
 	}
@@ -265,7 +272,9 @@ func runBrowser(t *testing.T, output string, pairs []pagePair) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, contents := range map[string][]byte{"compare.cjs": compareScript, "pages.json": manifest} {
+	for name, contents := range map[string][]byte{
+		"compare.cjs": compareScript, "pages.json": manifest, "layoutprobe.cjs": layoutprobe.Browser,
+	} {
 		if err := os.WriteFile(filepath.Join(dir, name), contents, 0o644); err != nil {
 			t.Fatal(err)
 		}
