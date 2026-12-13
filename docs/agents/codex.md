@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-13 — Updated S4 layout passes on stock WordPress
+
+The scoped `wails3 task verify:fresh` exited 0 in 173.739s on the checksum-matched candidate. Its `theme/simple/layout` case passed in 79.64s on WordPress 7.2 before installing the companion. The home page rendered both fade slides, the 18rem left sidebar, the widget defaults and the Back to top link. The theme's slideshow script loaded. Plain Simple also passed in 94.08s because Go matched it as a prefix of the layout case. Both exact Compose projects finished with zero containers, volumes and networks. The task log and scope audit are in `/tmp/studiora-stock-s4-layout.kAeRaXa2`. Main remained at `f784a2e`.
+
 ## 2026-12-13 — Completed candidate rerun across all five starters
 
 The focused retries produced 63 Canvas and Playground screenshot pairs. Blank and Simple each passed all 12 pairs. Agency and Portfolio each captured 12, and Restaurant captured 15. The three gallery cases exited 1 on the specific renderer differences below. The recorded per-case commands are the normal `verify:fidelity` gate scoped by starter. The separate passing Blank retry also used the verified Chromium transport recovery. All case jobs have exited, and the scoped Docker checks found no remaining fidelity or static test containers.
