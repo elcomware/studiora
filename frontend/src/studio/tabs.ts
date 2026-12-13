@@ -1,0 +1,463 @@
+import { duplicate, findFirst, getNode, move, parentOf, parsePath, remove, spec, type Doc, type Page } from "./doc";
+import type { Command, Tab } from "./Ribbon";
+import type { IconName } from "./icons";
+import type { Panel } from "./panels";
+
+export type { Panel };
+
+// The ribbon's tabs and commands (docs/STUDIO-RIBBON.md). Working commands
+// run now; the rest say which plan item brings them. When a plan item
+// lands, its "soon" entries here become working commands.
+
+export type TabContext = {
+  doc: Doc;
+  page: Page | undefined;
+  selected: string;
+  select: (path: string) => void;
+  showPanel: (p: Panel) => void;
+  edit: (next: Doc, select?: string) => void;
+  addPage: () => void;
+  deletePage: () => void;
+  insertElement: (type: string) => void;
+};
+
+const soon = (id: string, label: string, icon: IconName, item: string, keywords?: string): Command => ({
+  id,
+  label,
+  icon,
+  unavailable: item,
+  keywords,
+});
+
+const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p.area === area);
+
+// selectIn selects the first node of a type in a site region, or is
+// disabled with the reason when there is none.
+function selectIn(ctx: TabContext, id: string, label: string, icon: IconName, area: "header" | "footer", type?: string): Command {
+  const part = partOf(ctx.doc, area);
+  const path = !part ? "" : type ? findFirst(ctx.doc, `part:${part.id}`, type) : part.nodes?.length ? `part:${part.id}/0` : "";
+  return {
+    id,
+    label,
+    icon,
+    run: () => ctx.select(path),
+    disabled: path
+      ? undefined
+      : part
+        ? `The ${area} has no ${type ? spec(type)?.label.toLowerCase() : "elements"}`
+        : `This design has no ${area}`,
+    pressed: !!path && ctx.selected === path,
+  };
+}
+
+const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
+  id: `insert-${type}`,
+  label: spec(type)?.label ?? type,
+  icon,
+  run: () => ctx.insertElement(type),
+  disabled: ctx.page || ctx.selected ? undefined : "Add a page first",
+  keywords: "insert add element",
+});
+
+const textTypes = new Set(["heading", "paragraph", "button"]);
+
+export function studioTabs(ctx: TabContext): Tab[] {
+  const { doc, page, selected } = ctx;
+  const node = selected ? getNode(doc, selected) : undefined;
+  const p = selected ? parsePath(selected) : null;
+  const index = p ? p.indexes[p.indexes.length - 1] : 0;
+  const parent = p && p.indexes.length > 1 ? parentOf(selected) : "";
+
+  const tabs: Tab[] = [
+    {
+      id: "general",
+      label: "General",
+      groups: [
+        {
+          label: "Colour scheme",
+          commands: [
+            {
+              id: "site-colors",
+              label: "Site colours",
+              icon: "palette",
+              run: () => ctx.showPanel("colors"),
+              keywords: "palette theme",
+            },
+          ],
+        },
+        {
+          label: "Typography",
+          commands: [
+            {
+              id: "fonts",
+              label: "Fonts",
+              icon: "font",
+              run: () => ctx.showPanel("fonts"),
+              keywords: "typography family line height",
+            },
+            {
+              id: "font-sizes",
+              label: "Font sizes",
+              icon: "font",
+              run: () => ctx.showPanel("sizes"),
+              keywords: "typography scale",
+            },
+          ],
+        },
+        {
+          label: "Layout",
+          commands: [
+            { id: "widths", label: "Content width", icon: "width", run: () => ctx.showPanel("widths"), keywords: "wide layout" },
+            soon("spacing", "Spacing scale", "spacing", "R1 · spacing scale"),
+          ],
+        },
+        {
+          label: "Element defaults",
+          commands: [
+            soon("el-buttons", "Buttons", "button", "R1 · element defaults"),
+            soon("el-links", "Links", "link", "R1 · element defaults"),
+            soon("el-headings", "Headings", "heading", "R1 · element defaults"),
+          ],
+        },
+      ],
+    },
+    {
+      id: "body",
+      label: "Body",
+      groups: [
+        {
+          label: "Background",
+          commands: [
+            {
+              id: "body-bg",
+              label: "Colour",
+              icon: "background",
+              run: () => ctx.showPanel("page-colors"),
+              keywords: "page background",
+            },
+            soon("body-image", "Image", "image", "R2 · background image"),
+          ],
+        },
+        {
+          label: "Text",
+          commands: [
+            {
+              id: "body-text",
+              label: "Text colour",
+              icon: "textColor",
+              run: () => ctx.showPanel("page-colors"),
+              keywords: "page body",
+            },
+          ],
+        },
+        {
+          label: "Extras",
+          commands: [soon("to-top", "Scroll to top", "toTop", "R2 · scroll-to-top button")],
+        },
+      ],
+    },
+    {
+      id: "header",
+      label: "Header",
+      groups: [
+        {
+          label: "Edit",
+          commands: [selectIn(ctx, "select-header", "Select header", "header", "header")],
+        },
+        {
+          label: "Branding",
+          commands: [
+            soon("logo", "Logo", "logo", "R4 · header logo"),
+            selectIn(ctx, "select-site-title", "Site title", "title", "header", "site-title"),
+            soon("tagline", "Tagline", "title", "R4 · site tagline"),
+          ],
+        },
+        {
+          label: "Social",
+          commands: [soon("social", "Social icons", "social", "R4 · social links")],
+        },
+        {
+          label: "Behaviour",
+          commands: [
+            soon("sticky", "Sticky header", "pin", "R4 · sticky header"),
+            soon("header-presets", "Presets", "template", "R4 · header presets"),
+          ],
+        },
+      ],
+    },
+    {
+      id: "menu",
+      label: "Menu",
+      groups: [
+        {
+          label: "Edit",
+          commands: [
+            selectIn(ctx, "select-menu", "Select menu", "menu", "header", "menu"),
+            {
+              id: "menu-editor",
+              label: "Menu items",
+              icon: "submenu",
+              run: () => ctx.showPanel("menu"),
+              keywords: "links nest reorder submenu navigation",
+            },
+          ],
+        },
+        {
+          label: "Layout",
+          commands: [
+            soon("menu-orientation", "Orientation", "orientation", "R5 · menu orientation"),
+            soon("menu-overlay", "Overlay on phones", "overlay", "R5 · mobile overlay", "mobile hamburger"),
+            soon("menu-submenu", "Submenus", "submenu", "R5 · submenu behaviour"),
+          ],
+        },
+        {
+          label: "Style",
+          commands: [soon("menu-styles", "Item styles", "palette", "R5 · menu item styles")],
+        },
+      ],
+    },
+    {
+      id: "slideshow",
+      label: "Slideshow",
+      groups: [
+        {
+          label: "Slides",
+          commands: [soon("slides", "Add slideshow", "slides", "R11 · slideshow")],
+        },
+        {
+          label: "Playback",
+          commands: [
+            soon("slide-transition", "Transition", "transition", "R11 · slideshow"),
+            soon("slide-timing", "Timing", "timer", "R11 · slideshow"),
+            soon("slide-nav", "Arrows and dots", "slides", "R11 · slideshow"),
+          ],
+        },
+      ],
+    },
+    {
+      id: "content",
+      label: "Content",
+      groups: [
+        {
+          label: "Pages",
+          commands: [
+            {
+              id: "add-page",
+              label: "Add page",
+              icon: "pageAdd",
+              run: ctx.addPage,
+              keywords: "new",
+            },
+            {
+              id: "page-settings",
+              label: "Page settings",
+              icon: "settings",
+              run: () => ctx.select(""),
+              disabled: page ? undefined : "No page is open",
+              pressed: !!page && !selected,
+            },
+            {
+              id: "delete-page",
+              label: "Delete page",
+              icon: "pageRemove",
+              run: ctx.deletePage,
+              disabled: !page ? "No page is open" : page.home ? "The home page cannot be deleted" : undefined,
+            },
+          ],
+        },
+        {
+          label: "Page layout",
+          commands: [
+            soon("page-title", "Page title", "title", "R6 · page title"),
+            {
+              id: "page-template",
+              label: "Template",
+              icon: "template",
+              run: () => {
+                ctx.select("");
+                setTimeout(() => document.getElementById("pg-template")?.focus(), 0);
+              },
+              disabled: page ? undefined : "No page is open",
+              keywords: "layout page template",
+            },
+          ],
+        },
+        {
+          label: "Columns",
+          commands: [
+            insertCmd(ctx, "columns", "columns"),
+            insertCmd(ctx, "group", "group"),
+            soon("rows", "Rows and cells", "rows", "R6 · rows and cells"),
+          ],
+        },
+      ],
+    },
+    {
+      id: "sidebar",
+      label: "Sidebar",
+      groups: [
+        {
+          label: "Sidebar",
+          commands: [soon("sidebar", "Add sidebar", "sidebar", "R10 · sidebar")],
+        },
+        {
+          label: "Placement",
+          commands: [
+            soon("sidebar-left", "Left", "sidebarLeft", "R10 · sidebar position"),
+            soon("sidebar-right", "Right", "sidebar", "R10 · sidebar position"),
+            soon("sidebar-width", "Width", "width", "R10 · sidebar width"),
+          ],
+        },
+        {
+          label: "Areas",
+          commands: [soon("widget-area", "Widget area", "part", "R12 · widget areas")],
+        },
+      ],
+    },
+    {
+      id: "footer",
+      label: "Footer",
+      groups: [
+        {
+          label: "Edit",
+          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer")],
+        },
+        {
+          label: "Content",
+          commands: [
+            soon("copyright", "Copyright", "copyright", "R7 · copyright with year"),
+            soon("footer-columns", "Footer columns", "columns", "R7 · footer columns"),
+          ],
+        },
+        {
+          label: "Presets",
+          commands: [soon("footer-presets", "Presets", "template", "R7 · footer presets")],
+        },
+      ],
+    },
+    {
+      id: "elements",
+      label: "Elements",
+      groups: [
+        {
+          label: "Text",
+          commands: [
+            insertCmd(ctx, "heading", "heading"),
+            insertCmd(ctx, "paragraph", "paragraph"),
+            insertCmd(ctx, "button", "button"),
+          ],
+        },
+        {
+          label: "Media",
+          commands: [
+            insertCmd(ctx, "image", "image"),
+            soon("video", "Video", "video", "R8 · video"),
+            soon("upload", "Upload image", "upload", "R13 · assets"),
+          ],
+        },
+        {
+          label: "Layout",
+          commands: [insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "group", "group"), insertCmd(ctx, "columns", "columns")],
+        },
+        {
+          label: "More",
+          commands: [
+            soon("list", "List", "list", "R8 · list"),
+            soon("quote", "Quote", "quote", "R8 · quote"),
+            soon("separator", "Separator", "separator", "R8 · separator"),
+            soon("icon", "Icon", "star", "R8 · icon"),
+            soon("table", "Table", "table", "R8 · table"),
+          ],
+        },
+      ],
+    },
+  ];
+
+  if (node && p) {
+    tabs.push({
+      id: "format",
+      label: "Format",
+      contextual: true,
+      groups: [
+        {
+          label: "Arrange",
+          commands: [
+            {
+              id: "move-up",
+              label: "Move up",
+              icon: "up",
+              run: () => ctx.edit(...flip(move(doc, selected, -1))),
+              disabled: index === 0 ? "Already first" : undefined,
+            },
+            {
+              id: "move-down",
+              label: "Move down",
+              icon: "down",
+              run: () => ctx.edit(...flip(move(doc, selected, 1))),
+            },
+            {
+              id: "duplicate",
+              label: "Duplicate",
+              icon: "duplicate",
+              run: () => {
+                const r = duplicate(doc, selected);
+                if (r) ctx.edit(r.doc, r.path);
+              },
+            },
+            {
+              id: "delete",
+              label: "Delete",
+              icon: "trash",
+              run: () => ctx.edit(remove(doc, selected), ""),
+            },
+            {
+              id: "select-parent",
+              label: "Select parent",
+              icon: "select",
+              run: () => ctx.select(parent),
+              disabled: parent ? undefined : "Top level",
+            },
+          ],
+        },
+        {
+          label: "Box",
+          commands: [
+            soon("box-bg", "Background", "background", "R3 · box styles"),
+            soon("box-padding", "Padding", "padding", "R3 · box styles"),
+            soon("box-margin", "Margin", "margin", "R3 · box styles"),
+            soon("box-border", "Border", "border", "R3 · box styles"),
+            soon("box-radius", "Corners", "radius", "R3 · box styles"),
+            soon("box-shadow", "Shadow", "shadow", "R3 · box styles"),
+            soon("box-height", "Min height", "height", "R3 · box styles"),
+          ],
+        },
+        {
+          label: "Per device",
+          commands: [soon("box-devices", "Tablet and desktop", "tablet", "R3 · per-device styles")],
+        },
+      ],
+    });
+    if (textTypes.has(node.type)) {
+      tabs.push({
+        id: "editor",
+        label: "Editor",
+        contextual: true,
+        groups: [
+          {
+            label: "Inline",
+            commands: [
+              soon("bold", "Bold", "bold", "R9 · rich text"),
+              soon("italic", "Italic", "italic", "R9 · rich text"),
+              soon("inline-link", "Link", "link", "R9 · rich text"),
+              soon("inline-code", "Code", "code", "R9 · rich text"),
+              soon("line-break", "Line break", "lineBreak", "R9 · rich text"),
+            ],
+          },
+        ],
+      });
+    }
+  }
+  return tabs;
+}
+
+const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];

@@ -113,7 +113,7 @@ func TestBrowserShell(t *testing.T) {
 
 	run(t, root, nil, "docker", "run", "--rm", "--network", "host", "--ipc", "host",
 		"--user", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()),
-		"-e", "HOME=/tmp", "-e", "CI=1", "-e", "BASE_URL="+base+"/",
+		"-e", "HOME=/tmp", "-e", "CI=1", "-e", "BASE_URL="+base+"/", "-e", "PW_OUTPUT_DIR=test-results/server",
 		"-e", "STUDIORA_SERVER_PARENT="+parent,
 		"-v", frontend+":/work", "-w", "/work",
 		PlaywrightImage, "npx", "playwright", "test", "e2e/server.spec.ts")

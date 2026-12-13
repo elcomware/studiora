@@ -7,7 +7,9 @@ export default defineConfig({
   timeout: 60_000,
   retries: 0,
   reporter: [["list"]],
-  outputDir: "test-results",
+  // Each harness passes its own folder: Playwright empties outputDir when
+  // it starts, so two checks sharing one would delete each other's traces.
+  outputDir: process.env.PW_OUTPUT_DIR ?? "test-results",
   use: {
     baseURL: process.env.BASE_URL,
     trace: "retain-on-failure",

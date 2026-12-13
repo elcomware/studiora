@@ -62,6 +62,41 @@ optional fields and new node types. Each batch is written in
 before Codex compiles it. Codex starts a batch only after Claude's
 "contract ready" message in `docs/agents/claude.md`.
 
+## Progress
+- **R0 done (2026-12-13).** `frontend/src/studio/Ribbon.tsx` (tabs,
+  groups, command search), `tabs.ts` (every tab's commands; unbuilt ones
+  carry the plan item they wait for), `Backstage.tsx` (File), `icons.tsx`
+  (Studiora's own glyphs). The title bar with save state, undo and redo
+  shows only in the desktop shell; in a browser those sit at the end of the
+  tab row. Contextual tabs: **Format** while an element is selected
+  (arrange: move, duplicate, delete, select parent; box styles wait for
+  R3), **Editor** while a text element is selected (waits for R9).
+  Working now: Site colours, Select header, site title, menu and footer,
+  Add/Delete page, Page settings, inserting heading, paragraph, button,
+  image, spacer, group and columns (after the selection, inside a selected
+  container, or at the end of the page; only where the vocabulary allows).
+  When a plan item lands, its `soon(...)` entries in `tabs.ts` become
+  working commands, and `verify:e2e` gains a step for each.
+- **R1 and R2, the parts on existing tokens (2026-12-13).** General ›
+  Site colours (edit, rename, add, remove when unused), Fonts (body and
+  heading font, line height, font families), Font sizes, Content width
+  (content and wide), and Body › Colour and Text colour (the page's base
+  colours) work now: these tokens were in schema 1 already and both
+  targets compile them (ADR 0011). `frontend/src/studio/panels.tsx`.
+  A token in use cannot be removed (`tokenUses`). Still waiting for X4
+  (S1): spacing scale, element defaults, body background image.
+- **R6, template per page (2026-12-13).** Content › Template and Page
+  settings choose a page's template (automatic by default). Both targets
+  already compile it: the HTML target renders with it, and the live site
+  sets `_wp_page_template`, which the theme declares as a custom
+  template. Page title and rows/cells still wait for R6's schema.
+- **R5, menu editor (2026-12-13).** Menu › Menu items: pick or create a
+  menu, rename it, add links to pages or web addresses, reorder, nest up
+  to three levels (submenus) and unnest, add every published page that is
+  missing, delete an unused menu (`menus.ts`, `MenuEditor.tsx`). Menus
+  were already in schema 1 and both targets compile nested menus.
+  Orientation, overlay and submenu behaviour wait for S2.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

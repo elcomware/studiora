@@ -3,7 +3,7 @@ import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { NewProject } from "./screens/NewProject";
 import { ProjectPanel } from "./screens/ProjectPanel";
 import { shell, studioDirFromURL, studioPath } from "./shell";
-import { Studio, type LeaveGuard } from "./studio/Studio";
+import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
 
 type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
 
@@ -21,6 +21,9 @@ export default function App() {
   viewRef.current = view;
   // Studio sets this: it finishes saving (or asks) before Studio closes.
   const leaveGuard = useRef<LeaveGuard | null>(null);
+  // Where to go once Studio has closed: its project (default), the
+  // new-project wizard or the folder chooser (File › New, File › Open).
+  const afterLeave = useRef<StudioNav | null>(null);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [error, setError] = useState("");
 
@@ -44,7 +47,10 @@ export default function App() {
   // leaveStudio saves what is pending, then stops the project's live site,
   // as closing a Studio window used to. False: the user chose to stay.
   const leaveStudio = useCallback(async (dir: string) => {
-    if (leaveGuard.current && !(await leaveGuard.current())) return false;
+    if (leaveGuard.current && !(await leaveGuard.current())) {
+      afterLeave.current = null;
+      return false;
+    }
     try {
       const site = await Desktop.LiveStatus(dir);
       if (site.state === "running" || site.state === "starting") await Desktop.StopLive(dir);
@@ -53,6 +59,18 @@ export default function App() {
     }
     document.title = "Studiora";
     return true;
+  }, []);
+
+  // arrive shows what comes after Studio: its project, or File › New/Open.
+  const openExistingRef = useRef<() => void>(() => undefined);
+  const arrive = useCallback((dir: string) => {
+    const next = afterLeave.current;
+    afterLeave.current = null;
+    if (next === "new") setView({ kind: "new" });
+    else {
+      setView({ kind: "project", dir });
+      if (next === "open") openExistingRef.current();
+    }
   }, []);
 
   // The browser's Back (or "← Projects") left Studio's address.
@@ -66,14 +84,15 @@ export default function App() {
           return;
         }
         await refresh();
-        setView(dir ? { kind: "studio", dir } : { kind: "project", dir: cur.dir });
+        if (dir) setView({ kind: "studio", dir });
+        else arrive(cur.dir);
       } else if (cur.kind !== "studio" && dir) {
         setView({ kind: "studio", dir });
       }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [leaveStudio, refresh]);
+  }, [leaveStudio, refresh, arrive]);
 
   const backToProjects = useCallback(async (dir: string) => {
     if (window.history.state?.studiora === "studio") {
@@ -84,11 +103,23 @@ export default function App() {
     if (!(await leaveStudio(dir))) return;
     window.history.replaceState(null, "", "/");
     await refresh();
-    setView({ kind: "project", dir });
-  }, [leaveStudio, refresh]);
+    arrive(dir);
+  }, [leaveStudio, refresh, arrive]);
 
+  openExistingRef.current = openExisting;
   if (view.kind === "studio") {
-    return <Studio key={view.dir} dir={view.dir} onBack={() => backToProjects(view.dir)} guard={leaveGuard} />;
+    return (
+      <Studio
+        key={view.dir}
+        dir={view.dir}
+        onBack={() => backToProjects(view.dir)}
+        onNavigate={(to) => {
+          afterLeave.current = to;
+          backToProjects(view.dir);
+        }}
+        guard={leaveGuard}
+      />
+    );
   }
 
   async function openExisting() {

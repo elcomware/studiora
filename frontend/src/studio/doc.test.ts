@@ -3,11 +3,15 @@ import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import { describe, expect, it } from "vitest";
 import {
   addPage,
+  duplicate,
+  findFirst,
   getNode,
   insert,
   insertable,
+  insertNear,
   issuesAt,
   move,
+  parentOf,
   parsePath,
   previewPath,
   remove,
@@ -15,6 +19,9 @@ import {
   setColor,
   setProp,
   spec,
+  tokenSlug,
+  tokenUses,
+  updateTokens,
   specs,
   updatePage,
   type Doc,
@@ -126,4 +133,73 @@ it("issuesAt includes descendants only", () => {
 
 it("setColor", () => {
   expect(setColor(simple(), "accent", "#000000").tokens.colors!.find((c) => c.slug === "accent")!.value).toBe("#000000");
+});
+
+describe("ribbon helpers", () => {
+  it("parentOf, findFirst and duplicate", () => {
+    const d = simple();
+    expect(parentOf("page:home/0/1/0")).toBe("page:home/0/1");
+    expect(parentOf("page:home/0")).toBe("page:home");
+    expect(findFirst(d, "part:header", "menu")).toBe("part:header/0/1");
+    expect(findFirst(d, "part:header", "image")).toBe("");
+    expect(findFirst(d, "part:nope", "menu")).toBe("");
+    const r = duplicate(d, "page:home/0/0/0")!;
+    expect(r.path).toBe("page:home/0/0/1");
+    expect(getNode(r.doc, r.path)).toEqual(getNode(d, "page:home/0/0/0"));
+    expect(getNode(r.doc, "page:home/0/0/2")).toEqual(getNode(d, "page:home/0/0/1"));
+    expect(duplicate(d, "page:home/9")).toBeNull();
+  });
+
+  it("insertNear follows the selection and the vocabulary", () => {
+    const d = simple();
+    const h = spec("heading")!.make(d);
+    // Nothing selected: end of the page.
+    expect(insertNear(d, "", "page:about", h)!.path).toBe("page:about/1");
+    // A leaf: right after it.
+    expect(insertNear(d, "page:home/0/0/0", "page:home", h)!.path).toBe("page:home/0/0/1");
+    // A container that may hold it: inside, at the end.
+    expect(insertNear(d, "page:home/0/0", "page:home", h)!.path).toBe("page:home/0/0/2");
+    // Columns hold only columns: a heading goes after the columns.
+    expect(insertNear(d, "page:home/0", "page:home", h)!.path).toBe("page:home/1");
+    // A column goes inside columns.
+    expect(insertNear(d, "page:home/0", "page:home", spec("column")!.make(d))!.path).toBe("page:home/0/2");
+  });
+});
+
+describe("tokens", () => {
+  it("updateTokens edits a copy", () => {
+    const d = simple();
+    const next = updateTokens(d, (t) => {
+      t.contentWidth = "700px";
+    });
+    expect(next.tokens.contentWidth).toBe("700px");
+    expect(d.tokens.contentWidth).not.toBe("700px");
+  });
+
+  it("tokenSlug follows the validator's slug rule", () => {
+    expect(tokenSlug("Brand Blue", [])).toBe("brand-blue");
+    expect(tokenSlug("Brand Blue", ["brand-blue"])).toBe("brand-blue-2");
+    expect(tokenSlug("2nd accent", [])).toMatch(/^[a-z][a-z0-9-]*$/);
+    expect(tokenSlug("!!!", [])).toMatch(/^[a-z][a-z0-9-]*$/);
+  });
+
+  it("tokenUses finds the base style and node props", () => {
+    const d = simple();
+    const bg = d.tokens.base.background;
+    expect(tokenUses(d, "colors", bg)).toBeGreaterThan(0);
+    expect(tokenUses(d, "colors", "no-such-colour")).toBe(0);
+    expect(tokenUses(d, "fonts", d.tokens.base.font)).toBeGreaterThan(0);
+    const withProp = setProp(d, "page:about/0", "fontSize@tablet", "zz-size");
+    expect(tokenUses(withProp, "fontSizes", "zz-size")).toBe(1);
+  });
+});
+
+describe("page template", () => {
+  it("sets and clears a page's template", () => {
+    const d = simple();
+    const set = updatePage(d, "about", { template: "index" });
+    expect(set.pages!.find((p) => p.id === "about")!.template).toBe("index");
+    const cleared = updatePage(set, "about", { template: "" });
+    expect(cleared.pages!.find((p) => p.id === "about")).not.toHaveProperty("template");
+  });
 });

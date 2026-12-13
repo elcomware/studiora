@@ -36,6 +36,10 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 
 | Live builds carry pages, exports never do; theme projects mount no content | `internal/adapters/targets/wordpress` content tests, `TestLiveBuildCarriesSitePages`, playground args tests | unit, integration |
 | A project location is never created: relative and missing parents are refused | `internal/application/projects`, `TestCreateRefusesMissingParent` | unit, filesystem |
 | Companion 0.3.0 still installs and serves its status on fresh WordPress 7.2; exported themes work without it | `task verify:fresh` | HTTP on real WordPress |
+| **Studio ribbon workspace (R0)**: File panel (project facts, live site, export, New project leaves Studio for the wizard), the region tabs, contextual Format and Editor tabs that follow the selection, unbuilt commands disabled with their plan item, command search, outline, device tabs, undo and redo; inserting elements after the selection | `task verify:e2e` (desktop layout); `insertNear`, `duplicate`, `findFirst` in `doc.test.ts` | real browser, unit |
+| **General and Body on existing tokens (R1, R2 in part)**: choosing a heading font and a page background changes the canvas; an invalid content width is refused, then fixed; a font in use cannot be removed | `task verify:e2e`; `tokenUses`, `tokenSlug` in `doc.test.ts` | real browser, unit |
+| **Menu editor (R5 in part)**: a link added in Menu › Menu items, pointed at a page and nested, shows on the canvas as a submenu link to that page, and goes away when removed; menu edits never nest deeper than three levels and keep the JSON as authored | `task verify:e2e`; `menus.test.ts` | real browser, unit |
+| Page template per page (R6 in part) is stored as chosen and cleared back to automatic | `doc.test.ts`; HTML target and live content tests already cover rendering with it | unit |
 | Frontend builds; desktop binary compiles, links and opens its launcher window (Linux Mint 22.3, WebKitGTK 2.52) | `go build .`, manual launch | build, native window |
 
 ## Not yet proven
@@ -47,6 +51,7 @@ _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 
 
 ## Bugs found by verification and fixed
 - **Quitting the browser shell could leave a live site running** (found when stopping the app with your project's site up): Wails returns from Run on SIGTERM while its shutdown hook still runs, so the process could exit first. Shutdown now runs once and is waited for. `verify:server` used to stop the site before quitting, so it could not see this. It now quits with a site running and checks the container before and after.
+- **Two browser checks run together deleted each other's traces** (found when `verify:e2e` ran during `verify:server`): Playwright empties its output folder at start, and both used `frontend/test-results`. Each harness now has its own folder (`PW_OUTPUT_DIR`).
 - **Back stepped through canvas versions instead of leaving Studio**: each canvas reload added a browser-history entry (found by the new Back test). The canvas now reloads with `location.replace`.
 - The canvas and WordPress used different site-title fonts and button shapes. Both now map the same token roles and explicit button styles. The browser check also caught WordPress paragraph margins overriding the shared layout gap, which the compiler now leaves to Global Styles.
 - The HTML renderer nested page landmarks, and its skip link changed the URL fragment without moving keyboard focus. The main landmark now wraps the primary template content and receives focus on skip-link activation. Unit tests cover the shipped pages and an alternate nested template.

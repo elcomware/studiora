@@ -80,7 +80,7 @@ func TestStudioInBrowser(t *testing.T) {
 	base := "http://" + ln.Addr().String()
 
 	args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
-		"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1",
+		"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1", "-e", "PW_OUTPUT_DIR=test-results/e2e",
 		"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test", "e2e/studio.spec.ts"}
 	run(t, root, "docker", args...)
 

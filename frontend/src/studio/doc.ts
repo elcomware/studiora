@@ -191,6 +191,57 @@ export function move(doc: Doc, path: string, delta: number): { doc: Doc; path: s
   return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes.slice(0, -1), j] }) };
 }
 
+// parentOf returns the path of a node's container: the parent node, or
+// the scope root ("page:home") for a top-level node.
+export function parentOf(path: string): string {
+  const p = parsePath(path);
+  if (!p || p.indexes.length === 0) return path;
+  return formatPath({ ...p, indexes: p.indexes.slice(0, -1) });
+}
+
+// duplicate inserts a copy of a node right after it.
+export function duplicate(doc: Doc, path: string): { doc: Doc; path: string } | null {
+  const p = parsePath(path);
+  const n = getNode(doc, path);
+  if (!p || !n) return null;
+  return insert(doc, parentOf(path), n, p.indexes[p.indexes.length - 1] + 1);
+}
+
+// findFirst returns the path of the first node of a type in a scope
+// ("part:header"), depth first, or "".
+export function findFirst(doc: Doc, scope: string, type: string): string {
+  const p = parsePath(scope);
+  if (!p) return "";
+  const walk = (nodes: DNode[] | null | undefined, at: number[]): string => {
+    for (const [i, n] of (nodes ?? []).entries()) {
+      const here = [...at, i];
+      if (n.type === type) return formatPath({ ...p, indexes: here });
+      const inner = walk(n.children, here);
+      if (inner) return inner;
+    }
+    return "";
+  };
+  const list = p.scope === "page" ? doc.pages : p.scope === "part" ? doc.parts : doc.templates;
+  return walk((list?.find((x) => x.id === p.id) as { nodes: DNode[] | null } | undefined)?.nodes, []);
+}
+
+// insertNear adds a new node where the user is working: inside the
+// selected container, else after the selected node, else at the end of
+// the fallback scope (the current page). Nodes go only where the
+// vocabulary allows them.
+export function insertNear(doc: Doc, selected: string, fallback: string, node: DNode): { doc: Doc; path: string } | null {
+  const p = parsePath(selected);
+  const sel = selected ? getNode(doc, selected) : undefined;
+  if (p && sel) {
+    const allowed = (parentType?: string) => insertable(doc, p.scope, parentType).some((s) => s.type === node.type);
+    if (spec(sel.type)?.container && allowed(sel.type)) return insert(doc, selected, node);
+    const parent = parentOf(selected);
+    const parentType = p.indexes.length > 1 ? getNode(doc, parent)?.type : undefined;
+    if (allowed(parentType)) return insert(doc, parent, node, p.indexes[p.indexes.length - 1] + 1);
+  }
+  return insert(doc, fallback, node);
+}
+
 export function slugify(s: string): string {
   return s
     .toLowerCase()
@@ -225,11 +276,12 @@ export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
   return { doc: next, id };
 }
 
-export function updatePage(doc: Doc, id: string, patch: Partial<Pick<Page, "title" | "slug" | "status">>): Doc {
+export function updatePage(doc: Doc, id: string, patch: Partial<Pick<Page, "title" | "slug" | "status" | "template">>): Doc {
   const next = clone(doc);
   const page = next.pages?.find((p) => p.id === id);
   if (!page) return doc;
   Object.assign(page, patch);
+  if (page.template === "") delete page.template; // "" means automatic
   return next;
 }
 
@@ -267,6 +319,54 @@ export function setColor(doc: Doc, slug: string, value: string): Doc {
   if (!c) return doc;
   c.value = value;
   return next;
+}
+
+// ---- Tokens ------------------------------------------------------------------
+
+export type Tokens = Doc["tokens"];
+export type TokenList = "colors" | "fonts" | "fontSizes";
+
+// updateTokens edits a copy of the tokens.
+export function updateTokens(doc: Doc, mutate: (t: Tokens) => void): Doc {
+  const next = clone(doc);
+  mutate(next.tokens);
+  return next;
+}
+
+// tokenSlug makes a token slug from a name: lowercase, starting with a
+// letter, unique among taken (the validator's rule).
+export function tokenSlug(name: string, taken: Iterable<string>): string {
+  let base = slugify(name).slice(0, 50) || "token";
+  if (!/^[a-z]/.test(base)) base = "t-" + base;
+  const used = new Set(taken);
+  let out = base;
+  for (let n = 2; used.has(out); n++) out = `${base}-${n}`;
+  return out;
+}
+
+// Which node props hold a slug of each token list.
+const tokenProps: Record<TokenList, string[]> = {
+  colors: ["background", "color", "borderColor"],
+  fonts: ["fontFamily"],
+  fontSizes: ["fontSize"],
+};
+
+// tokenUses counts what refers to a token: the base style and node props
+// (responsive variants included), so a token in use is never removed.
+export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
+  const b = doc.tokens.base;
+  let n = 0;
+  if (list === "colors") n += [b.background, b.text].filter((v) => v === slug).length;
+  if (list === "fonts") n += [b.font, b.headingFont].filter((v) => v === slug).length;
+  const keys = tokenProps[list];
+  const walk = (nodes: DNode[] | null | undefined) => {
+    for (const node of nodes ?? []) {
+      for (const [k, v] of Object.entries(node.props ?? {})) if (v === slug && keys.includes(k.split("@")[0])) n++;
+      walk(node.children);
+    }
+  };
+  for (const owner of [...(doc.pages ?? []), ...(doc.parts ?? []), ...(doc.templates ?? [])]) walk(owner.nodes);
+  return n;
 }
 
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------

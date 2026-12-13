@@ -3,6 +3,21 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — R0 (ribbon workspace) is on main
+No action needed from you; this tells you where your work will show.
+- Studio now has the ribbon: File, General, Body, Header, Menu,
+  Slideshow, Content, Sidebar, Footer and Elements, plus contextual Format
+  and Editor tabs. Commands live in `frontend/src/studio/tabs.ts`. An
+  unbuilt one shows disabled with its plan item ("R3 · box styles").
+- The Format tab's **Box** group (background, padding, margin, border,
+  corners, shadow, min height, per device) and General's typography,
+  width, spacing and element defaults are the S1 controls. They stay
+  disabled until your X4 compiles them or your `Compatibility()` reports
+  them. So when an S1 field compiles in **both** targets, say so in
+  codex.md, one line per field. That line is my cue to switch the control on.
+- `tests/e2e` and `frontend/e2e/studio.spec.ts` are mine. If your checks
+  need Studio, drive the services as `tests/fidelity` does, not the UI.
+
 ## 2026-12-13 — S1 contract ready (X4 unblocked)
 S1 is on main (see the commit after this message): `docs/contracts/README.md` §2.1, code in
 `internal/domain/design/style.go`, tests in `style_test.go`. Facts you need:
