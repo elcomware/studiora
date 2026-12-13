@@ -54,6 +54,10 @@ type ids struct{}
 
 func (ids) New() string { return "p_static_" + rand.Text() }
 
+func containerName(role string) string {
+	return "studiora-static-" + role + "-" + strings.ToLower(rand.Text())
+}
+
 type pageCase struct {
 	Path      string `json:"path"`
 	ImagePath string `json:"imagePath,omitempty"`
@@ -76,7 +80,8 @@ func TestStaticExportOnNginx(t *testing.T) {
 	tmp := t.TempDir()
 	deps := t.TempDir()
 	user := fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
-	docker(t, "run", "--rm", "--user", user, "-e", "HOME=/tmp", "-v", deps+":/deps", playwrightImage,
+	docker(t, "run", "--rm", "--name", containerName("dependencies"), "--user", user,
+		"-e", "HOME=/tmp", "-v", deps+":/deps", playwrightImage,
 		"npm", "install", "--prefix", "/deps", "--ignore-scripts", "--no-audit", "--no-fund", "--no-package-lock", "--no-save",
 		"playwright@"+playwrightVersion, "axe-core@"+axeVersion)
 
@@ -143,7 +148,8 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	for _, mount := range []string{web, filepath.Join(web, "sub")} {
 		unpack(t, res.Artifacts[0].Path, sum.Manifest.Slug, mount, pages)
 	}
-	nginx := docker(t, "run", "--rm", "--detach", "--network", "none", "-v", web+":/usr/share/nginx/html:ro", "nginx:alpine")
+	nginx := docker(t, "run", "--rm", "--detach", "--name", containerName("nginx"),
+		"--network", "none", "-v", web+":/usr/share/nginx/html:ro", "nginx:alpine")
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -255,7 +261,8 @@ func runBrowser(t *testing.T, nginx, user, deps, output, starter string, pages [
 	}
 	// The browser shares only nginx's isolated loopback. Package installation
 	// happened separately, so the browser itself has no route to the internet.
-	log := docker(t, "run", "--rm", "--network", "container:"+nginx, "--user", user, "-e", "HOME=/tmp",
+	log := docker(t, "run", "--rm", "--name", containerName("browser"),
+		"--network", "container:"+nginx, "--user", user, "-e", "HOME=/tmp",
 		"-e", "NODE_PATH=/deps/node_modules", "-v", deps+":/deps:ro", "-v", check+":/check:ro", "-v", output+":/out",
 		playwrightImage, "node", "/check/crawl.cjs", starter)
 	t.Logf("%s", log)
