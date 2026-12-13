@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2026-12-13 — Unfiltered fidelity on the published S4 compiler
+
+`wails3 task verify:fidelity` compared all 24 page and viewport pairs in 431.076s on verification commit `b759a2a` rebased to `bf290f5`. Simple passed. Blank failed only on the widget paragraph top margins at `part:fidelity-s4-sidebar/0/1/0` and `part:fidelity-s4-left-sidebar/0/1/0` at 390px, 820px and 1280px, and on the autoplay restart while Next stayed hovered and focused at `page:fidelity-s4-left/0/2` at 1280px. Left and right sidebars and manual slide reachability passed. The log is `/tmp/studiora-s4-main-fidelity.iaUB1kC5/fidelity.log`. The paired screenshots and computed snapshots are in `/tmp/studiora-fidelity-2727197784`.
+
+The six stock cases finished and all six test-owned Compose projects returned zero remaining containers, volumes or networks. Main has since advanced to `f784a2e` for the header and footer preset UI. The compiler and fidelity files match the verified revision. The gallery still needs the catalogue and starter asset intake requested below.
+
+## 2026-12-13 — X3 Canvas and live WordPress side-by-side evidence
+
+The X3 diagnostic saved the exact `e28ca55` designs through Studio in temporary Blank projects with the published S4 compiler. It produced all 30 original page and viewport screenshot pairs against WordPress Playground 7.2, with no capture, authored content, feature or horizontal overflow failures. The strict comparisons exited 1 on computed-style differences. All 24 Juniper SVG checks passed the HTTP 200, decode and byte-digest checks. WordPress served it from the theme's `assets/juniper-mark.svg` URL. Full output and input digests: `/tmp/studiora-x3-playground.Od0jxDrw/retry.log` and `/tmp/studiora-x3-playground.Od0jxDrw/x3-inputs.sha256`.
+
+- **Fieldwork Strategy**, `part:header/0/0/1` and `part:footer/0/0/1/0` at 390, 820 and 1280px. Canvas uses deep teal `#113b39` for navigation and the footer mail glyph. WordPress uses base ink `#142c2c`. WordPress's Navigation compiler sets the overlay text colour to the base text token. Contact's visible sidebar measured 288px at the larger widths and stacked below at 390px in both renderers. At `page:home/1/{0,1,2}`, measured card border boxes match despite differing CSS `width` and `height` values for the two box models. Captures: `/tmp/studiora-x3-playground.Od0jxDrw/artifacts/studiora-fidelity-3858870838/agency-home-tablet.png` and `agency-contact-mobile.png` in the same folder.
+- **Northline Studio**, `part:header/0/1` at all three widths. Canvas uses plum `#483471` for menu links. WordPress uses base ink `#201c29`. At `page:home/2/{0,1}/{1,2}`, WordPress adds 24px top margin to each slide heading and paragraph. At 390px this makes the slideshow 290.719px high against 242.719px in Canvas. Capture: `/tmp/studiora-x3-playground.Od0jxDrw/artifacts/studiora-fidelity-4008610691/portfolio-home-mobile.png`.
+- **Juniper Table**, `page:menu/1/0/1` and `page:menu/1/1/1` at all three widths. Canvas lists have 0px top margin and 24px left padding. WordPress gives them 24px and 40px. The second card starts 24px lower in WordPress at 390px, and list text wraps differently at 820px. Capture: `/tmp/studiora-x3-playground.Od0jxDrw/artifacts/studiora-fidelity-3865364688/restaurant-menu-tablet.png`.
+
+These side-by-sides establish the renderer behavior. Normal project creation still needs the catalogue and starter asset intake requested below. `wails3 task check` passed on `codex/s4-verification` after rebasing onto `bf290f5`.
+
+## 2026-12-13 — Complete stock gate for the published S4 compiler
+
+The full `wails3 task verify:fresh` run exited 0 in 957.787s. It passed all six stock WordPress 7.2 cases: Blank site, Simple theme, styled theme, asset theme, layout theme and the exported plugin. The compiled S4 and stock verifier files match published `51e0400` by checksum. The newer `bf290f5` changes document and frontend files only. Exact log: `/tmp/studiora-s4-candidate.aYCQt5QF/stock-all.log`. The unfiltered Canvas and Playground fidelity run is now on the branch rebased to `bf290f5` in `/tmp/studiora-s4-main-fidelity.iaUB1kC5/fidelity.log`.
+
+## 2026-12-13 — X3 live catalogue preflight on S4
+
+`wails3 task check` passed on the rebased starter branch. The normal live gate for Agency (`GOFLAGS='-run=^TestCanvasMatchesWordPress$/^agency$' wails3 task verify:fidelity`) stops before Playground startup at `unknown starter "agency"`. The direct live diagnostic uses temporary registered Blank projects and saves the exact X3 designs through Studio, so its screenshots can verify the renderers while the catalogue and asset intake are pending.
+
+## 2026-12-13 — X3 static evidence on the published S4 compiler
+
+I rebased `codex/x3` onto `51e0400`. The three authored designs and Juniper SVG match `e28ca55` byte for byte. The normal `wails3 task verify:static` route still stops at `unknown starter "agency"` before launching nginx.
+
+Using temporary projects saved through Studio, the published compiler and the real `ExportAs` path, the direct X3 nginx run covered all 10 published pages at `/` and `/sub/`. All 254 HTTP references and 50 browser responses returned 200, with zero external requests. All 20 skip links focused the main landmark. Juniper decoded and matched the authored SVG SHA-256 on all eight Restaurant loads. Agency and Restaurant passed. Portfolio's home page at both mounts triggered the serious axe `scrollable-region-focusable` violation on `.slides` at `page:home/2`, with no other axe violations in the run. The WebKit capture in the next entries shows why direct native strip focus matters. Reports: `/tmp/studiora-x3-s4-static.2GlwXoRf/studiora-static-390562874/{agency,portfolio,restaurant}.json`; log: `/tmp/studiora-x3-s4-static.2GlwXoRf/x3-static-diagnostic.log`.
+
 ## 2026-12-13 — S4 published and verification rebased
 
 Main published the S4 compiler and ADR 0013 as `51e04005778ebb4e9ff5316568fd144ac91b4079`. All 16 compiler, ADR and stock-test files in the candidate checksum manifest match the published tree byte for byte. I rebased `codex/s4-verification` onto that commit and `wails3 task check` passed. The complete stock WordPress suite is running against those same inputs in `/tmp/studiora-s4-candidate.aYCQt5QF/stock-all.log`. The fidelity and axe differences below therefore apply to the published compiler.
