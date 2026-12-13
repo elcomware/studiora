@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ImageField } from "./assets";
 import { getNode, insert, insertable, move, parsePath, remove, scopeLabel, setProp, spec, type Doc, type Field } from "./doc";
 
 // The inspector edits whatever is selected. Its controls come from the
@@ -143,6 +144,9 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
           ))}
         </select>
       );
+      break;
+    case "image":
+      control = <ImageField id={id} value={value} onChange={props.onChange} />;
       break;
     default:
       control = (

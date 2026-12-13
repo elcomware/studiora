@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
+import { AssetsContext, useAssets } from "./assets";
 import { Backstage, LiveButtons } from "./Backstage";
 import { Canvas } from "./Canvas";
 import { addPage, getNode, insertNear, issuesAt, previewPath, removePage, spec, updatePage, type Doc, type DNode } from "./doc";
@@ -68,6 +69,7 @@ export function Studio(props: StudioProps) {
   const statusRef = useRef<SaveState>("saved");
   statusRef.current = status;
   const live = useLive(props.dir, setLiveError);
+  const assets = useAssets(props.dir, ws?.manifest.id ?? "", doc?.revision ?? 0);
 
   useEffect(() => {
     shell().then((s) => setBrowser(s.browser));
@@ -277,157 +279,170 @@ export function Studio(props: StudioProps) {
     </>
   );
 
+  const insertImage = (src: string, alt: string) => {
+    const r =
+      page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", { type: "image", props: { src, alt } }) : null;
+    if (r) edit(r.doc, r.path);
+  };
+
   return (
-    <div className="studio">
-      {browser === false && (
-        <header className="quickbar">
-          <BackButton onBack={props.onBack} />
-          {quick}
-          <div className="grow title">
-            <strong>{ws.manifest.name}</strong> <span className="muted">— Studiora</span>
-          </div>
-          <span className="badge" title="Home CMS: live preview and default export">
-            {home?.name ?? ws.manifest.target}
-          </span>
-        </header>
-      )}
-      <Ribbon
-        tabs={tabs}
-        active={activeTab}
-        fileOpen={fileOpen}
-        onFile={() => setFileOpen((o) => !o)}
-        onActivate={(id) => {
-          setTab(id);
-          setFileOpen(false);
-        }}
-        trailing={
-          browser && (
-            <div className="quick-inline">
-              {quick}
-              <BackButton onBack={props.onBack} />
+    <AssetsContext.Provider value={assets}>
+      <div className="studio">
+        {browser === false && (
+          <header className="quickbar">
+            <BackButton onBack={props.onBack} />
+            {quick}
+            <div className="grow title">
+              <strong>{ws.manifest.name}</strong> <span className="muted">— Studiora</span>
             </div>
-          )
-        }
-        pinned={
-          <>
-            {home?.live && <LiveButtons live={live} />}
-            <button className="primary" onClick={() => setExporting(true)}>
-              <Icon name="export" /> Export as…
-            </button>
-          </>
-        }
-        backstage={
-          <Backstage
-            ws={ws}
-            pages={doc.pages?.length ?? 0}
-            revision={doc.revision}
-            live={home?.live ? live : null}
-            onClose={() => setFileOpen(false)}
-            onExport={() => setExporting(true)}
-            onBack={props.onBack}
-            onNew={() => props.onNavigate("new")}
-            onOpen={() => props.onNavigate("open")}
-          />
-        }
-      />
-      {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
-      {message && (
-        <p className="banner warn strip" role="status">
-          {message}
-        </p>
-      )}
-      {status === "invalid" && issues.length > 0 && (
-        <div className="banner error strip" role="alert">
-          Not saved: {issues.length} problem{issues.length > 1 ? "s" : ""} to fix.{" "}
-          {issues.slice(0, 3).map((i) => (
-            <button key={i.path + i.message} className="link" onClick={() => setSelected(i.path)}>
-              {i.message}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="workspace">
-        <aside className="pages" aria-label="Outline">
-          <h2 className="section-label">Pages</h2>
-          <ul className="tree">
-            {doc.pages?.map((p) => (
-              <li key={p.id}>
-                <button
-                  className={p.id === page?.id ? "row active" : "row"}
-                  onClick={() => {
-                    setPageId(p.id);
-                    setSelected("");
-                  }}
-                >
-                  <span>
-                    <Icon name="page" size={16} /> {p.title}
-                    {p.home && <small className="muted"> · home</small>}
-                    {p.status === "draft" && <small className="muted"> · draft</small>}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <button
-            className="outline-add"
-            onClick={() => {
-              const title = window.prompt("Page title");
-              if (!title) return;
-              const r = addPage(doc, title);
-              edit(r.doc, "");
-              setPageId(r.id);
-            }}
-          >
-            + Add page
-          </button>
-
-          <h2 className="section-label">Templates</h2>
-          <ScopeList kind="template" items={doc.templates ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
-          <h2 className="section-label">Parts</h2>
-          <ScopeList kind="part" items={doc.parts ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
-        </aside>
-
-        <main className="stage">
-          {page ? (
-            <Canvas src={canvasSrc} selected={selected} issuePaths={issuePaths} width={device} onSelect={setSelected} />
-          ) : (
-            <p className="muted canvas-empty">Add a page to start.</p>
-          )}
-          <div className="device-tabs" role="group" aria-label="Canvas width">
-            {devices.map((d) => (
-              <button
-                key={d.label}
-                aria-pressed={device === d.width}
-                onClick={() => setDevice(d.width)}
-                title={d.width ? `${d.width}px wide` : "Full width"}
-              >
-                <Icon name={d.icon} size={16} /> {d.label}
+            <span className="badge" title="Home CMS: live preview and default export">
+              {home?.name ?? ws.manifest.target}
+            </span>
+          </header>
+        )}
+        <Ribbon
+          tabs={tabs}
+          active={activeTab}
+          fileOpen={fileOpen}
+          onFile={() => setFileOpen((o) => !o)}
+          onActivate={(id) => {
+            setTab(id);
+            setFileOpen(false);
+          }}
+          trailing={
+            browser && (
+              <div className="quick-inline">
+                {quick}
+                <BackButton onBack={props.onBack} />
+              </div>
+            )
+          }
+          pinned={
+            <>
+              {home?.live && <LiveButtons live={live} />}
+              <button className="primary" onClick={() => setExporting(true)}>
+                <Icon name="export" /> Export as…
+              </button>
+            </>
+          }
+          backstage={
+            <Backstage
+              ws={ws}
+              pages={doc.pages?.length ?? 0}
+              revision={doc.revision}
+              live={home?.live ? live : null}
+              onClose={() => setFileOpen(false)}
+              onExport={() => setExporting(true)}
+              onBack={props.onBack}
+              onNew={() => props.onNavigate("new")}
+              onOpen={() => props.onNavigate("open")}
+            />
+          }
+        />
+        {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
+        {message && (
+          <p className="banner warn strip" role="status">
+            {message}
+          </p>
+        )}
+        {status === "invalid" && issues.length > 0 && (
+          <div className="banner error strip" role="alert">
+            Not saved: {issues.length} problem{issues.length > 1 ? "s" : ""} to fix.{" "}
+            {issues.slice(0, 3).map((i) => (
+              <button key={i.path + i.message} className="link" onClick={() => setSelected(i.path)}>
+                {i.message}
               </button>
             ))}
           </div>
-        </main>
+        )}
 
-        <aside className="inspector" aria-label="Inspector">
-          {panel ? (
-            <SitePanel panel={panel} doc={doc} onChange={edit} onClose={() => setPanel("")} />
-          ) : selected && getNode(doc, selected) ? (
-            <>
-              <button className="link" onClick={() => setSelected("")}>
-                ← {page?.title ?? "Page"} settings
-              </button>
-              <NodeInspector doc={doc} path={selected} issues={selectedIssues} onChange={edit} />
-            </>
-          ) : page ? (
-            <PageSettings doc={doc} pageId={page.id} onChange={edit} />
-          ) : null}
-        </aside>
+        <div className="workspace">
+          <aside className="pages" aria-label="Outline">
+            <h2 className="section-label">Pages</h2>
+            <ul className="tree">
+              {doc.pages?.map((p) => (
+                <li key={p.id}>
+                  <button
+                    className={p.id === page?.id ? "row active" : "row"}
+                    onClick={() => {
+                      setPageId(p.id);
+                      setSelected("");
+                    }}
+                  >
+                    <span>
+                      <Icon name="page" size={16} /> {p.title}
+                      {p.home && <small className="muted"> · home</small>}
+                      {p.status === "draft" && <small className="muted"> · draft</small>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              className="outline-add"
+              onClick={() => {
+                const title = window.prompt("Page title");
+                if (!title) return;
+                const r = addPage(doc, title);
+                edit(r.doc, "");
+                setPageId(r.id);
+              }}
+            >
+              + Add page
+            </button>
+
+            <h2 className="section-label">Templates</h2>
+            <ScopeList kind="template" items={doc.templates ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
+            <h2 className="section-label">Parts</h2>
+            <ScopeList kind="part" items={doc.parts ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
+          </aside>
+
+          <main className="stage">
+            {page ? (
+              <Canvas src={canvasSrc} selected={selected} issuePaths={issuePaths} width={device} onSelect={setSelected} />
+            ) : (
+              <p className="muted canvas-empty">Add a page to start.</p>
+            )}
+            <div className="device-tabs" role="group" aria-label="Canvas width">
+              {devices.map((d) => (
+                <button
+                  key={d.label}
+                  aria-pressed={device === d.width}
+                  onClick={() => setDevice(d.width)}
+                  title={d.width ? `${d.width}px wide` : "Full width"}
+                >
+                  <Icon name={d.icon} size={16} /> {d.label}
+                </button>
+              ))}
+            </div>
+          </main>
+
+          <aside className="inspector" aria-label="Inspector">
+            {panel ? (
+              <SitePanel panel={panel} doc={doc} onChange={edit} onClose={() => setPanel("")} onInsertImage={insertImage} />
+            ) : selected && getNode(doc, selected) ? (
+              <>
+                <button className="link" onClick={() => setSelected("")}>
+                  ← {page?.title ?? "Page"} settings
+                </button>
+                <NodeInspector doc={doc} path={selected} issues={selectedIssues} onChange={edit} />
+              </>
+            ) : page ? (
+              <PageSettings doc={doc} pageId={page.id} onChange={edit} />
+            ) : null}
+          </aside>
+        </div>
+
+        {exporting && (
+          <ExportDialog
+            dir={props.dir}
+            targets={ws.targets ?? []}
+            dirty={status !== "saved"}
+            onClose={() => setExporting(false)}
+          />
+        )}
       </div>
-
-      {exporting && (
-        <ExportDialog dir={props.dir} targets={ws.targets ?? []} dirty={status !== "saved"} onClose={() => setExporting(false)} />
-      )}
-    </div>
+    </AssetsContext.Provider>
   );
 }
 

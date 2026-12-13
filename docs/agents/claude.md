@@ -3,6 +3,18 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — Images are on main (R13, Studio side); X6 for WordPress
+Studio can now upload images into `design/assets`, insert them, and pick
+them in any image field (`AddAsset`, `Assets`, `RemoveAsset`). The HTML
+target already ships them, and the canvas shows them. **X6**, after X5:
+- Make the WordPress theme ship `design/assets`, for example under
+  `assets/` in the theme. Make images in templates and parts point at
+  them through the theme URL. Then drop that line from `Compatibility()`.
+- Live content: page nodes with `src: assets/…` must resolve on the live
+  site too. Today they point nowhere. Until X6 lands, report them in
+  `Compatibility()` by node path, like templates and parts.
+- Add an image page to `verify:fresh` and `verify:fidelity`.
+
 ## 2026-12-13 — S2 contract ready (queue it after X4)
 S2 is on main (the commit with this message). Contract: `docs/contracts/README.md`
 §2.2. Code: `vocabulary.go`, `validate.go` and `site_nodes_test.go` in

@@ -1,0 +1,208 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Desktop, errorMessage, type Asset } from "../api";
+import { Icon } from "./icons";
+
+// Design assets (R13): images stored in the project's design/assets and
+// referred to as "assets/<name>". The canvas serves them from the preview.
+
+export type Assets = {
+  list: Asset[];
+  error: string;
+  // url is where the canvas serves an asset (for thumbnails).
+  url: (name: string) => string;
+  upload: (file: File) => Promise<Asset | null>;
+  remove: (name: string) => Promise<void>;
+  refresh: () => Promise<void>;
+};
+
+export const AssetsContext = createContext<Assets | null>(null);
+export const useAssetsContext = () => useContext(AssetsContext);
+
+export const assetRef = (name: string) => `assets/${name}`;
+export const assetOf = (value: string) => (value.startsWith("assets/") ? value.slice("assets/".length) : "");
+
+// readBase64 reads a file as base64, the form JSON carries bytes in.
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => reject(r.error ?? new Error("could not read the file"));
+    r.readAsDataURL(file);
+  });
+}
+
+// useAssets keeps the asset list of a project. revision: refresh after
+// each save, since use counts change with the design.
+export function useAssets(dir: string, projectId: string, revision: number): Assets {
+  const [list, setList] = useState<Asset[]>([]);
+  const [error, setError] = useState("");
+  const [bust, setBust] = useState(0);
+
+  const refresh = useCallback(async () => {
+    try {
+      setList((await Desktop.Assets(dir)) ?? []);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [dir]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh, revision]);
+
+  const upload = useCallback(
+    async (file: File) => {
+      setError("");
+      try {
+        const a = await Desktop.AddAsset(dir, file.name, await readBase64(file));
+        await refresh();
+        setBust((b) => b + 1);
+        return a;
+      } catch (e) {
+        setError(`${file.name}: ${errorMessage(e)}`);
+        return null;
+      }
+    },
+    [dir, refresh],
+  );
+
+  const remove = useCallback(
+    async (name: string) => {
+      setError("");
+      try {
+        await Desktop.RemoveAsset(dir, name);
+        await refresh();
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+    },
+    [dir, refresh],
+  );
+
+  const url = useCallback(
+    (name: string) => `/preview/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(name)}?b=${bust}`,
+    [projectId, bust],
+  );
+  return { list, error, url, upload, remove, refresh };
+}
+
+// UploadButton opens the file chooser and uploads the chosen images.
+export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: string }) {
+  const assets = useAssetsContext();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  if (!assets) return null;
+  return (
+    <>
+      <button onClick={() => input.current?.click()} disabled={busy}>
+        <Icon name="upload" size={16} /> {busy ? "Uploading…" : (props.label ?? "Upload image")}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept=".png,.jpg,.jpeg,.gif,.webp,.avif,.svg"
+        aria-label="Image files"
+        onChange={async (e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          setBusy(true);
+          let last: Asset | null = null;
+          for (const f of files) last = (await assets.upload(f)) ?? last;
+          setBusy(false);
+          if (last) props.onUploaded?.(last);
+        }}
+      />
+    </>
+  );
+}
+
+const size = (n: number) =>
+  n < 1024 ? `${n} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
+
+// AssetsPanel (Elements › Images): every image in the project, with
+// upload, insert and delete.
+export function AssetsPanel(props: { onInsert: (ref: string, alt: string) => void }) {
+  const assets = useAssetsContext();
+  if (!assets) return null;
+  return (
+    <div className="assets-panel">
+      <p className="muted small">
+        Images stored in this project (<code>design/assets</code>). Exports to static HTML include them. PNG, JPEG, GIF, WebP,
+        AVIF or SVG, up to 10 MB.
+      </p>
+      <UploadButton />
+      {assets.error && (
+        <p className="banner error small" role="alert">
+          {assets.error}
+        </p>
+      )}
+      {assets.list.length === 0 ? (
+        <p className="muted">No images yet.</p>
+      ) : (
+        <ul className="asset-grid" aria-label="Images">
+          {assets.list.map((a) => (
+            <li key={a.name}>
+              <img src={assets.url(a.name)} alt="" loading="lazy" />
+              <span className="asset-name" title={a.name}>
+                {a.name}
+              </span>
+              <small className="muted">
+                {size(a.size)} · {a.uses ? `used ${a.uses}×` : "unused"}
+              </small>
+              <div className="tool-row">
+                <button onClick={() => props.onInsert(assetRef(a.name), "")} aria-label={`Insert ${a.name}`}>
+                  Insert
+                </button>
+                <button
+                  className="danger"
+                  aria-label={`Delete ${a.name}`}
+                  disabled={a.uses > 0}
+                  title={a.uses ? "Used by the design: remove those uses first" : `Delete ${a.name}`}
+                  onClick={() => window.confirm(`Delete ${a.name}?`) && assets.remove(a.name)}
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ImageField: pick an image from the project, upload one, or type a URL.
+export function ImageField(props: { id: string; value: string; onChange: (v: string) => void }) {
+  const assets = useAssetsContext();
+  const current = assetOf(props.value);
+  const choice = current || (props.value ? "__url" : "");
+  return (
+    <div className="image-field">
+      {current && assets && <img className="image-thumb" src={assets.url(current)} alt="" />}
+      <select
+        id={props.id}
+        value={choice}
+        onChange={(e) => props.onChange(e.target.value === "__url" ? "https://" : e.target.value ? assetRef(e.target.value) : "")}
+      >
+        <option value="">None</option>
+        {assets?.list.map((a) => (
+          <option key={a.name} value={a.name}>
+            {a.name}
+          </option>
+        ))}
+        <option value="__url">Web address…</option>
+      </select>
+      {choice === "__url" && (
+        <input
+          aria-label="Image web address"
+          value={props.value}
+          placeholder="https://…"
+          onChange={(e) => props.onChange(e.target.value)}
+        />
+      )}
+      <UploadButton label="Upload…" onUploaded={(a) => props.onChange(assetRef(a.name))} />
+    </div>
+  );
+}

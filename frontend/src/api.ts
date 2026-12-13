@@ -8,7 +8,7 @@ export { Desktop };
 export type { KindOption, LiveCheck, SaveOutcome } from "../bindings/studiora/internal/presentation/desktop/models";
 export type { StarterInfo, RecentEntry, Site, TargetInfo } from "../bindings/studiora/internal/ports/models";
 export type { Summary } from "../bindings/studiora/internal/application/projects/models";
-export type { Workspace, TargetChoice, ExportResult } from "../bindings/studiora/internal/application/studio/models";
+export type { Workspace, TargetChoice, ExportResult, Asset } from "../bindings/studiora/internal/application/studio/models";
 export type { Artifact } from "../bindings/studiora/internal/domain/export/models";
 export type { Issue } from "../bindings/studiora/internal/domain/design/models";
 

@@ -1,3 +1,4 @@
+import { AssetsPanel } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { tokenSlug, tokenUses, updateTokens, type Doc, type TokenList } from "./doc";
 
@@ -5,7 +6,7 @@ import { tokenSlug, tokenUses, updateTokens, type Doc, type TokenList } from "./
 // design tokens: every element that refers to a token follows it, on the
 // canvas and in every export.
 
-export type Panel = "" | "colors" | "fonts" | "sizes" | "widths" | "page-colors" | "menu";
+export type Panel = "" | "colors" | "fonts" | "sizes" | "widths" | "page-colors" | "menu" | "assets";
 
 type PanelProps = { doc: Doc; onChange: (d: Doc) => void };
 
@@ -16,19 +17,25 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   widths: "Content width",
   "page-colors": "Page colours",
   menu: "Menu items",
+  assets: "Images",
 };
 
-export function SitePanel(props: PanelProps & { panel: Exclude<Panel, "">; onClose: () => void }) {
-  const Body = { colors: Colours, fonts: Fonts, sizes: Sizes, widths: Widths, "page-colors": PageColours, menu: MenuEditor }[
-    props.panel
-  ];
+export function SitePanel(
+  props: PanelProps & { panel: Exclude<Panel, "">; onClose: () => void; onInsertImage: (ref: string, alt: string) => void },
+) {
+  const Body =
+    props.panel === "assets"
+      ? null
+      : { colors: Colours, fonts: Fonts, sizes: Sizes, widths: Widths, "page-colors": PageColours, menu: MenuEditor }[
+          props.panel
+        ];
   return (
     <div className="inspector-body">
       <button className="link" onClick={props.onClose}>
         ← Page settings
       </button>
       <h3>{panelTitles[props.panel]}</h3>
-      <Body doc={props.doc} onChange={props.onChange} />
+      {Body ? <Body doc={props.doc} onChange={props.onChange} /> : <AssetsPanel onInsert={props.onInsertImage} />}
     </div>
   );
 }

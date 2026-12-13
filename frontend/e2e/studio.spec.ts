@@ -186,6 +186,35 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(submenuLink).toHaveCount(0);
 
+  // Elements › Images: upload an image into the project, insert it on the
+  // page, and see it on the canvas. A used image cannot be deleted.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="images"]').click();
+  await expect(page.locator(".inspector h3", { hasText: "Images" })).toBeVisible();
+  await inspector.getByLabel("Image files").setInputFiles({ name: "Shop Front.png", mimeType: "image/png", buffer: png });
+  const tile = inspector.getByRole("list", { name: "Images" }).getByRole("listitem").filter({ hasText: "shop-front.png" });
+  await expect(tile).toBeVisible();
+  await expect(tile.locator("img")).toHaveJSProperty("naturalWidth", 2);
+  await tile.getByRole("button", { name: "Insert shop-front.png" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const shown = canvas.locator('img[src$="assets/shop-front.png"]');
+  await expect(shown).toHaveJSProperty("naturalWidth", 2);
+  await expect(page.locator(".inspector h3", { hasText: "Image" })).toBeVisible();
+  await expect(inspector.getByRole("combobox", { name: "Image", exact: true })).toHaveValue("shop-front.png");
+  // Delete the image element, then the file, which is no longer used.
+  await inspector.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(shown).toHaveCount(0);
+  await page.locator('[data-command="images"]').click();
+  await expect(tile).toContainText("unused");
+  page.once("dialog", (d) => d.accept());
+  await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
+  await expect(tile).toHaveCount(0);
+
   // File shows the project and closes back to the design.
   await ribbon.getByRole("tab", { name: "File" }).click();
   const file = page.getByRole("region", { name: "File" });

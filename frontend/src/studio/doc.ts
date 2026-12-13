@@ -373,7 +373,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
 
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------
 
-export type FieldKind = "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url";
+export type FieldKind = "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image";
 export interface Field {
   key: string;
   label: string;
@@ -468,11 +468,11 @@ export const specs: Spec[] = [
     type: "image",
     label: "Image",
     fields: [
-      { key: "src", label: "Image URL", kind: "url", required: true },
+      { key: "src", label: "Image", kind: "image", required: true },
       { key: "alt", label: "Alternative text", kind: "text" },
       length("width", "Width"),
     ],
-    make: () => ({ type: "image", props: { src: "https://", alt: "" } }),
+    make: () => ({ type: "image", props: { src: "https://", alt: "" } }), // pick or upload one in the inspector
   },
   {
     type: "site-title",
@@ -491,7 +491,7 @@ export const specs: Spec[] = [
     label: "Site logo",
     pending: "R4",
     fields: [
-      { key: "src", label: "Image URL", kind: "url", required: true },
+      { key: "src", label: "Image", kind: "image", required: true },
       { key: "alt", label: "Alternative text", kind: "text" },
       length("width", "Width"),
     ],

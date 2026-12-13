@@ -27,6 +27,21 @@ import * as ports$0 from "../../ports/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+/**
+ * AddAsset stores an uploaded image; data arrives base64 encoded, as JSON
+ * carries bytes. It returns the stored name, which may differ from name.
+ */
+export function AddAsset(dir: string, name: string, data: string | null): $CancellablePromise<studio$0.Asset> {
+    return $Call.ByID(119752117, dir, name, data);
+}
+
+/**
+ * Assets lists the project's images (design/assets).
+ */
+export function Assets(dir: string): $CancellablePromise<studio$0.Asset[] | null> {
+    return $Call.ByID(1212337977, dir);
+}
+
 export function CheckLive(dir: string): $CancellablePromise<$models.LiveCheck> {
     return $Call.ByID(1838017786, dir);
 }
@@ -101,6 +116,13 @@ export function Preview(req: projects$0.CreateRequest): $CancellablePromise<$mod
 
 export function Recent(): $CancellablePromise<ports$0.RecentEntry[] | null> {
     return $Call.ByID(937859979);
+}
+
+/**
+ * RemoveAsset deletes an image the design no longer uses.
+ */
+export function RemoveAsset(dir: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(3350717512, dir, name);
 }
 
 export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePromise<$models.SaveOutcome> {

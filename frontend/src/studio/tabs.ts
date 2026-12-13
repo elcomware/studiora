@@ -352,7 +352,13 @@ export function studioTabs(ctx: TabContext): Tab[] {
           commands: [
             insertCmd(ctx, "image", "image"),
             soon("video", "Video", "video", "R8 · video"),
-            soon("upload", "Upload image", "upload", "R13 · assets"),
+            {
+              id: "images",
+              label: "Images",
+              icon: "upload",
+              run: () => ctx.showPanel("assets"),
+              keywords: "upload assets media pictures logo",
+            },
           ],
         },
         {

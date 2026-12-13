@@ -186,14 +186,20 @@ func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]by
 	if !m.Kind.HasDesign() {
 		return nil, ErrNoDesign
 	}
-	src, err := s.source(ctx, m, dir, true)
+	// A hit needs only the design's revision; the canvas asks for many
+	// files per render, and reading every asset each time is wasted work.
+	d, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	c, hit := s.preview[projectID]
 	s.mu.Unlock()
-	if !hit || c.revision != src.Design.Revision {
+	if !hit || c.revision != d.Revision {
+		src, err := s.source(ctx, m, dir, true)
+		if err != nil {
+			return nil, err
+		}
 		target, err := s.Targets.Get(PreviewTarget)
 		if err != nil {
 			return nil, err

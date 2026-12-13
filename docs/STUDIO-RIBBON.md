@@ -98,6 +98,11 @@ before Codex compiles it. Codex starts a batch only after Claude's
   Orientation, overlay and submenu behaviour wait for S2.
 - **S2 schema landed (2026-12-13)**: contract §2.2. It is waiting for
   X5 (both targets) before R4, the rest of R5, and R7 get controls.
+- **R13, Studio side (2026-12-13).** Elements › Images: upload PNG,
+  JPEG, GIF, WebP, AVIF or SVG (10 MB at most; SVGs with script refused),
+  insert, delete when unused. Every image field can pick a project image,
+  upload one or take a web address. The canvas and static HTML show them.
+  WordPress shipping them is X6 (Codex).
 
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4

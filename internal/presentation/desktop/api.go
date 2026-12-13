@@ -155,6 +155,22 @@ func (a *API) Compatibility(ctx context.Context, dir, target string) ([]design.I
 	return a.Studio.Compatibility(ctx, dir, target)
 }
 
+// Assets lists the project's images (design/assets).
+func (a *API) Assets(ctx context.Context, dir string) ([]studio.Asset, error) {
+	return a.Studio.Assets(ctx, dir)
+}
+
+// AddAsset stores an uploaded image; data arrives base64 encoded, as JSON
+// carries bytes. It returns the stored name, which may differ from name.
+func (a *API) AddAsset(ctx context.Context, dir, name string, data []byte) (studio.Asset, error) {
+	return a.Studio.AddAsset(ctx, dir, name, data)
+}
+
+// RemoveAsset deletes an image the design no longer uses.
+func (a *API) RemoveAsset(ctx context.Context, dir, name string) error {
+	return a.Studio.RemoveAsset(ctx, dir, name)
+}
+
 func (a *API) ExportAs(ctx context.Context, dir, target string) (studio.ExportResult, error) {
 	return a.Studio.ExportAs(ctx, dir, target)
 }

@@ -234,3 +234,31 @@ func TestLeavingStudioStopsLiveSite(t *testing.T) {
 		t.Fatalf("stop with nothing running: %v", err)
 	}
 }
+
+// An uploaded image is served on the canvas like the rest of the preview:
+// with its image type and the no-script CSP, so even an SVG opened on its
+// own cannot run code in Studio's origin.
+func TestAssetsThroughAPI(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	w, _ := a.LoadWorkspace(ctx, dir)
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4"/></svg>`)
+	got, err := a.AddAsset(ctx, dir, "Logo.svg", svg)
+	if err != nil || got.Name != "logo.svg" {
+		t.Fatalf("AddAsset = %+v, %v", got, err)
+	}
+	rec := httptest.NewRecorder()
+	PreviewHandler{Studio: a.Studio}.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, PreviewURL(w.Manifest.ID, "assets/logo.svg"), nil))
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/svg+xml" {
+		t.Fatalf("served %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'none'") {
+		t.Fatalf("csp = %q", csp)
+	}
+	if list, err := a.Assets(ctx, dir); err != nil || len(list) != 1 {
+		t.Fatalf("Assets = %+v, %v", list, err)
+	}
+	if err := a.RemoveAsset(ctx, dir, "logo.svg"); err != nil {
+		t.Fatal(err)
+	}
+}

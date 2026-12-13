@@ -210,3 +210,14 @@ h4.section-label { margin: 12px 0 0; }
 .menu-item > select, .menu-item > input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .menu-item-tools { display: flex; flex-wrap: wrap; gap: 4px; }
 .menu-item-tools .icon-button { display: inline-flex; align-items: center; gap: 3px; line-height: 1; font-size: 12px; padding: 3px 6px; }
+
+/* Images (R13) */
+.assets-panel { display: flex; flex-direction: column; gap: 10px; }
+.asset-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.asset-grid li { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.asset-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: repeating-conic-gradient(#f1f5f9 0 25%, #fff 0 50%) 50% / 16px 16px; border-radius: 4px; }
+.asset-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-grid .tool-row button { padding: 3px 8px; font-size: 12px; }
+.image-field { display: flex; flex-direction: column; gap: 6px; }
+.image-field input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.image-thumb { max-width: 100%; max-height: 120px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: 4px; }

@@ -15,6 +15,22 @@ import * as project$0 from "../../domain/project/models.js";
 import * as ports$0 from "../../ports/models.js";
 
 /**
+ * Asset describes one file in design/assets.
+ */
+export interface Asset {
+    /**
+     * file name, as referenced: assets/<name>
+     */
+    "name": string;
+    "size": number;
+
+    /**
+     * references in the design
+     */
+    "uses": number;
+}
+
+/**
  * ExportResult lists the zips written and what the target left out.
  */
 export interface ExportResult {
