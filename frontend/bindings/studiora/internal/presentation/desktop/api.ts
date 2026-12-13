@@ -65,6 +65,14 @@ export function ExportAs(dir: string, target: string): $CancellablePromise<studi
     return $Call.ByID(3523015874, dir, target);
 }
 
+/**
+ * ExportTo exports as a zip or a folder into a chosen folder ("" for the
+ * project's exports/ folder). It never replaces anything outside exports/.
+ */
+export function ExportTo(dir: string, target: string, opt: studio$0.ExportOptions): $CancellablePromise<studio$0.ExportResult> {
+    return $Call.ByID(3860289467, dir, target, opt);
+}
+
 export function Forget(dir: string): $CancellablePromise<void> {
     return $Call.ByID(1312461353, dir);
 }

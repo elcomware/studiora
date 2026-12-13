@@ -270,9 +270,32 @@ type ExportResult struct {
 	Issues    []design.Issue    `json:"issues"`
 }
 
+// ExportOptions say how and where an export is written.
+type ExportOptions struct {
+	// Folder writes each bundle as a folder instead of a zip.
+	Folder bool `json:"folder"`
+	// Dest is an existing folder to write into; "" means the project's
+	// exports/ folder.
+	Dest string `json:"dest"`
+}
+
 // ExportAs compiles the project for a target and writes one zip per bundle
 // into exports/.
 func (s *Service) ExportAs(ctx context.Context, dir, targetID string) (ExportResult, error) {
+	return s.ExportTo(ctx, dir, targetID, ExportOptions{})
+}
+
+// ExportTo compiles the project for a target and writes one zip or folder
+// per bundle into opt.Dest (default exports/). Outside exports/ it never
+// replaces anything: an existing zip or folder of the same name is refused.
+func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt ExportOptions) (ExportResult, error) {
+	out := project.Layout{Root: dir}.Exports()
+	if opt.Dest != "" {
+		if !filepath.IsAbs(opt.Dest) {
+			return ExportResult{}, fmt.Errorf("choose a full folder path, got %q", opt.Dest)
+		}
+		out = filepath.Clean(opt.Dest)
+	}
 	m, target, src, err := s.prepare(ctx, dir, targetID)
 	if err != nil {
 		return ExportResult{}, err
@@ -285,10 +308,22 @@ func (s *Service) ExportAs(ctx context.Context, dir, targetID string) (ExportRes
 	if res.Issues == nil {
 		res.Issues = []design.Issue{}
 	}
-	exports := project.Layout{Root: dir}.Exports()
+	inExports := out == project.Layout{Root: dir}.Exports()
 	for _, b := range bundles {
-		dest := filepath.Join(exports, export.FileName(m.Slug, targetID, b.Kind, b.Version, s.Clock.Now()))
-		n, err := s.Archiver.Zip(ctx, b, dest)
+		if opt.Folder {
+			dest, n, err := s.Archiver.Folder(ctx, b, out, inExports)
+			if err != nil {
+				return res, err
+			}
+			res.Artifacts = append(res.Artifacts, export.Artifact{Target: targetID, Kind: b.Kind, Path: dest, Bytes: n})
+			continue
+		}
+		dest := filepath.Join(out, export.FileName(m.Slug, targetID, b.Kind, b.Version, s.Clock.Now()))
+		zip := s.Archiver.Zip
+		if !inExports {
+			zip = s.Archiver.ZipNew
+		}
+		n, err := zip(ctx, b, dest)
 		if err != nil {
 			return res, err
 		}

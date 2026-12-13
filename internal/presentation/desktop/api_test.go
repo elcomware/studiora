@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -205,6 +206,11 @@ func TestExportAsThroughAPI(t *testing.T) {
 	res, err := a.ExportAs(ctx, dir, "html")
 	if err != nil || len(res.Artifacts) != 1 {
 		t.Fatalf("export: %+v %v", res, err)
+	}
+	out := t.TempDir()
+	res, err = a.ExportTo(ctx, dir, "html", studio.ExportOptions{Folder: true, Dest: out})
+	if err != nil || len(res.Artifacts) != 1 || filepath.Dir(res.Artifacts[0].Path) != out {
+		t.Fatalf("export to folder: %+v %v", res, err)
 	}
 	if issues, err := a.Compatibility(ctx, dir, "wordpress"); err != nil || issues == nil {
 		t.Fatalf("compat: %v", err)

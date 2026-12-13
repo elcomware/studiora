@@ -298,3 +298,50 @@ func TestSourceCarriesTheClocksYear(t *testing.T) {
 		}
 	}
 }
+
+func TestExportToAChosenFolder(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	out := t.TempDir()
+
+	// As a folder: the theme's own folder, ready to copy into a CMS.
+	res, err := e.studio.ExportTo(ctx, dir, "wordpress", ExportOptions{Folder: true, Dest: out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Artifacts) != 1 || res.Artifacts[0].Path != filepath.Join(out, "acme-co") || res.Artifacts[0].Bytes == 0 {
+		t.Fatalf("artifacts = %+v", res.Artifacts)
+	}
+	if _, err := os.Stat(filepath.Join(out, "acme-co", "style.css")); err != nil {
+		t.Fatal(err)
+	}
+	// Never over the user's files: the same export again is refused.
+	if _, err := e.studio.ExportTo(ctx, dir, "wordpress", ExportOptions{Folder: true, Dest: out}); err == nil {
+		t.Fatal("exported over an existing folder")
+	}
+
+	// As a zip in the chosen folder, once.
+	res, err = e.studio.ExportTo(ctx, dir, "html", ExportOptions{Dest: out})
+	if err != nil || len(res.Artifacts) != 1 || filepath.Dir(res.Artifacts[0].Path) != out {
+		t.Fatalf("zip %+v %v", res.Artifacts, err)
+	}
+	if _, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{Dest: out}); err == nil {
+		t.Fatal("replaced a zip outside exports/")
+	}
+
+	// The project's exports/ folder still takes repeats, as before.
+	for range 2 {
+		if _, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{Folder: true}); err != nil {
+		t.Fatalf("folder into exports/: %v", err)
+	}
+
+	for _, bad := range []string{"relative/path", filepath.Join(out, "missing")} {
+		if _, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{Dest: bad}); err == nil {
+			t.Errorf("dest %q accepted", bad)
+		}
+	}
+}

@@ -195,9 +195,17 @@ type DesignStore interface {
 	SaveDesign(ctx context.Context, layout project.Layout, doc design.Document) (design.Document, error)
 }
 
-// Archiver writes a bundle as a zip.
+// Archiver writes a bundle as a zip, or as a folder.
 type Archiver interface {
+	// Zip writes dest, replacing it (the project's own exports/ folder).
 	Zip(ctx context.Context, b export.Bundle, dest string) (int64, error)
+	// ZipNew writes dest in a folder the user chose: the folder must exist
+	// and dest must not.
+	ZipNew(ctx context.Context, b export.Bundle, dest string) (int64, error)
+	// Folder writes the bundle as parent/<root>, refusing a path that
+	// exists, and returns that path and the bytes written. mkdir creates
+	// parent when it is missing; otherwise parent must exist.
+	Folder(ctx context.Context, b export.Bundle, parent string, mkdir bool) (string, int64, error)
 }
 
 // RecentEntry is one row of the recent projects list.

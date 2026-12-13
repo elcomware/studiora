@@ -36,6 +36,22 @@ export interface Asset {
 }
 
 /**
+ * ExportOptions say how and where an export is written.
+ */
+export interface ExportOptions {
+    /**
+     * Folder writes each bundle as a folder instead of a zip.
+     */
+    "folder": boolean;
+
+    /**
+     * Dest is an existing folder to write into; "" means the project's
+     * exports/ folder.
+     */
+    "dest": string;
+}
+
+/**
  * ExportResult lists the zips written and what the target left out.
  */
 export interface ExportResult {

@@ -3,6 +3,7 @@
 
 export type {
     Asset,
+    ExportOptions,
     ExportResult,
     TargetChoice,
     Workspace

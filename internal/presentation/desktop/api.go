@@ -175,6 +175,12 @@ func (a *API) ExportAs(ctx context.Context, dir, target string) (studio.ExportRe
 	return a.Studio.ExportAs(ctx, dir, target)
 }
 
+// ExportTo exports as a zip or a folder into a chosen folder ("" for the
+// project's exports/ folder). It never replaces anything outside exports/.
+func (a *API) ExportTo(ctx context.Context, dir, target string, opt studio.ExportOptions) (studio.ExportResult, error) {
+	return a.Studio.ExportTo(ctx, dir, target, opt)
+}
+
 // LiveCheck tells Studio whether the live site can run on this machine.
 type LiveCheck struct {
 	OK      bool   `json:"ok"`

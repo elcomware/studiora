@@ -67,3 +67,78 @@ func TestZipRefusesFilesOutsideRootAndKeepsOldZip(t *testing.T) {
 		t.Fatal("empty bundle accepted")
 	}
 }
+
+func TestFolderWritesBundleAndNeverOverwrites(t *testing.T) {
+	parent := t.TempDir()
+	dest, n, err := Zip{}.Folder(context.Background(), bundle, parent, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dest != filepath.Join(parent, "acme") || n != int64(len("/* Theme Name: A */")+1) {
+		t.Fatalf("dest %s, %d bytes", dest, n)
+	}
+	got, err := os.ReadFile(filepath.Join(dest, "templates", "index.html"))
+	if err != nil || string(got) != "x" {
+		t.Fatalf("index.html = %q, %v", got, err)
+	}
+	entries, _ := os.ReadDir(parent)
+	if len(entries) != 1 {
+		t.Fatalf("temporary folder left behind: %v", entries)
+	}
+	// A second export to the same place is refused and changes nothing.
+	os.WriteFile(filepath.Join(dest, "mine.txt"), []byte("keep"), 0o644)
+	if _, _, err := (Zip{}).Folder(context.Background(), bundle, parent, false); err == nil {
+		t.Fatal("wrote over an existing folder")
+	}
+	if keep, _ := os.ReadFile(filepath.Join(dest, "mine.txt")); string(keep) != "keep" {
+		t.Fatal("existing folder changed")
+	}
+	if entries, _ := os.ReadDir(parent); len(entries) != 1 {
+		t.Fatalf("temporary folder left behind after refusal: %v", entries)
+	}
+}
+
+func TestFolderRefusesBadBundlesAndMissingParent(t *testing.T) {
+	parent := t.TempDir()
+	for _, b := range []export.Bundle{
+		{Kind: export.KindTheme, Root: "acme", Files: map[string][]byte{"other/x": nil}},
+		{Kind: export.KindTheme, Root: "../acme", Files: map[string][]byte{"../acme/x": nil}},
+		{Kind: export.KindTheme, Root: "acme"},
+	} {
+		if _, _, err := (Zip{}).Folder(context.Background(), b, parent, false); err == nil {
+			t.Errorf("bundle %q %v accepted", b.Root, b.Paths())
+		}
+	}
+	if _, _, err := (Zip{}).Folder(context.Background(), bundle, filepath.Join(parent, "missing"), false); err == nil {
+		t.Error("missing parent accepted")
+	}
+	if entries, _ := os.ReadDir(parent); len(entries) != 0 {
+		t.Fatalf("refused exports left files: %v", entries)
+	}
+}
+
+func TestZipNewNeverReplaces(t *testing.T) {
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "acme.zip")
+	if _, err := (Zip{}).ZipNew(context.Background(), bundle, dest); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(dest, []byte("mine"), 0o644)
+	if _, err := (Zip{}).ZipNew(context.Background(), bundle, dest); err == nil {
+		t.Fatal("replaced an existing file")
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "mine" {
+		t.Fatal("existing file changed")
+	}
+	if _, err := (Zip{}).ZipNew(context.Background(), bundle, filepath.Join(dir, "missing", "a.zip")); err == nil {
+		t.Fatal("created a missing folder")
+	}
+}
+
+func TestFolderCreatesTheExportsFolderWhenAsked(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "exports")
+	dest, _, err := (Zip{}).Folder(context.Background(), bundle, parent, true)
+	if err != nil || dest != filepath.Join(parent, "acme") {
+		t.Fatalf("dest %s, %v", dest, err)
+	}
+}

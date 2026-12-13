@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { Desktop, errorMessage, type ExportResult, type Issue, type TargetChoice } from "../api";
+import { askText } from "../dialogs";
+import { shell } from "../shell";
 
 // "Export as…": every target is listed. Planned ones and ones that cannot
 // take this project say why; for the rest the compatibility report is
-// shown before anything is written.
+// shown before anything is written. It saves a zip or a folder (atlas
+// screen 26) into the project's exports folder or a folder you choose,
+// and never over anything that is already there.
 
 export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirty: boolean; onClose: () => void }) {
   const firstUsable = props.targets.find((t) => t.home && t.usable) ?? props.targets.find((t) => t.usable);
@@ -12,6 +16,8 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
   const [result, setResult] = useState<ExportResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [folder, setFolder] = useState(false);
+  const [dest, setDest] = useState("");
 
   useEffect(() => {
     setIssues(null);
@@ -27,7 +33,7 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
     setBusy(true);
     setError("");
     try {
-      setResult(await Desktop.ExportAs(props.dir, target));
+      setResult(await Desktop.ExportTo(props.dir, target, { folder, dest }));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -35,11 +41,25 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
     }
   }
 
+  async function choose() {
+    setError("");
+    try {
+      const picked = (await shell()).browser
+        ? await askText("Full path of the folder to export into:", dest, "Use this folder")
+        : await Desktop.ChooseFolder("Export into this folder");
+      if (picked?.trim()) setDest(picked.trim());
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
   return (
     <div className="modal-backdrop" role="presentation" onClick={props.onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="export-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="export-title">Export as…</h2>
-        {props.dirty && <p className="banner warn small">Unsaved changes are being saved; the export uses the last saved design.</p>}
+        {props.dirty && (
+          <p className="banner warn small">Unsaved changes are being saved; the export uses the last saved design.</p>
+        )}
         <fieldset className="choices">
           {props.targets.map((t) => (
             <label key={t.id} className={t.usable ? "choice" : "choice disabled"}>
@@ -52,6 +72,29 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
               </span>
             </label>
           ))}
+        </fieldset>
+
+        <fieldset className="export-how">
+          <legend>Save as</legend>
+          <label>
+            <input type="radio" name="export-as" checked={!folder} onChange={() => setFolder(false)} /> Zip
+          </label>
+          <label>
+            <input type="radio" name="export-as" checked={folder} onChange={() => setFolder(true)} /> Folder
+          </label>
+          <div className="export-where">
+            <span className="grow">
+              <small className="muted">Into</small> {dest ? <code>{dest}</code> : <span>the project's exports folder</span>}
+            </span>
+            <button type="button" onClick={choose}>
+              Choose folder…
+            </button>
+            {dest && (
+              <button type="button" onClick={() => setDest("")}>
+                Use exports folder
+              </button>
+            )}
+          </div>
         </fieldset>
 
         {issues && issues.length > 0 && (
