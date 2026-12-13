@@ -170,6 +170,52 @@ static HTML target shows the default content.
 **Targets.** As in S1–S3; Studio offers none of it until it compiles or
 is reported.
 
+### 2.5 Batch S5: website settings and region depth (additive)
+Defined in `design.go`, `style.go` and `validate.go`; tests in
+`region_depth_test.go`. Plan: R15, R16; audit: `docs/STUDIO-ATLAS-AUDIT.md`.
+
+**Website settings.** An optional `site` object:
+- `language`: BCP 47 tag (`en`, `fr-CA`), the `lang` of every page;
+- `direction`: `ltr` (default) or `rtl`, the `dir` of every page;
+- `icon`: favicon, a `.png`, `.svg` or `.ico` under `assets/`;
+- `thumbnail`: the theme's preview picture where the CMS shows one
+  (WordPress `screenshot.png`), a `.png` or `.jpg` under `assets/`;
+- `customCss`: added after the generated styles on every page, at most
+  64 KiB, never containing `</`;
+- `customJs`: loaded on every page of the export (never on the canvas,
+  which runs no script), at most 64 KiB, never containing `</script`.
+
+**Style properties** (every node, with device overrides unless noted):
+
+| Property | Value |
+|---|---|
+| `gradientFrom`, `gradientTo` | colour token slugs; a gradient needs both |
+| `gradientAngle` | `0` `45` … `315` (degrees, default `180`: top to bottom) |
+| `texture` | `dots` `grid` `lines` `diagonal` `cross` |
+| `textureTone` | `dark` (default) or `light` |
+| `backgroundAttachment` | `scroll` or `fixed` |
+| `backgroundVideo` | safe URL or `assets/…` ending `.mp4`, `.webm` or `.ogv`; containers and `tokens.body` only; no device overrides |
+
+Layers, top first: texture, gradient, `backgroundImage`, then
+`backgroundVideo` behind the content, then `background`. Every target draws
+textures and gradients with `design.TextureImage` and
+`design.GradientImage`, so they look the same everywhere. A background
+video plays muted, looped and inline, without controls, and is hidden for
+`prefers-reduced-motion`. The background behind it stays visible while it
+loads.
+
+**Header over the page.** A header part may set `overlay: true`: it lies
+over the top of what follows (a slideshow or a hero) and has no background
+unless styled. It can also be `sticky`.
+
+**Sidebar height.** `Template.sidebar.height`: `content` (default, as tall
+as the content column) or `full` (at least the window's height).
+
+**Targets.** As in S1–S4. Until a target compiles a field, its
+`Compatibility()` lists it by path, and a test checks that every
+`StyleProps` key and every `site` field is compiled or reported. Studio
+offers none of it until both targets do.
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -220,6 +266,7 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
 | 2026-12-13 | Design schema 1 (additive): `tokens.scrollToTop` (R2). |
+| 2026-12-13 | Design schema 1, batch S5 (additive): `site` (language, direction, icon, thumbnail, customCss, customJs); style props `gradientFrom`, `gradientTo`, `gradientAngle`, `texture`, `textureTone`, `backgroundAttachment`, `backgroundVideo`; part `overlay`; `Template.sidebar.height`. |
 | 2026-12-13 | Design schema 1, batch S4 (additive): part area `sidebar`, `Template.sidebar`, `slideshow`/`slide`, `area` nodes. |
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |

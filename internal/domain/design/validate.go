@@ -89,6 +89,7 @@ func (v *validator) run() {
 		v.add("meta.name", "name is required")
 	}
 	v.tokens()
+	v.site()
 	uniq := func(kind string, ids []string, re *regexp.Regexp) {
 		seen := map[string]bool{}
 		for i, id := range ids {
@@ -132,6 +133,9 @@ func (v *validator) run() {
 		if p.Sticky && p.Area != AreaHeader {
 			v.add("part:"+p.ID, "only a header part can be sticky")
 		}
+		if p.Overlay && p.Area != AreaHeader {
+			v.add("part:"+p.ID, "only a header part can lie over the page")
+		}
 		v.nodes("part:"+p.ID, p.Nodes, scopePart)
 	}
 	for _, t := range d.Templates {
@@ -149,6 +153,9 @@ func (v *validator) run() {
 			}
 			if sb.Width != "" && !lenRe.MatchString(sb.Width) {
 				v.add(at, "width must be a CSS length, got %q", sb.Width)
+			}
+			if sb.Height != "" && sb.Height != "content" && sb.Height != "full" {
+				v.add(at, `height must be "content" or "full", got %q`, sb.Height)
 			}
 			if countType(t.Nodes, NodeContent) == 0 {
 				v.add(at, "a sidebar sits beside the content slot; add a content node")
@@ -412,6 +419,16 @@ func (v *validator) props(path string, n Node, spec Spec) {
 			continue
 		}
 		if sp, ok := StyleProps[base]; ok {
+			if slices.Contains(WholeProps, base) {
+				if dev != "" {
+					v.add(path, "%q cannot differ per device", base)
+					continue
+				}
+				if !spec.Container {
+					v.add(path, "%s goes on a container (a part's group, a group, a slide), not a %s", base, n.Type)
+					continue
+				}
+			}
 			if val != "" {
 				if msg := v.doc.Tokens.checkStyle(base, sp, val); msg != "" {
 					v.add(path, "%s", msg)
@@ -437,6 +454,46 @@ func (v *validator) props(path string, n Node, spec Spec) {
 				v.add(path, "%s must be a CSS length, got %q", base, val)
 			}
 		}
+	}
+}
+
+// Site settings limits (S5).
+var (
+	langRe      = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+	iconRe      = regexp.MustCompile(`^assets/[^"'()\\<>\s]+\.(png|svg|ico)$`)
+	thumbRe     = regexp.MustCompile(`^assets/[^"'()\\<>\s]+\.(png|jpe?g)$`)
+	scriptEnd   = regexp.MustCompile(`(?i)</script`)
+	MaxSiteCode = 64 << 10 // bytes of custom CSS, and of custom JavaScript
+)
+
+func (v *validator) site() {
+	s := v.doc.Site
+	if s == nil {
+		return
+	}
+	if s.Language != "" && !langRe.MatchString(s.Language) {
+		v.add("site.language", "language must be a tag like en or fr-CA, got %q", s.Language)
+	}
+	if s.Direction != "" && s.Direction != "ltr" && s.Direction != "rtl" {
+		v.add("site.direction", `direction must be "ltr" or "rtl", got %q`, s.Direction)
+	}
+	if s.Icon != "" && !iconRe.MatchString(strings.ToLower(s.Icon)) {
+		v.add("site.icon", "the site icon must be a PNG, SVG or ICO file under assets/")
+	}
+	if s.Thumbnail != "" && !thumbRe.MatchString(strings.ToLower(s.Thumbnail)) {
+		v.add("site.thumbnail", "the thumbnail must be a PNG or JPEG file under assets/")
+	}
+	if len(s.CustomCSS) > MaxSiteCode {
+		v.add("site.customCss", "custom CSS is limited to %d KiB", MaxSiteCode>>10)
+	}
+	if strings.Contains(s.CustomCSS, "</") {
+		v.add("site.customCss", `custom CSS must not contain "</"`)
+	}
+	if len(s.CustomJS) > MaxSiteCode {
+		v.add("site.customJs", "custom JavaScript is limited to %d KiB", MaxSiteCode>>10)
+	}
+	if scriptEnd.MatchString(s.CustomJS) {
+		v.add("site.customJs", `custom JavaScript must not contain "</script"`)
 	}
 }
 

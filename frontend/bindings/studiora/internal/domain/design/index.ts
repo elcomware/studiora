@@ -19,6 +19,7 @@ export type {
     Node,
     Page,
     Part,
+    Site,
     Size,
     Template,
     TemplateSidebar,

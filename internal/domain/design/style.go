@@ -45,6 +45,7 @@ const (
 	KindFont                      // font token slug
 	KindNumber                    // unitless number, e.g. line height
 	KindImage                     // safe URL or a file under assets/
+	KindVideo                     // safe URL or a file under assets/, .mp4 .webm or .ogv (S5)
 )
 
 // StyleProp describes one style property.
@@ -82,6 +83,61 @@ var StyleProps = map[string]StyleProp{
 	"textAlign":          {Kind: KindEnum, Values: []string{"left", "center", "right"}},
 	// hidden hides the node, usually per device: "hidden@desktop": "true".
 	"hidden": {Kind: KindEnum, Values: []string{"true", "false"}},
+	// S5: region depth (atlas Effects, Texture, Fixed/Scroll, Video).
+	"gradientFrom":         {Kind: KindColor},
+	"gradientTo":           {Kind: KindColor},
+	"gradientAngle":        {Kind: KindEnum, Values: []string{"0", "45", "90", "135", "180", "225", "270", "315"}},
+	"texture":              {Kind: KindEnum, Values: TextureNames},
+	"textureTone":          {Kind: KindEnum, Values: []string{"dark", "light"}},
+	"backgroundAttachment": {Kind: KindEnum, Values: []string{"scroll", "fixed"}},
+	"backgroundVideo":      {Kind: KindVideo},
+}
+
+// WholeProps are style properties that cannot differ per device and apply
+// to containers (and tokens.body) only, because targets add markup for
+// them rather than a CSS declaration.
+var WholeProps = []string{"backgroundVideo"}
+
+// TextureNames are the textures every target draws the same way.
+var TextureNames = []string{"dots", "grid", "lines", "diagonal", "cross"}
+
+// textureMarks are the SVG marks of each texture on a 16×16 tile.
+var textureMarks = map[string]string{
+	"dots":     `<circle cx='4' cy='4' r='1.2'/><circle cx='12' cy='12' r='1.2'/>`,
+	"grid":     `<path d='M0 .5H16M.5 0V16' stroke-width='1' fill='none'/>`,
+	"lines":    `<path d='M0 .5H16M0 8.5H16' stroke-width='1' fill='none'/>`,
+	"diagonal": `<path d='M-4 4L4 -4M0 16L16 0M12 20L20 12' stroke-width='1' fill='none'/>`,
+	"cross":    `<path d='M8 5V11M5 8H11' stroke-width='1' fill='none'/>`,
+}
+
+// TextureImage is the CSS image of a texture in a tone ("dark" draws black
+// marks at 12% opacity, "light" white marks at 18%), the same in every
+// target. It returns "" for an unknown texture.
+func TextureImage(name, tone string) string {
+	marks, ok := textureMarks[name]
+	if !ok {
+		return ""
+	}
+	ink, opacity := "%23000", ".12"
+	if tone == "light" {
+		ink, opacity = "%23fff", ".18"
+	}
+	g := "<g fill='" + ink + "' stroke='" + ink + "' opacity='" + opacity + "'>" + marks + "</g>"
+	svg := "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>" + g + "</svg>"
+	return `url("data:image/svg+xml,` + strings.NewReplacer("<", "%3C", ">", "%3E").Replace(svg) + `")`
+}
+
+// GradientImage is the CSS linear-gradient for a node's gradientFrom,
+// gradientTo and gradientAngle (default 180, top to bottom), with colours
+// already resolved by the target. It returns "" unless both colours are set.
+func GradientImage(from, to, angle string) string {
+	if from == "" || to == "" {
+		return ""
+	}
+	if angle == "" {
+		angle = "180"
+	}
+	return "linear-gradient(" + angle + "deg, " + from + ", " + to + ")"
 }
 
 // ResponsiveContentProps are layout props (not in StyleProps) that may also
@@ -221,6 +277,13 @@ func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
 		if !numberRe.MatchString(val) {
 			return fmt.Sprintf("%s must be a unitless number like 1.6", name)
 		}
+	case KindVideo:
+		if !SafeURL(val) && !strings.HasPrefix(val, "assets/") {
+			return fmt.Sprintf("%s must be a safe URL or a file under assets/", name)
+		}
+		if strings.ContainsAny(val, `"'()\<> `) || !videoRe.MatchString(strings.ToLower(val)) {
+			return fmt.Sprintf("%s must be an .mp4, .webm or .ogv file, without quotes or spaces", name)
+		}
 	case KindImage:
 		if !SafeURL(val) && !strings.HasPrefix(val, "assets/") {
 			return fmt.Sprintf("%s must be a safe URL or a file under assets/", name)
@@ -263,6 +326,10 @@ func (v *validator) checkStyleMap(path string, m map[string]string) {
 		}
 		if dev != "" && !KnownDevice(dev) {
 			v.add(path, "unknown device %q in %q", dev, k)
+			continue
+		}
+		if slices.Contains(WholeProps, base) && (dev != "" || path != "tokens.body") {
+			v.add(path, "%q is allowed only in tokens.body and on containers, without a device", base)
 			continue
 		}
 		if m[k] == "" {

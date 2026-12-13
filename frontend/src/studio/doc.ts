@@ -28,13 +28,14 @@ export interface Part {
   area: "header" | "footer" | "general" | "sidebar";
   nodes: DNode[] | null;
   sticky?: boolean; // header parts only (S2)
+  overlay?: boolean; // header parts only: lies over what follows (S5)
 }
 export interface Template {
   id: string;
   name: string;
   nodes: DNode[] | null;
   // S4: a sidebar part beside the content slot.
-  sidebar?: { part: string; side: "left" | "right"; width?: string } | null;
+  sidebar?: { part: string; side: "left" | "right"; width?: string; height?: "" | "content" | "full" } | null;
 }
 export interface MenuItem {
   label: string;
@@ -51,6 +52,14 @@ export interface Color {
   slug: string;
   name: string;
   value: string;
+}
+export interface SiteSettings {
+  language?: string;
+  direction?: "" | "ltr" | "rtl";
+  icon?: string;
+  thumbnail?: string;
+  customCss?: string;
+  customJs?: string;
 }
 export interface Doc {
   schema: number;
@@ -73,6 +82,8 @@ export interface Doc {
   templates: Template[] | null;
   pages: Page[] | null;
   menus: Menu[] | null;
+  // S5: website settings (all optional).
+  site?: SiteSettings | null;
 }
 
 export type Scope = "part" | "template" | "page";

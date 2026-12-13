@@ -54,6 +54,11 @@ export interface Document {
     "templates": Template[] | null;
     "pages": Page[] | null;
     "menus": Menu[] | null;
+
+    /**
+     * Site holds website-wide settings (S5). Optional.
+     */
+    "site"?: Site | null;
 }
 
 export interface Font {
@@ -328,6 +333,13 @@ export interface Part {
      * scrolls. Header parts only (S2).
      */
     "sticky"?: boolean;
+
+    /**
+     * Overlay lays a header part over the top of what follows it (a
+     * slideshow or a hero), with no background of its own unless styled.
+     * Header parts only (S5).
+     */
+    "overlay"?: boolean;
 }
 
 /**
@@ -348,6 +360,45 @@ export enum PartArea {
      */
     AreaSidebar = "sidebar",
 };
+
+/**
+ * Site holds website-wide settings every target applies (S5, atlas
+ * General › Website Preferences, Favicons, Theme Thumbnail, CSS,
+ * JavaScript). Every field is optional.
+ */
+export interface Site {
+    /**
+     * Language is the site's language as a BCP 47 tag ("en", "fr-CA").
+     */
+    "language"?: string;
+
+    /**
+     * Direction is "ltr" (the default) or "rtl".
+     */
+    "direction"?: string;
+
+    /**
+     * Icon is the favicon: a PNG, SVG or ICO under assets/.
+     */
+    "icon"?: string;
+
+    /**
+     * Thumbnail is the theme's preview picture where the CMS shows one
+     * (a PNG or JPEG under assets/).
+     */
+    "thumbnail"?: string;
+
+    /**
+     * CustomCSS is added after the generated styles, on every page.
+     */
+    "customCss"?: string;
+
+    /**
+     * CustomJS is loaded on every page of the exported site (never on the
+     * canvas, which runs no script).
+     */
+    "customJs"?: string;
+}
 
 export interface Size {
     "slug": string;
@@ -392,6 +443,12 @@ export interface TemplateSidebar {
      * CSS length; targets default to 30%
      */
     "width"?: string;
+
+    /**
+     * Height is "content" (the default: as tall as the content column) or
+     * "full" (at least the window's height) (S5).
+     */
+    "height"?: string;
 }
 
 /**

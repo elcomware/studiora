@@ -24,6 +24,28 @@ type Document struct {
 	Templates []Template `json:"templates"`
 	Pages     []Page     `json:"pages"`
 	Menus     []Menu     `json:"menus"`
+	// Site holds website-wide settings (S5). Optional.
+	Site *Site `json:"site,omitempty"`
+}
+
+// Site holds website-wide settings every target applies (S5, atlas
+// General › Website Preferences, Favicons, Theme Thumbnail, CSS,
+// JavaScript). Every field is optional.
+type Site struct {
+	// Language is the site's language as a BCP 47 tag ("en", "fr-CA").
+	Language string `json:"language,omitempty"`
+	// Direction is "ltr" (the default) or "rtl".
+	Direction string `json:"direction,omitempty"`
+	// Icon is the favicon: a PNG, SVG or ICO under assets/.
+	Icon string `json:"icon,omitempty"`
+	// Thumbnail is the theme's preview picture where the CMS shows one
+	// (a PNG or JPEG under assets/).
+	Thumbnail string `json:"thumbnail,omitempty"`
+	// CustomCSS is added after the generated styles, on every page.
+	CustomCSS string `json:"customCss,omitempty"`
+	// CustomJS is loaded on every page of the exported site (never on the
+	// canvas, which runs no script).
+	CustomJS string `json:"customJs,omitempty"`
 }
 
 // Meta describes the design as a product (theme name, version).
@@ -103,6 +125,10 @@ type Part struct {
 	// Sticky keeps a header part at the top of the window while the page
 	// scrolls. Header parts only (S2).
 	Sticky bool `json:"sticky,omitempty"`
+	// Overlay lays a header part over the top of what follows it (a
+	// slideshow or a hero), with no background of its own unless styled.
+	// Header parts only (S5).
+	Overlay bool `json:"overlay,omitempty"`
 }
 
 // Template lays out a kind of page. Known IDs: "index" (fallback, required),
@@ -120,6 +146,9 @@ type TemplateSidebar struct {
 	Part  string `json:"part"`            // ID of a part with area "sidebar"
 	Side  string `json:"side"`            // "left" or "right"
 	Width string `json:"width,omitempty"` // CSS length; targets default to 30%
+	// Height is "content" (the default: as tall as the content column) or
+	// "full" (at least the window's height) (S5).
+	Height string `json:"height,omitempty"`
 }
 
 // PageStatus is draft or published.
