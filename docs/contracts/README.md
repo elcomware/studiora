@@ -235,6 +235,53 @@ text with `InlineHTML` compile S6a with no change; a target may write its
 own form (WordPress core writes inline colour as
 `<mark class="has-inline-color has-<slug>-color">`).
 
+### 2.7 Batch S6b: element defaults, motion, anchors and embeds (additive)
+Defined in `vocabulary.go`, `style.go` and `validate.go`; tests in
+`s6b_test.go` (`s6b(t)` is a full document). Plan: R18, R21; audit rows
+13, 32, 33, 38, 39, 41.
+
+**Element defaults.** `tokens.elements` also takes `paragraph`, `quote`,
+`separator`, `list`, `table` and `table-header` (the header row's cells).
+
+**Style properties** (every node, with device overrides):
+
+| Property | Value |
+|---|---|
+| `rotate` | whole degrees, `-180` … `180` (CSS `rotate`) |
+| `animation` | `fade` `rise` `zoom` `slide-left` `slide-right`: an entrance that plays once as the page opens |
+| `animationDelay` | `0` `150` `300` `600` `1000` (milliseconds) |
+
+Entrances never play with `prefers-reduced-motion: reduce`; the element is
+then simply shown. Without script the element must still be visible (no
+element may start hidden and wait for script).
+
+**Anchors.** Every node accepts `anchor`, a slug unique within its scope
+(a page, a part or a template), never per device. Targets write it as the
+element's `id`, so `#anchor` links (menu items, buttons) jump to it: a
+one-page site is a page whose menu links to its sections.
+
+**`map`.** `lat` (−90…90) and `lng` (−180…180), required; `zoom` (1…19,
+default 15); `label` (required: the place's name, also the accessible
+name); `height` (CSS length). Nothing is loaded from another site until the
+visitor asks: targets show a placeholder with the label, a link that opens
+the place on openstreetmap.org, and, where script runs, a button that then
+loads the OpenStreetMap embed. The canvas runs no script: placeholder and
+link only.
+
+**`embed`.** `provider` (`youtube` or `vimeo`), `video` (an ID, never a
+link: 11 characters for YouTube, 6–12 digits for Vimeo), `title`
+(required, the accessible name), `ratio` (`16:9` default, `4:3`, `1:1`,
+`9:16`), `start` (whole seconds). As with the map, nothing loads until the
+visitor asks: a placeholder with the title, a link to the video on its
+site, and where script runs a play button that loads the player
+(`youtube-nocookie.com` for YouTube, `player.vimeo.com` with `dnt=1`).
+
+**`video.ratio`.** The same ratios; "" keeps the file's own shape.
+
+**Targets.** As in S5: every new `StyleProps` key, element key, node type
+and prop is compiled or reported in `Compatibility()`. Studio offers none
+of it until both targets do (`ready.s6b`).
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -285,6 +332,7 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
 | 2026-12-13 | Design schema 1 (additive): `tokens.scrollToTop` (R2). |
+| 2026-12-13 | Design schema 1, batch S6b (additive, branch `claude/s6b`): element keys `paragraph`, `quote`, `separator`, `list`, `table`, `table-header`; style props `rotate`, `animation`, `animationDelay`; `anchor` on every node; `map` and `embed` nodes; `video.ratio`. |
 | 2026-12-13 | Design schema 1, batch S6a (additive): rich text accepts `u`, `s`, `sub`, `sup`, `mark` and `span data-color`; `InlineRich` added; `InlineHTML` writes colour spans as preset classes. |
 | 2026-12-13 | Design schema 1, batch S5 (additive): `site` (language, direction, icon, thumbnail, customCss, customJs); style props `gradientFrom`, `gradientTo`, `gradientAngle`, `texture`, `textureTone`, `backgroundAttachment`, `backgroundVideo`; part `overlay`; `Template.sidebar.height`. |
 | 2026-12-13 | Design schema 1, batch S4 (additive): part area `sidebar`, `Template.sidebar`, `slideshow`/`slide`, `area` nodes. |

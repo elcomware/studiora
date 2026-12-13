@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -46,6 +47,7 @@ const (
 	KindNumber                    // unitless number, e.g. line height
 	KindImage                     // safe URL or a file under assets/
 	KindVideo                     // safe URL or a file under assets/, .mp4 .webm or .ogv (S5)
+	KindAngle                     // whole degrees from -180 to 180 (S6b)
 )
 
 // StyleProp describes one style property.
@@ -91,6 +93,12 @@ var StyleProps = map[string]StyleProp{
 	"textureTone":          {Kind: KindEnum, Values: []string{"dark", "light"}},
 	"backgroundAttachment": {Kind: KindEnum, Values: []string{"scroll", "fixed"}},
 	"backgroundVideo":      {Kind: KindVideo},
+	// S6b: rotation and entrance animation (atlas: Angle, Entrance effects).
+	// An animation plays once as the page opens, never with
+	// prefers-reduced-motion; animationDelay is in milliseconds.
+	"rotate":         {Kind: KindAngle},
+	"animation":      {Kind: KindEnum, Values: []string{"fade", "rise", "zoom", "slide-left", "slide-right"}},
+	"animationDelay": {Kind: KindEnum, Values: []string{"0", "150", "300", "600", "1000"}},
 }
 
 // WholeProps are style properties that cannot differ per device and apply
@@ -149,6 +157,9 @@ var ResponsiveContentProps = []string{"gap", "width", "align", "layout", "justif
 var ElementKeys = []string{
 	"link", "link:hover", "button", "button:hover", "button-outline", "button-outline:hover",
 	"heading", "h1", "h2", "h3", "h4", "h5", "h6", "site-title", "menu",
+	// S6b (R18): defaults for more content elements; table-header styles
+	// the header row's cells.
+	"paragraph", "quote", "separator", "list", "table", "table-header",
 }
 
 // Shadows are the CSS box-shadow values every target uses for the shadow
@@ -223,6 +234,7 @@ func SortedKeys(m map[string]string) []string {
 
 var (
 	numberRe   = regexp.MustCompile(`^[0-9](\.[0-9]+)?$`)
+	angleRe    = regexp.MustCompile(`^-?[0-9]{1,3}$`)
 	boxPartRe  = regexp.MustCompile(`^(0|-?[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
 	signedLen  = regexp.MustCompile(`^(0|-?[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
 	maxBoxPart = 4
@@ -276,6 +288,13 @@ func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
 	case KindNumber:
 		if !numberRe.MatchString(val) {
 			return fmt.Sprintf("%s must be a unitless number like 1.6", name)
+		}
+	case KindAngle:
+		if !angleRe.MatchString(val) {
+			return fmt.Sprintf("%s must be whole degrees from -180 to 180, got %q", name, val)
+		}
+		if n, _ := strconv.Atoi(val); n < -180 || n > 180 {
+			return fmt.Sprintf("%s must be whole degrees from -180 to 180, got %q", name, val)
 		}
 	case KindVideo:
 		if !SafeURL(val) && !strings.HasPrefix(val, "assets/") {
