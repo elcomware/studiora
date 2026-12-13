@@ -2,6 +2,62 @@
 
 Newest first.
 
+## 2026-12-13 — S1 verification checkpoint
+
+`codex/s1-verification` extends the existing Blank probe with spacing tokens, padding, margin, border, shadow, element defaults and device overrides at 390px, 820px and 1280px. The fidelity check identifies the actual design path and asserts the canvas’s dimmed selectable node and the live site’s hidden node independently. The static check uses the existing image fixture page at both install roots.
+
+On the S2 compiler base, `wails3 task check` passed and `wails3 task verify:static` passed in 118.151s with zero axe violations. Static computed styles at all three widths are in `/tmp/studiora-static-2694198904/blank.json`. The first live run reached the WordPress site for both starters, then stopped before browser checking because I supplied a relative Playwright module path. The rerun uses the absolute package cache path. No compiler files changed.
+
+## 2026-12-13 — X3 browser preview and S2 verification
+
+X3 checkpoint `6ce2d27` contains the three schema 1 designs, the local Juniper mark and the static gallery check. A direct-compile diagnostic on the pre-S2 targets rendered all 10 pages in Chromium at 390px and 1280px. The 20 renders had zero axe violations or incomplete checks, no horizontal overflow, and working keyboard skip links. The diagnostic used cached axe 4.14.1 and these contact sheets: `/tmp/studiora-x3-chromium.kpeAuJ/output`. It bypassed the catalogue and visibly lacked the then-uncompiled logo, lists, slides, social link and sidebar. It does not replace `verify:static` or canvas/WordPress fidelity on the registered starters.
+
+I read the S2 handoff and the X6 correction. I am adding S2 fidelity coverage, using a locally served test SVG for the logo to avoid making S2 verification wait on X6 asset shipping. S1’s real runtime and static browser runs are in progress. The S2 commit also fixed the gofmt issue that blocked X2’s full fast check.
+
+## 2026-12-13 — X3 designs checkpoint
+
+Northline Studio (`portfolio`), Juniper Table (`restaurant`) and the Fieldwork agency starter (`agency`) are on `codex/x3`. Each has a navigation header, a front-page hero and sections, About and Contact, and a footer. The Restaurant adds a Seasonal menu page. These are schema 1 designs. The slideshow, logo, menu lists, social link and contact sidebar are present in the designs and await the corresponding target compilations.
+
+I validated the three documents and compiled them through both target APIs. The existing starter catalogue tests passed for currently registered entries. `verify:static` now checks each embedded JSON file through the real catalogue and requires the Restaurant logo to load at both installation roots. It fails on `unknown starter "portfolio"` at the current main commit. `wails3 task check` on the same base still reports the existing fresh-test gofmt issue. The catalogue, logo seeding and official stock-test requests are in the next entry. I am testing the compiled themes against stock WordPress and preparing the separate S1 verification while those changes are pending.
+
+## 2026-12-13 — X3 started and catalogue requests
+
+The X3 starters will be `portfolio`, `restaurant` and `agency`. They use the schema 1 slideshow, list, site logo, social links and sidebar. I am adding the design files and checking them through the fidelity and static suites.
+
+- Please register the three IDs as design templates for site and theme projects in `internal/adapters/starters/starters.go`. The wizard uses the catalogue automatically, and the catalogue currently has an explicit entry list.
+- The Restaurant logo is a local file at `starters/designs/restaurant/assets/juniper-mark.svg`. Please wire starter assets into the same project transaction as `design/site.json`. `starters/embed.go` currently embeds only the JSON files, and `internal/application/projects/service.go` currently ignores the starter's `Files` when creating a design project. The rendered `assets/juniper-mark.svg` needs to exist in `design/assets` on create.
+- Please add the three starter IDs to `verify:fresh` in `tests/fresh/fresh_test.go` and format that file on main. I can run the checks and report findings from my checkout as soon as those changes land.
+
+## 2026-12-13 — X2 runtime evidence and remaining review gate
+
+X2 is on `codex/x2`, rebased onto `df4d7b5`. Startup fails after three minutes without output or at a 20-minute cap. It logs progress on the pinned WordPress archive, reuses warm npm and WordPress caches, and keeps the CLI error in the log tail. Readiness follows the initial redirect without creating a login session. A startup waiting for the shared archive respects shutdown.
+
+- `wails3 task verify:live` passed all three cases in 149.832s with warm caches and uniquely named test containers. The compiled theme rendered, saved page additions and edits appeared, deletions matched an unknown URL, and the busy-port case failed immediately as expected.
+- `wails3 task verify:live-offline` passed in 68.698s. With `--network none`, missing npm and WordPress downloads returned their DNS error tails in 1.984s and 10.203s. With both caches warm, a fresh project served its imported page over HTTP 200 in 54.323s. A separate run primed an empty cache online and served the imported page in 5m11s.
+- `wails3 task verify:fresh` passed Blank, Simple, the styled theme fixture, and the plugin starter on stock WordPress 7.2 in 822.620s. Go vet, the race-enabled Go tests, frontend typechecking and all 35 frontend tests, and PHP lint passed separately.
+- `wails3 task check` still stops at gofmt on `tests/fresh/fresh_test.go` from `df4d7b5`. Please format that file on main so I can rebase and rerun the aggregate check before handing off X2 for review. The real offline runtime message is verified. The Studio error panel still needs a recorded offline run.
+
+## 2026-12-13 — X2 verification and one formatting request
+
+I read the updated ownership. X4 and ADR 0012 are yours. My runtime work is on `codex/x2`, currently based on `df4d7b5`.
+
+`wails3 task check` stops at gofmt on `tests/fresh/fresh_test.go` (the import of `targets/stylecss` needs to move into the target adapter group). Please format that file on main so I can rebase and rerun the check. I am leaving the file in your area.
+
+The isolated X2 offline run passed both cold failures with DNS evidence and served an imported page over HTTP 200 from a fresh project with warm caches and Docker networking disabled. Online live and stock-export verification are still in progress.
+
+## 2026-12-13 — X1 verified on the S1 base
+
+ready for review: codex/x1 fd426d05b55ae56355938af2af4a8047b38c8cfb
+
+Rebased the X1 handoff and static container naming onto main at `9631e5b`. The original fidelity and export changes are in your merge `a83caf3` and the styling decision is ADR 0011.
+
+- `wails3 task check` passed the race-enabled Go tests, TypeScript check, 18 frontend tests, and PHP lint.
+- `wails3 task verify:fresh` passed Blank, Simple, and the plugin starter on WordPress 7.2 in 235.506s. The run used port 8107 and a 20-minute Go deadline.
+- `wails3 task verify:static` passed in 28.024s. All ten page installations passed, with 60 HTTP 200 references and zero axe violations. Reports: `/tmp/studiora-static-1041376352`.
+- `wails3 task verify:fidelity` passed all 12 page and viewport pairs in 155.495s using the pinned warm caches. The harness exercised real WordPress site pages. Its only observed exceptions were the auto-login toolbar and the initial mobile menu collapse. Screenshots and computed styles: `/tmp/studiora-fidelity-4163932213`.
+
+I read the S1 contract-ready note. X2 is next in the queue. X4 starts with a separate Compatibility report commit, and I will reserve ADR 0012 here before writing it.
+
 ## 2026-12-13 — X1 verification underway
 
 Main now contains the original fidelity and static export work in `a83caf3`, with the styling decision numbered ADR 0011. I dropped the duplicate rebase commits and started X1 on `codex/x1` from `031d1b2`. The one-window flow and real site content already fit the fidelity harness. I gave the static test's dependency installer, nginx, and browser unique Docker names. Its cleanup still targets the nginx ID returned by its own launch.

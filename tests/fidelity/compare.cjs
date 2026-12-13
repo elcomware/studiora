@@ -71,14 +71,14 @@ function sample(elements, { properties, text = true }) {
   });
 }
 
-async function inspect(page, targetIndex, probe) {
+async function inspect(page, targetIndex, pair) {
   const data = { adminToolbar: await page.locator("#wpadminbar").isVisible() };
   for (const [component, definition] of Object.entries(components)) {
     data[component] = await page.locator(definition[targetIndex]).evaluateAll(sample, {
       properties: definition[2], text: !containers.has(component),
     });
   }
-  if (probe) {
+  if (pair.probe) {
     data.groupSpacing = {};
     for (const [name, rem] of [["flow", 1], ["constrained", 2]]) {
       data.groupSpacing[name] = await page.getByText(`Fidelity ${name} first`, { exact: true }).evaluate((first, rem) => {
@@ -89,7 +89,28 @@ async function inspect(page, targetIndex, probe) {
       }, rem);
     }
   }
+  if (pair.styleProbe) data.styleProbe = await inspectStyleProbe(page, targetIndex === 1, pair.styleProbe);
   return data;
+}
+
+const styleProbeBox = [
+  ...["top", "right", "bottom", "left"].flatMap(side => [
+    `padding-${side}`, `margin-${side}`, `border-${side}-width`, `border-${side}-style`, `border-${side}-color`,
+  ]),
+  "box-shadow",
+];
+
+async function inspectStyleProbe(page, wordpress, path) {
+  const heading = page.getByRole("heading", { name: "Fidelity S1 element default", exact: true });
+  const selectors = [
+    [path, wordpress ? page.locator(".wp-block-post-content > .wp-block-group").filter({ has: heading }) :
+      page.locator(`[data-studiora="${path}"]`), styleProbeBox],
+    [`${path}/0`, wordpress ? heading : page.locator(`[data-studiora="${path}/0"]`), ["color", "font-size", "font-weight"]],
+    [`${path}/1`, wordpress ? page.locator(".wp-block-post-content p").filter({ hasText: /^Fidelity S1 desktop-hidden paragraph$/ }) :
+      page.locator(`[data-studiora="${path}/1"]`), ["display", "opacity", "outline-style"]],
+  ];
+  return Object.fromEntries(await Promise.all(selectors.map(async ([node, locator, properties]) =>
+    [node, await locator.evaluateAll(sample, { properties })])));
 }
 
 async function inspectNavigation(page, wordpress) {
@@ -187,6 +208,49 @@ function compare(pair, view, canvas, wordpress, differences, accepted) {
   }
 }
 
+function compareStyleProbe(pair, view, width, target, snapshot, differences) {
+  const path = pair.styleProbe;
+  if (!path) return;
+  const [paddingBlock, paddingInline, marginTop] = {
+    390: ["17px", "9px", "11px"],
+    820: ["25px", "9px", "19px"],
+    1280: ["37px", "15px", "19px"],
+  }[width];
+  const accent = "rgb(56, 88, 233)";
+  const box = { "box-shadow": "rgba(0, 0, 0, 0.15) 0px 4px 12px 0px" };
+  for (const [side, padding, margin] of [
+    ["top", paddingBlock, marginTop], ["right", paddingInline, "0px"],
+    ["bottom", paddingBlock, "13px"], ["left", paddingInline, "0px"],
+  ]) {
+    box[`padding-${side}`] = padding;
+    box[`margin-${side}`] = margin;
+    box[`border-${side}-width`] = "3px";
+    box[`border-${side}-style`] = "solid";
+    box[`border-${side}-color`] = accent;
+  }
+  // Desktop hides the public page node. The selectable canvas dims it.
+  const desktop = width === 1280;
+  const hidden = {
+    display: desktop && target === "WordPress" ? "none" : "block",
+    opacity: desktop && target === "canvas" ? "0.35" : "1",
+    "outline-style": desktop && target === "canvas" ? "dashed" : "none",
+  };
+  for (const [node, expected] of [
+    [path, box], [`${path}/0`, { color: accent, "font-size": "23px", "font-weight": "700" }], [`${path}/1`, hidden],
+  ]) {
+    const label = `${pair.name}/${view} (${width}px) ${target} ${node}`;
+    const rows = snapshot.styleProbe[node];
+    if (rows.length !== 1) {
+      differences.push(`${label}: found ${rows.length} matching nodes, expected one`);
+      continue;
+    }
+    for (const [property, value] of Object.entries(expected)) {
+      const got = rows[0].style[property];
+      if (got !== value) differences.push(`${label} ${property}: got ${JSON.stringify(got)}, expected ${JSON.stringify(value)}`);
+    }
+  }
+}
+
 function requireCoverage(pair, view, snapshot, target) {
   for (const component of ["body", "site title", "site title link", "content width", "content child width"]) {
     assert.ok(snapshot[component].length, `${pair.name}/${view} ${target} has no ${component}`);
@@ -214,7 +278,7 @@ async function main() {
   const differences = [];
   const accepted = new Set();
   try {
-    for (const [view, width] of [["desktop", 1280], ["mobile", 375]]) {
+    for (const [view, width] of [["mobile", 390], ["tablet", 820], ["desktop", 1280]]) {
       const options = { viewport: { width, height: 800 } };
       const canvas = await browser.newPage(options);
       const wordpress = await browser.newPage(options);
@@ -223,10 +287,14 @@ async function main() {
           await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
           const output = `/out/${pair.name}-${view}`;
           await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
-          const snapshots = await Promise.all([inspect(canvas, 0, pair.probe), inspect(wordpress, 1, pair.probe)]);
+          const snapshots = await Promise.all([inspect(canvas, 0, pair), inspect(wordpress, 1, pair)]);
           [snapshots[0].navigation, snapshots[1].navigation] =
             await Promise.all([inspectNavigation(canvas, false), inspectNavigation(wordpress, true)]);
-          await fs.writeFile(`${output}.json`, JSON.stringify({ canvas: snapshots[0], wordpress: snapshots[1] }, null, 2));
+          await fs.writeFile(`${output}.json`, JSON.stringify({
+            viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],
+          }, null, 2));
+          compareStyleProbe(pair, view, width, "canvas", snapshots[0], differences);
+          compareStyleProbe(pair, view, width, "WordPress", snapshots[1], differences);
           requireCoverage(pair, view, snapshots[0], "canvas");
           requireCoverage(pair, view, snapshots[1], "WordPress");
           compare(pair, view, ...snapshots, differences, accepted);

@@ -59,8 +59,9 @@ func containerName(role string) string {
 }
 
 type pageCase struct {
-	Path      string `json:"path"`
-	ImagePath string `json:"imagePath,omitempty"`
+	Path       string `json:"path"`
+	ImagePath  string `json:"imagePath,omitempty"`
+	StyleProbe bool   `json:"styleProbe,omitempty"`
 }
 
 func TestStaticExportOnNginx(t *testing.T) {
@@ -121,9 +122,9 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	}
 	doc := *workspace.Design
 	if starter == starters.BlankID {
-		// The shipped designs contain no images. Add one published page to
-		// the test project and leave every shipped page as-is.
-		addImagePage(t, sum.Dir, &doc)
+		// Exercise local image delivery and S1 styles on an extra page
+		// in the test project, leaving the shipped pages as-is.
+		addProbePage(t, sum.Dir, &doc)
 		if _, err := ss.SaveDesign(ctx, sum.Dir, doc); err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +165,7 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	runBrowser(t, nginx, user, deps, output, starter, pages)
 }
 
-func addImagePage(t *testing.T, dir string, doc *design.Document) {
+func addProbePage(t *testing.T, dir string, doc *design.Document) {
 	t.Helper()
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="navy"/></svg>`
 	asset := filepath.Join(project.Layout{Root: dir}.Assets(), filepath.FromSlash(probeImage))
@@ -178,9 +179,23 @@ func addImagePage(t *testing.T, dir string, doc *design.Document) {
 	if !ok {
 		t.Fatal("starter has no home page")
 	}
+	doc.Tokens.Spacing = append(doc.Tokens.Spacing, design.Size{Slug: "probe-space", Name: "Probe spacing", Value: "8px"})
+	if doc.Tokens.Elements == nil {
+		doc.Tokens.Elements = make(map[string]map[string]string)
+	}
+	doc.Tokens.Elements["h2"] = map[string]string{"fontSize": "28px"}
 	doc.Pages = append(doc.Pages, design.Page{ID: probePage, Slug: probePage, Title: "Asset check", Status: design.PagePublished,
 		Nodes: []design.Node{
 			{Type: design.NodeImage, Props: map[string]string{"src": "assets/" + probeImage, "alt": "Navy square"}},
+			{Type: design.NodeGroup, Props: map[string]string{
+				"tag": "section", "padding": "probe-space 16px",
+				"padding@tablet": "20px 16px", "padding@desktop": "28px 24px",
+				"margin": "12px 18px", "borderWidth": "2px", "borderStyle": "solid",
+				"borderColor": "accent", "shadow": "medium",
+			}, Children: []design.Node{
+				{Type: design.NodeHeading, Props: map[string]string{"level": "2", "text": "Responsive styles"}},
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Only visible below desktop", "hidden@desktop": "true"}},
+			}},
 			{Type: design.NodeButton, Props: map[string]string{"page": home.ID, "text": "Return home"}},
 		}})
 }
@@ -197,6 +212,7 @@ func publishedPages(doc design.Document) []pageCase {
 		}
 		if page.ID == probePage {
 			c.ImagePath = "assets/" + probeImage
+			c.StyleProbe = true
 		}
 		pages = append(pages, c)
 	}

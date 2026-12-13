@@ -90,6 +90,43 @@ async function checkSkipLink(page, report) {
   if (target.hash !== "#main" || !target.focused) report.errors.push("The skip link did not move focus to main#main");
 }
 
+async function checkStyleProbe(page, report) {
+  const heading = page.getByRole("heading", { name: "Responsive styles", exact: true });
+  const box = page.locator("section").filter({ has: heading });
+  const marker = box.getByText("Only visible below desktop", { exact: true });
+  if (await heading.count() !== 1 || await box.count() !== 1 || await marker.count() !== 1) {
+    report.errors.push("Expected one responsive styles section with its visibility marker");
+    return;
+  }
+
+  report.styleProbe = [];
+  for (const [width, paddingTop, paddingLeft, markerDisplay] of [
+    [390, "8px", "16px", "block"],
+    [820, "20px", "16px", "block"],
+    [1280, "28px", "24px", "none"],
+  ]) {
+    await page.setViewportSize({ width, height: 720 });
+    const actual = await box.evaluate(element => {
+      const { paddingTop, paddingLeft, marginTop, marginLeft,
+        borderTopWidth, borderTopStyle, borderTopColor, boxShadow } = getComputedStyle(element);
+      return { paddingTop, paddingLeft, marginTop, marginLeft, borderTopWidth, borderTopStyle, borderTopColor, boxShadow };
+    });
+    actual.headingSize = await heading.evaluate(element => getComputedStyle(element).fontSize);
+    actual.markerDisplay = await marker.evaluate(element => getComputedStyle(element).display);
+    const expected = {
+      paddingTop, paddingLeft, markerDisplay, marginTop: "12px", marginLeft: "18px",
+      borderTopWidth: "2px", borderTopStyle: "solid", borderTopColor: "rgb(56, 88, 233)",
+      boxShadow: "rgba(0, 0, 0, 0.15) 0px 4px 12px 0px", headingSize: "28px",
+    };
+    report.styleProbe.push({ width, ...actual });
+    for (const [name, value] of Object.entries(expected)) {
+      if (actual[name] !== value) {
+        report.errors.push(`Responsive styles at ${width}px: ${name} got ${actual[name]}, expected ${value}`);
+      }
+    }
+  }
+}
+
 async function crawl(browser, mount, entry, report) {
   const context = await browser.newContext({ serviceWorkers: "block" });
   const { errors } = report;
@@ -146,6 +183,7 @@ async function crawl(browser, mount, entry, report) {
     }
     console.log(`${report.url}: ${report.references.length} references, ${report.axe.violations.length} axe violations`);
     await checkSkipLink(page, report);
+    if (entry.styleProbe) await checkStyleProbe(page, report);
   } finally {
     await context.close();
   }
