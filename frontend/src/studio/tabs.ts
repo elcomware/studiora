@@ -74,8 +74,10 @@ const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p
 
 // s5 offers an S5 command once both targets compile S5 (ready.ts); until
 // then it shows, unavailable, with the wave that brings it.
-const s5 = (on: boolean, wave: string, c: Command): Command =>
-  on ? c : soon(c.id, c.label, c.icon, `${wave} · S5, waiting for the targets`, c.keywords);
+const gate = (on: boolean, wave: string, batch: string, c: Command): Command =>
+  on ? c : soon(c.id, c.label, c.icon, `${wave} · ${batch}, waiting for the targets`, c.keywords);
+const s5 = (on: boolean, wave: string, c: Command): Command => gate(on, wave, "S5", c);
+const s6b = (wave: string, c: Command): Command => gate(ready.s6b, wave, "S6b", c);
 
 // focusField puts the cursor in a field of the panel that just opened,
 // opening the folded section that holds it first.
@@ -972,6 +974,8 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             insertCmd(ctx, "image", "image"),
             insertCmd(ctx, "video", "video"),
+            s6b("R21", insertCmd(ctx, "embed", "video")),
+            s6b("R21", insertCmd(ctx, "map", "pin")),
             {
               id: "images",
               label: "Images",
@@ -993,6 +997,18 @@ function baseTabs(ctx: TabContext): Tab[] {
             insertCmd(ctx, "separator", "separator"),
             insertCmd(ctx, "icon", "star"),
             insertCmd(ctx, "table", "table"),
+          ],
+        },
+        {
+          label: "Styles",
+          commands: [
+            s6b("R18", {
+              id: "content-defaults",
+              label: "Text and tables",
+              icon: "palette",
+              keywords: "paragraph quote line separator list table defaults element styles",
+              run: () => ctx.showPanel("el-content"),
+            }),
           ],
         },
         {
@@ -1066,6 +1082,35 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: () => ctx.select(parent),
               disabled: parent ? undefined : "Top level",
             },
+          ],
+        },
+        {
+          label: "Motion and links",
+          commands: [
+            s6b("R18", {
+              id: "rotate",
+              label: "Rotate",
+              icon: "orientation",
+              small: true,
+              keywords: "angle tilt",
+              run: () => focusStyle("rotate"),
+            }),
+            s6b("R18", {
+              id: "entrance",
+              label: "Entrance",
+              icon: "transition",
+              small: true,
+              keywords: "animation effect fade rise zoom",
+              run: () => focusStyle("animation"),
+            }),
+            s6b("R21", {
+              id: "anchor",
+              label: "Anchor",
+              icon: "link",
+              small: true,
+              keywords: "one page section id #",
+              run: () => focusField("f-anchor"),
+            }),
           ],
         },
         {

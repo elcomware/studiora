@@ -107,6 +107,21 @@ export function NodeInspector(props: {
           <p className="muted small">Fewer cells move their elements into the last cell kept.</p>
         </div>
       )}
+      {ready.s6b && (
+        <>
+          <FieldControl
+            field={{ key: "anchor", label: "Anchor (links to #anchor jump here)", kind: "text" }}
+            doc={doc}
+            value={node.props?.anchor ?? ""}
+            onChange={(v) => props.onChange(setProp(doc, path, "anchor", v.trim()))}
+          />
+          {node.props?.anchor && (
+            <p className="muted small">
+              Link to it with <code>#{node.props.anchor}</code>, from a menu item or a button.
+            </p>
+          )}
+        </>
+      )}
       {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">This element has no settings.</p>}
       {ready.boxStyles && <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />}
 

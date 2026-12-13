@@ -776,6 +776,20 @@ export function uniqueAreaName(doc: Doc): string {
   return name;
 }
 
+// anchorsOf lists the anchors on the design's pages (S6b), with the page
+// each is on, for "#anchor" links: a one-page site's menu.
+export function anchorsOf(doc: Doc): { anchor: string; page: string }[] {
+  const out: { anchor: string; page: string }[] = [];
+  const walk = (nodes: DNode[] | null | undefined, page: string) => {
+    for (const n of nodes ?? []) {
+      if (n.props?.anchor) out.push({ anchor: n.props.anchor, page });
+      walk(n.children, page);
+    }
+  };
+  for (const p of doc.pages ?? []) walk(p.nodes, p.title);
+  return out;
+}
+
 // setMeta changes the design's description (the site tagline).
 export function setDescription(doc: Doc, description: string): Doc {
   const next = clone(doc);
@@ -937,6 +951,36 @@ export const iconNames = [
   "star",
   "user",
 ];
+
+// The video element's fields; ratio joins them with S6b.
+const videoFields: Field[] = [
+  { key: "src", label: "Video file (.mp4, .webm, .ogv)", kind: "video", required: true },
+  { key: "poster", label: "Poster image", kind: "image" },
+  {
+    key: "loop",
+    label: "Loop",
+    kind: "select",
+    options: [
+      { value: "", label: "No" },
+      { value: "true", label: "Yes" },
+    ],
+  },
+  {
+    key: "autoplay",
+    label: "Autoplay (muted)",
+    kind: "select",
+    options: [
+      { value: "", label: "No" },
+      { value: "true", label: "Yes" },
+    ],
+  },
+];
+const ratioField: Field = {
+  key: "ratio",
+  label: "Shape",
+  kind: "select",
+  options: ["16:9", "4:3", "1:1", "9:16"].map((v) => ({ value: v, label: v })),
+};
 
 export const specs: Spec[] = [
   {
@@ -1170,28 +1214,9 @@ export const specs: Spec[] = [
   {
     type: "video",
     label: "Video",
-    fields: [
-      { key: "src", label: "Video file (.mp4, .webm, .ogv)", kind: "video", required: true },
-      { key: "poster", label: "Poster image", kind: "image" },
-      {
-        key: "loop",
-        label: "Loop",
-        kind: "select",
-        options: [
-          { value: "", label: "No" },
-          { value: "true", label: "Yes" },
-        ],
-      },
-      {
-        key: "autoplay",
-        label: "Autoplay (muted)",
-        kind: "select",
-        options: [
-          { value: "", label: "No" },
-          { value: "true", label: "Yes" },
-        ],
-      },
-    ],
+    get fields(): Field[] {
+      return [...videoFields, ...(ready.s6b ? [ratioField] : [])];
+    },
     make: () => ({ type: "video", props: { src: "https://" } }),
   },
   // S6b (R21): embeds that ask the visitor before loading anything from
