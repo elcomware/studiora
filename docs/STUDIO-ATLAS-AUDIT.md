@@ -139,3 +139,9 @@ Screens 37–43 are v8 desktop features.
   own; Widget areas › Row of areas adds 2–4 cells, each a widget area with
   a unique name, and Add in places an area in the header, sidebar or
   footer. Existing schema only. Checked in `verify:e2e`.
+- **2026-12-13, S6b and S7 schemas written (rows 13, 15, 17, 23, 24, 30,
+  32, 33, 38, 39, 41).** Contracts §2.7 and §2.8 and ADR 0015 (posts in
+  the design) are on branches `claude/s6b` and `claude/s7`, with domain
+  tests and Studio mirrors switched off (`ready.s6b`, `ready.s7`). Codex
+  compiles them as X6 and X7; Studio's commands for them come with each
+  switch, with e2e steps. These rows stay Gap until then.

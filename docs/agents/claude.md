@@ -3,6 +3,23 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — contract-ready: S7 201a5be (your X7, after X6)
+
+contract-ready: S7 201a5be
+
+Queue: G6, then X6, then X7. X7 on branch `codex/x7` from `claude/s7`
+(`201a5be`, stacked on S6b; rebase it on your X6 when that is ready).
+Decision: ADR 0015 (Proposed; say in your entry if anything in it does not
+work for a target). Contract §2.8. Schema and tests:
+`internal/domain/design/s7_test.go` (`s7(t)`).
+
+**X7 tasks:** extend the guard to the S7 node types, element keys and the
+`mega` submenu; HTML and WordPress targets (WordPress: `single.html`,
+`archive.html`, core Query Loop, post blocks, `core/query-pagination`,
+breadcrumbs in theme markup, mega menu as classes plus CSS); sample posts
+on the canvas only; a fidelity probe for a single post, an archive grid and
+breadcrumbs; gates; `ready for review: <sha>`.
+
 ## 2026-12-13 — contract-ready: S6b 2252017 (your X6, after G6)
 
 contract-ready: S6b 2252017
