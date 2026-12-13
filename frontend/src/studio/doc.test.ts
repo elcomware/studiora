@@ -144,10 +144,29 @@ describe("vocabulary", () => {
   });
   it("never offers pending node types, nor a child outside its parent", () => {
     const d = simple();
-    // Only S6b's nodes may be pending, and only while ready.s6b is off.
-    // (Replaces "none pending", which held from S4 until S6b's schema.)
-    expect(specs.filter((s) => s.pending).map((s) => s.type)).toEqual(ready.s6b ? [] : ["map", "embed"]);
-    for (const s of specs) if (s.pending) expect(s.pending, s.type).toBe("R21 · S6b");
+    // Only S6b's and S7's nodes may be pending, each only while its ready
+    // switch is off. (Replaces "none pending", which held from S4 until
+    // S6b's schema.)
+    const s7Types = [
+      "post-list",
+      "post-title",
+      "post-date",
+      "post-author",
+      "post-excerpt",
+      "post-image",
+      "post-categories",
+      "post-read-more",
+      "pagination",
+      "breadcrumbs",
+    ];
+    const want = [...(ready.s7 ? [] : s7Types), ...(ready.s6b ? [] : ["map", "embed"])];
+    expect(
+      specs
+        .filter((s) => s.pending)
+        .map((s) => s.type)
+        .sort(),
+    ).toEqual(want.sort());
+    for (const s of specs) if (s.pending) expect(s.pending, s.type).toBe(s7Types.includes(s.type) ? "R19 · S7" : "R21 · S6b");
     for (const scope of ["page", "part", "template"] as const)
       for (const t of insertable(d, scope)) expect(t.pending, t.type).toBeUndefined();
     const children = specs.filter((s) => s.parent).map((s) => s.type);
