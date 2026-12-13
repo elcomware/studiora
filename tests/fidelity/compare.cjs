@@ -32,10 +32,12 @@ const components = {
   button: [".button", ".wp-block-button__link", button],
   "content width": [".content", ".wp-block-post-content", box],
   "content child width": [".content > :first-child", ".wp-block-post-content > :first-child", ["width", "max-width"]],
-  group: [".group", ".wp-block-group", [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
-  columns: [".columns", ".wp-block-columns", [...box, "margin-top", "margin-bottom"]],
+  // The S4 probe measures the slideshow and generated sidebar layout directly.
+  group: [".group", ".wp-block-group:not(.studiora-slideshow, .studiora-slideshow .slides, .studiora-slideshow .slide)",
+    [...box, ...gap, "align-items", "justify-content", "background-color", "color"]],
+  columns: [".columns", ".wp-block-columns:not(.with-sidebar)", [...box, "margin-top", "margin-bottom"]],
   "column geometry": [
-    ".columns > .column", ".wp-block-columns > .wp-block-column",
+    ".columns > .column", ".wp-block-columns:not(.with-sidebar) > .wp-block-column",
     ["width", "height", "left in parent", "top in parent"],
   ],
 };
@@ -193,6 +195,18 @@ function compare(pair, view, canvas, wordpress, differences, accepted) {
     compareRows(component, canvas[component], wordpress[component], { text: !container, tag: !container });
   }
   equal("browser chrome", "admin toolbar visible", canvas.adminToolbar, wordpress.adminToolbar);
+  if (pair.layoutProbe && !canvas.layoutProbe.error && !wordpress.layoutProbe.error) {
+    const component = pair.layoutProbe.sidebar.path;
+    const sidebarGeometry = layout => ({
+      stacked: layout.stacked,
+      width: Math.round(layout.sidebarBox.width),
+      "horizontal offset from content": Math.round(layout.sidebarBox.x - layout.contentBox.x),
+      "vertical offset from content": Math.round(layout.sidebarBox.y - layout.contentBox.y),
+    });
+    const left = sidebarGeometry(canvas.layoutProbe);
+    const right = sidebarGeometry(wordpress.layoutProbe);
+    for (const [key, value] of Object.entries(left)) equal(component, key, value, right[key]);
+  }
   for (const [name, spacing] of Object.entries(canvas.groupSpacing ?? {})) {
     equal("explicit group gap", name, spacing.actual, wordpress.groupSpacing[name].actual);
     for (const [target, { actual, expected }] of Object.entries({

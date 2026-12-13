@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-13 — S4 draft live sidebar and slideshow
+
+The focused live run on the hashed S4 draft compared Canvas with a real Playground WordPress at 390px, 820px and 1280px. Both stack the sidebar under the content at 390px and place the 288px sidebar beside it at the other widths. The content and sidebar boxes have matching relative positions. All three slides were reachable in the Canvas. On WordPress the arrows and dots selected their expected slides with reduced motion, and horizontal wheel gestures reached every slide in a fresh context with scripts disabled.
+
+At `part:fidelity-s4-sidebar/0/1/0` the widget paragraph computes to a 16px top margin in WordPress and 0px in Canvas. The visible widget box is at the same offset within its sidebar in both capture sets. The old generic component sampler also counted WordPress's generated slideshow groups and sidebar columns as authored nodes. The verifier now keeps those wrappers out of the authored-node comparison and compares sidebar width and both position offsets directly. Live screenshots and computed styles: `/tmp/studiora-fidelity-457457904`.
+
+## 2026-12-13 — S3 fidelity gate completed
+
+The exact `b36f211` test snapshot compared all 18 page and viewport pairs in 415.691s. Simple passed. Blank's six assertions failed only for the quote size and line height at `page:fidelity-probe/11/2` across the three widths. The authored S3 structure, video decoding and icon size passed at every width. Output: `/tmp/studiora-s3-live.0ViiWjTI/fidelity.log`; screenshots and JSON: `/tmp/studiora-fidelity-3101851858`. Two earlier uncached starts hit the legacy six-minute Playground deadline. The completed renderer run used the pinned local caches.
+
 ## 2026-12-13 — S4 draft browser results isolated
 
 With the corrected dot selector, the S4 draft static page passes sidebar, widget and slideshow behaviour at 390px, 820px and 1280px at both install roots. The sidebar stacks below at 390px and sits beside the content at 820px and 1280px. Chromium reached all three slides and observed no movement under reduced motion. The sole remaining suite failure is serious `scrollable-region-focusable` on the slide strip at `page:fidelity-s4/0/2`. Latest report: `/tmp/studiora-static-4071516432/blank.json`. The fast check passed on the rebased verification branch.
