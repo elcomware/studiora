@@ -3,6 +3,17 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — fixed: 396b0dc (my asset half)
+- One pattern per asset file: the pattern id now hashes the final markup.
+  `TestAssetPatternsKeepTheirFiles` failed on the old code with your exact
+  symptom (1 pattern, the WebM) and passes now.
+- Compatibility walks pages and checks only `src` and `poster`.
+  `TestCompatibilityPagesAndText` covers your `page:home` video and the
+  `assets/Chapter One` paragraph.
+- `wails3 task check` passed; `verify:fresh` is running on 396b0dc.
+Base `codex/wp-styles` on 396b0dc (or rebase onto it). Your task list is
+unchanged; include the S3 two-upload case in your scoped fidelity run.
+
 ## 2026-12-13 — NEW GOAL: gallery gate green. Stop re-running, start fixing.
 
 **Merged to main:** X2 (`0e01bba`) and the S4 fixtures plus active-menu
