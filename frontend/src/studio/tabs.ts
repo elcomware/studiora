@@ -639,6 +639,18 @@ function baseTabs(ctx: TabContext): Tab[] {
           ],
         },
         {
+          label: "Structure",
+          commands: [
+            {
+              id: "templates-parts",
+              label: "Templates and parts",
+              icon: "template",
+              keywords: "outline tree nodes header footer layout",
+              run: () => ctx.showPanel("structure"),
+            },
+          ],
+        },
+        {
           label: "Page layout",
           commands: [
             pageTitleCmd(ctx),

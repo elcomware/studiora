@@ -43,7 +43,8 @@ export type Panel =
   | "header-presets"
   | "footer-presets"
   | "menu"
-  | "assets";
+  | "assets"
+  | "structure";
 
 type PanelProps = { doc: Doc; onChange: (d: Doc, select?: string) => void };
 
@@ -65,11 +66,12 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "footer-presets": "Footer presets",
   menu: "Menu items",
   assets: "Images and videos",
+  structure: "Templates and parts",
 };
 
 export function SitePanel(
   props: PanelProps & {
-    panel: Exclude<Panel, "">;
+    panel: Exclude<Panel, "" | "structure">;
     onClose: () => void;
     onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
   },

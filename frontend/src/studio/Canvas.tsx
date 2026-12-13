@@ -22,6 +22,13 @@ export function Canvas(props: {
   // up) show as they will on a desktop.
   width: number;
   onSelect: (path: string) => void;
+  // Rulers along the top and left, in the page's own pixels; guides are
+  // lines at page positions (x from the left, y from the top of the page),
+  // added by clicking a ruler, moved by dragging, removed by double-click.
+  rulers?: boolean;
+  showGuides?: boolean;
+  guides?: Guides;
+  onGuides?: (g: Guides) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const onSelect = useRef(props.onSelect);
@@ -56,9 +63,18 @@ export function Canvas(props: {
     if (win.location.href !== want) win.location.replace(want);
   }, [props.src]);
 
+  const [scrollY, setScrollY] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
   function attach() {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
+    const win = frame.current?.contentWindow;
+    const track = () => {
+      setScrollY(win?.scrollY ?? 0);
+      setPageHeight(doc.documentElement.scrollHeight);
+    };
+    win?.addEventListener("scroll", track, { passive: true });
+    track();
     const style = doc.createElement("style");
     style.textContent = overlayCSS;
     doc.head.appendChild(style);
@@ -92,9 +108,61 @@ export function Canvas(props: {
     return () => ro.disconnect();
   }, []);
   const scale = room.w > 0 ? Math.min(1, room.w / props.width) : 1;
+  const viewH = room.h > 0 ? room.h / scale : 0;
+  const guides = props.guides ?? { x: [], y: [] };
+  const setGuides = (g: Guides) => props.onGuides?.(g);
   return (
-    <div className="canvas-stage" ref={stage}>
+    <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"} ref={stage}>
       <div className="canvas-fit" style={{ width: props.width * scale }}>
+        {props.rulers && (
+          <>
+            <Ruler
+              axis="x"
+              length={props.width * scale}
+              scale={scale}
+              start={0}
+              onPick={(x) => setGuides({ ...guides, x: [...guides.x, x] })}
+            />
+            <Ruler
+              axis="y"
+              length={room.h}
+              scale={scale}
+              start={scrollY}
+              onPick={(y) => setGuides({ ...guides, y: [...guides.y, y] })}
+            />
+            <span className="ruler-corner" title="Pixels of the page at this device width">
+              px
+            </span>
+          </>
+        )}
+        {props.showGuides && (
+          <div className="guides" data-page-height={pageHeight}>
+            {guides.x.map((x, i) => (
+              <Guide
+                key={`x${i}`}
+                axis="x"
+                at={x}
+                pos={x * scale}
+                scale={scale}
+                onMove={(v) => setGuides({ ...guides, x: guides.x.map((g, j) => (j === i ? v : g)) })}
+                onRemove={() => setGuides({ ...guides, x: guides.x.filter((_, j) => j !== i) })}
+              />
+            ))}
+            {guides.y.map((y, i) =>
+              y < scrollY || y > scrollY + viewH ? null : (
+                <Guide
+                  key={`y${i}`}
+                  axis="y"
+                  at={y}
+                  pos={(y - scrollY) * scale}
+                  scale={scale}
+                  onMove={(v) => setGuides({ ...guides, y: guides.y.map((g, j) => (j === i ? v : g)) })}
+                  onRemove={() => setGuides({ ...guides, y: guides.y.filter((_, j) => j !== i) })}
+                />
+              ),
+            )}
+          </div>
+        )}
         <iframe
           ref={frame}
           className="canvas"
@@ -110,5 +178,87 @@ export function Canvas(props: {
         />
       </div>
     </div>
+  );
+}
+
+export type Guides = { x: number[]; y: number[] };
+
+// Ruler draws ticks every 10 page pixels (every 50 when zoomed far out) and
+// a number every 100. Clicking it adds a guide at that page position.
+function Ruler(props: { axis: "x" | "y"; length: number; scale: number; start: number; onPick: (v: number) => void }) {
+  const { axis, length, scale, start } = props;
+  const step = scale * 10 >= 4 ? 10 : 50;
+  const ticks: { v: number; at: number }[] = [];
+  for (let v = Math.ceil(start / step) * step; (v - start) * scale <= length; v += step)
+    ticks.push({ v, at: (v - start) * scale });
+  const x = axis === "x";
+  return (
+    <svg
+      className={`ruler ruler-${axis}`}
+      role="slider"
+      aria-label={x ? "Horizontal ruler: click to add a vertical guide" : "Vertical ruler: click to add a horizontal guide"}
+      aria-valuenow={Math.round(start)}
+      width={x ? length : 18}
+      height={x ? 18 : length}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const px = x ? e.clientX - r.left : e.clientY - r.top;
+        props.onPick(Math.round(start + px / scale));
+      }}
+    >
+      {ticks.map(({ v, at }) => {
+        const major = v % 100 === 0;
+        const len = major ? 18 : v % 50 === 0 ? 8 : 4;
+        return (
+          <g key={v}>
+            {x ? <line x1={at} x2={at} y1={18 - len} y2={18} /> : <line y1={at} y2={at} x1={18 - len} x2={18} />}
+            {major &&
+              (x ? (
+                <text x={at + 3} y={9}>
+                  {v}
+                </text>
+              ) : (
+                <text x={9} y={at + 3} transform={`rotate(-90 9 ${at + 3})`}>
+                  {v}
+                </text>
+              ))}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Guide(props: {
+  axis: "x" | "y";
+  at: number;
+  pos: number;
+  scale: number;
+  onMove: (v: number) => void;
+  onRemove: () => void;
+}) {
+  const x = props.axis === "x";
+  return (
+    <div
+      className={`guide guide-${props.axis}`}
+      style={x ? { left: props.pos - 2 } : { top: props.pos - 2 }}
+      title={`${x ? "x" : "y"} = ${props.at}px. Drag to move, double-click to remove.`}
+      data-guide={`${props.axis}:${props.at}`}
+      onDoubleClick={props.onRemove}
+      onPointerDown={(e) => {
+        const el = e.currentTarget;
+        el.setPointerCapture(e.pointerId);
+        const from = x ? e.clientX : e.clientY;
+        const at = props.at;
+        const move = (m: PointerEvent) =>
+          props.onMove(Math.max(0, Math.round(at + ((x ? m.clientX : m.clientY) - from) / props.scale)));
+        const up = () => {
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+      }}
+    />
   );
 }

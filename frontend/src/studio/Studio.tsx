@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { askConfirm, askText } from "../dialogs";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { Backstage, LiveButtons } from "./Backstage";
-import { Canvas } from "./Canvas";
+import { Canvas, type Guides } from "./Canvas";
 import { addPage, getNode, insertNear, issuesAt, previewPath, removePage, spec, updatePage, type Doc, type DNode } from "./doc";
 import { ExportDialog } from "./ExportDialog";
 import { Icon, type IconName } from "./icons";
@@ -60,6 +61,26 @@ export function Studio(props: StudioProps) {
   const [selected, setSelectedState] = useState("");
   const [panel, setPanel] = useState<Panel>("");
   const [device, setDevice] = useState(1280);
+  // Side panels fold away so the canvas can take the whole width, as in
+  // the reference. Whatever needs the inspector opens it again.
+  const [showPages, setShowPages] = useState(true);
+  const [showInspector, setShowInspector] = useState(true);
+  const [pageFilter, setPageFilter] = useState("");
+  // Rulers and guides: switched on and off from the bottom bar, kept per
+  // project on this computer (they are a working aid, not part of the design).
+  const viewKey = `studiora.view.${props.dir}`;
+  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides }>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(viewKey) ?? "");
+      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return v;
+    } catch {
+      /* first visit */
+    }
+    return { rulers: true, guidesOn: true, guides: { x: [], y: [] } };
+  });
+  useEffect(() => {
+    localStorage.setItem(viewKey, JSON.stringify(view));
+  }, [viewKey, view]);
   const [tab, setTab] = useState("general");
   const [fileOpen, setFileOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -81,6 +102,7 @@ export function Studio(props: StudioProps) {
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
     setPanel("");
+    if (path) setShowInspector(true);
   }, []);
 
   // Before Studio closes: wait for autosave (it runs within a second of the
@@ -95,7 +117,7 @@ export function Studio(props: StudioProps) {
         await new Promise((r) => setTimeout(r, 100));
       }
       const why = unsavedReason[statusRef.current] ?? "saving is taking too long";
-      return window.confirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`);
+      return askConfirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`, { ok: "Leave Studio", danger: true });
     };
     return () => {
       guard.current = null;
@@ -224,18 +246,25 @@ export function Studio(props: StudioProps) {
       showPanel: (p) => {
         setSelectedState("");
         setPanel(p);
+        if (p) setShowInspector(true);
       },
       edit,
-      addPage: () => {
-        const title = window.prompt("Page title");
+      addPage: async () => {
+        const title = await askText("Page title", "", "Add page");
         if (!title) return;
         const r = addPage(doc, title);
         edit(r.doc, "");
         setPageId(r.id);
       },
-      deletePage: () => {
+      deletePage: async () => {
         if (!page || page.home) return;
-        if (!window.confirm(`Delete the page "${page.title}"? Menu links to it are removed too.`)) return;
+        if (
+          !(await askConfirm(`Delete the page "${page.title}"? Menu links to it are removed too.`, {
+            ok: "Delete page",
+            danger: true,
+          }))
+        )
+          return;
         edit(removePage(doc, page.id), "");
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
@@ -358,32 +387,68 @@ export function Studio(props: StudioProps) {
           </div>
         )}
 
-        <div className="workspace">
-          <aside className="pages" aria-label="Outline">
-            <h2 className="section-label">Pages</h2>
+        <div
+          className="workspace"
+          style={{ gridTemplateColumns: `${showPages ? "230px" : "26px"} 1fr ${showInspector ? "300px" : "26px"}` }}
+        >
+          {!showPages && (
+            <aside className="rail" aria-label="Page outline (folded)">
+              <button
+                className="rail-toggle"
+                data-command="unfold-pages"
+                title="Unfold the page outline"
+                onClick={() => setShowPages(true)}
+              >
+                <Icon name="forward" size={14} />
+              </button>
+              <span className="rail-label">Page outline</span>
+            </aside>
+          )}
+          <aside className="pages" aria-label="Outline" hidden={!showPages}>
+            <div className="panel-head">
+              <h2>Page outline</h2>
+              <button
+                className="rail-toggle"
+                data-command="fold-pages"
+                title="Fold the page outline"
+                onClick={() => setShowPages(false)}
+              >
+                <Icon name="back" size={14} />
+              </button>
+            </div>
+            <input
+              className="page-find"
+              type="search"
+              placeholder="Find a page"
+              aria-label="Find a page"
+              value={pageFilter}
+              onChange={(e) => setPageFilter(e.target.value)}
+            />
             <ul className="tree">
-              {doc.pages?.map((p) => (
-                <li key={p.id}>
-                  <button
-                    className={p.id === page?.id ? "row active" : "row"}
-                    onClick={() => {
-                      setPageId(p.id);
-                      setSelected("");
-                    }}
-                  >
-                    <span>
-                      <Icon name="page" size={16} /> {p.title}
-                      {p.home && <small className="muted"> · home</small>}
-                      {p.status === "draft" && <small className="muted"> · draft</small>}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {doc.pages
+                ?.filter((p) => p.title.toLowerCase().includes(pageFilter.trim().toLowerCase()))
+                .map((p) => (
+                  <li key={p.id}>
+                    <button
+                      className={p.id === page?.id ? "row active" : "row"}
+                      onClick={() => {
+                        setPageId(p.id);
+                        setSelected("");
+                      }}
+                    >
+                      <span>
+                        <Icon name="page" size={16} /> {p.title}
+                        {p.home && <small className="muted"> · home</small>}
+                        {p.status === "draft" && <small className="muted"> · draft</small>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
             </ul>
             <button
               className="outline-add"
-              onClick={() => {
-                const title = window.prompt("Page title");
+              onClick={async () => {
+                const title = await askText("Page title", "", "Add page");
                 if (!title) return;
                 const r = addPage(doc, title);
                 edit(r.doc, "");
@@ -392,16 +457,21 @@ export function Studio(props: StudioProps) {
             >
               + Add page
             </button>
-
-            <h2 className="section-label">Templates</h2>
-            <ScopeList kind="template" items={doc.templates ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
-            <h2 className="section-label">Parts</h2>
-            <ScopeList kind="part" items={doc.parts ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
           </aside>
 
           <main className="stage">
             {page ? (
-              <Canvas src={canvasSrc} selected={selected} issuePaths={issuePaths} width={device} onSelect={setSelected} />
+              <Canvas
+                src={canvasSrc}
+                selected={selected}
+                issuePaths={issuePaths}
+                width={device}
+                onSelect={setSelected}
+                rulers={view.rulers}
+                showGuides={view.guidesOn}
+                guides={view.guides}
+                onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
+              />
             ) : (
               <p className="muted canvas-empty">Add a page to start.</p>
             )}
@@ -416,11 +486,85 @@ export function Studio(props: StudioProps) {
                   <Icon name={d.icon} size={16} /> {d.label}
                 </button>
               ))}
+              <span className="grow" />
+              <button
+                className="view-toggle"
+                aria-pressed={view.rulers}
+                data-command="toggle-rulers"
+                onClick={() => setView((v) => ({ ...v, rulers: !v.rulers }))}
+                title="Rulers in page pixels; click a ruler to add a guide"
+              >
+                <Icon name="width" size={13} /> Rulers
+              </button>
+              <button
+                className="view-toggle"
+                aria-pressed={view.guidesOn}
+                data-command="toggle-guides"
+                onClick={() => setView((v) => ({ ...v, guidesOn: !v.guidesOn }))}
+                title="Show or hide the guides"
+              >
+                <Icon name="columns" size={13} /> Guides
+                {view.guides.x.length + view.guides.y.length ? ` (${view.guides.x.length + view.guides.y.length})` : ""}
+              </button>
+              <button
+                className="view-toggle"
+                data-command="clear-guides"
+                disabled={!view.guides.x.length && !view.guides.y.length}
+                onClick={() => setView((v) => ({ ...v, guides: { x: [], y: [] } }))}
+                title={view.guides.x.length || view.guides.y.length ? "Remove every guide" : "No guides to clear"}
+              >
+                Clear guides
+              </button>
+              <span className="canvas-size">{device.toLocaleString()} px wide</span>
             </div>
           </main>
 
-          <aside className="inspector" aria-label="Inspector">
-            {panel ? (
+          {!showInspector && (
+            <aside className="rail" aria-label="Inspector (folded)">
+              <button
+                className="rail-toggle"
+                data-command="unfold-inspector"
+                title="Unfold the inspector"
+                onClick={() => setShowInspector(true)}
+              >
+                <Icon name="back" size={14} />
+              </button>
+              <span className="rail-label">Inspector</span>
+            </aside>
+          )}
+          <aside className="inspector" aria-label="Inspector" hidden={!showInspector}>
+            <div className="panel-head">
+              <h2>Inspector</h2>
+              <button
+                className="rail-toggle"
+                data-command="fold-inspector"
+                title="Fold the inspector"
+                onClick={() => setShowInspector(false)}
+              >
+                <Icon name="forward" size={14} />
+              </button>
+            </div>
+            {panel === "structure" ? (
+              <div className="structure-panel">
+                <button className="link" onClick={() => setPanel("")}>
+                  ← {page?.title ?? "Page"} settings
+                </button>
+                <h3>Templates and parts</h3>
+                <p className="muted small">
+                  Every node of each template and part. The Header, Footer and Container tabs select their own region directly.
+                </p>
+                <h4 className="section-label">Templates</h4>
+                <ScopeList
+                  kind="template"
+                  items={doc.templates ?? []}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onAdd={addNode}
+                />
+                <h4 className="section-label">Parts</h4>
+                <ScopeList kind="part" items={doc.parts ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
+              </div>
+            ) : panel ? (
               <SitePanel panel={panel} doc={doc} onChange={edit} onClose={() => setPanel("")} onInsertImage={insertImage} />
             ) : selected && getNode(doc, selected) ? (
               <>

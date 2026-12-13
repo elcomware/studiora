@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { askConfirm } from "../dialogs";
 import { Desktop, errorMessage, type Asset } from "../api";
 import { Icon } from "./icons";
 
@@ -178,7 +179,9 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
                   aria-label={`Delete ${a.name}`}
                   disabled={a.uses > 0}
                   title={a.uses ? "Used by the design: remove those uses first" : `Delete ${a.name}`}
-                  onClick={() => window.confirm(`Delete ${a.name}?`) && assets.remove(a.name)}
+                  onClick={async () =>
+                    (await askConfirm(`Delete ${a.name}?`, { ok: "Delete", danger: true })) && assets.remove(a.name)
+                  }
                 >
                   Delete
                 </button>

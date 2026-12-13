@@ -77,8 +77,19 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toBeVisible();
 
   // Add a page (draft), see it on the canvas, then undo it.
-  page.once("dialog", (d) => d.accept("Opening hours"));
+  // Studio asks in its own dialog, not a browser popup (both shells).
+  page.on("dialog", (d) => {
+    throw new Error(`unexpected browser popup: ${d.message()}`);
+  });
   await page.getByRole("button", { name: "+ Add page" }).click();
+  const ask = page.getByRole("dialog", { name: "Page title" });
+  await ask.getByRole("textbox").fill("Never added");
+  await ask.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(page.locator(".pages").getByText("Never added")).toHaveCount(0);
+  await page.getByRole("button", { name: "+ Add page" }).click();
+  await ask.getByRole("textbox").fill("Opening hours");
+  await ask.getByRole("button", { name: "Add page" }).click();
   await expect(page.locator(".pages").getByText("Opening hours")).toBeVisible();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.getByText("Start writing…")).toBeVisible();
@@ -139,6 +150,104 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator(".inspector h3", { hasText: "Page content" })).toBeVisible();
   await page.locator('[data-command="container-box-shadow"]').click();
   await expect(page.locator('.inspector [id^="st-shadow"]').first()).toBeFocused();
+
+  // The atlas look, read from computed styles against the values measured
+  // from docs/reference: light ribbon, purple FILE tab, grey uppercase
+  // 12px tabs, flat 2px commands, grey 11px captions, light-blue hover,
+  // icons in several hues, device tabs at the bottom left.
+  const css = (sel: string, prop: string) =>
+    page
+      .locator(sel)
+      .first()
+      .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+  expect(await css(".ribbon-file", "background-color")).toBe("rgb(111, 78, 140)");
+  expect(await css(".ribbon-file", "color")).toBe("rgb(255, 255, 255)");
+  expect(await css(".ribbon-tabs", "background-color")).toBe("rgb(255, 255, 255)");
+  expect(await css(".ribbon", "background-color")).toBe("rgb(248, 248, 248)");
+  const plainTab = '.ribbon-tabs [role="tab"]:not(.ribbon-file)';
+  expect(await css(plainTab, "text-transform")).toBe("uppercase");
+  expect(await css(plainTab, "font-size")).toBe("12px");
+  expect(await css(plainTab, "font-weight")).toBe("400");
+  expect(await css(".cmd", "border-radius")).toBe("2px");
+  expect(await css(".cmd", "font-size")).toBe("12px");
+  expect(await css(".ribbon-group h4", "font-size")).toBe("11px");
+  expect(await css(".ribbon-group h4", "color")).toBe("rgb(138, 138, 138)");
+  expect(await css(".ribbon-group", "border-right-color")).toBe("rgb(225, 225, 225)");
+  expect(await css(".studio", "font-family")).toMatch(/^"Segoe UI"/);
+  await page.locator('[data-command="select-container"]').hover();
+  await expect(page.locator('[data-command="select-container"]')).toHaveCSS("background-color", "rgb(229, 241, 251)");
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  const hues = await page
+    .locator(".ribbon-panel .cmd .icon")
+    .evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).color)).size);
+  const stage = (await page.locator(".stage").boundingBox())!;
+  const desktopTab = (await page.locator(".device-tabs button").first().boundingBox())!;
+  expect(desktopTab.x - stage.x).toBeLessThan(24);
+  expect(desktopTab.y).toBeGreaterThan(stage.y + stage.height - 40);
+
+  expect(hues).toBeGreaterThanOrEqual(6);
+  // Icons are full colour: filled shapes under the outline, not one hue.
+  await expect(page.locator('[data-command="header-box-bg"] .icon-fill')).toHaveCount(1);
+
+  // Side panels fold to a thin rail from their headers, and the canvas
+  // takes the width; a command that needs the inspector unfolds it.
+  const before = (await page.locator(".canvas-stage").boundingBox())!.width;
+  await page.locator('[data-command="fold-pages"]').click();
+  await page.locator('[data-command="fold-inspector"]').click();
+  await expect(page.locator("aside.pages")).toBeHidden();
+  await expect(page.locator("aside.inspector")).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "Page outline (folded)" })).toBeVisible();
+  expect((await page.locator(".canvas-stage").boundingBox())!.width).toBeGreaterThan(before + 400);
+  await page.locator('[data-command="header-box-padding"]').click();
+  await expect(page.locator("aside.inspector")).toBeVisible();
+  await expect(page.locator('.inspector [id^="st-padding"]').first()).toBeFocused();
+  await page.locator('[data-command="unfold-pages"]').click();
+  await expect(page.locator("aside.pages")).toBeVisible();
+
+  // The outline holds pages only, with a search; templates and parts are
+  // in Content › Templates and parts.
+  await expect(page.locator("aside.pages summary")).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Find a page" }).fill("abo");
+  await expect(page.locator("aside.pages .tree .row")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Find a page" }).fill("");
+  await ribbon.getByRole("tab", { name: "Content" }).click();
+  await page.locator('[data-command="templates-parts"]').click();
+  const structure = page.locator(".structure-panel");
+  await expect(structure.getByRole("heading", { name: "Templates and parts" })).toBeVisible();
+  await structure.locator("summary", { hasText: "Header" }).click();
+  await structure.locator("details[open] .tree.nested").getByRole("button", { name: "Group", exact: true }).click();
+  await expect(page.locator(".inspector .crumb, .inspector h3").first()).toBeVisible();
+
+  // Rulers in page pixels and guides, each switched on and off; a click
+  // on a ruler adds a guide, double-click removes it; they persist.
+  await page.locator(".device-tabs button").first().click();
+  await expect(page.locator(".ruler-x")).toBeVisible();
+  await expect(page.locator(".ruler-y")).toBeVisible();
+  const rx = (await page.locator(".ruler-x").boundingBox())!;
+  const scale = Number(await page.locator("iframe.canvas").getAttribute("data-scale"));
+  await page.mouse.click(rx.x + 400 * scale, rx.y + 9);
+  await expect(page.locator(".guide-x")).toHaveCount(1);
+  const at = Number((await page.locator(".guide-x").getAttribute("data-guide"))!.split(":")[1]);
+  expect(Math.abs(at - 400)).toBeLessThanOrEqual(2);
+  const ry = (await page.locator(".ruler-y").boundingBox())!;
+  await page.mouse.click(ry.x + 9, ry.y + 120);
+  await expect(page.locator(".guide-y")).toHaveCount(1);
+  await expect(page.locator('[data-command="toggle-guides"]')).toContainText("Guides (2)");
+  await page.locator('[data-command="toggle-guides"]').click();
+  await expect(page.locator(".guide")).toHaveCount(0);
+  await page.locator('[data-command="toggle-guides"]').click();
+  await expect(page.locator(".guide")).toHaveCount(2);
+  await page.locator(".guide-y").dblclick();
+  await expect(page.locator(".guide")).toHaveCount(1);
+  await page.locator('[data-command="toggle-rulers"]').click();
+  await expect(page.locator(".ruler")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator(".guide-x")).toHaveCount(1);
+  await expect(page.locator(".ruler")).toHaveCount(0);
+  await page.locator('[data-command="clear-guides"]').click();
+  await expect(page.locator(".guide")).toHaveCount(0);
+  await page.locator('[data-command="toggle-rulers"]').click();
 
   // General › Site colours opens the colour scheme in the inspector.
   await ribbon.getByRole("tab", { name: "General" }).click();
@@ -335,8 +444,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await ribbon.getByRole("tab", { name: "Elements" }).click();
   await page.locator('[data-command="images"]').click();
   await expect(tile).toContainText("unused");
-  page.once("dialog", (d) => d.accept());
   await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
+  await page.getByRole("alertdialog", { name: "Delete shop-front.png?" }).getByRole("button", { name: "Delete" }).click();
   await expect(tile).toHaveCount(0);
 
   // Video upload: the Video element's own field takes a WebM, which plays
@@ -359,8 +468,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="images"]').click();
   const clipTile = inspector.getByRole("listitem").filter({ hasText: "hero-clip.webm" });
   await expect(clipTile.locator("video")).toHaveCount(1);
-  page.once("dialog", (d) => d.accept());
   await clipTile.getByRole("button", { name: "Delete hero-clip.webm" }).click();
+  await page.getByRole("alertdialog", { name: "Delete hero-clip.webm?" }).getByRole("button", { name: "Delete" }).click();
   await expect(clipTile).toHaveCount(0);
 
   // Header (R4): sticky header, tagline, social icons and a logo.

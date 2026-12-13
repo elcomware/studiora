@@ -4,6 +4,7 @@
 
 const paths = {
   back: <path d="M15 5l-7 7 7 7" />,
+  forward: <path d="M9 5l7 7-7 7" />,
   new: <path d="M12 5v14M5 12h14" />,
   open: <path d="M3 7h6l2 2h10v10H3zM3 7V5h6" />,
   file: <path d="M6 3h8l4 4v14H6zM14 3v4h4" />,
@@ -251,12 +252,283 @@ const paths = {
 } as const;
 
 export type IconName = keyof typeof paths;
+export const iconNames = Object.keys(paths) as IconName[];
+
+// Colour: each icon has its own ink (outline) and, where it pictures
+// something, filled shapes under the outline: a yellow folder, a sky and a
+// green hill, a red bin. Drawn for Studiora in the spirit of the reference's
+// full-colour ribbon; every icon has an ink (checked in icons.test.ts).
+const sky = "#8cc4ec",
+  blue = "#2b78c2",
+  navy = "#2b5797",
+  pale = "#dbe9f7",
+  mid = "#b9d4ef";
+const green = "#5aa846",
+  yellow = "#f2c037",
+  orange = "#e8873a",
+  red = "#d9453b",
+  slate = "#3f4752",
+  grey = "#6b7785";
+const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
+  back: { ink: blue },
+  forward: { ink: blue },
+  new: { ink: "#3c9a3c" },
+  open: { ink: "#9a6b12", fill: <path d="M3 7h6l2 2h10v10H3z" fill="#f6c859" /> },
+  file: {
+    ink: "#4a5563",
+    fill: (
+      <>
+        <path d="M6 3h8l4 4v14H6z" fill="#fff" />
+        <path d="M14 3v4h4z" fill={pale} />
+      </>
+    ),
+  },
+  export: { ink: "#3c8a3f" },
+  live: {
+    ink: slate,
+    fill: (
+      <>
+        <rect x="4" y="5" width="16" height="11" fill={sky} />
+        <path d="M10 8.5l4 2-4 2z" fill="#3c9a3c" />
+      </>
+    ),
+  },
+  stop: { ink: "#a3302a", fill: <rect x="6" y="6" width="12" height="12" rx="1" fill={red} /> },
+  external: { ink: blue },
+  undo: { ink: blue },
+  redo: { ink: blue },
+  palette: {
+    ink: "#8a6a3a",
+    fill: (
+      <>
+        <path d="M12 3a9 9 0 100 18c1.5 0 2-1 2-2s-1-2 0-3 2-1 3-1a4 4 0 004-4c0-4.5-4-8-9-8z" fill="#f3d9a4" />
+        <circle cx="7.5" cy="11" r="1.6" fill={red} />
+        <circle cx="10" cy="7" r="1.6" fill={blue} />
+        <circle cx="15" cy="7.5" r="1.6" fill={green} />
+      </>
+    ),
+  },
+  font: { ink: navy },
+  width: { ink: blue },
+  spacing: { ink: "#2a9d9b" },
+  defaults: { ink: grey },
+  background: {
+    ink: slate,
+    fill: (
+      <>
+        <rect x="3" y="4" width="18" height="16" fill={sky} />
+        <path d="M3 15l5-5 5 5 3-3 5 5v3H3z" fill={green} />
+      </>
+    ),
+  },
+  image: {
+    ink: slate,
+    fill: (
+      <>
+        <rect x="3" y="5" width="18" height="14" fill="#dff0fb" />
+        <circle cx="9" cy="10" r="1.8" fill={yellow} />
+        <path d="M21 16l-5-5-8 8h13z" fill={green} />
+      </>
+    ),
+  },
+  textColor: { ink: slate, fill: <rect x="4" y="18.5" width="16" height="3" fill={red} /> },
+  toTop: { ink: blue },
+  header: {
+    ink: slate,
+    fill: (
+      <>
+        <rect x="3" y="4" width="18" height="16" fill="#fff" />
+        <rect x="3" y="4" width="18" height="5" fill={blue} />
+      </>
+    ),
+  },
+  logo: {
+    ink: "#8a5a1a",
+    fill: (
+      <>
+        <circle cx="12" cy="12" r="8" fill={yellow} />
+        <path d="M8.5 14.5l3.5-6 3.5 6z" fill={orange} />
+      </>
+    ),
+  },
+  title: { ink: navy },
+  social: {
+    ink: slate,
+    fill: (
+      <>
+        <circle cx="6" cy="12" r="2.5" fill={blue} />
+        <circle cx="18" cy="6" r="2.5" fill="#3c9a3c" />
+        <circle cx="18" cy="18" r="2.5" fill={red} />
+      </>
+    ),
+  },
+  pin: { ink: "#8a2a24", fill: <path d="M9 4h6l-1 6 3 3H7l3-3z" fill={red} /> },
+  menu: { ink: blue },
+  orientation: { ink: "#8a5cb8" },
+  overlay: { ink: "#6a4c93", fill: <rect x="6" y="3" width="12" height="18" rx="2" fill="#e9e0f5" /> },
+  submenu: { ink: "#8a5cb8" },
+  slides: { ink: slate, fill: <rect x="5" y="6" width="14" height="10" fill={sky} /> },
+  transition: { ink: orange },
+  timer: { ink: "#b9771a", fill: <circle cx="12" cy="13" r="8" fill="#fff4d6" /> },
+  page: { ink: "#4a5563", fill: <path d="M6 3h8l4 4v14H6z" fill="#fff" /> },
+  pageAdd: { ink: "#3c8a3f", fill: <path d="M6 3h8l4 4v14H6z" fill="#fff" /> },
+  pageRemove: { ink: "#c4413b", fill: <path d="M6 3h8l4 4v14H6z" fill="#fff" /> },
+  settings: { ink: "#5c6673", fill: <circle cx="12" cy="12" r="3" fill="#c3cad3" /> },
+  columns: {
+    ink: navy,
+    fill: (
+      <>
+        <rect x="3" y="4" width="6" height="16" fill={pale} />
+        <rect x="9" y="4" width="6" height="16" fill={mid} />
+        <rect x="15" y="4" width="6" height="16" fill={pale} />
+      </>
+    ),
+  },
+  rows: {
+    ink: navy,
+    fill: (
+      <>
+        <rect x="3" y="4" width="18" height="5.5" fill={mid} />
+        <rect x="3" y="9.5" width="18" height="5" fill={pale} />
+        <rect x="3" y="14.5" width="18" height="5.5" fill={mid} />
+      </>
+    ),
+  },
+  group: { ink: grey, fill: <rect x="4" y="4" width="16" height="16" rx="2" fill="#eef3f8" /> },
+  sidebar: {
+    ink: navy,
+    fill: (
+      <>
+        <rect x="3" y="4" width="12" height="16" fill="#fff" />
+        <rect x="15" y="4" width="6" height="16" fill={mid} />
+      </>
+    ),
+  },
+  sidebarLeft: {
+    ink: navy,
+    fill: (
+      <>
+        <rect x="9" y="4" width="12" height="16" fill="#fff" />
+        <rect x="3" y="4" width="6" height="16" fill={mid} />
+      </>
+    ),
+  },
+  footer: {
+    ink: slate,
+    fill: (
+      <>
+        <rect x="3" y="4" width="18" height="11" fill="#fff" />
+        <rect x="3" y="15" width="18" height="5" fill="#5b6675" />
+      </>
+    ),
+  },
+  copyright: { ink: grey },
+  heading: { ink: navy },
+  paragraph: { ink: grey },
+  button: { ink: "#1f5a94", fill: <rect x="3" y="7" width="18" height="10" rx="5" fill={mid} /> },
+  spacer: { ink: "#2a9d9b" },
+  list: { ink: slate },
+  quote: { ink: "#c46a1f", fill: <path d="M5 17h4v-4H5zM13 17h4v-4h-4z" fill="#f6c08a" /> },
+  separator: { ink: "#8a96a3" },
+  video: {
+    ink: "#2b2f36",
+    fill: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" fill="#4a5563" />
+        <path d="M10 9l5 3-5 3z" fill="#fff" />
+      </>
+    ),
+  },
+  star: {
+    ink: "#c48a12",
+    fill: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill={yellow} />,
+  },
+  table: {
+    ink: navy,
+    fill: (
+      <>
+        <rect x="3" y="4" width="18" height="16" fill="#fff" />
+        <rect x="3" y="4" width="18" height="5" fill={mid} />
+      </>
+    ),
+  },
+  upload: { ink: "#3c8a3f" },
+  bold: { ink: "#262626" },
+  italic: { ink: "#262626" },
+  link: { ink: blue },
+  code: { ink: "#8a5cb8" },
+  lineBreak: { ink: grey },
+  padding: {
+    ink: "#c46a1f",
+    fill: (
+      <>
+        <rect x="3" y="3" width="18" height="18" fill="#fde2c4" />
+        <rect x="8" y="8" width="8" height="8" fill="#fff" />
+      </>
+    ),
+  },
+  margin: { ink: "#2a9d9b", fill: <rect x="8" y="8" width="8" height="8" fill="#bfe6e4" /> },
+  border: { ink: slate },
+  radius: { ink: "#2a9d9b" },
+  shadow: {
+    ink: slate,
+    fill: (
+      <>
+        <path d="M21 7v14H7v-4h10V7z" fill="#b5bcc6" />
+        <rect x="3" y="3" width="14" height="14" fill="#fff" />
+      </>
+    ),
+  },
+  height: { ink: blue },
+  up: { ink: blue },
+  down: { ink: blue },
+  duplicate: {
+    ink: navy,
+    fill: (
+      <>
+        <path d="M16 8V4H4v12h4V8z" fill="#fff" />
+        <rect x="8" y="8" width="12" height="12" fill={pale} />
+      </>
+    ),
+  },
+  trash: { ink: "#c4413b", fill: <path d="M6 7l1 13h10l1-13z" fill="#f4c7c3" /> },
+  insideAdd: { ink: "#3c8a3f", fill: <rect x="3" y="3" width="18" height="18" fill="#e6f2e2" /> },
+  select: { ink: "#262626", fill: <path d="M5 3l14 8-6 2-2 6z" fill="#fff" /> },
+  desktop: { ink: slate, fill: <rect x="3" y="4" width="18" height="12" fill={sky} /> },
+  hidden: { ink: grey },
+  tablet: { ink: slate, fill: <rect x="5" y="3" width="14" height="18" rx="2" fill={pale} /> },
+  phone: { ink: slate, fill: <rect x="7" y="3" width="10" height="18" rx="2" fill={pale} /> },
+  info: { ink: blue, fill: <circle cx="12" cy="12" r="9" fill={pale} /> },
+  prefs: { ink: "#5c6673" },
+  template: {
+    ink: navy,
+    fill: (
+      <>
+        <rect x="3" y="4" width="18" height="16" fill="#fff" />
+        <rect x="3" y="4" width="18" height="4" fill={mid} />
+        <rect x="3" y="8" width="5" height="12" fill={pale} />
+      </>
+    ),
+  },
+  part: {
+    ink: slate,
+    fill: (
+      <>
+        <path d="M4 4h7v7H4z" fill="#f6c859" />
+        <path d="M13 4h7v7h-7z" fill={sky} />
+        <path d="M4 13h16v7H4z" fill="#b5d99c" />
+      </>
+    ),
+  },
+};
+export const iconInk = (n: IconName) => art[n]?.ink;
 
 export function Icon(props: { name: IconName; size?: number }) {
   const s = props.size ?? 20;
   return (
     <svg
       className="icon"
+      style={{ "--ink": art[props.name]?.ink } as React.CSSProperties}
       width={s}
       height={s}
       viewBox="0 0 24 24"
@@ -268,6 +540,11 @@ export function Icon(props: { name: IconName; size?: number }) {
       aria-hidden="true"
       focusable="false"
     >
+      {art[props.name]?.fill && (
+        <g className="icon-fill" stroke="none">
+          {art[props.name].fill}
+        </g>
+      )}
       {paths[props.name]}
     </svg>
   );

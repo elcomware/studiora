@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { askText } from "./dialogs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { NewProject } from "./screens/NewProject";
 import { ProjectPanel } from "./screens/ProjectPanel";
@@ -94,17 +95,20 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, [leaveStudio, refresh, arrive]);
 
-  const backToProjects = useCallback(async (dir: string) => {
-    if (window.history.state?.studiora === "studio") {
-      window.history.back(); // handled by onPop, like the browser's Back
-      return;
-    }
-    // Opened straight at Studio's address (a reload): replace, don't go back.
-    if (!(await leaveStudio(dir))) return;
-    window.history.replaceState(null, "", "/");
-    await refresh();
-    arrive(dir);
-  }, [leaveStudio, refresh, arrive]);
+  const backToProjects = useCallback(
+    async (dir: string) => {
+      if (window.history.state?.studiora === "studio") {
+        window.history.back(); // handled by onPop, like the browser's Back
+        return;
+      }
+      // Opened straight at Studio's address (a reload): replace, don't go back.
+      if (!(await leaveStudio(dir))) return;
+      window.history.replaceState(null, "", "/");
+      await refresh();
+      arrive(dir);
+    },
+    [leaveStudio, refresh, arrive],
+  );
 
   openExistingRef.current = openExisting;
   if (view.kind === "studio") {
@@ -126,7 +130,7 @@ export default function App() {
     setError("");
     try {
       const dir = (await shell()).browser
-        ? (window.prompt("Full path of a Studiora project folder (the one holding studiora.json):") ?? "").trim()
+        ? ((await askText("Full path of a Studiora project folder (the one holding studiora.json):", "", "Open")) ?? "").trim()
         : await Desktop.ChooseFolder("Open a Studiora project");
       if (!dir) return;
       const sum = await Desktop.OpenProject(dir);
@@ -177,9 +181,9 @@ export default function App() {
           <section className="empty">
             <h1>Build sites, themes and plugins visually</h1>
             <p className="muted">
-              Pick what you are building and which CMS it is for, start from a template or blank, and design pages, headers
-              and menus on the canvas. A design is built once and can be exported for WordPress, as plain HTML, and for
-              more CMSs as they arrive.
+              Pick what you are building and which CMS it is for, start from a template or blank, and design pages, headers and
+              menus on the canvas. A design is built once and can be exported for WordPress, as plain HTML, and for more CMSs as
+              they arrive.
             </p>
             <button className="primary" onClick={() => setView({ kind: "new" })}>
               New project

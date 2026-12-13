@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { askConfirm, askText } from "../dialogs";
 import type { Doc, MenuItem } from "./doc";
 import { Icon } from "./icons";
 import {
@@ -28,8 +29,8 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
   const [menuId, setMenuId] = useState(() => menus.find((m) => menuUses(doc, m.id) > 0)?.id ?? menus[0]?.id ?? "");
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
 
-  const newMenu = () => {
-    const name = window.prompt("Menu name", "Footer links");
+  const newMenu = async () => {
+    const name = await askText("Menu name", "Footer links", "Add menu");
     if (!name) return;
     const r = addMenu(doc, name);
     onChange(r.doc);
@@ -109,8 +110,8 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
         className="danger"
         disabled={uses > 0}
         title={uses ? "Remove the menu elements that show it first" : undefined}
-        onClick={() => {
-          if (!window.confirm(`Delete the menu "${menu.name}"?`)) return;
+        onClick={async () => {
+          if (!(await askConfirm(`Delete the menu "${menu.name}"?`, { ok: "Delete menu", danger: true }))) return;
           onChange(removeMenu(doc, menu.id));
           setMenuId("");
         }}
