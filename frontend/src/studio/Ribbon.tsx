@@ -41,39 +41,55 @@ export function Ribbon(props: {
   onActivate: (id: string) => void;
   onFile: () => void;
   fileOpen: boolean;
-  // backstage replaces the command panel while File is open.
-  backstage: React.ReactNode;
-  // trailing sits at the end of the tab row; pinned at the end of the
-  // command panel, whatever tab is active.
+  // fileMenu drops down from the File tab, over the command panel.
+  fileMenu: React.ReactNode;
+  // palette: the command finder (Ctrl+K, or File › Find a command).
+  palette: boolean;
+  onPalette: (open: boolean) => void;
+  // trailing sits at the end of the tab row.
   trailing?: React.ReactNode;
-  pinned?: React.ReactNode;
 }) {
+  const onPalette = useRef(props.onPalette);
+  onPalette.current = props.onPalette;
+  // Ctrl+K opens the command finder, like most editors.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        onPalette.current(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const tab = props.tabs.find((t) => t.id === props.active) ?? props.tabs[0];
   return (
     <div className="ribbon">
-      <div className="ribbon-tabs" role="tablist" aria-label="Ribbon">
-        <button role="tab" className="ribbon-file" aria-selected={props.fileOpen} onClick={props.onFile}>
+      <div className="ribbon-tabs">
+        <button className="ribbon-file" aria-haspopup="menu" aria-expanded={props.fileOpen} onClick={props.onFile}>
           File
         </button>
-        {props.tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={!props.fileOpen && t.id === tab.id}
-            aria-controls="ribbon-panel"
-            className={t.contextual ? "contextual" : undefined}
-            onClick={() => props.onActivate(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+        <div className="ribbon-tablist" role="tablist" aria-label="Ribbon">
+          {props.tabs.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={t.id === tab.id}
+              aria-controls="ribbon-panel"
+              className={t.contextual ? "contextual" : undefined}
+              onClick={() => props.onActivate(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         <div className="grow" />
         {props.trailing}
+        {props.fileOpen && props.fileMenu}
       </div>
-      {props.fileOpen ? (
-        props.backstage
-      ) : (
+      {props.palette && <CommandSearch tabs={props.tabs} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
+      {
         <div className="ribbon-panel" id="ribbon-panel" role="tabpanel" aria-labelledby={`tab-${tab.id}`}>
           <div className="ribbon-groups">
             {tab.groups.map((g) => (
@@ -95,12 +111,8 @@ export function Ribbon(props: {
               </section>
             ))}
           </div>
-          <section className="ribbon-pinned">
-            <CommandSearch tabs={props.tabs} onReveal={props.onActivate} />
-            {props.pinned}
-          </section>
         </div>
-      )}
+      }
     </div>
   );
 }
@@ -145,10 +157,10 @@ export function CommandButton(props: { c: Command; compact?: boolean }) {
 }
 
 // CommandSearch finds any command by name or keyword and runs it, or, for
-// an unavailable one, says when it comes.
-function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void }) {
+// an unavailable one, says when it comes. It opens over the Studio as a
+// small dialog, so the ribbon keeps only the region tabs' commands.
+function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
   const box = useRef<HTMLInputElement>(null);
   const all = useMemo(
@@ -166,76 +178,67 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void }) 
       .slice(0, 8);
   }, [q, all]);
 
-  // Ctrl+K focuses the search, like most editors.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        box.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEffect(() => box.current?.focus(), []);
 
   const choose = (i: number) => {
     const hit = hits[i];
     if (!hit) return;
     props.onReveal(hit.tab.id);
     if (hit.c.run && !hit.c.disabled) hit.c.run();
-    setQ("");
-    setOpen(false);
+    props.onClose();
   };
 
   return (
-    <div className="cmd-search">
-      <input
-        ref={box}
-        type="search"
-        placeholder="Find a command (Ctrl+K)"
-        aria-label="Find a command"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setOpen(true);
-          setCursor(0);
-        }}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, hits.length - 1));
-          else if (e.key === "ArrowUp") setCursor((c) => Math.max(c - 1, 0));
-          else if (e.key === "Enter") choose(cursor);
-          else if (e.key === "Escape") setOpen(false);
-          else return;
-          e.preventDefault();
-        }}
-      />
-      {open && q && (
-        <ul className="cmd-results" role="listbox" aria-label="Commands">
-          {hits.length === 0 && <li className="muted">No command matches.</li>}
-          {hits.map(({ c, tab, group }, i) => (
-            <li
-              key={tab.id + c.id}
-              role="option"
-              aria-selected={i === cursor}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                choose(i);
-              }}
-            >
-              <Icon name={c.icon} />
-              <span className="grow">
-                {c.label}{" "}
-                <small className="muted">
-                  · {tab.label} › {group}
-                </small>
-              </span>
-              {c.unavailable && <small className="soon">{c.unavailable}</small>}
-              {c.disabled && !c.unavailable && <small className="muted">{c.disabled}</small>}
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="cmd-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className="cmd-search" role="dialog" aria-label="Find a command">
+        <Icon name="search" />
+        <input
+          ref={box}
+          type="search"
+          placeholder="Find a command (Ctrl+K)"
+          aria-label="Find a command"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setCursor(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, hits.length - 1));
+            else if (e.key === "ArrowUp") setCursor((c) => Math.max(c - 1, 0));
+            else if (e.key === "Enter") choose(cursor);
+            else if (e.key === "Escape") props.onClose();
+            else return;
+            e.preventDefault();
+          }}
+        />
+        {q && (
+          <ul className="cmd-results" role="listbox" aria-label="Commands">
+            {hits.length === 0 && <li className="muted">No command matches.</li>}
+            {hits.map(({ c, tab, group }, i) => (
+              <li
+                key={tab.id + c.id}
+                role="option"
+                aria-selected={i === cursor}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  choose(i);
+                }}
+              >
+                <Icon name={c.icon} />
+                <span className="grow">
+                  {c.label}{" "}
+                  <small className="muted">
+                    · {tab.label} › {group}
+                  </small>
+                </span>
+                {c.unavailable && <small className="soon">{c.unavailable}</small>}
+                {c.disabled && !c.unavailable && <small className="muted">{c.disabled}</small>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!q && <p className="muted small">Type what you want to do: a command, a region or a style.</p>}
+      </div>
     </div>
   );
 }

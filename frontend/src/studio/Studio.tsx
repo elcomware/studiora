@@ -3,7 +3,7 @@ import { askConfirm, askText } from "../dialogs";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
-import { Backstage, LiveButtons } from "./Backstage";
+import { FileMenu, LiveButtons, LiveQuick } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import { addPage, getNode, insertNear, issuesAt, previewPath, removePage, spec, updatePage, type Doc, type DNode } from "./doc";
 import { ExportDialog } from "./ExportDialog";
@@ -25,7 +25,7 @@ type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error"
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
 export type LeaveGuard = () => Promise<boolean>;
-export type StudioNav = "new" | "open";
+export type StudioNav = "new" | "open" | { dir: string };
 type StudioProps = {
   dir: string;
   onBack: () => void;
@@ -83,6 +83,10 @@ export function Studio(props: StudioProps) {
   }, [viewKey, view]);
   const [tab, setTab] = useState("general");
   const [fileOpen, setFileOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  // urgent makes the next save start at once (File › Save).
+  const urgent = useRef(false);
+  const [saveTick, setSaveTick] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [liveError, setLiveError] = useState("");
@@ -202,37 +206,41 @@ export function Studio(props: StudioProps) {
   // saved next, on top of the new revision.
   useEffect(() => {
     if (status !== "dirty" || inFlight.current) return;
-    const t = setTimeout(async () => {
-      const snapshot = docRef.current;
-      if (!snapshot) return;
-      inFlight.current = true;
-      setStatus("saving");
-      try {
-        const out = await Desktop.SaveDesign(props.dir, fromDoc(snapshot));
-        if (out.saved && out.design) {
-          const saved = toDoc(out.design)!;
-          const changed = docRef.current !== snapshot;
-          const next = changed ? { ...docRef.current!, revision: saved.revision } : saved;
-          docRef.current = next;
-          setDocState(next);
-          setIssues([]);
-          setMessage(out.liveError ? `Saved, but the live site could not be updated: ${out.liveError}` : "");
-          setStatus(changed ? "dirty" : "saved");
-        } else if (out.conflict) {
-          setStatus("conflict");
-        } else {
-          setIssues(out.issues ?? []);
-          setStatus("invalid");
+    const t = setTimeout(
+      async () => {
+        const snapshot = docRef.current;
+        if (!snapshot) return;
+        inFlight.current = true;
+        setStatus("saving");
+        try {
+          const out = await Desktop.SaveDesign(props.dir, fromDoc(snapshot));
+          if (out.saved && out.design) {
+            const saved = toDoc(out.design)!;
+            const changed = docRef.current !== snapshot;
+            const next = changed ? { ...docRef.current!, revision: saved.revision } : saved;
+            docRef.current = next;
+            setDocState(next);
+            setIssues([]);
+            setMessage(out.liveError ? `Saved, but the live site could not be updated: ${out.liveError}` : "");
+            setStatus(changed ? "dirty" : "saved");
+          } else if (out.conflict) {
+            setStatus("conflict");
+          } else {
+            setIssues(out.issues ?? []);
+            setStatus("invalid");
+          }
+        } catch (e) {
+          setMessage(errorMessage(e));
+          setStatus("error");
+        } finally {
+          inFlight.current = false;
         }
-      } catch (e) {
-        setMessage(errorMessage(e));
-        setStatus("error");
-      } finally {
-        inFlight.current = false;
-      }
-    }, AUTOSAVE_MS);
+      },
+      urgent.current ? 0 : AUTOSAVE_MS,
+    );
+    urgent.current = false;
     return () => clearTimeout(t);
-  }, [status, doc, props.dir]);
+  }, [status, doc, props.dir, saveTick]);
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
 
@@ -307,6 +315,7 @@ export function Studio(props: StudioProps) {
       <button className="icon-button" onClick={redo} disabled={!future.length} title="Redo (Ctrl+Y)" aria-label="Redo">
         <Icon name="redo" size={18} />
       </button>
+      {home?.live && <LiveQuick live={live} />}
     </>
   );
 
@@ -348,25 +357,26 @@ export function Studio(props: StudioProps) {
               </div>
             )
           }
-          pinned={
-            <>
-              {home?.live && <LiveButtons live={live} />}
-              <button className="primary" onClick={() => setExporting(true)}>
-                <Icon name="export" /> Export as…
-              </button>
-            </>
-          }
-          backstage={
-            <Backstage
+          palette={palette}
+          onPalette={setPalette}
+          fileMenu={
+            <FileMenu
               ws={ws}
               pages={doc.pages?.length ?? 0}
               revision={doc.revision}
+              saved={status === "saved"}
               live={home?.live ? live : null}
               onClose={() => setFileOpen(false)}
+              onSave={() => {
+                urgent.current = true;
+                setSaveTick((n) => n + 1);
+              }}
               onExport={() => setExporting(true)}
+              onFind={() => setPalette(true)}
               onBack={props.onBack}
               onNew={() => props.onNavigate("new")}
               onOpen={() => props.onNavigate("open")}
+              onOpenRecent={(dir) => props.onNavigate({ dir })}
             />
           }
         />

@@ -64,15 +64,19 @@ export default function App() {
 
   // arrive shows what comes after Studio: its project, or File › New/Open.
   const openExistingRef = useRef<() => void>(() => undefined);
-  const arrive = useCallback((dir: string) => {
-    const next = afterLeave.current;
-    afterLeave.current = null;
-    if (next === "new") setView({ kind: "new" });
-    else {
-      setView({ kind: "project", dir });
-      if (next === "open") openExistingRef.current();
-    }
-  }, []);
+  const arrive = useCallback(
+    (dir: string) => {
+      const next = afterLeave.current;
+      afterLeave.current = null;
+      if (next === "new") setView({ kind: "new" });
+      else if (next && typeof next === "object") openStudio(next.dir);
+      else {
+        setView({ kind: "project", dir });
+        if (next === "open") openExistingRef.current();
+      }
+    },
+    [openStudio],
+  );
 
   // The browser's Back (or "← Projects") left Studio's address.
   useEffect(() => {

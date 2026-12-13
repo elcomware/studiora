@@ -438,3 +438,38 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .rich-text { min-height: 26px; padding: 3px 6px; border: 1px solid #c8c8c8; border-radius: 2px; background: #fff; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rich-text:hover { border-color: #a6a6a6; }
 .rich-text:focus { outline: 1px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+
+/* File drop-down (atlas screen 18): anchored under the FILE tab, white,
+   large colour icons on the left, recent projects on the right. */
+.ribbon { position: relative; }
+.ribbon-tablist { display: contents; }
+.ribbon-tabs .ribbon-file { border: 1px solid transparent; border-bottom: 0; border-radius: 0; margin-bottom: -1px; font-size: 12px; letter-spacing: 0; text-transform: uppercase; }
+.ribbon-tabs .ribbon-file[aria-expanded="true"] { background: #5a3d74; border-color: #5a3d74; color: #fff; }
+.file-menu { position: absolute; left: 4px; top: 100%; z-index: 30; width: 620px; max-width: calc(100vw - 8px); max-height: calc(100vh - 80px); display: flex; flex-direction: column; background: #fff; border: 1px solid #c6c6c6; box-shadow: 2px 4px 12px rgba(0,0,0,.18); font-size: 12px; }
+.file-menu-body { display: flex; min-height: 0; flex: 1; border-top: 1px solid #e1e1e1; }
+.file-menu-items { width: 220px; flex: none; display: flex; flex-direction: column; padding: 4px 0; border-right: 1px solid #e1e1e1; overflow: auto; }
+.file-menu [role="menuitem"] { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 0; background: none; padding: 5px 10px; font: inherit; font-size: 13px; color: #262626; }
+.file-menu-items [role="menuitem"] { min-height: 46px; }
+.file-menu [role="menuitem"]:hover, .file-menu [role="menuitem"]:focus-visible, .file-menu [role="menuitem"][aria-expanded="true"] { background: var(--hover, #e5f1fb); border-color: #cce4f7; outline: none; }
+.file-menu [role="menuitem"]:active { background: #cce8ff; border-color: #99d1ff; }
+.file-menu [role="menuitem"] small { display: block; color: #8a8a8a; font-size: 11px; }
+.file-menu-more { color: #5f5f5f; font-size: 10px; }
+.file-menu-pane { flex: 1; min-width: 0; padding: 0 0 8px; overflow: auto; }
+.file-menu-pane h3 { margin: 0 0 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; color: #262626; border-bottom: 1px solid #e1e1e1; background: #fafafa; }
+.file-menu-pane > p, .file-menu-pane > .live, .file-menu-pane > .facts { margin-left: 10px; margin-right: 10px; }
+.file-menu-pane .facts { font-size: 12px; }
+.file-menu-pane code { word-break: break-all; }
+.file-menu-recent { list-style: none; margin: 0; padding: 0; }
+.file-menu-recent [role="menuitem"] small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 330px; }
+.file-menu-recent .grow { min-width: 0; }
+.file-menu-foot { display: flex; justify-content: flex-end; padding: 3px 6px; border-top: 1px solid #e1e1e1; background: #fafafa; }
+.file-menu-foot [role="menuitem"] { width: auto; font-size: 12px; padding: 3px 10px; gap: 6px; }
+
+/* Command finder (Ctrl+K): a small dialog near the top of the window. */
+.cmd-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.08); display: flex; justify-content: center; align-items: flex-start; padding-top: 88px; }
+.cmd-backdrop .cmd-search { position: relative; width: 460px; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; background: #fff; border: 1px solid #c6c6c6; border-radius: 2px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.cmd-backdrop .cmd-search input { flex: 1; width: auto; font-size: 13px; padding: 5px 8px; }
+.cmd-backdrop .cmd-results { position: static; width: 100%; box-shadow: none; border: 0; border-top: 1px solid #e1e1e1; padding: 4px 0 0; }
+.cmd-backdrop .cmd-search > p { width: 100%; margin: 2px 4px 0; }
+.ribbon-tabs { position: relative; z-index: 30; }
+.ribbon-tabs .file-menu { left: 4px; top: 100%; text-transform: none; }

@@ -5,6 +5,9 @@
 const paths = {
   back: <path d="M15 5l-7 7 7 7" />,
   forward: <path d="M9 5l7 7-7 7" />,
+  save: <path d="M4 4h13l3 3v13H4zM8 4v5h8V4M7 20v-6h10v6" />,
+  search: <path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20" />,
+  close: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
   new: <path d="M12 5v14M5 12h14" />,
   open: <path d="M3 7h6l2 2h10v10H3zM3 7V5h6" />,
   file: <path d="M6 3h8l4 4v14H6zM14 3v4h4" />,
@@ -272,6 +275,9 @@ const green = "#5aa846",
 const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   back: { ink: blue },
   forward: { ink: blue },
+  save: { ink: "#7b2d6b", fill: <path d="M4 4h13l3 3v13H4z" fill="#f1d9ea" /> },
+  search: { ink: "#2f5f8f", fill: <circle cx="10.5" cy="10.5" r="6.5" fill="#e3f1fc" /> },
+  close: { ink: "#a3302a" },
   new: { ink: "#3c9a3c" },
   open: { ink: "#9a6b12", fill: <path d="M3 7h6l2 2h10v10H3z" fill="#f6c859" /> },
   file: {

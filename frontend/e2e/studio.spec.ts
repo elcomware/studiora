@@ -102,8 +102,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // --- The ribbon: one tab per site region, a File panel, contextual tabs.
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  await expect(page.getByRole("button", { name: "File", exact: true })).toHaveAttribute("aria-haspopup", "menu");
   for (const name of [
-    "File",
     "General",
     "Body",
     "Container",
@@ -292,13 +292,16 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(added).toHaveCount(0);
 
-  // The command search finds commands on any tab, and says when an
-  // unbuilt one comes.
-  const search = page.getByRole("searchbox", { name: "Find a command" });
+  // The command finder (Ctrl+K) finds commands on any tab, and says when
+  // an unbuilt one comes. It is not in the ribbon.
+  await expect(page.locator(".ribbon").getByRole("searchbox")).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "Find a command" }).getByRole("searchbox", { name: "Find a command" });
   await search.fill("scroll to top");
   await expect(page.getByRole("option", { name: /Scroll to top/ })).not.toContainText("Coming");
   await search.fill("site colours");
   await search.press("Enter");
+  await expect(search).toHaveCount(0);
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
 
   // General › Fonts: the heading font follows the choice on the canvas.
@@ -675,12 +678,45 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
 
-  // File shows the project and closes back to the design.
-  await ribbon.getByRole("tab", { name: "File" }).click();
-  const file = page.getByRole("region", { name: "File" });
-  await expect(file.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
-  await expect(file.getByText("design/site.json")).toBeVisible();
-  await file.getByRole("button", { name: "Back to the design" }).click();
+  // File drops down a menu (atlas screen 18): commands on the left, recent
+  // projects or the pointed item's detail on the right. Only the region
+  // tabs' commands are in the ribbon itself.
+  const panel = page.locator("#ribbon-panel");
+  for (const name of ["Export as…", "Live preview", "Export…"]) await expect(panel.getByRole("button", { name })).toHaveCount(0);
+  const fileButton = page.getByRole("button", { name: "File", exact: true });
+  await fileButton.click();
+  await expect(fileButton).toHaveAttribute("aria-expanded", "true");
+  const file = page.getByRole("menu", { name: "File" });
+  for (const name of [
+    "New project",
+    "Open project",
+    "Save",
+    "Export…",
+    "Find a command",
+    "Project info",
+    "Preferences",
+    "Close project",
+  ])
+    await expect(file.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
+  await expect(file.getByRole("region", { name: "Recent projects" })).toBeVisible();
+  await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
+  await file.getByRole("menuitem", { name: /^Project info/ }).hover();
+  await expect(file.getByRole("region", { name: "Project info" }).getByText("design/site.json")).toBeVisible();
+  await expect(file.getByRole("region", { name: "Project info" }).getByText("E2E Bakery")).toBeVisible();
+  await file.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await expect(file.getByText("Not available yet.")).toBeVisible();
+  // The finder opens from the menu too; Escape closes each.
+  await file.getByRole("menuitem", { name: /^Find a command/ }).click();
+  await expect(file).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Find a command" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Find a command" })).toHaveCount(0);
+  await fileButton.click();
+  await page.keyboard.press("Escape");
+  await expect(file).toHaveCount(0);
+  // A click outside closes it; a second click on File does too.
+  await fileButton.click();
+  await page.locator(".canvas-size").click();
   await expect(file).toHaveCount(0);
 
   // Device widths resize the canvas.
@@ -688,8 +724,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator("iframe.canvas")).toHaveCSS("width", "390px");
   await page.locator(".device-tabs").getByRole("button", { name: "Desktop" }).click();
 
-  // --- Export as…
-  await page.getByRole("button", { name: "Export as…" }).click();
+  // --- File › Export…
+  await fileButton.click();
+  await file.getByRole("menuitem", { name: /^Export…/ }).click();
   const dialog = page.getByRole("dialog", { name: "Export as…" });
   await expect(dialog.getByRole("radio", { name: /^Drupal/ })).toBeDisabled();
   await expect(dialog.getByText("Planned for M8")).toBeVisible();
@@ -730,9 +767,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // File › New project leaves Studio for the wizard.
   await page.getByRole("button", { name: "Open Studio" }).click();
-  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "File" }).click();
-  await page.getByRole("region", { name: "File" }).getByRole("button", { name: "New project" }).click();
-  await page.getByRole("button", { name: "Start a new project" }).click();
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menu", { name: "File" }).getByRole("menuitem", { name: "New project" }).click();
   await expect(page.getByText("What are you building?")).toBeVisible();
   await expect(page).not.toHaveURL(/studio=/);
   expect(page.context().pages()).toHaveLength(1);

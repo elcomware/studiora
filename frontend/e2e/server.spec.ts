@@ -46,7 +46,10 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   // Live preview: the page content and the menu's pages are on the real site.
   await studio.getByRole("button", { name: "Live preview" }).click();
   await expect(studio.getByRole("button", { name: "Open live site" })).toBeVisible({ timeout: 4 * 60_000 });
-  const [site] = await Promise.all([context.waitForEvent("page"), studio.getByRole("button", { name: "Open live site" }).click()]);
+  const [site] = await Promise.all([
+    context.waitForEvent("page"),
+    studio.getByRole("button", { name: "Open live site" }).click(),
+  ]);
   await expect(site.getByText("Fresh bread, every morning")).toBeVisible({ timeout: 30_000 });
   await text.fill("Warm rolls at seven");
   await expect(studio.getByText("All changes saved")).toBeVisible();
@@ -58,11 +61,15 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   await expect(site).toHaveURL(/\/about\/$/);
   await expect(site.getByText("Tell your story.")).toBeVisible();
   await site.close();
-  await studio.getByRole("button", { name: "Stop" }).click();
+  await studio.getByRole("button", { name: "Stop live site" }).click();
   await expect(studio.getByRole("button", { name: "Live preview" })).toBeVisible({ timeout: 60_000 });
 
-  // Export as… both available targets.
-  await studio.getByRole("button", { name: "Export as…" }).click();
+  // File › Export… both available targets.
+  await studio.getByRole("button", { name: "File" }).click();
+  await studio
+    .getByRole("menu", { name: "File" })
+    .getByRole("menuitem", { name: /^Export…/ })
+    .click();
   const dialog = studio.getByRole("dialog", { name: "Export as…" });
   await dialog.getByRole("radio", { name: /^WordPress/ }).check();
   await expect(dialog.getByText("What this export leaves out")).toBeVisible();
