@@ -62,7 +62,8 @@ describe("ribbon", () => {
     ]);
     for (const id of ["container", "header", "menu", "slideshow", "sidebar", "footer"]) {
       const groups = tabs.find((t) => t.id === id)!.groups.map((g) => g.label);
-      expect(groups, id).toEqual(expect.arrayContaining(["Background", "Layout", "Effects"]));
+      // Atlas order: the tab's first group, then Background, Layout, Effects.
+      expect(groups.slice(1, 4), id).toEqual(["Background", "Layout", "Effects"]);
       const layout = tabs.find((t) => t.id === id)!.groups.find((g) => g.label === "Layout")!;
       expect(layout.commands.every((c) => c.small)).toBe(true);
     }

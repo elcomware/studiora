@@ -235,6 +235,14 @@ before Codex compiles it. Codex starts a batch only after Claude's
     the system's MIME table has.
   - No target changes: both targets already ship asset videos (S3).
 
+- **Atlas look (2026-12-13).** Container and Widget areas tabs; every
+  region tab has Background, Layout and Effects after its first group,
+  with small stacked commands. The UI is restyled from measurements of
+  the reference atlas (`docs/reference`, kept local): light ribbon,
+  purple FILE and backstage, flat 2px controls, light-blue hover and
+  pressed states, grey captions, 12px Segoe-style font, sheet device tabs.
+  `e2e/look.spec.ts` recaptures every tab for comparison.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

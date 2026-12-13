@@ -264,3 +264,117 @@ h4.section-label { margin: 12px 0 0; }
 .cmd.small { flex-direction: row; justify-content: flex-start; gap: 6px; min-width: 0; max-width: none; padding: 2px 6px; white-space: nowrap; }
 .cmd.small .icon { width: 16px; height: 16px; }
 .cmd.small span { text-align: left; }
+
+/* ---- Atlas look (docs/reference): a light desktop ribbon ----
+   Measured from the reference captures: white title bar and tab row, a
+   #f8f8f8 ribbon body, purple FILE tab, grey uppercase tab labels, flat
+   borderless commands with 2px corners and light-blue hover/pressed,
+   hairline group separators with grey captions, Segoe-style UI font at
+   12px, sheet-style device tabs at the bottom left. Our own icons. */
+:root {
+  --accent: #0078d4;
+  --accent-text: #ffffff;
+  --file: #6f4e8c;
+  --line: #dadada;
+  --text: #262626;
+  --muted: #6e6e6e;
+  --hover: #e5f1fb;
+  --hover-line: #cce4f7;
+  --pressed: #cce8ff;
+  --pressed-line: #99d1ff;
+  --radius: 2px;
+  font-family: "Segoe UI", "Noto Sans", "Open Sans", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  background: #f3f3f3;
+}
+button { padding: 5px 12px; border-color: #c8c8c8; }
+button:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
+button:active:not(:disabled) { background: var(--pressed); border-color: var(--pressed-line); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+button.primary:hover:not(:disabled) { background: #106ebe; border-color: #106ebe; }
+button.link:hover:not(:disabled) { background: none; color: var(--accent); }
+select, textarea, .field input { padding: 4px 6px; border-color: #c8c8c8; }
+.badge { border-radius: 2px; background: var(--hover); }
+.row.active, .cmd-results li[aria-selected="true"] { background: var(--pressed); }
+.modal { border-radius: 2px; box-shadow: 0 8px 28px rgba(0,0,0,.22); }
+.choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--hover); }
+
+.studio { font-size: 12px; background: #fff; }
+.studio button { font-size: 12px; }
+
+/* Title bar: white, centred title, as a desktop window. */
+.quickbar { background: #fff; color: #333; font-size: 12px; padding: 2px 8px; }
+.quickbar button { color: #444; }
+.quickbar button:hover:not(:disabled) { background: #e5e5e5; }
+.quickbar .save, .quickbar .muted { color: #777; }
+.quickbar .save.invalid, .quickbar .save.error, .quickbar .save.conflict { color: #c42b1c; }
+.quickbar .badge { background: #f0f0f0; color: #555; border-radius: 2px; }
+
+/* Tab row */
+.ribbon { background: #f8f8f8; border-bottom: 1px solid var(--line); }
+.ribbon-tabs { background: #fff; padding: 0 4px; gap: 0; border-bottom: 1px solid var(--line); }
+.ribbon-tabs [role="tab"] { border: 1px solid transparent; border-bottom: 0; border-radius: 0; margin-bottom: -1px; padding: 4px 12px 5px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: #5f5f5f; }
+.ribbon-tabs [role="tab"]:hover { background: none; color: var(--file); }
+.ribbon-tabs [role="tab"][aria-selected="true"] { background: #f8f8f8; border-color: var(--line); color: var(--file); }
+.ribbon-tabs .ribbon-file, .ribbon-tabs .ribbon-file:hover { background: var(--file); color: #fff; padding: 4px 16px 5px; margin-right: 4px; }
+.ribbon-tabs .ribbon-file[aria-selected="true"] { background: #5a3d74; color: #fff; border-color: #5a3d74; }
+.ribbon-tabs [role="tab"].contextual { color: #a4262c; }
+.ribbon-tabs [role="tab"].contextual[aria-selected="true"] { color: #a4262c; background: #f8f8f8; box-shadow: inset 0 3px 0 #e8a33d; }
+.quick-inline .save { color: #777; }
+.quick-inline .save.invalid, .quick-inline .save.error, .quick-inline .save.conflict { color: #c42b1c; }
+.quick-inline button { background: none; color: #444; padding: 2px 6px; }
+.quick-inline button:hover:not(:disabled) { background: #e5e5e5; }
+
+/* Ribbon body: groups, captions, commands */
+.ribbon-panel { min-height: 92px; padding: 3px 2px 0; }
+.ribbon-group { padding: 0 4px; border-right: 1px solid #e1e1e1; margin: 2px 0 3px; }
+.ribbon-group h4 { font-size: 11px; font-weight: 400; color: #8a8a8a; padding: 1px 0 0; }
+.ribbon-commands { gap: 0; }
+.cmd { gap: 2px; min-width: 44px; max-width: 76px; padding: 3px 4px 2px; border-radius: 2px; font-size: 12px; line-height: 1.15; color: #444; }
+.cmd:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
+.cmd:active:not(:disabled) { background: var(--pressed); border-color: var(--pressed-line); }
+.cmd[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); }
+.cmd .icon { width: 30px; height: 30px; color: #2f64a6; stroke-width: 1.6; }
+.cmd:disabled { opacity: .4; }
+.cmd.primary { background: none; color: #444; }
+.cmd.primary .icon { color: var(--file); }
+.cmd.small { padding: 1px 4px; gap: 4px; }
+.cmd.small .icon { width: 16px; height: 16px; color: #2f64a6; }
+.cmd-search input { font-size: 12px; width: 190px; padding: 3px 6px; border-radius: 2px; border-color: #c8c8c8; background: #fff; }
+.cmd-results { border-radius: 2px; }
+.cmd-results li { border-radius: 0; font-size: 12px; }
+.ribbon-pinned button { padding: 4px 10px; }
+.ribbon-pinned button.primary { background: var(--file); border-color: var(--file); }
+.ribbon-pinned button.primary:hover:not(:disabled) { background: #5a3d74; border-color: #5a3d74; }
+
+/* File backstage: purple rail, as the FILE tab. */
+.backstage nav { background: var(--file); }
+.backstage nav button { color: #fff; font-size: 13px; }
+.backstage nav button:hover:not(:disabled) { background: rgba(255,255,255,.14); border-color: transparent; }
+.backstage nav button[aria-current="page"] { background: rgba(255,255,255,.26); color: #fff; }
+.backstage-body h2 { font-weight: 300; font-size: 26px; color: var(--file); }
+
+/* Side panels and canvas */
+.pages, .inspector { background: #fff; padding: 8px 10px; }
+.section-label { font-size: 11px; letter-spacing: .02em; color: #8a8a8a; }
+.tree .row { padding: 3px 6px; border-radius: 0; }
+.tree summary { padding: 3px 4px; }
+.stage { background: #e9e9e9; }
+.canvas-stage { padding: 10px; }
+.canvas { box-shadow: 0 0 0 1px #cfcfcf; }
+.inspector-body { gap: 8px; }
+.inspector-body h3, .inspector > h3 { font-size: 14px; font-weight: 600; color: #333; }
+.token-row input:not([type="color"]), .token-block > input, .menu-item > select, .menu-item > input,
+.image-field input, .style-editor input, .token-row input[type="color"], .swatch,
+.menu-item, .asset-grid li, .asset-grid img, .asset-grid video, .image-thumb { border-radius: 2px; }
+.token-row input:not([type="color"]), .token-block > input, .style-editor input, .image-field input { padding: 3px 6px; }
+.device-switch button:first-child, .device-switch button:last-child { border-radius: 0; }
+.device-switch button[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); color: #262626; }
+.device-switch .count { border-radius: 2px; }
+
+/* Device tabs: sheet tabs at the bottom left of the canvas. */
+.device-tabs { justify-content: flex-start; padding: 0 0 2px 12px; background: #f0f0f0; border-top: 1px solid #cfcfcf; }
+.device-tabs button { border: 1px solid transparent; border-top: 0; margin-top: -1px; padding: 2px 12px 3px; font-size: 11px; color: #555; gap: 4px; }
+.device-tabs button .icon { width: 13px; height: 13px; }
+.device-tabs button:hover:not(:disabled) { background: #e5e5e5; border-color: transparent; }
+.device-tabs button[aria-pressed="true"] { background: #fff; border-color: #cfcfcf; border-top: 1px solid #fff; color: #262626; font-weight: 400; box-shadow: inset 0 -2px 0 var(--accent); }

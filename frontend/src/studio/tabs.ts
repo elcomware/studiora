@@ -921,7 +921,9 @@ export function studioTabs(ctx: TabContext): Tab[] {
     sidebar: regionStyle(ctx, "sidebar", regionBox(ctx, "sidebar"), "Add a sidebar first"),
     footer: regionStyle(ctx, "footer", regionBox(ctx, "footer"), "This design has no footer"),
   };
-  for (const t of tabs) if (styles[t.id]) t.groups.push(...styles[t.id]);
+  // As in the atlas: Background, Layout and Effects come right after the
+  // tab's first group, before the region's own content groups.
+  for (const t of tabs) if (styles[t.id]) t.groups.splice(1, 0, ...styles[t.id]);
   const container = containerPath(ctx);
   const containerTab: Tab = {
     id: "container",
