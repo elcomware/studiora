@@ -75,6 +75,20 @@ func anchorIssues(src ports.Source) []design.Issue {
 				"The anchor %q also appears at %s on page %q. Links to this fragment reach its first occurrence.", anchor, first, page.Slug)})
 		})
 	}
+	if src.Preview {
+		seen := map[string]bool{}
+		for _, kind := range []string{"archive", "single"} {
+			tpl, _ := postTemplate(src.Design, kind)
+			if seen[tpl.ID] {
+				continue
+			}
+			seen[tpl.ID] = true
+			pageAnchors(src.Design, design.Page{}, tpl, true, func(anchor, owner, first string) {
+				issues = append(issues, design.Issue{Path: owner, Message: fmt.Sprintf(
+					"The anchor %q also appears at %s in the %s post preview. Links to this fragment reach its first occurrence.", anchor, first, kind)})
+			})
+		}
+	}
 	return issues
 }
 

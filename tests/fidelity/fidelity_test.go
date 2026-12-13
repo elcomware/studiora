@@ -341,7 +341,15 @@ func runBrowser(t *testing.T, output string, pairs []pagePair) {
 		script = "node /check/compare.cjs"
 	}
 	args = append(args, "mcr.microsoft.com/playwright:v"+playwrightVersion+"-noble", "sh", "-ec", script)
-	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	budget := 4 * time.Minute
+	for _, pair := range pairs {
+		if pair.S7Probe != nil {
+			// The Blank run adds six post-route captures and their browser checks.
+			budget = 8 * time.Minute
+			break
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), budget)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -351,6 +359,7 @@ func runBrowser(t *testing.T, output string, pairs []pagePair) {
 			stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			_ = exec.CommandContext(stop, "docker", "stop", "--timeout", "3", container).Run()
+			err = fmt.Errorf("%w (browser budget %s)", ctx.Err(), budget)
 		}
 		t.Fatalf("compare rendered pages: %v (screenshots and styles: %s)", err, output)
 	}

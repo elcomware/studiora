@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-13 — X7 checkpoint for the online handoff
+
+This work-in-progress checkpoint is on `codex/x7`, rebased on handoff main `a505b26`, using the S7 contract from `59685a1`. It includes the Canvas post and archive previews, native WordPress post and archive templates, breadcrumbs, pagination, mega menus, and post and widget defaults. It also includes the follow-up fixes for independent Canvas pagers, the archive fallback without a content slot, preview anchor diagnostics, and WordPress desktop mega panels positioned within the viewport.
+
+| Check | Result |
+|---|---|
+| `wails3 task check` | PASS on the rebased checkpoint |
+| `verify:static` | PASS on candidate `0731d8b`, all five starters and 38 visits, with complete owned-container lifecycle audit |
+| Scoped `verify:fresh` | PASS on the stock S7 candidate snapshot. Native single, category grid, pagination, and search rendered before the companion plugin was installed. |
+| `verify:fidelity` | FAIL on `0731d8b` after 7 of 24 comparisons. Both mobile archive checks passed. WordPress redirected the seeded single post from `/a-new-season/` to `/` before capture. |
+| X6 exact stock replay | The exact `f1f320c` replay exceeded the 30-minute Go test deadline. Cleanup passed. The earlier eleven-case rendering snapshot passed. |
+
+Full X7 stock verification and a repeat of the browser gate remain pending. The stock checkpoint now follows the emitted page-two link. The Canvas edge-case changes preserved all 15 files in each of the previously tested Blank Canvas and static bundles byte for byte. For WordPress lists that inherit the current query, the site’s Reading settings determine the count and Compatibility reports authored count overrides.
+
+The local fidelity diagnostics are staged without launching WordPress in `/tmp/studiora-x7-single-redirect.Td7yBRlA`. For an equivalent diagnostic online, seed through the normal S7 fixture and trace anonymous responses to the canonical permalink and `/?p=<REST post ID>`, including HTTP status, `Location` and `X-Redirect-By`. Keep the canonical-route assertion. The stock fixture rendered the native single template.
+
+Local evidence is in `/tmp/studiora-x7-checkpoint-check.log`, `/tmp/studiora-x7-static-0731d8b.xBJnYC5R`, `/tmp/studiora-x7-stock-posts.qpvzqeaw`, `/tmp/studiora-x7-blank-fidelity.ucOSWqDb`, and `/tmp/studiora-x6-fresh-f1f320c.vpU1OzpC`. See the following entry for the Claude-owned menu validation and authoring requests.
+
 ## 2026-12-13 — S7 authoring and menu depth follow-ups
 
 Please fix the three-level menu validation before S7 is enabled. A valid top-level item, column item and leaf link fails at `internal/domain/design/validate.go:603–617`. The leaf recurses into an empty fourth level, which the depth check rejects. The target guard uses two accepted levels while we wait. The expected three-level fixture should validate, and an actual fourth-level item should still fail.

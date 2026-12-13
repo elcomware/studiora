@@ -30,11 +30,18 @@ const postCSS = `:where(.studiora-post-list) { margin: 0; padding: 0; list-style
 `
 
 type postView struct {
-	single       *design.SamplePost
-	archivePage  int
-	archivePages int
-	query        string
-	fallback     bool
+	single         *design.SamplePost
+	archivePage    int
+	activeQuery    *archiveQuery
+	pagers         map[string]*archiveQuery
+	fallback       bool
+	appendFallback bool
+}
+
+type archiveQuery struct {
+	owner string
+	index int
+	pages int
 }
 
 func isPostNode(kind design.NodeType) bool {
@@ -67,40 +74,81 @@ func archivePath(page int) string {
 	return path.Join(design.PreviewPosts, "page", strconv.Itoa(page)) + "/"
 }
 
+func (q *archiveQuery) pagePath(page int) string {
+	if page == 1 || q.index == 1 {
+		return archivePath(page)
+	}
+	return path.Join(design.PreviewPosts, "query", strconv.Itoa(q.index), "page", strconv.Itoa(page)) + "/"
+}
+
+func archiveQueries(tpl design.Template) (postView, []*archiveQuery) {
+	view := postView{pagers: make(map[string]*archiveQuery), archivePage: 1}
+	var queries []*archiveQuery
+	var visit func(string, []design.Node, *archiveQuery)
+	visit = func(base string, nodes []design.Node, parent *archiveQuery) {
+		var preceding *archiveQuery
+		for i, node := range nodes {
+			owner := fmt.Sprintf("%s/%d", base, i)
+			switch node.Type {
+			case design.NodePostList:
+				count := max(1, postCount(node))
+				preceding = &archiveQuery{owner: owner, pages: max(1, (len(design.SamplePosts)+count-1)/count)}
+				visit(owner, node.Children, preceding)
+			case design.NodePagination:
+				query := parent
+				if query == nil {
+					query = preceding
+				}
+				if query != nil {
+					if query.index == 0 {
+						queries = append(queries, query)
+						query.index = len(queries)
+					}
+					view.pagers[owner] = query
+				}
+			default:
+				preceding = nil
+				visit(owner, node.Children, nil)
+			}
+		}
+	}
+	visit("template:"+tpl.ID, tpl.Nodes, nil)
+	return view, queries
+}
+
 func postPath(post design.SamplePost) string {
 	return path.Join(design.PreviewPosts, post.Slug) + "/"
 }
 
+func postTemplate(doc *design.Document, name string) (design.Template, bool) {
+	if tpl, ok := doc.Template(name); ok {
+		return tpl, true
+	}
+	index, _ := doc.Template("index")
+	return index, false
+}
+
 func (r *renderer) previewPosts(files map[string][]byte, root string) {
-	index, _ := r.doc.Template("index")
-	archive, hasArchive := r.doc.Template("archive")
+	archive, hasArchive := postTemplate(r.doc, "archive")
+	single, _ := postTemplate(r.doc, "single")
+	view, queries := archiveQueries(archive)
 	if !hasArchive {
-		archive = index
+		var hasList, hasContent bool
+		walkNodes("template:"+archive.ID, archive.Nodes, func(_ string, node design.Node) {
+			hasList = hasList || node.Type == design.NodePostList
+			hasContent = hasContent || node.Type == design.NodeContent
+		})
+		view.fallback = !hasList
+		view.appendFallback = !hasList && !hasContent
 	}
-	single, hasSingle := r.doc.Template("single")
-	if !hasSingle {
-		single = index
-	}
-	view := postView{archivePages: 1}
-	var count int
-	hasPagination := false
-	walkNodes("template:"+archive.ID, archive.Nodes, func(owner string, node design.Node) {
-		if node.Type == design.NodePostList && view.query == "" {
-			view.query = owner
-			count = postCount(node)
+	file := archivePath(1) + "index.html"
+	files[path.Join(root, file)] = []byte(r.renderPage(design.Page{Title: postsTitle}, archive, file, view))
+	for _, query := range queries {
+		for page := 2; page <= query.pages; page++ {
+			view.archivePage, view.activeQuery = page, query
+			file := query.pagePath(page) + "index.html"
+			files[path.Join(root, file)] = []byte(r.renderPage(design.Page{Title: postsTitle}, archive, file, view))
 		}
-		if node.Type == design.NodePagination {
-			hasPagination = true
-		}
-	})
-	view.fallback = !hasArchive && view.query == ""
-	if count > 0 && hasPagination {
-		view.archivePages = max(1, (len(design.SamplePosts)+count-1)/count)
-	}
-	for page := 1; page <= view.archivePages; page++ {
-		view.archivePage = page
-		file := archivePath(page) + "index.html"
-		files[path.Join(root, file)] = []byte(r.renderPage(design.Page{Title: postsTitle}, archive, file, view))
 	}
 	for i := range design.SamplePosts {
 		post := &design.SamplePosts[i]
@@ -116,14 +164,18 @@ func (r *renderer) contentSlot() {
 			r.w("<p>%s</p>\n", esc(paragraph))
 		}
 	case r.postView.fallback:
-		r.w(`<ul class="studiora-post-list">`)
-		for _, post := range design.SamplePosts {
-			r.w(`<li class="studiora-post-card"><a href="%s">%s</a></li>`, esc(r.rel()+postPath(post)), esc(post.Title))
-		}
-		r.w("</ul>")
+		r.sampleArchiveList()
 	default:
 		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
 	}
+}
+
+func (r *renderer) sampleArchiveList() {
+	r.w(`<ul class="studiora-post-list">`)
+	for _, post := range design.SamplePosts {
+		r.w(`<li class="studiora-post-card"><a href="%s">%s</a></li>`, esc(r.rel()+postPath(post)), esc(post.Title))
+	}
+	r.w("</ul>")
 }
 
 func postCount(n design.Node) int {
@@ -147,7 +199,7 @@ func (r *renderer) postList(owner string, n design.Node, attrs, style string) {
 		classes = append(classes, "is-grid", "columns-"+columns)
 	}
 	first, count := 0, postCount(n)
-	if r.postView.archivePage > 1 && owner == r.postView.query {
+	if query := r.postView.activeQuery; query != nil && owner == query.owner {
 		first = min((r.postView.archivePage-1)*count, len(posts))
 	}
 	current, repeated := r.currentPost, r.repeatedPost
@@ -179,7 +231,7 @@ func (r *renderer) postNode(owner string, n design.Node, attrs, style string) {
 		r.postList(owner, n, attrs, style)
 		return
 	case design.NodePagination:
-		r.postPagination(n, attrs, style)
+		r.postPagination(owner, n, attrs, style)
 		return
 	}
 	if r.currentPost == nil {
@@ -251,12 +303,18 @@ func postDate(value, language string) string {
 	return value
 }
 
-func (r *renderer) postPagination(n design.Node, attrs, style string) {
-	current := max(1, r.postView.archivePage)
-	pages := max(1, r.postView.archivePages)
+func (r *renderer) postPagination(owner string, n design.Node, attrs, style string) {
+	query := r.postView.pagers[owner]
+	current, pages := 1, 1
+	if query != nil {
+		pages = query.pages
+		if query == r.postView.activeQuery {
+			current = r.postView.archivePage
+		}
+	}
 	r.w(`<nav%s aria-label="Posts pagination"%s><ul>`, classAttr("studiora-pagination", style), attrs)
 	link := func(page int, label string) {
-		r.w(`<li><a href="%s">%s</a></li>`, esc(r.rel()+archivePath(page)), esc(label))
+		r.w(`<li><a href="%s">%s</a></li>`, esc(r.rel()+query.pagePath(page)), esc(label))
 	}
 	if n.Prop("style") == "prev-next" {
 		if current > 1 {

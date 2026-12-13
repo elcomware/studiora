@@ -27,16 +27,22 @@ func usesMegaMenu(d *design.Document) bool {
 
 // Core still opens, closes and focuses the top-level submenu. The grid
 // applies only to a nonmodal desktop menu, including overlay: never.
+// Inline triggers in a block item keep the panel's static vertical
+// position below them while fixed inline insets bound it to the viewport.
 func writeMegaCSS(b *strings.Builder) {
 	const list = `:is(.studiora-mega-menu > .wp-block-navigation__container, .studiora-mega-menu .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container)`
 	const item = ":root " + list + " > .has-child"
 	const panel = item + " > .wp-block-navigation__submenu-container"
 	b.WriteString(`@media (min-width: 600px) {
-  :root .studiora-mega-menu { position: relative; }
-  ` + item + ` { position: static; }
-  ` + panel + ` { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inset-inline: auto 0; text-align: start; }
+  ` + item + ` { display: block; }
+  ` + item + ` > :is(.wp-block-navigation-item__content, .wp-block-navigation__submenu-icon) { display: inline-flex; vertical-align: middle; }
+  ` + panel + ` {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: start;
+    position: fixed; inset-block: auto;
+    inset-inline: max(1rem, calc((100% - 34rem) / 2));
+  }
   ` + item + `:is(:hover, :focus-within, :has(> .wp-block-navigation-submenu__toggle[aria-expanded="true"])) > .wp-block-navigation__submenu-container {
-    width: min(34rem, calc(100vw - 2rem)); min-width: 0;
+    width: auto; min-width: 0; max-block-size: 65dvh; overflow: auto;
   }
   ` + panel + ` .wp-block-navigation__submenu-container {
     position: static; visibility: inherit; opacity: 1; width: auto; height: auto; border: 0; min-width: 0; overflow: visible;

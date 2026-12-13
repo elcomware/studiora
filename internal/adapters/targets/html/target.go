@@ -255,41 +255,67 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 // trailing footers keep their own landmarks and their position in the design.
 func (r *renderer) template(tpl design.Template) {
 	start, end := 0, len(tpl.Nodes)
-	for start < end && r.pageBoundary(tpl.Nodes[start]) {
+	for start < end && r.boundaryLandmark(tpl.Nodes[start]) != "" {
 		start++
 	}
-	for end > start && r.pageBoundary(tpl.Nodes[end-1]) {
+	for end > start && r.boundaryLandmark(tpl.Nodes[end-1]) != "" {
 		end--
 	}
 	hasMain := start < end
+	fallbackAt := -1
+	if !hasMain && r.postView.appendFallback {
+		fallbackAt = len(tpl.Nodes)
+		for fallbackAt > 0 && r.boundaryLandmark(tpl.Nodes[fallbackAt-1]) == "footer" {
+			fallbackAt--
+		}
+	}
 	var mainID string
-	if hasMain {
+	if hasMain || fallbackAt >= 0 {
 		mainID = r.reserveID("main")
 		r.w("<a class=\"skip-link\" href=\"#%s\">Skip to content</a>\n", esc(mainID))
 	}
+	openMain := func() { r.w("<main id=\"%s\" class=\"page-main\" tabindex=\"-1\">\n", esc(mainID)) }
+	fallbackMain := func() {
+		openMain()
+		r.sampleArchiveList()
+		r.w("\n</main>\n")
+	}
 	for i, node := range tpl.Nodes {
+		if i == fallbackAt {
+			fallbackMain()
+		}
 		if hasMain && i == start {
-			r.w("<main id=\"%s\" class=\"page-main\" tabindex=\"-1\">\n", esc(mainID))
+			openMain()
 		}
 		r.node(fmt.Sprintf("template:%s/%d", tpl.ID, i), node)
 		r.b.WriteByte('\n')
 		if hasMain && i+1 == end {
+			if r.postView.appendFallback {
+				r.sampleArchiveList()
+				r.b.WriteByte('\n')
+			}
 			r.w("</main>\n")
 		}
 	}
+	if fallbackAt == len(tpl.Nodes) {
+		fallbackMain()
+	}
 }
 
-func (r *renderer) pageBoundary(n design.Node) bool {
+func (r *renderer) boundaryLandmark(n design.Node) string {
 	switch n.Type {
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
-		return partLandmark(part.Area) != "div"
+		if tag := partLandmark(part.Area); tag != "div" {
+			return tag
+		}
 	case design.NodeGroup:
 		tag := n.Prop("tag")
-		return (tag == "header" || tag == "footer") && !hasPageContent(n.Children)
-	default:
-		return false
+		if (tag == "header" || tag == "footer") && !hasPageContent(n.Children) {
+			return tag
+		}
 	}
+	return ""
 }
 
 func hasPageContent(nodes []design.Node) bool {

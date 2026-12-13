@@ -148,7 +148,11 @@ if [[ ${STUDIORA_FRESH_POST_TEMPLATES:-0} == 1 ]]; then
   [[ $category =~ ^[0-9]+$ && $post_id =~ ^[0-9]+$ ]] || fail "post fixture returned invalid IDs"
   site="http://127.0.0.1:$port"
   archive=$(curl -fsSL "$site/?cat=$category")
-  archive_two=$(curl -fsSL "$site/?cat=$category&paged=2")
+  archive_two_link=$(grep -Eo '<a[^>]*href="[^"]+"[^>]*>2</a>' <<<"$archive" |
+    sed -nE '1{s/.*href="([^"]+)".*/\1/;s/&amp;|&#0*38;/\&/g;p;}' || true)
+  [[ $archive_two_link == "$site/"* ]] ||
+    fail "archive pagination did not provide a local page-two link (HTML: $(save posts-archive "$archive"))"
+  archive_two=$(curl -fsS "$archive_two_link")
   single=$(curl -fsSL "$site/?p=$post_id")
   search=$(curl -fsSL -G --data-urlencode 's=Stock article Second' "$site/")
   for response in "$archive" "$archive_two" "$single" "$search"; do
