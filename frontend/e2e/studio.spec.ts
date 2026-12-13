@@ -547,6 +547,20 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("footer .columns > .column")).toHaveCount(3);
   await expect(canvas.locator("footer .copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
 
+  // Region content (R17): each region tab adds the atlas's Image, Text
+  // area, Video (and credit, social icons in the footer) into its region.
+  await page.locator('[data-command="footer-credit"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("footer").getByRole("link", { name: "your name" })).toBeVisible();
+  await page.locator('[data-command="footer-social"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("footer .social-links")).toHaveCount(1);
+  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await page.locator('[data-command="header-add-text"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("header").getByText("Write something…")).toBeVisible();
+  await expect(page.locator(".inspector .crumb")).toContainText("Part: Header");
+
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
   await ribbon.getByRole("tab", { name: "Elements" }).click();
@@ -656,6 +670,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator("#f-transition").selectOption("fade");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow")).toHaveClass(/has-fade/);
+  await page.locator('[data-command="slideshow-add-text"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".studiora-slideshow .slide").first().getByText("Write something…")).toHaveCount(1);
 
   // Sidebar (R10): the page's template gets a sidebar, moved left and narrowed.
   await ribbon.getByRole("tab", { name: "Sidebar" }).click();

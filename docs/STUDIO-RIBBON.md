@@ -29,8 +29,10 @@ milestone that brings them.
 │ Parts     │                                             │                │
 ├───────────┴─────── Desktop │ Tablet │ Mobile ─────────────┴──────────────┤
 ```
-The FILE tab opens a backstage panel: New, Open, Projects (back), Export
-as…, Live preview, Project settings, Preferences.
+The FILE tab drops down a menu (atlas screen 18): New, Open, Save,
+Export…, Live preview, Find a command (Ctrl+K), Project info, Preferences;
+recent projects on the right; Close project at the foot. The atlas audit,
+screen by screen, is in [STUDIO-ATLAS-AUDIT](STUDIO-ATLAS-AUDIT.md).
 
 ## Tabs
 
@@ -55,6 +57,12 @@ reports, starters, fidelity/static/fresh checks).
 | R12 | Widget areas | named areas filled later in the CMS (WP template part, Drupal region, Joomla position) | `area` node (S4) | C + X |
 | R13 | Assets | upload images into `design/assets/`, used by every image prop; WordPress theme ships them | assets in bundles | C + X |
 | R14 | Templates gallery | start from a starter or blank, inside New Project and FILE | new starter designs | X |
+| R15 | GENERAL › Site | custom CSS and JavaScript, favicon, theme thumbnail, site title, tagline, language, text direction (right-to-left) | `site.settings` (S5) | C + X |
+| R16 | Region depth (every region tab) | gradient, texture, fixed background, background video, header over the slideshow, sidebar full height | box style props `gradient`, `texture`, `bgFixed`, `bgVideo`; part prop `position`; sidebar `fullHeight` (S5) | C + X |
+| R17 | Region content (every region tab) | foreground image, text areas, logo, video, footer credit and social icons, slideshow position | none: inserts existing nodes into the region | C |
+| R18 | ELEMENTS styles and EDITOR depth | styles for quote, line, paragraph, lists, table, form fields; underline, strike, sub/superscript, text colour, alignment; table rows and columns | `tokens.elements` additions; rich-text subset additions (S6) | C + X |
+| R19 | Later regions | widget box styles, sidebar menu, mega menu, open on hover or click, menu position, posts and archives, widget area rows, contact form, pagination, breadcrumb, alert, badge | S7, after M2 | C + X |
+| R20 | FILE depth | preferences dialog, help and about, export to a chosen folder | none (app settings) | C |
 
 Schema batches S1…S4 are additive changes to `design/site.json` schema 1:
 optional fields and new node types. Each batch is written in
@@ -242,6 +250,13 @@ before Codex compiles it. Codex starts a batch only after Claude's
   purple FILE and backstage, flat 2px controls, light-blue hover and
   pressed states, grey captions, 12px Segoe-style font, sheet device tabs.
   `e2e/look.spec.ts` recaptures every tab for comparison.
+
+- **R17 and the File menu (2026-12-13).** Every region tab adds the
+  atlas's Image, Text area, Video (Logo on Slideshow and Menu) into its
+  region; Footer adds Social icons and a Credit. File is a drop-down menu
+  under the tab (atlas screen 18) with recent projects; the command finder
+  is a Ctrl+K dialog. The screen-by-screen audit is
+  [STUDIO-ATLAS-AUDIT](STUDIO-ATLAS-AUDIT.md).
 
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4

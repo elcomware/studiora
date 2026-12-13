@@ -137,11 +137,7 @@ function fieldCmd(
 // slideshowField opens a field of the selected slideshow, or the page's
 // first one.
 function slideshowField(ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command {
-  let path = "";
-  for (let p = ctx.selected; p && !path; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "") {
-    if (getNode(ctx.doc, p)?.type === "slideshow") path = p;
-  }
-  if (!path && ctx.page) path = findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow");
+  const path = slideshowPath(ctx);
   return {
     id,
     label,
@@ -152,6 +148,87 @@ function slideshowField(ctx: TabContext, id: string, label: string, icon: IconNa
       ctx.select(path);
       requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
     },
+  };
+}
+
+type Region = "header" | "footer" | "slideshow" | "menu";
+
+// regionSpot says where a new element goes in a region: next to the
+// selection when it is inside the region, else at the end of the region's
+// first container (the selected or first slide for a slideshow; after the
+// menu for the menu).
+function regionSpot(ctx: TabContext, region: Region): { anchor: string; into: string; why?: string } {
+  const inside = (scope: string) => (ctx.selected === scope || ctx.selected.startsWith(scope + "/") ? ctx.selected : "");
+  if (region === "slideshow") {
+    const ss = slideshowPath(ctx);
+    if (!ss) return { anchor: "", into: "", why: "Add a slideshow first" };
+    const slides = getNode(ctx.doc, ss)?.children ?? [];
+    if (!slides.length) return { anchor: "", into: "", why: "Add a slide first" };
+    const sel = inside(ss);
+    const slide =
+      sel && sel !== ss
+        ? sel
+            .split("/")
+            .slice(0, ss.split("/").length + 1)
+            .join("/")
+        : `${ss}/0`;
+    return { anchor: sel && sel !== ss && sel !== slide ? sel : "", into: slide };
+  }
+  const part = partOf(ctx.doc, region === "menu" ? "header" : region);
+  if (!part) return { anchor: "", into: "", why: `This design has no ${region === "menu" ? "header" : region}` };
+  const scope = `part:${part.id}`;
+  const first = part.nodes?.[0];
+  const into = first && spec(first.type)?.container ? `${scope}/0` : scope;
+  if (region === "menu") {
+    const menu = findFirst(ctx.doc, scope, "menu");
+    if (!menu) return { anchor: "", into: "", why: "The header has no menu" };
+    return { anchor: menu, into };
+  }
+  return { anchor: inside(scope), into };
+}
+
+// addCmd adds a new element of a type to a region (atlas: Image, Text
+// Areas, Logo, Video on every region tab) and selects it.
+function addCmd(
+  ctx: TabContext,
+  region: Region,
+  id: string,
+  label: string,
+  icon: IconName,
+  type: string,
+  keywords: string,
+  make?: () => import("./doc").DNode,
+): Command {
+  const spot = regionSpot(ctx, region);
+  return {
+    id,
+    label,
+    icon,
+    keywords,
+    disabled: spot.why,
+    run: () => {
+      const node = make ? make() : spec(type)?.make(ctx.doc);
+      if (!node) return;
+      const r = insertNear(ctx.doc, spot.anchor, spot.into, node);
+      if (r) ctx.edit(r.doc, r.path);
+    },
+  };
+}
+
+// regionAdds: the atlas's Image, Text Areas, Logo and Video for a region.
+function regionAdds(ctx: TabContext, region: Region, extra: Command[] = []): Group {
+  const where = region === "menu" ? "next to the menu" : `in the ${region}`;
+  return {
+    label: "Add",
+    commands: [
+      addCmd(ctx, region, `${region}-add-image`, "Image", "image", "image", `foreground picture photo ${where}`),
+      addCmd(ctx, region, `${region}-add-text`, "Text area", "paragraph", "paragraph", `text areas words ${where}`),
+      ...(region === "slideshow" || region === "menu"
+        ? [addCmd(ctx, region, `${region}-add-logo`, "Logo", "logo", "site-logo", `brand ${where}`)]
+        : []),
+      addCmd(ctx, region, `${region}-add-video`, "Video", "video", "video", `film clip ${where}`),
+      ...extra,
+    ],
   };
 }
 
@@ -517,6 +594,7 @@ function baseTabs(ctx: TabContext): Tab[] {
             ),
           ],
         },
+        regionAdds(ctx, "header"),
         {
           label: "Behaviour",
           commands: [
@@ -587,6 +665,7 @@ function baseTabs(ctx: TabContext): Tab[] {
             },
           ],
         },
+        regionAdds(ctx, "menu"),
       ],
     },
     {
@@ -605,6 +684,7 @@ function baseTabs(ctx: TabContext): Tab[] {
             slideshowField(ctx, "slide-nav", "Arrows and dots", "slides", "arrows", "navigation controls"),
           ],
         },
+        regionAdds(ctx, "slideshow"),
       ],
     },
     {
@@ -700,8 +780,23 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             placeCmd(ctx, "copyright", "Copyright", "copyright", "footer", "copyright", ["paragraph", "menu"], "year holder"),
             placeCmd(ctx, "footer-columns", "Footer columns", "columns", "footer", "columns", ["paragraph"], "layout"),
+            placeCmd(
+              ctx,
+              "footer-social",
+              "Social icons",
+              "social",
+              "footer",
+              "social-links",
+              ["copyright", "paragraph"],
+              "instagram facebook links",
+            ),
+            addCmd(ctx, "footer", "footer-credit", "Credit", "link", "paragraph", "designed by text link author", () => ({
+              type: "paragraph",
+              props: { text: "Designed by your name", rich: 'Designed by <a href="https://example.com">your name</a>' },
+            })),
           ],
         },
+        regionAdds(ctx, "footer"),
         {
           label: "Presets",
           commands: [
@@ -914,11 +1009,12 @@ const containerPath = (ctx: TabContext): string => {
   return tpl ? findFirst(ctx.doc, `template:${tpl.id}`, "content") : "";
 };
 
-const slideshowPath = (ctx: TabContext): string => {
+// slideshowPath is the selected slideshow, or the first on the page.
+function slideshowPath(ctx: TabContext): string {
   for (let p = ctx.selected; p; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "")
     if (getNode(ctx.doc, p)?.type === "slideshow") return p;
   return ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "";
-};
+}
 
 // studioTabs is the ribbon: TemplateToaster's region tabs in its order,
 // each region with its own commands and its box's style groups.
