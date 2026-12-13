@@ -251,7 +251,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if n.Prop("style") == "outline" {
 			style = "outline"
 		}
-		r.w("<a class=\"button is-%s\" href=\"%s\"%s>%s</a>", style, esc(href), m, esc(n.Prop("text")))
+		r.w("<div class=\"buttons\"><a class=\"button is-%s\" href=\"%s\"%s>%s</a></div>", style, esc(href), m, esc(n.Prop("text")))
 	case design.NodeImage:
 		src := n.Prop("src")
 		if strings.HasPrefix(src, "assets/") {

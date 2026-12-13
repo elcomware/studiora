@@ -109,11 +109,134 @@ func TestCompileStarters(t *testing.T) {
 	}
 }
 
-func TestThemeJSONHeadingFont(t *testing.T) {
+func TestThemeJSONDesignDefaults(t *testing.T) {
 	d := loadStarter(t, "simple")
+	d.Tokens.Base = design.Base{Background: "muted", Text: "accent", Font: "heading", HeadingFont: "body", LineHeight: "1.8"}
+	d.Tokens.ContentWidth = "43rem"
+	d.Tokens.WideWidth = "72rem"
+	var doc map[string]any
 	b := compileStarterTheme(t, d)
-	if !strings.Contains(string(b.Files["my-site/theme.json"]), "font-family--"+d.Tokens.Base.HeadingFont) {
-		t.Error("heading font not applied")
+	if err := json.Unmarshal(b.Files["my-site/theme.json"], &doc); err != nil {
+		t.Fatal(err)
+	}
+	assertThemeJSON(t, doc, map[string]any{
+		"settings.layout.contentSize":                                           "43rem",
+		"settings.layout.wideSize":                                              "72rem",
+		"settings.typography.fluid":                                             false,
+		"settings.typography.defaultFontSizes":                                  false,
+		"styles.color.background":                                               "var(--wp--preset--color--muted)",
+		"styles.color.text":                                                     "var(--wp--preset--color--accent)",
+		"styles.typography.fontFamily":                                          "var(--wp--preset--font-family--heading)",
+		"styles.typography.fontSize":                                            "var(--wp--preset--font-size--medium)",
+		"styles.typography.lineHeight":                                          "1.8",
+		"styles.spacing.blockGap":                                               "1.5rem",
+		"styles.blocks.core/paragraph.spacing.margin.top":                       nil,
+		"styles.blocks.core/paragraph.spacing.margin.bottom":                    "0",
+		"styles.blocks.core/site-title.spacing.margin.top":                      nil,
+		"styles.blocks.core/site-title.spacing.margin.bottom":                   "0",
+		"styles.elements.heading.typography.fontFamily":                         "var(--wp--preset--font-family--body)",
+		"styles.elements.heading.typography.lineHeight":                         "1.2",
+		"styles.elements.h1.typography.fontSize":                                "var(--wp--preset--font-size--huge)",
+		"styles.elements.h2.typography.fontSize":                                "var(--wp--preset--font-size--large)",
+		"styles.elements.h3.typography.fontSize":                                "var(--wp--preset--font-size--medium)",
+		"styles.elements.link.color.text":                                       "inherit",
+		"styles.elements.link.typography.textDecoration":                        "underline",
+		"styles.elements.button.typography.fontFamily":                          "var(--wp--preset--font-family--heading)",
+		"styles.elements.button.typography.fontSize":                            "var(--wp--preset--font-size--medium)",
+		"styles.elements.button.typography.textAlign":                           "center",
+		"styles.elements.button.color.background":                               "var(--wp--preset--color--accent)",
+		"styles.elements.button.color.text":                                     "var(--wp--preset--color--muted)",
+		"styles.elements.button.border.color":                                   "var(--wp--preset--color--accent)",
+		"styles.elements.button.border.radius":                                  "4px",
+		"styles.elements.button.spacing.padding.top":                            ".6em",
+		"styles.elements.button.spacing.padding.left":                           "1.2em",
+		"styles.blocks.core/button.variations.outline.border.radius":            "4px",
+		"styles.blocks.core/button.variations.outline.color.text":               "currentColor",
+		"styles.blocks.core/site-title.typography.fontFamily":                   "var(--wp--preset--font-family--heading)",
+		"styles.blocks.core/site-title.typography.fontSize":                     "var(--wp--preset--font-size--large)",
+		"styles.blocks.core/site-title.typography.lineHeight":                   "1.8",
+		"styles.blocks.core/site-title.elements.link.typography.textDecoration": "none",
+		"styles.blocks.core/navigation.typography.fontFamily":                   "var(--wp--preset--font-family--heading)",
+		"styles.blocks.core/navigation.elements.link.color.text":                "inherit",
+		"styles.blocks.core/navigation.elements.link.typography.textDecoration": "none",
+	})
+}
+
+func TestThemeJSONDesignFallbacks(t *testing.T) {
+	d := loadStarter(t, "blank")
+	d.Tokens.FontSizes = nil
+	d.Tokens.Base.LineHeight = ""
+	var doc map[string]any
+	b := compileStarterTheme(t, d)
+	if err := json.Unmarshal(b.Files["my-site/theme.json"], &doc); err != nil {
+		t.Fatal(err)
+	}
+	assertThemeJSON(t, doc, map[string]any{
+		"styles.typography.fontSize":                        "1rem",
+		"styles.typography.lineHeight":                      "1.6",
+		"styles.elements.heading.typography.fontFamily":     "var(--wp--preset--font-family--body)",
+		"styles.elements.h1.typography.fontSize":            "1.5rem",
+		"styles.elements.h6.typography.fontSize":            ".875rem",
+		"styles.blocks.core/site-title.typography.fontSize": "1.5rem",
+	})
+}
+
+func assertThemeJSON(t *testing.T, doc map[string]any, expected map[string]any) {
+	t.Helper()
+	for key, want := range expected {
+		var value any = doc
+		for _, part := range strings.Split(key, ".") {
+			object, _ := value.(map[string]any)
+			value = object[part]
+		}
+		if value != want {
+			t.Errorf("%s = %v, want %v", key, value, want)
+		}
+	}
+}
+
+func TestSiteTitleBlockLevel(t *testing.T) {
+	d := loadStarter(t, "blank")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeSiteTitle, Props: map[string]string{"level": "1"}})
+	b := compileStarterTheme(t, d)
+	out := string(b.Files["my-site/parts/header.html"])
+	for _, want := range []string{`wp:site-title {"level":0}`, `wp:site-title {"level":1}`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("header missing site title block %s: %s", want, out)
+		}
+	}
+}
+
+func TestStackBlockLayout(t *testing.T) {
+	for _, tc := range []struct {
+		justify           string
+		verticalAlignment string
+	}{
+		{"", "top"}, {"start", "top"}, {"center", "center"}, {"end", "bottom"}, {"space-between", "space-between"},
+	} {
+		t.Run(tc.justify, func(t *testing.T) {
+			d := loadStarter(t, "blank")
+			d.Parts[0].Nodes = []design.Node{{Type: design.NodeGroup, Props: map[string]string{
+				"layout": "stack", "justify": tc.justify,
+			}}}
+			b := compileStarterTheme(t, d)
+			out := string(b.Files["my-site/parts/header.html"])
+			match := blockComment.FindStringSubmatch(out)
+			if len(match) < 4 {
+				t.Fatalf("missing block attributes: %s", out)
+			}
+			var attrs map[string]any
+			if err := json.Unmarshal([]byte(match[3]), &attrs); err != nil {
+				t.Fatal(err)
+			}
+			assertThemeJSON(t, attrs, map[string]any{
+				"layout.type":              "flex",
+				"layout.orientation":       "vertical",
+				"layout.flexWrap":          "nowrap",
+				"layout.justifyContent":    "stretch",
+				"layout.verticalAlignment": tc.verticalAlignment,
+			})
+		})
 	}
 }
 

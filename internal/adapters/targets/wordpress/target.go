@@ -181,21 +181,6 @@ func themeJSON(d *design.Document) ([]byte, error) {
 			customTemplates = append(customTemplates, map[string]any{"name": tpl.ID, "title": tpl.Name, "postTypes": []string{"page"}})
 		}
 	}
-	styles := map[string]any{
-		"color": map[string]string{
-			"background": "var(--wp--preset--color--" + t.Base.Background + ")",
-			"text":       "var(--wp--preset--color--" + t.Base.Text + ")",
-		},
-		"typography": map[string]string{
-			"fontFamily": "var(--wp--preset--font-family--" + t.Base.Font + ")",
-			"lineHeight": t.Base.LineHeight,
-		},
-	}
-	if hf := t.Base.HeadingFont; hf != "" {
-		styles["elements"] = map[string]any{"heading": map[string]any{
-			"typography": map[string]string{"fontFamily": "var(--wp--preset--font-family--" + hf + ")"},
-		}}
-	}
 	doc := map[string]any{
 		"$schema": "https://schemas.wp.org/wp/6.6/theme.json",
 		"version": 3,
@@ -203,15 +188,116 @@ func themeJSON(d *design.Document) ([]byte, error) {
 			"appearanceTools": true,
 			"layout":          map[string]string{"contentSize": t.ContentWidth, "wideSize": t.WideWidth},
 			"color":           map[string]any{"defaultPalette": false, "palette": palette},
-			"typography":      map[string]any{"fluid": true, "fontFamilies": fonts, "fontSizes": sizes},
+			"typography": map[string]any{
+				"fluid": false, "defaultFontSizes": false, "fontFamilies": fonts, "fontSizes": sizes,
+			},
 		},
-		"styles":        styles,
+		"styles":        designStyles(t),
 		"templateParts": parts,
 	}
 	if len(customTemplates) > 0 {
 		doc["customTemplates"] = customTemplates
 	}
 	return json.MarshalIndent(doc, "", "\t")
+}
+
+// designStyles applies the schema 1 roles on top of the configured presets.
+// The HTML compiler uses the same roles and fallback values.
+func designStyles(t design.Tokens) map[string]any {
+	preset := func(kind, slug string) string {
+		return "var(--wp--preset--" + kind + "--" + slug + ")"
+	}
+	size := func(slug, fallback string) string {
+		for _, s := range t.FontSizes {
+			if s.Slug == slug {
+				return preset("font-size", slug)
+			}
+		}
+		return fallback
+	}
+	headingFont := t.Base.HeadingFont
+	if headingFont == "" {
+		headingFont = t.Base.Font
+	}
+	lineHeight := t.Base.LineHeight
+	if lineHeight == "" {
+		lineHeight = "1.6"
+	}
+	typography := func(font, size, weight, leading string) map[string]string {
+		out := map[string]string{"fontFamily": preset("font-family", font), "fontWeight": weight, "lineHeight": leading}
+		if size != "" {
+			out["fontSize"] = size
+		}
+		return out
+	}
+	box := func(vertical, horizontal string) map[string]string {
+		return map[string]string{"top": vertical, "right": horizontal, "bottom": vertical, "left": horizontal}
+	}
+	zeroMargins := map[string]any{"margin": map[string]string{"top": "0", "bottom": "0"}}
+	// Preserve the layout engine's top margin on subsequent blocks. A
+	// per-block margin-top rule overrides the global blockGap cascade.
+	noBottomMargin := map[string]any{"margin": map[string]string{"bottom": "0"}}
+	link := func(decoration string) map[string]any {
+		return map[string]any{
+			"color":      map[string]string{"text": "inherit"},
+			"typography": map[string]string{"textDecoration": decoration},
+		}
+	}
+	border := func(color string) map[string]string {
+		return map[string]string{"color": color, "radius": "4px", "style": "solid", "width": "2px"}
+	}
+
+	bodySize := size("medium", "1rem")
+	titleSize := size("large", "1.5rem")
+	body := typography(t.Base.Font, bodySize, "400", lineHeight)
+	button := typography(t.Base.Font, bodySize, "400", lineHeight)
+	button["textDecoration"] = "none"
+	button["textAlign"] = "center"
+	padding := map[string]any{"padding": box(".6em", "1.2em")}
+	background := preset("color", t.Base.Background)
+	text := preset("color", t.Base.Text)
+	navLink := link("none")
+	navLink[":hover"] = map[string]any{"typography": map[string]string{"textDecoration": "underline"}}
+	elements := map[string]any{
+		"heading": map[string]any{"typography": typography(headingFont, "", "700", "1.2"), "spacing": zeroMargins},
+		"link":    link("underline"),
+		"button": map[string]any{
+			"color":  map[string]string{"background": text, "text": background},
+			"border": border(text), "spacing": padding, "typography": button,
+		},
+	}
+	sizes := []string{size("huge", titleSize), titleSize, bodySize, bodySize, bodySize, size("small", ".875rem")}
+	for i, s := range sizes {
+		elements[fmt.Sprintf("h%d", i+1)] = map[string]any{"typography": map[string]string{"fontSize": s}}
+	}
+	return map[string]any{
+		"color":      map[string]string{"background": background, "text": text},
+		"typography": body,
+		"spacing":    map[string]any{"blockGap": "1.5rem", "padding": box("0", "0")},
+		"elements":   elements,
+		"blocks": map[string]any{
+			"core/paragraph": map[string]any{"spacing": noBottomMargin},
+			"core/site-title": map[string]any{
+				"typography": typography(t.Base.Font, titleSize, "700", lineHeight),
+				"spacing":    noBottomMargin,
+				"elements":   map[string]any{"link": link("none")},
+			},
+			"core/navigation": map[string]any{
+				"typography": body,
+				"spacing":    map[string]string{"blockGap": "1rem"},
+				"elements":   map[string]any{"link": navLink},
+			},
+			"core/columns": map[string]any{
+				"spacing": map[string]any{"blockGap": "2rem", "margin": map[string]string{"bottom": "0"}},
+			},
+			"core/button": map[string]any{"variations": map[string]any{
+				"outline": map[string]any{
+					"color":  map[string]string{"text": "currentColor", "background": "transparent"},
+					"border": border("currentColor"), "spacing": padding,
+				},
+			}},
+		},
+	}
 }
 
 func (Target) compilePlugin(src ports.Source) ([]export.Bundle, error) {

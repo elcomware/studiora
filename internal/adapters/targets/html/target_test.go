@@ -150,7 +150,7 @@ func TestAssets(t *testing.T) {
 func TestStylesheet(t *testing.T) {
 	d := loadStarter(t, "simple")
 	css := stylesheet(d)
-	for _, want := range []string{"--color-accent: #3858e9", "--font-heading:", "@media (min-width: 782px)", "font-family: var(--font-heading)"} {
+	for _, want := range []string{"--color-accent: #3858e9", "--font-heading:", "@media (min-width: 782px)", "--heading-font: var(--font-heading)", "font-family: var(--heading-font)"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("css lacks %q", want)
 		}
