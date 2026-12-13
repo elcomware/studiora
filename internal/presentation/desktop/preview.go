@@ -21,7 +21,7 @@ type PreviewHandler struct {
 	Studio *studio.Service
 }
 
-const previewCSP = "default-src 'self'; script-src 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
+const previewCSP = "default-src 'self'; script-src 'none'; object-src 'none'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
 
 func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {

@@ -319,9 +319,9 @@ func (r *renderer) node(np string, n design.Node) {
 		if level == "" {
 			level = "2"
 		}
-		r.w("<h%s%s%s>%s</h%s>", level, classAttr(alignClass(n), sc), m, esc(n.Prop("text")), level)
+		r.w("<h%s%s%s>%s</h%s>", level, classAttr(alignClass(n), sc), m, richText(n), level)
 	case design.NodeParagraph:
-		r.w("<p%s%s>%s</p>", classAttr(alignClass(n), sc), m, esc(n.Prop("text")))
+		r.w("<p%s%s>%s</p>", classAttr(alignClass(n), sc), m, richText(n))
 	case design.NodeButton:
 		href := n.Prop("url")
 		if pg := n.Prop("page"); pg != "" {
@@ -363,6 +363,18 @@ func (r *renderer) node(np string, n design.Node) {
 		r.socialLinks(np, n, m, sc)
 	case design.NodeCopyright:
 		r.copyright(n, m, sc)
+	case design.NodeList:
+		r.list(np, n, m, sc)
+	case design.NodeQuote:
+		r.quote(n, m, sc)
+	case design.NodeSeparator:
+		r.separator(n, m, sc)
+	case design.NodeVideo:
+		r.video(n, m, sc)
+	case design.NodeIcon:
+		r.icon(n, m, sc)
+	case design.NodeTable:
+		r.table(np, n, m, sc)
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
 		tag := partLandmark(part.Area)

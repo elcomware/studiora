@@ -152,11 +152,22 @@ func styleHeader(d *design.Document) []string {
 			{Type: design.NodeSocialLink, Props: map[string]string{"service": "mastodon", "url": "https://mastodon.social/@fresh"}},
 		}},
 		design.Node{Type: design.NodeCopyright, Props: map[string]string{"holder": "Fresh Bakers"}},
+		// S3: content elements and rich text.
+		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Hot bread daily", "rich": "Hot <strong>bread</strong> daily"}},
+		design.Node{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Rye"}}}},
+		design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "Best loaf", "cite": "Ann"}},
+		design.Node{Type: design.NodeSeparator},
+		design.Node{Type: design.NodeIcon, Props: map[string]string{"name": "leaf", "label": "Organic"}},
+		design.Node{Type: design.NodeTable, Props: map[string]string{"header": "true"}, Children: []design.Node{
+			{Type: design.NodeTableRow, Children: []design.Node{{Type: design.NodeTableCell, Props: map[string]string{"text": "Loaf"}}}},
+		}},
 	)
 	return []string{
 		`<p class="site-tagline`, "Fresh from the oven</p>",
 		"wp-block-social-links", `href="https://mastodon.social/@fresh"`,
 		`<p class="copyright`, "Fresh Bakers</p>", "is-position-sticky",
+		"Hot <strong>bread</strong> daily", `class="wp-block-list"`, "<cite>Ann</cite>", "wp-block-separator",
+		`aria-label="Organic"`, "<th>Loaf</th>",
 		cls,
 		"--wp--preset--spacing--roomy: 2.5rem",
 		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); }",

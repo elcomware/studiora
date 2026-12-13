@@ -115,7 +115,7 @@ func (w *blockWriter) node(n design.Node) {
 		}
 		class = join(class, classed(n, attrs))
 		w.open("heading", attrs)
-		w.raw(fmt.Sprintf(`<h%s class="%s">%s</h%s>`, level, class, esc(n.Prop("text")), level))
+		w.raw(fmt.Sprintf(`<h%s class="%s">%s</h%s>`, level, class, richText(n), level))
 		w.close("heading")
 	case design.NodeParagraph:
 		attrs := map[string]any{}
@@ -132,7 +132,7 @@ func (w *blockWriter) node(n design.Node) {
 			tag = `<p class="` + class + `">`
 		}
 		w.open("paragraph", attrs)
-		w.raw(tag + esc(n.Prop("text")) + "</p>")
+		w.raw(tag + richText(n) + "</p>")
 		w.close("paragraph")
 	case design.NodeButton:
 		href := n.Prop("url")
@@ -183,6 +183,18 @@ func (w *blockWriter) node(n design.Node) {
 		w.paragraph(n, "copyright", design.CopyrightText(n, w.name, w.year))
 	case design.NodeSocialLinks:
 		w.socialLinks(n)
+	case design.NodeList:
+		w.list(n)
+	case design.NodeQuote:
+		w.quote(n)
+	case design.NodeSeparator:
+		w.separator(n)
+	case design.NodeVideo:
+		w.video(n)
+	case design.NodeIcon:
+		w.icon(n)
+	case design.NodeTable:
+		w.table(n)
 	case design.NodeContent:
 		attrs := map[string]any{"layout": map[string]any{"type": "constrained"}}
 		classed(n, attrs)

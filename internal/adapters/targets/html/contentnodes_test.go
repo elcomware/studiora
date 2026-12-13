@@ -1,0 +1,78 @@
+package html
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/ports"
+)
+
+func contentDoc(t *testing.T) *design.Document {
+	t.Helper()
+	d := loadStarter(t, "simple")
+	cell := func(text string) design.Node {
+		return design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": text}}
+	}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
+		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Fresh bread & cakes", "rich": "Fresh <strong>bread</strong> &amp; <a href=\"https://example.com\">cakes</a>"}},
+		design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "3"}, Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Mix", "rich": "<em>Mix</em>"}},
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Bake"}},
+		}},
+		design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "Best bread", "cite": "A customer", "align": "center"}},
+		design.Node{Type: design.NodeSeparator, Props: map[string]string{"style": "dots"}},
+		design.Node{Type: design.NodeVideo, Props: map[string]string{"src": "assets/oven.mp4", "poster": "assets/oven.jpg", "autoplay": "true", "loop": "true"}},
+		design.Node{Type: design.NodeIcon, Props: map[string]string{"name": "leaf", "size": "2rem", "label": "Organic"}},
+		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Prices", "header": "true"}, Children: []design.Node{
+			{Type: design.NodeTableRow, Children: []design.Node{cell("Loaf"), cell("Price")}},
+			{Type: design.NodeTableRow, Children: []design.Node{cell("Rye"), {Type: design.NodeTableCell, Props: map[string]string{"text": "€3", "align": "right"}}}},
+		}},
+	)
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestContentNodes(t *testing.T) {
+	d := contentDoc(t)
+	home := string(compile(t, ports.Source{Design: d}).Files["site/index.html"])
+	for _, want := range []string{
+		`<p>Fresh <strong>bread</strong> &amp; <a href="https://example.com">cakes</a></p>`,
+		`<ol class="list" start="3"><li><em>Mix</em></li><li>Bake</li></ol>`,
+		`<blockquote class="quote has-text-align-center"><p>Best bread</p><cite>A customer</cite></blockquote>`,
+		`<hr class="separator is-style-dots">`,
+		`<video src="assets/oven.mp4" controls poster="assets/oven.jpg" loop autoplay muted playsinline></video>`,
+		`<span class="icon" style="font-size:2rem"><svg`, `aria-label="Organic"`,
+		`<caption>Prices</caption><thead><tr><th scope="col">Loaf</th><th scope="col">Price</th></tr></thead>`,
+		`<tbody><tr><td>Rye</td><td class="has-text-align-right">€3</td></tr></tbody>`,
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("home lacks %q", want)
+		}
+	}
+}
+
+func TestContentNodesAreSelectableOnTheCanvas(t *testing.T) {
+	d := contentDoc(t)
+	home := string(compile(t, ports.Source{Design: d, Preview: true}).Files["site/index.html"])
+	n := len(d.Pages[0].Nodes)
+	for _, want := range []string{
+		// list item, table row and table cell carry their own path.
+		`data-studiora="page:home/` + strconv.Itoa(n-6) + `/1">Bake</li>`,
+		`data-studiora="page:home/` + strconv.Itoa(n-1) + `/1/1">€3</td>`,
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("preview lacks %q", want)
+		}
+	}
+}
+
+func TestRichTextNeverCopiesRaw(t *testing.T) {
+	n := design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "x", "rich": `<b onclick="x">x</b>`}}
+	if got := richText(n); got != "x" {
+		t.Errorf("invalid rich text must fall back to the plain text, got %q", got)
+	}
+}

@@ -48,7 +48,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await canvas.getByRole("heading", { name: "What we do" }).click();
   await expect(page.locator(".inspector h3", { hasText: "Heading" })).toBeVisible();
   const text = page.getByRole("textbox", { name: "Text", exact: true });
-  await expect(text).toHaveValue("What we do");
+  await expect(text).toHaveText("What we do");
 
   // Edit → autosave → the canvas shows the saved design.
   await text.fill("Fresh bread daily");
@@ -133,8 +133,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // The command search finds commands on any tab, and says when an
   // unbuilt one comes.
   const search = page.getByRole("searchbox", { name: "Find a command" });
-  await search.fill("video");
-  await expect(page.getByRole("option", { name: /Video/ })).toContainText("R8");
+  await search.fill("slideshow");
+  await expect(page.getByRole("option", { name: /Add slideshow/ })).toContainText("R11");
   await search.fill("site colours");
   await search.press("Enter");
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
@@ -326,6 +326,57 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="copyright"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
+
+  // Elements › More (R8): a list and a table, inserted after the heading.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="insert-list"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("ul.list li")).toHaveText(["First point", "Second point"]);
+  await page.locator('[data-command="insert-table"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("figure.table th").first()).toHaveText("Day");
+  await ribbon.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-command="delete"]').click();
+  await canvas.locator("ul.list li").first().click();
+  await page.locator('[data-command="select-parent"]').click();
+  await expect(page.locator(".inspector h3", { hasText: "List" })).toBeVisible();
+  await page.locator('[data-command="delete"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("ul.list, figure.table")).toHaveCount(0);
+
+  // Editor (R9): bold and link a word of the heading; the canvas shows the
+  // formatting, and the heading keeps its plain words.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Editor" }).click();
+  const selectWord = (word: string) =>
+    page.locator("#f-text").evaluate((el, w) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const i = (n.textContent ?? "").indexOf(w);
+        if (i < 0) continue;
+        (el as HTMLElement).focus();
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + w.length);
+        const sel = window.getSelection()!;
+        sel.removeAllRanges();
+        sel.addRange(r);
+        return;
+      }
+      throw new Error(`no ${w}`);
+    }, word);
+  await selectWord("bread");
+  await page.locator('[data-command="bold"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading.locator("strong")).toHaveText("bread");
+  await selectWord("morning");
+  await page.locator('[data-command="inline-link"]').click();
+  await inspector.getByLabel("Link address").fill("https://example.com/hours");
+  await inspector.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading.locator("a")).toHaveAttribute("href", "https://example.com/hours");
+  await expect(freshHeading).toHaveText("Fresh bread, every morning");
 
   // File shows the project and closes back to the design.
   await ribbon.getByRole("tab", { name: "File" }).click();

@@ -70,7 +70,8 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	for _, t := range src.Design.Templates {
 		walk("template:"+t.ID, t.Nodes)
 	}
-	return append(out, styleIssues(src.Design)...)
+	out = append(out, styleIssues(src.Design)...)
+	return append(out, tableIssues(src.Design)...)
 }
 
 // Compile builds a block theme from a design, or packages a plugin.

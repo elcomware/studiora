@@ -63,6 +63,9 @@ func nodeSelector(n design.Node, class string) string {
 func customCSS(d *design.Document) string {
 	var b strings.Builder
 	t := d.Tokens
+	if usesType(d, design.NodeIcon) {
+		b.WriteString(".studiora-icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }\n")
+	}
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
 	}
@@ -133,4 +136,33 @@ func join(classes, c string) string {
 		return classes
 	}
 	return classes + " " + c
+}
+
+// usesType reports whether any part, template or page has a node of type.
+func usesType(d *design.Document, nt design.NodeType) bool {
+	var walk func([]design.Node) bool
+	walk = func(ns []design.Node) bool {
+		for _, n := range ns {
+			if n.Type == nt || walk(n.Children) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, p := range d.Parts {
+		if walk(p.Nodes) {
+			return true
+		}
+	}
+	for _, t := range d.Templates {
+		if walk(t.Nodes) {
+			return true
+		}
+	}
+	for _, p := range d.Pages {
+		if walk(p.Nodes) {
+			return true
+		}
+	}
+	return false
 }

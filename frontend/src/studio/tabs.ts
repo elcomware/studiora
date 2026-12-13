@@ -16,6 +16,7 @@ import type { Command, Tab } from "./Ribbon";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
+import { richCommand, richTypes, type RichCommand } from "./richtext";
 
 export type { Panel };
 
@@ -171,7 +172,19 @@ const boxCmd = (id: string, label: string, icon: IconName, prop: string, disable
     ? { id, label, icon, run: () => focusStyle(prop), disabled, keywords: "style box" }
     : soon(id, label, icon, "R3 · box styles (waiting for the targets)");
 
-const textTypes = new Set(["heading", "paragraph", "button"]);
+// richCmd applies an inline format to the selected words of the open
+// text field; with a site panel open it shows the element's field first.
+const richCmd = (ctx: TabContext, id: string, label: string, icon: IconName, cmd: RichCommand): Command => ({
+  id,
+  label,
+  icon,
+  keywords: "format inline rich text",
+  run: () => {
+    if (richCommand(cmd)) return;
+    ctx.select(ctx.selected);
+    requestAnimationFrame(() => requestAnimationFrame(() => richCommand(cmd)));
+  },
+});
 
 export function studioTabs(ctx: TabContext): Tab[] {
   const { doc, page, selected } = ctx;
@@ -533,7 +546,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
           label: "Media",
           commands: [
             insertCmd(ctx, "image", "image"),
-            soon("video", "Video", "video", "R8 · video"),
+            insertCmd(ctx, "video", "video"),
             {
               id: "images",
               label: "Images",
@@ -550,11 +563,11 @@ export function studioTabs(ctx: TabContext): Tab[] {
         {
           label: "More",
           commands: [
-            soon("list", "List", "list", "R8 · list"),
-            soon("quote", "Quote", "quote", "R8 · quote"),
-            soon("separator", "Separator", "separator", "R8 · separator"),
-            soon("icon", "Icon", "star", "R8 · icon"),
-            soon("table", "Table", "table", "R8 · table"),
+            insertCmd(ctx, "list", "list"),
+            insertCmd(ctx, "quote", "quote"),
+            insertCmd(ctx, "separator", "separator"),
+            insertCmd(ctx, "icon", "star"),
+            insertCmd(ctx, "table", "table"),
           ],
         },
       ],
@@ -639,7 +652,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
         },
       ],
     });
-    if (textTypes.has(node.type)) {
+    if (richTypes.has(node.type)) {
       tabs.push({
         id: "editor",
         label: "Editor",
@@ -648,11 +661,11 @@ export function studioTabs(ctx: TabContext): Tab[] {
           {
             label: "Inline",
             commands: [
-              soon("bold", "Bold", "bold", "R9 · rich text"),
-              soon("italic", "Italic", "italic", "R9 · rich text"),
-              soon("inline-link", "Link", "link", "R9 · rich text"),
-              soon("inline-code", "Code", "code", "R9 · rich text"),
-              soon("line-break", "Line break", "lineBreak", "R9 · rich text"),
+              richCmd(ctx, "bold", "Bold", "bold", "bold"),
+              richCmd(ctx, "italic", "Italic", "italic", "italic"),
+              richCmd(ctx, "inline-link", "Link", "link", "link"),
+              richCmd(ctx, "inline-code", "Code", "code", "code"),
+              richCmd(ctx, "line-break", "Line break", "lineBreak", "line-break"),
             ],
           },
         ],

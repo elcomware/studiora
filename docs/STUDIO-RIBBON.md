@@ -147,6 +147,23 @@ before Codex compiles it. Codex starts a batch only after Claude's
   group around the header part. Header and footer presets wait for
   starters (X3).
 
+- **S3 compiled; R8 and R9 working (2026-12-13).**
+  - **Elements.** Elements › Video, List, Quote, Separator, Icon and Table
+    insert after the selection.
+  - **Editor.** The Text field of a heading, paragraph, list item, quote or
+    table cell is a rich-text field (`richtext.tsx`). Editor › Bold, Italic,
+    Link (an inline address field), Code and Line break act on the selected
+    words. The field keeps only the inline subset, and `text` holds the same
+    words.
+  - **HTML.** Both targets parse `rich` and write it again; they never copy
+    it.
+  - **WordPress.** It uses core list, quote, separator, video and table
+    blocks, and a core HTML block for Studiora's icons. Asset videos go
+    through theme patterns, like images. Styles on table rows and cells are
+    reported in Compatibility (core tables keep no classes there).
+  - **Gap.** Video upload is not offered yet: Images accepts images only,
+    so a video takes a web address.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

@@ -48,22 +48,54 @@ func themeAsset(v string) string {
 // pattern and a pattern block pointing at it. write renders the block with
 // the src it is given.
 func (w *blockWriter) assetImage(name string, write func(w *blockWriter, src string)) {
+	w.assetBlock([]string{"assets/" + name}, func(w *blockWriter, srcs []string) { write(w, srcs[0]) })
+}
+
+// withAssets writes a block that uses values (URLs or assets/ references).
+// When any is a design asset, the block goes into a theme pattern where
+// those values come from get_theme_file_uri(); otherwise it is written as
+// it is.
+func (w *blockWriter) withAssets(values []string, write func(w *blockWriter, srcs []string)) {
+	for _, v := range values {
+		if themeAsset(v) != "" {
+			w.assetBlock(values, write)
+			return
+		}
+	}
+	write(w, values)
+}
+
+func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, srcs []string)) {
 	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns}
-	write(inner, srcSentinel)
+	srcs := make([]string, len(values))
+	php := map[string]string{}
+	names := []string{}
+	for i, v := range values {
+		srcs[i] = v
+		if name := themeAsset(v); name != "" {
+			sentinel := fmt.Sprintf("%s-%d-", srcSentinel, i)
+			srcs[i] = sentinel
+			php[sentinel] = fmt.Sprintf("<?php echo esc_url( get_theme_file_uri( 'assets/%s' ) ); ?>", name)
+			names = append(names, name)
+		}
+	}
+	write(inner, srcs)
 	markup := inner.b.String()
 	h := fnv.New32a()
 	h.Write([]byte(markup))
 	id := fmt.Sprintf("%s%08x", assetPattern, h.Sum32())
-	php := fmt.Sprintf("<?php echo esc_url( get_theme_file_uri( 'assets/%s' ) ); ?>", name)
+	for sentinel, code := range php {
+		markup = strings.ReplaceAll(markup, sentinel, code)
+	}
 	file := fmt.Sprintf(`<?php
 /**
- * Title: Studiora image %s
+ * Title: Studiora media %s
  * Slug: %s/%s
  * Inserter: no
  */
 ?>
 %s
-`, name, w.slug, id, strings.ReplaceAll(markup, srcSentinel, php))
+`, strings.Join(names, ", "), w.slug, id, markup)
 	if w.patterns != nil {
 		w.patterns["patterns/"+id+".php"] = []byte(file)
 	}

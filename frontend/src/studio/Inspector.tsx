@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ImageField } from "./assets";
 import { ready } from "./ready";
+import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
 import { getNode, insert, insertable, move, parsePath, remove, scopeLabel, setProp, spec, type Doc, type Field } from "./doc";
 
@@ -43,19 +44,30 @@ export function NodeInspector(props: {
           {i.message}
         </p>
       ))}
-      {s?.fields.map((f) => (
-        <FieldControl
-          key={f.key}
-          field={f}
-          doc={doc}
-          value={node.props?.[f.key] ?? ""}
-          onChange={(v) => {
-            // Plain edits replace formatted text (rich), which must hold the same words.
-            const next = setProp(doc, path, f.key, v);
-            props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
-          }}
-        />
-      ))}
+      {s?.fields.map((f) =>
+        f.key === "text" && richTypes.has(node.type) ? (
+          <RichText
+            key={`${path}:text`}
+            id="f-text"
+            label={f.label}
+            text={node.props?.text ?? ""}
+            rich={node.props?.rich ?? ""}
+            onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
+          />
+        ) : (
+          <FieldControl
+            key={f.key}
+            field={f}
+            doc={doc}
+            value={node.props?.[f.key] ?? ""}
+            onChange={(v) => {
+              // Plain edits replace formatted text (rich), which must hold the same words.
+              const next = setProp(doc, path, f.key, v);
+              props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
+            }}
+          />
+        ),
+      )}
       {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">This element has no settings.</p>}
       {ready.boxStyles && <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />}
 

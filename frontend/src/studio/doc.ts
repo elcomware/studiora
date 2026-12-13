@@ -684,7 +684,6 @@ export const specs: Spec[] = [
     type: "list",
     label: "List",
     container: true,
-    pending: "R8",
     fields: [
       {
         key: "ordered",
@@ -709,14 +708,12 @@ export const specs: Spec[] = [
     type: "list-item",
     label: "List item",
     parent: "list",
-    pending: "R8",
     fields: [{ key: "text", label: "Text", kind: "text", required: true }],
     make: () => ({ type: "list-item", props: { text: "New point" } }),
   },
   {
     type: "quote",
     label: "Quote",
-    pending: "R8",
     fields: [
       { key: "text", label: "Quote", kind: "longtext", required: true },
       { key: "cite", label: "Source", kind: "text" },
@@ -727,14 +724,12 @@ export const specs: Spec[] = [
   {
     type: "separator",
     label: "Separator",
-    pending: "R8",
     fields: [{ key: "style", label: "Style", kind: "select", options: opts("", "wide", "dots") }],
     make: () => ({ type: "separator" }),
   },
   {
     type: "video",
     label: "Video",
-    pending: "R8",
     fields: [
       { key: "src", label: "Video file (.mp4, .webm)", kind: "url", required: true },
       { key: "poster", label: "Poster image", kind: "image" },
@@ -762,7 +757,6 @@ export const specs: Spec[] = [
   {
     type: "icon",
     label: "Icon",
-    pending: "R8",
     fields: [
       { key: "name", label: "Icon", kind: "select", options: iconNames.map((v) => ({ value: v, label: v })), required: true },
       length("size", "Size"),
@@ -774,7 +768,6 @@ export const specs: Spec[] = [
     type: "table",
     label: "Table",
     container: true,
-    pending: "R8",
     fields: [
       { key: "caption", label: "Caption", kind: "text" },
       {
@@ -813,7 +806,6 @@ export const specs: Spec[] = [
     label: "Table row",
     container: true,
     parent: "table",
-    pending: "R8",
     fields: [],
     make: () => ({ type: "table-row", children: [{ type: "table-cell" }] }),
   },
@@ -821,7 +813,6 @@ export const specs: Spec[] = [
     type: "table-cell",
     label: "Table cell",
     parent: "table-row",
-    pending: "R8",
     fields: [{ key: "text", label: "Text", kind: "text" }, align],
     make: () => ({ type: "table-cell" }),
   },

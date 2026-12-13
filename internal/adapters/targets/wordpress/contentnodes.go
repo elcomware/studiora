@@ -1,0 +1,191 @@
+package wordpress
+
+import (
+	"fmt"
+	"strings"
+
+	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/domain/design"
+)
+
+// Schema batch S3 on WordPress: core list, quote, separator, video and
+// table blocks. Icons have no core block, so they are written as a core
+// HTML block holding Studiora's own SVG. Rich text is parsed and written
+// again (design.InlineHTML); core rich text accepts the same inline tags.
+
+func richText(n design.Node) string {
+	if rich := n.Prop("rich"); rich != "" {
+		if tree, err := design.ParseInline(rich); err == nil {
+			return design.InlineHTML(tree)
+		}
+	}
+	return esc(n.Prop("text"))
+}
+
+func (w *blockWriter) list(n design.Node) {
+	attrs := map[string]any{}
+	tag, start := "ul", ""
+	if n.Prop("ordered") == "true" {
+		attrs["ordered"] = true
+		tag = "ol"
+		if s := n.Prop("start"); s != "" && s != "1" {
+			attrs["start"] = atoi(s)
+			start = ` start="` + esc(s) + `"`
+		}
+	}
+	class := join("wp-block-list", classed(n, attrs))
+	w.open("list", attrs)
+	w.raw(fmt.Sprintf(`<%s%s class="%s">`, tag, start, class))
+	for _, c := range n.Children {
+		a := map[string]any{}
+		cc := classed(c, a)
+		w.open("list-item", a)
+		if cc != "" {
+			w.raw(`<li class="` + cc + `">` + richText(c) + `</li>`)
+		} else {
+			w.raw(`<li>` + richText(c) + `</li>`)
+		}
+		w.close("list-item")
+	}
+	w.raw(fmt.Sprintf(`</%s>`, tag))
+	w.close("list")
+}
+
+func (w *blockWriter) quote(n design.Node) {
+	attrs := map[string]any{}
+	class := "wp-block-quote"
+	if a := n.Prop("align"); a != "" {
+		attrs["textAlign"] = a
+		class += " has-text-align-" + a
+	}
+	class = join(class, classed(n, attrs))
+	w.open("quote", attrs)
+	w.raw(`<blockquote class="` + class + `">`)
+	w.open("paragraph", nil)
+	w.raw(`<p>` + richText(n) + `</p>`)
+	w.close("paragraph")
+	if c := n.Prop("cite"); c != "" {
+		w.raw(`<cite>` + esc(c) + `</cite>`)
+	}
+	w.raw(`</blockquote>`)
+	w.close("quote")
+}
+
+func (w *blockWriter) separator(n design.Node) {
+	attrs := map[string]any{}
+	class := "wp-block-separator has-alpha-channel-opacity"
+	if s := n.Prop("style"); s != "" {
+		attrs["className"] = "is-style-" + s
+		class += " is-style-" + s
+	}
+	class = join(class, classed(n, attrs))
+	w.open("separator", attrs)
+	w.raw(`<hr class="` + class + `"/>`)
+	w.close("separator")
+}
+
+func (w *blockWriter) video(n design.Node) {
+	w.withAssets([]string{n.Prop("src"), n.Prop("poster")}, func(w *blockWriter, srcs []string) {
+		attrs := map[string]any{}
+		var a strings.Builder
+		if n.Prop("autoplay") == "true" {
+			attrs["autoplay"], attrs["muted"], attrs["playsInline"] = true, true, true
+			a.WriteString(" autoplay")
+		}
+		a.WriteString(" controls")
+		if n.Prop("loop") == "true" {
+			attrs["loop"] = true
+			a.WriteString(" loop")
+		}
+		if n.Prop("autoplay") == "true" {
+			a.WriteString(" muted")
+		}
+		if srcs[1] != "" {
+			attrs["poster"] = srcs[1]
+			fmt.Fprintf(&a, ` poster="%s"`, esc(srcs[1]))
+		}
+		fmt.Fprintf(&a, ` src="%s"`, esc(srcs[0]))
+		if n.Prop("autoplay") == "true" {
+			a.WriteString(" playsinline")
+		}
+		class := join("wp-block-video", classed(n, attrs))
+		w.open("video", attrs)
+		w.raw(`<figure class="` + class + `"><video` + a.String() + `></video></figure>`)
+		w.close("video")
+	})
+}
+
+func (w *blockWriter) icon(n design.Node) {
+	style := ""
+	if s := n.Prop("size"); s != "" {
+		style = ` style="font-size:` + esc(s) + `"`
+	}
+	class := join("studiora-icon", stylecss.Class(n))
+	w.open("html", nil)
+	w.raw(`<span class="` + class + `"` + style + `>` + design.IconSVG(n.Prop("name"), n.Prop("label")) + `</span>`)
+	w.close("html")
+}
+
+func (w *blockWriter) table(n design.Node) {
+	attrs := map[string]any{"hasFixedLayout": false}
+	class := join("wp-block-table", classed(n, attrs))
+	w.open("table", attrs)
+	w.raw(`<figure class="` + class + `"><table>`)
+	rows := n.Children
+	header := n.Prop("header") == "true" && len(rows) > 0
+	row := func(r design.Node, tag string) {
+		w.raw("<tr>")
+		for _, c := range r.Children {
+			a := ""
+			if al := c.Prop("align"); al != "" {
+				a = ` class="has-text-align-` + al + `" data-align="` + al + `"`
+			}
+			w.raw("<" + tag + a + ">" + richText(c) + "</" + tag + ">")
+		}
+		w.raw("</tr>")
+	}
+	first := 0
+	if header {
+		w.raw("<thead>")
+		row(rows[0], "th")
+		w.raw("</thead>")
+		first = 1
+	}
+	w.raw("<tbody>")
+	for _, r := range rows[first:] {
+		row(r, "td")
+	}
+	w.raw("</tbody></table>")
+	if c := n.Prop("caption"); c != "" {
+		w.raw(`<figcaption class="wp-element-caption">` + esc(c) + `</figcaption>`)
+	}
+	w.raw("</figure>")
+	w.close("table")
+}
+
+// tableIssues reports styles on table rows and cells: core/table keeps no
+// classes on them, so only the table itself can be styled.
+func tableIssues(d *design.Document) []design.Issue {
+	var out []design.Issue
+	var visit func(string, []design.Node)
+	visit = func(p string, ns []design.Node) {
+		for i, n := range ns {
+			np := fmt.Sprintf("%s/%d", p, i)
+			if (n.Type == design.NodeTableRow || n.Type == design.NodeTableCell) && stylecss.Class(n) != "" {
+				out = append(out, design.Issue{Path: np,
+					Message: "Styles on table rows and cells are not exported to WordPress (core tables keep no classes there); style the table instead."})
+			}
+			visit(np, n.Children)
+		}
+	}
+	for _, p := range d.Parts {
+		visit("part:"+p.ID, p.Nodes)
+	}
+	for _, t := range d.Templates {
+		visit("template:"+t.ID, t.Nodes)
+	}
+	for _, p := range d.Pages {
+		visit("page:"+p.ID, p.Nodes)
+	}
+	return out
+}

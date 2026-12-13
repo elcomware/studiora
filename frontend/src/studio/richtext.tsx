@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from "react";
+
+// Rich text (R9, schema batch S3): heading, paragraph, list item, quote and
+// table cell may hold `rich`, a strict inline subset (strong, em, code,
+// a href, br). The editor is a contenteditable field; what it holds is
+// turned back into that subset by walking its DOM, so nothing else can
+// reach the design, and `text` always holds the same words (the validator
+// checks it). The Editor ribbon tab drives the field that is open.
+
+export const richTypes = new Set(["heading", "paragraph", "list-item", "quote", "table-cell"]);
+
+// Mirrors design.SafeURL (validate.go).
+const schemes = ["http://", "https://", "mailto:", "tel:", "/", "#"];
+export const safeURL = (u: string) => {
+  const lu = u.trim().toLowerCase();
+  return !!lu && schemes.some((s) => lu.startsWith(s)) && !lu.startsWith("//");
+};
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const wrap: Record<string, string> = { b: "strong", strong: "strong", i: "em", em: "em", code: "code" };
+
+// serialize turns an editor's DOM into rich text and its plain words.
+// formatted is false when there is nothing but text.
+export function serialize(root: Node): { rich: string; text: string; formatted: boolean } {
+  let rich = "";
+  let text = "";
+  let formatted = false;
+  const walk = (node: Node, inLink: boolean, first: { v: boolean }) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const t = (child.textContent ?? "").replace(/ /g, " ");
+        rich += esc(t);
+        text += t;
+        first.v = false;
+        continue;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = child as HTMLElement;
+      const tag = el.tagName.toLowerCase();
+      if (tag === "br") {
+        // A trailing <br> is how browsers keep an empty last line open.
+        if (child === node.lastChild && node === root) continue;
+        rich += "<br>";
+        text += "\n";
+        formatted = true;
+        continue;
+      }
+      if (tag === "div" || tag === "p") {
+        // Enter makes a block; in inline text it is a line break.
+        if (!first.v) {
+          rich += "<br>";
+          text += "\n";
+          formatted = true;
+        }
+        walk(el, inLink, first);
+        continue;
+      }
+      const inner = { rich: "", text: "" };
+      const outerRich = rich;
+      const outerText = text;
+      rich = "";
+      text = "";
+      const isLink = tag === "a" && !inLink && safeURL(el.getAttribute("href") ?? "");
+      walk(el, inLink || isLink, first);
+      inner.rich = rich;
+      inner.text = text;
+      rich = outerRich;
+      text = outerText + inner.text;
+      if (!inner.text) continue;
+      if (isLink) {
+        rich += `<a href="${esc(el.getAttribute("href")!.trim())}">${inner.rich}</a>`;
+        formatted = true;
+      } else if (wrap[tag]) {
+        rich += `<${wrap[tag]}>${inner.rich}</${wrap[tag]}>`;
+        formatted = true;
+      } else {
+        rich += inner.rich;
+      }
+    }
+  };
+  walk(root, false, { v: true });
+  return { rich, text, formatted };
+}
+
+type Active = { exec: (cmd: RichCommand) => void };
+let active: Active | null = null;
+
+export type RichCommand = "bold" | "italic" | "link" | "code" | "line-break";
+
+// richCommand applies an Editor tab command to the open rich text field.
+// It returns false when no field is open.
+export function richCommand(cmd: RichCommand): boolean {
+  if (!active) return false;
+  active.exec(cmd);
+  return true;
+}
+
+export function RichText(props: {
+  id: string;
+  label: string;
+  text: string;
+  rich: string;
+  onChange: (text: string, rich: string) => void;
+}) {
+  const el = useRef<HTMLDivElement>(null);
+  const range = useRef<Range | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
+  const emit = () => {
+    if (!el.current) return;
+    const out = serialize(el.current);
+    props.onChange(out.text, out.formatted ? out.rich : "");
+  };
+  const emitRef = useRef(emit);
+  emitRef.current = emit;
+
+  // Show the stored value unless the user is typing in the field. React
+  // never writes the field's content itself, so typing keeps the cursor.
+  const shown = props.rich || esc(props.text);
+  useEffect(() => {
+    const e = el.current;
+    if (!e || document.activeElement === e) return;
+    if (serialize(e).rich !== serialize(fromHTML(shown)).rich) e.innerHTML = shown;
+  }, [shown]);
+
+  const restore = () => {
+    const e = el.current;
+    if (!e) return;
+    e.focus();
+    const sel = window.getSelection();
+    if (range.current && sel) {
+      sel.removeAllRanges();
+      sel.addRange(range.current);
+    }
+  };
+
+  useEffect(() => {
+    const save = () => {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && el.current?.contains(sel.anchorNode)) range.current = sel.getRangeAt(0).cloneRange();
+    };
+    document.addEventListener("selectionchange", save);
+    const me: Active = {
+      exec: (cmd) => {
+        restore();
+        switch (cmd) {
+          case "bold":
+            document.execCommand("bold");
+            break;
+          case "italic":
+            document.execCommand("italic");
+            break;
+          case "line-break":
+            document.execCommand("insertLineBreak");
+            break;
+          case "code": {
+            const sel = window.getSelection();
+            if (!sel?.rangeCount) break;
+            const r = sel.getRangeAt(0);
+            const code = document.createElement("code");
+            code.appendChild(r.extractContents());
+            if (!code.textContent) code.textContent = "code";
+            r.insertNode(code);
+            break;
+          }
+          case "link":
+            setLinking("https://");
+            return;
+        }
+        emitRef.current();
+      },
+    };
+    active = me;
+    return () => {
+      document.removeEventListener("selectionchange", save);
+      if (active === me) active = null;
+    };
+  }, []);
+
+  const applyLink = (url: string) => {
+    restore();
+    if (url) document.execCommand("createLink", false, url.trim());
+    else document.execCommand("unlink");
+    setLinking(null);
+    emit();
+  };
+
+  return (
+    <div className="field compact rich-field">
+      <label id={`${props.id}-label`}>{props.label}</label>
+      <div
+        ref={el}
+        id={props.id}
+        className="rich-text"
+        role="textbox"
+        aria-multiline="true"
+        aria-labelledby={`${props.id}-label`}
+        contentEditable
+        suppressContentEditableWarning
+        onInput={emit}
+      />
+      {linking !== null && (
+        <div className="rich-link">
+          <input
+            aria-label="Link address"
+            value={linking}
+            autoFocus
+            onChange={(e) => setLinking(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && safeURL(linking)) applyLink(linking);
+              if (e.key === "Escape") setLinking(null);
+            }}
+          />
+          <button
+            onClick={() => applyLink(linking)}
+            disabled={!safeURL(linking)}
+            title={safeURL(linking) ? undefined : "Use http://, https://, mailto:, tel:, / or #"}
+          >
+            Apply
+          </button>
+          <button onClick={() => applyLink("")}>Remove link</button>
+        </div>
+      )}
+      <p className="muted small">
+        Select words, then use Editor: Bold, Italic, Link, Code or Line break (Ctrl+B and Ctrl+I work too).
+      </p>
+    </div>
+  );
+}
+
+function fromHTML(html: string): Node {
+  const d = document.createElement("div");
+  d.innerHTML = html;
+  return d;
+}
