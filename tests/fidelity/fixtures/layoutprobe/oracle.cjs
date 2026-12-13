@@ -169,6 +169,81 @@ async function verifyReducedMotion(page, fixture, options) {
   return result;
 }
 
+async function verifyWordPressSlides(page, fixture, options) {
+  const headings = await Promise.all(fixture.slides.map(async slide => {
+    const marker = await verifyMarker(page, slide, options, false);
+    const isHeading = await marker.evaluate(node => Boolean(node.closest("h1,h2,h3,h4,h5,h6,[role=heading]")));
+    assert.equal(isHeading, true, failure(page, options, slide.path, "expected an authored slide heading"));
+    return marker;
+  }));
+  const show = page.locator(".studiora-slideshow").filter({ has: headings[0] });
+  const label = failure(page, options, fixture.slideshowPath, "expected one slideshow containing the fixture");
+  assert.equal(await show.count(), 1, label);
+  const button = name => show.getByRole("button", { name, exact: true });
+  const previous = button("Previous slide");
+  const next = button("Next slide");
+  const dots = fixture.slides.map((_, index) => button(`Slide ${index + 1}`));
+  // Seeing the controls first proves the deferred script has initialized
+  // before we sample the reduced-motion state.
+  await Promise.all([previous, next, ...dots].map(control => control.waitFor({ state: "visible", timeout: 3000 })));
+  await show.scrollIntoViewIfNeeded({ timeout: 3000 });
+  const reducedMotion = await verifyReducedMotion(page, fixture, options);
+
+  async function active(index, action) {
+    const path = fixture.slides[index].path;
+    const deadline = Date.now() + 3000;
+    let observed;
+    do {
+      const [fractions, states] = await Promise.all([
+        Promise.all(headings.map(marker => marker.evaluate(intersectionOfInk).then(sample => sample.fraction))),
+        Promise.all(dots.map(dot => dot.getAttribute("aria-current", { timeout: 3000 }))),
+      ]);
+      observed = { path, action, fractions, states };
+      if (fractions.every((fraction, i) => i === index ? fraction >= 0.95 : fraction <= 0.05) &&
+          states.every((state, i) => (state === "true") === (i === index))) return observed;
+      await delay(32);
+    } while (Date.now() < deadline);
+    assert.fail(failure(page, options, path, `${action}: expected the selected slide in view and its dot current; got ${JSON.stringify(observed)}`));
+  }
+
+  const actions = [await active(0, "initial")];
+  for (let index = 1; index < headings.length; index++) {
+    await next.click({ timeout: 3000 });
+    actions.push(await active(index, "Next slide"));
+  }
+  await previous.click({ timeout: 3000 });
+  actions.push(await active(headings.length - 2, "Previous slide"));
+  for (const [index, dot] of dots.entries()) {
+    await dot.click({ timeout: 3000 });
+    actions.push(await active(index, `Slide ${index + 1} dot`));
+  }
+  return { reducedMotion, actions };
+}
+
+async function verifyWordPressWithoutScripts(page, fixture, width) {
+  const options = { target: "WordPress with scripts disabled", width };
+  const first = await verifyMarker(page, fixture.slides[0], options, false);
+  const show = page.locator(".studiora-slideshow").filter({ has: first });
+  const track = show.locator(".slides");
+  const label = failure(page, options, fixture.slideshowPath, "expected a native slideshow scroll strip");
+  assert.equal(await show.count(), 1, label);
+  assert.equal(await show.getByRole("button", { name: "Next slide", exact: true }).count(), 0, label);
+  const scroll = await track.evaluate(element => ({
+    overflow: getComputedStyle(element).overflowX,
+    snap: getComputedStyle(element).scrollSnapType,
+    viewport: element.clientWidth,
+    content: element.scrollWidth,
+  }));
+  assert.match(scroll.overflow, /^(auto|scroll)$/, label);
+  assert.equal(scroll.snap, "x mandatory", label);
+  assert.ok(scroll.content > scroll.viewport && scroll.viewport > 0, label);
+  await track.hover();
+  return verifySlides(page, fixture, {
+    ...options,
+    revealSlide: async () => page.mouse.wheel(scroll.viewport, 0),
+  });
+}
+
 async function verifyLayoutProbe(page, fixture, options) {
   const { target, width, contentSecurityPolicy } = options;
   assert.equal(await page.evaluate(() => innerWidth), width, failure(page, options, fixture.content.path, "unexpected CSS viewport"));
@@ -200,16 +275,7 @@ async function verifyLayoutProbe(page, fixture, options) {
   else assert.ok(stacked || beside, layoutLabel);
   const result = { contentBox, sidebarBox, widgetBox, stacked, beside };
   if (target === "WordPress") {
-    // ADR 0013 owns the interactive WordPress markup. Check each authored
-    // slide heading now without requiring a guessed wrapper or control.
-    const headings = [];
-    for (const slide of fixture.slides) {
-      const marker = await verifyMarker(page, slide, options, false);
-      const isHeading = await marker.evaluate(node => Boolean(node.closest("h1,h2,h3,h4,h5,h6,[role=heading]")));
-      assert.equal(isHeading, true, failure(page, options, slide.path, "expected an authored slide heading"));
-      headings.push({ path: slide.path, text: await marker.textContent() });
-    }
-    result.slideHeadings = headings;
+    result.wordpressSlides = await verifyWordPressSlides(page, fixture, options);
   } else {
     result.reducedMotion = await verifyReducedMotion(page, fixture, options);
     result.slides = await verifySlides(page, fixture, options);
@@ -217,4 +283,4 @@ async function verifyLayoutProbe(page, fixture, options) {
   return result;
 }
 
-module.exports = { verifyLayoutProbe };
+module.exports = { verifyLayoutProbe, verifyWordPressWithoutScripts };

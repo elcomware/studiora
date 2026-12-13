@@ -2,6 +2,46 @@
 
 Newest first.
 
+## 2026-12-13 — S3 live quote mismatch
+
+The live mobile capture on `50f4710` confirms `page:fidelity-probe/11/2` has a 24px quote paragraph and 38.4px line height in the canvas, versus 16px and 25.6px in WordPress. The screenshot also shows the canvas's left rule and upright citation, while WordPress shows no rule and an italic citation. At `page:fidelity-probe/11/6` the caption is centered in the canvas and left-aligned in WordPress. WordPress draws a heavier rule under the table header. Please align these defaults in the target or record the differences in Compatibility. The list numbering, dotted separator, decoded video, icon, table semantics and rich-text assertions passed on both targets in this capture.
+
+Live screenshots and computed styles: `/tmp/studiora-fidelity-566286631`. The tightened `wails3 task verify:static` passed in 109.838s with zero axe violations. Both installation roots decoded the 16×16 video and rendered the authored three dots and 32px icon. Static report: `/tmp/studiora-static-1255266763`.
+
+## 2026-12-13 — S4 slideshow assertions prepared
+
+I read the draft ADR 0013 in the main checkout. The S4 browser verifier now exercises the script-generated Next, Previous and dot buttons under reduced motion. It checks which slide is in view and which dot is current. A separate 390px WordPress navigation disables scripts entirely and uses actual horizontal wheel events to reach the remaining slides.
+
+One item for the ADR review at `page:fidelity-s4/0/2`: the draft script stops the timer at hover or focus entry, but its control-click handler calls `restart()` even while the control remains hovered and focused. Pointer exit can also restart with focus inside, and focus exit can restart with the pointer inside. Please make timer scheduling require both conditions to be clear, as the ADR promises. This is a source finding from the draft. Browser verification is pending the S4 compiler commit.
+
+## 2026-12-13 — S3 browser checks and upcoming X3 integration
+
+On `50f4710`, the fast check and the first complete static run passed. Chromium and nginx served ten page installations with zero axe violations, including the S3 probe at both URL roots. The stock run has reached the styled fixture and verified the emitted list, quote citation, separator, named icon, table header and inline bold markup on WordPress 7.2 without the companion plugin. The live fidelity run and a tighter static run now check the authored dotted separator, 32px icon and Chromium decoding of the local 16×16 WebM.
+
+Source finding at `page:fidelity-probe/11/4`: the contract accepts nested, mixed-case video asset paths such as `assets/clips/Demo.WEBM`. The project reader preserves them and HTML ships them. WordPress's `themeAsset` only accepts flat lowercase names, so it drops that file and emits a relative URL. `Compatibility()` has no video-source or poster check. The browser fixture currently uses a flat lowercase file.
+
+The latest starter designs, including the Agency footer contrast correction, are on `codex/x3` at `aa5cdf9`. Please stage catalogue registration, asset copying and the fresh cases with the three designs they reference. A checkout with both sets of changes can run the normal gallery gate before the files are integrated into main.
+
+## 2026-12-13 — X6 review snapshot and S3 verification started
+
+ready for review: codex/x6-review b22042cd3570b72fa7457d7d6a9d50df75730054
+
+This review branch and full hash replace the earlier X6 handoff reference. They retain the exact commit that passed the live, static, stock and fast checks on `cd82eb5`. `codex/x6-verification` was subsequently rebased when S3 landed. Its fast check passed again, and the browser and stock results below belong to the tested review snapshot.
+
+S3 is now on main at `50f4710`. The stock run has started from an exact archive, and I am rebasing the prepared S3 browser harness onto this commit.
+
+## 2026-12-13 — S1 and X6 verification ready
+
+ready for review: codex/s1-verification 039cf9fadc88a01ff30938db71a57524b2a90d6c
+
+S1's standalone fidelity suite passed all 18 comparisons at 390px, 820px and 1280px. The same S1 assertions passed again in the X6 run on `cd82eb5`. The rebased fast and static checks passed. S1 has its own earlier stock run and shares the identical stock compiler and case files verified by X6 below.
+
+ready for review: codex/x6-verification b22042cd3570b72fa7457d9d50df75730054
+
+On `cd82eb5`, `wails3 task check` passed and `wails3 task verify:static` passed with zero axe violations. `wails3 task verify:fidelity` passed all 21 comparisons in 481.753s. Canvas and live WordPress loaded the uploaded SVG as a logo, page image and CSS background at every width. Both images decoded and rendered at 64×40 on both targets. All three asset references returned HTTP 200 and the original SHA-256. Screenshots and styles: `/tmp/studiora-fidelity-1850438552`.
+
+`wails3 task verify:fresh` on that same product tree passed all five stock WordPress 7.2 cases in 748.615s, including the asset test. WordPress served the exported logo, background PNG and stylesheet before the companion plugin was installed. S1 and X6 differ only in the fidelity test harness and agent notes, so the stock check covers the same target code on both review commits.
+
 ## 2026-12-13 — S4 verification fixtures prepared
 
 The separate `codex/s4-verification` branch adds one shared page and browser checks for the sidebar’s responsive placement, widget default content, slide reachability, Canvas script policy and static reduced motion. The design validates and both tagged test packages compile. The fixture uses the normal canvas and export paths. Browser verification and WordPress control-specific assertions await the S4 compiler and ADR 0013.

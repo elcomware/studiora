@@ -1,7 +1,7 @@
 const fs = require("node:fs/promises");
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
-const { verifyLayoutProbe } = require("./layoutprobe.cjs");
+const { verifyLayoutProbe, verifyWordPressWithoutScripts } = require("./layoutprobe.cjs");
 
 for (const dependency of ["playwright", "playwright-core"]) {
   assert.equal(require(`${dependency}/package.json`).version, process.env.PLAYWRIGHT_VERSION);
@@ -286,7 +286,9 @@ async function main() {
       const wordpress = await browser.newPage(options);
       try {
         for (const pair of pairs) {
-          if (pair.layoutProbe) await canvas.emulateMedia({ reducedMotion: "reduce" });
+          if (pair.layoutProbe) {
+            await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "reduce" })));
+          }
           const [canvasResponse] = await Promise.all([visit(canvas, pair.canvas), visit(wordpress, pair.wordpress)]);
           const output = `/out/${pair.name}-${view}`;
           await sideBySide(browser, canvas, wordpress, `${output}.png`, width);
@@ -305,7 +307,19 @@ async function main() {
                 differences.push(error.message);
               }
             }
-            await canvas.emulateMedia({ reducedMotion: "no-preference" });
+            if (view === "mobile") {
+              const scriptless = await browser.newPage({ ...options, javaScriptEnabled: false, reducedMotion: "reduce" });
+              try {
+                await visit(scriptless, pair.wordpress);
+                snapshots[1].scriptlessSlides = await verifyWordPressWithoutScripts(scriptless, pair.layoutProbe, width);
+              } catch (error) {
+                snapshots[1].scriptlessSlides = { error: error.message };
+                differences.push(error.message);
+              } finally {
+                await scriptless.close();
+              }
+            }
+            await Promise.all([canvas, wordpress].map(page => page.emulateMedia({ reducedMotion: "no-preference" })));
           }
           await fs.writeFile(`${output}.json`, JSON.stringify({
             viewport: options.viewport, canvas: snapshots[0], wordpress: snapshots[1],
