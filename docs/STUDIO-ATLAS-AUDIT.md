@@ -73,6 +73,15 @@ Screens 37–43 are v8 desktop features.
 
 ## Progress
 
+- **2026-12-13, S7 Studio built, switched off (branch `claude/s7-ui`).**
+  Content › Posts (Post templates, Posts page, One post; Post list,
+  Pagination, Breadcrumbs; Post fields: title, date, author, categories,
+  excerpt, featured image, read more), Menu › Mega menu, Header › Add ›
+  Breadcrumbs, Elements › Posts and widgets. The canvas shows post
+  templates with the contract's sample posts (`_posts/`). Unit-tested;
+  rows 08, 15, 17, 23, 24, 30 and 32 stay Gap until Codex's X7 compiles
+  S7 and `ready.s7` is switched on with e2e steps.
+
 - **2026-12-13, brand and the "?" button.** The chrome takes the Studiora
   brand palette (docs/studiora_brand_assets/brand_profile): Electric Blue for
   interaction, Cobalt Indigo for the FILE tab, a brand-gradient strip over the
