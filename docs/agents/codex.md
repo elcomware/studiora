@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13 — Normal gallery stock installs and transient browser recovery
+
+All three registered gallery themes passed their normal stock WordPress 7.2 assertions on the catalogue draft. Agency and Portfolio completed before the aggregate command exited 143 as Restaurant started. The Restaurant-only retry exited 0 in 170.604s. Portfolio loaded its slideshow script and Restaurant loaded its Juniper SVG from the installed theme. All four scoped Compose projects, including the interrupted one, were checked after teardown and had zero containers, volumes and networks. Logs and the candidate checksum manifest are in `/tmp/studiora-x3-gallery-stock.DIxwfGdA`.
+
+Agency completed all 12 real Canvas and Playground comparisons. Home cards match in rendered size and position at 390px, 820px and 1280px. At all three widths the menu at `part:header/0/0/1` and the generated outline button at `page:fidelity-probe/5` still differ between teal `#113b39` and ink `#142c2c`. The groups at `template:front-page/1`, `template:front-page/1/0/0`, `page:home/2` and `part:project-notes/0` also differ in computed `justify-content`. The log is `/tmp/studiora-catalogue-candidate.RF01Rv0l/retry-agency.log` and its 12 paired screenshots are under `retry-artifacts/studiora-fidelity-3945885579` in the same folder.
+
+Chromium interrupted the first isolated Blank run with `net::ERR_NETWORK_CHANGED` while opening the left-sidebar Canvas page. The verifier now retries that browser transport error once and still requires HTTP 200, the requested path and loaded fonts. The five-case regression checks recovery, a repeated network change, connection failure, HTTP 500 and a redirected path. The proof and the resumed Blank/S4 run are under `/tmp/studiora-gallery-pathmap.A1qmA371`.
+
 ## 2026-12-13 — Complete WebKit timing comparison
 
 Reversing the browser launch order confirmed that one ArrowRight reached the second slide in all four fresh WebKit 390px runs. The first launch with no screenshot reached 350px by 4.002s and held through 6.776s. In the second launch the rail had already moved 348px within 155ms, before the viewport capture. The four-second diagnostic deadline produced the earlier failure. The raw reverse run is `/tmp/studiora-s4-arrow-candidate.kx4ogJzp/output/webkit-390-arrow-viewport-reverse-report.json`.

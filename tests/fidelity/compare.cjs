@@ -147,7 +147,12 @@ async function inspectNavigation(page, wordpress) {
 }
 
 async function visit(page, url) {
-  const response = await page.goto(url, { waitUntil: "load" });
+  const navigate = () => page.goto(url, { waitUntil: "load" });
+  const response = await navigate().catch(error => {
+    if (!/^page\.goto: net::ERR_NETWORK_CHANGED\b/.test(error.message)) throw error;
+    console.log(`Retrying navigation to ${url} after Chromium reported a network change`);
+    return navigate();
+  });
   assert.equal(response?.status(), 200, url);
   assert.equal(new URL(page.url()).pathname, new URL(url).pathname, `unexpected redirect from ${url}`);
   await page.evaluate(() => document.fonts.ready);
