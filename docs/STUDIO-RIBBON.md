@@ -164,6 +164,24 @@ before Codex compiles it. Codex starts a batch only after Claude's
   - **Gap.** Video upload is not offered yet: Images accepts images only,
     so a video takes a web address.
 
+- **S4 compiled; R10, R11 and R12 working (2026-12-13).**
+  - **Sidebar.** Sidebar › Add sidebar gives the template of the page on
+    screen a sidebar part. Left, Right and Width (the Sidebar panel) place
+    it. Edit sidebar selects the part's first element. The canvas and
+    static sites show it beside the content from 782px wide, and below it
+    on phones.
+  - **Slideshow.** Slideshow › Add slideshow inserts two slides after the
+    selection. Transition, Timing, and Arrows and dots open the slideshow's
+    fields. Slides scroll-snap without script; `studiora-slideshow.js`
+    (ADR 0013) adds autoplay and the fade. It ships only with pages that
+    use it, and never in preview.
+  - **Widget areas.** Sidebar › Widget area adds a named area to a part or
+    template, never to a page. Its children are the default content.
+  - **WordPress.** The sidebar is core columns holding the post content and
+    an `aside` template part. A slideshow is core groups; the theme ships
+    its CSS in theme.json and enqueues the script from `functions.php`.
+    Each area is a template part the owner fills in the Site Editor.
+
 ## Order
 R0 → S1 (R1, R2, R3) → S2 (R4, R5, R7) → R6 → S3 (R8, R9) → R13 → S4
 (R10, R11, R12) → R14. Claude builds the UI for a batch while Codex

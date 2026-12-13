@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -67,6 +68,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	}
 	root := src.Slug
 	files := map[string][]byte{}
+	if slideshow.Uses(src.Design) && !src.Preview {
+		files[path.Join(root, slideshow.Script)] = []byte(slideshow.JS)
+	}
 	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview))
 	for name, data := range src.Assets {
 		if export.Excluded(name) || !safeRel(name) {
@@ -109,7 +113,9 @@ func pageFile(p design.Page) string {
 type renderer struct {
 	src     ports.Source
 	doc     *design.Document
-	pageCur design.Page // the page being rendered
+	pageCur design.Page     // the page being rendered
+	tplCur  design.Template // its template
+	shows   int             // slideshows on the page so far, for ids
 	b       strings.Builder
 }
 
@@ -153,6 +159,12 @@ func (r *renderer) w(format string, a ...any) { fmt.Fprintf(&r.b, format, a...) 
 
 func (r *renderer) page(p design.Page) string {
 	r.pageCur = p
+	r.tplCur = r.doc.TemplateFor(p)
+	r.shows = 0
+	// The body first: the head depends on what it holds.
+	r.b.Reset()
+	r.template(r.tplCur)
+	body := r.b.String()
 	r.b.Reset()
 	title := p.Title
 	if name := r.siteName(); name != "" && !p.Home {
@@ -166,8 +178,14 @@ func (r *renderer) page(p design.Page) string {
 	if d := r.doc.Meta.Description; d != "" {
 		r.w("<meta name=\"description\" content=\"%s\">\n", esc(d))
 	}
-	r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n</head>\n<body>\n", r.rel(), Stylesheet)
-	r.template(r.doc.TemplateFor(p))
+	r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), Stylesheet)
+	if r.shows > 0 && !r.src.Preview {
+		// Motion for slideshows; the canvas forbids script and shows them
+		// without it.
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), slideshow.Script)
+	}
+	r.w("</head>\n<body>\n")
+	r.b.WriteString(body)
 	r.w("</body>\n</html>\n")
 	return r.b.String()
 }
@@ -389,8 +407,28 @@ func (r *renderer) node(np string, n design.Node) {
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
 	case design.NodeContent:
+		side := r.tplCur.Sidebar
+		if side != nil {
+			width := side.Width
+			if width == "" {
+				width = "30%"
+			}
+			r.w("<div class=\"with-sidebar sidebar-%s\"%s>\n", esc(side.Side), styleAttr([]string{"--sidebar-width:" + width}))
+		}
 		r.w("<div%s%s>\n", classAttr("content", "is-constrained", sc), m)
 		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
+		r.w("</div>")
+		if side != nil {
+			part, _ := r.doc.Part(side.Part)
+			r.w("\n<aside%s aria-label=\"%s\">\n", classAttr("sidebar", "part", "part-"+part.ID), esc(part.Name))
+			r.nodes("part:"+part.ID, part.Nodes)
+			r.w("</aside>\n</div>")
+		}
+	case design.NodeSlideshow:
+		r.slideshow(np, n, m, sc)
+	case design.NodeArea:
+		r.w("<div%s%s>\n", classAttr("area", "area-"+n.Prop("name"), sc), m)
+		r.nodes(np, n.Children)
 		r.w("</div>")
 	case design.NodePageTitle:
 		r.w("<h1%s%s>%s</h1>", classAttr("page-title", sc), m, esc(r.pageCur.Title))

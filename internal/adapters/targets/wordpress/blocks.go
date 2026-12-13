@@ -20,6 +20,7 @@ type blockWriter struct {
 	// patterns collects theme patterns for images from the design's
 	// assets (assets.go); nil writes them nowhere.
 	patterns map[string][]byte
+	tpl      *design.Template // the template being written, if any
 	b        strings.Builder
 }
 
@@ -196,9 +197,13 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeTable:
 		w.table(n)
 	case design.NodeContent:
-		attrs := map[string]any{"layout": map[string]any{"type": "constrained"}}
+		w.content(n)
+	case design.NodeSlideshow:
+		w.slideshow(n)
+	case design.NodeArea:
+		attrs := map[string]any{"slug": areaSlug(n), "area": "uncategorized"}
 		classed(n, attrs)
-		w.void("post-content", attrs)
+		w.void("template-part", attrs)
 	case design.NodePageTitle:
 		attrs := map[string]any{"level": 1}
 		classed(n, attrs)

@@ -1,0 +1,125 @@
+package wordpress
+
+import (
+	"strings"
+
+	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/domain/design"
+)
+
+// Schema batch S4 on WordPress.
+//   - Sidebar: the template's content slot becomes a core columns block
+//     holding the post content and the sidebar part (stacked on phones, as
+//     core columns do; a left sidebar is moved by CSS so phones still see
+//     the content first, like the canvas).
+//   - Slideshow (ADR 0013): core groups carrying the shared slideshow
+//     classes; the theme ships the shared CSS (theme.json styles.css) and
+//     script (functions.php enqueues it).
+//   - Widget areas: one template part each, filled in the Site Editor.
+
+// wpArea maps a design part area to WordPress's template part areas.
+func wpArea(a design.PartArea) string {
+	switch a {
+	case design.AreaHeader, design.AreaFooter:
+		return string(a)
+	}
+	return "uncategorized"
+}
+
+func (w *blockWriter) content(n design.Node) {
+	attrs := map[string]any{"layout": map[string]any{"type": "constrained"}}
+	classed(n, attrs)
+	if w.tpl == nil || w.tpl.Sidebar == nil {
+		w.void("post-content", attrs)
+		return
+	}
+	side := w.tpl.Sidebar
+	part, _ := w.doc.Part(side.Part)
+	width := side.Width
+	if width == "" {
+		width = "30%"
+	}
+	class := "with-sidebar sidebar-" + side.Side
+	w.open("columns", map[string]any{"className": class})
+	w.raw(`<div class="wp-block-columns ` + class + `">`)
+	w.open("column", nil)
+	w.raw(`<div class="wp-block-column">`)
+	w.void("post-content", attrs)
+	w.raw(`</div>`)
+	w.close("column")
+	w.open("column", map[string]any{"width": width})
+	w.raw(`<div class="wp-block-column" style="flex-basis:` + esc(width) + `">`)
+	w.void("template-part", map[string]any{"slug": part.ID, "area": "uncategorized", "tagName": "aside", "className": "sidebar"})
+	w.raw(`</div>`)
+	w.close("column")
+	w.raw(`</div>`)
+	w.close("columns")
+}
+
+func (w *blockWriter) plainGroup(className string, write func()) {
+	w.open("group", map[string]any{"className": className, "layout": map[string]any{"type": "default"}})
+	w.raw(`<div class="wp-block-group ` + className + `">`)
+	write()
+	w.raw(`</div>`)
+	w.close("group")
+}
+
+func (w *blockWriter) slideshow(n design.Node) {
+	classes := slideshow.Classes(n)
+	if c := classedName(n); c != "" {
+		classes = append(classes, c)
+	}
+	w.plainGroup(strings.Join(classes, " "), func() {
+		w.plainGroup("slides", func() {
+			for _, s := range n.Children {
+				name := "slide"
+				if c := classedName(s); c != "" {
+					name += " " + c
+				}
+				w.plainGroup(name, func() { w.nodes(s.Children) })
+			}
+		})
+	})
+}
+
+// classedName is a node's style class, for blocks built by hand.
+func classedName(n design.Node) string { return classed(n, map[string]any{}) }
+
+// areaSlug is a widget area's template part slug.
+func areaSlug(n design.Node) string { return "area-" + n.Prop("name") }
+
+// areas lists the design's widget areas (names are unique).
+func areas(d *design.Document) []design.Node {
+	var out []design.Node
+	var walk func([]design.Node)
+	walk = func(ns []design.Node) {
+		for _, n := range ns {
+			if n.Type == design.NodeArea {
+				out = append(out, n)
+			}
+			walk(n.Children)
+		}
+	}
+	for _, p := range d.Parts {
+		walk(p.Nodes)
+	}
+	for _, t := range d.Templates {
+		walk(t.Nodes)
+	}
+	return out
+}
+
+// layoutCSS is what S4 adds to theme.json styles.css.
+func layoutCSS(d *design.Document) string {
+	var b strings.Builder
+	if slideshow.Uses(d) {
+		b.WriteString(slideshow.CSS)
+	}
+	for _, t := range d.Templates {
+		if t.Sidebar != nil && t.Sidebar.Side == "left" {
+			b.WriteString("@media (min-width: 782px) {\n  :root .wp-block-columns.with-sidebar.sidebar-left { flex-direction: row-reverse; }\n}\n")
+			break
+		}
+	}
+	return b.String()
+}

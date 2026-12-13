@@ -9,6 +9,10 @@ import {
   remove,
   spec,
   updatePart,
+  addSidebar,
+  setSidebar,
+  templateFor,
+  insert,
   type Doc,
   type Page,
 } from "./doc";
@@ -121,6 +125,106 @@ function fieldCmd(
     run: () => {
       base.run?.();
       requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+    },
+  };
+}
+
+// slideshowField opens a field of the selected slideshow, or the page's
+// first one.
+function slideshowField(ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command {
+  let path = "";
+  for (let p = ctx.selected; p && !path; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "") {
+    if (getNode(ctx.doc, p)?.type === "slideshow") path = p;
+  }
+  if (!path && ctx.page) path = findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow");
+  return {
+    id,
+    label,
+    icon,
+    keywords,
+    disabled: path ? undefined : "Add a slideshow first",
+    run: () => {
+      ctx.select(path);
+      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+    },
+  };
+}
+
+// sidebarCmds work on the template of the page on screen.
+function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] } {
+  const tpl = templateFor(ctx.doc, ctx.page);
+  const side = tpl?.sidebar;
+  const none = !tpl ? "Add a page first" : side ? undefined : "Add a sidebar first";
+  const add = tpl ? addSidebar(ctx.doc, tpl.id) : null;
+  const sidePart = side ? `part:${side.part}` : "";
+  const main: Command[] = [
+    side
+      ? {
+          id: "sidebar",
+          label: "Edit sidebar",
+          icon: "sidebar",
+          keywords: "add sidebar part",
+          run: () => {
+            const part = ctx.doc.parts?.find((p) => p.id === side.part);
+            ctx.select(part?.nodes?.length ? `${sidePart}/0` : "");
+            if (!part?.nodes?.length) ctx.showPanel("sidebar");
+          },
+        }
+      : {
+          id: "sidebar",
+          label: "Add sidebar",
+          icon: "sidebar",
+          keywords: "aside column",
+          disabled: !tpl ? "Add a page first" : add ? undefined : `The ${tpl.name} template has no content slot`,
+          run: () => add && ctx.edit(add),
+        },
+  ];
+  const placement: Command[] = [
+    {
+      id: "sidebar-left",
+      label: "Left",
+      icon: "sidebarLeft",
+      disabled: none,
+      pressed: side?.side === "left",
+      run: () => tpl && ctx.edit(setSidebar(ctx.doc, tpl.id, { side: "left" })),
+    },
+    {
+      id: "sidebar-right",
+      label: "Right",
+      icon: "sidebar",
+      disabled: none,
+      pressed: side?.side === "right",
+      run: () => tpl && ctx.edit(setSidebar(ctx.doc, tpl.id, { side: "right" })),
+    },
+    { id: "sidebar-width", label: "Width", icon: "width", disabled: none, run: () => ctx.showPanel("sidebar"), keywords: "size" },
+  ];
+  return { main, placement };
+}
+
+// areaCmd adds a widget area. Areas belong to parts and templates, never
+// pages: inside the selection when that is in one, else in the sidebar or
+// the footer.
+function areaCmd(ctx: TabContext): Command {
+  const sel = parsePath(ctx.selected);
+  const target =
+    sel && sel.scope !== "page"
+      ? ctx.selected
+      : (["sidebar", "footer"] as const).map((a) => ctx.doc.parts?.find((p) => p.area === a)).find(Boolean);
+  return {
+    id: "widget-area",
+    label: "Widget area",
+    icon: "part",
+    keywords: "widgets region module position",
+    disabled: target ? undefined : "Select a header, footer or template element first",
+    run: () => {
+      const node = spec("area")!.make(ctx.doc);
+      const r =
+        typeof target === "string"
+          ? insertNear(ctx.doc, target, `${sel!.scope}:${sel!.id}`, node)
+          : target
+            ? insert(ctx.doc, `part:${target.id}`, node)
+            : null;
+      if (r) ctx.edit(r.doc, r.path);
     },
   };
 }
@@ -417,14 +521,14 @@ export function studioTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Slides",
-          commands: [soon("slides", "Add slideshow", "slides", "R11 · slideshow")],
+          commands: [insertCmd(ctx, "slideshow", "slides")],
         },
         {
           label: "Playback",
           commands: [
-            soon("slide-transition", "Transition", "transition", "R11 · slideshow"),
-            soon("slide-timing", "Timing", "timer", "R11 · slideshow"),
-            soon("slide-nav", "Arrows and dots", "slides", "R11 · slideshow"),
+            slideshowField(ctx, "slide-transition", "Transition", "transition", "transition", "fade slide effect"),
+            slideshowField(ctx, "slide-timing", "Timing", "timer", "interval", "autoplay seconds speed"),
+            slideshowField(ctx, "slide-nav", "Arrows and dots", "slides", "arrows", "navigation controls"),
           ],
         },
       ],
@@ -493,19 +597,15 @@ export function studioTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Sidebar",
-          commands: [soon("sidebar", "Add sidebar", "sidebar", "R10 · sidebar")],
+          commands: sidebarCmds(ctx).main,
         },
         {
           label: "Placement",
-          commands: [
-            soon("sidebar-left", "Left", "sidebarLeft", "R10 · sidebar position"),
-            soon("sidebar-right", "Right", "sidebar", "R10 · sidebar position"),
-            soon("sidebar-width", "Width", "width", "R10 · sidebar width"),
-          ],
+          commands: [...sidebarCmds(ctx).placement],
         },
         {
           label: "Areas",
-          commands: [soon("widget-area", "Widget area", "part", "R12 · widget areas")],
+          commands: [areaCmd(ctx)],
         },
       ],
     },

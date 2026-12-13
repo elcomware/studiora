@@ -85,10 +85,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
 
   // Unbuilt commands are shown, disabled, with the plan item that brings them.
-  await ribbon.getByRole("tab", { name: "Slideshow" }).click();
-  const slides = page.locator('[data-command="slides"]');
-  await expect(slides).toBeDisabled();
-  await expect(slides).toHaveAttribute("title", /R11/);
+  await ribbon.getByRole("tab", { name: "Content" }).click();
+  const rows = page.locator('[data-command="rows"]');
+  await expect(rows).toBeDisabled();
+  await expect(rows).toHaveAttribute("title", /R6/);
 
   // General › Site colours opens the colour scheme in the inspector.
   await ribbon.getByRole("tab", { name: "General" }).click();
@@ -133,8 +133,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // The command search finds commands on any tab, and says when an
   // unbuilt one comes.
   const search = page.getByRole("searchbox", { name: "Find a command" });
-  await search.fill("slideshow");
-  await expect(page.getByRole("option", { name: /Add slideshow/ })).toContainText("R11");
+  await search.fill("rows and cells");
+  await expect(page.getByRole("option", { name: /Rows and cells/ })).toContainText("R6");
   await search.fill("site colours");
   await search.press("Enter");
   await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
@@ -377,6 +377,39 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading.locator("a")).toHaveAttribute("href", "https://example.com/hours");
   await expect(freshHeading).toHaveText("Fresh bread, every morning");
+
+  // Slideshow (R11): two slides after the heading, then a fade transition.
+  await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Slideshow" }).click();
+  await page.locator('[data-command="insert-slideshow"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".studiora-slideshow .slide")).toHaveCount(2);
+  await expect(canvas.locator(".studiora-slideshow .slideshow-dots a")).toHaveCount(2);
+  await page.locator('[data-command="slide-transition"]').click();
+  await expect(page.locator("#f-transition")).toBeFocused();
+  await page.locator("#f-transition").selectOption("fade");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".studiora-slideshow")).toHaveClass(/has-fade/);
+
+  // Sidebar (R10): the page's template gets a sidebar, moved left and narrowed.
+  await ribbon.getByRole("tab", { name: "Sidebar" }).click();
+  await expect(page.locator('[data-command="sidebar-left"]')).toBeDisabled();
+  await page.locator('[data-command="sidebar"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".with-sidebar aside.sidebar")).toHaveCount(1);
+  await page.locator('[data-command="sidebar-left"]').click();
+  await expect(page.locator('[data-command="sidebar-left"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".with-sidebar")).toHaveClass(/sidebar-left/);
+  await page.locator('[data-command="sidebar-width"]').click();
+  await page.locator('.inspector [id^="sb-width-"]').fill("18rem");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".with-sidebar")).toHaveAttribute("style", /--sidebar-width:\s*18rem/);
+
+  // Widget area (R12): an area for widgets in the new sidebar.
+  await page.locator('[data-command="widget-area"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
 
   // File shows the project and closes back to the design.
   await ribbon.getByRole("tab", { name: "File" }).click();

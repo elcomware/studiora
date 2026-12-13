@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -127,6 +128,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	for _, tpl := range d.Templates {
 		w := writer()
+		w.tpl = &tpl
 		w.nodes(tpl.Nodes)
 		put("templates/"+tpl.ID+".html", []byte(w.b.String()))
 	}
@@ -140,9 +142,23 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		put(name, data)
 	}
 	shipAssets(put, src.Assets)
-	if css := assetStylesheet(d); css != "" {
+	css := assetStylesheet(d)
+	if css != "" {
 		put(assetCSS, []byte(css))
-		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src))))
+	}
+	shows := slideshow.Uses(d)
+	if shows {
+		put(slideshow.Script, []byte(slideshow.JS))
+	}
+	if css != "" || shows {
+		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), css != "", shows)))
+	}
+	// Each widget area is a template part the site owner fills in the Site
+	// Editor; its default content is the area's children.
+	for _, a := range areas(d) {
+		w := writer()
+		w.nodes(a.Children)
+		put("parts/"+areaSlug(a)+".html", []byte(w.b.String()))
 	}
 	return export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}, nil
 }
@@ -196,7 +212,14 @@ func themeJSON(d *design.Document) ([]byte, error) {
 	}
 	parts := []map[string]string{}
 	for _, p := range d.Parts {
-		parts = append(parts, map[string]string{"name": p.ID, "title": p.Name, "area": string(p.Area)})
+		parts = append(parts, map[string]string{"name": p.ID, "title": p.Name, "area": wpArea(p.Area)})
+	}
+	for _, a := range areas(d) {
+		title := a.Prop("label")
+		if title == "" {
+			title = a.Prop("name")
+		}
+		parts = append(parts, map[string]string{"name": areaSlug(a), "title": title, "area": "uncategorized"})
 	}
 	customTemplates := []map[string]any{}
 	for _, tpl := range d.Templates {

@@ -5,6 +5,7 @@ import {
   findFirst,
   insertNear,
   setDescription,
+  setSidebar,
   setStyleToken,
   spec,
   tokenSlug,
@@ -33,6 +34,7 @@ export type Panel =
   | "el-heading"
   | "el-menu"
   | "tagline"
+  | "sidebar"
   | "menu"
   | "assets";
 
@@ -51,6 +53,7 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "el-heading": "Element defaults",
   "el-menu": "Element defaults",
   tagline: "Tagline",
+  sidebar: "Sidebar",
   menu: "Menu items",
   assets: "Images",
 };
@@ -74,6 +77,7 @@ export function SitePanel(
           "el-heading": HeadingDefaults,
           "el-menu": MenuDefaults,
           tagline: Tagline,
+          sidebar: SidebarPanel,
           menu: MenuEditor,
         }[props.panel];
   return (
@@ -516,6 +520,48 @@ function Tagline({ doc, onChange }: PanelProps) {
           Show it in the header
         </button>
       )}
+    </>
+  );
+}
+
+// SidebarPanel: the sidebar of each template that has one.
+function SidebarPanel({ doc, onChange }: PanelProps) {
+  const withSidebar = (doc.templates ?? []).filter((t) => t.sidebar);
+  if (!withSidebar.length)
+    return <p className="muted small">No template has a sidebar yet. Use Sidebar › Add sidebar on a page.</p>;
+  return (
+    <>
+      <p className="muted small">
+        The sidebar sits beside the page content from 782px wide, and below it on phones. Width is a CSS length: 30%, 18rem.
+      </p>
+      {withSidebar.map((t) => (
+        <div key={t.id} className="token-block">
+          <h4 className="section-label">{t.name}</h4>
+          <div className="field compact">
+            <label htmlFor={`sb-side-${t.id}`}>Side</label>
+            <select
+              id={`sb-side-${t.id}`}
+              value={t.sidebar!.side}
+              onChange={(e) => onChange(setSidebar(doc, t.id, { side: e.target.value as "left" | "right" }))}
+            >
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+          <div className="field compact">
+            <label htmlFor={`sb-width-${t.id}`}>Width</label>
+            <input
+              id={`sb-width-${t.id}`}
+              value={t.sidebar!.width ?? ""}
+              placeholder="30%"
+              onChange={(e) => onChange(setSidebar(doc, t.id, { width: e.target.value }))}
+            />
+          </div>
+          <button className="danger" onClick={() => onChange(setSidebar(doc, t.id, null))}>
+            Remove sidebar from {t.name}
+          </button>
+        </div>
+      ))}
     </>
   );
 }

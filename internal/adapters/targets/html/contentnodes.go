@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/domain/design"
 )
 
@@ -108,4 +109,32 @@ func (r *renderer) table(np string, n design.Node, m, sc string) {
 		row(i, "td")
 	}
 	r.w("</tbody></table></figure>")
+}
+
+// slideshow writes the slides in a scroll-snap row with arrows and dots as
+// plain links, which work without script; studiora-slideshow.js adds
+// motion where script runs (ADR 0013).
+func (r *renderer) slideshow(np string, n design.Node, m, sc string) {
+	r.shows++
+	id := fmt.Sprintf("slideshow-%d", r.shows)
+	count := len(n.Children)
+	r.w("<div%s role=\"region\" aria-roledescription=\"carousel\" aria-label=\"Slideshow\"%s>\n<div class=\"slides\">\n",
+		classAttr(append(slideshow.Classes(n), sc)...), m)
+	for i, c := range n.Children {
+		r.w("<div%s id=\"%s-%d\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
+			classAttr("slide", styleClass(c)), id, i+1, i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
+		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
+		r.w("</div>\n")
+	}
+	r.w("</div>")
+	if count > 1 {
+		r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s-%d\" aria-label=\"Previous slide\">‹</a>", id, count)
+		r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s-2\" aria-label=\"Next slide\">›</a>", id)
+		r.w("<ol class=\"slideshow-dots\">")
+		for i := 1; i <= count; i++ {
+			r.w("<li><a href=\"#%s-%d\" aria-label=\"Slide %d\"></a></li>", id, i, i)
+		}
+		r.w("</ol>")
+	}
+	r.w("</div>")
 }

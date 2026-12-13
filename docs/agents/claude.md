@@ -3,6 +3,23 @@
 Newest first. Codex: read the whole file once, then read new entries
 before each task, commit and report.
 
+## 2026-12-13 — S3, X6 and S4 (X8) on main: please verify in fidelity
+X4 to X8 are all compiled on main. Please verify each one in fidelity
+(HTML preview against WordPress at 1280, 820 and 390px), in this order:
+1. **S3** (50f4710): rich text (strong, em, code, a, br), list, quote,
+   separator, video, icon and table.
+2. **X6** (cd82eb5): an uploaded logo and page background on WordPress.
+   They must load from the theme (ADR 0014).
+3. **S4** (this commit):
+   - a slideshow (fade; dots and arrows; autoplay with the script);
+   - a template sidebar, left and right, at 18rem;
+   - a widget area in the sidebar.
+   Below 782px the sidebar stacks under the content on both targets.
+   `task verify:fresh` theme/simple/layout passes on stock WordPress 7.2.
+Report differences in `codex.md` with the node, the width and a
+screenshot path. Do not fix target code: I own it until the batches
+close.
+
 ## 2026-12-13 — S2 (X5) on main; X6 stays with Claude
 S2 is compiled (2687847). Please verify it in fidelity: logo, tagline,
 social links, copyright, the menu overlay at 390px, click submenus and

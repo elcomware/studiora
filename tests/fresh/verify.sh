@@ -66,8 +66,9 @@ for expect in "${expects[@]}"; do
   pass "home page contains '$expect'"
 done
 # Every theme file the home page points at (design assets, the asset
-# stylesheet) must load, and so must the images that stylesheet names.
-for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css)" <<<"$html" | sort -u); do
+# stylesheet, the slideshow script) must load, and so must the images that
+# stylesheet names.
+for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+|studiora-assets\.css|studiora-slideshow\.js)" <<<"$html" | sort -u); do
   curl -fsS -o /dev/null "$url" || fail "theme file $url does not load"
   pass "theme file loads: ${url#*/themes/}"
   if [[ $url == *studiora-assets.css ]]; then

@@ -120,13 +120,16 @@ describe("vocabulary", () => {
   });
   it("never offers pending node types, nor a child outside its parent", () => {
     const d = simple();
-    const pending = specs.filter((s) => s.pending).map((s) => s.type);
-    expect(pending.length).toBeGreaterThan(0);
+    // Every node in the vocabulary is built (S4 closed the last ones), so none may be pending.
+    expect(specs.filter((s) => s.pending).map((s) => s.type)).toEqual([]);
+    const children = specs.filter((s) => s.parent).map((s) => s.type);
+    expect(children).toEqual(expect.arrayContaining(["social-link", "slide", "list-item"]));
     for (const scope of ["page", "part", "template"] as const)
-      for (const t of insertable(d, scope).map((s) => s.type)) {
-        expect(pending).not.toContain(t);
-        expect(t).not.toBe("social-link");
-      }
+      for (const t of insertable(d, scope).map((s) => s.type)) expect(children).not.toContain(t);
+    // Widget areas belong to templates and parts, never to a page.
+    expect(insertable(d, "page").map((s) => s.type)).not.toContain("area");
+    expect(insertable(d, "part").map((s) => s.type)).toContain("area");
+    expect(insertable(d, "page", "slideshow").map((s) => s.type)).toEqual(["slide"]);
     expect(insertable(d, "part", "social-links").every((s) => s.type === "social-link")).toBe(true);
     const social = insert(d, "part:header/0", spec("social-links")!.make(d))!;
     expect(insert(social.doc, social.path, spec("heading")!.make(d))).toBeNull();

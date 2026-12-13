@@ -63,6 +63,7 @@ func nodeSelector(n design.Node, class string) string {
 func customCSS(d *design.Document) string {
 	var b strings.Builder
 	t := d.Tokens
+	b.WriteString(layoutCSS(d))
 	if usesType(d, design.NodeIcon) {
 		b.WriteString(".studiora-icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }\n")
 	}

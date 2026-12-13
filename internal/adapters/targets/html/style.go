@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/domain/design"
 )
 
@@ -139,6 +140,19 @@ body > :not(.skip-link) + *,
 @media (min-width: 782px) {
   .columns { flex-direction: row; }
   .column[style*="--basis"] { flex: 0 1 var(--basis); }
+}
+}
+`)
+	if slideshow.Uses(d) {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, slideshow.CSS)
+	}
+	b.WriteString(`@layer ` + layerBase + ` {
+.with-sidebar { display: flex; flex-direction: column; gap: 2rem; }
+@media (min-width: 782px) {
+  .with-sidebar { flex-direction: row; }
+  .with-sidebar.sidebar-left { flex-direction: row-reverse; }
+  .with-sidebar > .sidebar { flex: 0 0 var(--sidebar-width, 30%); min-width: 0; }
+  .with-sidebar > .content { flex: 1 1 0; min-width: 0; }
 }
 }
 `)

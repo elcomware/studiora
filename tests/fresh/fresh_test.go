@@ -66,19 +66,20 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		style func(d *design.Document) []string
 		// assets are uploaded into the project before style runs.
 		assets map[string][]byte
+		// label names the subtest after kind/starter.
+		label string
 	}{
-		{project.KindSite, "blank", "theme", "wp-block-site-title", nil, nil},
-		{project.KindTheme, "simple", "theme", `href="/about/"`, nil, nil},
-		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil},
-		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}},
-		{project.KindPlugin, "wp-block-plugin", "plugin", "", nil, nil},
+		{project.KindSite, "blank", "theme", "wp-block-site-title", nil, nil, ""},
+		{project.KindTheme, "simple", "theme", `href="/about/"`, nil, nil, ""},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil, "styled"},
+		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}, "assets"},
+		{project.KindTheme, "simple", "theme", "wp-block-site-title", layoutPage, nil, "layout"},
+		{project.KindPlugin, "wp-block-plugin", "plugin", "", nil, nil, ""},
 	}
 	for _, c := range cases {
 		name := string(c.kind) + "/" + c.starter
-		if c.assets != nil {
-			name += "/assets"
-		} else if c.style != nil {
-			name += "/styled"
+		if c.label != "" {
+			name += "/" + c.label
 		}
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -186,4 +187,29 @@ func assetHeader(d *design.Document) []string {
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes,
 		design.Node{Type: design.NodeSiteLogo, Props: map[string]string{"src": "assets/logo.png", "alt": "Fresh logo"}})
 	return []string{"/assets/logo.png", `alt="Fresh logo"`, "studiora-assets.css"}
+}
+
+// layoutPage adds the S4 layout nodes: a fading slideshow in the header, and
+// a left sidebar on every template holding a widget area. A stock WordPress
+// must render the slides, load the slideshow script, place the sidebar and
+// show the area's default content from its template part.
+func layoutPage(d *design.Document) []string {
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{
+		Type: design.NodeSlideshow, Props: map[string]string{"transition": "fade"},
+		Children: []design.Node{
+			{Type: design.NodeSlide, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Warm rolls"}}}},
+			{Type: design.NodeSlide, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Sourdough"}}}},
+		},
+	})
+	d.Parts = append(d.Parts, design.Part{ID: "sidebar", Name: "Sidebar", Area: design.AreaSidebar, Nodes: []design.Node{{
+		Type: design.NodeArea, Props: map[string]string{"name": "hours", "label": "Opening hours"},
+		Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Open 8 to 18"}}},
+	}}})
+	for i := range d.Templates {
+		d.Templates[i].Sidebar = &design.TemplateSidebar{Part: "sidebar", Side: "left", Width: "18rem"}
+	}
+	return []string{
+		"studiora-slideshow has-fade", "Warm rolls", "Sourdough", "studiora-slideshow.js",
+		"with-sidebar sidebar-left", "flex-basis:18rem", "Open 8 to 18",
+	}
 }

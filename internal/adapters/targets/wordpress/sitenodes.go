@@ -89,7 +89,7 @@ func (w *blockWriter) socialLinks(n design.Node) {
 // sticky group, which WordPress keeps at the top while the page scrolls.
 func (w *blockWriter) templatePart(n design.Node) {
 	part, _ := w.doc.Part(n.Prop("ref"))
-	attrs := map[string]any{"slug": part.ID, "area": string(part.Area)}
+	attrs := map[string]any{"slug": part.ID, "area": wpArea(part.Area)}
 	classed(n, attrs)
 	if !part.Sticky {
 		w.void("template-part", attrs)

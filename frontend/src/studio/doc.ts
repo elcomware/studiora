@@ -337,6 +337,78 @@ export function updatePart(doc: Doc, id: string, patch: { sticky?: boolean }): D
   return next;
 }
 
+// templateFor is the template a page renders with (design.TemplateFor).
+export function templateFor(doc: Doc, page: Page | undefined): Template | undefined {
+  const tries = [page?.template ?? "", ...(page?.home ? ["front-page"] : []), "page", "index"];
+  for (const id of tries) {
+    const t = id ? doc.templates?.find((x) => x.id === id) : undefined;
+    if (t) return t;
+  }
+  return undefined;
+}
+
+const hasType = (nodes: DNode[] | null | undefined, type: string): boolean =>
+  (nodes ?? []).some((n) => n.type === type || hasType(n.children, type));
+
+// addSidebar gives a template a sidebar on the right, making a sidebar
+// part first when the design has none. null when the template has no
+// content slot to sit beside.
+export function addSidebar(doc: Doc, templateId: string): Doc | null {
+  const next = clone(doc);
+  const tpl = next.templates?.find((t) => t.id === templateId);
+  if (!tpl || !hasType(tpl.nodes, "content")) return null;
+  let part = next.parts?.find((p) => p.area === "sidebar");
+  if (!part) {
+    const taken = new Set((next.parts ?? []).map((p) => p.id));
+    let id = "sidebar";
+    for (let n = 2; taken.has(id); n++) id = `sidebar-${n}`;
+    part = {
+      id,
+      name: "Sidebar",
+      area: "sidebar",
+      nodes: [
+        { type: "heading", props: { text: "About us", level: "3" } },
+        { type: "paragraph", props: { text: "A few words about the site, its opening hours or its latest news." } },
+      ],
+    };
+    next.parts = [...(next.parts ?? []), part];
+  }
+  tpl.sidebar = { part: part.id, side: "right" };
+  return next;
+}
+
+// setSidebar changes a template's sidebar; null removes it.
+export function setSidebar(doc: Doc, templateId: string, patch: { side?: "left" | "right"; width?: string } | null): Doc {
+  const next = clone(doc);
+  const tpl = next.templates?.find((t) => t.id === templateId);
+  if (!tpl?.sidebar) return doc;
+  if (patch === null) {
+    delete tpl.sidebar;
+    return next;
+  }
+  if (patch.side) tpl.sidebar.side = patch.side;
+  if (patch.width !== undefined) {
+    if (patch.width) tpl.sidebar.width = patch.width;
+    else delete tpl.sidebar.width;
+  }
+  return next;
+}
+
+// uniqueAreaName is a widget area name not yet used in the design.
+export function uniqueAreaName(doc: Doc): string {
+  const used = new Set<string>();
+  const walk = (nodes: DNode[] | null | undefined) => {
+    for (const n of nodes ?? []) {
+      if (n.type === "area" && n.props?.name) used.add(n.props.name);
+      walk(n.children);
+    }
+  };
+  for (const o of [...(doc.parts ?? []), ...(doc.templates ?? [])]) walk(o.nodes);
+  let name = "widgets";
+  for (let n = 2; used.has(name); n++) name = `widgets-${n}`;
+  return name;
+}
+
 // setMeta changes the design's description (the site tagline).
 export function setDescription(doc: Doc, description: string): Doc {
   const next = clone(doc);
@@ -820,7 +892,6 @@ export const specs: Spec[] = [
     type: "slideshow",
     label: "Slideshow",
     container: true,
-    pending: "R11",
     fields: [
       { key: "transition", label: "Transition", kind: "select", options: opts("", "slide", "fade") },
       { key: "interval", label: "Seconds per slide (2–30)", kind: "text" },
@@ -865,7 +936,6 @@ export const specs: Spec[] = [
     label: "Slide",
     container: true,
     parent: "slideshow",
-    pending: "R11",
     fields: [],
     make: () => ({ type: "slide", props: { minHeight: "50vh" }, children: [{ type: "heading", props: { text: "New slide" } }] }),
   },
@@ -874,12 +944,11 @@ export const specs: Spec[] = [
     label: "Widget area",
     container: true,
     notInPages: true,
-    pending: "R12",
     fields: [
       { key: "name", label: "Name (slug)", kind: "text", required: true },
       { key: "label", label: "Label in the CMS", kind: "text" },
     ],
-    make: () => ({ type: "area", props: { name: "widgets" } }),
+    make: (doc) => ({ type: "area", props: { name: uniqueAreaName(doc), label: "Widgets" } }),
   },
   {
     type: "part",
