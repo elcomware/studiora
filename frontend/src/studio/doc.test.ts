@@ -11,6 +11,7 @@ import {
   previewPosts,
   updatePart,
   updateSite,
+  setStorefrontLayout,
   tableAt,
   insertTableRow,
   insertTableColumn,
@@ -177,6 +178,17 @@ describe("pages", () => {
 
   it("updates fields", () => {
     expect(updatePage(simple(), "about", { title: "Our story" }).pages!.find((p) => p.id === "about")!.title).toBe("Our story");
+  });
+});
+
+describe("storefront layout assignments", () => {
+  it("assigns a real template, rejects missing layouts and restores the default on clearing", () => {
+    const source = simple();
+    const changed = setStorefrontLayout(source, "catalog", "page");
+    expect(source.site).toBeUndefined();
+    expect(changed.site?.storefront).toEqual({ catalog: "page" });
+    expect(setStorefrontLayout(changed, "cart", "not-a-template")).toBe(changed);
+    expect(setStorefrontLayout(changed, "catalog", "").site).toBeUndefined();
   });
 });
 

@@ -32,7 +32,27 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: docker info >/dev/null
-      - run: go test -tags fresh -count=1 -timeout 30m -v ./tests/fresh/
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - uses: oven-sh/setup-bun@v2
+      - name: Browser for the stock WooCommerce storefront
+        run: cd frontend && bun install --frozen-lockfile && bun x playwright install --with-deps chromium
+      - name: WooCommerce fresh-store smoke
+        env:
+          STUDIORA_WOO_BROWSER: "1"
+        run: go test -tags fresh -count=1 -timeout 10m -v -run '^TestWooCommerceStorefrontOnFreshWordPress$' ./tests/fresh/
+      - name: Other fresh WordPress scenarios
+        run: go test -tags fresh -count=1 -timeout 30m -v -skip '^(TestWooCommerceStorefrontOnFreshWordPress|TestNativeLanguagesOnFreshWordPress)$' ./tests/fresh/
+
+  fresh-wordpress-languages:
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: docker info >/dev/null
+      - run: go test -tags fresh -count=1 -timeout 10m -v -run '^TestNativeLanguagesOnFreshWordPress$' ./tests/fresh/
 
   studio-in-browser:
     runs-on: ubuntu-24.04

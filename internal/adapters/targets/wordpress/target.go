@@ -62,6 +62,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 		out = append(out, design.Issue{Path: "site.locales", Message: message})
 	}
+	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
+		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
+	}
 	if src.Kind == project.KindSite && !src.Live {
 		for _, name := range sortedKeys(src.Assets) {
 			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && !portableMedia(name) {

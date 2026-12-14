@@ -345,6 +345,19 @@ marker. The theme and content still install without that plugin. The
 WordPress-only recipient, delivery toggle and runtime tokens are not
 stored in `site.json`. See [Contact form setup](../WORDPRESS-CONTACT.md).
 
+### 2.10 Storefront layouts (M7, additive)
+
+`site.storefront` optionally names existing templates in four roles:
+`catalog`, `product`, `cart` and `checkout`. Each nonempty reference
+must name a template with a single content slot. WooCommerce export
+retains the authored regions around that slot. Shop and product slots use
+the native storefront body. Cart and checkout slots keep WordPress post
+content so WooCommerce can render the blocks from its assigned pages.
+An empty role uses the built-in storefront layout. Ordinary WordPress and
+HTML retain the source layouts but report that they do not instantiate
+a store. No catalog records, payment settings or orders are stored in the
+design.
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and

@@ -40,7 +40,7 @@ func TestPortableLocalePlanPreservesIdentitiesAndDrafts(t *testing.T) {
 		t.Fatalf("unexpected language group: %+v / %+v", first, french)
 	}
 	wxr := string(content["acme-content/content.xml"])
-	if !strings.Contains(wxr, "<guid>urn:studiora:page:"+french.Identity+"</guid>") ||
+	if !strings.Contains(wxr, "<guid>"+portableOrigin+"/records/localized-page/"+french.Identity+"</guid>") ||
 		!strings.Contains(wxr, "<wp:meta_key>"+localeMeta+"</wp:meta_key>") ||
 		!strings.Contains(wxr, "<wp:status>draft</wp:status>") ||
 		len(content["acme-content/assign-page-languages.php"]) == 0 {

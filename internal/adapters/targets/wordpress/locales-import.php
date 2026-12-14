@@ -57,7 +57,7 @@ foreach ( $plan['pages'] as $record ) {
 		'suppress_filters' => true,
 		'lang'             => '',
 	) );
-	if ( count( $matches ) !== 1 || $matches[0]->guid !== 'urn:studiora:page:' . $identity ) {
+	if ( count( $matches ) !== 1 || $matches[0]->guid !== 'https://studiora.invalid/records/localized-page/' . $identity ) {
 		WP_CLI::error( 'An exported page is missing, duplicated or was matched to a pre-existing page during import. No pages changed.' );
 	}
 	$id = (int) $matches[0]->ID;

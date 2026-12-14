@@ -67,7 +67,7 @@ func (p *portableLocalePlan) add(src ports.Source, item *wxrItem, page design.Pa
 	// GUIDs identify content independently of a WordPress site's rewritten
 	// link URLs. If the importer reused a page by title+date alone, its GUID
 	// will be different and the handoff will not edit it.
-	item.GUID = "urn:studiora:page:" + identity
+	item.GUID = portableOrigin + "/records/localized-page/" + identity
 	item.Meta = append(item.Meta, wxrMeta{Key: localeMeta, Value: wxrText{identity}})
 	p.Pages = append(p.Pages, portableLocalePage{
 		Identity: identity, Language: strings.ToLower(src.Design.PageLanguage(page)),
