@@ -142,6 +142,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		if p.Template != "" && p.Template != "page" && p.Template != "front-page" {
 			i.Meta = []wxrMeta{{Key: "_wp_page_template", Value: wxrText{p.Template}}}
 		}
+		i.Meta = append(i.Meta, portableSEOMeta(src, p.SEO)...)
 		if p.Home {
 			front = p.Title
 		}

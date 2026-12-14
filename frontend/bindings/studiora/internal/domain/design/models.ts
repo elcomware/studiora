@@ -300,6 +300,70 @@ export enum NodeType {
     NodeArea = "area",
 
     /**
+     * Batch S6b: embeds that ask the visitor before they load anything
+     * from another site.
+     * an OpenStreetMap map; props: lat, lng, zoom, label, height
+     */
+    NodeMap = "map",
+
+    /**
+     * a YouTube or Vimeo video; props: provider, video, title, ratio, start
+     */
+    NodeEmbed = "embed",
+
+    /**
+     * Batch S7 (ADR 0015): posts, designed in templates; their content
+     * stays in the CMS.
+     * the loop; children are the look of one post; props: count, layout, columns, source
+     */
+    NodePostList = "post-list",
+
+    /**
+     * props: level, link
+     */
+    NodePostTitle = "post-title",
+
+    /**
+     * the post's date
+     */
+    NodePostDate = "post-date",
+
+    /**
+     * the post's author
+     */
+    NodePostAuthor = "post-author",
+
+    /**
+     * props: words
+     */
+    NodePostExcerpt = "post-excerpt",
+
+    /**
+     * the featured image; props: ratio, link
+     */
+    NodePostImage = "post-image",
+
+    /**
+     * the post's categories, linked
+     */
+    NodePostCategories = "post-categories",
+
+    /**
+     * a link to the post; props: text
+     */
+    NodePostReadMore = "post-read-more",
+
+    /**
+     * links to more posts; props: style
+     */
+    NodePagination = "pagination",
+
+    /**
+     * where the page sits; props: separator, home
+     */
+    NodeBreadcrumbs = "breadcrumbs",
+
+    /**
      * Template structure (templates and parts only)
      * props: ref (part ID)
      */
@@ -331,7 +395,18 @@ export interface Page {
      */
     "template"?: string;
     "home"?: boolean;
+    "seo"?: PageSEO | null;
     "nodes": Node[] | null;
+}
+
+/**
+ * PageSEO is optional, portable metadata for one page.
+ */
+export interface PageSEO {
+    "title"?: string;
+    "description"?: string;
+    "shareImage"?: string;
+    "noIndex"?: boolean;
 }
 
 /**
@@ -426,6 +501,16 @@ export interface Site {
      * canvas, which runs no script).
      */
     "customJs"?: string;
+    "seo"?: SiteSEO | null;
+}
+
+/**
+ * SiteSEO supplies discovery defaults, without changing the visible
+ * website content or the CMS's own installation address.
+ */
+export interface SiteSEO {
+    "baseUrl"?: string;
+    "shareImage"?: string;
 }
 
 export interface Size {

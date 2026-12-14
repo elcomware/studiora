@@ -24,12 +24,15 @@ export const assetRef = (name: string) => `assets/${name}`;
 export const assetOf = (value: string) => (value.startsWith("assets/") ? value.slice("assets/".length) : "");
 
 export type MediaKind = "image" | "video";
-const accepts: Record<MediaKind | "any", string> = {
+type UploadKind = MediaKind | "sharing-image" | "any";
+const accepts: Record<UploadKind, string> = {
   image: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico",
   video: ".mp4,.webm,.ogv",
+  "sharing-image": ".png,.jpg,.jpeg,.webp",
   any: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico,.mp4,.webm,.ogv",
 };
 const isVideo = (a: Asset) => a.kind === "video";
+const sharingImage = (name: string) => /\.(?:png|jpe?g|webp)$/i.test(name);
 
 // readBase64 reads a file as base64, the form JSON carries bytes in.
 function readBase64(file: File): Promise<string> {
@@ -97,7 +100,7 @@ export function useAssets(dir: string, projectId: string, revision: number): Ass
 }
 
 // UploadButton opens the file chooser and uploads the chosen files.
-export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: string; kind?: MediaKind | "any" }) {
+export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: string; kind?: UploadKind }) {
   const kind = props.kind ?? "image";
   const assets = useAssetsContext();
   const input = useRef<HTMLInputElement>(null);
@@ -115,9 +118,17 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
         hidden
         multiple
         accept={accepts[kind]}
-        aria-label={kind === "video" ? "Video files" : kind === "any" ? "Image or video files" : "Image files"}
+        aria-label={
+          kind === "video"
+            ? "Video files"
+            : kind === "any"
+              ? "Image or video files"
+              : kind === "sharing-image"
+                ? "Sharing image files"
+                : "Image files"
+        }
         onChange={async (e) => {
-          const files = [...(e.target.files ?? [])];
+          const files = [...(e.target.files ?? [])].filter((file) => kind !== "sharing-image" || sharingImage(file.name));
           e.target.value = "";
           setBusy(true);
           let last: Asset | null = null;
@@ -196,11 +207,12 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
 
 // MediaField: pick an image or video from the project, upload one, or
 // type a web address.
-function MediaField(props: { id: string; value: string; onChange: (v: string) => void; kind: MediaKind }) {
+function MediaField(props: { id: string; value: string; onChange: (v: string) => void; kind: Exclude<UploadKind, "any"> }) {
   const assets = useAssetsContext();
   const current = assetOf(props.value);
   const choice = current || (props.value ? "__url" : "");
   const video = props.kind === "video";
+  const sharing = props.kind === "sharing-image";
   return (
     <div className="image-field">
       {current &&
@@ -217,15 +229,15 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
       >
         <option value="">None</option>
         {assets?.list
-          .filter((a) => isVideo(a) === video)
+          .filter((a) => isVideo(a) === video && (!sharing || sharingImage(a.name)))
           .map((a) => (
             <option key={a.name} value={a.name}>
               {a.name}
             </option>
           ))}
-        <option value="__url">Web address…</option>
+        {!sharing && <option value="__url">Web address…</option>}
       </select>
-      {choice === "__url" && (
+      {!sharing && choice === "__url" && (
         <input
           aria-label={video ? "Video web address" : "Image web address"}
           value={props.value}
@@ -241,6 +253,11 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
 // ImageField: pick an image from the project, upload one, or type a URL.
 export const ImageField = (props: { id: string; value: string; onChange: (v: string) => void }) => (
   <MediaField {...props} kind="image" />
+);
+
+// ShareImageField uses a local image small enough to include in an export.
+export const ShareImageField = (props: { id: string; value: string; onChange: (v: string) => void }) => (
+  <MediaField {...props} kind="sharing-image" />
 );
 
 // VideoField: the same for the video element's file (MP4 or WebM).

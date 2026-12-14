@@ -215,6 +215,23 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     fail "the imported draft is public"
   wp plugin deactivate wordpress-importer >/dev/null
   pass "portable content imports natively; existing pages, draft state and bundled media are preserved"
+
+  [[ $imported == *'<title>Fresh launch search title</title>'* &&
+     $imported == *'property="og:description" content="Native discovery description"'* &&
+     $imported == *'name="twitter:card" content="summary_large_image"'* &&
+     $imported != *'static.example.test'* ]] || fail "imported page SEO did not use native site configuration"
+  about_id=$(wp eval 'echo get_page_by_path("about")->ID;')
+  about=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$about_id")
+  grep -qE 'name="robots"[^>]*noindex' <<<"$about" || fail "the public page has no noindex directive"
+  sitemap=$(wp eval '
+    $about = get_page_by_path("about");
+    $server = wp_sitemaps_get_server();
+    $urls = $server->registry->get_provider("posts")->get_url_list(1,"page");
+    echo wp_json_encode(array("about"=>get_permalink($about), "urls"=>array_column($urls,"loc")));
+  ') || fail "WordPress page sitemap could not be read"
+  printf '%s' "$sitemap" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["urls"] and data["about"] not in data["urls"]' ||
+    fail "a noindex page reached the WordPress sitemap"
+  pass "imported search title, social metadata, noindex and native WordPress sitemap render without the companion plugin"
 fi
 
 else

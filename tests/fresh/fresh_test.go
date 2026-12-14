@@ -174,7 +174,10 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 }
 
 func portableContent(d *design.Document) []string {
+	d.Site = &design.Site{SEO: &design.SiteSEO{BaseURL: "https://static.example.test/studio/", ShareImage: "assets/studiora-fixture.png"}}
 	d.Pages[0].Title = "Imported Studiora Home"
+	d.Pages[0].SEO = &design.PageSEO{Title: "Fresh launch search title", Description: "Native discovery description"}
+	d.Pages[1].SEO = &design.PageSEO{NoIndex: true}
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
 		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset"}},

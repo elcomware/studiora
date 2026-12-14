@@ -10,7 +10,7 @@ const AssetPrefix = "assets/"
 
 // AssetUses counts the references to a design asset ("logo.png") in node
 // props (any device), style tokens and the website settings (favicon and
-// theme thumbnail), so a file in use is never deleted.
+// theme thumbnail and sharing images), so a file in use is never deleted.
 func (d Document) AssetUses(name string) int {
 	ref := AssetPrefix + name
 	n := 0
@@ -30,6 +30,9 @@ func (d Document) AssetUses(name string) int {
 	}
 	for _, p := range d.Pages {
 		walk(p.Nodes)
+		if p.SEO != nil && p.SEO.ShareImage == ref {
+			n++
+		}
 	}
 	for _, p := range d.Parts {
 		walk(p.Nodes)
@@ -39,6 +42,9 @@ func (d Document) AssetUses(name string) int {
 	}
 	if d.Site != nil {
 		count(map[string]string{"icon": d.Site.Icon, "thumbnail": d.Site.Thumbnail})
+		if d.Site.SEO != nil && d.Site.SEO.ShareImage == ref {
+			n++
+		}
 	}
 	count(d.Tokens.Body)
 	for _, el := range d.Tokens.Elements {

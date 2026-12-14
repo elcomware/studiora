@@ -29,13 +29,14 @@ func ContentRoot(slug string) string { return slug + "-content" }
 type LivePage struct {
 	// ID is the design page id; the plugin finds the WordPress page by it,
 	// so renaming a slug updates the page instead of making a new one.
-	ID       string `json:"id"`
-	Slug     string `json:"slug"`
-	Title    string `json:"title"`
-	Status   string `json:"status"` // "publish" or "draft"
-	Front    bool   `json:"front,omitempty"`
-	Template string `json:"template,omitempty"` // custom page template id
-	Content  string `json:"content"`            // serialized block markup
+	ID       string          `json:"id"`
+	Slug     string          `json:"slug"`
+	Title    string          `json:"title"`
+	Status   string          `json:"status"` // "publish" or "draft"
+	Front    bool            `json:"front,omitempty"`
+	Template string          `json:"template,omitempty"` // custom page template id
+	Content  string          `json:"content"`            // serialized block markup
+	SEO      *design.PageSEO `json:"seo,omitempty"`
 }
 
 type liveContent struct {
@@ -57,9 +58,15 @@ func compileLiveContent(src ports.Source) (export.Bundle, error) {
 		if tpl == "page" || tpl == "front-page" {
 			tpl = ""
 		}
+		seo := p.SEO
+		if seo != nil {
+			checked := *seo
+			checked.ShareImage = themeSEOImage(src, seo.ShareImage)
+			seo = &checked
+		}
 		out.Pages = append(out.Pages, LivePage{
 			ID: p.ID, Slug: p.Slug, Title: p.Title, Status: status, Front: p.Home,
-			Template: tpl, Content: w.b.String(),
+			Template: tpl, Content: w.b.String(), SEO: seo,
 		})
 	}
 	b, err := json.MarshalIndent(out, "", "  ")

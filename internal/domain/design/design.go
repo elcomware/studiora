@@ -45,7 +45,8 @@ type Site struct {
 	CustomCSS string `json:"customCss,omitempty"`
 	// CustomJS is loaded on every page of the exported site (never on the
 	// canvas, which runs no script).
-	CustomJS string `json:"customJs,omitempty"`
+	CustomJS string   `json:"customJs,omitempty"`
+	SEO      *SiteSEO `json:"seo,omitempty"`
 }
 
 // Meta describes the design as a product (theme name, version).
@@ -168,6 +169,7 @@ type Page struct {
 	Status   PageStatus `json:"status"`
 	Template string     `json:"template,omitempty"` // default "page"; home uses "front-page" when present
 	Home     bool       `json:"home,omitempty"`
+	SEO      *PageSEO   `json:"seo,omitempty"`
 	Nodes    []Node     `json:"nodes"`
 }
 

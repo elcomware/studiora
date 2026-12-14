@@ -212,19 +212,26 @@ function postGroups(ctx: TabContext): Group[] {
 
 // focusField puts the cursor in a field of the panel that just opened,
 // opening the folded section that holds it first.
-const focusField = (id: string) =>
+const focusField = (id: string) => {
+  const origin = document.activeElement;
+  // The inspector may mount after a few frames. Don't steal focus if the
+  // user has already moved to another control in the meantime.
+  const canFocus = () => document.activeElement === origin || document.activeElement === document.body;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
+      if (!canFocus()) return;
       const details = document.getElementById(id)?.closest("details");
       if (details && !details.open) details.open = true;
       // Opening re-renders the section; focus once that settles.
       requestAnimationFrame(() => {
+        if (!canFocus()) return;
         const el = document.getElementById(id);
         el?.focus();
         el?.scrollIntoView({ block: "nearest" });
       });
     }),
   );
+};
 
 // siteCmd opens Website settings at one of its fields (R15).
 const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command =>
