@@ -222,7 +222,26 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported != *'static.example.test'* ]] || fail "imported page SEO did not use native site configuration"
   about_id=$(wp eval 'echo get_page_by_path("about")->ID;')
   about=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$about_id")
-  grep -qE 'name="robots"[^>]*noindex' <<<"$about" || fail "the public page has no noindex directive"
+  # WordPress emits its native robots tag with single-quoted attributes.
+  # Check the actual directive, not the renderer's choice of quote style.
+  [ "$(wp post meta get "$about_id" _studiora_seo_noindex)" = "1" ] || fail "the imported page lost its noindex setting"
+  printf '%s' "$about" | python3 -c '
+from html.parser import HTMLParser
+import sys
+
+class Robots(HTMLParser):
+    noindex = False
+
+    def handle_starttag(self, tag, attrs):
+        meta = dict(attrs)
+        if tag == "meta" and (meta.get("name") or "").lower() == "robots":
+            directives = [value.strip().lower() for value in (meta.get("content") or "").split(",")]
+            self.noindex |= "noindex" in directives
+
+robots = Robots()
+robots.feed(sys.stdin.read())
+sys.exit(0 if robots.noindex else 1)
+' || fail "the public page has no noindex directive"
   sitemap=$(wp eval '
     $about = get_page_by_path("about");
     $server = wp_sitemaps_get_server();
