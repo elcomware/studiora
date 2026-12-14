@@ -415,10 +415,8 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0; background: #f8f8f8; border-right: 1px solid var(--line); border-left: 1px solid var(--line); min-height: 0; }
 .rail-label { writing-mode: vertical-rl; font-size: 11px; color: #6e6e6e; letter-spacing: .02em; }
 .page-find { font: inherit; width: 100%; padding: 4px 6px; margin-bottom: 8px; border: 1px solid #c8c8c8; border-radius: 2px; }
-.structure-panel { display: flex; flex-direction: column; gap: 6px; }
-.structure-panel h3 { margin: 4px 0 0; }
 
-/* Rulers (page pixels) and guides over the canvas. */
+/* Rulers, manual guides and the page-pixel grid over the canvas. */
 .canvas-stage.with-rulers { padding: 28px 10px 10px 28px; }
 .ruler { position: absolute; background: #fbfbfb; cursor: copy; overflow: hidden; }
 .ruler line { stroke: #8a8a8a; stroke-width: 1; shape-rendering: crispEdges; }
@@ -426,6 +424,16 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .ruler-x { left: 0; top: -19px; border-bottom: 1px solid #cfcfcf; }
 .ruler-y { top: 0; left: -19px; border-right: 1px solid #cfcfcf; }
 .ruler-corner { position: absolute; left: -19px; top: -19px; width: 18px; height: 18px; font-size: 8px; color: #8a8a8a; display: grid; place-items: center; background: #f0f0f0; }
+.canvas-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  /* Paired light and dark edges keep lines visible over both kinds of page. */
+  background-image:
+    linear-gradient(to right, #18274255 1px, #ffffff45 1px, #ffffff45 2px, transparent 2px),
+    linear-gradient(to bottom, #18274255 1px, #ffffff45 1px, #ffffff45 2px, transparent 2px);
+}
 .guides { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
 .guide { position: absolute; pointer-events: auto; }
 .guide::after { content: ""; position: absolute; background: #00b7c3; }
@@ -546,3 +554,30 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
   width: max-content;
   z-index: 3;
 }
+
+/* Site and page tools share a wide, native modal rather than taking over the Inspector. */
+.managed-dialog { color: var(--ink, #252525); border: 1px solid var(--line); box-sizing: border-box; }
+.managed-dialog::backdrop { background: rgb(18 24 31 / 42%); }
+.studio-tool-dialog { width: min(710px, calc(100vw - 28px)); max-height: min(86vh, 780px); padding: 0; overflow: hidden; }
+.studio-tool-dialog[open] { display: flex; flex-direction: column; }
+.studio-tool-header { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 13px 16px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.studio-tool-header h2 { margin: 0 0 4px; font-size: 17px; }
+.studio-tool-header p { margin: 0; }
+.studio-tool-body { padding: 14px 16px 18px; overflow: auto; min-height: 0; }
+.tool-fields { display: flex; flex-direction: column; gap: 10px; }
+.tool-fields > details { border-block-start: 1px solid var(--line); padding-block: 8px; }
+.tool-fields > details summary { cursor: pointer; font-weight: 600; }
+.tool-fields > details .field { margin-top: 8px; }
+.inspector-tabs { display: flex; gap: 2px; padding-block: 2px; border-bottom: 1px solid var(--line); }
+.inspector-tabs button { flex: 1; min-width: 0; padding: 5px 7px; background: transparent; border-color: transparent; border-radius: 2px; font-size: 12px; }
+.inspector-tabs button[aria-selected="true"] { background: var(--pressed); border-color: var(--pressed-line); font-weight: 600; }
+.inspector-pane:not([hidden]) { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.inspector-pane > .style-editor { border-top: 0; padding-top: 2px; }
+.inspector-actions { border-block-start: 1px solid var(--line); margin-top: 2px; padding-top: 8px; flex-wrap: wrap; }
+.inspector-empty { padding: 10px 2px; }
+.inspector-empty h3 { margin: 0 0 5px; font-size: 14px; }
+.inspector-empty p { margin: 0 0 9px; }
+.studio-tool-status { border-block-start: 1px solid var(--line); padding: 7px 16px; font-size: 12px; }
+.studio-tool-issues { margin: 5px 0 0; padding-inline-start: 17px; color: #9e2424; }
+.inspector-panel-actions { display: flex; align-items: center; gap: 6px; }
+.inspector-panel-actions .link { padding: 1px 2px; }

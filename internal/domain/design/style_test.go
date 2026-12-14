@@ -50,7 +50,7 @@ func TestS1Refusals(t *testing.T) {
 	}{
 		{"unknown property", map[string]string{"colour": "accent"}, `has no property "colour"`},
 		{"unknown device", map[string]string{"padding@watch": "1rem"}, `unknown device "watch"`},
-		{"content prop per device", map[string]string{"text@mobile": "x"}, `unknown device "mobile"`},
+		{"text per mobile", map[string]string{"text@mobile": "x"}, `"text" cannot differ per device`},
 		{"text per device", map[string]string{"text@tablet": "x"}, `"text" cannot differ per device`},
 		{"bad colour", map[string]string{"borderColor": "pink"}, `unknown colour "pink"`},
 		{"five box values", map[string]string{"padding": "1px 1px 1px 1px 1px"}, "1 to 4 values"},
@@ -138,5 +138,21 @@ func TestStylePropsTable(t *testing.T) {
 	}
 	if len(Breakpoints) != 2 || Breakpoints[0].Device != DeviceTablet {
 		t.Fatalf("breakpoints = %v", Breakpoints)
+	}
+}
+
+func TestBoxDimensionsAcceptResponsiveLengths(t *testing.T) {
+	valid := withProps(load(t, "simple"), map[string]string{
+		"boxWidth": "60%", "boxHeight": "12rem", "minWidth": "200px",
+		"maxHeight@desktop": "50vh", "boxWidth@tablet": "24rem", "boxWidth@mobile": "90%",
+	})
+	if got := issues(t, valid); len(got) != 0 {
+		t.Fatalf("valid box dimensions refused: %v", got)
+	}
+	for _, bad := range []string{"-5px", "12", "12px; color:red"} {
+		invalid := withProps(load(t, "simple"), map[string]string{"boxHeight": bad})
+		if got := strings.Join(issues(t, invalid), "\n"); !strings.Contains(got, "boxHeight must be a CSS length") {
+			t.Fatalf("unsafe or invalid height %q was not rejected: %s", bad, got)
+		}
 	}
 }

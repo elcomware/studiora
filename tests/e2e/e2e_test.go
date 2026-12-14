@@ -81,7 +81,7 @@ func TestStudioInBrowser(t *testing.T) {
 	base := "http://" + ln.Addr().String()
 
 	spec := os.Getenv("STUDIORA_E2E_SPEC")
-	specs := []string{"e2e/studio.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/live-feedback.spec.ts", "e2e/canvas-media.spec.ts"}
+	specs := []string{"e2e/studio.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/live-feedback.spec.ts", "e2e/canvas-media.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/measurements.spec.ts", "e2e/region-layouts.spec.ts"}
 	if spec != "" {
 		specs = []string{spec}
 	}

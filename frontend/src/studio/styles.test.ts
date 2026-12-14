@@ -1,6 +1,6 @@
 import styleGo from "../../../internal/domain/design/style.go?raw";
 import { describe, expect, it } from "vitest";
-import { inheritedStyle, styleCount, styleKey, styleProps, wholeProps } from "./styles";
+import { inheritedStyle, matchesRenderedStyle, previewStyleDevice, styleCount, styleKey, styleProps, wholeProps } from "./styles";
 
 // The Go table is the authority: same keys, kinds and allowed values.
 describe("style properties", () => {
@@ -28,13 +28,22 @@ describe("style properties", () => {
   it("device keys and inheritance (mobile first)", () => {
     expect(styleKey("padding", "")).toBe("padding");
     expect(styleKey("padding", "tablet")).toBe("padding@tablet");
-    const n = { type: "group", props: { padding: "1rem", "padding@tablet": "2rem", color: "accent" } };
+    expect(styleKey("padding", "mobile")).toBe("padding@mobile");
+    const n = { type: "group", props: { padding: "1rem", "padding@mobile": "0.5rem", "padding@tablet": "2rem", color: "accent" } };
     expect(inheritedStyle(n, "padding", "")).toBe("");
+    expect(inheritedStyle(n, "padding", "mobile")).toBe("1rem");
     expect(inheritedStyle(n, "padding", "tablet")).toBe("1rem");
     expect(inheritedStyle(n, "padding", "desktop")).toBe("2rem");
     expect(inheritedStyle(n, "color", "desktop")).toBe("accent");
     expect(styleCount(n, "")).toBe(2);
+    expect(styleCount(n, "mobile")).toBe(1);
     expect(styleCount(n, "tablet")).toBe(1);
     expect(styleCount(n, "desktop")).toBe(0);
+    expect([599.99, 600, 1024].map(previewStyleDevice)).toEqual(["mobile", "tablet", "desktop"]);
+    expect(matchesRenderedStyle(n, "padding", "", "mobile")).toBe(false);
+    expect(matchesRenderedStyle(n, "padding", "mobile", "mobile")).toBe(true);
+    expect(matchesRenderedStyle(n, "padding", "mobile", "tablet")).toBe(false);
+    expect(matchesRenderedStyle(n, "color", "", "mobile")).toBe(true);
+    expect(matchesRenderedStyle(n, "padding", "", "desktop")).toBe(false);
   });
 });

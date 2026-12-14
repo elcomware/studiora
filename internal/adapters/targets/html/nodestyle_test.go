@@ -21,6 +21,7 @@ func styledDoc(t *testing.T) (*design.Document, design.Node) {
 		"text":           "Styled",
 		"padding":        "md 2px",
 		"padding@tablet": "3rem",
+		"padding@mobile": "0.75rem",
 		"background":     d.Tokens.Colors[1].Slug,
 		"shadow":         "small",
 		"fontFamily":     d.Tokens.Fonts[0].Slug,
@@ -47,6 +48,7 @@ func TestNodeStylesCompileMobileFirst(t *testing.T) {
 		"--spacing-md: 1.5rem;",
 		"." + cls + " { background-color: var(--color-" + c + "); font-family: var(--font-" + f + "); padding: var(--spacing-md) 2px; box-shadow: " + design.Shadows["small"] + "; }",
 		"@media (min-width: 600px) {\n  ." + cls + " { padding: 3rem; }\n}",
+		"@media (width < 600px) {\n  ." + cls + " { padding: 0.75rem; }\n}",
 		"@media (min-width: 1024px) {\n  ." + cls + " { display: none !important; }\n}",
 	} {
 		if !strings.Contains(css, want) {

@@ -3,13 +3,25 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, type Doc, type PostView } from "./doc";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
+import { measureElement, type RenderedElement } from "./measurements";
+import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
 
 // The iframe is a persistent, scriptless canvas. Go renders the current
 // in-memory design, independently of autosave, using the HTML target.
 type CanvasDraft = { design: Doc; pageId: string; view: PostView };
 
+// Grid spacing is in document pixels, just like rulers and guides.
+const GRID_STEP = 24;
+
 const overlayCSS = `
+@media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
 [data-studiora] { cursor: pointer; }
+:where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
+  min-block-size: 34px; min-inline-size: min(100%, 28px); outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
+}
+.columns[data-studiora]:not(:has(> .column > :not(.studiora-background-video))) {
+  min-inline-size: min(100%, 9rem);
+}
 [data-studiora]:hover { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
 [data-studiora-issue] { outline: 2px solid #dc2626 !important; outline-offset: 2px; }
@@ -27,12 +39,16 @@ export function Canvas(props: {
   // up) show as they will on a desktop.
   width: number;
   onSelect: (path: string) => void;
+  onMeasure?: (element: RenderedElement | null) => void;
+  onAddAt?: (path: string) => void;
+  onDeleteAt?: (path: string) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   // Rulers along the top and left, in the page's own pixels; guides are
   // lines at page positions (x from the left, y from the top of the page),
   // added by clicking a ruler, moved by dragging, removed by double-click.
   rulers?: boolean;
   showGuides?: boolean;
+  showGrid?: boolean;
   guides?: Guides;
   onGuides?: (g: Guides) => void;
   // rtl shows the page right to left (atlas Preview RTL) without changing
@@ -50,12 +66,15 @@ export function Canvas(props: {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [context, setContext] = useState<CanvasContext | null>(null);
   const [scrollY, setScrollY] = useState(0);
   const [pageHeight, setPageHeight] = useState(0);
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
   const revealNext = useRef(false);
+  const selectWithoutReveal = useRef(false);
+  const requestMeasure = useRef<() => void>();
   const applyDirection = (doc: Document) => {
     const direction = current.current.rtl ? "rtl" : originalDirection.current;
     if (direction) doc.documentElement.dir = direction;
@@ -79,10 +98,48 @@ export function Canvas(props: {
   useEffect(() => {
     if (!document) return;
     revealNext.current = !!props.selected && appliedView.current?.design !== current.current.design;
-    if (!revealNext.current) mark(document, true);
+    if (!revealNext.current) mark(document, !selectWithoutReveal.current);
+    selectWithoutReveal.current = false;
   }, [document, props.selected]);
   useEffect(() => { if (document) mark(document, false); }, [document, props.issuePaths]);
   useEffect(() => { if (document) applyDirection(document); }, [document, props.rtl]);
+
+  useEffect(() => {
+    const doc = document;
+    const win = doc?.defaultView;
+    if (!doc || !win) return;
+    let target: Element | null = null;
+    let tick = 0;
+    const observer = new ResizeObserver(queue);
+    function queue() {
+      if (tick) return;
+      tick = requestAnimationFrame(() => {
+        tick = 0;
+        const { selected, onMeasure } = current.current;
+        const node = selected ? doc!.querySelector(`[data-studiora="${CSS.escape(selected)}"]`) : null;
+        if (node !== target) {
+          if (target) observer.unobserve(target);
+          if (node) observer.observe(node);
+          target = node;
+        }
+        onMeasure?.(node ? measureElement(node, selected) : null);
+      });
+    }
+    requestMeasure.current = queue;
+    win.addEventListener("resize", queue);
+    doc.fonts?.addEventListener("loadingdone", queue);
+    queue();
+    return () => {
+      requestMeasure.current = undefined;
+      if (tick) cancelAnimationFrame(tick);
+      observer.disconnect();
+      win.removeEventListener("resize", queue);
+      doc.fonts?.removeEventListener("loadingdone", queue);
+    };
+  }, [document]);
+
+  useEffect(() => { requestMeasure.current?.(); }, [props.selected, props.width, props.rtl]);
+
 
   useEffect(() => {
     const doc = document, win = doc?.defaultView;
@@ -96,14 +153,43 @@ export function Canvas(props: {
       setPageHeight(doc.documentElement.scrollHeight);
     };
     const select = (event: MouseEvent) => {
+      if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
       const el = (event.target as Element | null)?.closest?.("[data-studiora]");
+      setContext(null);
       onSelect.current(el?.getAttribute("data-studiora") ?? "");
     };
     const blockSubmit = (event: SubmitEvent) => event.preventDefault();
-    const shortcut = (event: KeyboardEvent) => current.current.onKeyDown?.(event);
+    const openContext = (path: string, x: number, y: number) => {
+      if (!current.current.onAddAt && !current.current.onDeleteAt) return;
+      if (path !== current.current.selected) {
+        selectWithoutReveal.current = true;
+        onSelect.current(path);
+      }
+      setContext({ path, x, y });
+    };
+    const rightClick = (event: MouseEvent) => {
+      const path = (event.target as Element | null)?.closest?.("[data-studiora]")?.getAttribute("data-studiora");
+      if (!path) { setContext(null); return; }
+      event.preventDefault();
+      openContext(path, event.clientX, event.clientY);
+    };
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        const path = current.current.selected;
+        const el = path && doc.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
+        const bounds = el && el.getBoundingClientRect();
+        if (bounds) {
+          event.preventDefault();
+          openContext(path, bounds.left + Math.min(12, bounds.width), bounds.top + Math.min(12, bounds.height));
+          return;
+        }
+      }
+      current.current.onKeyDown?.(event);
+    };
     doc.addEventListener("click", select, true);
+    doc.addEventListener("contextmenu", rightClick, true);
     doc.addEventListener("submit", blockSubmit, true);
     doc.addEventListener("keydown", shortcut, true);
     win.addEventListener("scroll", track, { passive: true });
@@ -131,6 +217,7 @@ export function Canvas(props: {
         appliedView.current = draft;
         mark(doc, revealNext.current);
         revealNext.current = false;
+        requestMeasure.current?.();
         track();
         setFailed(false);
         setReady(true);
@@ -147,6 +234,7 @@ export function Canvas(props: {
       observer.disconnect();
       overlay.remove();
       doc.removeEventListener("click", select, true);
+      doc.removeEventListener("contextmenu", rightClick, true);
       doc.removeEventListener("submit", blockSubmit, true);
       doc.removeEventListener("keydown", shortcut, true);
       win.removeEventListener("scroll", track);
@@ -154,6 +242,7 @@ export function Canvas(props: {
   }, [document, endpoint]);
 
   const { design, pageId, view } = props;
+  useEffect(() => { setContext(null); }, [pageId, view]);
   const lastEdit = useRef({ design, pageId, view, selected: props.selected });
   useLayoutEffect(() => {
     const previous = lastEdit.current;
@@ -166,7 +255,10 @@ export function Canvas(props: {
     if (!after || before?.type !== after.type || !["heading", "paragraph", "list-item"].includes(after.type) ||
       before.props?.rich || after.props?.rich || before.props?.text === after.props?.text) return;
     const el = document.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
-    if (el && !el.children.length) el.textContent = after.props?.text ?? "";
+    if (el && !el.children.length) {
+      el.textContent = after.props?.text ?? "";
+      requestMeasure.current?.();
+    }
   }, [document, design, pageId, view, props.selected]);
 
   useEffect(() => {
@@ -193,6 +285,7 @@ export function Canvas(props: {
   }, []);
   const scale = room.w > 0 ? Math.min(1, room.w / props.width) : 1;
   const viewH = room.h > 0 ? room.h / scale : 0;
+  const gridStep = GRID_STEP * scale;
   const guides = props.guides ?? { x: [], y: [] };
   const setGuides = (g: Guides) => props.onGuides?.(g);
   return (
@@ -218,6 +311,16 @@ export function Canvas(props: {
               px
             </span>
           </>
+        )}
+        {ready && props.showGrid && (
+          <div
+            className="canvas-grid"
+            aria-hidden="true"
+            style={{
+              backgroundSize: `${gridStep}px ${gridStep}px`,
+              backgroundPosition: `0 ${-(scrollY % GRID_STEP) * scale}px`,
+            }}
+          />
         )}
         {props.showGuides && (
           <div className="guides" data-page-height={pageHeight}>
@@ -261,6 +364,14 @@ export function Canvas(props: {
             transform: scale < 1 ? `scale(${scale})` : undefined,
           }}
         />
+        {ready && document && props.selected && (props.onAddAt || props.onDeleteAt) && (
+          <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
+            onAdd={props.onAddAt} onDelete={props.onDeleteAt} />
+        )}
+        {ready && document && context && context.path === props.selected && (
+          <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+            onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt} />
+        )}
         {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
         {failed && (
           <div className="canvas-status" role="status">

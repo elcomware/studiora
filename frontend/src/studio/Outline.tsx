@@ -1,8 +1,24 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { spec, type DNode, type Page } from "./doc";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import "./editor-panels.css";
+
+const blockIcons = new Map<string, IconName>([
+  ["group", "group"], ["columns", "columns"], ["column", "sidebar"],
+  ["heading", "heading"], ["paragraph", "paragraph"], ["list", "list"],
+  ["image", "image"], ["gallery", "image"], ["video", "video"],
+  ["button", "button"], ["spacer", "spacer"], ["menu", "menu"],
+  ["site-title", "title"], ["page-title", "title"], ["site-logo", "logo"],
+  ["part", "part"], ["post-list", "posts"], ["breadcrumbs", "breadcrumbs"],
+]);
+
+function OutlineLabel({ icon, label }: { icon: IconName; label: string }) {
+  return <span className="outline-label">
+    <Icon name={icon} size={16} />
+    <span className="outline-clip"><bdi>{label}</bdi></span>
+  </span>;
+}
 
 export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: {
   pages: Page[] | null | undefined;
@@ -26,14 +42,11 @@ export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: 
             <button className={p.id === activeId ? "row active outline-page" : "row outline-page"}
               aria-current={p.id === activeId ? "page" : undefined} aria-label={p.title}
               aria-describedby={`${metaPrefix}-${index}`} title={p.title} onClick={() => onPage(p.id)}>
-              <Icon name="page" size={15} />
-              <span className="outline-page-copy">
-                <span className="outline-clip">{p.title}</span>
-                <small className="outline-page-meta" id={`${metaPrefix}-${index}`}>
-                  {p.home && <span>{text("studio.home")}</span>}
-                  <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
-                </small>
-              </span>
+              <OutlineLabel icon="page" label={p.title} />
+              <small className="outline-page-meta" id={`${metaPrefix}-${index}`}>
+                {p.home && <span>{text("studio.home")}</span>}
+                <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
+              </small>
             </button>
           </li>
         ))}
@@ -42,7 +55,9 @@ export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: 
         <p role="status">{text(query ? "studio.outlineNoMatches" : "studio.outlineNoPages")}</p>
         {query && <button className="link" onClick={() => onFind("")}>{text("studio.outlineClear")}</button>}
       </div>}
-      <button className="outline-add" onClick={onAdd}>+ {text("studio.addPage")}</button>
+      <button className="outline-add" type="button" onClick={onAdd}>
+        <OutlineLabel icon="pageAdd" label={text("studio.addPage")} />
+      </button>
     </section>
   );
 }
@@ -52,17 +67,18 @@ type NodeOutlineProps = {
   scope: string;
   selected: string;
   onSelect: (path: string) => void;
+  renderNodeDetails?: (node: DNode) => ReactNode;
 };
 
-export function NodeOutline({ nodes, scope, selected, onSelect }: NodeOutlineProps) {
+export function NodeOutline({ nodes, scope, selected, onSelect, renderNodeDetails }: NodeOutlineProps) {
   if (!nodes?.length) return null;
   return <ul className="tree outline-nodes">{nodes.map((node, index) => {
     const path = `${scope}/${index}`;
-    return <OutlineNode key={path} node={node} path={path} selected={selected} onSelect={onSelect} />;
+    return <OutlineNode key={path} node={node} path={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} />;
   })}</ul>;
 }
 
-function OutlineNode({ node, path, selected, onSelect }: Omit<NodeOutlineProps, "nodes" | "scope"> & {
+function OutlineNode({ node, path, selected, onSelect, renderNodeDetails }: Omit<NodeOutlineProps, "nodes" | "scope"> & {
   node: DNode; path: string;
 }) {
   const { text, caption } = useText();
@@ -73,6 +89,8 @@ function OutlineNode({ node, path, selected, onSelect }: Omit<NodeOutlineProps, 
   const kind = caption(spec(node.type)?.label ?? node.type);
   const content = node.props?.text?.trim().replace(/\s+/g, " ");
   const label = content ? `${kind}: ${content.slice(0, 100)}` : kind;
+  const details = renderNodeDetails?.(node);
+  const detailsId = useId();
   return <li>
     <div className="outline-node-line" data-descendant={activeDescendant || undefined}>
       {hasChildren ? <button className="outline-disclosure" type="button" aria-expanded={open}
@@ -82,10 +100,12 @@ function OutlineNode({ node, path, selected, onSelect }: Omit<NodeOutlineProps, 
       </button> : <span className="outline-disclosure-spacer" aria-hidden="true" />}
       <button className={selected === path ? "row active" : "row"} type="button"
         aria-current={selected === path ? "true" : undefined} data-outline-path={path}
+        aria-label={label} aria-describedby={details != null ? detailsId : undefined}
         title={label} onClick={() => onSelect(path)}>
-        <span className="outline-clip">{label}</span>
+        <OutlineLabel icon={blockIcons.get(node.type) ?? (hasChildren ? "group" : "part")} label={label} />
+        {details != null && <small id={detailsId} className="outline-node-meta">{details}</small>}
       </button>
     </div>
-    {hasChildren && open && <NodeOutline nodes={node.children ?? null} scope={path} selected={selected} onSelect={onSelect} />}
+    {hasChildren && open && <NodeOutline nodes={node.children ?? null} scope={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} />}
   </li>;
 }

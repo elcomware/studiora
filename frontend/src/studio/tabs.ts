@@ -16,7 +16,6 @@ import {
   pageTitleOf,
   togglePageTitle,
   rowOf,
-  makeRow,
   updateTokens,
   insert,
   setProp,
@@ -39,6 +38,7 @@ import {
   postTemplate,
 } from "./doc";
 import type { Command, Group, Tab } from "./Ribbon";
+import { containerPlacement } from "./containerPlacement";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
@@ -56,11 +56,12 @@ export type TabContext = {
   page: Page | undefined;
   selected: string;
   select: (path: string) => void;
-  showPanel: (p: Panel) => void;
+  showPanel: (p: Panel, focusId?: string, target?: { menuId?: string; partId?: string }) => void;
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
   deletePage: () => void;
   insertElement: (type: string) => void;
+  openContainers: (columnsOnly: boolean, anchor?: string) => void;
   // R23: the copied element, if any; copy the selection; paste after it.
   clipboard: DNode | null;
   copy: () => void;
@@ -81,7 +82,7 @@ const soon = (id: string, label: string, icon: IconName, item: string, keywords?
   keywords,
 });
 
-const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p.area === area);
+
 
 // Keep a region's wrapper when it accepts the child. A specialized first
 // container (e.g. a list of social links) is not a wrapper for other blocks.
@@ -152,7 +153,7 @@ function postInsert(ctx: TabContext, type: string, label: string, icon: IconName
 // megaCmd turns the header menu's submenus into mega panels (atlas Menu ›
 // Layout › Mega), or back to drop-downs.
 function megaCmd(ctx: TabContext): Command {
-  const header = partOf(ctx.doc, "header");
+  const header = regionPart(ctx, "header");
   const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
   const on = !!menu && getNode(ctx.doc, menu)?.props?.submenu === "mega";
   return s7({
@@ -224,29 +225,6 @@ function postGroups(ctx: TabContext): Group[] {
   ];
 }
 
-// focusField puts the cursor in a field of the panel that just opened,
-// opening the folded section that holds it first.
-const focusField = (id: string) => {
-  const origin = document.activeElement;
-  // The inspector may mount after a few frames. Don't steal focus if the
-  // user has already moved to another control in the meantime.
-  const canFocus = () => document.activeElement === origin || document.activeElement === document.body;
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      if (!canFocus()) return;
-      const details = document.getElementById(id)?.closest("details");
-      if (details && !details.open) details.open = true;
-      // Opening re-renders the section; focus once that settles.
-      requestAnimationFrame(() => {
-        if (!canFocus()) return;
-        const el = document.getElementById(id);
-        el?.focus();
-        el?.scrollIntoView({ block: "nearest" });
-      });
-    }),
-  );
-};
-
 // siteCmd opens Website settings at one of its fields (R15).
 const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command =>
   s5(ready.siteSettings, "R15", {
@@ -254,10 +232,7 @@ const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, fie
     label,
     icon,
     keywords,
-    run: () => {
-      ctx.showPanel("site");
-      focusField(field);
-    },
+    run: () => ctx.showPanel("site", field),
   });
 
 // bodyCmd opens Page background at one of the body's style fields.
@@ -268,21 +243,20 @@ const bodyCmd = (ctx: TabContext, id: string, label: string, icon: IconName, pro
     icon,
     small,
     keywords: `page body ${prop}`,
-    run: () => {
-      ctx.showPanel("page-background");
-      focusField(`body-${prop}`);
-    },
+    run: () => ctx.showPanel("page-background", `body-${prop}`),
   });
 
 // selectIn selects the first node of a type in a site region, or is
 // disabled with the reason when there is none.
 function selectIn(ctx: TabContext, id: string, label: string, icon: IconName, area: "header" | "footer", type?: string): Command {
-  const part = partOf(ctx.doc, area);
-  const path = !part ? "" : type ? findFirst(ctx.doc, `part:${part.id}`, type) : part.nodes?.length ? `part:${part.id}/0` : "";
+  const part = regionPart(ctx, area);
+  const path = !part ? "" : type && type !== area ? findFirst(ctx.doc, `part:${part.id}`, type) :
+    part.nodes?.length ? `part:${part.id}/0` : "";
   return {
     id,
     label,
     icon,
+    action: label.startsWith("Select ") ? undefined : "select",
     run: () => ctx.select(path),
     disabled: path
       ? undefined
@@ -306,7 +280,7 @@ export function placeCmd(
   anchors: string[],
   keywords?: string,
 ): Command {
-  const part = partOf(ctx.doc, area);
+  const part = regionPart(ctx, area);
   const scope = part ? `part:${part.id}` : "";
   const found = part ? findFirst(ctx.doc, scope, type) : "";
   return {
@@ -314,6 +288,7 @@ export function placeCmd(
     label,
     icon,
     keywords,
+    action: found ? "select" : "add",
     pressed: !!found && ctx.selected === found,
     disabled: part ? undefined : `This design has no ${area}`,
     run: () => {
@@ -327,6 +302,18 @@ export function placeCmd(
     },
   };
 }
+
+// Element-only commands stay in the narrow Inspector, but open the
+// relevant tab before focusing a field.
+const selectInspectorTab = (tab: "content" | "appearance") => {
+  const button = document.querySelector<HTMLButtonElement>(`.inspector [data-inspector-tab="${tab}"]`);
+  if (button?.getAttribute("aria-selected") === "false") button.click();
+};
+
+const focusInspectorContent = (id: string) => {
+  selectInspectorTab("content");
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+};
 
 // fieldCmd selects the region's element of a type and puts the cursor in
 // one of its inspector fields.
@@ -343,11 +330,12 @@ function fieldCmd(
   const base = selectIn(ctx, id, label, icon, area, type);
   return {
     ...base,
+    action: undefined,
     keywords,
     pressed: undefined,
     run: () => {
       base.run?.();
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+      requestAnimationFrame(() => focusInspectorContent(`f-${field}`));
     },
   };
 }
@@ -364,7 +352,7 @@ function slideshowField(ctx: TabContext, id: string, label: string, icon: IconNa
     disabled: path ? undefined : "Add a slideshow first",
     run: () => {
       ctx.select(path);
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+      requestAnimationFrame(() => focusInspectorContent(`f-${field}`));
     },
   };
 }
@@ -392,7 +380,7 @@ function regionSpot(ctx: TabContext, region: Region, type: string): { anchor: st
         : `${ss}/0`;
     return { anchor: sel && sel !== ss && sel !== slide ? sel : "", into: slide };
   }
-  const part = partOf(ctx.doc, region === "menu" ? "header" : region);
+  const part = regionPart(ctx, region === "menu" ? "header" : region);
   if (!part) return { anchor: "", into: "", why: `This design has no ${region === "menu" ? "header" : region}` };
   const scope = `part:${part.id}`;
   const into = regionTarget(ctx.doc, part, type);
@@ -452,10 +440,51 @@ function regionAdds(ctx: TabContext, region: Region, extra: Command[] = []): Gro
 const activeTemplate = (ctx: TabContext) =>
   ctx.postView ? postTemplate(ctx.doc, ctx.postView) : templateFor(ctx.doc, ctx.page);
 
-function regionPart(ctx: TabContext, area: "header" | "sidebar" | "footer") {
-  if (area !== "sidebar") return partOf(ctx.doc, area);
-  const id = activeTemplate(ctx)?.sidebar?.part;
-  return ctx.doc.parts?.find((p) => p.id === id && p.area === "sidebar");
+function regionPart(ctx: TabContext, area: "header" | "sidebar" | "footer"): Part | undefined {
+  const template = activeTemplate(ctx);
+  if (area === "sidebar") return ctx.doc.parts?.find((part) => part.id === template?.sidebar?.part && part.area === area);
+  if (!template) return ctx.doc.parts?.find((part) => part.area === area);
+  // Parts are reusable. A region shortcut must edit the part the active
+  // template actually renders, even if another comes earlier in the file.
+  const parts = new Map(ctx.doc.parts?.filter((part) => part.area === area).map((part) => [part.id, part]));
+  function visit(nodes: DNode[] | null | undefined): Part | undefined {
+    for (const node of nodes ?? []) {
+      const part = (node.type === "part" && parts.get(node.props?.ref ?? "")) || visit(node.children);
+      if (part) return part;
+    }
+  }
+  return visit(template.nodes);
+}
+
+function regionContainerCmd(ctx: TabContext, area: "header" | "footer"): Command {
+  const part = regionPart(ctx, area);
+  let anchor = "";
+  if (part) {
+    const scope = `part:${part.id}`;
+    anchor = ctx.selected.startsWith(scope + "/") && containerPlacement(ctx.doc, ctx.selected, scope, true) ?
+      ctx.selected : regionTarget(ctx.doc, part, "group");
+  }
+  return {
+    id: `${area}-add-container`, label: "Add container…", icon: "group", opensDialog: true,
+    keywords: `${area} nested layout columns row stack grid`,
+    disabled: part ? undefined : `This design has no ${area}`,
+    run: () => { if (anchor) ctx.openContainers(false, anchor); },
+  };
+}
+
+function addHeroCmd(ctx: TabContext): Command {
+  return {
+    id: "add-hero", label: "Add hero section", icon: "group", action: "add",
+    keywords: "hero background image video gradient cover overlay container",
+    disabled: !ctx.page || ctx.postView ? "Open a page to add a hero" : undefined,
+    run: () => {
+      if (!ctx.page || ctx.postView) return;
+      const hero = insert(ctx.doc, `page:${ctx.page.id}`, {
+        type: "group", props: { tag: "section", layout: "constrained", minHeight: "60vh" }, children: [],
+      }, 0);
+      if (hero) { ctx.edit(hero.doc, hero.path); ctx.select(hero.path); }
+    },
+  };
 }
 
 // sidebarCmds work on the template of the page on screen.
@@ -531,7 +560,8 @@ function sidebarContent(ctx: TabContext): Group {
     commands: [
       {
         id: "sidebar-menu",
-        label: menu ? "Sidebar menu" : "Add menu",
+        label: "Sidebar menu",
+        action: menu ? "select" : "add",
         icon: "menu",
         keywords: "vertical menu navigation sidebar links",
         disabled: none ?? (ctx.doc.menus?.length ? undefined : "Add a menu first (Menu › Menu items)"),
@@ -650,39 +680,37 @@ function pageTitleCmd(ctx: TabContext): Command {
   };
 }
 
-// rowsCmd selects the row around the selection, whose inspector picks its
-// cells, or adds a row of two cells where the user is working.
+// The destination follows the active canvas when no element is selected.
+function availableContainerTarget(ctx: TabContext) {
+  const post = ctx.postView ? postTemplate(ctx.doc, ctx.postView) : undefined;
+  const fallback = post ? `template:${post.id}` : ctx.page ? `page:${ctx.page.id}` : "";
+  return containerPlacement(ctx.doc, ctx.selected, fallback);
+}
+
+function containerCmd(ctx: TabContext, id: string, columnsOnly = false): Command {
+  return {
+    id,
+    label: columnsOnly ? "Add columns…" : "Add container…",
+    icon: columnsOnly ? "columns" : "group",
+    keywords: "add insert group container section row cells columns layout grid conteneur groupe colonnes",
+    disabled: availableContainerTarget(ctx) ? undefined : "Add a page first",
+    opensDialog: true,
+    run: () => ctx.openContainers(columnsOnly),
+  };
+}
+
+// Selecting an existing row does not edit; without a row, offer a layout.
 function rowsCmd(ctx: TabContext): Command {
   const row = ctx.selected ? rowOf(ctx.doc, ctx.selected) : "";
-  const sel = ctx.selected && getNode(ctx.doc, ctx.selected) ? parsePath(ctx.selected) : null;
-  const post = ctx.postView ? postTemplate(ctx.doc, ctx.postView) : undefined;
-  const fallback = sel
-    ? `${sel.scope}:${sel.id}`
-    : post
-      ? `template:${post.id}`
-      : ctx.page
-        ? `page:${ctx.page.id}`
-        : "";
+  if (!row) return containerCmd(ctx, "rows", true);
   return {
     id: "rows",
-    label: row ? "Cells" : "Rows and cells",
+    label: "Select row",
     icon: "rows",
     keywords: "row cells columns layout grid",
-    disabled: fallback ? undefined : "Add a page first",
     run: () => {
-      const focus = () =>
-        requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("row-layout")?.focus()));
-      if (row) {
-        ctx.select(row);
-        focus();
-        return;
-      }
-      if (!fallback) return;
-      const r = insertNear(ctx.doc, ctx.selected, fallback, makeRow("2"));
-      if (r) {
-        ctx.edit(r.doc, r.path);
-        focus();
-      }
+      ctx.select(row);
+      requestAnimationFrame(() => focusInspectorContent("row-layout"));
     },
   };
 }
@@ -690,7 +718,7 @@ function rowsCmd(ctx: TabContext): Command {
 // stickyCmd keeps the header at the top of the window while the page
 // scrolls (Part.sticky).
 function stickyCmd(ctx: TabContext): Command {
-  const part = partOf(ctx.doc, "header");
+  const part = regionPart(ctx, "header");
   return {
     id: "sticky",
     label: "Sticky header",
@@ -704,7 +732,7 @@ function stickyCmd(ctx: TabContext): Command {
 
 // overlayCmd lays the header over the top of the page (S5, R16).
 function overlayCmd(ctx: TabContext): Command {
-  const part = partOf(ctx.doc, "header");
+  const part = regionPart(ctx, "header");
   return s5(ready.regionDepth, "R16", {
     id: "header-overlay",
     label: "Over the slideshow",
@@ -731,6 +759,7 @@ const pasteCmd = (ctx: TabContext): Command => ({
 const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   id: `insert-${type}`,
   label: spec(type)?.label ?? type,
+  action: "add",
   icon,
   run: () => ctx.insertElement(type),
   disabled: ctx.page || ctx.selected ? undefined : "Add a page first",
@@ -739,7 +768,8 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
 
 // focusStyle opens the selection's style section holding prop and puts the
 // cursor in that field (whichever device the editor shows).
-export function focusStyle(prop: string) {
+function focusStyle(prop: string) {
+  selectInspectorTab("appearance");
   const selector = `[id="st-${prop}"], [id^="st-${prop}@"]`;
   const editor = () => document.querySelector<HTMLElement>(".inspector .style-editor");
   const focus = () => {
@@ -758,16 +788,21 @@ export function focusStyle(prop: string) {
     all.click();
     requestAnimationFrame(focus);
   } else {
-    focus();
+    requestAnimationFrame(focus);
   }
 }
+
+const selectStyle = (ctx: TabContext, prop: string) => {
+  ctx.select(ctx.selected);
+  focusStyle(prop);
+};
 
 // boxCmd opens the selection's style editor at a property; until both
 // targets compile box styles (ready.boxStyles) it says which plan item
 // brings it.
-const boxCmd = (id: string, label: string, icon: IconName, prop: string, disabled?: string): Command =>
+const boxCmd = (ctx: TabContext, id: string, label: string, icon: IconName, prop: string, disabled?: string): Command =>
   ready.boxStyles
-    ? { id, label, icon, run: () => focusStyle(prop), disabled, keywords: "style box" }
+    ? { id, label, icon, run: () => selectStyle(ctx, prop), disabled, keywords: "style box" }
     : soon(id, label, icon, "R3 · box styles (waiting for the targets)");
 
 // richCmd applies an inline format to the selected words of the open
@@ -778,9 +813,13 @@ const richCmd = (ctx: TabContext, id: string, label: string, icon: IconName, cmd
   icon,
   keywords: "format inline rich text",
   run: () => {
-    if (richCommand(cmd)) return;
+    const inspector = document.querySelector(".inspector:not([hidden])");
+    if (inspector && !inspector.querySelector('[data-inspector-tab="content"][aria-selected="false"]') && richCommand(cmd)) return;
     ctx.select(ctx.selected);
-    requestAnimationFrame(() => requestAnimationFrame(() => richCommand(cmd)));
+    requestAnimationFrame(() => {
+      selectInspectorTab("content");
+      requestAnimationFrame(() => richCommand(cmd));
+    });
   },
 });
 
@@ -898,8 +937,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Image",
               icon: "image",
               run: () => {
-                ctx.showPanel("page-background");
-                focusField("body-backgroundImage");
+                ctx.showPanel("page-background", "body-backgroundImage");
               },
               keywords: "page background picture",
             },
@@ -953,7 +991,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Edit",
-          commands: [selectIn(ctx, "select-header", "Select header", "header", "header")],
+          commands: [selectIn(ctx, "select-header", "Select header", "header", "header"), regionContainerCmd(ctx, "header")],
         },
         {
           label: "Branding",
@@ -1007,7 +1045,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Presets",
               icon: "template",
               keywords: "header layout gallery",
-              run: () => ctx.showPanel("header-presets"),
+              disabled: regionPart(ctx, "header") ? undefined : "This design has no header",
+              run: () => ctx.showPanel("header-presets", undefined, { partId: regionPart(ctx, "header")?.id }),
             },
           ],
         },
@@ -1025,7 +1064,11 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "menu-editor",
               label: "Menu items",
               icon: "submenu",
-              run: () => ctx.showPanel("menu"),
+              run: () => {
+                const selectedMenu = getNode(ctx.doc, ctx.selected);
+                const menu = selectedMenu?.type === "menu" ? selectedMenu : getNode(ctx.doc, findInHeader(ctx, "menu"));
+                ctx.showPanel("menu", undefined, { menuId: menu?.props?.menu });
+              },
               keywords: "links nest reorder submenu navigation",
             },
           ],
@@ -1072,8 +1115,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Position",
               icon: "header",
               keywords: "menu place beside logo centred below header layout",
-              disabled: partOf(ctx.doc, "header") ? undefined : "This design has no header",
-              run: () => ctx.showPanel("header-presets"),
+              disabled: regionPart(ctx, "header") ? undefined : "This design has no header",
+              run: () => ctx.showPanel("header-presets", undefined, { partId: regionPart(ctx, "header")?.id }),
             },
           ],
         },
@@ -1100,8 +1143,8 @@ function baseTabs(ctx: TabContext): Tab[] {
       label: "Slideshow",
       groups: [
         {
-          label: "Slides",
-          commands: [insertCmd(ctx, "slideshow", "slides")],
+          label: "Hero",
+          commands: [addHeroCmd(ctx), insertCmd(ctx, "slideshow", "slides")],
         },
         {
           label: "Playback",
@@ -1133,9 +1176,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "page-settings",
               label: "Page settings",
               icon: "settings",
-              run: () => ctx.showPanel(""),
+              run: () => ctx.showPanel("page-settings"),
               disabled: page ? undefined : "No page is open",
-              pressed: !!page && !selected,
             },
             {
               id: "delete-page",
@@ -1166,10 +1208,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "page-template",
               label: "Template",
               icon: "template",
-              run: () => {
-                ctx.showPanel("");
-                focusField("pg-template");
-              },
+              run: () => ctx.showPanel("page-settings", "pg-template"),
               disabled: page ? undefined : "No page is open",
               keywords: "layout page template",
             },
@@ -1203,7 +1242,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Edit",
-          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer")],
+          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer"), regionContainerCmd(ctx, "footer")],
         },
         {
           label: "Content",
@@ -1235,7 +1274,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Presets",
               icon: "template",
               keywords: "footer layout gallery",
-              run: () => ctx.showPanel("footer-presets"),
+              disabled: regionPart(ctx, "footer") ? undefined : "This design has no footer",
+              run: () => ctx.showPanel("footer-presets", undefined, { partId: regionPart(ctx, "footer")?.id }),
             },
           ],
         },
@@ -1271,7 +1311,9 @@ function baseTabs(ctx: TabContext): Tab[] {
         },
         {
           label: "Layout",
-          commands: [insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "group", "group"), insertCmd(ctx, "columns", "columns")],
+          commands: [
+            containerCmd(ctx, "add-container"), insertCmd(ctx, "spacer", "spacer"),
+          ],
         },
         {
           label: "More",
@@ -1391,7 +1433,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "orientation",
               small: true,
               keywords: "angle tilt",
-              run: () => focusStyle("rotate"),
+              run: () => selectStyle(ctx, "rotate"),
             }),
             s6b("R18", {
               id: "entrance",
@@ -1399,7 +1441,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "transition",
               small: true,
               keywords: "animation effect fade rise zoom",
-              run: () => focusStyle("animation"),
+              run: () => selectStyle(ctx, "animation"),
             }),
             s6b("R21", {
               id: "anchor",
@@ -1407,20 +1449,20 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "link",
               small: true,
               keywords: "one page section id #",
-              run: () => focusField("f-anchor"),
+              run: () => { ctx.select(ctx.selected); focusInspectorContent("f-anchor"); },
             }),
           ],
         },
         {
           label: "Box",
           commands: [
-            boxCmd("box-bg", "Background", "background", "background"),
-            boxCmd("box-padding", "Padding", "padding", "padding"),
-            boxCmd("box-margin", "Margin", "margin", "margin"),
-            boxCmd("box-border", "Border", "border", "borderWidth"),
-            boxCmd("box-radius", "Corners", "radius", "borderRadius"),
-            boxCmd("box-shadow", "Shadow", "shadow", "shadow"),
-            boxCmd("box-height", "Min height", "height", "minHeight"),
+            boxCmd(ctx, "box-bg", "Background", "background", "background"),
+            boxCmd(ctx, "box-padding", "Padding", "padding", "padding"),
+            boxCmd(ctx, "box-margin", "Margin", "margin", "margin"),
+            boxCmd(ctx, "box-border", "Border", "border", "borderWidth"),
+            boxCmd(ctx, "box-radius", "Corners", "radius", "borderRadius"),
+            boxCmd(ctx, "box-shadow", "Shadow", "shadow", "shadow"),
+            boxCmd(ctx, "box-height", "Min height", "height", "minHeight"),
           ],
         },
         {
@@ -1429,16 +1471,21 @@ function baseTabs(ctx: TabContext): Tab[] {
             ready.boxStyles
               ? {
                   id: "box-devices",
-                  label: "Tablet and desktop",
+                  label: "Responsive styles",
                   icon: "tablet",
                   keywords: "responsive breakpoint hide show",
-                  run: () =>
-                    document
-                      .querySelector<HTMLButtonElement>('.inspector .style-editor [data-breakpoint="tablet"]')
-                      ?.click(),
+                  run: () => {
+                    ctx.select(ctx.selected);
+                    requestAnimationFrame(() => {
+                      selectInspectorTab("appearance");
+                      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(
+                        '.inspector .style-editor [data-breakpoint][aria-pressed="true"]',
+                      )?.focus());
+                    });
+                  },
                 }
-              : soon("box-devices", "Tablet and desktop", "tablet", "R3 · box styles (waiting for the targets)"),
-            boxCmd("box-hidden", "Show or hide", "hidden", "hidden"),
+              : soon("box-devices", "Responsive styles", "tablet", "R3 · box styles (waiting for the targets)"),
+            boxCmd(ctx, "box-hidden", "Show or hide", "hidden", "hidden"),
           ],
         },
       ],
@@ -1477,13 +1524,13 @@ function baseTabs(ctx: TabContext): Tab[] {
           {
             label: "Font",
             commands: [
-              { id: "text-size", label: "Size", icon: "font", keywords: "font size", run: () => focusStyle("fontSize") },
+              { id: "text-size", label: "Size", icon: "font", keywords: "font size", run: () => selectStyle(ctx, "fontSize") },
               {
                 id: "text-colour",
                 label: "Colour",
                 icon: "textColor",
                 keywords: "font colour color",
-                run: () => focusStyle("color"),
+                run: () => selectStyle(ctx, "color"),
               },
               {
                 id: "text-weight",
@@ -1491,16 +1538,16 @@ function baseTabs(ctx: TabContext): Tab[] {
                 icon: "bold",
                 keywords: "font weight",
                 small: true,
-                run: () => focusStyle("fontWeight"),
+                run: () => selectStyle(ctx, "fontWeight"),
               },
-              { id: "text-line", label: "Line height", icon: "height", small: true, run: () => focusStyle("lineHeight") },
+              { id: "text-line", label: "Line height", icon: "height", small: true, run: () => selectStyle(ctx, "lineHeight") },
               {
                 id: "text-case",
                 label: "Case",
                 icon: "title",
                 small: true,
                 keywords: "uppercase",
-                run: () => focusStyle("textTransform"),
+                run: () => selectStyle(ctx, "textTransform"),
               },
             ],
           },
@@ -1510,7 +1557,16 @@ function baseTabs(ctx: TabContext): Tab[] {
     const t = tableAt(doc, selected);
     if (t) tabs.push(tableTab(ctx, t));
   }
-  return tabs;
+  // Keep contextual tab positions predictable. When nothing applies, say
+  // which selection makes the controls available instead of switching tabs.
+  const contextual = [
+    ["format", "Format", "Select an element to use formatting controls."],
+    ["editor", "Editor", "Select a text element to use text editing controls."],
+    ["table", "Table", "Select a table or a cell to use table controls."],
+  ] as const;
+  const available = new Map(tabs.filter((tab) => tab.contextual).map((tab) => [tab.id, tab]));
+  return [...tabs.filter((tab) => !tab.contextual), ...contextual.map(([id, label, empty]) =>
+    available.get(id) ?? { id, label, contextual: true, empty, groups: [] })];
 }
 
 // alignCmd sets the selected text's alignment; pressing it again clears it.
@@ -1704,16 +1760,17 @@ const containerPath = (ctx: TabContext): string => {
 function slideshowPath(ctx: TabContext): string {
   for (let p = ctx.selected; p; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "")
     if (getNode(ctx.doc, p)?.type === "slideshow") return p;
-  return (ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "") || findInHeader(ctx.doc, "slideshow");
+  return (ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "") || findInHeader(ctx, "slideshow");
 }
 
 // slideshowPosition puts the slideshow at the top of the page on screen,
 // or in the header so every page shows it (atlas: Position).
 function slideshowPosition(ctx: TabContext): Group {
   const path = slideshowPath(ctx);
-  const at = slideshowPlace(ctx.doc, path, ctx.page?.id ?? "");
+  const headerId = regionPart(ctx, "header")?.id ?? "";
+  const at = slideshowPlace(ctx.doc, path, ctx.page?.id ?? "", headerId);
   const place = (where: SlideshowPlace) => () => {
-    const r = placeSlideshow(ctx.doc, path, where, ctx.page?.id ?? "");
+    const r = placeSlideshow(ctx.doc, path, where, ctx.page?.id ?? "", headerId);
     if (r && r.doc !== ctx.doc) ctx.edit(r.doc, r.path);
   };
   const none = path ? undefined : "Add a slideshow first";
@@ -1737,23 +1794,23 @@ function slideshowPosition(ctx: TabContext): Group {
         small: true,
         pressed: at === "header",
         keywords: "slideshow position every page header",
-        disabled: none ?? (partOf(ctx.doc, "header") ? undefined : "This design has no header"),
+        disabled: none ?? (regionPart(ctx, "header") ? undefined : "This design has no header"),
         run: place("header"),
       },
     ],
   };
 }
 
-function findInHeader(doc: Doc, type: string): string {
-  const h = partOf(doc, "header");
-  return h ? findFirst(doc, `part:${h.id}`, type) : "";
+function findInHeader(ctx: TabContext, type: string): string {
+  const h = regionPart(ctx, "header");
+  return h ? findFirst(ctx.doc, `part:${h.id}`, type) : "";
 }
 
 // studioTabs is the ribbon: TemplateToaster's region tabs in its order,
 // each region with its own commands and its box's style groups.
 export function studioTabs(ctx: TabContext): Tab[] {
   const tabs = baseTabs(ctx);
-  const header = ctx.doc.parts?.find((p) => p.area === "header");
+  const header = regionPart(ctx, "header");
   const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
   const styles: Record<string, Group[]> = {
     header: regionStyle(ctx, "header", regionBox(ctx, "header"), "This design has no header"),
@@ -1773,6 +1830,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
       {
         label: "Container",
         commands: [
+          containerCmd(ctx, "container-add"),
           {
             id: "select-container",
             label: "Select container",

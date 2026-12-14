@@ -1,3 +1,5 @@
+import { maxColumns, weightedColumns } from "./columnWidths";
+import glyphs from "../../../internal/domain/design/icons.json";
 // Pure helpers over the design document (design/site.json). Every edit in
 // Studio goes through here and returns a new document, so edits are easy to
 // test and undo. The Go validator stays the authority: these helpers keep
@@ -512,21 +514,31 @@ export const columnLayouts: { id: string; label: string; widths: string[] }[] = 
   { id: "25-50-25", label: "Wide centre", widths: ["25%", "50%", "25%"] },
 ];
 
+// columnWidths also resolves editor-only custom layout choices. Only the
+// resulting widths are stored, so all exports keep using native columns.
+export function columnWidths(layout: string): string[] | null {
+  const preset = columnLayouts.find((candidate) => candidate.id === layout);
+  if (preset) return preset.widths;
+  if (layout.startsWith("ratio:")) return weightedColumns(layout.slice(6));
+  const count = /^equal:([1-9]|1[0-2])$/.exec(layout)?.[1];
+  return count && Number(count) <= maxColumns ? Array.from({ length: Number(count) }, () => "") : null;
+}
+
 // layoutOf names a row's current layout, or "" when it matches none.
 export function layoutOf(row: DNode): string {
   const widths = (row.children ?? []).map((c) => c.props?.width ?? "");
   return columnLayouts.find((l) => l.widths.join("|") === widths.join("|"))?.id ?? "";
 }
 
-// makeRow is a new row with a layout's cells, each holding a paragraph.
-export function makeRow(layout: string): DNode {
-  const l = columnLayouts.find((x) => x.id === layout) ?? columnLayouts[1];
+// Empty cells are authoring targets. Demo text is optional for fixtures.
+export function makeRow(layout: string, empty = false): DNode {
+  const widths = columnWidths(layout) ?? columnLayouts[1].widths;
   return {
     type: "columns",
-    children: l.widths.map((w, i) => ({
+    children: widths.map((w, i) => ({
       type: "column",
       ...(w ? { props: { width: w } } : {}),
-      children: [{ type: "paragraph", props: { text: `Cell ${i + 1}` } }],
+      children: empty ? [] : [{ type: "paragraph", props: { text: `Cell ${i + 1}` } }],
     })),
   };
 }
@@ -534,20 +546,20 @@ export function makeRow(layout: string): DNode {
 // setRowLayout gives the row at path a layout's cells. Cells it drops
 // hand their elements to the last cell kept, so no content is lost.
 export function setRowLayout(doc: Doc, path: string, layout: string): Doc {
-  const l = columnLayouts.find((x) => x.id === layout);
+  const widths = columnWidths(layout);
   const next = clone(doc);
   const row = getNode(next, path);
-  if (!l || row?.type !== "columns") return doc;
+  if (!widths || row?.type !== "columns") return doc;
   const cells = row.children ?? [];
-  const keep = cells.slice(0, l.widths.length);
-  for (const dropped of cells.slice(l.widths.length)) {
+  const keep = cells.slice(0, widths.length);
+  for (const dropped of cells.slice(widths.length)) {
     const last = keep[keep.length - 1];
     last.children = [...(last.children ?? []), ...(dropped.children ?? [])];
   }
-  while (keep.length < l.widths.length) keep.push({ type: "column", children: [] });
+  while (keep.length < widths.length) keep.push({ type: "column", children: [] });
   keep.forEach((c, i) => {
     const props: Props = { ...(c.props ?? {}) };
-    if (l.widths[i]) props.width = l.widths[i];
+    if (widths[i]) props.width = widths[i];
     else delete props.width;
     if (Object.keys(props).length) c.props = props;
     else delete c.props;
@@ -688,10 +700,10 @@ export const footerPresets: PartPreset[] = [
 const layoutTypes = new Set(["group", "columns", "column"]);
 
 // applyPartPreset rebuilds the header or footer part with a preset.
-export function applyPartPreset(doc: Doc, area: "header" | "footer", presetId: string): Doc {
+export function applyPartPreset(doc: Doc, area: "header" | "footer", presetId: string, partId?: string): Doc {
   const preset = (area === "header" ? headerPresets : footerPresets).find((x) => x.id === presetId);
   const next = clone(doc);
-  const part = next.parts?.find((x) => x.area === area);
+  const part = next.parts?.find((x) => x.area === area && (partId === undefined || x.id === partId));
   if (!preset || !part) return doc;
   // Flatten the part to its elements: layout containers dissolve.
   const items: DNode[] = [];
@@ -748,11 +760,15 @@ const stable = (v: unknown): string =>
       : x,
   );
 
+// A save may recreate the node object without changing its contents.
+export const sameNode = (a: DNode | undefined, b: DNode | undefined): boolean =>
+  a === b || (!!a && !!b && stable(a) === stable(b));
+
 // presetOf names the preset a part matches, or "".
-export function presetOf(doc: Doc, area: "header" | "footer"): string {
+export function presetOf(doc: Doc, area: "header" | "footer", partId?: string): string {
   const list = area === "header" ? headerPresets : footerPresets;
   for (const p of list) {
-    const again = applyPartPreset(doc, area, p.id);
+    const again = applyPartPreset(doc, area, p.id, partId);
     if (stable(again.parts) === stable(doc.parts)) return p.id;
   }
   return "";
@@ -761,19 +777,19 @@ export function presetOf(doc: Doc, area: "header" | "footer"): string {
 // placeSlideshow moves a slideshow to the top of a page, or into the
 // header part (below its row, so on every page). R17, atlas screen 7.
 export type SlideshowPlace = "page" | "header";
-export function slideshowPlace(doc: Doc, path: string, pageId: string): SlideshowPlace | undefined {
+export function slideshowPlace(doc: Doc, path: string, pageId: string, headerId?: string): SlideshowPlace | undefined {
   const location = parsePath(path);
   if (!location || location.indexes.length !== 1) return undefined;
   if (location.scope === "page" && location.id === pageId && location.indexes[0] === 0) return "page";
-  const header = doc.parts?.find((p) => p.area === "header");
+  const header = doc.parts?.find((p) => p.area === "header" && (headerId === undefined || p.id === headerId));
   if (location.scope === "part" && location.id === header?.id) return "header";
   return undefined;
 }
-export function placeSlideshow(doc: Doc, path: string, where: SlideshowPlace, pageId: string): { doc: Doc; path: string } | null {
+export function placeSlideshow(doc: Doc, path: string, where: SlideshowPlace, pageId: string, headerId?: string): { doc: Doc; path: string } | null {
   const node = getNode(doc, path);
-  const header = doc.parts?.find((p) => p.area === "header");
+  const header = doc.parts?.find((p) => p.area === "header" && (headerId === undefined || p.id === headerId));
   if (node?.type !== "slideshow" || (where === "header" && !header) || (where === "page" && !pageId)) return null;
-  if (slideshowPlace(doc, path, pageId) === where) return { doc, path };
+  if (slideshowPlace(doc, path, pageId, headerId) === where) return { doc, path };
   const without = remove(doc, path);
   return where === "header"
     ? insert(without, `part:${header!.id}`, node, header!.nodes?.length ?? 0)
@@ -1206,7 +1222,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------
 
 export type FieldKind =
-  "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image" | "video";
+  "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image" | "video" | "icon";
 export interface Field {
   key: string;
   label: string;
@@ -1253,27 +1269,8 @@ export const socialServices = [
   "link",
 ];
 
-// Mirrors design.IconNames().
-export const iconNames = [
-  "arrow-left",
-  "arrow-right",
-  "calendar",
-  "cart",
-  "chat",
-  "check",
-  "clock",
-  "globe",
-  "heart",
-  "home",
-  "info",
-  "leaf",
-  "mail",
-  "map-pin",
-  "phone",
-  "search",
-  "star",
-  "user",
-];
+// The targets and editor read the same static glyph catalogue.
+export const iconNames = Object.keys(glyphs).sort();
 
 // The video element's fields; ratio joins them with S6b.
 const videoFields: Field[] = [
@@ -1331,9 +1328,6 @@ export const specs: Spec[] = [
       },
       { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained") },
       { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between") },
-      { key: "background", label: "Background", kind: "color" },
-      { key: "color", label: "Text colour", kind: "color" },
-      length("padding", "Padding"),
       length("gap", "Gap"),
     ],
     make: () => ({ type: "group", props: { layout: "stack" }, children: [] }),
@@ -1343,13 +1337,7 @@ export const specs: Spec[] = [
     label: "Columns",
     container: true,
     fields: [],
-    make: () => ({
-      type: "columns",
-      children: [
-        { type: "column", children: [{ type: "paragraph", props: { text: "Left column" } }] },
-        { type: "column", children: [{ type: "paragraph", props: { text: "Right column" } }] },
-      ],
-    }),
+    make: () => makeRow("2", true),
   },
   {
     type: "column",
@@ -1618,7 +1606,7 @@ export const specs: Spec[] = [
     type: "icon",
     label: "Icon",
     fields: [
-      { key: "name", label: "Icon", kind: "select", options: iconNames.map((v) => ({ value: v, label: v })), required: true },
+      { key: "name", label: "Icon", kind: "icon", required: true },
       length("size", "Size"),
       { key: "label", label: "Label (empty: decorative)", kind: "text" },
     ],

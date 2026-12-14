@@ -25,7 +25,7 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `backgroundPosition` | `center` `top` `bottom` `left` `right` |
 | `padding`, `borderRadius` | 1–4 values, each a CSS length or a `tokens.spacing` slug (CSS shorthand order) |
 | `margin` | as padding, plus `auto` and negative lengths |
-| `borderWidth`, `minHeight`, `maxWidth` | CSS length |
+| `borderWidth`, `boxWidth`, `boxHeight`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | CSS length. Box dimensions are CSS overrides, separate from a column basis or a media size. |
 | `letterSpacing` | CSS length, may be negative |
 | `borderStyle` | `none` `solid` `dashed` `dotted` |
 | `shadow` | `none` `small` `medium` `large` (CSS values fixed in `design.Shadows`) |
@@ -37,11 +37,12 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `textAlign` | `left` `center` `right` |
 | `hidden` | `true` `false` (hide the node, usually per device) |
 
-**Device overrides (mobile first).** `<prop>@tablet` applies from 600px up
-and `<prop>@desktop` from 1024px up, over the base value, which applies at
-every width. Allowed on every style property, and on the content props
-`gap`, `width`, `align`, `layout`, `justify`. A `@tablet` value applies on
-desktop too unless `@desktop` overrides it.
+**Device overrides.** The base (**All**) applies at every width.
+`<prop>@mobile` applies only below 600px. `<prop>@tablet` applies from 600px
+up and `<prop>@desktop` from 1024px up. A `@tablet` value applies on
+desktop too unless `@desktop` overrides it; mobile never cascades upward.
+Device suffixes are allowed on responsive style properties and on the
+content props `gap`, `width`, `align`, `layout`, `justify`.
 
 **Strict properties.** Each node type lists the content properties it
 accepts (`Spec.Props`). Any other property is refused by validation, so no
@@ -65,6 +66,17 @@ target can drop one silently.
 path, until it is. The canvas (HTML target) and WordPress must agree
 (`verify:fidelity`).
 
+**Editable layout and hero.** Header and footer parts are ordinary node
+trees with reusable children. New empty rows and nested groups use the
+existing `group`, `columns` and `column` nodes; custom column weights such as
+`1:4` resolve to stored percentages (20% and 80%). No new format or
+migration is required for these layouts. A non-slideshow hero is an ordinary
+`group` with a `section` tag. Its media and text remain independently editable.
+`backgroundOverlay` is a palette colour for a tint behind the content;
+`backgroundOverlayOpacity` is a whole percentage (0–100). A configured
+gradient takes precedence over a solid tint, with the same opacity control.
+Without an override, existing gradients stay opaque and a new solid tint
+defaults to 45%. Neither setting changes the opacity of text or links.
 
 ### 2.2 Batch S2: header, menu and footer (additive)
 Defined in `internal/domain/design/vocabulary.go` and `validate.go`; tests
@@ -427,3 +439,4 @@ travels with the export. Existing system-only stacks are unchanged.
 | 2026-12-13 | Design schema 1, batch S4 (additive): part area `sidebar`, `Template.sidebar`, `slideshow`/`slide`, `area` nodes. |
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
+| 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |

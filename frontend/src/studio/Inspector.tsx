@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
+import { MeasurementInput } from "./MeasurementInput";
+import { ColumnRatioField } from "./ColumnRatioField";
+import { IconField } from "./IconField";
+import type { RenderedElement } from "./measurements";
+import type { PreviewDevice } from "./styles";
 import {
   columnLayouts,
   getNode,
@@ -28,18 +33,24 @@ export function NodeInspector(props: {
   doc: Doc;
   path: string;
   issues: { path: string; message: string }[];
+  rendered?: RenderedElement;
+  previewDevice: PreviewDevice;
   onChange: (doc: Doc, select?: string) => void;
 }) {
   const { doc, path } = props;
-  const { text, caption } = useText();
+  const { text, caption, number } = useText();
   const node = getNode(doc, path);
   const p = parsePath(path);
+  const id = useId();
+  const [tab, setTab] = useState<"content" | "appearance">("content");
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
   const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
   const index = p.indexes[p.indexes.length - 1];
+  const owners = p.scope === "page" ? doc.pages : p.scope === "part" ? doc.parts : doc.templates;
+  const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
 
   const add = (type: string) => {
     const made = spec(type)!.make(doc);
@@ -66,76 +77,125 @@ export function NodeInspector(props: {
         </div>
         <h3>{caption(s?.label ?? node.type)}</h3>
       </header>
+      {props.rendered && (
+        <p className="inspector-canvas-size">
+          <span>{text("inspector.canvasSize")}</span>
+          <strong data-canvas-size>{text("inspector.canvasDimensions", {
+            width: number.format(props.rendered.width), height: number.format(props.rendered.height),
+          })}</strong>
+        </p>
+      )}
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}
         </p>
       ))}
-      {s?.fields.map((f) =>
-        f.key === "text" && richTypes.has(node.type) ? (
-          <RichText
-            key={`${path}:text`}
-            id="f-text"
-            label={caption(f.label)}
-            text={node.props?.text ?? ""}
-            rich={node.props?.rich ?? ""}
-            colours={doc.tokens.colors ?? []}
-            onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
-          />
-        ) : (
-          <FieldControl
-            key={f.key}
-            field={f}
-            doc={doc}
-            value={node.props?.[f.key] ?? ""}
-            onChange={(v) => {
-              // Plain edits replace formatted text (rich), which must hold the same words.
-              const next = setProp(doc, path, f.key, v);
-              props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
-            }}
-          />
-        ),
-      )}
-      {node.type === "columns" && (
-        <div className="field">
-          <span id="row-layout-label">{text("inspector.cells")}</span>
-          <div id="row-layout" className="layout-picker" role="radiogroup" aria-labelledby="row-layout-label" tabIndex={-1}>
-            {columnLayouts.map((l) => (
-              <button
-                key={l.id}
-                role="radio"
-                aria-checked={layoutOf(node) === l.id}
-                aria-label={caption(l.label)}
-                title={caption(l.label)}
-                data-layout={l.id}
-                onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
-              >
-                {l.widths.map((w, i) => (
-                  <span key={i} style={w ? { flex: `0 0 ${w}` } : undefined} />
-                ))}
-              </button>
-            ))}
-          </div>
-          <p className="muted small">{text("inspector.cellsHelp")}</p>
+      {ready.boxStyles && (
+        <div className="inspector-tabs" role="tablist" aria-label={text("inspector.propertyTabs")}>
+          {(["content", "appearance"] as const).map((item) => (
+            <button
+              key={item}
+              id={`${id}-${item}-tab`}
+              type="button"
+              role="tab"
+              data-inspector-tab={item}
+              aria-selected={tab === item}
+              aria-controls={`${id}-${item}`}
+              tabIndex={tab === item ? 0 : -1}
+              onClick={() => setTab(item)}
+              onKeyDown={(e) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                e.preventDefault();
+                const next = e.key === "Home" ? "content" : e.key === "End" ? "appearance" :
+                  item === "content" ? "appearance" : "content";
+                setTab(next);
+                document.getElementById(`${id}-${next}-tab`)?.focus();
+              }}
+            >
+              {text(item === "content" ? "inspector.contentTab" : "inspector.appearanceTab")}
+            </button>
+          ))}
         </div>
       )}
-      {ready.s6b && (
-        <>
-          <FieldControl
-            field={{ key: "anchor", label: text("inspector.anchor"), kind: "text" }}
-            doc={doc}
-            value={node.props?.anchor ?? ""}
-            onChange={(v) => props.onChange(setProp(doc, path, "anchor", v.trim()))}
-          />
-          {node.props?.anchor && (
-            <p className="muted small">{text("inspector.anchorHelp", { anchor: `#${node.props.anchor}` })}</p>
-          )}
-        </>
+      <div
+        className="inspector-pane"
+        id={ready.boxStyles ? `${id}-content` : undefined}
+        role={ready.boxStyles ? "tabpanel" : undefined}
+        aria-labelledby={ready.boxStyles ? `${id}-content-tab` : undefined}
+        hidden={ready.boxStyles && tab !== "content"}
+      >
+        {s?.fields.map((f) =>
+          f.key === "text" && richTypes.has(node.type) ? (
+            <RichText
+              key={`${path}:text`}
+              id="f-text"
+              label={caption(f.label)}
+              text={node.props?.text ?? ""}
+              rich={node.props?.rich ?? ""}
+              colours={doc.tokens.colors ?? []}
+              onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
+            />
+          ) : (
+            <FieldControl
+              key={f.key}
+              field={f}
+              doc={doc}
+              value={node.props?.[f.key] ?? ""}
+              onChange={(v) => {
+                // Plain edits replace formatted text (rich), which must hold the same words.
+                const next = setProp(doc, path, f.key, v);
+                props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
+              }}
+            />
+          ),
+        )}
+        {node.type === "columns" && (
+          <div className="field">
+            <span id="row-layout-label">{text("inspector.cells")}</span>
+            <div id="row-layout" className="layout-picker" role="radiogroup" aria-labelledby="row-layout-label" tabIndex={-1}>
+              {columnLayouts.map((l) => (
+                <button
+                  key={l.id}
+                  role="radio"
+                  aria-checked={layoutOf(node) === l.id}
+                  aria-label={caption(l.label)}
+                  title={caption(l.label)}
+                  data-layout={l.id}
+                  onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
+                >
+                  {l.widths.map((w, i) => (
+                    <span key={i} style={w ? { flex: `0 0 ${w}` } : undefined} />
+                  ))}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">{text("inspector.cellsHelp")}</p>
+            <ColumnRatioField adding={false} onApply={(layout) => props.onChange(setRowLayout(doc, path, layout))} />
+          </div>
+        )}
+        {ready.s6b && (
+          <>
+            <FieldControl
+              field={{ key: "anchor", label: text("inspector.anchor"), kind: "text" }}
+              doc={doc}
+              value={node.props?.anchor ?? ""}
+              onChange={(v) => props.onChange(setProp(doc, path, "anchor", v.trim()))}
+            />
+            {node.props?.anchor && (
+              <p className="muted small">{text("inspector.anchorHelp", { anchor: `#${node.props.anchor}` })}</p>
+            )}
+          </>
+        )}
+        {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
+      </div>
+      {ready.boxStyles && (
+        <div className="inspector-pane" id={`${id}-appearance`} role="tabpanel" aria-labelledby={`${id}-appearance-tab`} hidden={tab !== "appearance"}>
+          <StyleEditor key={path} doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice} onChange={(d) => props.onChange(d)} />
+          <RenderedAppearance rendered={props.rendered} />
+        </div>
       )}
-      {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
-      {ready.boxStyles && <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />}
 
-      <div className="tool-row">
+      <div className="tool-row inspector-actions">
         <button
           onClick={() => props.onChange(...flip(move(doc, path, -1)))}
           disabled={index === 0}
@@ -143,7 +203,11 @@ export function NodeInspector(props: {
         >
           ↑
         </button>
-        <button onClick={() => props.onChange(...flip(move(doc, path, 1)))} aria-label={text("menu.moveDownTitle")}>
+        <button
+          onClick={() => props.onChange(...flip(move(doc, path, 1)))}
+          aria-label={text("menu.moveDownTitle")}
+          disabled={index + 1 >= (siblings?.length ?? 0)}
+        >
           ↓
         </button>
         {s?.container && (
@@ -167,6 +231,30 @@ export function NodeInspector(props: {
   );
 }
 
+function RenderedAppearance({ rendered }: { rendered?: RenderedElement }) {
+  const { text } = useText();
+  if (!rendered) return <p className="muted small">{text("inspector.notRendered")}</p>;
+  const p = rendered.values;
+  return (
+    <details className="inspector-rendered">
+      <summary>{text("inspector.renderedAppearance")}</summary>
+      <dl>
+        <dt>{text("inspector.canvasFill")}</dt>
+        <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.background }} aria-hidden="true" /> {p.background}
+          {rendered.hasBackgroundImage && <small>{text("inspector.canvasFillImage")}</small>}</dd>
+        <dt>{text("inspector.canvasInk")}</dt>
+        <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.color }} aria-hidden="true" /> {p.color}</dd>
+        <dt>{text("inspector.canvasFont")}</dt><dd>{p.fontFamily}</dd>
+        <dt>{text("inspector.canvasFontMetrics")}</dt><dd>{p.fontSize} / {p.fontWeight}</dd>
+        <dt>{text("inspector.canvasLineHeight")}</dt><dd>{p.lineHeight}</dd>
+        <dt>{text("inspector.canvasRadius")}</dt><dd>{p.borderRadius}</dd>
+        <dt>{text("inspector.canvasPadding")}</dt><dd>{p.padding}</dd>
+        <dt>{text("inspector.canvasMargin")}</dt><dd>{p.margin}</dd>
+      </dl>
+    </details>
+  );
+}
+
 const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
 
 function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
@@ -175,6 +263,8 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
   const id = `f-${f.key}`;
   let control;
   switch (f.kind) {
+    case "icon":
+      return <IconField value={value} onChange={props.onChange} />;
     case "longtext":
       control = <textarea id={id} rows={4} value={value} onChange={(e) => props.onChange(e.target.value)} />;
       break;
@@ -241,12 +331,16 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;
       break;
+    case "length":
+      control = <MeasurementInput id={id} label={caption(f.label)} kind="length" value={value}
+        place={text("inspector.length")} onChange={props.onChange} />;
+      break;
     default:
       control = (
         <input
           id={id}
           value={value}
-          placeholder={f.kind === "length" ? text("inspector.length") : f.kind === "url" ? "https://…" : ""}
+          placeholder={f.kind === "url" ? "https://…" : ""}
           onChange={(e) => props.onChange(e.target.value)}
         />
       );

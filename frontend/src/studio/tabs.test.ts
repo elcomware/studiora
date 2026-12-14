@@ -16,6 +16,7 @@ const context = (doc: Doc, selected = "", postView: PostView = ""): TabContext =
   addPage: () => {},
   deletePage: () => {},
   insertElement: () => {},
+  openContainers: () => {},
   clipboard: null,
   copy: () => {},
   paste: () => {},
@@ -194,13 +195,19 @@ describe("ribbon arrangement boundaries", () => {
   });
 });
 
-it("opens Tablet styles independently of the interface language", () => {
-  const click = vi.fn();
+it("opens responsive styles without switching the selected scope", () => {
+  const appearanceClick = vi.fn(), scopeClick = vi.fn(), focus = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => cb(0));
   vi.stubGlobal("document", {
-    querySelector: (selector: string) =>
-      selector === '.inspector .style-editor [data-breakpoint="tablet"]'
-        ? { title: "Tablette et plus (600 px)", click }
-        : null,
+    querySelector: (selector: string) => {
+      if (selector === '.inspector [data-inspector-tab="appearance"]') {
+        return { getAttribute: () => "false", click: appearanceClick };
+      }
+      if (selector === '.inspector .style-editor [data-breakpoint][aria-pressed="true"]') {
+        return { title: "Mobile uniquement (moins de 600 px)", click: scopeClick, focus };
+      }
+      return null;
+    },
   });
   try {
     const doc = simple();
@@ -208,44 +215,78 @@ it("opens Tablet styles independently of the interface language", () => {
     const commands = studioTabs(context(doc, heading)).find((t) => t.id === "format")!
       .groups.flatMap((group) => group.commands);
     commands.find((c) => c.id === "box-devices")!.run?.();
-    expect(click).toHaveBeenCalledOnce();
+    expect(appearanceClick).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(scopeClick).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
   }
 });
 
-describe("Rows and cells insertion scope", () => {
-  it.each(["archive", "single"] as const)("inserts into the visible %s template without changing the open page", (view) => {
+describe("container and selection commands", () => {
+  const command = (ctx: TabContext, id: string) => studioTabs(ctx)
+    .flatMap((t) => t.groups.flatMap((group) => group.commands)).find((c) => c.id === id)!;
+
+  it.each(["archive", "single"] as const)("opens column layouts without editing the %s template", (view) => {
     const doc = addPostTemplates(simple())!;
-    const edit = vi.fn();
+    const edit = vi.fn(), openContainers = vi.fn();
+    const rows = command({ ...context(doc, "", view), edit, openContainers }, "rows");
+    expect(rows.disabled).toBeUndefined();
+    expect(rows.label).toBe("Add columns…");
+    rows.run?.();
+    expect(openContainers).toHaveBeenCalledWith(true);
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("selects an existing row without editing or opening the picker", () => {
+    const doc = simple();
+    const row = findFirst(doc, "page:home", "columns");
+    const edit = vi.fn(), select = vi.fn(), openContainers = vi.fn();
     vi.stubGlobal("requestAnimationFrame", vi.fn());
     try {
-      const cmd = studioTabs({ ...context(doc, "", view), edit }).flatMap((t) =>
-        t.groups.flatMap((g) => g.commands),
-      ).find((c) => c.id === "rows")!;
-      expect(cmd.disabled).toBeUndefined();
-      cmd.run?.();
-      expect(edit).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(new RegExp(`^template:${view}/`)));
-      expect(edit.mock.calls[0][0].pages).toEqual(doc.pages);
+      const rows = command({ ...context(doc, row), edit, select, openContainers }, "rows");
+      expect(rows.label).toBe("Select row");
+      rows.run?.();
+      expect(select).toHaveBeenCalledWith(row);
+      expect(edit).not.toHaveBeenCalled();
+      expect(openContainers).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it("allows insertion beside a valid selection without an open page", () => {
+  it("offers a picker for a selected part even without an open page", () => {
+    const openContainers = vi.fn();
+    const add = command({ ...context(simple(), "part:header/0"), page: undefined, openContainers }, "add-container");
+    expect(add.disabled).toBeUndefined();
+    add.run?.();
+    expect(openContainers).toHaveBeenCalledWith(false);
+  });
+
+  it("labels a regional shortcut as Add before insertion and Select afterwards", () => {
     const doc = simple();
-    const edit = vi.fn();
-    vi.stubGlobal("requestAnimationFrame", vi.fn());
-    try {
-      const cmd = studioTabs({ ...context(doc, "part:header/0"), page: undefined, edit }).flatMap((t) =>
-        t.groups.flatMap((g) => g.commands),
-      ).find((c) => c.id === "rows")!;
-      expect(cmd.disabled).toBeUndefined();
-      cmd.run?.();
-      expect(edit).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(/^part:header\//));
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    const edit = vi.fn(), select = vi.fn();
+    const absent = command({ ...context(doc), edit, select }, "logo");
+    expect(absent.action).toBe("add");
+    absent.run?.();
+    const [next, path] = edit.mock.calls[0];
+    expect(path).toMatch(/^part:header\//);
+
+    edit.mockClear();
+    const present = command({ ...context(next), edit, select }, "logo");
+    expect(present.action).toBe("select");
+    present.run?.();
+    expect(select).toHaveBeenCalledWith(path);
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("keeps contextual tabs at the same positions when selection changes", () => {
+    const doc = simple();
+    const empty = studioTabs(context(doc));
+    const selected = studioTabs(context(doc, findFirst(doc, "page:home", "heading")));
+    expect(selected.map(({ id }) => id)).toEqual(empty.map(({ id }) => id));
+    expect(empty.find(({ id }) => id === "format")?.empty).toBeTruthy();
+    expect(selected.find(({ id }) => id === "format")?.empty).toBeUndefined();
   });
 });
 
@@ -305,4 +346,72 @@ describe("active template sidebar", () => {
     command("widget-area").run?.();
     expect(edit).toHaveBeenLastCalledWith(expect.anything(), expect.stringMatching(/^part:visible-sidebar\//));
   });
+});
+
+it("routes page settings into the page tool without changing the selected element", () => {
+  const doc = simple();
+  const selected = findFirst(doc, "page:home", "heading");
+  const showPanel = vi.fn();
+  const select = vi.fn();
+  const cmd = studioTabs({ ...context(doc, selected), showPanel, select }).flatMap((t) =>
+    t.groups.flatMap((g) => g.commands),
+  ).find((c) => c.id === "page-settings")!;
+  cmd.run?.();
+  expect(showPanel).toHaveBeenCalledWith("page-settings");
+  expect(select).not.toHaveBeenCalled();
+});
+
+const regionCommand = (ctx: TabContext, id: string) => studioTabs(ctx)
+  .flatMap((tab) => tab.groups.flatMap((group) => group.commands)).find((item) => item.id === id)!;
+
+it("adds a non-slideshow hero at the start of the page without replacing content", () => {
+  const d = simple();
+  const edit = vi.fn();
+  const add = regionCommand({ ...context(d, "part:header/0"), edit }, "add-hero");
+  expect(add.disabled).toBeUndefined();
+  add.run?.();
+  const [next, path] = edit.mock.calls[0];
+  expect(path).toBe("page:" + d.pages![0].id + "/0");
+  expect(getNode(next, path)).toMatchObject({ type: "group", props: { tag: "section" }, children: [] });
+  expect(next.pages[0].nodes.slice(1)).toEqual(d.pages![0].nodes);
+  expect(next.parts).toEqual(d.parts);
+});
+
+it("adds layout to the header and footer referenced by the current template, not the first parts", () => {
+  const d = simple();
+  const openContainers = vi.fn();
+  const select = vi.fn();
+  const tpl = d.templates!.find((t) => t.id === "page")!;
+  d.pages![0].template = tpl.id;
+  d.parts!.push(
+    { id: "new-header", area: "header", name: "Header for this template", nodes: [{ type: "group" }] },
+    { id: "new-footer", area: "footer", name: "Footer for this template", nodes: [] },
+  );
+  tpl.nodes = [
+    { type: "group", children: [{ type: "part", props: { ref: "new-header" } }] },
+    { type: "content" }, { type: "part", props: { ref: "new-footer" } },
+  ];
+  const showPanel = vi.fn();
+  const ctx = { ...context(d), openContainers, select, showPanel };
+  regionCommand(ctx, "header-presets").run?.();
+  expect(showPanel).toHaveBeenLastCalledWith("header-presets", undefined, { partId: "new-header" });
+  regionCommand(ctx, "footer-presets").run?.();
+  expect(showPanel).toHaveBeenLastCalledWith("footer-presets", undefined, { partId: "new-footer" });
+  regionCommand(ctx, "header-add-container").run?.();
+  expect(openContainers).toHaveBeenLastCalledWith(false, "part:new-header/0");
+  regionCommand(ctx, "footer-add-container").run?.();
+  expect(openContainers).toHaveBeenLastCalledWith(false, "part:new-footer");
+  regionCommand(ctx, "select-header").run?.();
+  expect(select).toHaveBeenLastCalledWith("part:new-header/0");
+});
+
+it("opens the menu from the active header for submenu editing", () => {
+  const d = simple();
+  const showPanel = vi.fn();
+  d.menus!.push({ id: "custom-nav", name: "Custom navigation", items: [] });
+  const header = d.parts!.find((p) => p.area === "header")!;
+  const menu = getNode(d, findFirst(d, `part:${header.id}`, "menu"))!;
+  menu.props = { menu: "custom-nav" };
+  regionCommand({ ...context(d), showPanel }, "menu-editor").run?.();
+  expect(showPanel).toHaveBeenCalledWith("menu", undefined, { menuId: "custom-nav" });
 });

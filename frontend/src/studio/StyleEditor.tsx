@@ -1,22 +1,26 @@
 import { useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
+import { MeasurementInput } from "./MeasurementInput";
+import type { MeasurementKind, RenderedElement } from "./measurements";
 import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
 import {
   devices,
   inheritedStyle,
+  matchesRenderedStyle,
   spacingChoices,
   styleCount,
   styleKey,
   styleSections,
   wholeProps,
   type Device,
+  type PreviewDevice,
   type StyleProp,
 } from "./styles";
 
 // StyleEditor (Format › Box styles, R3): the style properties of the
-// selected element, for all sizes or from tablet / desktop up.
-export function StyleEditor(props: { doc: Doc; path: string; onChange: (d: Doc) => void }) {
+// selected element, for all sizes or a specific device scope.
+export function StyleEditor(props: { doc: Doc; path: string; rendered?: RenderedElement; previewDevice: PreviewDevice; onChange: (d: Doc) => void }) {
   const { doc, path } = props;
   const node = getNode(doc, path);
   if (!node) return null;
@@ -27,6 +31,13 @@ export function StyleEditor(props: { doc: Doc; path: string; onChange: (d: Doc) 
       label="Style"
       idPrefix="st"
       whole={!!spec(node.type)?.container}
+      rendered={props.rendered}
+      previewDevice={props.previewDevice}
+      // These content properties are emitted inline by a target; showing an
+      // Appearance field that the browser would ignore is misleading.
+      omit={node.type === "spacer" ? ["boxHeight"] :
+        node.type === "image" && node.props?.width ? ["boxWidth"] : undefined}
+      openDimensions
       onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
     />
   );
@@ -42,6 +53,10 @@ export function StyleFields(props: {
   idPrefix: string;
   onSet: (key: string, value: string) => void;
   sections?: string[];
+  rendered?: RenderedElement;
+  openDimensions?: boolean;
+  previewDevice?: PreviewDevice;
+  omit?: string[];
   // whole: offer wholeProps (a container or the page body), on All only.
   whole?: boolean;
 }) {
@@ -56,7 +71,8 @@ export function StyleFields(props: {
     () =>
       new Set(
         sections
-          .filter((sec) => sections.length === 1 || sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)])))
+          .filter((sec) => sections.length === 1 || (props.openDimensions && sec.label === "Dimensions") ||
+            sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)])))
           .map((s) => s.label),
       ),
   );
@@ -75,7 +91,7 @@ export function StyleFields(props: {
               onClick={() => setDevice(d.id)}
               title={caption(d.label)}
             >
-              {text(d.id === "" ? "style.allDevices" : d.id === "tablet" ? "studio.device.tablet" : "studio.device.desktop")}
+              {text(d.message)}
               {n > 0 && <small className="count"> {number.format(n)}</small>}
             </button>
           );
@@ -102,9 +118,10 @@ export function StyleFields(props: {
         >
           <summary>{caption(sec.label)}</summary>
           {sec.props
-            .filter((p) => !wholeProps.includes(p.key) || (props.whole && device === ""))
+            .filter((p) => !props.omit?.includes(p.key) && (!wholeProps.includes(p.key) || (props.whole && device === "")))
             .map((p) => {
               const key = styleKey(p.key, device);
+              const previewMatches = matchesRenderedStyle(holder, p.key, device, props.previewDevice);
               return (
                 <StyleControl
                   key={key}
@@ -113,7 +130,10 @@ export function StyleFields(props: {
                   id={`${idPrefix}-${key}`}
                   value={values[key] ?? ""}
                   inherited={inheritedStyle(holder, p.key, device)}
+                  rendered={previewMatches ? props.rendered?.values : undefined}
                   spacingList={listId}
+                  gradient={!!(values[styleKey("gradientFrom", device)] || values.gradientFrom) &&
+                    !!(values[styleKey("gradientTo", device)] || values.gradientTo)}
                   onChange={(v) => props.onSet(key, v)}
                 />
               );
@@ -130,6 +150,8 @@ function StyleControl(props: {
   id: string;
   value: string;
   inherited: string;
+  rendered?: Record<string, string>;
+  gradient?: boolean;
   spacingList: string;
   onChange: (v: string) => void;
 }) {
@@ -146,6 +168,25 @@ function StyleControl(props: {
       ))}
     </select>
   );
+  const stepper = (kind: MeasurementKind, place?: string, list?: string) => {
+    let actual = props.rendered?.[p.key];
+    if (p.key === "maxWidth" && actual === "none") actual = props.rendered?.boxWidth;
+    if (p.key === "maxHeight" && actual === "none") actual = props.rendered?.boxHeight;
+    if (p.key === "lineHeight" && actual?.endsWith("px") && props.rendered?.fontSize) {
+      const size = parseFloat(props.rendered.fontSize);
+      if (size > 0) actual = String(Math.round(parseFloat(actual) / size * 100) / 100);
+    }
+    return (
+      <MeasurementInput
+        id={id} label={caption(p.label)} kind={kind} value={value} list={list}
+        allowNegative={p.key === "margin" || p.key === "letterSpacing"}
+        fallback={props.inherited || actual} place={props.inherited || actual || place}
+        resolve={(token) => (kind === "box" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
+          ?.find((size) => size.slug === token)?.value ?? token}
+        onChange={props.onChange}
+      />
+    );
+  };
   let control;
   switch (p.kind) {
     case "color":
@@ -163,30 +204,18 @@ function StyleControl(props: {
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;
       break;
+    case "percent":
+      control = <input id={id} type="number" min="0" max="100" step="1" value={value}
+        placeholder={props.inherited || (props.gradient ? "100" : "45")}
+        onChange={(e) => props.onChange(e.target.value)} />;
+      break;
     case "angle":
-      control = (
-        <input
-          id={id}
-          type="number"
-          min={-180}
-          max={180}
-          step={5}
-          value={value}
-          placeholder={props.inherited || "0"}
-          onChange={(e) => props.onChange(e.target.value)}
-        />
-      );
+      control = stepper("angle", "0");
       break;
     case "fontSize":
       control = (
         <>
-          <input
-            id={id}
-            list={`${id}-sizes`}
-            value={value}
-            placeholder={props.inherited || text("style.fontSizeHint")}
-            onChange={(e) => props.onChange(e.target.value)}
-          />
+          {stepper("fontSize", text("style.fontSizeHint"), `${id}-sizes`)}
           <datalist id={`${id}-sizes`}>
             {(doc.tokens.fontSizes ?? []).map((s) => (
               <option key={s.slug} value={s.slug}>
@@ -198,17 +227,8 @@ function StyleControl(props: {
       );
       break;
     default:
-      control = (
-        <input
-          id={id}
-          list={p.kind === "box" ? props.spacingList : undefined}
-          value={value}
-          placeholder={
-            props.inherited || (p.kind === "box" ? text("style.boxHint") : p.kind === "number" ? "1.5" : text("style.lengthHint"))
-          }
-          onChange={(e) => props.onChange(e.target.value)}
-        />
-      );
+      control = stepper(p.kind, p.kind === "box" ? text("style.boxHint") :
+        p.kind === "number" ? "1.5" : text("style.lengthHint"), p.kind === "box" ? props.spacingList : undefined);
   }
   return (
     <div className="field compact">

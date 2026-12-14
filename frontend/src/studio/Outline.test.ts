@@ -27,3 +27,12 @@ it("uses canvas paths, opens active ancestors and identifies the selected block"
   expect(render("page:home/0/0")).toContain('aria-expanded="true"');
   expect(render("page:home/0/0")).toContain("Welcome");
 });
+
+it("renders optional node details on nested rows and leaves other rows uncluttered", () => {
+  const markup = renderToStaticMarkup(h(NodeOutline, {
+    nodes: home.nodes, scope: "page:home", selected: "page:home/0/0", onSelect: noop,
+    renderNodeDetails: (node) => node.type === "heading" ? "Heading detail" : null,
+  }));
+  expect(markup.match(/class="outline-node-meta"/g)).toHaveLength(1);
+  expect(markup).toMatch(/data-outline-path="page:home\/0\/0"[^>]*>.*?<small id="[^"]+" class="outline-node-meta">Heading detail<\/small>/);
+});
