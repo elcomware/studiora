@@ -47,8 +47,8 @@ WordPress.**
 - [ ] `verify:fresh` checks every block in the exported plugin registers and renders
 
 ## M3: Content export
-- [ ] WordPress: pages, menus and media as WXR + media zip, separate from the theme; `verify:fresh` imports it
-- [ ] Static HTML already contains pages; add media copying from assets
+- [x] WordPress: pages, menus and media as WXR + media zip, separate from the theme; `verify:fresh` imports it
+- [x] Static HTML packages its published pages and local design assets
   - [x] Serve starter exports at a site root and subfolder, including a fixture for local image delivery, and check links and accessibility in Chromium (`verify:static`)
 
 ## M4: Cross-cutting foundations (every target must answer each one)

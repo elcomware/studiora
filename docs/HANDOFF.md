@@ -1,6 +1,6 @@
 # Handoff: where Studiora stands and what comes next
 
-_2026-12-13. Written for the agent that continues this work online. Read
+_2026-12-14. Updated for the agent that continues this work online. Read
 [AGENTS.md](../AGENTS.md), [STATUS](STATUS.md), the [roadmap](ROADMAP.md), the
 [architecture](ARCHITECTURE.md), the [contracts](contracts/README.md) and the
 [atlas audit](STUDIO-ATLAS-AUDIT.md) before changing anything._
@@ -17,9 +17,9 @@ how Studiora answers it, so work from the audit.
 
 ## State of `main`
 
-- Schema batches S1–S6b are on main, compiled by both targets (static HTML
+- Schema batches S1–S7 are on main, compiled by both targets (static HTML
   for the canvas and export, WordPress block themes), and switched on in
-  Studio (`frontend/src/studio/ready.ts`: everything true except `s7`).
+  Studio. X7 and S7 authoring passed all five hosted jobs before merging.
 - Studio: all region tabs (General, Body, Container, Header, Menu,
   Slideshow, Content, Sidebar, Footer, Widget areas, Elements) plus the
   contextual Format, Editor and Table tabs; File drop-down with Recent,
@@ -39,39 +39,18 @@ how Studiora answers it, so work from the audit.
 - All gates passed at the handoff commit: `wails3 task check` and
   `go test -tags e2e ./tests/e2e/` (the whole Studio flow in Chromium).
 
-## Branches
+## What landed
 
-| Branch | What | Next |
-|---|---|---|
-| `main` | Everything above | — |
-| `claude/s7` | Schema batch S7 (ADR 0015, contract §2.8): post templates `single`/`archive`, `post-list` and post fields, `pagination`, `breadcrumbs`, menu `submenu: mega`, element keys for widgets, posts, breadcrumbs, pagination; `design.SamplePosts` and the canvas addresses `_posts/` and `_posts/<slug>/` | Merge after X7 |
-| `claude/s7-ui` | Studio for S7, switched off: Content › Posts (Post templates, Posts page, One post), Post list, Pagination, Breadcrumbs, Post fields; Menu › Mega menu; Header › Add › Breadcrumbs; Elements › Posts and widgets; the canvas shows post templates with sample posts. Unit-tested | Merge after X7, then switch on |
-| `codex/x7-rebased` | **Codex's latest X7** (use this one): both targets compile S7 (post templates, breadcrumbs, mega menus), rebased on main with the S7 schema; its newest notes are in `docs/agents/codex.md` on that branch | Finish, gate, merge |
-| `codex/x7` | An older X7 checkpoint, before Codex rebased; everything in it is in `codex/x7-rebased` | Delete |
-
-Old verification and handoff branches were pruned; their unmerged test
-work is kept locally as `archive/*` tags.
+- [#1](https://github.com/elcomware/studiora/pull/1): WordPress and HTML compile S7; the local WordPress preview's post permalinks and three-level menu validation are fixed.
+- [#2](https://github.com/elcomware/studiora/pull/2): S7 is enabled in Studio with tested post templates, sample post pages, dates, breadcrumbs, mega menus and post and widget styles.
+- [#3](https://github.com/elcomware/studiora/pull/3): a site exports a separate [WordPress content bundle](contracts/wordpress-content.md). Stock WordPress imports pages, drafts, navigation and media without the companion.
+- [#4](https://github.com/elcomware/studiora/pull/4) is the open M4 search, sharing and sitemap change; verify its exact revision before calling it shipped.
 
 ## Next steps, in order
 
-1. **Finish X7** on `codex/x7-rebased` against contract §2.8 on `claude/s7`
-   (`59685a1`), including the preview-only `_posts/` pages that draw the
-   archive and single templates from `design.SamplePosts`, with `post-image`
-   as a request-free placeholder. Gates: `tests/targetcoverage` green,
-   `wails3 task check`, `verify:fidelity`, `verify:static`, `verify:fresh`.
-2. **Merge** X7, then `claude/s7-ui`; set `ready.s7 = true`; add e2e steps
-   in `frontend/e2e/studio.spec.ts`: Content › Post templates creates
-   both templates and shows the Posts page with sample posts; add a post
-   date to the list; One post shows breadcrumbs and the post title; Menu ›
-   Mega menu sets the header menu's submenus; Elements › Posts and widgets
-   lists its seven keys. Close audit rows 08, 15, 17, 23, 24, 30, 32.
-3. **Remaining gaps** (each a milestone of its own; see the roadmap):
-   content export and import (M3, row 42); SEO per page, Open Graph and
-   sitemap, interface language and font sources (M4, rows 27, 35); contact
-   form sent by the CMS (M6, row 34); WooCommerce on export (M7, row 26);
-   the Drupal target (M8, row 37). Each follows the pattern below.
-4. **The owner's check**: the live preview in the native desktop window
-   (`wails3 dev`), which no automated gate covers.
+1. Finish M4: per-page SEO and sitemaps (row 35), then interface translation, localized content and font sources (row 27). Keep unsupported controls labeled rather than activating a stub.
+2. Finish contact forms on the home CMS (M6, rows 13, 14, 34), WooCommerce on export (M7, row 26) and the Drupal target (M8, row 37). Use the roadmap for later scope.
+3. Record the live preview in the native desktop window (`wails3 dev`), distinct from compiling the binary or exercising the Chromium bridge. It is not an automated gate.
 
 ## How a feature lands (the pattern that kept main green)
 

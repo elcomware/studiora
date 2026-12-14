@@ -1,12 +1,20 @@
 # Status
 
-_2026-12-13 handoff: schema batches S1–S6b are on main, compiled by both targets and on in Studio; S7 waits for X7. Next steps are in [HANDOFF](HANDOFF.md); atlas progress is in the [audit](STUDIO-ATLAS-AUDIT.md)._
+_2026-12-14 handoff: S7 targets and Studio controls, and the separate WordPress content export, are merged. The native desktop workflow and remaining [audit gaps](STUDIO-ATLAS-AUDIT.md) are open. See [HANDOFF](HANDOFF.md)._
 
 _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 of 7 criteria closed; left: the recorded run in the native window, and an offline first boot)._
 
 _2026-12-13 X2 update. The offline runtime check now has real WordPress evidence. The recorded native-window run and a Studio check of the offline error panel are still open._
 
 ## Evidence
+
+| December 14 checkpoint | Verified evidence |
+|---|---|
+| S7 targets and Studio controls | [X7 checks](https://github.com/elcomware/studiora/actions/runs/49183298294) and [S7 authoring checks](https://github.com/elcomware/studiora/actions/runs/49183302326): Linux desktop build, browser Studio workflow, full render fidelity, static export and stock WordPress passed. The authoring test edits archive metadata, opens the single post, tests breadcrumbs and switches the menu layout. |
+| Portable WordPress content | [M3 checks](https://github.com/elcomware/studiora/actions/runs/49183606405), including `site/simple/content`: native WordPress importer installed pages, drafts, navigation and an actual attachment without the companion. Existing page and homepage settings stayed unchanged until explicitly configured. |
+
+These runs prove the listed builds, browsers and CMSs, not a recorded
+workflow in the native WebKitGTK desktop window.
 
 | Claim | Evidence | Kind |
 |---|---|---|
@@ -40,7 +48,7 @@ _2026-12-13 X2 update. The offline runtime check now has real WordPress evidence
 | A busy fixed port fails at once with "already in use" instead of a 2-minute timeout | `TestStartRefusesBusyPortBeforeLaunching`, `verify:live` | unit, real runtime |
 | **Whole M1 path on the real app binary** in the browser shell (Wails server mode: real Wails runtime and bindings), Chromium: typed project path (relative and missing paths refused), one Studio tab per project, click-to-select and edit, **live preview boots (~75 s on an idle machine, several minutes while other checks run, Docker) and shows the edit, a second edit after refresh, the About page from the menu**, Stop, both exports; quitting the app leaves no container | `task verify:server` | real binary, real browser, real runtime |
 | **A website's pages reach the live site**: front page shows the home page, `/about/` the About page; a page edit and a new page show on save; a removed page is gone (answers like any unknown URL, which Playground redirects to `/`) | `TestLivePreviewSitePages` (`task verify:live`) | real runtime, HTTP |
-| Live builds carry pages, exports never do; theme projects mount no content | `internal/adapters/targets/wordpress` content tests, `TestLiveBuildCarriesSitePages`, playground args tests | unit, integration |
+| Live builds use pages.json; portable site exports use WXR; theme projects mount no content | `internal/adapters/targets/wordpress` content tests, `TestLiveBuildCarriesSitePages`, playground args tests | unit, integration |
 | A project location is never created: relative and missing parents are refused | `internal/application/projects`, `TestCreateRefusesMissingParent` | unit, filesystem |
 | Companion 0.3.0 still installs and serves its status on fresh WordPress 7.2; exported themes work without it | `task verify:fresh` | HTTP on real WordPress |
 | **Studio ribbon workspace (R0)**: File panel (project facts, live site, export, New project leaves Studio for the wizard), the region tabs, contextual Format and Editor tabs that follow the selection, unbuilt commands disabled with their plan item, command search, outline, device tabs, undo and redo; inserting elements after the selection | `task verify:e2e` (desktop layout); `insertNear`, `duplicate`, `findFirst` in `doc.test.ts` | real browser, unit |
