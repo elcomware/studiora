@@ -1,10 +1,17 @@
 import { useEffect, useReducer, useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 import { Desktop, errorMessage, type KindOption, type StarterInfo, type TargetInfo } from "../api";
 import { shell } from "../shell";
 import { canAdvance, defaultStarter, initialWizard, steps, wizardReducer, type Kind, type WizardState } from "../wizard";
 import type { Kind as ProjectKind } from "../../bindings/studiora/internal/domain/project/models";
 
-const titles = { kind: "What", name: "Name", target: "CMS", starter: "Starting point", folder: "Location" } as const;
+const titles = {
+  kind: "wizard.step.kind",
+  name: "wizard.step.name",
+  target: "wizard.step.target",
+  starter: "wizard.step.starter",
+  folder: "wizard.step.folder",
+} as const;
 
 const request = (s: WizardState) => ({
   kind: s.kind as ProjectKind,
@@ -15,6 +22,7 @@ const request = (s: WizardState) => ({
 });
 
 export function NewProject(props: { onCancel: () => void; onCreated: (dir: string) => void }) {
+  const { text } = useText();
   const [s, dispatch] = useReducer(wizardReducer, initialWizard);
   const [kinds, setKinds] = useState<KindOption[]>([]);
   const [targets, setTargets] = useState<TargetInfo[]>([]);
@@ -58,7 +66,7 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
   async function chooseFolder() {
     setError("");
     try {
-      const dir = await Desktop.ChooseFolder("Where should the project folder go?");
+      const dir = await Desktop.ChooseFolder(text("wizard.folderPrompt"));
       if (dir) dispatch({ type: "setFolder", parentDir: dir });
     } catch (e) {
       setError(errorMessage(e));
@@ -83,10 +91,10 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
   const ready = canAdvance(s) && (s.step !== "starter" || fitting.some((st) => st.id === s.starterId));
   return (
     <section className="wizard">
-      <ol className="steps" aria-label="New project steps">
+      <ol className="steps" aria-label={text("wizard.steps")}>
         {steps.map((st) => (
           <li key={st} aria-current={st === s.step ? "step" : undefined}>
-            {titles[st]}
+            {text(titles[st])}
           </li>
         ))}
       </ol>
@@ -101,7 +109,7 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
       >
         {s.step === "kind" && (
           <fieldset className="choices cards">
-            <legend>What are you building?</legend>
+            <legend>{text("wizard.kind")}</legend>
             {kinds.map((k) => (
               <label key={k.id} className="choice card">
                 <input
@@ -111,8 +119,8 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
                   checked={s.kind === k.id}
                   onChange={() => dispatch({ type: "setKind", kind: k.id as Kind })}
                 />
-                <strong>{k.name}</strong>
-                <small className="muted">{k.description}</small>
+                <strong>{k.id ? text(`project.kind.${k.id}`) : k.name}</strong>
+                <small className="muted">{k.id ? text(`project.kind.${k.id}Help`) : k.description}</small>
               </label>
             ))}
           </fieldset>
@@ -120,26 +128,22 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
 
         {s.step === "name" && (
           <label className="field">
-            <span>Project name</span>
+            <span>{text("wizard.name")}</span>
             <input
               autoFocus
               value={s.name}
               maxLength={80}
               onChange={(e) => dispatch({ type: "setName", name: e.target.value })}
-              placeholder="Acme Bakery"
+              placeholder={text("wizard.nameSample")}
             />
-            {preview.slug && <small className="muted">Folder and slug: {preview.slug}</small>}
+            {preview.slug && <small className="muted">{text("wizard.slug", { slug: preview.slug })}</small>}
           </label>
         )}
 
         {s.step === "target" && (
           <fieldset className="choices">
-            <legend>Which CMS is it for?</legend>
-            <p className="muted hint">
-              {portable
-                ? "This is the project's home: its live preview runs on it. The design can still be exported to any other available CMS later."
-                : "Plugins are code written for one CMS and stay with it."}
-            </p>
+            <legend>{text("wizard.cms")}</legend>
+            <p className="muted hint">{text(portable ? "wizard.whyCMS" : "wizard.whyPluginCMS")}</p>
             {forKind.map((t) => {
               const available = t.status === "available";
               return (
@@ -155,8 +159,8 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
                   <span className="grow">
                     <strong>{t.name}</strong> <small className="muted">{t.description}</small>
                   </span>
-                  {!available && <small className="badge">Coming in {t.milestone}</small>}
-                  {available && t.live && <small className="badge ok">Live preview</small>}
+                  {!available && <small className="badge">{text("wizard.planned", { milestone: t.milestone ?? "" })}</small>}
+                  {available && t.live && <small className="badge ok">{text("wizard.live")}</small>}
                 </label>
               );
             })}
@@ -165,8 +169,8 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
 
         {s.step === "starter" && (
           <fieldset className="choices cards">
-            <legend>{s.kind === "plugin" ? "Start the plugin from" : "Start from a template or blank"}</legend>
-            {fitting.length === 0 && <p className="muted">No starter fits this kind of project on this CMS yet.</p>}
+            <legend>{text(s.kind === "plugin" ? "wizard.pluginTemplates" : "wizard.templates")}</legend>
+            {fitting.length === 0 && <p className="muted">{text("wizard.noStarter")}</p>}
             {fitting.map((st) => (
               <label key={st.id} className="choice card">
                 <input
@@ -197,7 +201,7 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
 
         {s.step === "folder" && browser && (
           <label className="field">
-            <span>Location (full path of an existing folder)</span>
+            <span>{text("wizard.fullFolder")}</span>
             <input
               autoFocus
               value={s.parentDir}
@@ -206,30 +210,22 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
               placeholder="/home/you/Sites"
             />
             <small className="muted">
-              {preview.dir ? (
-                <>
-                  Creates <code>{preview.dir}</code>.{" "}
-                </>
-              ) : null}
-              The browser cannot show your folders, so type the path. Existing folders are never overwritten. Local CMS data stays
-              inside the project's hidden .studiora folder.
+              {preview.dir ? <>{text("wizard.creates", { folder: preview.dir })} </> : null}
+              {text("wizard.typedFolderHelp")}
             </small>
           </label>
         )}
 
         {s.step === "folder" && !browser && (
           <div className="field">
-            <span>Location</span>
+            <span>{text("wizard.step.folder")}</span>
             <div className="row-inline">
               <button type="button" onClick={chooseFolder}>
-                {s.parentDir ? "Change folder…" : "Choose folder…"}
+                {text(s.parentDir ? "wizard.changeFolder" : "wizard.chooseFolder")}
               </button>
-              <code>{preview.dir || "No folder chosen"}</code>
+              <code>{preview.dir || text("wizard.noFolder")}</code>
             </div>
-            <small className="muted">
-              A new folder named after the project is created here. Existing folders are never overwritten. Local CMS data stays
-              inside the project's hidden .studiora folder.
-            </small>
+            <small className="muted">{text("wizard.nativeFolderHelp")}</small>
           </div>
         )}
 
@@ -241,15 +237,15 @@ export function NewProject(props: { onCancel: () => void; onCreated: (dir: strin
 
         <div className="actions">
           <button type="button" onClick={props.onCancel}>
-            Cancel
+            {text("common.cancel")}
           </button>
           {s.step !== "kind" && (
             <button type="button" onClick={() => dispatch({ type: "back" })}>
-              Back
+              {text("common.back")}
             </button>
           )}
           <button type="submit" className="primary" disabled={!ready || busy}>
-            {last ? (busy ? "Creating…" : "Create project") : "Next"}
+            {text(last ? (busy ? "wizard.creating" : "wizard.create") : "common.next")}
           </button>
         </div>
       </form>
