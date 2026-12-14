@@ -1,0 +1,50 @@
+name: Fresh Drupal
+
+on:
+  push:
+    paths:
+      - 'internal/adapters/targets/drupal/**'
+      - 'tests/drupal/**'
+      - '.github/workflows/fresh-drupal.yml'
+  pull_request:
+    paths:
+      - 'internal/adapters/targets/drupal/**'
+      - 'tests/drupal/**'
+      - '.github/workflows/fresh-drupal.yml'
+
+jobs:
+  stock-drupal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, gd, mbstring, intl, dom, zip
+          tools: composer:v2
+      - name: Install disposable Drupal 11.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/studiora-drupal"
+          composer create-project --no-interaction --no-progress drupal/recommended-project:11.5.0 "$site"
+          cd "$site"
+          composer require --no-interaction --no-progress drush/drush:13.7.7
+          vendor/bin/drush --uri=http://127.0.0.1:9845 site:install standard -y             --db-url='sqlite://sites/default/files/.ht.sqlite?module=sqlite'             --site-name='Studiora Drupal fixture' --site-mail='fixture@example.invalid'             install_configure_form.enable_update_status_emails=NULL
+          printf 'STUDIORA_DRUPAL_ROOT=%s\n' "$site" >>"$GITHUB_ENV"
+          printf 'STUDIORA_DRUPAL_URL=http://127.0.0.1:9845\n' >>"$GITHUB_ENV"
+      - name: Verify the theme as a Drupal visitor
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/studiora-drupal-serve.log"
+          (cd "$STUDIORA_DRUPAL_ROOT/web" && exec php -S 127.0.0.1:9845 .ht.router.php) >"$log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "$STUDIORA_DRUPAL_URL/" -o /dev/null; then break; fi
+            sleep 1
+          done
+          go test -tags fresh_drupal -count=1 -v ./tests/drupal || { cat "$log"; exit 1; }

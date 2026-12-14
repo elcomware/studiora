@@ -1,0 +1,121 @@
+//go:build fresh_drupal
+
+package drupal_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"studiora/internal/adapters/targets/drupal"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+func TestThemeOnInstalledDrupal(t *testing.T) {
+	root, url := os.Getenv("STUDIORA_DRUPAL_ROOT"), os.Getenv("STUDIORA_DRUPAL_URL")
+	if root == "" || url == "" {
+		t.Fatal("use a disposable Drupal fixture and supply STUDIORA_DRUPAL_ROOT and STUDIORA_DRUPAL_URL")
+	}
+	if !strings.HasPrefix(url, "http://127.0.0.1:") {
+		t.Fatal("fresh test must use a local loopback Drupal instance")
+	}
+	drush := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command(filepath.Join(root, "vendor", "bin", "drush"), append([]string{"--uri=" + url}, args...)...)
+		cmd.Dir = root
+		b, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("Drush %v: %v\n%s", args, err, b)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	if version := drush("status", "--field=drupal-version"); version != "11.5.0" {
+		t.Fatalf("fixture must run Drupal 11.5.0, got %q", version)
+	}
+
+	starter, err := starters.Designs.ReadFile("designs/simple.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc design.Document
+	if err := json.Unmarshal(starter, &doc); err != nil {
+		t.Fatal(err)
+	}
+	bs, err := (drupal.Target{}).Compile(ports.Source{
+		Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootName := bs[0].Root
+	for name, bytes := range bs[0].Files {
+		dst := filepath.Join(root, "web", "themes", "custom", filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dst, bytes, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	drush("theme:enable", rootName, "-y")
+	drush("config:set", "system.theme", "default", rootName, "-y")
+	drush("config:set", "system.performance", "css.preprocess", "0", "-y")
+	drush("php:eval", `
+use Drupal\block\Entity\Block;
+use Drupal\node\Entity\Node;
+use Drupal\menu_link_content\Entity\MenuLinkContent;
+$theme = \Drupal::config('system.theme')->get('default');
+foreach (array(
+  'content' => 'system_main_block',
+  'header' => 'system_branding_block',
+  'primary_menu' => 'system_menu_block:main',
+) as $region => $plugin) {
+  Block::create(array('id'=>'studiora_fixture_'.$region,'status'=>TRUE,'theme'=>$theme,'region'=>$region,
+    'plugin'=>$plugin,'settings'=>array('id'=>$plugin,'label_display'=>FALSE,'provider'=>'system')))->save();
+}
+$n = Node::create(array('type'=>'page','title'=>'Native Drupal fixture page','status'=>1,
+  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme.','format'=>'basic_html')));
+$n->save();
+\Drupal::configFactory()->getEditable('system.site')->set('page.front','/node/'.$n->id())->save();
+MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('uri'=>'entity:node/'.$n->id()),'menu_name'=>'main','enabled'=>TRUE))->save();
+`)
+	drush("cache:rebuild")
+
+	client := &http.Client{Timeout: 15 * time.Second}
+	get := func(path string) string {
+		t.Helper()
+		resp, err := client.Get(url + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: status=%d, %v", path, resp.StatusCode, err)
+		}
+		return string(raw)
+	}
+	page := get("/")
+	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
+		if !strings.Contains(page, marker) {
+			t.Errorf("rendered page lacks %q", marker)
+		}
+	}
+	cssPath := "/themes/custom/" + rootName + "/css/styles.css"
+	if !strings.Contains(page, cssPath) {
+		t.Errorf("native theme did not attach the stylesheet %s", cssPath)
+	}
+	if css := get(cssPath); !strings.Contains(css, "--color-accent: #3858e9") {
+		t.Error("attached stylesheet did not carry the design palette")
+	}
+	t.Logf("Drupal 11.5.0 activated %s and served native content, site navigation and the design stylesheet", rootName)
+}
