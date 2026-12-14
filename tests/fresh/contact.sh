@@ -32,10 +32,42 @@ PHP;
   update_option("studiora_contact", studiora_contact_sanitize(array("recipient" => "fixture@example.invalid", "enabled" => true)));
 ' >/dev/null || fail "contact form setup or local mail fixture failed"
 
+[ "$(wp eval 'echo studiora_contact_settings()["enabled"] ? "yes" : "no";')" = yes ] ||
+  fail "contact delivery setting did not become enabled"
+
 enabled=$(curl -fsSL "http://127.0.0.1:$port/")
-[[ $enabled == *'Your full name'* && $enabled == *'Send test enquiry'* &&
-   $enabled == *"http://127.0.0.1:$port/about/"* && $enabled == *'name="contact_token"'* ]] ||
-  fail "configured form, field labels or privacy link did not render"
+[[ $enabled == *'name="contact_token"'* ]] ||
+  fail "configured contact form did not render (HTML: $(save contact "$enabled"))"
+[[ $enabled == *'Your full name'* && $enabled == *'Send test enquiry'* ]] ||
+  fail "imported contact labels did not render (HTML: $(save contact "$enabled"))"
+# Let WordPress supply the expected link. Stock installs may use plain,
+# dated or post-name permalinks; the fixture must not change this setting.
+privacy_link=$(wp eval '
+  $page = get_page_by_path("about", OBJECT, "page");
+  if (!$page || $page->post_status !== "publish") { WP_CLI::error("missing imported privacy page"); }
+  echo get_permalink($page);
+')
+printf '%s' "$enabled" | python3 -c '
+from html.parser import HTMLParser
+import sys
+
+class PrivacyLink(HTMLParser):
+    in_form = False
+    matched = False
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form":
+            self.in_form = (a.get("action") or "").endswith("/wp-admin/admin-post.php")
+        if self.in_form and tag == "a" and a.get("href") == sys.argv[1]:
+            self.matched = True
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.in_form = False
+
+p = PrivacyLink()
+p.feed(sys.stdin.read())
+sys.exit(0 if p.matched else 1)
+' "$privacy_link" || fail "contact form did not link to the native permalink $privacy_link"
 grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$enabled" && fail "PHP error in rendered contact form"
 kept=$(wp eval '
   $raw = "<div class=\"studiora-contact\" data-studiora-contact=\"1\"><p>This form is not set up to receive messages yet.</p></div><p>Keep my text</p>";
@@ -74,6 +106,8 @@ rejected=$(contact_post 'invalid' 'visitor@example.invalid')
 sent=$(contact_post "$contact_token" 'visitor@example.invalid')
 [[ $sent == *' 303 '* && $sent == *"Location: http://127.0.0.1:$port/"* &&
    $sent == *'studiora_contact_result=accepted'* ]] || fail "guest contact request was not accepted and redirected locally"
+limited=$(contact_post "$contact_token" 'visitor@example.invalid')
+[[ $limited == *' 303 '* && $limited == *'studiora_contact_result=wait'* ]] || fail "rapid duplicate submit was not limited"
 mail=$(wp eval 'echo wp_json_encode(get_option("studiora_contact_mail"));')
 printf '%s' "$mail" | python3 -c '
 import json, sys
@@ -83,8 +117,6 @@ assert "visitor@example.invalid" in m["message"]
 assert "Test from the isolated fixture." in m["message"]
 assert not m["headers"]
 ' || fail "unexpected contact recipient, body or headers"
-limited=$(contact_post "$contact_token" 'visitor@example.invalid')
-[[ $limited == *' 303 '* && $limited == *'studiora_contact_result=wait'* ]] || fail "rapid duplicate submit was not limited"
 [ "$(wp eval 'echo (int) get_option("studiora_contact_mail_count", 0);')" = '1' ] || fail "duplicate request reached mail capture"
 accepted=$(curl -fsSL "http://127.0.0.1:$port/?studiora_contact_result=accepted")
 [[ $accepted == *'role="status"'* && $accepted == *'mail system.'* ]] || fail "contact result is not visible"
