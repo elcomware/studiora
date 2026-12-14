@@ -1,6 +1,6 @@
 # Status
 
-_2026-12-14 handoff: S7 targets and Studio controls, the separate WordPress content export, search and social metadata, and bundled local fonts are merged. The native desktop workflow and remaining [audit gaps](STUDIO-ATLAS-AUDIT.md) are open. See [HANDOFF](HANDOFF.md)._
+_2026-12-14 handoff: S7 targets and Studio controls, the separate WordPress content export, search and social metadata, bundled local fonts, and the English/French interface are merged. The native desktop workflow and remaining [audit gaps](STUDIO-ATLAS-AUDIT.md) are open. See [HANDOFF](HANDOFF.md)._
 
 _Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 of 7 criteria closed; left: the recorded run in the native window, and an offline first boot)._
 
@@ -14,6 +14,7 @@ _2026-12-13 X2 update. The offline runtime check now has real WordPress evidence
 | Portable WordPress content | [M3 checks](https://github.com/elcomware/studiora/actions/runs/49183606405), including `site/simple/content`: native WordPress importer installed pages, drafts, navigation and an actual attachment without the companion. Existing page and homepage settings stayed unchanged until explicitly configured. |
 | Search and social metadata | [M4 SEO checks](https://github.com/elcomware/studiora/actions/runs/49185783218), including fresh stock WordPress: native title, description, social cards, noindex and sitemap; no companion plugin required. |
 | Local font files | [M4 font checks](https://github.com/elcomware/studiora/actions/runs/49185852452): import and canvas use in Chromium, no remote font fetch in static exports, both target compilers, and served font files in a fresh WordPress install. |
+| English and French interface | [M4 locale checks](https://github.com/elcomware/studiora/actions/runs/49187590516): changed language in Preferences, searched commands, edited English site content in French Studio, reloaded, exported and switched back. The website language stayed English. |
 
 These runs prove the listed builds, browsers and CMSs, not a recorded
 workflow in the native WebKitGTK desktop window.

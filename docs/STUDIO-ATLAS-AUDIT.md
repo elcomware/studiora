@@ -43,7 +43,7 @@ b835642.
 | 24 | Content layout | Post metadata, article title, featured post, columns, content | Post templates and sample archive and single pages | Built (R19): Content › Posts, Post list and Post fields |
 | 25 | Module position | Position bars, cells, draw position | Widget areas | Same as 12: Row of areas and Add in |
 | 26 | Export dialog | Folder or Zip, right-to-left, WooCommerce, folder name, path | Export as…: any CMS, what the CMS leaves out, zip or folder, into the project's exports or a chosen folder, never over an existing one | Better (many CMSs, compatibility report). Right to left comes from Website settings (R15). Gap: WooCommerce waits for M7 |
-| 27 | Application preferences | Language, export information dialog, hardware acceleration, edition, web-safe or system fonts, font service | Preferences dialog: autosave delay, rulers and guides, reopen last project, ask before deleting a page | Local WOFF2 font import, preview and bundled exports are [verified](https://github.com/elcomware/studiora/pull/5). No external font service. Interface language and other preferences remain open. |
+| 27 | Application preferences | Language, export information dialog, hardware acceleration, edition, web-safe or system fonts, font service | Preferences dialog: autosave delay, rulers and guides, reopen last project, ask before deleting a page | Local WOFF2 font import, preview and bundled exports are [verified](https://github.com/elcomware/studiora/pull/5). [English/French interface selection](https://github.com/elcomware/studiora/pull/6) is local to this computer. External font service, acceleration and other preferences are not included. |
 
 ## Screens 28–43
 
