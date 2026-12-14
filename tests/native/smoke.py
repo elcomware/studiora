@@ -1,10 +1,11 @@
 """Drive the real Wails WebKitGTK window through Linux accessibility."""
 
 import re
+import socket
 import subprocess
 import sys
 import time
-from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 import pyatspi
@@ -96,11 +97,18 @@ def main():
             click("Open Studio")
             wait(lambda n: n.name == "What we do" and visible(n), "the real WebKit design canvas")
             click("Live preview")
-            click("File", timeout=370)
-            if not any(n.name == "Stop" for n in tree()):
-                click("Live preview", roles={"menu item"})
-            status = wait(live_address, "the live preview’s loopback address", timeout=370)
-            url = live_address(status)
+            opened = wait(
+                lambda n: n.name == "Open live site" and visible(n),
+                "the native toolbar's running site actions",
+                timeout=370,
+            )
+            url = live_address(opened)
+            if not url:
+                # WebKit exposes the native pop-up button as a combo box.
+                click("File", roles=BUTTONS | {"combo box"})
+                click("Live preview", roles=BUTTONS)
+                status = wait(live_address, "the live preview’s loopback address")
+                url = live_address(status)
             if not url:
                 raise AssertionError("Live preview stopped before its URL could be read")
             with urlopen(url, timeout=15) as response:
@@ -111,11 +119,12 @@ def main():
                 click("Stop", timeout=5)
             except AssertionError:
                 click("Stop live site")
+            address = urlsplit(url)
             for _ in range(18):
                 try:
-                    with urlopen(url, timeout=2):
+                    with socket.create_connection((address.hostname, address.port), timeout=2):
                         pass
-                except (URLError, ConnectionError, TimeoutError):
+                except ConnectionRefusedError:
                     print("Native WebKit canvas rendered; real WordPress preview started, served the design and stopped.")
                     return
                 time.sleep(0.5)
