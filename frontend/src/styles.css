@@ -525,3 +525,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .about-brand { display: flex; align-items: center; gap: 12px; }
 .ribbon-tabs .ribbon-help { width: 22px; height: 22px; padding: 0; margin: 0 4px 3px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--brand-cobalt); font-weight: 700; line-height: 1; align-self: center; }
 .ribbon-tabs .ribbon-help:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
+/* S7: the bar over the canvas while a post template is on it. */
+.post-view-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #fff4e5; border-bottom: 1px solid #ffd59e; color: var(--text); font-size: 12px; }
+.post-view-bar button.link { margin-left: auto; }

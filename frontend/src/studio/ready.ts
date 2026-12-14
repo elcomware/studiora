@@ -14,6 +14,6 @@ export const ready = {
   // anchors, map and video embeds): waiting for Codex (X6, contract §2.7).
   s6b: true,
   // S7 (R19, ADR 0015): posts, breadcrumbs, mega menu, widget and post
-  // element defaults; waiting for Codex (contract §2.8).
-  s7: false,
+  // element defaults (X7, contract §2.8).
+  s7: true,
 };

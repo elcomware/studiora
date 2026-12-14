@@ -904,6 +904,149 @@ function s7Specs(): Spec[] {
   ];
 }
 
+// ---- Posts (S7, ADR 0015) ----------------------------------------------------
+
+// PostView is the post template on the canvas: the list of posts
+// (archive) or one post (single). "" shows the open page.
+export type PostView = "" | "archive" | "single";
+
+// previewPosts and firstSamplePost mirror design.PreviewPosts and the
+// first of design.SamplePosts (samples.go; doc.test.ts reads it).
+export const previewPosts = "_posts";
+export const firstSamplePost = "a-new-season";
+
+// postPreviewPath is the canvas address that draws a post template with
+// the sample posts (contract §2.8).
+export function postPreviewPath(view: Exclude<PostView, "">): string {
+  return view === "archive" ? `${previewPosts}/` : `${previewPosts}/${firstSamplePost}/`;
+}
+
+// postTemplate is the template that draws a post view: single or archive,
+// else index (design.TemplateFor for posts).
+export function postTemplate(doc: Doc, view: Exclude<PostView, "">): Template | undefined {
+  return doc.templates?.find((t) => t.id === view) ?? doc.templates?.find((t) => t.id === "index");
+}
+
+// postTemplateNodes are what a new single or archive template holds in
+// place of the page's content: breadcrumbs, the title, date, author and
+// categories, the featured image and the text for one post; a grid of
+// posts and page numbers for a list.
+function postTemplateNodes(view: Exclude<PostView, "">): DNode[] {
+  if (view === "single")
+    return [
+      { type: "breadcrumbs", props: { separator: "›" } },
+      { type: "post-title", props: { level: "1" } },
+      {
+        type: "group",
+        props: { layout: "row" },
+        children: [{ type: "post-date" }, { type: "post-author" }, { type: "post-categories" }],
+      },
+      { type: "post-image", props: { ratio: "16:9" } },
+      { type: "content" },
+    ];
+  return [
+    { type: "page-title" },
+    spec("post-list")!.make(undefined as unknown as Doc),
+    { type: "pagination", props: { style: "numbers" } },
+  ];
+}
+
+const postTemplateBase = (doc: Doc) =>
+  doc.templates?.find((t) => t.id === "index") ?? doc.templates?.find((t) => t.id === "page");
+const missingPostTemplates = (doc: Doc) =>
+  (["single", "archive"] as const).filter((id) => !doc.templates?.some((t) => t.id === id));
+
+// Only inspect template IDs while building the ribbon. Clone the design on click.
+export function canAddPostTemplates(doc: Doc): boolean {
+  return !!postTemplateBase(doc) && missingPostTemplates(doc).length > 0;
+}
+
+// addPostTemplates adds the single and archive templates the design lacks,
+// built from the index template (else the page template) so they share its
+// header, footer and sidebar: its content node becomes the post nodes.
+// null when both exist or there is no template to start from.
+export function addPostTemplates(doc: Doc): Doc | null {
+  const base = postTemplateBase(doc);
+  const missing = missingPostTemplates(doc);
+  if (!base || !missing.length) return null;
+  const next = clone(doc);
+  for (const id of missing) {
+    const tpl = clone(base);
+    tpl.id = id;
+    tpl.name = id === "single" ? "Post" : "Posts";
+    const post = postTemplateNodes(id);
+    let replacement = post;
+    // An archive has a query instead of a content slot. Keep the shared
+    // sidebar next to that query using ordinary columns and a part reference;
+    // Template.sidebar itself requires a content slot.
+    if (id === "archive" && tpl.sidebar) {
+      const { part, side, width, height } = tpl.sidebar;
+      const content: DNode = { type: "column", children: post };
+      const sidebar: DNode = {
+        type: "column",
+        props: { width: width || "30%", ...(height === "full" ? { minHeight: "100vh" } : {}) },
+        children: [{ type: "part", props: { ref: part } }],
+      };
+      replacement = [{ type: "columns", children: side === "left" ? [sidebar, content] : [content, sidebar] }];
+      delete tpl.sidebar;
+    }
+    const swap = (nodes: DNode[] | null | undefined): [DNode[], boolean] => {
+      let done = false;
+      const out: DNode[] = [];
+      for (const n of nodes ?? []) {
+        if (!done && n.type === "content") {
+          out.push(...replacement);
+          done = true;
+          continue;
+        }
+        if (!done && n.children) {
+          const [kids, found] = swap(n.children);
+          if (found) {
+            out.push({ ...n, children: kids });
+            done = true;
+            continue;
+          }
+        }
+        out.push(n);
+      }
+      return [out, done];
+    };
+    const [nodes, found] = swap(tpl.nodes);
+    // Drop a page-title the base already had next to its content: the
+    // single template has the post title; the archive brings its own.
+    tpl.nodes = found ? dropFirstOutsidePost(nodes, post) : [...(tpl.nodes ?? []), ...replacement];
+    // Only copied template-owned areas get new names. The referenced
+    // sidebar, header and footer parts are deliberately shared.
+    const areas: DNode[] = [];
+    const collectAreas = (list: DNode[] | null | undefined) => {
+      for (const node of list ?? []) {
+        if (node.type === "area") areas.push(node);
+        collectAreas(node.children);
+      }
+    };
+    collectAreas(tpl.nodes);
+    const names = uniqueAreaNames(next, areas.length);
+    for (let i = 0; i < areas.length; i++) areas[i].props = { ...areas[i].props, name: names[i] };
+    next.templates = [...(next.templates ?? []), tpl];
+  }
+  return next;
+}
+
+// dropFirstOutsidePost removes the base template's own page-title (one not
+// among the post nodes just placed).
+function dropFirstOutsidePost(nodes: DNode[], post: DNode[]): DNode[] {
+  let dropped = false;
+  const walk = (list: DNode[]): DNode[] =>
+    list.flatMap((n) => {
+      if (!dropped && n.type === "page-title" && !post.includes(n)) {
+        dropped = true;
+        return [];
+      }
+      return n.children ? [{ ...n, children: walk(n.children) }] : [n];
+    });
+  return walk(nodes);
+}
+
 // ---- Tokens ------------------------------------------------------------------
 
 export type Tokens = Doc["tokens"];
@@ -1208,10 +1351,15 @@ export const specs: Spec[] = [
         key: "submenu",
         label: "Submenus open",
         kind: "select",
-        options: [
-          { value: "", label: "On hover" },
-          { value: "click", label: "On click" },
-        ],
+        // S7: mega opens a top-level item's submenu as a wide panel of
+        // columns, offered once both targets compile it (ready.s7).
+        get options() {
+          return [
+            { value: "", label: "On hover" },
+            { value: "click", label: "On click" },
+            ...(ready.s7 ? [{ value: "mega", label: "As a mega panel" }] : []),
+          ];
+        },
       },
     ],
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),

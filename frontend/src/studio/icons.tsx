@@ -8,6 +8,16 @@ const paths = {
   save: <path d="M4 4h13l3 3v13H4zM8 4v5h8V4M7 20v-6h10v6" />,
   library: <path d="M6 3h12v18l-6-4-6 4z" />,
   history: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2" />,
+  // S7 (R19): posts, their fields, breadcrumbs, pagination, mega menu.
+  posts: <path d="M3 5h8v6H3zM13 5h8v6h-8zM3 14h8v5H3zM13 14h8v5h-8z" />,
+  post: <path d="M6 3h12v18H6zM9 7h6v4H9zM9 14h6M9 17h4" />,
+  calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M12 14h2M8 17h2" />,
+  author: <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20c1-4 4-6 7-6s6 2 7 6" />,
+  tag: <path d="M4 4h7l9 9-7 7-9-9zM8 8h.01" />,
+  readMore: <path d="M4 12h12M12 7l5 5-5 5M20 5v14" />,
+  breadcrumbs: <path d="M3 8l4 4-4 4M10 8l4 4-4 4M17 8l4 4-4 4" />,
+  pagination: <path d="M3 8h5v8H3zM10 8h5v8h-5zM17 8h4v8h-4zM5.5 11v3M12.5 11h1v3" />,
+  mega: <path d="M3 4h18v4H3zM3 10h18v10H3zM9 10v10M15 10v10M5 13h2M11 13h2M17 13h2M5 16h2M11 16h2M17 16h2" />,
   search: <path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20" />,
   close: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
   gradient: <path d="M4 4h16v16H4z" />,
@@ -297,6 +307,47 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   save: { ink: "#7b2d6b", fill: <path d="M4 4h13l3 3v13H4z" fill="#f1d9ea" /> },
   library: { ink: "#1f6f5c", fill: <path d="M6 3h12v18l-6-4-6 4z" fill="#d6f0e8" /> },
   history: { ink: "#8a5a14", fill: <circle cx="12" cy="12" r="8" fill="#fbecd0" /> },
+  posts: {
+    ink: "#1a3fa8",
+    fill: (
+      <>
+        <path d="M3 5h8v6H3zM13 5h8v6h-8z" fill="#cfe0ff" />
+        <path d="M3 14h8v5H3zM13 14h8v5h-8z" fill="#ffe2bf" />
+      </>
+    ),
+  },
+  post: {
+    ink: "#1a3fa8",
+    fill: (
+      <>
+        <path d="M6 3h12v18H6z" fill="#f4f7ff" />
+        <path d="M9 7h6v4H9z" fill="#8cc4ec" />
+      </>
+    ),
+  },
+  calendar: {
+    ink: "#b23a3a",
+    fill: (
+      <>
+        <path d="M4 6h16v14H4z" fill="#fff" />
+        <path d="M4 6h16v4H4z" fill="#ffc9c9" />
+      </>
+    ),
+  },
+  author: { ink: "#6a4a9c", fill: <circle cx="12" cy="8" r="4" fill="#e6dcf6" /> },
+  tag: { ink: "#c06a00", fill: <path d="M4 4h7l9 9-7 7-9-9z" fill="#ffe2bf" /> },
+  readMore: { ink: "#1f6f5c" },
+  breadcrumbs: { ink: "#c06a00" },
+  pagination: { ink: "#2b5797", fill: <path d="M10 8h5v8h-5z" fill="#cfe0ff" /> },
+  mega: {
+    ink: "#2b5797",
+    fill: (
+      <>
+        <path d="M3 4h18v4H3z" fill="#2b78c2" opacity=".35" />
+        <path d="M3 10h18v10H3z" fill="#eef4ff" />
+      </>
+    ),
+  },
   search: { ink: "#2f5f8f", fill: <circle cx="10.5" cy="10.5" r="6.5" fill="#e3f1fc" /> },
   close: { ink: "#a3302a" },
   gradient: {
