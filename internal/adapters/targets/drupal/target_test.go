@@ -1,0 +1,59 @@
+package drupal
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
+	raw, err := starters.Designs.ReadFile("designs/simple.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d design.Document
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	d.Meta.Name = "Studio : `Design` {{ authored }}"
+	src := ports.Source{Kind: project.KindTheme, Design: &d, Slug: "studio-theme", Assets: map[string][]byte{"local-logo.svg": []byte("<svg/>")}}
+	bs, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bs) != 1 || bs[0].Kind != export.KindTheme || bs[0].Root != "studiora_studio_theme" {
+		t.Fatalf("unexpected Drupal bundle: %#v", bs)
+	}
+	b := bs[0]
+	p := b.Root + "/"
+	for _, file := range []string{b.Root + ".info.yml", b.Root + ".libraries.yml", "css/styles.css", "templates/layout/page.html.twig", "assets/local-logo.svg"} {
+		if len(b.Files[p+file]) == 0 {
+			t.Errorf("theme did not ship %s", file)
+		}
+	}
+	info := string(b.Files[p+b.Root+".info.yml"])
+	page := string(b.Files[p+"templates/layout/page.html.twig"])
+	for _, text := range []string{"core_version_requirement:", "type: theme", "primary_menu:", "content:", "global-styling"} {
+		if !strings.Contains(info, text) {
+			t.Errorf("metadata lacks %q", text)
+		}
+	}
+	for _, text := range []string{"{{ page.content }}", "{{ page.primary_menu }}", "{{ page.header }}", "{{ page.footer }}"} {
+		if !strings.Contains(page, text) {
+			t.Errorf("Twig lacks native region %q", text)
+		}
+	}
+	if strings.Contains(page, d.Meta.Name) || bytes.Contains(b.Files[p+"css/styles.css"], []byte("://fonts.")) {
+		t.Fatal("theme inserted authored Twig or external font service")
+	}
+	if other, err := (Target{}).Compile(ports.Source{Kind: project.KindSite, Design: &d, Slug: "store"}); err == nil {
+		t.Fatalf("claimed unsupported Drupal site export: %#v", other)
+	}
+}
