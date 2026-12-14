@@ -15,17 +15,19 @@ func liveSource(t *testing.T, kind project.Kind, live bool) ports.Source {
 	return ports.Source{Kind: kind, Name: "Acme", Slug: "acme", Version: "0.1.0", Design: d, Live: live}
 }
 
-// A live build of a website carries its pages; exports and theme projects
-// never do (content export is milestone M3).
+// Live site builds and portable site exports have distinct content formats.
+// Theme projects do not create either bundle.
 func TestLiveContentOnlyForLiveSites(t *testing.T) {
 	for _, c := range []struct {
-		kind project.Kind
-		live bool
-		want int
+		kind        project.Kind
+		live        bool
+		want        int
+		contentFile string
 	}{
-		{project.KindSite, true, 2},
-		{project.KindSite, false, 1},
-		{project.KindTheme, true, 1},
+		{project.KindSite, true, 2, ContentFile},
+		{project.KindSite, false, 2, "content.xml"},
+		{project.KindTheme, true, 1, ""},
+		{project.KindTheme, false, 1, ""},
 	} {
 		bundles, err := Target{}.Compile(liveSource(t, c.kind, c.live))
 		if err != nil {
@@ -33,6 +35,9 @@ func TestLiveContentOnlyForLiveSites(t *testing.T) {
 		}
 		if len(bundles) != c.want {
 			t.Fatalf("%s live=%v: %d bundles, want %d", c.kind, c.live, len(bundles), c.want)
+		}
+		if c.contentFile != "" && len(bundles[1].Files["acme-content/"+c.contentFile]) == 0 {
+			t.Fatalf("%s live=%v did not produce %s", c.kind, c.live, c.contentFile)
 		}
 	}
 }

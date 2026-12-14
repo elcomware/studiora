@@ -354,7 +354,7 @@ Requires `edit_theme_options`.
 the WordPress target then adds a content bundle `<slug>-content/pages.json`,
 which the runtime mounts at `wp-content/studiora-content/`. The companion
 plugin (0.3.0+, only when `STUDIORA_DESKTOP`) syncs it into pages whenever the
-file changes. Exports never set `Live`, so exported zips are unchanged.
+file changes. Exports never set `Live`; this JSON is not in portable zips.
 
 ```json
 {"version": 1, "pages": [
@@ -371,6 +371,10 @@ file changes. Exports never set `Live`, so exported zips are unchanged.
 
 Defined in `internal/adapters/targets/wordpress/content.go` and
 `companion/studiora/includes/class-studiora-content.php`.
+
+## 7. Portable WordPress content: WXR 1.2
+Website exports add a separate [content bundle](wordpress-content.md) with
+native pages, menus and local media. It does not replace the live JSON format.
 
 ## History
 | Date | Change |

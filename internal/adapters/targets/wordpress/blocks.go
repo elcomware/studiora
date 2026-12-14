@@ -13,10 +13,12 @@ import (
 // blockWriter turns design nodes into WordPress block markup, the format of
 // block theme templates and parts.
 type blockWriter struct {
-	doc  *design.Document
-	year int    // Source.Year, for copyright
-	name string // the site's name
-	slug string // the theme's slug, for pattern names
+	doc      *design.Document
+	year     int                 // Source.Year, for copyright
+	name     string              // the site's name
+	slug     string              // the theme's slug, for pattern names
+	siteURL  string              // only set for portable content, where WordPress rewrites it
+	assetURL func(string) string // optional portable Media Library URL
 	// patterns collects theme patterns for images from the design's
 	// assets (assets.go); nil writes them nowhere.
 	patterns    map[string][]byte
@@ -71,9 +73,9 @@ func (w *blockWriter) nodes(nodes []design.Node) {
 func (w *blockWriter) pageURL(id string) string {
 	p, ok := w.doc.Page(id)
 	if !ok || p.Home {
-		return "/"
+		return w.siteURL + "/"
 	}
-	return "/" + p.Slug + "/"
+	return w.siteURL + "/" + p.Slug + "/"
 }
 
 func esc(s string) string { return html.EscapeString(s) }

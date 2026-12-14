@@ -53,9 +53,13 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		return nil
 	}
 	var out []design.Issue
-	if src.Kind == project.KindSite && len(src.Design.Pages) > 0 {
-		out = append(out, design.Issue{Path: "pages",
-			Message: "Pages are not exported to WordPress yet (content bundle, milestone M3). Menus in headers are included."})
+	if src.Kind == project.KindSite && !src.Live {
+		for _, name := range sortedKeys(src.Assets) {
+			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && !portableMedia(name) {
+				out = append(out, design.Issue{Path: "assets/" + name,
+					Message: fmt.Sprintf("%s stays in the theme, not in the WordPress Media Library import.", name)})
+			}
+		}
 	}
 	walk := func(scope string, nodes []design.Node) {
 		var visit func(string, []design.Node)
@@ -119,14 +123,18 @@ func (t Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if err != nil {
 			return nil, err
 		}
-		if src.Live && src.Kind == project.KindSite {
-			content, err := compileLiveContent(src)
-			if err != nil {
-				return nil, err
-			}
-			return []export.Bundle{theme, content}, nil
+		if src.Kind == project.KindTheme {
+			return []export.Bundle{theme}, nil
 		}
-		return []export.Bundle{theme}, nil
+		compileContent := compilePortableContent
+		if src.Live {
+			compileContent = compileLiveContent
+		}
+		content, err := compileContent(src)
+		if err != nil {
+			return nil, err
+		}
+		return []export.Bundle{theme, content}, nil
 	}
 	return nil, fmt.Errorf("wordpress: unsupported kind %q", src.Kind)
 }
@@ -175,8 +183,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 			writeTemplate(archive)
 		}
 	}
-	if src.Live && src.Kind == project.KindSite {
-		// The live content bundle refers to the same patterns for page images.
+	if src.Kind == project.KindSite {
+		// Live pages and portable content can refer to theme-only assets.
 		for _, p := range d.Pages {
 			writer().nodes(p.Nodes)
 		}
