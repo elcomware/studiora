@@ -17,7 +17,7 @@ func newBlockWriter(src ports.Source) *blockWriter {
 	if name == "" {
 		name = src.Design.Meta.Name
 	}
-	return &blockWriter{doc: src.Design, year: src.Year, name: name, slug: src.Slug}
+	return &blockWriter{doc: src.Design, year: src.Year, name: name, slug: src.Slug, live: src.Live}
 }
 
 func (w *blockWriter) siteLogo(n design.Node) {

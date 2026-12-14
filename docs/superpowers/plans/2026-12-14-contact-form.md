@@ -26,8 +26,8 @@ backend. Local Studio preview never sends messages.
   clear disabled/demo state. In static exports report at the exact node
   path that delivery is not configured. Share presentation conventions
   across targets without adding a template dependency to the domain.
-- [ ] In the WordPress adapter emit a native theme pattern or registered
-  render path, and preserve that path in WXR imports (verify both page and
+- [ ] In the WordPress adapter emit a native core HTML block with inert fallback
+  markup and a contact marker, and preserve that path in WXR imports (verify both page and
   theme placement). All pages and theme blocks must work when the contact
   plugin is absent. Use an explicitly inactive or unavailable contact
   message then; do not emit an unrecognised shortcode to visitors. Export

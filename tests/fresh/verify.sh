@@ -251,6 +251,9 @@ sys.exit(0 if robots.noindex else 1)
   printf '%s' "$sitemap" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["urls"] and data["about"] not in data["urls"]' ||
     fail "a noindex page reached the WordPress sitemap"
   pass "imported search title, social metadata, noindex and native WordPress sitemap render without the companion plugin"
+  if [[ -n ${STUDIORA_FRESH_CONTACT_ZIP:-} ]]; then
+    source "$here/contact.sh"
+  fi
 fi
 
 else

@@ -7,6 +7,7 @@ const paths = {
   forward: <path d="M9 5l7 7-7 7" />,
   save: <path d="M4 4h13l3 3v13H4zM8 4v5h8V4M7 20v-6h10v6" />,
   library: <path d="M6 3h12v18l-6-4-6 4z" />,
+  form: <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h4" />,
   history: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2" />,
   // S7 (R19): posts, their fields, breadcrumbs, pagination, mega menu.
   posts: <path d="M3 5h8v6H3zM13 5h8v6h-8zM3 14h8v5H3zM13 14h8v5h-8z" />,
@@ -306,6 +307,7 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   forward: { ink: blue },
   save: { ink: "#7b2d6b", fill: <path d="M4 4h13l3 3v13H4z" fill="#f1d9ea" /> },
   library: { ink: "#1f6f5c", fill: <path d="M6 3h12v18l-6-4-6 4z" fill="#d6f0e8" /> },
+  form: { ink: "#1f6f5c", fill: <path d="M5 4h14v16H5z" fill="#e0f1ea" /> },
   history: { ink: "#8a5a14", fill: <circle cx="12" cy="12" r="8" fill="#fbecd0" /> },
   posts: {
     ink: "#1a3fa8",

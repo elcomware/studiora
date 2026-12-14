@@ -330,10 +330,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // stack as fallback and loads from the preview's own asset endpoint.
   await expect(inspector.getByRole("button", { name: "Remove Serif" })).toBeDisabled();
   const serif = inspector.locator(".token-block").filter({ has: page.getByLabel("Serif local font") });
-  const fontBytes = Buffer.from(
-    readFileSync(new URL("./fixtures/studio-fixture.woff2.b64", import.meta.url), "utf8"),
-    "base64",
-  );
+  const fontBytes = Buffer.from(readFileSync(new URL("./fixtures/studio-fixture.woff2.b64", import.meta.url), "utf8"), "base64");
   await serif.getByLabel("Font files").setInputFiles({ name: "Studio Fixture.woff2", mimeType: "font/woff2", buffer: fontBytes });
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(serif.getByLabel("Serif local font")).toHaveValue("studio-fixture.woff2");
@@ -1156,6 +1153,18 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toBeVisible();
 
+  // M6: place and label a contact form without allowing the canvas to send.
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="insert-contact-form"]').click();
+  await expect(inspector.getByRole("heading", { name: "Contact form" })).toBeVisible();
+  await inspector.getByLabel("Name field label").fill("Your full name");
+  await inspector.getByLabel("Privacy policy page").selectOption("about");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const contact = canvas.locator(".studiora-contact");
+  await expect(contact.getByLabel("Your full name")).toBeDisabled();
+  await expect(contact.getByRole("button", { name: "Send" })).toBeDisabled();
+  await expect(contact.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "about/");
+
   // Device widths resize the canvas.
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
   await expect(page.locator("iframe.canvas")).toHaveCSS("width", "390px");
@@ -1171,12 +1180,14 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await dialog.getByRole("radio", { name: /^Static HTML/ }).check();
   await expect(dialog.getByText("What this export leaves out")).toBeVisible();
   await expect(dialog.getByText("Static HTML has no post content for post-list.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Static HTML cannot provide contact form delivery.", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-html-site-0.1.0.zip" })).toBeVisible();
 
   await dialog.getByRole("radio", { name: /^WordPress/ }).check();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-theme-0.1.0.zip" })).toBeVisible();
+  await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-plugin-0.1.0.zip" })).toBeVisible();
   await expect(dialog.locator("code", { hasText: /e2e-bakery-wordpress-content-\d{8}-\d{6}\.zip/ })).toBeVisible();
   // Saved as a folder (atlas screen 26), never over an existing one.
   await dialog.getByRole("radio", { name: "Folder" }).check();

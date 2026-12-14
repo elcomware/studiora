@@ -14,9 +14,10 @@ import (
 // block theme templates and parts.
 type blockWriter struct {
 	doc      *design.Document
-	year     int                 // Source.Year, for copyright
-	name     string              // the site's name
-	slug     string              // the theme's slug, for pattern names
+	year     int    // Source.Year, for copyright
+	name     string // the site's name
+	slug     string // the theme's slug, for pattern names
+	live     bool
 	siteURL  string              // only set for portable content, where WordPress rewrites it
 	assetURL func(string) string // optional portable Media Library URL
 	// patterns collects theme patterns for images from the design's
@@ -107,6 +108,8 @@ func (w *blockWriter) node(n design.Node) {
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("column")
+	case design.NodeContactForm:
+		w.contact(n)
 	case design.NodeSpacer:
 		h := n.Prop("height")
 		attrs := map[string]any{"height": h}
