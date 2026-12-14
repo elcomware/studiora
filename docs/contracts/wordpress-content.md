@@ -1,0 +1,25 @@
+# WordPress content export (M3)
+
+A site export produces an installable, companion-free theme and a separate
+content folder or ZIP. A theme or plugin project does not produce this content
+bundle. Live preview continues to use its local pages.json API, never WXR.
+
+The portable bundle contains a WordPress eXtended RSS 1.2 file (content.xml),
+a media/ folder for files stock WordPress accepts, and README.md with the
+import steps and any fallbacks. Pages retain their published or draft state;
+post templates and the editor's sample posts do not become live content.
+Each authored menu is exported as a native Navigation record with nested
+links. The companion plugin is optional and is not used to import the bundle.
+Editor-only state, versions, users, credentials, and live CMS posts do not
+ship. The theme remains independently installable and has its own default
+inline menus and theme assets.
+
+The synthetic source host is https://studiora.invalid. Import with the
+official WordPress Importer / WP-CLI using the extracted media folder as its
+attachment source and URL rewriting for local links. The exporter never
+contacts that host. In current WordPress, normal core upload rules apply.
+Unsupported native imports, such as SVG, stay in the companion-free theme;
+the importer does not enable unsafe MIME types. WordPress XML cannot set
+Reading options or connect the imported menu to an existing template; do
+this explicitly in WordPress after reviewing the content. Do not overwrite
+existing posts, menus, or Reading options on theme activation.

@@ -9,9 +9,8 @@ import (
 )
 
 // The live content bundle carries a site's pages into the running local
-// WordPress, where the companion plugin syncs them (includes/
-// class-studiora-content.php). It exists only for the live preview: content
-// export (WXR, milestone M3) is a separate feature, so exports never carry it.
+// WordPress, where the companion plugin syncs them
+// (includes/class-studiora-content.php). Portable exports use WXR instead.
 // The format is a contract between this file and the companion plugin;
 // see docs/contracts/live-content.md.
 const (

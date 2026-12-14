@@ -170,7 +170,11 @@ func TestExportAsEveryUsableTarget(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", target, err)
 		}
-		if len(res.Artifacts) != 1 || !strings.HasSuffix(res.Artifacts[0].Path, "acme-co-"+target+"-"+kind+"-0.1.0.zip") {
+		want := 1
+		if target == "wordpress" {
+			want = 2
+		}
+		if len(res.Artifacts) != want || !strings.HasSuffix(res.Artifacts[0].Path, "acme-co-"+target+"-"+kind+"-0.1.0.zip") {
 			t.Fatalf("%s artifacts = %+v", target, res.Artifacts)
 		}
 		zr, err := zip.OpenReader(res.Artifacts[0].Path)
@@ -183,13 +187,31 @@ func TestExportAsEveryUsableTarget(t *testing.T) {
 			}
 		}
 		zr.Close()
+		if target == "wordpress" {
+			content := res.Artifacts[1]
+			if content.Kind != "content" || !strings.HasSuffix(content.Path, ".zip") {
+				t.Fatalf("missing WordPress content bundle: %+v", content)
+			}
+			zr, err := zip.OpenReader(content.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, f := range zr.File {
+				found = found || f.Name == "acme-co-content/content.xml"
+			}
+			zr.Close()
+			if !found {
+				t.Fatal("WordPress content bundle does not contain WXR")
+			}
+		}
 	}
 	if _, err := e.studio.ExportAs(ctx, dir, "drupal"); !errors.Is(err, ports.ErrNotAvailable) {
 		t.Fatalf("planned target: %v", err)
 	}
 	issues, err := e.studio.Compatibility(ctx, dir, "wordpress")
-	if err != nil || len(issues) == 0 {
-		t.Fatalf("site → wordpress should report pages (M3): %v %v", issues, err)
+	if err != nil || len(issues) != 0 {
+		t.Fatalf("site → WordPress now supports portable pages: %v %v", issues, err)
 	}
 }
 
@@ -260,8 +282,8 @@ func TestLiveBuildCarriesSitePages(t *testing.T) {
 		t.Fatal("page edit not in the live build")
 	}
 	res, err := e.studio.ExportAs(ctx, dir, "wordpress")
-	if err != nil || len(res.Artifacts) != 1 {
-		t.Fatalf("export must stay theme-only: %+v %v", res, err)
+	if err != nil || len(res.Artifacts) != 2 || res.Artifacts[1].Kind != "content" {
+		t.Fatalf("export must keep portable content separate: %+v %v", res, err)
 	}
 }
 
@@ -309,10 +331,14 @@ func TestExportToAChosenFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Artifacts) != 1 || res.Artifacts[0].Path != filepath.Join(out, "acme-co") || res.Artifacts[0].Bytes == 0 {
+	if len(res.Artifacts) != 2 || res.Artifacts[0].Path != filepath.Join(out, "acme-co") || res.Artifacts[0].Bytes == 0 ||
+		res.Artifacts[1].Path != filepath.Join(out, "acme-co-content") || res.Artifacts[1].Kind != "content" {
 		t.Fatalf("artifacts = %+v", res.Artifacts)
 	}
 	if _, err := os.Stat(filepath.Join(out, "acme-co", "style.css")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "acme-co-content", "content.xml")); err != nil {
 		t.Fatal(err)
 	}
 	// Never over the user's files: the same export again is refused.

@@ -302,7 +302,7 @@ func TestCompatibility(t *testing.T) {
 	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}); len(issues) != 0 {
 		t.Errorf("theme issues = %v", issues)
 	}
-	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindSite, Design: d}); len(issues) != 1 {
+	if issues := (Target{}).Compatibility(ports.Source{Kind: project.KindSite, Design: d}); len(issues) != 0 {
 		t.Errorf("site issues = %v", issues)
 	}
 	// Asset images compile (assets_test.go); only names WordPress cannot

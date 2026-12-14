@@ -77,6 +77,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		label string
 	}{
 		{project.KindSite, "blank", "theme", "wp-block-site-title", nil, nil, ""},
+		{project.KindSite, "simple", "theme", "wp-block-site-title", portableContent, map[string][]byte{"studiora-fixture.png": png}, "content"},
 		{project.KindTheme, "simple", "theme", `href="/about/"`, nil, nil, ""},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil, "styled"},
 		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}, "assets"},
@@ -132,13 +133,24 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(res.Artifacts) != 1 {
+			want := 1
+			if c.kind == project.KindSite {
+				want = 2
+			}
+			if len(res.Artifacts) != want {
 				t.Fatalf("artifacts = %+v", res.Artifacts)
 			}
 			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
 			siteSettingsFlag, consentFlag, postTemplatesFlag := "0", "0", "0"
+			contentDir := ""
 			switch c.label {
+			case "content":
+				folders, err := ss.ExportTo(ctx, sum.Dir, wordpress.ID, studio.ExportOptions{Folder: true, Dest: t.TempDir()})
+				if err != nil || len(folders.Artifacts) != 2 || folders.Artifacts[1].Kind != "content" {
+					t.Fatalf("portable content folder: %+v %v", folders, err)
+				}
+				contentDir = folders.Artifacts[1].Path
 			case "site-settings":
 				checkThemeScreenshot(t, res.Artifacts[0].Path)
 				siteSettingsFlag = "1"
@@ -151,6 +163,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 				"STUDIORA_FRESH_SITE_SETTINGS="+siteSettingsFlag,
 				"STUDIORA_FRESH_CONSENT="+consentFlag,
 				"STUDIORA_FRESH_POST_TEMPLATES="+postTemplatesFlag,
+				"STUDIORA_FRESH_CONTENT_DIR="+contentDir,
 			)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
@@ -158,6 +171,19 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 		})
 	}
+}
+
+func portableContent(d *design.Document) []string {
+	d.Pages[0].Title = "Imported Studiora Home"
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
+		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
+		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset"}},
+	)
+	d.Pages[2].Title = "Private Studiora Draft"
+	d.Pages[2].Status = design.PageDraft
+	d.Menus[0].Name = "Imported Studiora Navigation"
+	d.Menus[0].Items[0].Items = []design.MenuItem{{Label: "Imported nested link", Page: d.Pages[1].ID}}
+	return nil
 }
 
 // styleHeader gives the header's first node box styles and a tablet

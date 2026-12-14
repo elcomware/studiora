@@ -1138,9 +1138,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(dialog.locator("code", { hasText: "e2e-bakery-html-site-0.1.0.zip" })).toBeVisible();
 
   await dialog.getByRole("radio", { name: /^WordPress/ }).check();
-  await expect(dialog.getByText("What this export leaves out")).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-theme-0.1.0.zip" })).toBeVisible();
+  await expect(dialog.locator("code", { hasText: /e2e-bakery-wordpress-content-\d{8}-\d{6}\.zip/ })).toBeVisible();
   // Saved as a folder (atlas screen 26), never over an existing one.
   await dialog.getByRole("radio", { name: "Folder" }).check();
   await expect(dialog.getByText("the project's exports folder")).toBeVisible();

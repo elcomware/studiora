@@ -173,6 +173,49 @@ if [[ ${STUDIORA_FRESH_POST_TEMPLATES:-0} == 1 ]]; then
     fail "search did not use the archive layout and route filters (HTML: $(save posts-search "$search"))"
   pass "native single, category grid, pagination, and search render without the companion plugin"
 fi
+if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+  wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "standard WordPress Importer did not activate"
+  front_before=$(wp option get show_on_front)
+  dc run --rm -T -v "$STUDIORA_FRESH_CONTENT_DIR:/content:ro" cli wp import /content/content.xml \
+    --authors=skip --rewrite_urls --source-dir=/content/media || fail "portable WXR import failed"
+  [ "$(wp option get show_on_front)" = "$front_before" ] || fail "import unexpectedly changed the homepage"
+  [ "$(wp post get "$page_id" --field=post_title)" = "About Studiora Fresh" ] || fail "import modified an existing page"
+  ids=$(wp eval '
+    $find = static function ($title, $type, $status) {
+      $posts = get_posts(array("post_type" => $type, "post_status" => $status, "title" => $title));
+      if (count($posts) !== 1) { WP_CLI::error("Expected exactly one " . $title); }
+      return $posts[0]->ID;
+    };
+    printf("%d %d %d %d", $find("Imported Studiora Home", "page", "publish"),
+      $find("Private Studiora Draft", "page", "draft"),
+      $find("Imported Studiora Navigation", "wp_navigation", "publish"),
+      $find("studiora-fixture", "attachment", "inherit"));
+  ') || fail "missing published page, draft, navigation or attachment"
+  read -r imported_id draft_id nav_id attachment_id <<<"$ids"
+  nav_link=$(wp eval "
+    \$blocks = parse_blocks(get_post_field('post_content', (int) '$nav_id'));
+    foreach (\$blocks as \$block) {
+      if (\$block['blockName'] !== 'core/navigation-submenu') { continue; }
+      foreach (\$block['innerBlocks'] as \$item) {
+        if (\$item['blockName'] === 'core/navigation-link' && (\$item['attrs']['label'] ?? '') === 'Imported nested link') {
+          echo \$item['attrs']['url'] ?? '';
+        }
+      }
+    }
+  ") || fail "native navigation cannot be parsed"
+  [ "$nav_link" = "http://127.0.0.1:$port/about/" ] || fail "native navigation missing nested or remapped link: $nav_link"
+  wp option update page_on_front "$imported_id" >/dev/null
+  wp option update show_on_front page >/dev/null
+  imported=$(curl -fsSL "http://127.0.0.1:$port/")
+  asset=$(wp eval "echo wp_get_attachment_url((int) '$attachment_id');")
+  [[ $imported == *'Portable Studiora content'* && $imported == *"$asset"* && $imported != *'studiora.invalid'* ]] ||
+    fail "imported homepage does not render its own attachment"
+  curl -fsS -o /dev/null "$asset" || fail "imported Media Library attachment does not load"
+  [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
+    fail "the imported draft is public"
+  wp plugin deactivate wordpress-importer >/dev/null
+  pass "portable content imports natively; existing pages, draft state and bundled media are preserved"
+fi
 
 else
 wp plugin install /exports/export.zip --activate >/dev/null || fail "plugin zip did not install"

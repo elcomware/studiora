@@ -69,6 +69,23 @@ func (w *blockWriter) withAssets(values []string, write func(w *blockWriter, src
 }
 
 func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, srcs []string)) {
+	if w.assetURL != nil {
+		portable := append([]string(nil), values...)
+		complete := true
+		for i, value := range values {
+			if name := themeAsset(value); name != "" {
+				portable[i] = w.assetURL(name)
+				if portable[i] == "" {
+					complete = false
+					break
+				}
+			}
+		}
+		if complete {
+			write(w, portable)
+			return
+		}
+	}
 	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns}
 	srcs := make([]string, len(values))
 	php := map[string]string{}
