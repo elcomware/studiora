@@ -1,3 +1,4 @@
+import glyphs from "../../../internal/domain/design/icons.json";
 // Pure helpers over the design document (design/site.json). Every edit in
 // Studio goes through here and returns a new document, so edits are easy to
 // test and undo. The Go validator stays the authority: these helpers keep
@@ -748,6 +749,10 @@ const stable = (v: unknown): string =>
       : x,
   );
 
+// A save may recreate the node object without changing its contents.
+export const sameNode = (a: DNode | undefined, b: DNode | undefined): boolean =>
+  a === b || (!!a && !!b && stable(a) === stable(b));
+
 // presetOf names the preset a part matches, or "".
 export function presetOf(doc: Doc, area: "header" | "footer"): string {
   const list = area === "header" ? headerPresets : footerPresets;
@@ -1206,7 +1211,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------
 
 export type FieldKind =
-  "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image" | "video";
+  "text" | "longtext" | "select" | "color" | "length" | "page" | "menu" | "part" | "url" | "image" | "video" | "icon";
 export interface Field {
   key: string;
   label: string;
@@ -1253,27 +1258,8 @@ export const socialServices = [
   "link",
 ];
 
-// Mirrors design.IconNames().
-export const iconNames = [
-  "arrow-left",
-  "arrow-right",
-  "calendar",
-  "cart",
-  "chat",
-  "check",
-  "clock",
-  "globe",
-  "heart",
-  "home",
-  "info",
-  "leaf",
-  "mail",
-  "map-pin",
-  "phone",
-  "search",
-  "star",
-  "user",
-];
+// The targets and editor read the same static glyph catalogue.
+export const iconNames = Object.keys(glyphs).sort();
 
 // The video element's fields; ratio joins them with S6b.
 const videoFields: Field[] = [
@@ -1618,7 +1604,7 @@ export const specs: Spec[] = [
     type: "icon",
     label: "Icon",
     fields: [
-      { key: "name", label: "Icon", kind: "select", options: iconNames.map((v) => ({ value: v, label: v })), required: true },
+      { key: "name", label: "Icon", kind: "icon", required: true },
       length("size", "Size"),
       { key: "label", label: "Label (empty: decorative)", kind: "text" },
     ],

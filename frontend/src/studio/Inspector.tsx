@@ -4,6 +4,10 @@ import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
+import { MeasurementInput } from "./MeasurementInput";
+import { IconField } from "./IconField";
+import type { RenderedElement } from "./measurements";
+import type { Device } from "./styles";
 import {
   columnLayouts,
   getNode,
@@ -28,10 +32,12 @@ export function NodeInspector(props: {
   doc: Doc;
   path: string;
   issues: { path: string; message: string }[];
+  rendered?: RenderedElement;
+  previewDevice: Device;
   onChange: (doc: Doc, select?: string) => void;
 }) {
   const { doc, path } = props;
-  const { text, caption } = useText();
+  const { text, caption, number } = useText();
   const node = getNode(doc, path);
   const p = parsePath(path);
   const id = useId();
@@ -70,6 +76,14 @@ export function NodeInspector(props: {
         </div>
         <h3>{caption(s?.label ?? node.type)}</h3>
       </header>
+      {props.rendered && (
+        <p className="inspector-canvas-size">
+          <span>{text("inspector.canvasSize")}</span>
+          <strong data-canvas-size>{text("inspector.canvasDimensions", {
+            width: number.format(props.rendered.width), height: number.format(props.rendered.height),
+          })}</strong>
+        </p>
+      )}
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}
@@ -174,7 +188,8 @@ export function NodeInspector(props: {
       </div>
       {ready.boxStyles && (
         <div className="inspector-pane" id={`${id}-appearance`} role="tabpanel" aria-labelledby={`${id}-appearance-tab`} hidden={tab !== "appearance"}>
-          <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />
+          <StyleEditor key={path} doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice} onChange={(d) => props.onChange(d)} />
+          <RenderedAppearance rendered={props.rendered} />
         </div>
       )}
 
@@ -214,6 +229,30 @@ export function NodeInspector(props: {
   );
 }
 
+function RenderedAppearance({ rendered }: { rendered?: RenderedElement }) {
+  const { text } = useText();
+  if (!rendered) return <p className="muted small">{text("inspector.notRendered")}</p>;
+  const p = rendered.values;
+  return (
+    <details className="inspector-rendered">
+      <summary>{text("inspector.renderedAppearance")}</summary>
+      <dl>
+        <dt>{text("inspector.canvasFill")}</dt>
+        <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.background }} aria-hidden="true" /> {p.background}
+          {rendered.hasBackgroundImage && <small>{text("inspector.canvasFillImage")}</small>}</dd>
+        <dt>{text("inspector.canvasInk")}</dt>
+        <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.color }} aria-hidden="true" /> {p.color}</dd>
+        <dt>{text("inspector.canvasFont")}</dt><dd>{p.fontFamily}</dd>
+        <dt>{text("inspector.canvasFontMetrics")}</dt><dd>{p.fontSize} / {p.fontWeight}</dd>
+        <dt>{text("inspector.canvasLineHeight")}</dt><dd>{p.lineHeight}</dd>
+        <dt>{text("inspector.canvasRadius")}</dt><dd>{p.borderRadius}</dd>
+        <dt>{text("inspector.canvasPadding")}</dt><dd>{p.padding}</dd>
+        <dt>{text("inspector.canvasMargin")}</dt><dd>{p.margin}</dd>
+      </dl>
+    </details>
+  );
+}
+
 const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
 
 function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
@@ -222,6 +261,8 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
   const id = `f-${f.key}`;
   let control;
   switch (f.kind) {
+    case "icon":
+      return <IconField value={value} onChange={props.onChange} />;
     case "longtext":
       control = <textarea id={id} rows={4} value={value} onChange={(e) => props.onChange(e.target.value)} />;
       break;
@@ -288,12 +329,16 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;
       break;
+    case "length":
+      control = <MeasurementInput id={id} label={caption(f.label)} kind="length" value={value}
+        place={text("inspector.length")} onChange={props.onChange} />;
+      break;
     default:
       control = (
         <input
           id={id}
           value={value}
-          placeholder={f.kind === "length" ? text("inspector.length") : f.kind === "url" ? "https://…" : ""}
+          placeholder={f.kind === "url" ? "https://…" : ""}
           onChange={(e) => props.onChange(e.target.value)}
         />
       );

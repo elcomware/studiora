@@ -1,0 +1,11 @@
+.container-picker { display: grid; gap: 14px; }
+.container-picker h3, .container-picker p { margin: 0 0 5px; }
+.container-picker h3 { font-size: 13px; }
+.container-picker p { color: var(--muted); }
+
+.container-picker-group small { display: block; margin-top: 3px; color: var(--muted); }
+.container-picker-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 7px; }
+.container-picker-layouts button { display: grid; gap: 6px; text-align: start; align-content: start; }
+.container-picker-layouts .container-picker-group { grid-template-columns: auto minmax(0, 1fr); }
+.container-picker-diagram { display: flex; gap: 3px; height: 15px; }
+.container-picker-diagram span { flex-basis: 0; border: 1px solid var(--muted); background: var(--bg); }

@@ -140,3 +140,19 @@ func TestStylePropsTable(t *testing.T) {
 		t.Fatalf("breakpoints = %v", Breakpoints)
 	}
 }
+
+func TestBoxDimensionsAcceptResponsiveLengths(t *testing.T) {
+	valid := withProps(load(t, "simple"), map[string]string{
+		"boxWidth": "60%", "boxHeight": "12rem", "minWidth": "200px",
+		"maxHeight@desktop": "50vh", "boxWidth@tablet": "24rem",
+	})
+	if got := issues(t, valid); len(got) != 0 {
+		t.Fatalf("valid box dimensions refused: %v", got)
+	}
+	for _, bad := range []string{"-5px", "12", "12px; color:red"} {
+		invalid := withProps(load(t, "simple"), map[string]string{"boxHeight": bad})
+		if got := strings.Join(issues(t, invalid), "\n"); !strings.Contains(got, "boxHeight must be a CSS length") {
+			t.Fatalf("unsafe or invalid height %q was not rejected: %s", bad, got)
+		}
+	}
+}

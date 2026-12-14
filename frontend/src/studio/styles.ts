@@ -19,6 +19,17 @@ export type Device = (typeof devices)[number]["id"];
 // targets do not compile it (ready.ts).
 export const styleSections: { label: string; props: StyleProp[]; pending?: boolean }[] = [
   {
+    label: "Dimensions",
+    props: [
+      { key: "boxWidth", label: "Width", kind: "length" },
+      { key: "boxHeight", label: "Height", kind: "length" },
+      { key: "minWidth", label: "Min width", kind: "length" },
+      { key: "maxWidth", label: "Max width", kind: "length" },
+      { key: "minHeight", label: "Min height", kind: "length" },
+      { key: "maxHeight", label: "Max height", kind: "length" },
+    ],
+  },
+  {
     label: "Background",
     props: [
       { key: "background", label: "Colour", kind: "color" },
@@ -62,10 +73,8 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Size and effects",
+    label: "Visibility and shadow",
     props: [
-      { key: "minHeight", label: "Min height", kind: "length" },
-      { key: "maxWidth", label: "Max width", kind: "length" },
       { key: "shadow", label: "Shadow", kind: "enum", values: ["none", "small", "medium", "large"] },
       { key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] },
     ],
