@@ -181,6 +181,7 @@ type themeFeatures struct {
 	Consent     bool // studiora-consent.js (S6b)
 	Anchors     bool // fallback anchors for dynamic blocks
 	Breadcrumbs bool
+	Locales     bool // optional Polylang language switcher
 	SEO         bool // native page metadata and sitemap integration
 	ToTop       bool // the back-to-top button (R2), printed in the footer
 	Site        siteThemeFiles
@@ -188,7 +189,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.SEO || f.ToTop || f.Site.any() || f.Videos.any()
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.ToTop || f.Site.any() || f.Videos.any()
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -222,6 +223,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	}
 	if f.SEO {
 		b.WriteString("require get_theme_file_path( 'studiora-seo.php' );\n")
+	}
+	if f.Locales {
+		b.WriteString("require get_theme_file_path( 'studiora-locales.php' );\n")
 	}
 	f.Site.writeHooks(&b, slug, f.CSS)
 	f.Videos.writeHooks(&b)

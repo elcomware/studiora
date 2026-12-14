@@ -1,10 +1,10 @@
 # Status
 
-_2026-12-14 handoff: S7 targets and Studio controls, the separate WordPress content export, search and social metadata, bundled local fonts, and the English/French interface are merged. The native desktop workflow and remaining [audit gaps](STUDIO-ATLAS-AUDIT.md) are open. See [HANDOFF](HANDOFF.md)._
-
-_Updated 2026-12-12. M0 and M0.5 (CMS-neutral core) complete; M1 in progress (5 of 7 criteria closed; left: the recorded run in the native window, and an offline first boot)._
-
-_2026-12-13 X2 update. The offline runtime check now has real WordPress evidence. The recorded native-window run and a Studio check of the offline error panel are still open._
+_2026-12-14 handoff: S7 authoring, WordPress content import, SEO and social
+metadata, local fonts, English/French Studio, contact delivery, WooCommerce,
+Drupal export and authored site languages have verification. Native Linux has
+separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
+[the roadmap](ROADMAP.md) for what remains outside this handoff._
 
 ## Evidence
 
@@ -17,8 +17,15 @@ _2026-12-13 X2 update. The offline runtime check now has real WordPress evidence
 | English and French interface | [M4 locale checks](https://github.com/elcomware/studiora/actions/runs/49187590516): changed language in Preferences, searched commands, edited English site content in French Studio, reloaded, exported and switched back. The website language stayed English. |
 | Optional WordPress contact delivery | [M6 contact checks](https://github.com/elcomware/studiora/actions/runs/49189799752): stock WordPress 7.2 imports the block, keeps the fallback until delivery is enabled, follows the native privacy-page permalink, and accepts a guest message through a local mail fixture only. Incorrect fields, token and immediate duplicate requests are checked. |
 
-These runs prove the listed builds, browsers and CMSs, not a recorded
-workflow in the native WebKitGTK desktop window.
+| WooCommerce storefront | [#8 hosted checks](https://github.com/elcomware/studiora/actions/runs/49193553789): stock WordPress plus WooCommerce, a visible guest cart and checkout in Chromium; no order or payment. |
+| Drupal 11 export | [Fresh Drupal 11.5.0](https://github.com/elcomware/studiora/actions/runs/49194290640): installed the theme, placed native content and a menu in theme regions, and checked the served Twig output and CSS. |
+| Static site languages | [#10 hosted checks](https://github.com/elcomware/studiora/actions/runs/49194965438): language links, stable primary URLs, public translated pages and reciprocal alternate links; draft translations stay out of public navigation and discovery. |
+| WordPress site languages | [#12 hosted checks](https://github.com/elcomware/studiora/actions/runs/49196799631): imported native pages into real WordPress with Polylang, rejected ambiguous records before changes, applied the mapping twice, and verified reciprocal public routes without publishing drafts or changing unrelated content. |
+| Native Linux live preview | [#11 native job](https://github.com/elcomware/studiora/actions/runs/49196904781): the Wails desktop window opened its canvas in WebKitGTK, started WordPress from Studio, served the seeded page to a guest and stopped listening after Stop. The older native editing/export run is recorded below. |
+| WooCommerce product layouts | [#13 hosted checks](https://github.com/elcomware/studiora/actions/runs/49196830864): browser authoring and native title, price and add-to-cart fields on a real product; guest cart and checkout verified without a payment. |
+
+These runs prove the listed environments. They do not cover signed
+distribution, the owner's machine, or other native operating systems.
 
 | Claim | Evidence | Kind |
 |---|---|---|
@@ -84,14 +91,17 @@ workflow in the native WebKitGTK desktop window.
 | Frontend builds; desktop binary compiles, links and opens its launcher window (Linux Mint 22.3, WebKitGTK 2.52) | `go build .`, manual launch | build, native window |
 
 ## Not yet proven
-- **Studio in the desktop window (WebKitGTK).** `verify:server` proves the real binary, runtime and bindings in Chromium; the native window, its folder dialog, the single-instance lock and WebKitGTK rendering still need the recorded manual run.
-- **Offline first boot** of the live preview is untried.
-  - **2026-12-13 update.** The Docker check proved the runtime's message and log tail and served a fresh project offline with warm caches. The rendered offline error panel still needs a Studio run.
-  - **2026-12-13 Studio run.** The real app in Chromium showed the offline guidance and matching log tail after 10.425s. The native WebKitGTK run remains open.
-- **Docker mode uses host networking** (Linux; Docker Desktop needs it enabled).
-- **A cold first boot on a slow or busy machine may exceed the 4-minute ready timeout**: Codex's fidelity runs timed out on cold Playground starts while other checks ran (it passed with a warm cache). Studio then shows the error panel; the timeout itself is not yet tuned or retried.
-  - **2026-12-13 update.** The runtime now gives startup up to 20 minutes while it produces output and fails after three minutes of silence. The readiness probe checks PHP without creating a session. `verify:live` passed theme rendering, website page changes, and immediate busy-port detection with warm caches after this change.
-- Planned targets (WooCommerce, Drupal, Joomla) are listed only; choosing them is refused with their milestone.
+
+- One uninterrupted manual run of the full desktop acceptance journey,
+  including folder selection and live preview. The recorded Linux native
+  runs cover editing/export and live preview separately.
+- Native Windows/macOS and signed distributions. Docker runtime mode uses
+  host networking (Linux; Docker Desktop needs host networking enabled).
+- Cold offline errors were verified in the runtime and the Chromium Studio
+  error panel. The offline panel was not exercised in native WebKitGTK.
+- Drupal content migration/home workspace and Joomla export are not part of
+  the delivered theme targets. WooCommerce payments and live orders were
+  intentionally not exercised.
 
 ## Bugs found by verification and fixed
 - **Quitting the browser shell could leave a live site running** (found when stopping the app with your project's site up): Wails returns from Run on SIGTERM while its shutdown hook still runs, so the process could exit first. Shutdown now runs once and is waited for. `verify:server` used to stop the site before quitting, so it could not see this. It now quits with a site running and checks the container before and after.

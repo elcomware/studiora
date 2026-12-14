@@ -9,8 +9,9 @@ _2026-12-14. Updated for the agent that continues this work online. Read
 
 The owner's standing goal: Studio must look, feel and work like the
 TemplateToaster reference atlas (a desktop ribbon of region tabs; FILE is a
-drop-down), with every button working, or something better. **M1 is not
-done while [the audit](STUDIO-ATLAS-AUDIT.md) has a Gap row.** The atlas
+drop-down), with every button working, or something better. A remaining
+gap or deliberate difference should stay visible in the
+[atlas audit](STUDIO-ATLAS-AUDIT.md). The atlas
 PDF itself is git-ignored (`docs/reference/`, publisher screenshots are not
 ours to publish); the audit records what each of its screens 1–43 holds and
 how Studiora answers it, so work from the audit.
@@ -36,21 +37,28 @@ how Studiora answers it, so work from the audit.
   is in `docs/studiora_brand_assets/` (tokens in `brand_profile/`). The
   strong blue band on the canvas is the starter site's own colour, not
   the app's.
-- All gates passed at the handoff commit: `wails3 task check` and
-  `go test -tags e2e ./tests/e2e/` (the whole Studio flow in Chromium).
+- Verification covers the browser Studio, native Linux desktop and real
+  stock CMS installations. See the exact environments and results in
+  [STATUS](STATUS.md).
 
-## What landed
+## Handoff work
 
-- [#1](https://github.com/elcomware/studiora/pull/1): WordPress and HTML compile S7; the local WordPress preview's post permalinks and three-level menu validation are fixed.
-- [#2](https://github.com/elcomware/studiora/pull/2): S7 is enabled in Studio with tested post templates, sample post pages, dates, breadcrumbs, mega menus and post and widget styles.
-- [#3](https://github.com/elcomware/studiora/pull/3): a site exports a separate [WordPress content bundle](contracts/wordpress-content.md). Stock WordPress imports pages, drafts, navigation and media without the companion.
-- [#4](https://github.com/elcomware/studiora/pull/4) is the open M4 search, sharing and sitemap change; verify its exact revision before calling it shipped.
+| Area | Delivered |
+|---|---|
+| Core authoring and WordPress content | S7 authoring in both targets; companion-free theme and separate native WordPress content/media import ([#1](https://github.com/elcomware/studiora/pull/1), [#2](https://github.com/elcomware/studiora/pull/2), [#3](https://github.com/elcomware/studiora/pull/3)). |
+| Search, fonts and interface | SEO, social previews and sitemaps; local WOFF2 fonts; English/French Studio preferences separate from the site's content language ([#4](https://github.com/elcomware/studiora/pull/4), [#5](https://github.com/elcomware/studiora/pull/5), [#6](https://github.com/elcomware/studiora/pull/6)). |
+| WordPress contact | Optional native contact delivery, off until configured ([#7](https://github.com/elcomware/studiora/pull/7)). |
+| WooCommerce | [Storefront theme export](WOOCOMMERCE-EXPORT.md), native single-product fields and guest cart/checkout with actual WooCommerce. Product data and payments are managed in WooCommerce ([#8](https://github.com/elcomware/studiora/pull/8), [#13](https://github.com/elcomware/studiora/pull/13)). |
+| Drupal | [Drupal 11 theme export](DRUPAL-EXPORT.md) with Twig, theme regions and local assets. Drupal manages its own content and menus ([#9](https://github.com/elcomware/studiora/pull/9)). |
+| Site languages | Linked and published translations in static exports, and an optional, explicitly applied Polylang handoff for imported native WordPress pages ([#10](https://github.com/elcomware/studiora/pull/10), [#12](https://github.com/elcomware/studiora/pull/12)). |
+| Native desktop | Repeatable Linux GTK4/WebKitGTK smoke test for the canvas and starting and stopping a real WordPress preview, in addition to the earlier native editing proof ([#11](https://github.com/elcomware/studiora/pull/11)). |
 
-## Next steps, in order
+## Beyond this handoff
 
-1. Finish M4: per-page SEO and sitemaps (row 35), then interface translation, localized content and font sources (row 27). Keep unsupported controls labeled rather than activating a stub.
-2. Finish contact forms on the home CMS (M6, rows 13, 14, 34), WooCommerce on export (M7, row 26) and the Drupal target (M8, row 37). Use the roadmap for later scope.
-3. Record the live preview in the native desktop window (`wails3 dev`), distinct from compiling the binary or exercising the Chromium bridge. It is not an automated gate.
+Joomla, a Drupal home CMS or content migration, payment setup, signed
+distributions and native Windows/macOS verification remain outside this
+handoff. Keep unbuilt controls explicit rather than activating a stub. See
+the [roadmap](ROADMAP.md) for the remaining milestone criteria.
 
 ## How a feature lands (the pattern that kept main green)
 

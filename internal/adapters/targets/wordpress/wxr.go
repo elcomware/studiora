@@ -130,6 +130,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		return w
 	}
 	front := ""
+	locales := newLocalePlan(src)
 	for order, p := range src.Design.Pages {
 		w := writer()
 		w.nodes(p.Nodes)
@@ -143,6 +144,9 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 			i.Meta = []wxrMeta{{Key: "_wp_page_template", Value: wxrText{p.Template}}}
 		}
 		i.Meta = append(i.Meta, portableSEOMeta(src, p.SEO)...)
+		if locales != nil {
+			locales.add(src, i, p)
+		}
 		if p.Home {
 			front = p.Title
 		}
@@ -173,7 +177,14 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		return export.Bundle{}, fmt.Errorf("WordPress content: %w", err)
 	}
 	files[path.Join(root, "content.xml")] = append(append([]byte(xml.Header), raw...), '\n')
-	files[path.Join(root, "README.md")] = []byte(portableInstructions(front, omitted, len(mediaURLs) != 0))
+	readme := portableInstructions(front, omitted, len(mediaURLs) != 0)
+	if locales != nil {
+		if err := locales.write(root, files); err != nil {
+			return export.Bundle{}, fmt.Errorf("WordPress page languages: %w", err)
+		}
+		readme += portableLocaleInstructions
+	}
+	files[path.Join(root, "README.md")] = []byte(readme)
 	return export.Bundle{Kind: export.KindContent, Root: root, Files: files}, nil
 }
 

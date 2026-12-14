@@ -3,8 +3,11 @@
 A visual builder for websites, themes and plugins: pages on the left, a large
 canvas in the middle, and settings on the right that follow whatever you
 select. A design is built once in a CMS-neutral format and exported for the
-CMS you need. Today that means WordPress (block themes) and static HTML.
-WooCommerce, Drupal and Joomla are on the [roadmap](docs/ROADMAP.md).
+CMS you need. WordPress block themes and static HTML are the primary targets.
+You can also export a [WooCommerce storefront theme](docs/WOOCOMMERCE-EXPORT.md)
+or a [Drupal 11 theme](docs/DRUPAL-EXPORT.md). These are export targets, not
+separate live environments inside Studiora. Joomla remains on the
+[roadmap](docs/ROADMAP.md).
 
 Each project builds one of three things, for a home CMS chosen in New Project:
 

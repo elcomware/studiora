@@ -180,6 +180,9 @@ if [[ ${STUDIORA_FRESH_POST_TEMPLATES:-0} == 1 ]]; then
     fail "search did not use the archive layout and route filters (HTML: $(save posts-search "$search"))"
   pass "native single, category grid, pagination, and search render without the companion plugin"
 fi
+if [[ -n ${STUDIORA_FRESH_LOCALES_DIR:-} ]]; then
+  source "$here/locales.sh"
+fi
 if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "standard WordPress Importer did not activate"
   front_before=$(wp option get show_on_front)

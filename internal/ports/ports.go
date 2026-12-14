@@ -77,13 +77,14 @@ func (t TargetInfo) Supports(k project.Kind) bool {
 // Source is what a target compiles: a design (site, theme) or extension
 // files (plugin), plus identity.
 type Source struct {
-	Kind    project.Kind
-	Name    string
-	Slug    string
-	Version string
-	Design  *design.Document  // site and theme projects
-	Files   map[string][]byte // plugin projects, paths relative to plugin/
-	Assets  map[string][]byte // design/assets, paths relative to assets/
+	ProjectID string // stable identity used by portable content exporters
+	Kind      project.Kind
+	Name      string
+	Slug      string
+	Version   string
+	Design    *design.Document  // site and theme projects
+	Files     map[string][]byte // plugin projects, paths relative to plugin/
+	Assets    map[string][]byte // design/assets, paths relative to assets/
 	// Preview asks for output meant for the Studio canvas: targets that
 	// support it mark every node with data-studiora="<scope>/<path>" and
 	// include draft pages. Exports never set it.
