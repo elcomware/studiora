@@ -1,5 +1,5 @@
 import simpleJSON from "../../../starters/designs/simple.json?raw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addPostTemplates, findFirst, getNode, parentOf, type Doc, type PostView } from "./doc";
 import { ready } from "./ready";
 import { studioTabs, type TabContext } from "./tabs";
@@ -170,4 +170,91 @@ describe("posts (S7)", () => {
       expect(r.path).toMatch(/^part:header\//);
       expect(getNode(r.doc, r.path!)?.type).toBe("breadcrumbs");
     }));
+});
+
+describe("ribbon arrangement boundaries", () => {
+  it.each(["page", "part", "template"] as const)("only enables movement toward an existing sibling in %s", (scope) => {
+    const doc = simple();
+    const [owner] = (scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates) ?? [];
+    owner!.nodes = [
+      { type: "group", children: [{ type: "paragraph" }, { type: "heading" }] },
+      { type: "heading" },
+    ];
+    const root = `${scope}:${owner!.id}`;
+    const check = (path: string, up: boolean, down: boolean) => {
+      const commands = studioTabs(context(doc, path)).find((t) => t.id === "format")!
+        .groups.flatMap((group) => group.commands);
+      expect(!commands.find((c) => c.id === "move-up")!.disabled).toBe(up);
+      expect(!commands.find((c) => c.id === "move-down")!.disabled).toBe(down);
+    };
+    check(`${root}/0`, false, true);
+    check(`${root}/1`, true, false);
+    check(`${root}/0/0`, false, true);
+    check(`${root}/0/1`, true, false);
+  });
+});
+
+it("opens Tablet styles independently of the interface language", () => {
+  const click = vi.fn();
+  vi.stubGlobal("document", {
+    querySelector: (selector: string) =>
+      selector === '.inspector .style-editor [data-breakpoint="tablet"]'
+        ? { title: "Tablette et plus (600 px)", click }
+        : null,
+  });
+  try {
+    const doc = simple();
+    const heading = findFirst(doc, "page:home", "heading");
+    const commands = studioTabs(context(doc, heading)).find((t) => t.id === "format")!
+      .groups.flatMap((group) => group.commands);
+    commands.find((c) => c.id === "box-devices")!.run?.();
+    expect(click).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+describe("Rows and cells insertion scope", () => {
+  it.each(["archive", "single"] as const)("inserts into the visible %s template without changing the open page", (view) => {
+    const doc = addPostTemplates(simple())!;
+    const edit = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
+    try {
+      const cmd = studioTabs({ ...context(doc, "", view), edit }).flatMap((t) =>
+        t.groups.flatMap((g) => g.commands),
+      ).find((c) => c.id === "rows")!;
+      expect(cmd.disabled).toBeUndefined();
+      cmd.run?.();
+      expect(edit).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(new RegExp(`^template:${view}/`)));
+      expect(edit.mock.calls[0][0].pages).toEqual(doc.pages);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("allows insertion beside a valid selection without an open page", () => {
+    const doc = simple();
+    const edit = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
+    try {
+      const cmd = studioTabs({ ...context(doc, "part:header/0"), page: undefined, edit }).flatMap((t) =>
+        t.groups.flatMap((g) => g.commands),
+      ).find((c) => c.id === "rows")!;
+      expect(cmd.disabled).toBeUndefined();
+      cmd.run?.();
+      expect(edit).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(/^part:header\//));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+it("offers background video only for regions with an editable container", () => {
+  const doc = simple();
+  const video = () => studioTabs(context(doc)).find((tab) => tab.id === "header")!.groups
+    .flatMap((group) => group.commands).find((command) => command.id === "header-box-video")!;
+  expect(video().disabled).toBeUndefined();
+  const header = doc.parts!.find((part) => part.area === "header")!;
+  header.nodes = [{ type: "heading", props: { text: "A simple header" } }];
+  expect(video().disabled).toBe("Background video needs a container");
 });

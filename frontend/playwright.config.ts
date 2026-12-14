@@ -12,6 +12,7 @@ export default defineConfig({
   outputDir: process.env.PW_OUTPUT_DIR ?? "test-results",
   use: {
     baseURL: process.env.BASE_URL,
+    launchOptions: process.env.STUDIORA_E2E_CHROMIUM ? { executablePath: process.env.STUDIORA_E2E_CHROMIUM } : undefined,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

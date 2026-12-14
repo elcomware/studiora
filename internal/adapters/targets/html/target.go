@@ -166,16 +166,19 @@ func esc(s string) string { return html.EscapeString(s) }
 func (r *renderer) w(format string, a ...any) { fmt.Fprintf(&r.b, format, a...) }
 
 func (r *renderer) page(p design.Page) string {
-	layoutPage := p
-	if p.Template == "" {
-		if primary, ok := r.doc.Page(p.TranslationOf); ok && primary.Home {
-			layoutPage.Home = true
-		}
-	}
-	return r.renderPage(p, r.doc.TemplateFor(layoutPage), r.pageFile(p), postView{})
+	return r.renderPage(p, r.pageTemplate(p), r.pageFile(p), postView{})
 }
 
-func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, posts postView) string {
+func (r *renderer) pageTemplate(p design.Page) design.Template {
+	if p.Template == "" {
+		if primary, ok := r.doc.Page(p.TranslationOf); ok && primary.Home {
+			p.Home = true
+		}
+	}
+	return r.doc.TemplateFor(p)
+}
+
+func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, posts postView) (body, video string) {
 	r.pageCur = p
 	r.tplCur = tpl
 	r.rootPrefix = strings.Repeat("../", strings.Count(file, "/"))
@@ -188,7 +191,16 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
-	body := r.b.String()
+	if r.doc.Tokens.ScrollToTop {
+		r.w("%s\n", totop.Markup)
+	}
+	video = r.backgroundVideoSource(r.doc.Tokens.Body["backgroundVideo"])
+	r.writeBackgroundVideo(video)
+	return r.b.String(), video
+}
+
+func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, posts postView) string {
+	body, video := r.pageBody(p, tpl, file, posts)
 	r.b.Reset()
 	title := p.Title
 	if name := r.siteName(); name != "" && !p.Home {
@@ -240,13 +252,8 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	if site != nil && site.CustomJS != "" && !r.src.Preview {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), customScript)
 	}
-	video := r.backgroundVideoSource(r.doc.Tokens.Body["backgroundVideo"])
 	r.w("</head>\n<body%s>\n", classAttr(backgroundVideoClass(video)))
 	r.b.WriteString(body)
-	if r.doc.Tokens.ScrollToTop {
-		r.w("%s\n", totop.Markup)
-	}
-	r.writeBackgroundVideo(video)
 	r.w("</body>\n</html>\n")
 	return r.b.String()
 }

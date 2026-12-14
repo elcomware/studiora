@@ -36,9 +36,16 @@ type Service struct {
 	// in the user's app folder; "" when there is none.
 	Library string
 
-	mu      sync.Mutex
-	open    map[string]string // project ID → folder, for the preview handler
-	preview map[string]cached // project ID → last canvas render
+	mu                    sync.Mutex
+	open                  map[string]string // project ID → folder, for the preview handler
+	preview               map[string]cached // project ID → last saved render
+	canvasAssetID         string
+	canvasAssetFiles      map[string][]byte
+	canvasAssetGeneration uint64
+
+	liveMu       sync.Mutex
+	liveClosed   bool
+	liveSessions map[string]*liveSession
 }
 
 type cached struct {
@@ -109,6 +116,7 @@ func (s *Service) remember(id, dir string) {
 		s.open = map[string]string{}
 	}
 	s.open[id] = dir
+	s.invalidateCanvasFiles(id)
 }
 
 // Dir returns the folder of a project loaded in this session.
@@ -122,8 +130,7 @@ func (s *Service) Dir(projectID string) (string, bool) {
 // SaveResult is the outcome of a save.
 type SaveResult struct {
 	Design design.Document `json:"design"`
-	// LiveError reports a failed rebuild of the running live site; the save
-	// itself succeeded.
+	// Deprecated: live refresh errors are now reported by LiveStatus.
 	LiveError string `json:"liveError,omitempty"`
 }
 
@@ -145,13 +152,8 @@ func (s *Service) SaveDesign(ctx context.Context, dir string, doc design.Documen
 	if err != nil {
 		return SaveResult{}, err
 	}
-	res := SaveResult{Design: saved}
-	if rt, ok := s.Targets.Runtime(m.Target); ok && rt.Status(m.ID).State == ports.SiteRunning {
-		if err := s.build(ctx, m, dir); err != nil {
-			res.LiveError = err.Error()
-		}
-	}
-	return res, nil
+	s.queueLiveRefresh(m.ID, dir, saved.Revision)
+	return SaveResult{Design: saved}, nil
 }
 
 // source gathers what targets compile.
@@ -347,6 +349,9 @@ func (s *Service) runtime(m project.Manifest) (ports.SiteRuntime, error) {
 
 // build compiles the project for its home target into .studiora/build.
 func (s *Service) build(ctx context.Context, m project.Manifest, dir string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	target, err := s.Targets.Get(m.Target)
 	if err != nil {
 		return err
@@ -365,6 +370,9 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 		for p, data := range b.Files {
 			files[p] = data
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return s.Store.WriteTree(ctx, project.Layout{Root: dir}.Build(m.Target), files)
 }
@@ -392,14 +400,7 @@ func (s *Service) StartLive(ctx context.Context, dir string) (ports.Site, error)
 	if err != nil {
 		return ports.Site{}, err
 	}
-	if err := s.build(ctx, m, dir); err != nil {
-		return ports.Site{}, err
-	}
-	l := project.Layout{Root: dir}
-	return rt.Start(ctx, ports.SiteSpec{
-		ProjectID: m.ID, Name: m.Name, Slug: m.Slug, Kind: m.Kind,
-		Layout: l, BuildDir: l.Build(m.Target), Pins: m.Pins,
-	})
+	return s.startSession(ctx, m, dir, rt)
 }
 
 // StopLive stops a project's live site.
@@ -412,7 +413,7 @@ func (s *Service) StopLive(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	return rt.Stop(ctx, m.ID)
+	return s.stopSession(ctx, m, rt)
 }
 
 // LiveStatus returns a project's live site state.
@@ -425,5 +426,16 @@ func (s *Service) LiveStatus(ctx context.Context, dir string) (ports.Site, error
 	if err != nil {
 		return ports.Site{ProjectID: m.ID, Target: m.Target, State: ports.SiteStopped}, nil
 	}
-	return rt.Status(m.ID), nil
+	s.liveMu.Lock()
+	defer s.liveMu.Unlock()
+	site := rt.Status(m.ID)
+	if run := s.liveSessions[m.ID]; run != nil {
+		if run.booting {
+			site.State = ports.SiteStarting
+		} else {
+			site.Refreshing = run.done != nil
+			site.RefreshError = run.lastErr
+		}
+	}
+	return site, nil
 }

@@ -62,10 +62,32 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(text).toHaveCSS("border-top-style", "solid");
   await expect(text).toHaveCSS("background-color", "rgb(255, 255, 255)");
 
-  // Edit → autosave → the canvas shows the saved design.
-  await text.fill("Fresh bread daily");
+  // The canvas updates even while the real disk save is held. An ordinary
+  // edit must never navigate the iframe or replace its document/unchanged DOM.
+  const iframe = page.locator("iframe.canvas");
+  await iframe.evaluate((frame: HTMLIFrameElement) => {
+    Object.assign(frame, { beforeEditDocument: frame.contentDocument, beforeEditNav: frame.contentDocument?.querySelector("nav") });
+  });
+  let releaseSave!: () => void;
+  const saveHeld = new Promise<void>((resolve) => (releaseSave = resolve));
+  await page.route("**/call/2022586983", async (route) => {
+    await saveHeld;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await text.fill("Fresh bread daily");
+    await expect(canvas.getByRole("heading", { name: "Fresh bread daily" })).toBeVisible({ timeout: 2_000 });
+    await expect(page.getByText("All changes saved")).not.toBeVisible();
+    expect(await iframe.evaluate((frame: HTMLIFrameElement & { beforeEditDocument?: Document; beforeEditNav?: Element }) =>
+      frame.contentDocument === frame.beforeEditDocument && frame.contentDocument?.querySelector("nav") === frame.beforeEditNav,
+    )).toBe(true);
+  } finally {
+    releaseSave();
+  }
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expect(canvas.getByRole("heading", { name: "Fresh bread daily" })).toBeVisible();
+  expect(await iframe.evaluate((frame: HTMLIFrameElement & { beforeEditDocument?: Document }) =>
+    frame.contentDocument === frame.beforeEditDocument,
+  )).toBe(true);
 
   // An invalid edit is refused with the problem, then fixed.
   await text.fill("");

@@ -48,7 +48,8 @@ func run(t *testing.T, dir, name string, args ...string) {
 }
 
 func TestStudioInBrowser(t *testing.T) {
-	if _, err := exec.LookPath("docker"); err != nil {
+	localChromium := os.Getenv("STUDIORA_E2E_CHROMIUM")
+	if _, err := exec.LookPath("docker"); err != nil && localChromium == "" {
 		t.Skip("docker not installed")
 	}
 	_, file, _, _ := runtime.Caller(0)
@@ -79,18 +80,26 @@ func TestStudioInBrowser(t *testing.T) {
 	defer srv.Close()
 	base := "http://" + ln.Addr().String()
 
-	args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
-		"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1", "-e", "PW_OUTPUT_DIR=test-results/e2e",
-		"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test", "e2e/studio.spec.ts"}
-	// STUDIORA_E2E_SPEC runs another spec against the same server (e.g.
-	// e2e/look.spec.ts, which only captures the ribbon for review); the
-	// disk checks below belong to studio.spec.ts and are skipped.
-	if spec := os.Getenv("STUDIORA_E2E_SPEC"); spec != "" {
-		args[len(args)-1] = spec
-		run(t, root, "docker", args...)
+	spec := os.Getenv("STUDIORA_E2E_SPEC")
+	specs := []string{"e2e/studio.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/live-feedback.spec.ts"}
+	if spec != "" {
+		specs = []string{spec}
+	}
+	if localChromium != "" {
+		t.Setenv("BASE_URL", base)
+		t.Setenv("CI", "1")
+		t.Setenv("PW_OUTPUT_DIR", "test-results/e2e")
+		run(t, frontend, "bun", append([]string{"x", "playwright", "test"}, specs...)...)
+	} else {
+		args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
+			"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1", "-e", "PW_OUTPUT_DIR=test-results/e2e",
+			"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test"}
+		run(t, root, "docker", append(args, specs...)...)
+	}
+	// Alternate specs use the same entry point but do not own these files.
+	if spec != "" && spec != "e2e/studio.spec.ts" {
 		return
 	}
-	run(t, root, "docker", args...)
 
 	// The browser's edits and exports landed on disk.
 	project := filepath.Join(parent, "e2e-bakery")

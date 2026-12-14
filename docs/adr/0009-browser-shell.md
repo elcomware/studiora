@@ -18,7 +18,11 @@ can do:
 
 It binds to localhost only (Wails' default, with its DNS-rebinding host
 guard). It is a local tool, not a deployment: anyone who can reach the port
-can create and edit projects as the user running it.
+can create and edit projects as the user running it. Startup rejects a non-loopback
+`WAILS_SERVER_HOST`. Do not publish or reverse-proxy the port to other machines.
+Standard Docker port publication cannot reach container loopback; prefer the
+native or local server binary. A local Linux development container can use
+host networking deliberately without publishing the port.
 
 **Consequences.** `task verify:server` runs the whole M1 path on the real
 binary: real Wails runtime, real live WordPress, real exports. The rule that

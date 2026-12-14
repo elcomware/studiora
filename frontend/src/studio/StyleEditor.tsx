@@ -68,7 +68,13 @@ export function StyleFields(props: {
         {devices.map((d) => {
           const n = styleCount(holder, d.id);
           return (
-            <button key={d.id} aria-pressed={device === d.id} onClick={() => setDevice(d.id)} title={caption(d.label)}>
+            <button
+              key={d.id}
+              data-breakpoint={d.id || "all"}
+              aria-pressed={device === d.id}
+              onClick={() => setDevice(d.id)}
+              title={caption(d.label)}
+            >
               {text(d.id === "" ? "style.allDevices" : d.id === "tablet" ? "studio.device.tablet" : "studio.device.desktop")}
               {n > 0 && <small className="count"> {number.format(n)}</small>}
             </button>

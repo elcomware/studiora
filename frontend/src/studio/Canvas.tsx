@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { getNode, type Doc, type PostView } from "./doc";
+import { updateCanvas, type CanvasMarkup } from "./canvasDom";
+import { latestWork, type Work } from "./canvasWork";
 
-// The canvas shows the saved design rendered by the HTML target, served
-// same-origin at /preview/<project>/… with data-studiora marks on every
-// node. Clicking selects the innermost marked element; links never
-// navigate. The preview page itself runs no script (its CSP forbids it):
-// all behaviour is attached from here.
+// The iframe is a persistent, scriptless canvas. Go renders the current
+// in-memory design, independently of autosave, using the HTML target.
+type CanvasDraft = { design: Doc; pageId: string; view: PostView };
 
 const overlayCSS = `
 [data-studiora] { cursor: pointer; }
@@ -15,7 +16,10 @@ const overlayCSS = `
 `;
 
 export function Canvas(props: {
-  src: string;
+  projectID: string;
+  design: Doc;
+  pageId: string;
+  view: PostView;
   selected: string;
   issuePaths: string[];
   // width is the device width the page is laid out at; when the stage is
@@ -36,92 +40,130 @@ export function Canvas(props: {
 }) {
   const { text } = useText();
   const frame = useRef<HTMLIFrameElement>(null);
+  const endpoint = `/preview/${encodeURIComponent(props.projectID)}/.studiora-canvas.html`;
   const onSelect = useRef(props.onSelect);
   onSelect.current = props.onSelect;
+  const current = useRef(props);
+  current.current = props;
+  const [document, setDocument] = useState<Document | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [scrollY, setScrollY] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
+  const worker = useRef<Work<CanvasDraft>>();
+  const originalDirection = useRef("");
+  const appliedView = useRef<{ pageId: string; view: PostView }>();
+  const applyDirection = (doc: Document) => {
+    const direction = current.current.rtl ? "rtl" : originalDirection.current;
+    if (direction) doc.documentElement.dir = direction;
+    else doc.documentElement.removeAttribute("dir");
+  };
 
-  const mark = () => {
-    const doc = frame.current?.contentDocument;
-    if (!doc) return;
+  const mark = (doc: Document, reveal: boolean) => {
+    const { issuePaths, selected } = current.current;
     doc.querySelectorAll("[data-studiora-selected],[data-studiora-issue]").forEach((el) => {
       el.removeAttribute("data-studiora-selected");
       el.removeAttribute("data-studiora-issue");
     });
-    for (const p of props.issuePaths)
+    for (const p of issuePaths)
       doc.querySelector(`[data-studiora="${CSS.escape(p)}"]`)?.setAttribute("data-studiora-issue", "");
-    if (props.selected) {
-      const el = doc.querySelector(`[data-studiora="${CSS.escape(props.selected)}"]`);
+    if (selected) {
+      const el = doc.querySelector(`[data-studiora="${CSS.escape(selected)}"]`);
       el?.setAttribute("data-studiora-selected", "");
-      el?.scrollIntoView({ block: "nearest" });
+      if (reveal) el?.scrollIntoView({ block: "nearest" });
     }
   };
+  useEffect(() => { if (document) mark(document, true); }, [document, props.selected]);
+  useEffect(() => { if (document) mark(document, false); }, [document, props.issuePaths]);
+  useEffect(() => { if (document) applyDirection(document); }, [document, props.rtl]);
 
-  useEffect(mark, [props.selected, props.issuePaths]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const direction = () => {
-    const root = frame.current?.contentDocument?.documentElement;
-    if (!root) return;
-    if (!root.hasAttribute("data-studiora-dir")) root.setAttribute("data-studiora-dir", root.getAttribute("dir") ?? "");
-    const own = root.getAttribute("data-studiora-dir") ?? "";
-    if (props.rtl) root.setAttribute("dir", "rtl");
-    else if (own) root.setAttribute("dir", own);
-    else root.removeAttribute("dir");
-  };
-  useEffect(direction, [props.rtl]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Reload the canvas in place. Changing the iframe's src would add a
-  // browser-history entry per save, and Back would step through canvas
-  // versions instead of leaving Studio.
-  const initialSrc = useRef(props.src);
   useEffect(() => {
-    const win = frame.current?.contentWindow;
-    if (!win) return;
-    const want = new URL(props.src, window.location.href).href;
-    if (win.location.href !== want) win.location.replace(want);
-  }, [props.src]);
-
-  const [scrollY, setScrollY] = useState(0);
-  const [pageHeight, setPageHeight] = useState(0);
-  // attach wires a canvas document once: as soon as it is parsed, not at
-  // load (which waits for every image), so a click on a page that is
-  // already visible is never lost, nor followed as a link.
-  const attached = useRef<Document | null>(null);
-  useEffect(() => {
-    let id = 0;
-    const watch = () => {
-      const doc = frame.current?.contentDocument;
-      if (doc && doc !== attached.current && doc.readyState !== "loading" && doc.URL !== "about:blank") attach();
-      id = requestAnimationFrame(watch);
-    };
-    id = requestAnimationFrame(watch);
-    return () => cancelAnimationFrame(id);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function attach() {
-    const doc = frame.current?.contentDocument;
-    if (!doc || doc === attached.current) return;
-    attached.current = doc;
-    const win = frame.current?.contentWindow;
+    const doc = document, win = doc?.defaultView;
+    if (!doc || !win) return;
+    const overlay = doc.createElement("style");
+    overlay.setAttribute("data-canvas-overlay", "");
+    overlay.textContent = overlayCSS;
+    doc.head.appendChild(overlay);
     const track = () => {
-      setScrollY(win?.scrollY ?? 0);
+      setScrollY(win.scrollY);
       setPageHeight(doc.documentElement.scrollHeight);
     };
-    win?.addEventListener("scroll", track, { passive: true });
-    track();
-    direction();
-    const style = doc.createElement("style");
-    style.textContent = overlayCSS;
-    doc.head.appendChild(style);
-    doc.addEventListener(
-      "click",
-      (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const el = (e.target as Element | null)?.closest?.("[data-studiora]");
-        onSelect.current(el?.getAttribute("data-studiora") ?? "");
+    const select = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const el = (event.target as Element | null)?.closest?.("[data-studiora]");
+      onSelect.current(el?.getAttribute("data-studiora") ?? "");
+    };
+    const blockSubmit = (event: SubmitEvent) => event.preventDefault();
+    doc.addEventListener("click", select, true);
+    doc.addEventListener("submit", blockSubmit, true);
+    win.addEventListener("scroll", track, { passive: true });
+    const observer = new ResizeObserver(track);
+    observer.observe(doc.body);
+    worker.current = latestWork(
+      async (draft, signal) => {
+        const res = await fetch(endpoint, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(draft), signal,
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        return (await res.json()) as CanvasMarkup;
       },
-      true,
+      (result, draft) => {
+        // The React state can change between dispatch and the next animation
+        // frame. Do not show an older snapshot even in that small interval.
+        const next = current.current;
+        if (draft.design !== next.design || draft.pageId !== next.pageId || draft.view !== next.view) return;
+        const previous = appliedView.current;
+        updateCanvas(doc, result);
+        originalDirection.current = result.direction;
+        applyDirection(doc);
+        if (previous && (previous.pageId !== draft.pageId || previous.view !== draft.view)) win.scrollTo(0, 0);
+        appliedView.current = { pageId: draft.pageId, view: draft.view };
+        mark(doc, false);
+        track();
+        setFailed(false);
+        setReady(true);
+      },
+      (error) => {
+        // Invalid intermediate drafts are reported by autosave. The last
+        // valid canvas can stay visible; unavailable transport needs feedback.
+        setFailed(!(error instanceof Error && error.message === "422" && appliedView.current));
+      },
     );
-    mark();
-  }
+    return () => {
+      worker.current?.close();
+      worker.current = undefined;
+      observer.disconnect();
+      overlay.remove();
+      doc.removeEventListener("click", select, true);
+      doc.removeEventListener("submit", blockSubmit, true);
+      win.removeEventListener("scroll", track);
+    };
+  }, [document, endpoint]);
+
+  const { design, pageId, view } = props;
+  const lastEdit = useRef({ design, pageId, view, selected: props.selected });
+  useLayoutEffect(() => {
+    const previous = lastEdit.current;
+    const path = props.selected;
+    lastEdit.current = { design, pageId, view, selected: path };
+    if (!document || !path || path !== previous.selected || previous.design === design ||
+      previous.pageId !== pageId || previous.view !== view ||
+      appliedView.current?.pageId !== pageId || appliedView.current.view !== view) return;
+    const before = getNode(previous.design, path), after = getNode(design, path);
+    if (!after || before?.type !== after.type || !["heading", "paragraph", "list-item"].includes(after.type) ||
+      before.props?.rich || after.props?.rich || before.props?.text === after.props?.text) return;
+    const el = document.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
+    if (el && !el.children.length) el.textContent = after.props?.text ?? "";
+  }, [document, design, pageId, view, props.selected]);
+
+  useEffect(() => {
+    if (!document) return;
+    const id = requestAnimationFrame(() => worker.current?.submit({ design, pageId, view }));
+    return () => cancelAnimationFrame(id);
+  }, [document, design, pageId, view, retry]);
 
   const stage = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
@@ -199,8 +241,9 @@ export function Canvas(props: {
           ref={frame}
           className="canvas"
           title={text("canvas.label")}
-          src={initialSrc.current}
-          onLoad={attach}
+          src={endpoint}
+          sandbox="allow-same-origin"
+          onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
           data-scale={scale.toFixed(3)}
           style={{
             width: props.width,
@@ -208,6 +251,13 @@ export function Canvas(props: {
             transform: scale < 1 ? `scale(${scale})` : undefined,
           }}
         />
+        {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
+        {failed && (
+          <div className="canvas-status" role="status">
+            <span>{text("canvas.unavailable")}</span>
+            <button className="link" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
+          </div>
+        )}
       </div>
     </div>
   );

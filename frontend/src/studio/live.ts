@@ -1,72 +1,186 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Desktop, errorMessage, type Site } from "../api";
 import { shell } from "../shell";
 
-// useLive runs the project on its home CMS (WordPress via Playground). One
-// instance per Studio, so the ribbon and the File panel show the same state.
+export type LivePhase = "checking" | "starting" | "stopping" | "opening";
+
 export type Live = {
   site: Site | null;
-  busy: boolean;
+  phase: LivePhase | null;
   start: () => Promise<void>;
+  cancel: () => void;
   stop: () => Promise<void>;
   open: (url: string) => Promise<void>;
 };
 
-export function useLive(dir: string, onError: (message: string) => void): Live {
+type Call<T> = PromiseLike<T> & { cancel?: () => unknown };
+type Operation = { phase: LivePhase; call?: Call<unknown> };
+
+function cancelCall(call?: Call<unknown>) {
+  void Promise.resolve(call?.cancel?.()).catch(() => undefined);
+}
+
+// One instance per Studio: the ribbon and File panel reflect the same action.
+// An operation token guards both concurrent clicks and late delivery.
+export function useLive(dir: string, onError: (message: string) => void, enabled = true): Live {
   const [site, setSite] = useState<Site | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<LivePhase | null>(null);
+  const current = useRef<Operation | null>(null);
+  const probe = useRef<Call<Site> | null>(null);
+  const browser = useRef<boolean | null>(null);
+  const actionVersion = useRef(0);
 
   useEffect(() => {
-    Desktop.LiveStatus(dir)
-      .then(setSite)
-      .catch(() => undefined);
-  }, [dir]);
+    setSite(null);
+    setPhase(null);
+    if (!enabled) return;
+    const status = Desktop.LiveStatus(dir);
+    probe.current = status;
+    void status.then(
+      (value) => { if (probe.current === status) setSite(value); },
+      (err) => { if (probe.current === status) onError(errorMessage(err)); },
+    );
+    void shell().then((value) => { browser.current = value.browser; }, () => undefined);
+    return () => {
+      probe.current = null;
+      cancelCall(status);
+      const active = current.current;
+      current.current = null;
+      // A stop already requested must finish even if the UI is gone.
+      if (active?.phase === "checking" || active?.phase === "starting") cancelCall(active.call);
+    };
+  }, [dir, enabled, onError]);
 
-  const start = useCallback(async () => {
-    setBusy(true);
-    onError("");
-    try {
-      const check = await Desktop.CheckLive(dir);
-      if (!check.ok) {
-        onError(check.message);
+  // Poll only an active runtime, with at most one request in flight.
+  // Long CMS refreshes never occupy the UI's action lock.
+  useEffect(() => {
+    if (!enabled || (site?.state !== "running" && site?.state !== "starting")) return;
+    let live = true;
+    let pending: Call<Site> | undefined;
+    let lastError = "";
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => { timer = setTimeout(poll, 750); };
+    async function poll() {
+      if (current.current) {
+        schedule();
         return;
       }
-      setSite(await Desktop.StartLive(dir));
-    } catch (e) {
-      onError(errorMessage(e));
-    } finally {
-      setBusy(false);
+      const version = actionVersion.current;
+      try {
+        pending = Desktop.LiveStatus(dir);
+        const snapshot = await pending;
+        if (!live || actionVersion.current !== version) return;
+        setSite(snapshot);
+        const err = snapshot.refreshError || (snapshot.state === "failed" ? snapshot.error : "") || "";
+        if (err !== lastError) onError(err);
+        lastError = err;
+      } catch (err) {
+        if (!live || actionVersion.current !== version) return;
+        const message = errorMessage(err);
+        if (lastError !== message) onError(message);
+        lastError = message;
+      } finally {
+        pending = undefined;
+        if (live) schedule();
+      }
     }
-  }, [dir, onError]);
+    schedule();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      cancelCall(pending);
+    };
+  }, [dir, enabled, onError, site?.state]);
 
-  const stop = useCallback(async () => {
-    setBusy(true);
+  function begin(next: LivePhase) {
+    if (!enabled || current.current) return null;
+    probe.current = null;
+    actionVersion.current++;
+    const token: Operation = { phase: next };
+    current.current = token;
+    setPhase(next);
+    onError("");
+    return token;
+  }
+
+  function finish(token: Operation) {
+    if (current.current !== token) return;
+    current.current = null;
+    setPhase(null);
+  }
+
+  async function start() {
+    const token = begin("checking");
+    if (!token) return;
+    try {
+      const requestCheck = Desktop.CheckLive(dir);
+      token.call = requestCheck;
+      const check = await requestCheck;
+      if (current.current !== token) return;
+      if (!check.ok) {
+        onError(check.message || "This project cannot run a live preview.");
+        return;
+      }
+      token.phase = "starting";
+      setPhase("starting");
+      const request = Desktop.StartLive(dir);
+      token.call = request;
+      const next = await request;
+      if (current.current === token) setSite(next);
+    } catch (err) {
+      if (current.current === token) onError(errorMessage(err));
+    } finally {
+      finish(token);
+    }
+  }
+
+  function cancel() {
+    const token = current.current;
+    // The prerequisite check has no site to tear down. Startup itself owns
+    // Go runtime cleanup and must settle before the same project retries.
+    if (token?.phase !== "checking") return;
+    finish(token);
+    cancelCall(token.call);
+  }
+
+  async function stop() {
+    const token = begin("stopping");
+    if (!token) return;
     try {
       await Desktop.StopLive(dir);
-      setSite(await Desktop.LiveStatus(dir));
+      if (current.current === token) setSite(null);
+    } catch (err) {
+      if (current.current === token) onError(errorMessage(err));
     } finally {
-      setBusy(false);
+      finish(token);
     }
-  }, [dir]);
+  }
 
-  // The desktop app asks Go to open the system browser; in the browser
-  // shell the page is already in a browser, so it opens a tab itself.
-  const open = useCallback(
-    async (url: string) => {
-      onError("");
-      try {
-        if ((await shell()).browser) {
-          // With noopener, window.open returns null even on success.
-          window.open(url, "_blank", "noopener");
-        } else {
-          await Desktop.OpenLive(url);
+  async function open(url: string) {
+    const token = begin("opening");
+    if (!token) return;
+    try {
+      if (browser.current ?? (await shell()).browser) {
+        const local = new URL(url);
+        if (local.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(local.hostname) || local.username || local.password) {
+          throw new Error("Only local sites can be opened.");
         }
-      } catch (e) {
-        onError(errorMessage(e));
+        if (current.current !== token) return;
+        // Open a blank tab during the click to reliably detect blocking.
+        // Clear the opener before letting the site's content load.
+        const tab = window.open("about:blank", "_blank");
+        if (!tab) throw new Error("The browser blocked the live preview tab. Allow pop-ups and try again.");
+        tab.opener = null;
+        tab.location.replace(local.href);
+      } else if (current.current === token) {
+        await Desktop.OpenLive(url);
       }
-    },
-    [onError],
-  );
+    } catch (err) {
+      if (current.current === token) onError(errorMessage(err));
+    } finally {
+      finish(token);
+    }
+  }
 
-  return { site, busy, start, stop, open };
+  return { site, phase, start, cancel, stop, open };
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,16 +95,48 @@ func checkBundle(b export.Bundle) error {
 	if b.Root == "" || len(b.Files) == 0 {
 		return fmt.Errorf("empty %s bundle", b.Kind)
 	}
-	if b.Root != path.Base(b.Root) || b.Root == "." || b.Root == ".." {
+	if !portableComponent(b.Root) {
 		return fmt.Errorf("bundle root %q is not a plain folder name", b.Root)
 	}
 	for p := range b.Files {
 		c := path.Clean(p)
-		if c != p || !strings.HasPrefix(p, b.Root+"/") || strings.Contains(p, "/../") {
+		if c != p || !strings.HasPrefix(p, b.Root+"/") {
 			return fmt.Errorf("bundle file %q is outside %s/", p, b.Root)
+		}
+		for _, part := range strings.Split(p, "/") {
+			if !portableComponent(part) {
+				return fmt.Errorf("bundle file %q has a non-portable name", p)
+			}
 		}
 	}
 	return nil
+}
+
+// portableComponent treats ZIP names as slash-separated even on Windows:
+// each component must also be representable as a normal Windows filename.
+func portableComponent(part string) bool {
+	if part == "" || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") ||
+		strings.ContainsAny(part, `/\:<>"|?*`) {
+		return false
+	}
+	for _, r := range part {
+		if r < ' ' || r == 0x7f {
+			return false
+		}
+	}
+	stem, _, _ := strings.Cut(part, ".")
+	stem = strings.ToUpper(strings.TrimRight(stem, " "))
+	switch stem {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return false
+	}
+	for _, prefix := range []string{"COM", "LPT"} {
+		if suffix, ok := strings.CutPrefix(stem, prefix); ok &&
+			slices.Contains([]string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³"}, suffix) {
+			return false
+		}
+	}
+	return true
 }
 
 // Folder writes a bundle as the folder parent/<root> and returns its path

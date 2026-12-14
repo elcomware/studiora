@@ -34,11 +34,13 @@ import {
   addPostTemplates,
   canAddPostTemplates,
   type PostView,
+  postTemplate,
 } from "./doc";
 import type { Command, Group, Tab } from "./Ribbon";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
+import { wholeProps } from "./styles";
 import { richCommand, richTypes, type RichCommand } from "./richtext";
 
 export type { Panel };
@@ -635,12 +637,21 @@ function pageTitleCmd(ctx: TabContext): Command {
 // cells, or adds a row of two cells where the user is working.
 function rowsCmd(ctx: TabContext): Command {
   const row = ctx.selected ? rowOf(ctx.doc, ctx.selected) : "";
+  const sel = ctx.selected && getNode(ctx.doc, ctx.selected) ? parsePath(ctx.selected) : null;
+  const post = ctx.postView ? postTemplate(ctx.doc, ctx.postView) : undefined;
+  const fallback = sel
+    ? `${sel.scope}:${sel.id}`
+    : post
+      ? `template:${post.id}`
+      : ctx.page
+        ? `page:${ctx.page.id}`
+        : "";
   return {
     id: "rows",
     label: row ? "Cells" : "Rows and cells",
     icon: "rows",
     keywords: "row cells columns layout grid",
-    disabled: ctx.page || ctx.selected ? undefined : "Add a page first",
+    disabled: fallback ? undefined : "Add a page first",
     run: () => {
       const focus = () =>
         requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("row-layout")?.focus()));
@@ -649,7 +660,8 @@ function rowsCmd(ctx: TabContext): Command {
         focus();
         return;
       }
-      const r = insertNear(ctx.doc, ctx.selected, `page:${ctx.page!.id}`, makeRow("2"));
+      if (!fallback) return;
+      const r = insertNear(ctx.doc, ctx.selected, fallback, makeRow("2"));
       if (r) {
         ctx.edit(r.doc, r.path);
         focus();
@@ -711,16 +723,26 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
 // focusStyle opens the selection's style section holding prop and puts the
 // cursor in that field (whichever device the editor shows).
 export function focusStyle(prop: string) {
-  const editor = document.querySelector<HTMLElement>(".inspector .style-editor");
-  const field = editor?.querySelector<HTMLElement>(`[id="st-${prop}"], [id^="st-${prop}@"]`);
-  const details = field?.closest("details");
-  if (details && !details.open) details.open = true;
-  // Opening fires toggle, which re-renders; focus once that settles.
-  requestAnimationFrame(() => {
-    const again = editor?.querySelector<HTMLElement>(`[id="st-${prop}"], [id^="st-${prop}@"]`);
-    again?.focus();
-    again?.scrollIntoView({ block: "nearest" });
-  });
+  const selector = `[id="st-${prop}"], [id^="st-${prop}@"]`;
+  const editor = () => document.querySelector<HTMLElement>(".inspector .style-editor");
+  const focus = () => {
+    const field = editor()?.querySelector<HTMLElement>(selector);
+    const details = field?.closest("details");
+    if (details && !details.open) details.open = true;
+    // Opening fires toggle, which re-renders; focus once that settles.
+    requestAnimationFrame(() => {
+      const again = editor()?.querySelector<HTMLElement>(selector);
+      again?.focus();
+      again?.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const all = editor()?.querySelector<HTMLButtonElement>('[data-breakpoint="all"][aria-pressed="false"]');
+  if (wholeProps.includes(prop) && all) {
+    all.click();
+    requestAnimationFrame(focus);
+  } else {
+    focus();
+  }
 }
 
 // boxCmd opens the selection's style editor at a property; until both
@@ -751,6 +773,7 @@ function baseTabs(ctx: TabContext): Tab[] {
   const p = selected ? parsePath(selected) : null;
   const index = p ? p.indexes[p.indexes.length - 1] : 0;
   const parent = p && p.indexes.length > 1 ? parentOf(selected) : "";
+  const nextSibling = p && getNode(doc, `${parentOf(selected)}/${index + 1}`);
 
   const tabs: Tab[] = [
     {
@@ -1303,7 +1326,10 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "move-down",
               label: "Move down",
               icon: "down",
-              run: () => ctx.edit(...flip(move(doc, selected, 1))),
+              run: () => {
+                if (nextSibling) ctx.edit(...flip(move(doc, selected, 1)));
+              },
+              disabled: nextSibling ? undefined : "Already last",
             },
             {
               id: "duplicate",
@@ -1391,7 +1417,7 @@ function baseTabs(ctx: TabContext): Tab[] {
                   keywords: "responsive breakpoint hide show",
                   run: () =>
                     document
-                      .querySelector<HTMLButtonElement>('.inspector .style-editor [role="group"] button[title^="Tablet"]')
+                      .querySelector<HTMLButtonElement>('.inspector .style-editor [data-breakpoint="tablet"]')
                       ?.click(),
                 }
               : soon("box-devices", "Tablet and desktop", "tablet", "R3 · box styles (waiting for the targets)"),
@@ -1591,7 +1617,8 @@ function regionStyle(ctx: TabContext, region: string, path: string, none: string
     icon,
     small,
     keywords: `${region} style ${prop}`,
-    disabled: path ? undefined : none,
+    disabled: !path ? none : wholeProps.includes(prop) && !spec(getNode(ctx.doc, path)?.type ?? "")?.container
+      ? "Background video needs a container" : undefined,
     run: () => {
       ctx.select(path);
       requestAnimationFrame(() => requestAnimationFrame(() => focusStyle(prop)));

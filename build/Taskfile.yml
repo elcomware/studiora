@@ -274,7 +274,7 @@ tasks:
       - '"./{{.BIN_DIR}}/{{.APP_NAME}}-server{{exeExt}}"'
 
   build:docker:
-    summary: Builds a Docker image for server mode deployment
+    summary: Builds a Docker image for the local browser shell
     desc: |
       Creates a minimal Docker image containing the production server binary.
       Defaults to a pure-Go static binary on a distroless/static base. The
@@ -308,20 +308,20 @@ tasks:
         msg: "Dockerfile.server not found. Run 'wails3 update build-assets' to generate it."
 
   run:docker:
-    summary: Builds and runs the Docker image
+    summary: Runs the local browser shell in Docker on Linux
     desc: |
-      Builds the Docker image and runs it, exposing port 8080.
-      Usage: task run:docker [TAG=myapp:latest] [PORT=8080]
-      Note: The internal container port is always 8080. The PORT variable
-      only changes the host port mapping. Ensure your app uses port 8080
-      or modify the Dockerfile to match your ServerOptions.Port setting.
+      Uses host networking on Linux and binds only to loopback.
+      Usage: task run:docker [TAG=studiora:latest] [PORT=8080]
+      Do not expose this local filesystem editor through a remote proxy.
+      On Windows or macOS prefer the desktop app or task run:server.
     deps:
       - task: build:docker
         vars:
           TAG:
             ref: .TAG
+    platforms: [linux]
     cmds:
-      - docker run --rm -p {{.PORT | default "8080"}}:8080 {{.TAG | default (printf "%s:latest" .APP_NAME)}}
+      - docker run --rm --network host -e WAILS_SERVER_HOST=127.0.0.1 -e WAILS_SERVER_PORT={{.PORT | default "8080"}} {{.TAG | default (printf "%s:latest" .APP_NAME)}}
     vars:
       TAG: "{{.TAG}}"
       PORT: "{{.PORT}}"

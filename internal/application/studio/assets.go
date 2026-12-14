@@ -251,5 +251,6 @@ func (s *Service) assetsChanged(ctx context.Context, dir string) {
 	}
 	s.mu.Lock()
 	delete(s.preview, m.ID)
+	s.invalidateCanvasFiles(m.ID)
 	s.mu.Unlock()
 }

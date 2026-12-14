@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"errors"
 	"io/fs"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -17,6 +18,9 @@ const UniqueID = "app.studiora.desktop"
 // launch focuses the running window instead of opening a second editor on
 // the same designs.
 func Run(assets fs.FS) error {
+	if err := checkShellBind(); err != nil {
+		return err
+	}
 	paths, err := DefaultPaths()
 	if err != nil {
 		return err
@@ -35,6 +39,11 @@ func Run(assets fs.FS) error {
 		Assets:      application.AssetOptions{Handler: svc.Handler(application.AssetFileServerFS(assets))},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		OnShutdown:  svc.Shutdown,
+	}
+	if browserShell {
+		// A cold CMS start has its own bounded deadline. The local browser
+		// transport must not time out first while the editor shows progress.
+		opts.Server.WriteTimeout = 22 * time.Minute
 	}
 	if !browserShell {
 		opts.SingleInstance = &application.SingleInstanceOptions{

@@ -528,3 +528,21 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 /* S7: the bar over the canvas while a post template is on it. */
 .post-view-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #fff4e5; border-bottom: 1px solid #ffd59e; color: var(--text); font-size: 12px; }
 .post-view-bar button.link { margin-left: auto; }
+
+/* The canvas never blocks editing while its initial preview is preparing. */
+.canvas-status {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #d6d9df;
+  border-radius: 2px;
+  display: flex;
+  gap: 8px;
+  inset: 10px auto auto 50%;
+  margin: 0;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  position: absolute;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 3;
+}

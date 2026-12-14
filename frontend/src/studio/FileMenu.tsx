@@ -398,66 +398,65 @@ const areaNames: Partial<Record<string, Message>> = {
   styles: "history.area.styles",
 };
 
-// LiveButtons: start, open and stop the project's live site.
-export function LiveButtons(props: { live: Live }) {
+const phaseMessage = {
+  checking: "live.checking",
+  starting: "live.starting",
+  stopping: "live.stopping",
+  opening: "live.opening",
+} as const;
+
+export function LiveButtons({ live, quick = false }: { live: Live; quick?: boolean }) {
   const { text } = useText();
-  const { site, busy, start, stop, open } = props.live;
-  if (site?.state === "running")
-    return (
-      <span className="live">
-        <button onClick={() => open(site.url)}>
-          <Icon name="external" /> {text("live.open")}
-        </button>
-        <button onClick={stop} disabled={busy}>
-          <Icon name="stop" /> {text("live.stop")}
-        </button>
-      </span>
-    );
+  const { site, phase, start, cancel, stop, open } = live;
+  const running = site?.state === "running";
+  const starting = site?.state === "starting";
+  const icon = (name: IconName, label: string) => (
+    <><Icon name={name} size={quick ? 18 : undefined} />{!quick && <> {label}</>}</>
+  );
+  const buttonClass = quick ? "icon-button" : undefined;
+  const feedback = phase
+    ? text(phaseMessage[phase])
+    : starting
+      ? text("live.starting")
+      : site?.refreshing
+        ? text("live.refreshing")
+        : site?.refreshError
+          ? text("live.refreshFailed")
+          : "";
+
   return (
     <span className="live">
-      <button onClick={start} disabled={busy} title={text("live.runTitle")}>
-        <Icon name="live" /> {text(busy ? "live.starting" : "wizard.live")}
-      </button>
+      {running && (
+        <button
+          className={quick ? "icon-button live-on" : undefined}
+          onClick={() => open(site.url)}
+          disabled={!!phase}
+          title={text("live.openAt", { url: site.url })}
+          aria-label={text("live.open")}
+        >
+          {icon("external", text("live.open"))}
+        </button>
+      )}
+      {running || starting ? (
+        <button className={buttonClass} onClick={stop} disabled={!!phase} title={text("live.stopTitle")} aria-label={text("live.stopLabel")}>
+          {icon("stop", text("live.stop"))}
+        </button>
+      ) : (
+        <button className={buttonClass} onClick={start} disabled={!!phase} title={text(quick ? "live.previewTitle" : "live.runTitle")} aria-label={text("wizard.live")}>
+          {icon("live", text("wizard.live"))}
+        </button>
+      )}
+      <span className="muted small" role="status" title={site?.refreshError}>{feedback}</span>
+      {phase === "checking" && (
+        <button className={buttonClass} onClick={cancel} title={text("live.cancelCheck")} aria-label={text("live.cancelCheck")}>
+          {icon("stop", text("live.cancelCheck"))}
+        </button>
+      )}
     </span>
   );
 }
 
-// LiveQuick: the live preview as icon buttons for the quick access
-// toolbar, so a running site stays in sight with the File menu closed.
-export function LiveQuick(props: { live: Live }) {
-  const { text } = useText();
-  const { site, busy, start, stop, open } = props.live;
-  if (site?.state === "running")
-    return (
-      <>
-        <button
-          className="icon-button live-on"
-          onClick={() => open(site.url)}
-          title={text("live.openAt", { url: site.url })}
-          aria-label={text("live.open")}
-        >
-          <Icon name="external" size={18} />
-        </button>
-        <button
-          className="icon-button"
-          onClick={stop}
-          disabled={busy}
-          title={text("live.stopTitle")}
-          aria-label={text("live.stopLabel")}
-        >
-          <Icon name="stop" size={18} />
-        </button>
-      </>
-    );
-  return (
-    <button
-      className="icon-button"
-      onClick={start}
-      disabled={busy}
-      title={text(busy ? "live.starting" : "live.previewTitle")}
-      aria-label={text(busy ? "live.starting" : "wizard.live")}
-    >
-      <Icon name="live" size={18} />
-    </button>
-  );
+// Keep the live controls visible when the File menu is closed.
+export function LiveQuick({ live }: { live: Live }) {
+  return <LiveButtons live={live} quick />;
 }
