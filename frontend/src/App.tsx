@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import brandLogo from "./assets/studiora-logo.png";
 import { askText } from "./dialogs";
+import { useText } from "./i18n/InterfaceLanguage";
 import { getPrefs } from "./prefs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { NewProject } from "./screens/NewProject";
@@ -19,6 +20,7 @@ const initialView = (): View => {
 };
 
 export default function App() {
+  const { text } = useText();
   const [view, setView] = useState<View>(initialView);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -57,20 +59,23 @@ export default function App() {
 
   // leaveStudio saves what is pending, then stops the project's live site,
   // as closing a Studio window used to. False: the user chose to stay.
-  const leaveStudio = useCallback(async (dir: string) => {
-    if (leaveGuard.current && !(await leaveGuard.current())) {
-      afterLeave.current = null;
-      return false;
-    }
-    try {
-      const site = await Desktop.LiveStatus(dir);
-      if (site.state === "running" || site.state === "starting") await Desktop.StopLive(dir);
-    } catch (e) {
-      setError(`The live preview could not be stopped: ${errorMessage(e)}`);
-    }
-    document.title = "Studiora";
-    return true;
-  }, []);
+  const leaveStudio = useCallback(
+    async (dir: string) => {
+      if (leaveGuard.current && !(await leaveGuard.current())) {
+        afterLeave.current = null;
+        return false;
+      }
+      try {
+        const site = await Desktop.LiveStatus(dir);
+        if (site.state === "running" || site.state === "starting") await Desktop.StopLive(dir);
+      } catch (e) {
+        setError(text("project.previewShutdownError", { reason: errorMessage(e) }));
+      }
+      document.title = "Studiora";
+      return true;
+    },
+    [text],
+  );
 
   // arrive shows what comes after Studio: its project, or File › New/Open.
   const openExistingRef = useRef<() => void>(() => undefined);
@@ -144,8 +149,8 @@ export default function App() {
     setError("");
     try {
       const dir = (await shell()).browser
-        ? ((await askText("Full path of a Studiora project folder (the one holding studiora.json):", "", "Open")) ?? "").trim()
-        : await Desktop.ChooseFolder("Open a Studiora project");
+        ? ((await askText(text("project.existingFolder"), "", text("common.open"))) ?? "").trim()
+        : await Desktop.ChooseFolder(text("project.chooseExisting"));
       if (!dir) return;
       const sum = await Desktop.OpenProject(dir);
       await refresh();
@@ -162,12 +167,12 @@ export default function App() {
           <img src={brandLogo} alt="Studiora" height={22} />
         </div>
         <button className="primary" onClick={() => setView({ kind: "new" })}>
-          New project
+          {text("project.new")}
         </button>
-        <button onClick={openExisting}>Open folder…</button>
-        <h2 className="section-label">Recent</h2>
+        <button onClick={openExisting}>{text("project.openFolder")}</button>
+        <h2 className="section-label">{text("project.recent")}</h2>
         {recent.length === 0 ? (
-          <p className="muted">No projects yet.</p>
+          <p className="muted">{text("project.none")}</p>
         ) : (
           <ul className="recent">
             {recent.map((r) => (
@@ -195,14 +200,10 @@ export default function App() {
 
         {view.kind === "home" && (
           <section className="empty">
-            <h1>Build sites, themes and plugins visually</h1>
-            <p className="muted">
-              Pick what you are building and which CMS it is for, start from a template or blank, and design pages, headers and
-              menus on the canvas. A design is built once and can be exported for WordPress, as plain HTML, and for more CMSs as
-              they arrive.
-            </p>
+            <h1>{text("project.welcome")}</h1>
+            <p className="muted">{text("project.intro")}</p>
             <button className="primary" onClick={() => setView({ kind: "new" })}>
-              New project
+              {text("project.new")}
             </button>
           </section>
         )}

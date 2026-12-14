@@ -137,6 +137,11 @@ function studiora_contact_render( $html ) {
 	if ( false === strpos( $html, 'data-studiora-contact=' ) || ! studiora_contact_settings()['enabled'] ) {
 		return $html;
 	}
+	// Core HTML can also hold manually edited markup. Replace only the
+	// standalone fallback emitted by Studiora, never its siblings.
+	if ( ! preg_match( '~\A\s*<div\b[^>]*>\s*<p>This form is not set up to receive messages yet\.</p>\s*</div>\s*\z~', $html ) ) {
+		return $html;
+	}
 	$tag = new WP_HTML_Tag_Processor( $html );
 	if ( ! $tag->next_tag( array( 'tag_name' => 'DIV', 'class_name' => 'studiora-contact' ) ) ||
 		'1' !== $tag->get_attribute( 'data-studiora-contact' ) ) {

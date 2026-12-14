@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
@@ -30,10 +31,11 @@ export function NodeInspector(props: {
   onChange: (doc: Doc, select?: string) => void;
 }) {
   const { doc, path } = props;
+  const { text, caption } = useText();
   const node = getNode(doc, path);
   const p = parsePath(path);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
-  if (!node || !p) return <p className="muted">The selected element no longer exists.</p>;
+  if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
   const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
@@ -51,9 +53,12 @@ export function NodeInspector(props: {
   return (
     <div className="inspector-body">
       <p className="crumb muted">
-        {p.scope === "page" ? "Page" : p.scope === "part" ? "Part" : "Template"}: {scopeLabel(doc, p)}
+        {text("inspector.scope", {
+          scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
+          name: scopeLabel(doc, p),
+        })}
       </p>
-      <h3>{s?.label ?? node.type}</h3>
+      <h3>{caption(s?.label ?? node.type)}</h3>
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}
@@ -64,7 +69,7 @@ export function NodeInspector(props: {
           <RichText
             key={`${path}:text`}
             id="f-text"
-            label={f.label}
+            label={caption(f.label)}
             text={node.props?.text ?? ""}
             rich={node.props?.rich ?? ""}
             colours={doc.tokens.colors ?? []}
@@ -86,15 +91,15 @@ export function NodeInspector(props: {
       )}
       {node.type === "columns" && (
         <div className="field">
-          <span id="row-layout-label">Cells</span>
+          <span id="row-layout-label">{text("inspector.cells")}</span>
           <div id="row-layout" className="layout-picker" role="radiogroup" aria-labelledby="row-layout-label" tabIndex={-1}>
             {columnLayouts.map((l) => (
               <button
                 key={l.id}
                 role="radio"
                 aria-checked={layoutOf(node) === l.id}
-                aria-label={l.label}
-                title={l.label}
+                aria-label={caption(l.label)}
+                title={caption(l.label)}
                 data-layout={l.id}
                 onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
               >
@@ -104,45 +109,49 @@ export function NodeInspector(props: {
               </button>
             ))}
           </div>
-          <p className="muted small">Fewer cells move their elements into the last cell kept.</p>
+          <p className="muted small">{text("inspector.cellsHelp")}</p>
         </div>
       )}
       {ready.s6b && (
         <>
           <FieldControl
-            field={{ key: "anchor", label: "Anchor (links to #anchor jump here)", kind: "text" }}
+            field={{ key: "anchor", label: text("inspector.anchor"), kind: "text" }}
             doc={doc}
             value={node.props?.anchor ?? ""}
             onChange={(v) => props.onChange(setProp(doc, path, "anchor", v.trim()))}
           />
           {node.props?.anchor && (
-            <p className="muted small">
-              Link to it with <code>#{node.props.anchor}</code>, from a menu item or a button.
-            </p>
+            <p className="muted small">{text("inspector.anchorHelp", { anchor: `#${node.props.anchor}` })}</p>
           )}
         </>
       )}
-      {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">This element has no settings.</p>}
+      {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       {ready.boxStyles && <StyleEditor key={path} doc={doc} path={path} onChange={(d) => props.onChange(d)} />}
 
       <div className="tool-row">
-        <button onClick={() => props.onChange(...flip(move(doc, path, -1)))} disabled={index === 0} aria-label="Move up">
+        <button
+          onClick={() => props.onChange(...flip(move(doc, path, -1)))}
+          disabled={index === 0}
+          aria-label={text("menu.moveUpTitle")}
+        >
           ↑
         </button>
-        <button onClick={() => props.onChange(...flip(move(doc, path, 1)))} aria-label="Move down">
+        <button onClick={() => props.onChange(...flip(move(doc, path, 1)))} aria-label={text("menu.moveDownTitle")}>
           ↓
         </button>
-        {s?.container && <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>Add inside</button>}
-        <button onClick={() => setAdding(adding === "after" ? "" : "after")}>Add after</button>
+        {s?.container && (
+          <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
+        )}
+        <button onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
         <button className="danger" onClick={() => props.onChange(remove(doc, path), "")}>
-          Delete
+          {text("history.delete")}
         </button>
       </div>
       {adding && (
         <div className="palette" role="menu">
           {choices.map((c) => (
             <button key={c.type} role="menuitem" onClick={() => add(c.type)}>
-              {c.label}
+              {caption(c.label)}
             </button>
           ))}
         </div>
@@ -155,6 +164,7 @@ const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
 
 function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
   const { field: f, doc, value } = props;
+  const { text, caption } = useText();
   const id = `f-${f.key}`;
   let control;
   switch (f.kind) {
@@ -166,7 +176,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
         <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
           {f.options?.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {caption(o.label)}
             </option>
           ))}
         </select>
@@ -175,7 +185,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
     case "color":
       control = (
         <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
-          <option value="">None</option>
+          <option value="">{text("inspector.none")}</option>
           {doc.tokens.colors?.map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}
@@ -187,7 +197,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
     case "page":
       control = (
         <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
-          <option value="">None</option>
+          <option value="">{text("inspector.none")}</option>
           {doc.pages?.map((p) => (
             <option key={p.id} value={p.id}>
               {p.title}
@@ -229,7 +239,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
         <input
           id={id}
           value={value}
-          placeholder={f.kind === "length" ? "e.g. 2rem, 24px, 50%" : f.kind === "url" ? "https://…" : ""}
+          placeholder={f.kind === "length" ? text("inspector.length") : f.kind === "url" ? "https://…" : ""}
           onChange={(e) => props.onChange(e.target.value)}
         />
       );
@@ -237,7 +247,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
   return (
     <div className="field compact">
       <label htmlFor={id}>
-        {f.label}
+        {caption(f.label)}
         {f.required && <span aria-hidden> *</span>}
       </label>
       {control}

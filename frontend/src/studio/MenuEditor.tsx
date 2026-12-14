@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 import { askConfirm, askText } from "../dialogs";
 import { anchorsOf, type Doc, type MenuItem } from "./doc";
 import { ready } from "./ready";
@@ -25,13 +26,14 @@ const URL_CHOICE = "__url";
 
 export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
   const { doc, onChange } = props;
+  const { text, number } = useText();
   const menus = doc.menus ?? [];
   // Start with a menu the site shows, else the first.
   const [menuId, setMenuId] = useState(() => menus.find((m) => menuUses(doc, m.id) > 0)?.id ?? menus[0]?.id ?? "");
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
 
   const newMenu = async () => {
-    const name = await askText("Menu name", "Footer links", "Add menu");
+    const name = await askText(text("menu.name"), "Footer links", text("menu.add"));
     if (!name) return;
     const r = addMenu(doc, name);
     onChange(r.doc);
@@ -41,8 +43,8 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
   if (!menu)
     return (
       <>
-        <p className="muted">This design has no menu yet.</p>
-        <button onClick={newMenu}>+ New menu</button>
+        <p className="muted">{text("menu.none")}</p>
+        <button onClick={newMenu}>{text("menu.new")}</button>
       </>
     );
 
@@ -60,7 +62,7 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
   return (
     <div className="menu-editor">
       <div className="field compact">
-        <label htmlFor="menu-pick">Menu</label>
+        <label htmlFor="menu-pick">{text("menu.label")}</label>
         <div className="token-row">
           <select id="menu-pick" value={menu.id} onChange={(e) => setMenuId(e.target.value)}>
             {menus.map((m) => (
@@ -69,21 +71,19 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
               </option>
             ))}
           </select>
-          <button onClick={newMenu}>+ New</button>
+          <button onClick={newMenu}>{text("menu.newShort")}</button>
         </div>
       </div>
       <div className="field compact">
-        <label htmlFor="menu-name">Name</label>
+        <label htmlFor="menu-name">{text("file.name")}</label>
         <input id="menu-name" value={menu.name} onChange={(e) => onChange(editMenuName(doc, menu.id, e.target.value))} />
       </div>
       <p className="muted small">
-        {uses
-          ? `Shown by ${uses} menu element${uses > 1 ? "s" : ""}.`
-          : "Not shown anywhere yet: add a Menu element and pick this menu."}{" "}
-        Up to {MAX_DEPTH} levels; a nested link opens as a submenu.
+        {uses ? text(uses === 1 ? "menu.oneUse" : "menu.manyUses", { count: number.format(uses) }) : text("menu.notUsed")}{" "}
+        {text("menu.levels", { count: number.format(MAX_DEPTH) })}
       </p>
 
-      <ol className="menu-items" aria-label="Menu items">
+      <ol className="menu-items" aria-label={text("menu.items")}>
         <Items doc={doc} menuId={menu.id} items={menu.items ?? []} at={[]} onChange={onChange} />
       </ol>
 
@@ -92,7 +92,7 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
           onClick={() => home && onChange(addItem(doc, menu.id, [], { label: "New link", page: home.id }))}
           disabled={!home}
         >
-          + Add link
+          {text("menu.addLink")}
         </button>
         {unlinked.length > 0 && (
           <button
@@ -103,21 +103,21 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
             }}
             title={unlinked.map((p) => p.title).join(", ")}
           >
-            + Add missing pages ({unlinked.length})
+            {text("menu.addMissing", { count: number.format(unlinked.length) })}
           </button>
         )}
       </div>
       <button
         className="danger"
         disabled={uses > 0}
-        title={uses ? "Remove the menu elements that show it first" : undefined}
+        title={uses ? text("menu.removeReferences") : undefined}
         onClick={async () => {
-          if (!(await askConfirm(`Delete the menu "${menu.name}"?`, { ok: "Delete menu", danger: true }))) return;
+          if (!(await askConfirm(text("menu.deleteAsk", { name: menu.name }), { ok: text("menu.delete"), danger: true }))) return;
           onChange(removeMenu(doc, menu.id));
           setMenuId("");
         }}
       >
-        Delete menu
+        {text("menu.delete")}
       </button>
     </div>
   );
@@ -132,6 +132,7 @@ const editMenuName = (doc: Doc, id: string, name: string): Doc => {
 
 function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[]; onChange: (d: Doc) => void }) {
   const { doc, menuId, onChange } = props;
+  const { text } = useText();
   const menu = doc.menus!.find((m) => m.id === menuId)!;
   // S6b: sections with an anchor are link choices too (one-page sites).
   const anchors = ready.s6b ? anchorsOf(doc) : [];
@@ -140,26 +141,26 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
       {props.items.map((it, i) => {
         const path = [...props.at, i];
         const key = path.join("-");
-        const name = it.label || "Untitled link";
+        const name = it.label || text("menu.untitled");
         return (
           <li key={key} className="menu-item">
             <div className="token-row">
               <input
-                aria-label={`Label of ${name}`}
+                aria-label={text("menu.itemLabel", { name })}
                 value={it.label}
                 onChange={(e) => onChange(updateItem(doc, menuId, path, { label: e.target.value }))}
               />
               <button
                 className="icon-button danger"
-                aria-label={`Remove ${name}`}
-                title={`Remove ${name}`}
+                aria-label={text("menu.removeLink", { name })}
+                title={text("menu.removeLink", { name })}
                 onClick={() => onChange(removeItem(doc, menuId, path))}
               >
                 ×
               </button>
             </div>
             <select
-              aria-label={`Link of ${name}`}
+              aria-label={text("menu.itemLink", { name })}
               value={it.page || (it.url && anchors.some((a) => `#${a.anchor}` === it.url) ? it.url : URL_CHOICE)}
               onChange={(e) =>
                 onChange(
@@ -178,20 +179,20 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
             >
               {doc.pages?.map((p) => (
                 <option key={p.id} value={p.id}>
-                  Page: {p.title}
+                  {text("menu.pageOption", { page: p.title })}
                 </option>
               ))}
               {anchors.map((a) => (
                 <option key={a.anchor + a.page} value={`#${a.anchor}`}>
-                  Section: #{a.anchor} ({a.page})
+                  {text("menu.sectionOption", { anchor: a.anchor, page: a.page })}
                 </option>
               ))}
-              <option value={URL_CHOICE}>Web address…</option>
+              <option value={URL_CHOICE}>{text("menu.web")}</option>
             </select>
             {!it.page && (
               <input
-                aria-label={`Address of ${name}`}
-                placeholder="https://… or #section"
+                aria-label={text("menu.address", { name })}
+                placeholder={text("menu.addressPlaceholder")}
                 value={it.url ?? ""}
                 onChange={(e) => onChange(updateItem(doc, menuId, path, { url: e.target.value }))}
               />
@@ -199,8 +200,8 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
             <div className="menu-item-tools">
               <button
                 className="icon-button"
-                aria-label={`Move ${name} up`}
-                title="Move up"
+                aria-label={text("menu.moveUp", { name })}
+                title={text("menu.moveUpTitle")}
                 disabled={i === 0}
                 onClick={() => onChange(moveItem(doc, menuId, path, -1))}
               >
@@ -208,8 +209,8 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
               </button>
               <button
                 className="icon-button"
-                aria-label={`Move ${name} down`}
-                title="Move down"
+                aria-label={text("menu.moveDown", { name })}
+                title={text("menu.moveDownTitle")}
                 disabled={i === props.items.length - 1}
                 onClick={() => onChange(moveItem(doc, menuId, path, 1))}
               >
@@ -217,26 +218,26 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
               </button>
               <button
                 className="icon-button"
-                aria-label={`Nest ${name}`}
-                title="Nest under the link above (submenu)"
+                aria-label={text("menu.nestNamed", { name })}
+                title={text("menu.nestTitle")}
                 disabled={!canIndent(menu, path)}
                 onClick={() => onChange(indentItem(doc, menuId, path))}
               >
-                <Icon name="submenu" size={16} /> Nest
+                <Icon name="submenu" size={16} /> {text("menu.nest")}
               </button>
               <button
                 className="icon-button"
-                aria-label={`Unnest ${name}`}
-                title="Move out of the submenu"
+                aria-label={text("menu.unnestNamed", { name })}
+                title={text("menu.unnestTitle")}
                 disabled={path.length < 2}
                 onClick={() => onChange(outdentItem(doc, menuId, path))}
               >
-                <Icon name="back" size={16} /> Unnest
+                <Icon name="back" size={16} /> {text("menu.unnest")}
               </button>
               <button
                 className="icon-button"
-                aria-label={`Add a link under ${name}`}
-                title="Add a link in this item's submenu"
+                aria-label={text("menu.addSubLink", { name })}
+                title={text("menu.addSubLinkTitle")}
                 disabled={path.length >= MAX_DEPTH}
                 onClick={() =>
                   onChange(addItem(doc, menuId, path, { label: "New link", page: it.page || doc.pages?.[0]?.id || "" }))
@@ -246,7 +247,7 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
               </button>
             </div>
             {it.items && it.items.length > 0 && (
-              <ol className="menu-items nested" aria-label={`Submenu of ${name}`}>
+              <ol className="menu-items nested" aria-label={text("menu.subLinks", { name })}>
                 <Items doc={doc} menuId={menuId} items={it.items} at={path} onChange={onChange} />
               </ol>
             )}

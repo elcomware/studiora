@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isInterfaceLocale, type InterfaceLocale } from "./i18n/messages";
 
 // Application preferences (atlas screen 27): how Studiora behaves on this
 // computer, for every project. Kept in the browser storage of the window
@@ -14,9 +15,18 @@ export type Prefs = {
   reopenLast: boolean;
   // confirmDelete asks before a page or an asset is deleted.
   confirmDelete: boolean;
+  // This is the operator's locale, never the project's website language.
+  interfaceLocale: InterfaceLocale;
 };
 
-export const defaultPrefs: Prefs = { autosaveMs: 600, rulers: true, guides: true, reopenLast: false, confirmDelete: true };
+export const defaultPrefs: Prefs = {
+  autosaveMs: 600,
+  rulers: true,
+  guides: true,
+  reopenLast: false,
+  confirmDelete: true,
+  interfaceLocale: "en",
+};
 export const autosaveChoices = [300, 600, 1500, 3000];
 
 const KEY = "studiora.prefs";
@@ -30,6 +40,7 @@ export function parsePrefs(raw: string | null): Prefs {
   if (!raw) return out;
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;
+    if (isInterfaceLocale(v.interfaceLocale)) out.interfaceLocale = v.interfaceLocale;
     if (typeof v.autosaveMs === "number" && autosaveChoices.includes(v.autosaveMs)) out.autosaveMs = v.autosaveMs;
     for (const k of ["rulers", "guides", "reopenLast", "confirmDelete"] as const) if (typeof v[k] === "boolean") out[k] = v[k];
   } catch {

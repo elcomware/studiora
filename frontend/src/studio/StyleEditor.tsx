@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
 import {
@@ -45,6 +46,7 @@ export function StyleFields(props: {
   whole?: boolean;
 }) {
   const { doc, values, idPrefix } = props;
+  const { text, caption, number } = useText();
   const [device, setDevice] = useState<Device>("");
   const holder = { props: values } as DNode;
   const sections = styleSections.filter((s) => !s.pending && (!props.sections || props.sections.includes(s.label)));
@@ -60,15 +62,15 @@ export function StyleFields(props: {
   );
   const listId = `${idPrefix}-spacing`;
   return (
-    <section className="style-editor" aria-label={props.label}>
-      <h4 className="section-label">{props.label}</h4>
-      <div className="device-switch" role="group" aria-label={`${props.label} for`}>
+    <section className="style-editor" aria-label={caption(props.label)}>
+      <h4 className="section-label">{caption(props.label)}</h4>
+      <div className="device-switch" role="group" aria-label={text("style.devices", { style: caption(props.label) })}>
         {devices.map((d) => {
           const n = styleCount(holder, d.id);
           return (
-            <button key={d.id} aria-pressed={device === d.id} onClick={() => setDevice(d.id)} title={d.label}>
-              {d.id === "" ? "All" : d.id === "tablet" ? "Tablet" : "Desktop"}
-              {n > 0 && <small className="count"> {n}</small>}
+            <button key={d.id} aria-pressed={device === d.id} onClick={() => setDevice(d.id)} title={caption(d.label)}>
+              {text(d.id === "" ? "style.allDevices" : d.id === "tablet" ? "studio.device.tablet" : "studio.device.desktop")}
+              {n > 0 && <small className="count"> {number.format(n)}</small>}
             </button>
           );
         })}
@@ -92,7 +94,7 @@ export function StyleFields(props: {
             });
           }}
         >
-          <summary>{sec.label}</summary>
+          <summary>{caption(sec.label)}</summary>
           {sec.props
             .filter((p) => !wholeProps.includes(p.key) || (props.whole && device === ""))
             .map((p) => {
@@ -126,7 +128,8 @@ function StyleControl(props: {
   onChange: (v: string) => void;
 }) {
   const { prop: p, doc, id, value } = props;
-  const def = props.inherited ? `Inherited (${props.inherited})` : "Default";
+  const { text, caption } = useText();
+  const def = props.inherited ? text("style.inherited", { value: props.inherited }) : text("style.default");
   const select = (options: { value: string; label: string }[]) => (
     <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
       <option value="">{def}</option>
@@ -146,7 +149,7 @@ function StyleControl(props: {
       control = select((doc.tokens.fonts ?? []).map((f) => ({ value: f.slug, label: f.name })));
       break;
     case "enum":
-      control = select((p.values ?? []).map((v) => ({ value: v, label: v })));
+      control = select((p.values ?? []).map((v) => ({ value: v, label: caption(v) })));
       break;
     case "image":
       control = <ImageField id={id} value={value} onChange={props.onChange} />;
@@ -175,7 +178,7 @@ function StyleControl(props: {
             id={id}
             list={`${id}-sizes`}
             value={value}
-            placeholder={props.inherited || "a size or a length"}
+            placeholder={props.inherited || text("style.fontSizeHint")}
             onChange={(e) => props.onChange(e.target.value)}
           />
           <datalist id={`${id}-sizes`}>
@@ -195,7 +198,7 @@ function StyleControl(props: {
           list={p.kind === "box" ? props.spacingList : undefined}
           value={value}
           placeholder={
-            props.inherited || (p.kind === "box" ? "1rem 2rem, or a spacing size" : p.kind === "number" ? "1.5" : "e.g. 2rem")
+            props.inherited || (p.kind === "box" ? text("style.boxHint") : p.kind === "number" ? "1.5" : text("style.lengthHint"))
           }
           onChange={(e) => props.onChange(e.target.value)}
         />
@@ -203,7 +206,7 @@ function StyleControl(props: {
   }
   return (
     <div className="field compact">
-      <label htmlFor={id}>{p.label}</label>
+      <label htmlFor={id}>{caption(p.label)}</label>
       {control}
     </div>
   );

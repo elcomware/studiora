@@ -37,6 +37,11 @@ enabled=$(curl -fsSL "http://127.0.0.1:$port/")
    $enabled == *"http://127.0.0.1:$port/about/"* && $enabled == *'name="contact_token"'* ]] ||
   fail "configured form, field labels or privacy link did not render"
 grep -qiE "Fatal error|Warning:|Notice:|Deprecated:" <<<"$enabled" && fail "PHP error in rendered contact form"
+kept=$(wp eval '
+  $raw = "<div class=\"studiora-contact\" data-studiora-contact=\"1\"><p>This form is not set up to receive messages yet.</p></div><p>Keep my text</p>";
+  echo studiora_contact_render($raw) === $raw ? "yes" : "no";
+')
+[ "$kept" = yes ] || fail "contact plugin rewrote unrelated manual HTML"
 
 fields=$(printf '%s' "$enabled" | python3 -c '
 from html.parser import HTMLParser

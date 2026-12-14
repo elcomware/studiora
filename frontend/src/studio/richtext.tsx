@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 
 // Rich text (R9, schema batch S3): heading, paragraph, list item, quote and
 // table cell may hold `rich`, a strict inline subset (strong, em, code,
@@ -39,7 +40,11 @@ const colourSlug = /^[a-z0-9][a-z0-9-]*$/;
 
 // serialize turns an editor's DOM into rich text and its plain words.
 // formatted is false when there is nothing but text.
-export function serialize(root: Node): { rich: string; text: string; formatted: boolean } {
+export function serialize(root: Node): {
+  rich: string;
+  text: string;
+  formatted: boolean;
+} {
   let rich = "";
   let text = "";
   let formatted = false;
@@ -155,6 +160,7 @@ export function RichText(props: {
   colours?: RichColour[];
   onChange: (text: string, rich: string) => void;
 }) {
+  const { text } = useText();
   const el = useRef<HTMLDivElement>(null);
   const range = useRef<Range | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
@@ -290,7 +296,7 @@ export function RichText(props: {
       {linking !== null && (
         <div className="rich-link">
           <input
-            aria-label="Link address"
+            aria-label={text("rich.address")}
             value={linking}
             autoFocus
             onChange={(e) => setLinking(e.target.value)}
@@ -302,27 +308,29 @@ export function RichText(props: {
           <button
             onClick={() => applyLink(linking)}
             disabled={!safeURL(linking)}
-            title={safeURL(linking) ? undefined : "Use http://, https://, mailto:, tel:, / or #"}
+            title={safeURL(linking) ? undefined : text("rich.allowed")}
           >
-            Apply
+            {text("rich.apply")}
           </button>
-          <button onClick={() => applyLink("")}>Remove link</button>
+          <button onClick={() => applyLink("")}>{text("rich.remove")}</button>
         </div>
       )}
       {colouring && (
-        <div className="rich-link" role="group" aria-label="Colour of the selected words">
+        <div className="rich-link" role="group" aria-label={text("rich.colours")}>
           {colours.map((c) => (
-            <button key={c.slug} className="swatch-btn" onClick={() => applyColour(c.slug)} aria-label={`Colour ${c.name}`}>
+            <button
+              key={c.slug}
+              className="swatch-btn"
+              onClick={() => applyColour(c.slug)}
+              aria-label={text("rich.useColour", { name: c.name })}
+            >
               <span className="swatch" style={{ background: c.value }} /> {c.name}
             </button>
           ))}
-          <button onClick={() => setColouring(false)}>Cancel</button>
+          <button onClick={() => setColouring(false)}>{text("common.cancel")}</button>
         </div>
       )}
-      <p className="muted small">
-        Select words, then use Editor: Bold, Italic, Underline, Strike, Link, Colour and more (Ctrl+B, Ctrl+I and Ctrl+U work
-        too).
-      </p>
+      <p className="muted small">{text("rich.help")}</p>
     </div>
   );
 }

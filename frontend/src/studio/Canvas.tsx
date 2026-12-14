@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 
 // The canvas shows the saved design rendered by the HTML target, served
 // same-origin at /preview/<project>/… with data-studiora marks on every
@@ -33,6 +34,7 @@ export function Canvas(props: {
   // the design: the canvas page's own direction comes back when it is off.
   rtl?: boolean;
 }) {
+  const { text } = useText();
   const frame = useRef<HTMLIFrameElement>(null);
   const onSelect = useRef(props.onSelect);
   onSelect.current = props.onSelect;
@@ -160,7 +162,7 @@ export function Canvas(props: {
               start={scrollY}
               onPick={(y) => setGuides({ ...guides, y: [...guides.y, y] })}
             />
-            <span className="ruler-corner" title="Pixels of the page at this device width">
+            <span className="ruler-corner" title={text("canvas.pixels")}>
               px
             </span>
           </>
@@ -196,7 +198,7 @@ export function Canvas(props: {
         <iframe
           ref={frame}
           className="canvas"
-          title="Design canvas"
+          title={text("canvas.label")}
           src={initialSrc.current}
           onLoad={attach}
           data-scale={scale.toFixed(3)}
@@ -216,6 +218,7 @@ export type Guides = { x: number[]; y: number[] };
 // Ruler draws ticks every 10 page pixels (every 50 when zoomed far out) and
 // a number every 100. Clicking it adds a guide at that page position.
 function Ruler(props: { axis: "x" | "y"; length: number; scale: number; start: number; onPick: (v: number) => void }) {
+  const { text, number } = useText();
   const { axis, length, scale, start } = props;
   const step = scale * 10 >= 4 ? 10 : 50;
   const ticks: { v: number; at: number }[] = [];
@@ -226,7 +229,7 @@ function Ruler(props: { axis: "x" | "y"; length: number; scale: number; start: n
     <svg
       className={`ruler ruler-${axis}`}
       role="slider"
-      aria-label={x ? "Horizontal ruler: click to add a vertical guide" : "Vertical ruler: click to add a horizontal guide"}
+      aria-label={text(x ? "canvas.horizontal" : "canvas.vertical")}
       aria-valuenow={Math.round(start)}
       width={x ? length : 18}
       height={x ? 18 : length}
@@ -245,11 +248,11 @@ function Ruler(props: { axis: "x" | "y"; length: number; scale: number; start: n
             {major &&
               (x ? (
                 <text x={at + 3} y={9}>
-                  {v}
+                  {number.format(v)}
                 </text>
               ) : (
                 <text x={9} y={at + 3} transform={`rotate(-90 9 ${at + 3})`}>
-                  {v}
+                  {number.format(v)}
                 </text>
               ))}
           </g>
@@ -267,12 +270,13 @@ function Guide(props: {
   onMove: (v: number) => void;
   onRemove: () => void;
 }) {
+  const { text, number } = useText();
   const x = props.axis === "x";
   return (
     <div
       className={`guide guide-${props.axis}`}
       style={x ? { left: props.pos - 2 } : { top: props.pos - 2 }}
-      title={`${x ? "x" : "y"} = ${props.at}px. Drag to move, double-click to remove.`}
+      title={text("canvas.guide", { axis: props.axis, position: number.format(props.at) })}
       data-guide={`${props.axis}:${props.at}`}
       onDoubleClick={props.onRemove}
       onPointerDown={(e) => {

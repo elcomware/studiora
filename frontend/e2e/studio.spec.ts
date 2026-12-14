@@ -1230,3 +1230,69 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page).not.toHaveURL(/studio=/);
   expect(page.context().pages()).toHaveLength(1);
 });
+
+test("switches the desktop interface to French without translating the site", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  const next = page.getByRole("button", { name: "Next" });
+  await next.click();
+  await page.getByLabel("Project name").fill("Boulangerie E2E");
+  await next.click();
+  await next.click();
+  await page.getByRole("radio", { name: /^Simple business/ }).check();
+  await next.click();
+  await page.getByRole("button", { name: "Choose folder…" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Open Studio" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  const prefs = page.getByRole("dialog", { name: "Préférences" });
+  await expect(prefs.getByLabel("Langue de l’interface")).toHaveValue("fr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await prefs.getByRole("button", { name: "Fermer" }).click();
+  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Éléments" })).toBeVisible();
+
+  const frenchElements = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Éléments" });
+  await frenchElements.click();
+  await expect(page.getByRole("button", { name: "Formulaire de contact" })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("searchbox", { name: "Rechercher une commande" });
+  await search.fill("mega menu");
+  await expect(page.getByRole("option", { name: /Méga menu/ }).first()).toBeVisible();
+  await search.press("Escape");
+
+  const frame = page.frameLocator("iframe.canvas");
+  await expect(frame.locator("html")).toHaveAttribute("lang", "en");
+  const heading = frame.getByRole("heading", { name: "What we do" });
+  await heading.click();
+  const authorText = page.getByRole("textbox", { name: "Texte", exact: true });
+  await expect(authorText).toHaveText("What we do");
+  await authorText.fill("Bread and pastries");
+  await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Bread and pastries" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(frame.getByRole("heading", { name: "Bread and pastries" })).toBeVisible();
+  await expect(frame.locator("html")).toHaveAttribute("lang", "en");
+
+  const frenchFile = page.getByRole("button", { name: "Fichier", exact: true });
+  await frenchFile.click();
+  await page.getByRole("menuitem", { name: /^Exporter…/ }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Exporter sous…" });
+  await exportDialog.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exportDialog.getByRole("button", { name: "Exporter", exact: true }).click();
+  await expect(exportDialog.locator("code", { hasText: "boulangerie-e2e-html-site-0.1.0.zip" })).toBeVisible();
+  await exportDialog.getByRole("button", { name: "Fermer" }).click();
+
+  await frenchFile.click();
+  await page.getByRole("menuitem", { name: /^Préférences/ }).click();
+  await page.getByLabel("Langue de l’interface").selectOption("en");
+  await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});

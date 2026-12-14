@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { english, french, formatSize, isInterfaceLocale, translate } from "./messages";
+
+describe("interface catalog", () => {
+  it("covers the same keys and retains every parameter in French", () => {
+    expect(Object.keys(french).sort()).toEqual(Object.keys(english).sort());
+    const params = (text: string) => [...text.matchAll(/\{([a-z][a-zA-Z]*)\}/g)].map((entry) => entry[1]).sort();
+    for (const key of Object.keys(english) as (keyof typeof english)[]) {
+      expect(params(french[key]), key).toEqual(params(english[key]));
+    }
+  });
+  it("preserves a project name without translating or re-interpreting it", () => {
+    const name = "Un projet {custom}";
+    expect(translate("fr", "project.openNamed", { name })).toBe("Ouvrir le projet Un projet {custom}");
+    expect(translate("en", "project.openNamed", { name })).toBe("Open project Un projet {custom}");
+  });
+  it("uses the interface locale for numbers and rejects unset locales", () => {
+    expect(isInterfaceLocale("fr")).toBe(true);
+    expect(isInterfaceLocale("fr-CA")).toBe(false);
+    expect(isInterfaceLocale(null)).toBe(false);
+    expect(formatSize("fr", 1280)).toBe("1 280");
+    expect(formatSize("en", 1280)).toBe("1,280");
+  });
+});

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { askConfirm } from "../dialogs";
 import { Desktop, errorMessage, type Asset } from "../api";
 import { Icon } from "./icons";
+import { useText } from "../i18n/InterfaceLanguage";
 
 // Design assets (R13): images and videos stored in the project's
 // design/assets and referred to as "assets/<name>". The canvas serves them
@@ -102,6 +103,7 @@ export function useAssets(dir: string, projectId: string, revision: number): Ass
 
 // UploadButton opens the file chooser and uploads the chosen files.
 export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: string; kind?: UploadKind }) {
+  const { text } = useText();
   const kind = props.kind ?? "image";
   const assets = useAssetsContext();
   const input = useRef<HTMLInputElement>(null);
@@ -111,7 +113,9 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
     <>
       <button onClick={() => input.current?.click()} disabled={busy}>
         <Icon name="upload" size={16} />{" "}
-        {busy ? "Uploading…" : (props.label ?? (kind === "video" ? "Upload video" : kind === "any" ? "Upload" : "Upload image"))}
+        {busy
+          ? text("asset.uploading")
+          : (props.label ?? text(kind === "video" ? "asset.uploadVideo" : kind === "any" ? "asset.upload" : "asset.uploadImage"))}
       </button>
       <input
         ref={input}
@@ -121,14 +125,14 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
         accept={accepts[kind]}
         aria-label={
           kind === "video"
-            ? "Video files"
+            ? text("asset.filesVideo")
             : kind === "any"
-              ? "Image or video files"
+              ? text("asset.filesMedia")
               : kind === "sharing-image"
-                ? "Sharing image files"
+                ? text("asset.filesSharing")
                 : kind === "font"
-                  ? "Font files"
-                  : "Image files"
+                  ? text("asset.filesFont")
+                  : text("asset.filesImage")
         }
         onChange={async (e) => {
           const files = [...(e.target.files ?? [])].filter((file) => {
@@ -148,20 +152,20 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
   );
 }
 
-const size = (n: number) =>
-  n < 1024 ? `${n} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
-
 // AssetsPanel (Elements › Images): every image and video in the project,
 // with upload, insert and delete.
 export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: MediaKind) => void }) {
   const assets = useAssetsContext();
+  const { text, number } = useText();
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return text("asset.bytes", { amount: number.format(bytes) });
+    if (bytes < 1 << 20) return text("asset.kilobytes", { amount: number.format(Math.round(bytes / 1024)) });
+    return text("asset.megabytes", { amount: number.format(Math.round((bytes / (1 << 20)) * 10) / 10) });
+  };
   if (!assets) return null;
   return (
     <div className="assets-panel">
-      <p className="muted small">
-        Images, videos and fonts stored in this project (<code>design/assets</code>). Every export includes them. Images: PNG,
-        JPEG, GIF, WebP, AVIF or SVG, up to 10 MB. Videos: MP4 or WebM, up to 50 MB.
-      </p>
+      <p className="muted small">{text("asset.blurb", { path: "design/assets" })}</p>
       <UploadButton kind="any" />
       {assets.error && (
         <p className="banner error small" role="alert">
@@ -169,13 +173,13 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
         </p>
       )}
       {assets.list.length === 0 ? (
-        <p className="muted">No project files yet.</p>
+        <p className="muted">{text("asset.empty")}</p>
       ) : (
-        <ul className="asset-grid" aria-label="Project files">
+        <ul className="asset-grid" aria-label={text("asset.projectFiles")}>
           {assets.list.map((a) => (
             <li key={a.name}>
               {a.kind === "font" ? (
-                <span className="muted">WOFF2 font</span>
+                <span className="muted">{text("asset.woff2")}</span>
               ) : isVideo(a) ? (
                 <video src={assets.url(a.name)} muted preload="metadata" aria-hidden="true" />
               ) : (
@@ -185,27 +189,30 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
                 {a.name}
               </span>
               <small className="muted">
-                {size(a.size)} · {a.uses ? `used ${a.uses}×` : "unused"}
+                {formatFileSize(a.size)} · {a.uses ? text("asset.used", { count: number.format(a.uses) }) : text("asset.unused")}
               </small>
               <div className="tool-row">
                 {a.kind !== "font" && (
                   <button
                     onClick={() => props.onInsert(assetRef(a.name), "", isVideo(a) ? "video" : "image")}
-                    aria-label={`Insert ${a.name}`}
+                    aria-label={text("asset.insertNamed", { name: a.name })}
                   >
-                    Insert
+                    {text("asset.insert")}
                   </button>
                 )}
                 <button
                   className="danger"
-                  aria-label={`Delete ${a.name}`}
+                  aria-label={text("asset.deleteNamed", { name: a.name })}
                   disabled={a.uses > 0}
-                  title={a.uses ? "Used by the design: remove those uses first" : `Delete ${a.name}`}
+                  title={a.uses ? text("asset.inUse") : text("asset.deleteNamed", { name: a.name })}
                   onClick={async () =>
-                    (await askConfirm(`Delete ${a.name}?`, { ok: "Delete", danger: true })) && assets.remove(a.name)
+                    (await askConfirm(text("asset.deleteQuestion", { name: a.name }), {
+                      ok: text("asset.delete"),
+                      danger: true,
+                    })) && assets.remove(a.name)
                   }
                 >
-                  Delete
+                  {text("asset.delete")}
                 </button>
               </div>
             </li>
@@ -220,6 +227,7 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
 // type a web address.
 function MediaField(props: { id: string; value: string; onChange: (v: string) => void; kind: Exclude<UploadKind, "any"> }) {
   const assets = useAssetsContext();
+  const { text } = useText();
   const current = assetOf(props.value);
   const choice = current || (props.value ? "__url" : "");
   const video = props.kind === "video";
@@ -238,7 +246,7 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
         value={choice}
         onChange={(e) => props.onChange(e.target.value === "__url" ? "https://" : e.target.value ? assetRef(e.target.value) : "")}
       >
-        <option value="">None</option>
+        <option value="">{text("asset.none")}</option>
         {assets?.list
           .filter((a) => a.kind !== "font" && isVideo(a) === video && (!sharing || sharingImage(a.name)))
           .map((a) => (
@@ -246,17 +254,17 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
               {a.name}
             </option>
           ))}
-        {!sharing && <option value="__url">Web address…</option>}
+        {!sharing && <option value="__url">{text("asset.url")}</option>}
       </select>
       {!sharing && choice === "__url" && (
         <input
-          aria-label={video ? "Video web address" : "Image web address"}
+          aria-label={text(video ? "asset.videoURL" : "asset.imageURL")}
           value={props.value}
           placeholder="https://…"
           onChange={(e) => props.onChange(e.target.value)}
         />
       )}
-      <UploadButton kind={props.kind} label="Upload…" onUploaded={(a) => props.onChange(assetRef(a.name))} />
+      <UploadButton kind={props.kind} label={text("asset.uploadEllipsis")} onUploaded={(a) => props.onChange(assetRef(a.name))} />
     </div>
   );
 }
@@ -280,6 +288,7 @@ export const VideoField = (props: { id: string; value: string; onChange: (v: str
 // the owner's responsibility; Studio never downloads a remote resource.
 export function FontFileField(props: { label: string; value: string; onChange: (v: string) => void }) {
   const assets = useAssetsContext();
+  const { text } = useText();
   const name = assetOf(props.value);
   const files = assets?.list.filter((asset) => asset.kind === "font") ?? [];
   return (
@@ -289,15 +298,15 @@ export function FontFileField(props: { label: string; value: string; onChange: (
         value={name}
         onChange={(e) => props.onChange(e.target.value ? assetRef(e.target.value) : "")}
       >
-        <option value="">System fonts only</option>
-        {name && !files.some((asset) => asset.name === name) && <option value={name}>{name} (missing)</option>}
+        <option value="">{text("asset.systemFonts")}</option>
+        {name && !files.some((asset) => asset.name === name) && <option value={name}>{text("asset.missing", { name })}</option>}
         {files.map((asset) => (
           <option key={asset.name} value={asset.name}>
             {asset.name}
           </option>
         ))}
       </select>
-      <UploadButton kind="font" label="Upload font…" onUploaded={(asset) => props.onChange(assetRef(asset.name))} />
+      <UploadButton kind="font" label={text("asset.uploadFont")} onUploaded={(asset) => props.onChange(assetRef(asset.name))} />
     </div>
   );
 }
