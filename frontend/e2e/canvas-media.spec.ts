@@ -1,19 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("inserting above local video keeps the editing document and playhead", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Canvas Media");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Canvas Media");
 
   const canvas = page.frameLocator("iframe.canvas");
   const heading = canvas.getByRole("heading", { name: "What we do" });

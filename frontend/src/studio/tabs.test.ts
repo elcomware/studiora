@@ -1,3 +1,4 @@
+import blankJSON from "../../../starters/designs/blank.json?raw";
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it, vi } from "vitest";
 import { addPostTemplates, findFirst, getNode, parentOf, type Doc, type PostView } from "./doc";
@@ -414,4 +415,21 @@ it("opens the menu from the active header for submenu editing", () => {
   menu.props = { menu: "custom-nav" };
   regionCommand({ ...context(d), showPanel }, "menu-editor").run?.();
   expect(showPanel).toHaveBeenCalledWith("menu", undefined, { menuId: "custom-nav" });
+});
+
+
+it("adds a populated first navigation to a blank site's visible header", () => {
+  const doc: Doc = JSON.parse(blankJSON);
+  doc.pages!.push({ id: "work", slug: "work", title: "Projects", status: "publish", nodes: [] },
+    { id: "hidden", slug: "hidden", title: "Draft", status: "draft", nodes: [] });
+  const edit = vi.fn();
+  const add = regionCommand({ ...context(doc), edit }, "add-header-menu");
+  expect(add.disabled).toBeUndefined();
+  add.run?.();
+  const [next, path] = edit.mock.calls[0];
+  expect(path).toMatch(/^part:header\//);
+  expect(getNode(next, path)?.type).toBe("menu");
+  expect(next.menus[0].items.map((item: { page: string }) => item.page)).toEqual(["home", "work"]);
+  expect(doc.menus).toEqual([]);
+  expect(regionCommand(context(next), "select-menu").disabled).toBeUndefined();
 });

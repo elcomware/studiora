@@ -1,18 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("ribbon opens responsive styles in French and inserts rows into the visible post template", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Ribbon Controls");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Ribbon Controls");
 
   const canvas = page.frameLocator("iframe.canvas");
   await canvas.getByRole("heading", { name: "What we do" }).click();
@@ -72,17 +63,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
 
 test("ribbon dialogs keep the selected element and the inspector's fold state", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Studio Dialogs");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Studio Dialogs");
 
   const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" });
   await heading.click();
@@ -142,17 +123,7 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
 
 test("container picker stays open until dismissal or choice and adds an undoable layout", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Container Picker");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Container Picker");
 
   const canvas = page.frameLocator("iframe.canvas");
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
@@ -201,17 +172,7 @@ test("container picker stays open until dismissal or choice and adds an undoable
 
 test("adds a single icon and chooses the visual variant in the Inspector", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Icon variants");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Icon variants");
 
   const frame = page.locator("iframe.canvas");
   const canvas = frame.contentFrame();
@@ -241,17 +202,7 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
 
 test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Folded Ribbon");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Folded Ribbon");
 
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   const elements = ribbon.getByRole("tab", { name: "Elements", exact: true });

@@ -1,19 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("builds nested header and footer layouts and a video hero without a slideshow", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Flexible regions");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Flexible regions");
 
   const frame = page.locator("iframe.canvas");
   const canvas = frame.contentFrame();
@@ -74,7 +65,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await picker.locator('[data-container-choice="group-row"]').click();
   await expect(canvas.locator('.group.is-row[data-studiora-selected][data-studiora^="part:footer/"]')).toHaveCount(1);
 
-  await ribbon.getByRole("tab", { name: "Slideshow", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
   await page.locator('[data-command="add-hero"]').click();
   const hero = canvas.locator('section[data-studiora="page:home/0"]');
   await expect(hero).toHaveAttribute("data-studiora-selected", "");

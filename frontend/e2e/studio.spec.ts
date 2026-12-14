@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -14,41 +15,27 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Build sites, themes and plugins visually" })).toBeVisible();
 
-  // --- New Project wizard
+  // New project is one decision screen; changing starters shows one real preview.
   await page.getByRole("button", { name: "New project" }).first().click();
-  await expect(page.getByRole("radio", { name: /^Website/ })).toBeChecked();
-  await expect(page.getByText("Plugins cannot be converted between CMSs.")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
-
-  await page.getByLabel("Project name").fill("E2E Bakery");
-  await expect(page.getByText("Folder and slug: e2e-bakery")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
-
-  await expect(page.getByRole("radio", { name: /^WordPress/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /^Drupal/ })).toHaveCount(0);
-  await expect(page.getByText("Coming in M9")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
-
-  // The template gallery (R14): every design starter, each pictured as the
-  // canvas renders it (Restaurant's thumbnail shows its own logo).
+  await expect(page.getByRole("radio", { name: "Website", exact: true })).toBeChecked();
+  await page.getByLabel("Project name", { exact: true }).fill("E2E Bakery");
+  await page.getByText("Platform and starter", { exact: true }).click();
+  const platform = page.getByLabel("Preview and default export", { exact: true });
+  await expect(platform).toHaveValue("wordpress");
+  await expect(platform.getByRole("option", { name: /Coming in M9/ })).toBeDisabled();
+  const starter = page.getByLabel("Starting point", { exact: true });
   for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
-    await expect(page.getByRole("radio", { name: new RegExp(`^${name}`) })).toBeVisible();
-  await expect(page.locator(".starter-thumb iframe")).toHaveCount(5);
-  const restaurant = page.locator('.starter-thumb iframe[src="/starter-preview/restaurant/"]').contentFrame();
-  await expect(restaurant.locator('img[src="assets/juniper-mark.svg"]')).toBeVisible();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await page.getByRole("button", { name: "Next" }).click();
+    await expect(starter.getByRole("option", { name })).toHaveCount(1);
+  await starter.selectOption("restaurant");
+  await expect(page.locator(".setup-thumbnail iframe")).toHaveCount(1);
+  await expect(page.locator(".setup-thumbnail iframe").contentFrame().locator('img[src="assets/juniper-mark.svg"]')).toBeVisible();
+  await starter.selectOption("simple");
+  const create = page.getByRole("button", { name: "Create and open editor", exact: true });
+  await expect(create).toBeDisabled();
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+  await expect(page.locator(".setup-destination code", { hasText: "e2e-bakery" })).toBeVisible();
+  await create.click();
 
-  await expect(page.getByRole("button", { name: "Create project" })).toBeDisabled();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await expect(page.locator("code", { hasText: "e2e-bakery" })).toBeVisible();
-  await page.getByRole("button", { name: "Create project" }).click();
-
-  // --- Project panel
-  await expect(page.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
-  await expect(page.getByText("Static HTML")).toBeVisible(); // "Also exports to"
-  // --- Studio opens in the same window, in place of the list
-  await page.getByRole("button", { name: "Open Studio" }).click();
   await expect(page).toHaveURL(/\/\?studio=/);
   await expect(page.getByText("All changes saved")).toBeVisible();
   expect(page.context().pages()).toHaveLength(1);
@@ -1376,17 +1363,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 test("switches the desktop interface to French without translating the site", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Boulangerie E2E");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Boulangerie E2E");
   await expect(page.getByText("All changes saved")).toBeVisible();
 
   await page.getByRole("button", { name: "File", exact: true }).click();

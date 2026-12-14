@@ -36,9 +36,11 @@ import {
   canAddPostTemplates,
   type PostView,
   postTemplate,
+  primaryLanguage,
 } from "./doc";
 import type { Command, Group, Tab } from "./Ribbon";
 import { containerPlacement } from "./containerPlacement";
+import { addMenu, addItem } from "./menus";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
@@ -472,9 +474,37 @@ function regionContainerCmd(ctx: TabContext, area: "header" | "footer"): Command
   };
 }
 
+function headerNavigationCmd(ctx: TabContext): Command {
+  const h = regionPart(ctx, "header");
+  const found = h ? findFirst(ctx.doc, `part:${h.id}`, "menu") : "";
+  if (found) return selectIn(ctx, "select-menu", "Select menu", "menu", "header", "menu");
+  return {
+    id: "add-header-menu", label: "Add header navigation", icon: "menu",
+    keywords: "menu navigation header links pages dropdown",
+    disabled: h ? undefined : "This design has no header",
+    run: () => {
+      if (!h) return;
+      let doc = ctx.doc;
+      let menuId = doc.menus?.[0]?.id;
+      if (!menuId) {
+        const name = primaryLanguage(doc).toLowerCase().startsWith("fr") ? "Navigation principale" : "Main navigation";
+        const newMenu = addMenu(doc, name);
+        doc = newMenu.doc;
+        menuId = newMenu.id;
+        for (const page of ctx.doc.pages ?? []) {
+          if (page.status === "publish") doc = addItem(doc, menuId, [], { label: page.title, page: page.id });
+        }
+      }
+      const spot = regionSpot({ ...ctx, doc }, "header", "menu");
+      const inserted = insertNear(doc, spot.anchor, spot.into, { type: "menu", props: { menu: menuId } });
+      if (inserted) ctx.edit(inserted.doc, inserted.path);
+    },
+  };
+}
+
 function addHeroCmd(ctx: TabContext): Command {
   return {
-    id: "add-hero", label: "Add hero section", icon: "group", action: "add",
+    id: "add-hero", label: "Hero section", icon: "group", action: "add",
     keywords: "hero background image video gradient cover overlay container",
     disabled: !ctx.page || ctx.postView ? "Open a page to add a hero" : undefined,
     run: () => {
@@ -1059,7 +1089,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Edit",
           commands: [
-            selectIn(ctx, "select-menu", "Select menu", "menu", "header", "menu"),
+            headerNavigationCmd(ctx),
             {
               id: "menu-editor",
               label: "Menu items",
@@ -1143,8 +1173,8 @@ function baseTabs(ctx: TabContext): Tab[] {
       label: "Slideshow",
       groups: [
         {
-          label: "Hero",
-          commands: [addHeroCmd(ctx), insertCmd(ctx, "slideshow", "slides")],
+          label: "Slides",
+          commands: [insertCmd(ctx, "slideshow", "slides")],
         },
         {
           label: "Playback",
@@ -1312,7 +1342,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Layout",
           commands: [
-            containerCmd(ctx, "add-container"), insertCmd(ctx, "spacer", "spacer"),
+            containerCmd(ctx, "add-container"), addHeroCmd(ctx), insertCmd(ctx, "spacer", "spacer"),
           ],
         },
         {

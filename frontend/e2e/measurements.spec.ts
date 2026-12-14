@@ -1,18 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("shows actual canvas measurements and edits dimensions by typing or nudging", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Measured Canvas");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Measured Canvas");
 
   const iframe = page.locator("iframe.canvas");
   const heading = iframe.contentFrame().getByRole("heading", { name: "What we do" });

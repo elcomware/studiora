@@ -4,7 +4,8 @@ import type { InterfaceLocale } from "./messages";
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
   "Hero": "Bannière",
-  "Add hero section": "Ajouter une bannière",
+  "Hero section": "Bannière",
+  "Add header navigation": "Ajouter la navigation à l’en-tête",
   "Open a page to add a hero": "Ouvrez une page pour ajouter une bannière.",
   "Overlay colour": "Couleur du voile",
   "Overlay opacity (%)": "Opacité du voile (%)",

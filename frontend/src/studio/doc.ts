@@ -181,7 +181,13 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
   if (!n) return doc;
   const props: Props = { ...(n.props ?? {}) };
   if (value === "") delete props[key];
-  else props[key] = value;
+  else {
+    props[key] = value;
+    // The button always links to one destination. Picking a page replaces
+    // the default URL (and typing a URL replaces the selected page).
+    if (n.type === "button" && key === "page") delete props.url;
+    if (n.type === "button" && key === "url") delete props.page;
+  }
   n.props = props;
   return next;
 }
@@ -444,6 +450,21 @@ export function templateFor(doc: Doc, page: Page | undefined): Template | undefi
     if (t) return t;
   }
   return undefined;
+}
+
+// Copy a shared template before editing one page's layout. Template
+// parts remain shared; the page's content and other page assignments do not change.
+export function copyPageLayout(doc: Doc, pageId: string, name?: string): { doc: Doc; id: string } | null {
+  const next = clone(doc);
+  const page = next.pages?.find((item) => item.id === pageId);
+  if (!page) return null;
+  const source = templateFor(next, page);
+  if (!source) return null;
+  const templates = next.templates ??= [];
+  const id = unique(`layout-${page.id.slice(0, 42)}`, new Set(templates.map((item) => item.id)));
+  templates.push({ ...clone(source), id, name: name ?? `${page.title} layout` });
+  page.template = id;
+  return { doc: next, id };
 }
 
 const hasType = (nodes: DNode[] | null | undefined, type: string): boolean =>

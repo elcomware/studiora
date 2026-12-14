@@ -1,14 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("live controls report checking, cancel safely, and surface runtime errors", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Project name").fill("Live feedback QA " + Date.now());
-  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Live Feedback");
 
   let releaseCheck!: () => void;
   const heldCheck = new Promise<void>((resolve) => { releaseCheck = resolve; });

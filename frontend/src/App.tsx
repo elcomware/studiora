@@ -210,9 +210,9 @@ export default function App() {
         {view.kind === "new" && (
           <NewProject
             onCancel={() => setView({ kind: "home" })}
-            onCreated={async (dir) => {
-              await refresh();
-              setView({ kind: "project", dir });
+            onCreated={(dir) => {
+              openStudio(dir);
+              void refresh();
             }}
           />
         )}

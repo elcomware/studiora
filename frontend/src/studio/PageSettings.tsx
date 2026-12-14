@@ -1,3 +1,4 @@
+import { copyPageLayout, templateFor } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
@@ -64,6 +65,13 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
             </option>
           ))}
         </select>
+        <div className="tool-row">
+          <button type="button" disabled={!templateFor(doc, page)} onClick={() => {
+            const copy = copyPageLayout(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
+            if (copy) props.onChange(copy.doc);
+          }}>{text("studio.copyPageLayout")}</button>
+        </div>
+        <small className="muted">{text("studio.copyPageLayoutHelp")}</small>
       </div>
       {!page.home && !!doc.site?.locales?.length && (
         <>

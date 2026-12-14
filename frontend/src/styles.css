@@ -47,18 +47,11 @@ code { font-size: 12px; background: #f5f5f4; padding: 2px 6px; border-radius: 4p
 .banner.error { background: var(--error); }
 .banner.ok { background: var(--ok); }
 
-.wizard { max-width: 640px; }
-.steps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 24px; counter-reset: s; }
-.steps li { counter-increment: s; color: var(--muted); }
-.steps li::before { content: counter(s) ". "; }
-.steps li[aria-current="step"] { color: var(--text); font-weight: 600; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .choices { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .choices legend { margin-bottom: 8px; font-weight: 600; }
-.cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .choice { display: flex; gap: 8px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.choice.card { flex-direction: column; align-items: flex-start; }
 .choice.disabled { opacity: 0.55; }
 .choice:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .row-inline { display: flex; gap: 10px; align-items: center; }
@@ -255,9 +248,6 @@ h4.section-label { margin: 12px 0 0; }
 
 /* Starter gallery (R14): each design starter as the canvas renders it,
    1280×800 shrunk to a 256×160 picture. */
-.choices.cards { grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); }
-.starter-thumb { display: block; width: 256px; height: 160px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: #fff; pointer-events: none; }
-.starter-thumb iframe { width: 1280px; height: 800px; border: 0; transform: scale(.2); transform-origin: 0 0; }
 
 /* Small ribbon commands: three to a column, icon beside label. */
 .cmd-stack { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding-top: 2px; }
