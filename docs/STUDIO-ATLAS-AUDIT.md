@@ -43,7 +43,7 @@ b835642.
 | 24 | Content layout | Post metadata, article title, featured post, columns, content | Post templates and sample archive and single pages | Built (R19): Content › Posts, Post list and Post fields |
 | 25 | Module position | Position bars, cells, draw position | Widget areas | Same as 12: Row of areas and Add in |
 | 26 | Export dialog | Folder or Zip, right-to-left, WooCommerce, folder name, path | Export as…: any CMS, what the CMS leaves out, zip or folder, into the project's exports or a chosen folder, never over an existing one | Better (many CMSs, compatibility report). Right to left comes from Website settings (R15). Gap: WooCommerce waits for M7 |
-| 27 | Application preferences | Language, export information dialog, hardware acceleration, edition, web-safe or system fonts, font service | Preferences dialog: autosave delay, rulers and guides, reopen last project, ask before deleting a page | Gap: interface language (M4 translations); font sources with M4 privacy (no third-party fonts by default) |
+| 27 | Application preferences | Language, export information dialog, hardware acceleration, edition, web-safe or system fonts, font service | Preferences dialog: autosave delay, rulers and guides, reopen last project, ask before deleting a page | Local WOFF2 font import, preview and bundled exports are [verified](https://github.com/elcomware/studiora/pull/5). No external font service. Interface language and other preferences remain open. |
 
 ## Screens 28–43
 
@@ -61,7 +61,7 @@ Screens 37–43 are v8 desktop features.
 | 32 | Colours | Credit colour, block heading colour, post title and hover colours | Element defaults for links, buttons, headings, menus | Built: element defaults for headings and post title and hover colours (R18, R19) |
 | 33 | Map | Map type, latitude, longitude, size, marker | None | Built (R21, S6b): Elements › Map, an OpenStreetMap placeholder that loads nothing until the visitor agrees; lat, lng, zoom, label, height |
 | 34 | Contact | Contact form fields, required, captcha keys, messages, admin email | None | Gap: contact form, sent by the CMS (WordPress through the companion plugin) [R19, M6] |
-| 35 | SEO | SEO mode, home, general, web and social, sitemap, advanced | Tagline is the site description | Gap: per-page title and description, Open Graph, sitemap [M4] |
+| 35 | SEO | SEO mode, home, general, web and social, sitemap, advanced | Per-page search title and description, social image and metadata, indexing controls and sitemaps | [Verified in static output and stock WordPress](https://github.com/elcomware/studiora/pull/4). |
 | 36 | Backup and recovery | FTP backup and restore | Every save keeps one revision; undo in the session | Built (R22): File › History keeps named versions in `.studiora/history/`, restores one (keeping the replaced design first), compares one with the current design, and deletes one. FTP not offered: export and the CMS's own backups cover it |
 | 37 | Drupal editing | Same Studio, Drupal target | Drupal listed, planned | Gap: Drupal target [M8] |
 | 38 | Single-page website | Convert to one page; Bootstrap version | Pages and menus | Built (R21, S6b): Format › Anchor on any element; Menu items offer "Section: #anchor" links. Bootstrap version not offered: Studiora writes its own CSS |
