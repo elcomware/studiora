@@ -74,3 +74,25 @@ test("left-click selects and right-click opens block actions, without reloading"
     iframe.originalDocument === iframe.contentDocument,
   )).toBe(true);
 });
+
+test("table rows and cells stay fully clickable beside one another", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Tight table cells");
+  const canvas = page.frameLocator("iframe.canvas");
+  await canvas.getByRole("heading", { name: "What we do" }).click();
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await page.locator('[data-command="insert-table"]').click();
+  const monday = canvas.locator("figure.table td", { hasText: "Monday" });
+  await monday.click();
+  await expect(monday).toHaveAttribute("data-studiora-selected", "");
+  await ribbon.getByRole("tab", { name: "Table", exact: true }).click();
+  await page.locator('[data-command="row-below"]').click();
+  // Row and column edits remain in the Table ribbon. A floating toolbar
+  // above a 17px cell must never steal clicks from the cell above it.
+  await expect(page.getByRole("group", { name: "Selected element actions" })).toHaveCount(0);
+  await monday.click();
+  await expect(monday).toHaveAttribute("data-studiora-selected", "");
+  await page.locator('[data-command="col-right"]').click();
+  await expect(canvas.locator("figure.table tr").first().locator("th, td")).toHaveCount(3);
+});

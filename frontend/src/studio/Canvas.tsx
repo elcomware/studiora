@@ -337,6 +337,11 @@ export function Canvas(props: {
   const gridStep = GRID_STEP * scale;
   const guides = props.guides ?? { x: [], y: [] };
   const setGuides = (g: Guides) => props.onGuides?.(g);
+  const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
+  // Table cells are shorter than the floating controls. Keep those controls
+  // off the grid so they cannot catch a click meant for the adjacent row.
+  // Table ribbon commands, the Outline and the context menu still work.
+  const hasFloatingActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
   return (
     <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"} ref={stage}>
       <div className="canvas-fit" style={{ width: props.width * scale }}>
@@ -413,7 +418,7 @@ export function Canvas(props: {
             transform: scale < 1 ? `scale(${scale})` : undefined,
           }}
         />
-        {ready && document && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
+        {ready && document && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
           <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
             onAdd={props.onAddAt} onDelete={props.onDeleteAt}
             onMove={props.onMoveAt && moveAt}
