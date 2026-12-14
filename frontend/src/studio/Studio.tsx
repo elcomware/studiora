@@ -18,6 +18,8 @@ import {
   insert,
   insertNear,
   issuesAt,
+  moveTo,
+  type MovePosition,
   postTemplate,
   remove,
   removePage,
@@ -37,6 +39,8 @@ import { useLive } from "./live";
 import { Ribbon } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { ToolDialog } from "./ToolDialog";
+import { MoveDialog } from "./MoveDialog";
+import { createDragMove } from "./dragMove";
 import { ContainerPicker } from "./ContainerPicker";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { PageSettings } from "./PageSettings";
@@ -150,6 +154,7 @@ export function Studio(props: StudioProps) {
   const [liveError, setLiveError] = useState("");
   const [browser, setBrowser] = useState<boolean | null>(null);
   const docRef = useRef<Doc | null>(null);
+  const designRef = useRef<Doc | null>(null);
   const inFlight = useRef(false);
   const statusRef = useRef<SaveState>("saved");
   statusRef.current = status;
@@ -200,6 +205,7 @@ export function Studio(props: StudioProps) {
       setWs(w);
       docRef.current = d;
       setDocState(d);
+      designRef.current = d;
       setCanvasDesign(d);
       setPast([]);
       setFuture([]);
@@ -220,6 +226,7 @@ export function Studio(props: StudioProps) {
   const show = (next: Doc) => {
     docRef.current = next;
     setDocState(next);
+    designRef.current = next;
     setCanvasDesign(next);
     setStatus("dirty");
   };
@@ -374,6 +381,32 @@ export function Studio(props: StudioProps) {
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
   const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
+
+  // An autosave may advance the revision without changing paths. Actual
+  // canvas edits and view switches invalidate positional move requests.
+  type MoveRevision = { design: Doc; view: string };
+  const moveRevision = useRef<MoveRevision>();
+  moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
+  const [moveRequest, setMoveRequest] = useState<(MoveRevision & { source: string }) | null>(null);
+  const reportBadMove = useCallback(() => setMessage(text("move.invalid")), [text]);
+  const applyMove = useCallback((source: string, target: string, position: MovePosition, expected: MoveRevision) => {
+    const latest = docRef.current;
+    const view = moveRevision.current;
+    const result = latest && designRef.current === expected.design && view?.design === expected.design && view.view === expected.view ?
+      moveTo(latest, source, target, position) : null;
+    if (!result) { reportBadMove(); return false; }
+    edit(result.doc, result.path);
+    return true;
+  }, [edit, reportBadMove]);
+  const dragMove = useMemo(() => createDragMove(() => moveRevision.current, applyMove, reportBadMove), [applyMove, reportBadMove]);
+  useEffect(() => () => dragMove.end(), [dragMove]);
+  function openMove(source: string, shown?: Doc) {
+    const revision = moveRevision.current;
+    if (revision && (!shown || shown === revision.design) && getNode(revision.design, source)) {
+      setMoveRequest({ ...revision, source });
+    } else reportBadMove();
+  }
+
 
   const copySelection = useCallback(() => {
     const n = doc && selected ? getNode(doc, selected) : undefined;
@@ -683,6 +716,8 @@ export function Studio(props: StudioProps) {
                     scope={`page:${page.id}`}
                     selected={selected}
                     onSelect={setSelected}
+                    onMove={openMove}
+                    dragMove={dragMove}
                     renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
                   />
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
@@ -713,6 +748,8 @@ export function Studio(props: StudioProps) {
                 onMeasure={onMeasure}
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
                 onDeleteAt={deleteNode}
+                onMoveAt={openMove}
+                dragMove={dragMove}
                 onKeyDown={onKey}
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
@@ -841,6 +878,16 @@ export function Studio(props: StudioProps) {
             )}
           </aside>
         </div>
+
+        {moveRequest && (
+          <ToolDialog title={text("move.title")} hint={text("move.hint")} focusId="move-destination"
+            onClose={() => setMoveRequest(null)} status={null}>
+            {moveRevision.current?.design === moveRequest.design && moveRevision.current.view === moveRequest.view ?
+              <MoveDialog design={moveRequest.design} source={moveRequest.source} onMove={({ path, position }) => {
+                if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
+              }} /> : <p role="alert">{text("move.invalid")}</p>}
+          </ToolDialog>
+        )}
 
         {tool && (
           <ToolDialog

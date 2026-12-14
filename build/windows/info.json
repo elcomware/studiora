@@ -6,10 +6,10 @@
 		"0409": {
 			"ProductVersion": "0.1.1",
 			"CompanyName": "Elcomware Inc.",
-			"FileDescription": "A studiora application",
+			"FileDescription": "Studiora website builder",
 			"LegalCopyright": "© 2026, Elcomware Inc.",
-			"ProductName": "My Product",
-			"Comments": "This is a comment"
+			"ProductName": "Studiora",
+			"Comments": "Visual website and CMS theme builder"
 		}
 	}
 }

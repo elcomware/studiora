@@ -85,14 +85,24 @@ type Spec struct {
 // ListMarkers are portable, cosmetic alternatives for unordered lists.
 var ListMarkers = []string{"disc", "circle", "square", "arrow", "check", "star", "diamond"}
 
+var alignItemsValues = []string{"", "start", "center", "end", "stretch"}
+
+// ItemAlignmentTypes are rendered as a single identifiable layout item by
+// the portable targets. Buttons receive the property on their outer group.
+var ItemAlignmentTypes = []NodeType{
+	NodeGroup, NodeColumns, NodeColumn, NodeHeading, NodeParagraph, NodeButton,
+	NodeImage, NodeVideo, NodeList, NodeQuote, NodeTable, NodeIcon, NodeSeparator, NodeSpacer,
+}
+
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap"}, Allowed: map[string][]string{
-		"tag":     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
-		"layout":  {"", "stack", "row", "constrained"},
-		"justify": {"", "start", "center", "end", "space-between"},
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems"}, Allowed: map[string][]string{
+		"tag":        {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+		"layout":     {"", "stack", "row", "constrained"},
+		"justify":    {"", "start", "center", "end", "space-between"},
+		"alignItems": alignItemsValues,
 	}},
-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap"}},
+	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems"}, Allowed: map[string][]string{"alignItems": alignItemsValues}},
 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height"}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},

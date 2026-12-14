@@ -4,6 +4,7 @@ import { getNode, type Doc, type PostView } from "./doc";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { measureElement, type RenderedElement } from "./measurements";
+import type { DragMove } from "./dragMove";
 import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
 
 // The iframe is a persistent, scriptless canvas. Go renders the current
@@ -24,6 +25,15 @@ const overlayCSS = `
 }
 [data-studiora]:hover { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
+[data-move-target="inside"] { outline: 3px solid #3858e9 !important; outline-offset: -2px; }
+[data-move-target="before"] { box-shadow: 0 -3px 0 #3858e9 !important; }
+[data-move-target="after"] { box-shadow: 0 3px 0 #3858e9 !important; }
+[data-move-axis="inline"][data-move-target="before"], [data-move-axis="inline-reverse"][data-move-target="after"] {
+  box-shadow: -3px 0 0 #3858e9 !important;
+}
+[data-move-axis="inline"][data-move-target="after"], [data-move-axis="inline-reverse"][data-move-target="before"] {
+  box-shadow: 3px 0 0 #3858e9 !important;
+}
 [data-studiora-issue] { outline: 2px solid #dc2626 !important; outline-offset: 2px; }
 `;
 
@@ -43,6 +53,8 @@ export function Canvas(props: {
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string) => void;
   onDeleteAt?: (path: string) => void;
+  onMoveAt?: (path: string, displayed?: Doc) => void;
+  dragMove?: DragMove;
   onKeyDown?: (event: KeyboardEvent) => void;
   // Rulers along the top and left, in the page's own pixels; guides are
   // lines at page positions (x from the left, y from the top of the page),
@@ -73,6 +85,14 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const displayedDesign = () => {
+    const shown = appliedView.current, wanted = current.current;
+    return shown?.design === wanted.design && shown.pageId === wanted.pageId && shown.view === wanted.view ? shown.design : undefined;
+  };
+  const moveAt = (path: string) => {
+    const design = displayedDesign();
+    current.current.onMoveAt?.(design ? path : "", design);
+  };
   const revealNext = useRef(false);
   const selectWithoutReveal = useRef(false);
   const requestMeasure = useRef<() => void>();
@@ -164,7 +184,7 @@ export function Canvas(props: {
     };
     const blockSubmit = (event: SubmitEvent) => event.preventDefault();
     const openContext = (path: string, x: number, y: number) => {
-      if (!current.current.onAddAt && !current.current.onDeleteAt) return;
+      if (!current.current.onAddAt && !current.current.onDeleteAt && !current.current.onMoveAt) return;
       if (path !== current.current.selected) {
         selectWithoutReveal.current = true;
         onSelect.current(path);
@@ -190,6 +210,29 @@ export function Canvas(props: {
       }
       current.current.onKeyDown?.(event);
     };
+    const blockNativeDrag = (event: DragEvent) => event.preventDefault();
+    const targetAt = (event: DragEvent) => displayedDesign()
+      ? (event.target as Element | null)?.closest?.("[data-studiora]") : null;
+    const dragOver = (event: DragEvent) => {
+      // Do not let dropped links, files or text navigate the iframe.
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+      const target = targetAt(event);
+      if (target) current.current.dragMove?.hover(event, target.getAttribute("data-studiora")!, target);
+      else current.current.dragMove?.clearTarget();
+    };
+    const drop = (event: DragEvent) => {
+      event.preventDefault();
+      const target = targetAt(event);
+      if (current.current.dragMove) current.current.dragMove.drop(event, target?.getAttribute("data-studiora") ?? "", target ?? doc.documentElement);
+    };
+    const dragLeave = (event: DragEvent) => {
+      if (!event.relatedTarget) current.current.dragMove?.clearTarget();
+    };
+    doc.addEventListener("dragstart", blockNativeDrag, true);
+    doc.addEventListener("dragover", dragOver, true);
+    doc.addEventListener("dragleave", dragLeave, true);
+    doc.addEventListener("drop", drop, true);
     doc.addEventListener("click", select, true);
     doc.addEventListener("contextmenu", rightClick, true);
     doc.addEventListener("submit", blockSubmit, true);
@@ -235,6 +278,10 @@ export function Canvas(props: {
       worker.current = undefined;
       observer.disconnect();
       overlay.remove();
+      doc.removeEventListener("dragstart", blockNativeDrag, true);
+      doc.removeEventListener("dragover", dragOver, true);
+      doc.removeEventListener("dragleave", dragLeave, true);
+      doc.removeEventListener("drop", drop, true);
       doc.removeEventListener("click", select, true);
       doc.removeEventListener("contextmenu", rightClick, true);
       doc.removeEventListener("submit", blockSubmit, true);
@@ -366,13 +413,21 @@ export function Canvas(props: {
             transform: scale < 1 ? `scale(${scale})` : undefined,
           }}
         />
-        {ready && document && props.selected && (props.onAddAt || props.onDeleteAt) && (
+        {ready && document && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
           <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
-            onAdd={props.onAddAt} onDelete={props.onDeleteAt} />
+            onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+            onMove={props.onMoveAt && moveAt}
+            onDragStart={props.dragMove && ((event) => {
+              const design = displayedDesign();
+              if (design) props.dragMove?.begin(event, props.selected, design);
+              else { event.preventDefault(); props.onMoveAt?.(""); }
+            })}
+            onDragEnd={props.dragMove?.end} />
         )}
         {ready && document && context && context.path === props.selected && (
           <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
-            onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt} />
+            onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+            onMove={props.onMoveAt && moveAt} />
         )}
         {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
         {failed && (

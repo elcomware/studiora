@@ -107,3 +107,41 @@ func TestMobileOverridesDoNotCascadeToLargerScreens(t *testing.T) {
 		}
 	}
 }
+
+func TestAlignItemsAreStyledAndSurviveResponsiveLayoutChanges(t *testing.T) {
+	n := design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"layout": "row", "alignItems": "end", "layout@tablet": "stack",
+		"alignItems@mobile": "start", "alignItems@desktop": "stretch",
+	}}
+	if Props(n)["alignItems"] != "end" || Class(n) == "" {
+		t.Fatal("container alignment must be emitted as a node style")
+	}
+	var b strings.Builder
+	opts.Rules(&b, tokens, n.Type, ".x", Props(n))
+	for _, want := range []string{
+		".x { align-items: flex-end; }",
+		"@media (width < 600px) {\n  .x { align-items: flex-start; }",
+		"@media (min-width: 600px) {\n  .x { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; }",
+		"@media (min-width: 1024px) {\n  .x { align-items: stretch; }",
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, b.String())
+		}
+	}
+}
+
+func TestIndividualAlignmentTargetsTheLayoutItem(t *testing.T) {
+	n := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"alignSelf": "end", "alignSelf@mobile": "auto", "padding": "1rem",
+	}}
+	var b strings.Builder
+	opts.NodeRules(&b, tokens, n, ".button", ".button-wrapper")
+	for _, want := range []string{
+		".button { padding: 1rem; }", ".button-wrapper { align-self: flex-end; }",
+		"@media (width < 600px) {\n  .button-wrapper { align-self: auto; }",
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, b.String())
+		}
+	}
+}

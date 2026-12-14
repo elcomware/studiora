@@ -5,7 +5,8 @@ import { PropertySection } from "./PropertySection";
 import { ListMarkerField } from "./ListMarkerField";
 import { MeasurementInput } from "./MeasurementInput";
 import type { MeasurementKind, RenderedElement } from "./measurements";
-import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
+import { getNode, setProp, type DNode, type Doc } from "./doc";
+import { authoredInspectorStyle, supportsInspectorStyle } from "./inspectorCapabilities";
 import {
   devices,
   inheritedStyle,
@@ -47,7 +48,8 @@ export function StyleEditor(props: {
       values={node.props ?? {}}
       label="Style"
       idPrefix="st"
-      whole={!!spec(node.type)?.container}
+      whole
+      selection={node}
       rendered={props.rendered}
       previewDevice={props.previewDevice}
       inspector={node.type !== "list" ? inspector : {
@@ -61,9 +63,6 @@ export function StyleEditor(props: {
           </PropertySection>
         ),
       }}
-      // Content-specific spacer height and image width win in target markup.
-      omit={node.type === "spacer" ? ["boxHeight"] :
-        node.type === "image" && node.props?.width ? ["boxWidth"] : undefined}
       onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
     />
   );
@@ -79,7 +78,7 @@ export function StyleFields(props: {
   rendered?: RenderedElement;
   inspector?: InspectorStyleView;
   previewDevice?: PreviewDevice;
-  omit?: string[];
+  selection?: DNode;
   whole?: boolean;
 }) {
   const { doc, values, idPrefix, inspector } = props;
@@ -93,7 +92,7 @@ export function StyleFields(props: {
     .filter((s) => !s.pending && (!props.sections || props.sections.includes(s.label)))
     .map((s) => ({
       ...s,
-      props: s.props.filter((p) => !props.omit?.includes(p.key) &&
+      props: s.props.filter((p) => (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
         (!wholeProps.includes(p.key) || (props.whole && device === ""))),
     }))
     .filter((s) => s.props.length > 0);
@@ -118,6 +117,13 @@ export function StyleFields(props: {
           }}>
           {sec.props.map((p) => {
             const key = styleKey(p.key, device);
+            if (props.selection && !supportsInspectorStyle(props.selection, p.key)) {
+              return <div className="field compact" key={key}>
+                <span>{caption(p.label)}</span>
+                <small className="muted">{text("style.savedOnSelection", { value: values[key] ?? "" })}</small>
+                <button id={`${idPrefix}-${key}`} type="button" onClick={() => props.onSet(key, "")}>{text("style.resetSaved")}</button>
+              </div>;
+            }
             const previewMatches = matchesRenderedStyle(holder, p.key, device, props.previewDevice);
             return (
               <StyleControl
@@ -170,6 +176,8 @@ export function StyleFields(props: {
           aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab}>
           {tab === "layout" && inspector.layoutStart}
           {tab === "appearance" && inspector.appearanceStart}
+          {!sections.some((section) => section.tab === tab) && (tab !== "layout" || !inspector.layoutStart) &&
+            <p className="muted small">{text("inspector.noSettings")}</p>}
           {renderSections(tab)}
           {tab === "appearance" && inspector.appearanceEnd}
         </div>
@@ -202,8 +210,9 @@ function StyleControl(props: {
       ))}
     </select>
   );
+  const measured = props.rendered?.[p.key];
   const stepper = (kind: MeasurementKind, place?: string, list?: string) => {
-    let actual = props.rendered?.[p.key];
+    let actual = measured;
     if (p.key === "maxWidth" && actual === "none") actual = props.rendered?.boxWidth;
     if (p.key === "maxHeight" && actual === "none") actual = props.rendered?.boxHeight;
     if (p.key === "lineHeight" && actual?.endsWith("px") && props.rendered?.fontSize) {
@@ -214,7 +223,7 @@ function StyleControl(props: {
       <MeasurementInput
         id={id} label={caption(p.label)} kind={kind} value={value} list={list}
         allowNegative={p.key === "margin" || p.key === "letterSpacing"}
-        fallback={props.inherited || actual} place={props.inherited || actual || place}
+        fallback={props.inherited || actual} place={props.inherited || (measured !== "none" ? actual : undefined) || place}
         resolve={(token) => (kind === "box" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
           ?.find((size) => size.slug === token)?.value ?? token}
         onChange={props.onChange}
@@ -268,6 +277,7 @@ function StyleControl(props: {
     <div className="field compact">
       <label htmlFor={id}>{caption(p.label)}</label>
       {control}
+      {!value && measured && <small className="muted">{text("style.onCanvas", { value: measured })}</small>}
     </div>
   );
 }

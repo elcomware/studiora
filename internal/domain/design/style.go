@@ -160,7 +160,7 @@ func GradientImage(from, to, angle string) string {
 
 // ResponsiveContentProps are layout props (not in StyleProps) that may also
 // take device overrides.
-var ResponsiveContentProps = []string{"gap", "width", "align", "layout", "justify"}
+var ResponsiveContentProps = []string{"gap", "width", "align", "layout", "justify", "alignItems", "alignSelf"}
 
 // ElementKeys are the elements whose defaults tokens.elements may set. A
 // ":hover" suffix styles the hover state of links and buttons.

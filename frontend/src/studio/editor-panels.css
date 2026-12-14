@@ -185,3 +185,13 @@
   color: var(--ink);
 }
 .outline-regions > .icon { color: var(--muted); }
+
+.box-alignment-buttons { display: flex; flex-wrap: wrap; gap: 3px; }
+.box-alignment-buttons button { min-width: 27px; min-height: 27px; padding: 3px; display: grid; place-items: center; }
+.box-alignment-buttons button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.box-alignment-subset { min-width: 0; }
+.box-alignment-subset > summary { cursor: pointer; padding-block: 4px; }
+.box-alignment-subset > select, .box-alignment-subset > button { display: block; margin-block-start: 4px; max-width: 100%; }
+.box-alignment-items { display: grid; gap: 2px; max-height: 9rem; overflow: auto; margin: 3px 0 6px; padding: 3px; border: 1px solid var(--line); }
+.box-alignment-items label { display: flex; gap: 4px; min-width: 0; align-items: center; }
+.box-alignment-items label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

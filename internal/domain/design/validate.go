@@ -538,6 +538,14 @@ func (v *validator) props(path string, n Node, spec Spec) {
 			}
 			continue
 		}
+		if base == "alignSelf" {
+			if !slices.Contains(ItemAlignmentTypes, n.Type) {
+				v.add(path, "%s has no property %q", n.Type, k)
+			} else if val != "auto" && !slices.Contains(alignItemsValues, val) {
+				v.add(path, "%s: %q is not a valid %s", n.Type, val, k)
+			}
+			continue
+		}
 		if !slices.Contains(spec.Props, base) && !slices.Contains(CommonProps, base) {
 			v.add(path, "%s has no property %q", n.Type, k)
 			continue

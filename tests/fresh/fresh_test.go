@@ -219,6 +219,10 @@ func styleHeader(d *design.Document) []string {
 	}
 	n.Props["padding"] = "roomy"
 	n.Props["padding@tablet"] = "3rem"
+	n.Props["alignItems"] = "start"
+	n.Children = append(n.Children, design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Read our story", "url": "/about/", "alignSelf": "end",
+	}})
 	cls := stylecss.Class(*n)
 	// S2: a sticky header with tagline, social links and a copyright line.
 	d.Meta.Description = "Fresh from the oven"
@@ -247,7 +251,8 @@ func styleHeader(d *design.Document) []string {
 		`aria-label="Organic"`, "<th>Loaf</th>",
 		cls,
 		"--wp--preset--spacing--roomy: 2.5rem",
-		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); }",
+		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); align-items: flex-start; }",
+		"Read our story", "align-self: flex-end",
 		":root ." + cls + " { padding: 3rem; }",
 	}
 }

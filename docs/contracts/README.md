@@ -449,3 +449,14 @@ travels with the export. Existing system-only stacks are unchanged.
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
 | 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |
+
+### Box alignment (schema 1, optional)
+
+Rows and stacks can distribute their children with `justify` and align the
+cross axis with `alignItems`. Columns support cross-axis alignment. Values
+are logical `start`, `center`, `end`, or `stretch`; absent keys leave the
+layout's default. A supported direct child can opt out with `alignSelf`;
+`auto` follows the parent, including when it replaces a smaller-screen
+override. These properties support the existing breakpoint suffixes. The
+editor can update a checked set of siblings in one undo step. Targets style
+the layout wrapper where it differs from the drawn element (e.g. a button).

@@ -31,7 +31,12 @@ func styleClass(n design.Node) string { return stylecss.Class(n) }
 func nodeRules(b *strings.Builder, d *design.Document, preview bool) {
 	o := styleOptions(preview)
 	for _, r := range stylecss.Collect(d) {
-		o.Rules(b, d.Tokens, r.Node.Type, "."+r.Class, stylecss.Props(r.Node))
+		sel := "." + r.Class
+		item := sel
+		if r.Node.Type == design.NodeButton {
+			item = ".buttons:has(> " + sel + ")"
+		}
+		o.NodeRules(b, d.Tokens, r.Node, sel, item)
 	}
 }
 

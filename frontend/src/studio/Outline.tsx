@@ -3,6 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { spec, type DNode, type Page } from "./doc";
 import { Icon, type IconName } from "./icons";
 import "./editor-panels.css";
+import type { DragMove } from "./dragMove";
 
 const blockIcons = new Map<string, IconName>([
   ["group", "group"], ["columns", "columns"], ["column", "sidebar"],
@@ -71,17 +72,19 @@ type NodeOutlineProps = {
   selected: string;
   onSelect: (path: string) => void;
   renderNodeDetails?: (node: DNode) => ReactNode;
+  dragMove?: DragMove;
+  onMove?: (path: string) => void;
 };
 
-export function NodeOutline({ nodes, scope, selected, onSelect, renderNodeDetails }: NodeOutlineProps) {
+export function NodeOutline({ nodes, scope, selected, onSelect, renderNodeDetails, dragMove, onMove }: NodeOutlineProps) {
   if (!nodes?.length) return null;
   return <ul className="tree outline-nodes">{nodes.map((node, index) => {
     const path = `${scope}/${index}`;
-    return <OutlineNode key={path} node={node} path={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} />;
+    return <OutlineNode key={path} node={node} path={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />;
   })}</ul>;
 }
 
-function OutlineNode({ node, path, selected, onSelect, renderNodeDetails }: Omit<NodeOutlineProps, "nodes" | "scope"> & {
+function OutlineNode({ node, path, selected, onSelect, renderNodeDetails, dragMove, onMove }: Omit<NodeOutlineProps, "nodes" | "scope"> & {
   node: DNode; path: string;
 }) {
   const { text, caption } = useText();
@@ -95,7 +98,10 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails }: Omit
   const details = renderNodeDetails?.(node);
   const detailsId = useId();
   return <li>
-    <div className="outline-node-line" data-descendant={activeDescendant || undefined}>
+    <div className="outline-node-line" data-descendant={activeDescendant || undefined}
+      onDragOver={dragMove && ((event) => dragMove.hover(event.nativeEvent, path, event.currentTarget))}
+      onDragLeave={dragMove && ((event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dragMove.clearTarget(); })}
+      onDrop={dragMove && ((event) => dragMove.drop(event.nativeEvent, path, event.currentTarget))}>
       {hasChildren ? <button className="outline-disclosure" type="button" aria-expanded={open}
         aria-label={text(open ? "studio.outlineCollapse" : "studio.outlineExpand", { name: label })}
         onClick={() => setChoice({ selection: selected, open: !open })}>
@@ -108,7 +114,13 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails }: Omit
         <OutlineLabel icon={structureIcon(node)} label={label} />
         {details != null && <small id={detailsId} className="outline-node-meta">{details}</small>}
       </button>
+      {selected === path && onMove && <button type="button" className="outline-move-handle"
+        aria-label={text("move.title")} title={text("move.handle")} draggable={!!dragMove}
+        onDragStart={dragMove && ((event) => dragMove.begin(event.nativeEvent, path))}
+        onDragEnd={dragMove?.end} onClick={() => onMove(path)}>
+        <span aria-hidden="true">↕</span>
+      </button>}
     </div>
-    {hasChildren && open && <NodeOutline nodes={node.children ?? null} scope={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} />}
+    {hasChildren && open && <NodeOutline nodes={node.children ?? null} scope={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
   </li>;
 }

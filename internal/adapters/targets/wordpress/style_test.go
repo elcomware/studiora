@@ -129,3 +129,35 @@ func TestListAndQuoteMatchTheCanvas(t *testing.T) {
 		}
 	}
 }
+
+func TestAlignmentCSSAppliesToThePortableBlockWrappers(t *testing.T) {
+	d := loadStarter(t, "simple")
+	button := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Learn more", "url": "/about", "alignSelf": "end", "alignSelf@mobile": "auto",
+	}}
+	image := design.Node{Type: design.NodeImage, Props: map[string]string{
+		"src": "https://example.com/photo.png", "alt": "Building", "alignSelf": "end",
+	}}
+	group := design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"layout": "row", "alignItems": "start", "alignItems@mobile": "center",
+	}, Children: []design.Node{button, image}}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, group)
+	b := compileStarterTheme(t, d)
+	part := string(b.Files["my-site/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "alignment", part)
+	css := customCSS(d)
+	for _, want := range []string{
+		":root ." + stylecss.Class(group) + " { align-items: flex-start; }",
+		":root .wp-block-buttons:has(> ." + stylecss.Class(button) + ") { align-self: flex-end; }",
+		":root ." + stylecss.Class(image) + " { align-self: flex-end; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %s from compiled theme CSS", want)
+		}
+	}
+	for _, want := range []string{"wp-block-group " + stylecss.Class(group), "wp-block-image " + stylecss.Class(image), "wp-block-button " + stylecss.Class(button)} {
+		if !strings.Contains(part, want) {
+			t.Errorf("missing %s from compiled block markup", want)
+		}
+	}
+}

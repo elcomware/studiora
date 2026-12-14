@@ -140,6 +140,11 @@ export function scopeLabel(doc: Doc, p: Path): string {
   return doc.templates?.find((x) => x.id === p.id)?.name ?? p.id;
 }
 
+function nodesInScope(doc: Doc, { scope, id }: Path): DNode[] {
+  const list = scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates;
+  return list?.find((owner) => owner.id === id)?.nodes ?? [];
+}
+
 // rootOf returns the node list a scope owns (mutable: use on a clone).
 function rootOf(doc: Doc, scope: Scope, id: string): DNode[] | null {
   const list = scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates;
@@ -152,7 +157,7 @@ function rootOf(doc: Doc, scope: Scope, id: string): DNode[] | null {
 export function getNode(doc: Doc, path: string): DNode | undefined {
   const p = parsePath(path);
   if (!p || p.indexes.length === 0) return undefined;
-  let list = rootOf(doc, p.scope, p.id);
+  let list: DNode[] | null = nodesInScope(doc, p);
   let node: DNode | undefined;
   for (const i of p.indexes) {
     node = list?.[i];
@@ -227,18 +232,110 @@ export function remove(doc: Doc, path: string): Doc {
   return next;
 }
 
-// move shifts a node among its siblings; returns the doc and its new path.
-export function move(doc: Doc, path: string, delta: number): { doc: Doc; path: string } {
-  const p = parsePath(path);
-  if (!p || p.indexes.length === 0) return { doc, path };
+export type MovePosition = "before" | "inside" | "after";
+export type MoveDestination = { path: string; position: MovePosition };
+
+function movePath(raw: string): Path | null {
+  const p = parsePath(raw);
+  return p && formatPath(p) === raw ? p : null;
+}
+
+const movePostFields = new Set(["post-title", "post-date", "post-author", "post-categories", "post-excerpt", "post-image", "post-read-more"]);
+
+function movePlan(doc: Doc, source: string, target: string, position: MovePosition) {
+  const from = movePath(source), to = movePath(target);
+  if (!from?.indexes.length || !to || from.scope !== to.scope || from.id !== to.id) return null;
+  if (target === source || target.startsWith(source + "/")) return null;
+  const node = getNode(doc, source);
+  const anchor = to.indexes.length ? getNode(doc, target) : undefined;
+  if (!node || (to.indexes.length && !anchor) || (!anchor && position !== "inside")) return null;
+  const fromParent = parentOf(source);
+  const into = position === "inside" ? target : parentOf(target);
+  const parent = getNode(doc, into);
+  if (parent && !spec(parent.type)?.container) return null;
+  if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
+  const sourceParent = getNode(doc, fromParent);
+  if (into !== fromParent && sourceParent?.type === "slideshow" && sourceParent.children?.length === 1) return null;
+  // Keep a rectangular table intact. Moving rows preserves their cells;
+  // individual cells can be reordered within their own row.
+  if (into !== fromParent && node.type === "table-cell") return null;
+  if (into !== fromParent && node.type === "table-row" &&
+    parent?.children?.some((row) => (row.children?.length ?? 0) !== (node.children?.length ?? 0))) return null;
+
+  let inPostList = false;
+  for (let path = into; path.includes("/"); path = parentOf(path)) {
+    if (getNode(doc, path)?.type === "post-list") inPostList = true;
+  }
+  const isSingle = from.scope === "template" && from.id === "single";
+  function compatible(n: DNode, inside: boolean): boolean {
+    if (inside && n.type === "post-list") return false;
+    if (!inside && !isSingle && movePostFields.has(n.type)) return false;
+    return (n.children ?? []).every((c) => compatible(c, inside || n.type === "post-list"));
+  }
+  if (!compatible(node, inPostList)) return null;
+
+  const parentPath = movePath(into)!;
+  const list = parent?.children ?? (parent ? [] : nodesInScope(doc, from));
+  const index = position === "inside" ? list.length : to.indexes[to.indexes.length - 1] + (position === "after" ? 1 : 0);
+  const fromIndex = from.indexes[from.indexes.length - 1];
+  const adjusted = index - (fromParent === into && fromIndex < index ? 1 : 0);
+  if (fromParent === into && adjusted === fromIndex) return null;
+  return { from, fromIndex, into, parentPath, adjusted };
+}
+
+// Plan against the same structural rules used for the final command.
+export const canMoveTo = (doc: Doc, source: string, target: string, position: MovePosition) =>
+  movePlan(doc, source, target, position) !== null;
+
+// Move within one explicit owner. Retain child subtrees and input identity on
+// rejection, and return the moved node's path in the new document.
+export function moveTo(doc: Doc, source: string, target: string, position: MovePosition): { doc: Doc; path: string } | null {
+  const plan = movePlan(doc, source, target, position);
+  if (!plan) return null;
+  const { from, fromIndex, into, parentPath, adjusted } = plan;
   const next = clone(doc);
-  const list = siblingsOf(next, p);
-  const i = p.indexes[p.indexes.length - 1];
-  const j = i + delta;
-  if (!list || j < 0 || j >= list.length) return { doc, path };
-  const [n] = list.splice(i, 1);
-  list.splice(j, 0, n);
-  return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes.slice(0, -1), j] }) };
+  const fromList = siblingsOf(next, from)!;
+  const parent = getNode(next, into);
+  const toList = parent ? (parent.children ??= []) : rootOf(next, parentPath.scope, parentPath.id)!;
+  const [node] = fromList.splice(fromIndex, 1);
+  toList.splice(adjusted, 0, node);
+  const parentIndexes = [...parentPath.indexes];
+  const level = from.indexes.length - 1;
+  // The destination branch may have been a later sibling of the source.
+  if (parentIndexes.length > level && from.indexes.slice(0, level).every((i, d) => parentIndexes[d] === i) &&
+    parentIndexes[level] > fromIndex) parentIndexes[level]--;
+  return { doc: next, path: formatPath({ ...parentPath, indexes: [...parentIndexes, adjusted] }) };
+}
+
+export function move(doc: Doc, path: string, delta: number): { doc: Doc; path: string } {
+  const p = movePath(path);
+  if (!p?.indexes.length || !delta) return { doc, path };
+  const indexes = [...p.indexes];
+  indexes[indexes.length - 1] += delta;
+  return moveTo(doc, path, formatPath({ ...p, indexes }), delta < 0 ? "before" : "after") ?? { doc, path };
+}
+
+export function moveDestinations(doc: Doc, source: string): MoveDestination[] {
+  const p = movePath(source);
+  if (!p?.indexes.length || !getNode(doc, source)) return [];
+  const root = formatPath({ ...p, indexes: [] });
+  const out: MoveDestination[] = [];
+  function offer(path: string, position: MovePosition) {
+    if (canMoveTo(doc, source, path, position)) out.push({ path, position });
+  }
+  function walk(list: DNode[], parent: string) {
+    list.forEach((node, i) => {
+      const path = `${parent}/${i}`;
+      if (path === source) return;
+      offer(path, "before");
+      offer(path, "inside");
+      walk(node.children ?? [], path);
+      offer(path, "after");
+    });
+  }
+  walk(nodesInScope(doc, p), root);
+  offer(root, "inside");
+  return out;
 }
 
 // parentOf returns the path of a node's container: the parent node, or

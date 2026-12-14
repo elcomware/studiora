@@ -8,11 +8,14 @@ import { MeasurementInput } from "./MeasurementInput";
 import { ColumnRatioField } from "./ColumnRatioField";
 import { IconField } from "./IconField";
 import type { RenderedElement } from "./measurements";
-import { inspectorTabs, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
+import { inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
 import { structureIcon } from "./Outline";
 import { Icon } from "./icons";
 import { describeStructureNode } from "./StructureTool";
 import { PropertySection } from "./PropertySection";
+import { hasInspectorTypography } from "./inspectorCapabilities";
+import { BoxAlignmentControls } from "./BoxAlignmentControls";
+import { arrangementOf, setSelectedAlignment } from "./boxAlignment";
 import {
   columnLayouts,
   getNode,
@@ -69,7 +72,8 @@ export function NodeInspector(props: {
   const choices = adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type);
 
   const layoutField = (field: Field) => ready.boxStyles && ["layout", "justify", "gap", "width", "height"].includes(field.key);
-  const layoutFields = s?.fields.filter(layoutField) ?? [];
+  const arrangement = arrangementOf(node, props.view.device);
+  const layoutFields = s?.fields.filter((field) => layoutField(field) && (field.key !== "justify" || node.type !== "group")) ?? [];
   const contentFields = s?.fields.filter((field) => !layoutField(field)) ?? [];
   const kind = node.type === "group" ? text(node.props?.layout === "row" ? "inspector.kindRow" :
     node.props?.layout === "constrained" ? "inspector.kindConstrained" : "inspector.kindStack") : "";
@@ -225,9 +229,15 @@ export function NodeInspector(props: {
                 onOpen={(open) => props.onView({ folds: { structure: open } })}>
                 {layoutFields.map(renderField)}
                 {columnControls}
+                {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
+                  onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
+                  onSetItems={(picked, v) => {
+                    const next = setSelectedAlignment(doc, path, picked, props.view.device, v);
+                    if (next !== doc) props.onChange(next);
+                  }} />}
               </PropertySection>
             ),
-            appearanceEnd: <RenderedAppearance rendered={props.rendered} />,
+            appearanceEnd: <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />,
           }} />
       )}
 
@@ -267,7 +277,7 @@ export function NodeInspector(props: {
   );
 }
 
-function RenderedAppearance({ rendered }: { rendered?: RenderedElement }) {
+function RenderedAppearance({ rendered, typography }: { rendered?: RenderedElement; typography: boolean }) {
   const { text } = useText();
   if (!rendered) return <p className="muted small">{text("inspector.notRendered")}</p>;
   const p = rendered.values;
@@ -278,11 +288,13 @@ function RenderedAppearance({ rendered }: { rendered?: RenderedElement }) {
         <dt>{text("inspector.canvasFill")}</dt>
         <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.background }} aria-hidden="true" /> {p.background}
           {rendered.hasBackgroundImage && <small>{text("inspector.canvasFillImage")}</small>}</dd>
+        {typography && <>
         <dt>{text("inspector.canvasInk")}</dt>
         <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.color }} aria-hidden="true" /> {p.color}</dd>
         <dt>{text("inspector.canvasFont")}</dt><dd>{p.fontFamily}</dd>
         <dt>{text("inspector.canvasFontMetrics")}</dt><dd>{p.fontSize} / {p.fontWeight}</dd>
         <dt>{text("inspector.canvasLineHeight")}</dt><dd>{p.lineHeight}</dd>
+        </>}
         <dt>{text("inspector.canvasRadius")}</dt><dd>{p.borderRadius}</dd>
         <dt>{text("inspector.canvasPadding")}</dt><dd>{p.padding}</dd>
         <dt>{text("inspector.canvasMargin")}</dt><dd>{p.margin}</dd>

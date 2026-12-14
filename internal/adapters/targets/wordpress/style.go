@@ -147,7 +147,14 @@ func customCSS(d *design.Document) string {
 	}
 	linkReach(&b, t)
 	for _, r := range stylecss.Collect(d) {
-		styleOpts.Rules(&b, t, r.Node.Type, nodeSelector(r.Node, r.Class), withoutAssets(stylecss.Props(r.Node)))
+		sel := nodeSelector(r.Node, r.Class)
+		item := sel
+		if r.Node.Type == design.NodeButton {
+			item = ":root .wp-block-buttons:has(> ." + r.Class + ")"
+		}
+		n := r.Node
+		n.Props = withoutAssets(stylecss.Props(n))
+		styleOpts.NodeRules(&b, t, n, sel, item)
 	}
 	stylecss.WriteEntranceKeyframes(&b, d)
 	if consent.Uses(d) || consent.UsesRatio(d) {
