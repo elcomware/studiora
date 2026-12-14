@@ -72,6 +72,7 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 	drush("php:eval", `
 use Drupal\block\Entity\Block;
 use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
 $theme = \Drupal::config('system.theme')->get('default');
 foreach (array(
@@ -82,6 +83,11 @@ foreach (array(
   Block::create(array('id'=>'studiora_fixture_'.$region,'status'=>TRUE,'theme'=>$theme,'region'=>$region,
     'plugin'=>$plugin,'settings'=>array('id'=>$plugin,'label_display'=>FALSE,'provider'=>'system')))->save();
 }
+if (!NodeType::load('page')) {
+  throw new \RuntimeException('The Basic page recipe was not applied to the fixture.');
+}
+Block::create(array('id'=>'studiora_fixture_title','status'=>TRUE,'theme'=>$theme,'region'=>'content',
+  'plugin'=>'page_title_block','weight'=>-10,'settings'=>array('id'=>'page_title_block','label_display'=>FALSE,'provider'=>'core')))->save();
 $n = Node::create(array('type'=>'page','title'=>'Native Drupal fixture page','status'=>1,
   'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme.','format'=>'basic_html')));
 $n->save();

@@ -33,6 +33,8 @@ jobs:
           cd "$site"
           composer require --no-interaction --no-progress drush/drush:13.8.1
           vendor/bin/drush --uri=http://127.0.0.1:9845 site:install standard -y             --db-url='sqlite://sites/default/files/.ht.sqlite?module=sqlite'             --site-name='Studiora Drupal fixture' --site-mail='fixture@example.invalid'             install_configure_form.enable_update_status_emails=NULL
+          # Drupal 11.4+ Standard no longer provides the Basic page content type.
+          vendor/bin/drush --uri=http://127.0.0.1:9845 recipe web/core/recipes/page_content_type -y
           printf 'STUDIORA_DRUPAL_ROOT=%s\n' "$site" >>"$GITHUB_ENV"
           printf 'STUDIORA_DRUPAL_URL=http://127.0.0.1:9845\n' >>"$GITHUB_ENV"
       - name: Verify the theme as a Drupal visitor
@@ -44,7 +46,7 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS "$STUDIORA_DRUPAL_URL/" -o /dev/null; then break; fi
+            if curl -sS --max-time 2 "$STUDIORA_DRUPAL_URL/" -o /dev/null 2>/dev/null; then break; fi
             sleep 1
           done
           go test -tags fresh_drupal -count=1 -v ./tests/drupal || { cat "$log"; exit 1; }
