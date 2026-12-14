@@ -297,8 +297,8 @@ func TestAssetsThroughAPI(t *testing.T) {
 	}
 }
 
-func TestPreviewServesVideoTypes(t *testing.T) {
-	for name, want := range map[string]string{"assets/clip.mp4": "video/mp4", "assets/clip.webm": "video/webm", "studiora.css": "text/css; charset=utf-8"} {
+func TestPreviewServesMediaTypes(t *testing.T) {
+	for name, want := range map[string]string{"assets/clip.mp4": "video/mp4", "assets/clip.webm": "video/webm", "assets/local.woff2": "font/woff2", "studiora.css": "text/css; charset=utf-8"} {
 		rec := httptest.NewRecorder()
 		servePreview(rec, name, nil)
 		if got := rec.Header().Get("Content-Type"); got != want {

@@ -227,6 +227,9 @@ func (v *validator) tokens() {
 		if f.Stack == "" || cssBad.MatchString(f.Stack) {
 			v.add(p, "font stack must be a plain CSS font-family list")
 		}
+		if _, ok := FontSourceName(f.Source); f.Source != "" && !ok {
+			v.add(p+".source", "choose a local WOFF2 font file")
+		}
 	}
 	for i, s := range t.FontSizes {
 		p := fmt.Sprintf("tokens.fontSizes[%d]", i)

@@ -86,9 +86,10 @@ type Color struct {
 }
 
 type Font struct {
-	Slug  string `json:"slug"`
-	Name  string `json:"name"`
-	Stack string `json:"stack"` // CSS font-family list
+	Slug   string `json:"slug"`
+	Name   string `json:"name"`
+	Stack  string `json:"stack"`            // CSS font-family fallback list
+	Source string `json:"source,omitempty"` // optional local WOFF2 file
 }
 
 type Size struct {

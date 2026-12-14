@@ -81,7 +81,7 @@ export interface Doc {
   meta: { name: string; version: string; description: string; author: string };
   tokens: {
     colors: Color[] | null;
-    fonts: { slug: string; name: string; stack: string }[] | null;
+    fonts: { slug: string; name: string; stack: string; source?: string }[] | null;
     fontSizes: { slug: string; name: string; value: string }[] | null;
     contentWidth: string;
     wideWidth: string;

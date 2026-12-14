@@ -24,11 +24,12 @@ export const assetRef = (name: string) => `assets/${name}`;
 export const assetOf = (value: string) => (value.startsWith("assets/") ? value.slice("assets/".length) : "");
 
 export type MediaKind = "image" | "video";
-type UploadKind = MediaKind | "sharing-image" | "any";
+type UploadKind = MediaKind | "sharing-image" | "font" | "any";
 const accepts: Record<UploadKind, string> = {
   image: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico",
   video: ".mp4,.webm,.ogv",
   "sharing-image": ".png,.jpg,.jpeg,.webp",
+  font: ".woff2",
   any: ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico,.mp4,.webm,.ogv",
 };
 const isVideo = (a: Asset) => a.kind === "video";
@@ -125,10 +126,16 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
               ? "Image or video files"
               : kind === "sharing-image"
                 ? "Sharing image files"
-                : "Image files"
+                : kind === "font"
+                  ? "Font files"
+                  : "Image files"
         }
         onChange={async (e) => {
-          const files = [...(e.target.files ?? [])].filter((file) => kind !== "sharing-image" || sharingImage(file.name));
+          const files = [...(e.target.files ?? [])].filter((file) => {
+            if (kind === "sharing-image") return sharingImage(file.name);
+            if (kind === "font") return /\.woff2$/i.test(file.name);
+            return true;
+          });
           e.target.value = "";
           setBusy(true);
           let last: Asset | null = null;
@@ -152,8 +159,8 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
   return (
     <div className="assets-panel">
       <p className="muted small">
-        Images and videos stored in this project (<code>design/assets</code>). Every export includes them. Images: PNG, JPEG, GIF,
-        WebP, AVIF or SVG, up to 10 MB. Videos: MP4 or WebM, up to 50 MB.
+        Images, videos and fonts stored in this project (<code>design/assets</code>). Every export includes them. Images: PNG,
+        JPEG, GIF, WebP, AVIF or SVG, up to 10 MB. Videos: MP4 or WebM, up to 50 MB.
       </p>
       <UploadButton kind="any" />
       {assets.error && (
@@ -162,12 +169,14 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
         </p>
       )}
       {assets.list.length === 0 ? (
-        <p className="muted">No images or videos yet.</p>
+        <p className="muted">No project files yet.</p>
       ) : (
-        <ul className="asset-grid" aria-label="Images">
+        <ul className="asset-grid" aria-label="Project files">
           {assets.list.map((a) => (
             <li key={a.name}>
-              {isVideo(a) ? (
+              {a.kind === "font" ? (
+                <span className="muted">WOFF2 font</span>
+              ) : isVideo(a) ? (
                 <video src={assets.url(a.name)} muted preload="metadata" aria-hidden="true" />
               ) : (
                 <img src={assets.url(a.name)} alt="" loading="lazy" />
@@ -179,12 +188,14 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
                 {size(a.size)} · {a.uses ? `used ${a.uses}×` : "unused"}
               </small>
               <div className="tool-row">
-                <button
-                  onClick={() => props.onInsert(assetRef(a.name), "", isVideo(a) ? "video" : "image")}
-                  aria-label={`Insert ${a.name}`}
-                >
-                  Insert
-                </button>
+                {a.kind !== "font" && (
+                  <button
+                    onClick={() => props.onInsert(assetRef(a.name), "", isVideo(a) ? "video" : "image")}
+                    aria-label={`Insert ${a.name}`}
+                  >
+                    Insert
+                  </button>
+                )}
                 <button
                   className="danger"
                   aria-label={`Delete ${a.name}`}
@@ -229,7 +240,7 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
       >
         <option value="">None</option>
         {assets?.list
-          .filter((a) => isVideo(a) === video && (!sharing || sharingImage(a.name)))
+          .filter((a) => a.kind !== "font" && isVideo(a) === video && (!sharing || sharingImage(a.name)))
           .map((a) => (
             <option key={a.name} value={a.name}>
               {a.name}
@@ -264,3 +275,29 @@ export const ShareImageField = (props: { id: string; value: string; onChange: (v
 export const VideoField = (props: { id: string; value: string; onChange: (v: string) => void }) => (
   <MediaField {...props} kind="video" />
 );
+
+// FontFileField offers only local files. The foundry/source licence stays
+// the owner's responsibility; Studio never downloads a remote resource.
+export function FontFileField(props: { label: string; value: string; onChange: (v: string) => void }) {
+  const assets = useAssetsContext();
+  const name = assetOf(props.value);
+  const files = assets?.list.filter((asset) => asset.kind === "font") ?? [];
+  return (
+    <div className="image-field">
+      <select
+        aria-label={props.label}
+        value={name}
+        onChange={(e) => props.onChange(e.target.value ? assetRef(e.target.value) : "")}
+      >
+        <option value="">System fonts only</option>
+        {name && !files.some((asset) => asset.name === name) && <option value={name}>{name} (missing)</option>}
+        {files.map((asset) => (
+          <option key={asset.name} value={asset.name}>
+            {asset.name}
+          </option>
+        ))}
+      </select>
+      <UploadButton kind="font" label="Upload font…" onUploaded={(asset) => props.onChange(assetRef(asset.name))} />
+    </div>
+  );
+}

@@ -380,6 +380,10 @@ native pages, menus and local media. It does not replace the live JSON format.
 Optional site and page [SEO settings](seo.md) feed static and WordPress
 output. Live content format 1 can additionally carry page SEO.
 
+## 9. Local font files (additive)
+[Font source](local-fonts.md) is optional on a design font token and
+travels with the export. Existing system-only stacks are unchanged.
+
 ## History
 | Date | Change |
 |---|---|

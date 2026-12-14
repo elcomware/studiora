@@ -56,6 +56,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 	}
 	out = append(out, seoCompatibility(src)...)
+	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
 	out = append(out, regionIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
 	return append(out, anchorIssues(src)...)
@@ -88,7 +89,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			files[path.Join(root, customScript)] = []byte(site.CustomJS)
 		}
 	}
-	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview))
+	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview, src.Assets))
 	for name, data := range src.Assets {
 		if export.Excluded(name) || !safeRel(name) {
 			continue
