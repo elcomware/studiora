@@ -32,7 +32,78 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: docker info >/dev/null
-      - run: go test -tags fresh -count=1 -timeout 30m -v ./tests/fresh/
+      - name: WooCommerce fresh-store smoke
+        run: go test -tags fresh -count=1 -timeout 10m -v -run '^TestWooCommerceStorefrontOnFreshWordPress
+
+  studio-in-browser:
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+      - name: Linux build dependencies for Wails
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: docker info >/dev/null
+      - run: go test -tags e2e -count=1 -v ./tests/e2e/
+
+  render-contracts:
+    runs-on: ubuntu-24.04
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - gate: static
+            timeout: 10m
+          - gate: fidelity
+            timeout: 24m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: docker info >/dev/null
+      - run: go test -tags "${{ matrix.gate }}" -count=1 -timeout "${{ matrix.timeout }}" -v "./tests/${{ matrix.gate }}/"
+ ./tests/fresh/
+      - name: Other fresh WordPress scenarios
+        run: go test -tags fresh -count=1 -timeout 30m -v -skip '^TestWooCommerceStorefrontOnFreshWordPress
+
+  studio-in-browser:
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+      - name: Linux build dependencies for Wails
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: docker info >/dev/null
+      - run: go test -tags e2e -count=1 -v ./tests/e2e/
+
+  render-contracts:
+    runs-on: ubuntu-24.04
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - gate: static
+            timeout: 10m
+          - gate: fidelity
+            timeout: 24m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: docker info >/dev/null
+      - run: go test -tags "${{ matrix.gate }}" -count=1 -timeout "${{ matrix.timeout }}" -v "./tests/${{ matrix.gate }}/"
+ ./tests/fresh/
 
   studio-in-browser:
     runs-on: ubuntu-24.04
