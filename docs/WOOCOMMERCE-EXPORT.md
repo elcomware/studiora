@@ -2,7 +2,7 @@
 
 1. Start an ordinary **WordPress** website or theme project in Studiora.
    WooCommerce is an export option, not a separate local CMS.
-2. In **General → Site settings → Storefront layouts**, assign templates
+2. In **General → Website settings → Storefront layouts**, assign templates
    to your catalog, product, cart or checkout if you want a custom shell.
    Each layout needs a content slot. Unassigned views use the built-in
    store shell. Edit your site's branding, navigation and spacing in the
