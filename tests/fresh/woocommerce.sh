@@ -69,8 +69,15 @@ cart = json.load(sys.stdin)
 assert cart["items_count"] == 1
 assert cart["items"][0]["name"] == "Fixture Studio Notebook"
 ' || fail "the WooCommerce session lost its synthetic cart item"
-[[ $cart_html == *'wp-block-woocommerce-cart'* && $cart_html != *'wc-block-cart__empty-cart__title'* ]] ||
-  fail "the designated cart page did not render a non-empty Woo cart (HTML: $(save woo-cart "$cart_html"))"
+# Woo's HTML can contain empty-cart fallback content before scripts
+# hydrate. Require the native block and the populated live Store API
+# above; assert the visible line item in Chromium when the CI gate runs.
+[[ $cart_html == *'wp-block-woocommerce-cart'* ]] ||
+  fail "the designated cart page did not render the native WooCommerce block (HTML: $(save woo-cart "$cart_html"))"
+if [[ ${STUDIORA_WOO_BROWSER:-0} = 1 ]]; then
+  node "$here/../../frontend/e2e/woocommerce-runtime.cjs" "$product" "$cart" "$checkout" "$cart_api" ||
+    fail "the populated cart or checkout is not visible in the browser"
+fi
 [[ $checkout_html == *'wp-block-woocommerce-checkout'* && $checkout_html == *'Designed in the Studio'* ]] ||
   fail "the assigned checkout page did not render the native block (HTML: $(save woo-checkout "$checkout_html"))"
 for page_html in "$catalog" "$single" "$cart_html" "$checkout_html"; do
