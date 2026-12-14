@@ -35,6 +35,13 @@ wp theme install /exports/export.zip --activate >/dev/null || fail "theme zip di
 slug=$(wp theme list --status=active --field=name)
 pass "theme '$slug' installed and active without the companion plugin"
 
+if [[ ${STUDIORA_FRESH_WOOCOMMERCE:-0} = 1 ]]; then
+  # Templates intentionally contain WooCommerce blocks. Register them
+  # before the standard template-vocabulary check below.
+  wp plugin install woocommerce --version=11.3.2 --activate >/dev/null ||
+    fail "pinned WooCommerce did not install"
+fi
+
 [ "$(wp eval 'echo wp_is_block_theme() ? "yes" : "no";')" = yes ] || fail "active theme is not a block theme"
 pass "WordPress recognises it as a block theme"
 
@@ -251,6 +258,10 @@ sys.exit(0 if robots.noindex else 1)
   printf '%s' "$sitemap" | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["urls"] and data["about"] not in data["urls"]' ||
     fail "a noindex page reached the WordPress sitemap"
   pass "imported search title, social metadata, noindex and native WordPress sitemap render without the companion plugin"
+fi
+
+if [[ ${STUDIORA_FRESH_WOOCOMMERCE:-0} = 1 ]]; then
+  source "$here/woocommerce.sh"
 fi
 
 else
