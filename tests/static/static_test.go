@@ -165,7 +165,10 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 	for _, mount := range []string{web, filepath.Join(web, "sub")} {
 		unpack(t, res.Artifacts[0].Path, sum.Manifest.Slug, mount, pages)
 	}
-	nginx := docker(t, "run", "--rm", "--detach", "--name", containerName("nginx"),
+	// Use the explicit name: on a cold runner the combined Docker output
+	// also contains image-pull progress, not just the container ID.
+	nginx := containerName("nginx")
+	docker(t, "run", "--rm", "--detach", "--name", nginx,
 		"--network", "none", "-v", web+":/usr/share/nginx/html:ro", "nginx:alpine")
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -174,7 +177,7 @@ func verifyStarter(t *testing.T, ps *projects.Service, ss *studio.Service, tmp, 
 			logs, _ := exec.CommandContext(ctx, "docker", "logs", "--tail", "30", nginx).CombinedOutput()
 			t.Logf("nginx logs:\n%s", logs)
 		}
-		if out, err := exec.CommandContext(ctx, "docker", "stop", "--time", "1", nginx).CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, "docker", "stop", "--timeout", "1", nginx).CombinedOutput(); err != nil {
 			t.Errorf("stop test nginx: %v\n%s", err, out)
 		}
 	})
