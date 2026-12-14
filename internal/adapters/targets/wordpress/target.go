@@ -54,12 +54,13 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	}
 	var out []design.Issue
 	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
-		out = append(out, design.Issue{Path: "site.locales", Message: "WordPress receives ordinary page records; additional locale routing and translation groups are not installed by this export."})
-	}
-	for _, page := range src.Design.Pages {
-		if page.Language != "" || page.TranslationOf != "" {
-			out = append(out, design.Issue{Path: "page:" + page.ID, Message: "The WordPress export does not assign this page to a language or translation group."})
+		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
+		if src.Live {
+			message = "The local WordPress preview does not run Polylang. Use the canvas or the Static HTML preview to verify authored languages."
+		} else if src.Kind == project.KindSite {
+			message = "Linked page languages require Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import."
 		}
+		out = append(out, design.Issue{Path: "site.locales", Message: message})
 	}
 	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
 		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
@@ -78,7 +79,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
 				if n.Type == design.NodeLanguageSwitcher {
-					out = append(out, design.Issue{Path: np, Message: "The language-switcher is rendered by HTML export; configure a native language menu after enabling a multilingual WordPress solution."})
+					out = append(out, design.Issue{Path: np, Message: "The language-switcher renders on the live site once Polylang has linked published translations."})
 				}
 				if n.Type == design.NodeContactForm {
 					message := "Install the optional Studiora Contact plugin and enable delivery in WordPress Settings."
@@ -238,7 +239,11 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	f := themeFeatures{
 		CSS: css != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
+		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
+	}
+	if f.Locales {
+		put("studiora-locales.php", localeView)
 	}
 	if f.any() {
 		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), f)))

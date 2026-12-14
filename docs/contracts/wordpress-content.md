@@ -23,3 +23,14 @@ the importer does not enable unsafe MIME types. WordPress XML cannot set
 Reading options or connect the imported menu to an existing template; do
 this explicitly in WordPress after reviewing the content. Do not overwrite
 existing posts, menus, or Reading options on theme activation.
+
+### Optional multilingual content
+
+Multilingual exports keep the same ordinary native page records and add
+a stable per-page import marker. The content bundle includes a versioned
+language manifest and an opt-in WP-CLI handoff for Polylang. In preview
+mode it never mutates pages; the explicit apply step refuses missing or
+ambiguous records and conflicting memberships before it changes any
+language. It does not activate Polylang, edit menus, change reading
+settings, translate text, or publish drafts. The theme switcher only
+renders where Polylang has linked visible translations.

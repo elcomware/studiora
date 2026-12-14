@@ -108,6 +108,8 @@ func (w *blockWriter) node(n design.Node) {
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("column")
+	case design.NodeLanguageSwitcher:
+		w.languageSwitcher(n)
 	case design.NodeContactForm:
 		w.contact(n)
 	case design.NodeSpacer:
