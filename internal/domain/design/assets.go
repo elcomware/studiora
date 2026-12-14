@@ -1,12 +1,21 @@
 package design
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 )
 
 // AssetPrefix starts every reference to a file in design/assets.
 const AssetPrefix = "assets/"
+
+var fontSourceName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*\.woff2$`)
+
+// FontSourceName recognises a local font asset without a path component.
+func FontSourceName(ref string) (string, bool) {
+	name, ok := strings.CutPrefix(ref, AssetPrefix)
+	return name, ok && fontSourceName.MatchString(name) && !strings.Contains(name, "..")
+}
 
 // AssetUses counts the references to a design asset ("logo.png") in node
 // props (any device), style tokens and the website settings (favicon and
@@ -43,6 +52,11 @@ func (d Document) AssetUses(name string) int {
 	if d.Site != nil {
 		count(map[string]string{"icon": d.Site.Icon, "thumbnail": d.Site.Thumbnail})
 		if d.Site.SEO != nil && d.Site.SEO.ShareImage == ref {
+			n++
+		}
+	}
+	for _, f := range d.Tokens.Fonts {
+		if f.Source == ref {
 			n++
 		}
 	}

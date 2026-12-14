@@ -62,6 +62,14 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 	}
 	root := repoRoot()
 	companion := filepath.Join(root, "internal", "adapters", "targets", "wordpress", "companion", "studiora")
+	fontData, err := os.ReadFile(filepath.Join(root, "frontend", "e2e", "fixtures", "studio-fixture.woff2.b64"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	font, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(fontData)))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	cases := []struct {
 		kind    project.Kind
@@ -80,7 +88,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		{project.KindSite, "simple", "theme", "wp-block-site-title", portableContent, map[string][]byte{"studiora-fixture.png": png}, "content"},
 		{project.KindTheme, "simple", "theme", `href="/about/"`, nil, nil, ""},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil, "styled"},
-		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png}, "assets"},
+		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png, "studio-fixture.woff2": font}, "assets"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", layoutPage, nil, "layout"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", siteSettings,
 			map[string][]byte{"icon.png": png, "paper.png": png, "preview.png": png, "depth.webm": regionprobe.VideoBytes()}, "site-settings"},
@@ -240,10 +248,12 @@ var png, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCA
 // behind the page: the theme must ship both and point at them wherever
 // WordPress is installed (ADR 0014).
 func assetHeader(d *design.Document) []string {
+	d.Tokens.Fonts[0].Source = "assets/studio-fixture.woff2"
+	d.Tokens.Base.Font = d.Tokens.Fonts[0].Slug
 	d.Tokens.Body = map[string]string{"backgroundImage": "assets/paper.png"}
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes,
 		design.Node{Type: design.NodeSiteLogo, Props: map[string]string{"src": "assets/logo.png", "alt": "Fresh logo"}})
-	return []string{"/assets/logo.png", `alt="Fresh logo"`, "studiora-assets.css"}
+	return []string{"/assets/logo.png", `alt="Fresh logo"`, "studiora-assets.css", "@font-face", "/assets/studio-fixture.woff2"}
 }
 
 // layoutPage adds the S4 layout nodes: a fading slideshow in the header, and

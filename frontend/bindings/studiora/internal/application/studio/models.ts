@@ -30,7 +30,7 @@ export interface Asset {
     "uses": number;
 
     /**
-     * "image" or "video"
+     * "image", "video" or "font"
      */
     "kind": string;
 }

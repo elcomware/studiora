@@ -326,8 +326,26 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await inspector.getByLabel("Headings", { exact: true }).selectOption({ label: "Serif" });
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("font-family", /Georgia/);
-  // A font in use cannot be removed.
+  // A font in use cannot be removed. A bundled font uses the existing
+  // stack as fallback and loads from the preview's own asset endpoint.
   await expect(inspector.getByRole("button", { name: "Remove Serif" })).toBeDisabled();
+  const serif = inspector.locator(".token-block").filter({ has: page.getByLabel("Serif local font") });
+  const fontBytes = Buffer.from(
+    readFileSync(new URL("./fixtures/studio-fixture.woff2.b64", import.meta.url), "utf8"),
+    "base64",
+  );
+  await serif.getByLabel("Font files").setInputFiles({ name: "Studio Fixture.woff2", mimeType: "font/woff2", buffer: fontBytes });
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(serif.getByLabel("Serif local font")).toHaveValue("studio-fixture.woff2");
+  await expect(freshHeading).toHaveCSS("font-family", /Studiora heading/);
+  const loadedFont = await freshHeading.evaluate(async (heading) => {
+    const fonts = heading.ownerDocument.fonts;
+    return (await fonts.load('400 22px "Studiora heading"', "A")).map((face) => face.status);
+  });
+  expect(loadedFont).toContain("loaded");
+  await serif.getByLabel("Serif local font").selectOption("");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toHaveCSS("font-family", /Georgia/);
 
   // Body › Colour: the page background follows the chosen site colour.
   await ribbon.getByRole("tab", { name: "Body" }).click();
@@ -448,7 +466,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await inspector
     .getByLabel("Image or video files")
     .setInputFiles({ name: "Shop Front.png", mimeType: "image/png", buffer: png });
-  const tile = inspector.getByRole("list", { name: "Images" }).getByRole("listitem").filter({ hasText: "shop-front.png" });
+  const tile = inspector.getByRole("list", { name: "Project files" }).getByRole("listitem").filter({ hasText: "shop-front.png" });
   await expect(tile).toBeVisible();
   await expect(tile.locator("img")).toHaveJSProperty("naturalWidth", 2);
   await tile.getByRole("button", { name: "Insert shop-front.png" }).click();

@@ -1,4 +1,4 @@
-import { AssetsPanel, ImageField, ShareImageField } from "./assets";
+import { AssetsPanel, FontFileField, ImageField, ShareImageField } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useState } from "react";
 import {
@@ -250,8 +250,8 @@ function Fonts({ doc, onChange }: PanelProps) {
       </div>
       <h4 className="section-label">Font families</h4>
       <p className="muted small">
-        A family is a CSS font list, ending in a generic family (serif, sans-serif). Fonts are not embedded: the visitor's device
-        must have them. Uploading font files comes with assets (R13).
+        Use a system font list, or add a licensed WOFF2 file. Local fonts export with the site; the system list stays as a
+        fallback.
       </p>
       {fonts.map((f, i) => (
         <div key={f.slug} className="token-block">
@@ -269,6 +269,18 @@ function Fonts({ doc, onChange }: PanelProps) {
             value={f.stack}
             style={{ fontFamily: f.stack }}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.fonts![i].stack = e.target.value)))}
+          />
+          <FontFileField
+            label={`${f.name} local font`}
+            value={f.source ?? ""}
+            onChange={(v) =>
+              onChange(
+                updateTokens(doc, (t) => {
+                  if (v) t.fonts![i].source = v;
+                  else delete t.fonts![i].source;
+                }),
+              )
+            }
           />
         </div>
       ))}

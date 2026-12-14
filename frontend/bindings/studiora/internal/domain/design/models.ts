@@ -94,9 +94,14 @@ export interface Font {
     "name": string;
 
     /**
-     * CSS font-family list
+     * CSS font-family fallback list
      */
     "stack": string;
+
+    /**
+     * optional local WOFF2 file
+     */
+    "source"?: string;
 }
 
 /**

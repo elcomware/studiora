@@ -94,9 +94,8 @@ func previewRequest(w http.ResponseWriter, r *http.Request, prefix string) (id, 
 	return id, clean, true
 }
 
-// mediaTypes are content types Go's own table lacks; without them a video
-// would depend on the system's mime.types.
-var mediaTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm"}
+// mediaTypes pins MIME types that otherwise depend on the system mime.types.
+var mediaTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", ".woff2": "font/woff2"}
 
 // servePreview writes a preview file under the canvas policy: no script,
 // nothing from other origins but images and media.

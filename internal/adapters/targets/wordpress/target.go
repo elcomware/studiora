@@ -103,6 +103,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out = append(out, styleIssues(src)...)
 	out = append(out, siteIssues(src)...)
 	out = append(out, seoIssues(src)...)
+	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
 	out = append(out, anchorCollisions(src)...)
 	out = append(out, postIssues(src.Design)...)
 	return append(out, tableIssues(src.Design)...)
@@ -148,7 +149,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 
 	put("style.css", []byte(styleCSS(src)))
 	videos := collectThemeVideos(src)
-	tj, err := themeJSON(d, videos.any())
+	tj, err := themeJSON(d, src.Assets, videos.any())
 	if err != nil {
 		return export.Bundle{}, err
 	}
@@ -254,15 +255,23 @@ Text Domain: %s
 }
 
 // themeJSON maps design tokens onto theme.json version 3.
-func themeJSON(d *design.Document, hasBackgroundVideo bool) ([]byte, error) {
+func themeJSON(d *design.Document, assets map[string][]byte, hasBackgroundVideo bool) ([]byte, error) {
 	t := d.Tokens
 	palette := []map[string]string{}
 	for _, c := range t.Colors {
 		palette = append(palette, map[string]string{"slug": c.Slug, "name": c.Name, "color": c.Value})
 	}
-	fonts := []map[string]string{}
+	fonts := []map[string]any{}
 	for _, f := range t.Fonts {
-		fonts = append(fonts, map[string]string{"slug": f.Slug, "name": f.Name, "fontFamily": f.Stack})
+		family := map[string]any{"slug": f.Slug, "name": f.Name, "fontFamily": f.Stack}
+		if face, ok := stylecss.FontSource(f, assets); ok {
+			family["fontFamily"] = face.Stack(f.Stack)
+			family["fontFace"] = []map[string]any{{
+				"fontFamily": face.Family, "fontStyle": "normal", "fontWeight": "400",
+				"fontDisplay": "swap", "src": []string{"file:./" + face.Source},
+			}}
+		}
+		fonts = append(fonts, family)
 	}
 	sizes := []map[string]string{}
 	for _, s := range t.FontSizes {

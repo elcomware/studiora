@@ -3,6 +3,7 @@ package studio
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,7 +17,7 @@ import (
 	"studiora/internal/domain/project"
 )
 
-// Design assets (R13): image and video files in design/assets that props
+// Design assets (R13): images, videos and fonts in design/assets that props
 // refer to as "assets/<name>". Targets ship them with their output.
 
 // MaxAssetSize bounds one upload; bigger images belong on a CDN.
@@ -26,18 +27,22 @@ const MaxAssetSize = 10 << 20
 // hero clip, small enough to keep projects and exports light.
 const MaxVideoSize = 50 << 20
 
+// MaxFontSize keeps each bundled local face reasonably small.
+const MaxFontSize = 2 << 20
+
 // Asset describes one file in design/assets.
 type Asset struct {
 	Name string `json:"name"` // file name, as referenced: assets/<name>
 	Size int    `json:"size"`
 	Uses int    `json:"uses"` // references in the design
-	Kind string `json:"kind"` // "image" or "video"
+	Kind string `json:"kind"` // "image", "video" or "font"
 }
 
 var (
-	ErrAssetType   = errors.New("only PNG, JPEG, GIF, WebP, AVIF, SVG and ICO images, and MP4, WebM and OGV videos, can be added")
+	ErrAssetType   = errors.New("only PNG, JPEG, GIF, WebP, AVIF, SVG and ICO images, MP4, WebM and OGV videos, or WOFF2 fonts can be added")
 	ErrAssetSize   = fmt.Errorf("images can be at most %d MB", MaxAssetSize>>20)
 	ErrVideoSize   = fmt.Errorf("videos can be at most %d MB", MaxVideoSize>>20)
+	ErrFontSize    = fmt.Errorf("fonts can be at most %d MB", MaxFontSize>>20)
 	ErrAssetUnsafe = errors.New("this SVG contains scripts or event handlers; export it without them")
 	ErrAssetInUse  = errors.New("the design still uses this file")
 	ErrAssetName   = errors.New("no such file")
@@ -55,11 +60,14 @@ var imageTypes = map[string]string{
 // src); every browser plays them.
 var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", ".ogv": "application/ogg"}
 
-// assetKind is "image" or "video" for a file name, or "" when neither.
+// assetKind classifies a supported file name, or returns "".
 func assetKind(name string) string {
 	ext := strings.ToLower(path.Ext(name))
 	if _, ok := imageTypes[ext]; ok {
 		return "image"
+	}
+	if ext == ".woff2" {
+		return "font"
 	}
 	if _, ok := videoTypes[ext]; ok {
 		return "video"
@@ -97,6 +105,20 @@ func AssetName(name string, taken []string) (string, error) {
 // checkAsset refuses data that is not the image or video its extension
 // claims, and SVGs that could run script when opened on their own.
 func checkAsset(ext string, data []byte) error {
+	if ext == ".woff2" {
+		if len(data) > MaxFontSize {
+			return ErrFontSize
+		}
+		const header = 48
+		if len(data) <= header || string(data[:4]) != "wOF2" ||
+			binary.BigEndian.Uint32(data[8:12]) != uint32(len(data)) ||
+			binary.BigEndian.Uint16(data[12:14]) == 0 || binary.BigEndian.Uint16(data[14:16]) != 0 ||
+			binary.BigEndian.Uint32(data[16:20]) > 16<<20 ||
+			binary.BigEndian.Uint32(data[20:24]) > uint32(len(data)-header) {
+			return ErrAssetType
+		}
+		return nil
+	}
 	if want, ok := videoTypes[ext]; ok {
 		if len(data) > MaxVideoSize {
 			return ErrVideoSize
@@ -139,7 +161,7 @@ func checkAsset(ext string, data []byte) error {
 	return nil
 }
 
-// Assets lists the project's images with how often the design uses each.
+// Assets lists the project's media files with how often the design uses each.
 func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 	_, d, files, err := s.assetState(ctx, dir)
 	if err != nil {
@@ -153,7 +175,7 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 	return out, nil
 }
 
-// AddAsset stores an image under a safe unique name and returns it. The
+// AddAsset stores a media file under a safe unique name and returns it. The
 // canvas shows it at once: the preview is rebuilt.
 func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (Asset, error) {
 	l, _, files, err := s.assetState(ctx, dir)
@@ -179,7 +201,7 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 	return Asset{Name: clean, Size: len(data), Kind: assetKind(clean)}, nil
 }
 
-// RemoveAsset deletes an image the design no longer uses.
+// RemoveAsset deletes an asset the design no longer uses.
 func (s *Service) RemoveAsset(ctx context.Context, dir, name string) error {
 	l, d, files, err := s.assetState(ctx, dir)
 	if err != nil {
