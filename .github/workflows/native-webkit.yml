@@ -34,6 +34,18 @@ jobs:
           export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
           mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
           go test -tags native_smoke -count=1 ./tests/native
+          # Let only the synthetic runner binary create WebKit's sandbox.
+          # Keep Ubuntu's global restriction and WebKit isolation enabled.
+          profile="$root/studiora-apparmor"
+          cat >"$profile" <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile studiora-native-ci "$RUNNER_TEMP/studiora-native" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r "$profile"
+          trap 'sudo apparmor_parser -R "$profile"' EXIT
           if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
             /usr/bin/python3 tests/native/smoke.py "$RUNNER_TEMP/studiora-native" "$root/app.log"; then
             cat "$root/app.log"
