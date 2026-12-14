@@ -54,6 +54,7 @@ const (
 	NodePostReadMore   NodeType = "post-read-more"  // a link to the post; props: text
 	NodePagination     NodeType = "pagination"      // links to more posts; props: style
 	NodeBreadcrumbs    NodeType = "breadcrumbs"     // where the page sits; props: separator, home
+	NodeContactForm    NodeType = "contact-form"    // optional contact delivery; labels and a privacy page reference
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
 	NodeContent   NodeType = "content"    // where the page's own nodes go
@@ -147,6 +148,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodePostReadMore:   {TemplateOnly: true, Props: []string{"text"}},
 	NodePagination:     {TemplateOnly: true, Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "numbers", "prev-next"}}},
 	NodeBreadcrumbs:    {Props: []string{"separator", "home"}, Allowed: map[string][]string{"separator": {"", "›", "/", "»", "|"}}},
+	NodeContactForm:    {Props: []string{"nameLabel", "emailLabel", "messageLabel", "submitLabel", "privacyPage"}},
 	NodePart:           {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
 	NodeContent:        {TemplateOnly: true},
 	NodePageTitle:      {TemplateOnly: true},

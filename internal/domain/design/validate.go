@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Issue is one problem found in a document, with a path users can follow
@@ -443,6 +445,22 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if w := n.Prop("words"); w != "" {
 			if wi, err := strconv.Atoi(w); err != nil || wi < 10 || wi > 100 {
 				v.add(path, "words must be a whole number from 10 to 100, got %q", w)
+			}
+		}
+	case NodeContactForm:
+		for _, field := range []string{"nameLabel", "emailLabel", "messageLabel", "submitLabel"} {
+			label := n.Prop(field)
+			if label == "" {
+				continue // an omitted label takes the target's default
+			}
+			if strings.TrimSpace(label) == "" || strings.ContainsFunc(label, unicode.IsControl) ||
+				strings.ContainsAny(label, "\u2028\u2029") || utf8.RuneCountInString(label) > 80 {
+				v.add(path, "%s must be a single line of at most 80 characters", field)
+			}
+		}
+		if ref := n.Prop("privacyPage"); ref != "" {
+			if _, ok := v.doc.Page(ref); !ok {
+				v.add(path, "unknown privacy page %q", ref)
 			}
 		}
 	case NodeBreadcrumbs:
