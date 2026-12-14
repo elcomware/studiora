@@ -24,6 +24,7 @@ import {
   updateSite,
 } from "./doc";
 import { StyleFields } from "./StyleEditor";
+import { useText } from "../i18n/InterfaceLanguage";
 
 // Site-wide panels opened from the ribbon (General, Body). They edit the
 // design tokens: every element that refers to a token follows it, on the
@@ -88,6 +89,7 @@ export function SitePanel(
     onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
   },
 ) {
+  const { text, caption } = useText();
   const Body =
     props.panel === "assets"
       ? null
@@ -116,9 +118,9 @@ export function SitePanel(
   return (
     <div className="inspector-body">
       <button className="link" onClick={props.onClose}>
-        ← Page settings
+        {text("panel.back")}
       </button>
-      <h3>{panelTitles[props.panel]}</h3>
+      <h3>{caption(panelTitles[props.panel])}</h3>
       {Body ? <Body doc={props.doc} onChange={props.onChange} /> : <AssetsPanel onInsert={props.onInsertImage} />}
     </div>
   );
