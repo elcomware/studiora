@@ -12,11 +12,17 @@ class LanguageMarkup(HTMLParser):
         self.switchers = 0
         self.inside_switcher = False
         self.links = {}
+        self.alternates = {}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "html":
             self.document_language = attrs.get("lang", "")
+        if tag == "link" and "alternate" in attrs.get("rel", "").split():
+            language = attrs.get("hreflang", "").split("-", 1)[0]
+            if language:
+                assert language not in self.alternates, attrs
+                self.alternates[language] = attrs.get("href", "")
         if tag == "nav" and "studiora-language-switcher" in attrs.get("class", "").split():
             assert attrs.get("aria-label") == "Choose site language", attrs
             self.switchers += 1
@@ -40,6 +46,11 @@ def check(document, language, current, alternate):
 
 
 if __name__ == "__main__":
-    english_url, french_url, english_page, french_page = sys.argv[1:]
-    check(english_page, "en", english_url, french_url)
-    check(french_page, "fr", french_url, english_url)
+    if len(sys.argv) == 4 and sys.argv[1] == "--alternate":
+        markup = LanguageMarkup()
+        markup.feed(Path(sys.argv[3]).read_text(encoding="utf-8"))
+        print(markup.alternates[sys.argv[2]])
+    else:
+        english_url, french_url, english_page, french_page = sys.argv[1:]
+        check(english_page, "en", english_url, french_url)
+        check(french_page, "fr", french_url, english_url)

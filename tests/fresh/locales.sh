@@ -61,16 +61,21 @@ done
 wp option update page_on_front "$en_id" >/dev/null
 wp option update show_on_front page >/dev/null
 wp rewrite structure '/%postname%/' --hard >/dev/null
-addresses=$(wp eval 'printf("%s %s", pll_home_url("en"), pll_home_url("fr"));')
-read -r en_url fr_url <<<"$addresses"
-[[ $en_url == "http://127.0.0.1:$port/"* && $fr_url == "http://127.0.0.1:$port/"* && $en_url != "$fr_url" ]] ||
-  fail "Polylang did not give each language a native URL"
+en_url="http://127.0.0.1:$port/"
 english=$(curl -fsSL "$en_url")
+# Use Polylang's public alternate page link, not pll_home_url() in WP-CLI.
+# The latter can fall back to the untranslated base or a language-home
+# alias that differs from the translated page's canonical URL.
+english_file=$(save locale-en "$english")
+fr_url=$(python3 "$here/locales_markup.py" --alternate fr "$english_file") ||
+  fail "native French alternate is missing (English response: $english_file)"
+[[ $fr_url == "$en_url"* && $en_url != "$fr_url" ]] ||
+  fail "Polylang did not give the translation a distinct local URL"
 french=$(curl -fsSL "$fr_url")
 [[ $english == *'What we do'* && $french == *'Contenu de la page française.'* &&
    $french != *'Cette version doit rester privée.'* ]] ||
   fail "native translated page content did not render independently (French response: $(save locale-fr "$french"))"
-python3 "$here/locales_markup.py" "$en_url" "$fr_url" "$(save locale-en "$english")" "$(save locale-fr "$french")" ||
+python3 "$here/locales_markup.py" "$en_url" "$fr_url" "${english_file}" "$(save locale-fr "$french")" ||
   fail "the actual switcher navigation did not link the two published versions"
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
   fail "a draft translation is publicly accessible"
