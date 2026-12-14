@@ -30,6 +30,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   const singleRows = canvas.locator('.columns[data-studiora^="template:single/"]');
   const prior = await singleRows.count();
+  await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
   await page.locator('[data-command="rows"]').click();
   await page.getByRole("dialog", { name: "Add columns" }).locator('[data-container-choice="2"]').click();
   await expect(page.locator(".inspector #row-layout")).toBeFocused();
@@ -40,6 +41,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await page.getByLabel("Interface language").selectOption("fr");
   await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
   await page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Mise en forme" }).click();
+  await page.locator('.inspector [data-inspector-tab="content"]').click();
   const tablet = page.locator('.inspector [data-breakpoint="tablet"]');
   await expect(tablet).toBeHidden();
   await expect(tablet).toHaveAttribute("aria-pressed", "false");
@@ -73,7 +75,7 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
   await page.locator('[data-command="fold-inspector"]').click();
   await expect(inspector).toBeHidden();
 
-  await page.getByRole("tab", { name: "Content", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
   const templateCommand = page.locator('[data-command="page-template"]');
   await templateCommand.click();
   const settings = page.getByRole("dialog", { name: "Page settings" });
@@ -164,7 +166,7 @@ test("container picker stays open until dismissal or choice and adds an undoable
   await page.reload();
   await expect(rows).toHaveCount(initial + 1);
 
-  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Format", exact: true })).toBeVisible();
 });
@@ -179,7 +181,7 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeIcon: el.contentDocument }));
   await page.locator('[data-command="fold-inspector"]').click();
-  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
   const command = page.locator('[data-command="insert-icon"]');
   await expect(command).toHaveCount(1);
   await command.click();
@@ -205,40 +207,40 @@ test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", a
   await createProject(page, "Folded Ribbon");
 
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  const elements = ribbon.getByRole("tab", { name: "Elements", exact: true });
+  const containers = ribbon.getByRole("tab", { name: "Container", exact: true });
   const panel = page.locator("#ribbon-panel");
   const collapse = page.getByRole("button", { name: "Collapse ribbon", exact: true });
   const expand = page.getByRole("button", { name: "Expand ribbon", exact: true });
   await expect(collapse).toHaveAttribute("aria-keyshortcuts", "Control+F1");
   await collapse.click();
   await expect(panel).toBeHidden();
-  await expect(elements).toBeVisible();
+  await expect(containers).toBeVisible();
   await expect(expand).toHaveAttribute("aria-expanded", "false");
   const canvas = page.locator("iframe.canvas");
   const canvasHeight = await canvas.boundingBox();
 
-  await elements.click();
+  await containers.click();
   await expect(panel.getByRole("button", { name: "Add container…" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Keep ribbon open", exact: true })).toHaveAttribute("aria-expanded", "true");
   expect((await canvas.boundingBox())?.height).toBeCloseTo(canvasHeight!.height, 0);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await expect(elements).toBeFocused();
+  await expect(containers).toBeFocused();
 
-  await elements.click();
+  await containers.click();
   await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" }).click();
   await expect(panel).toBeHidden();
   await page.keyboard.press("Control+F1");
   await expect(panel).toBeVisible();
   await expect(collapse).toBeVisible();
 
-  await elements.dblclick();
+  await containers.dblclick();
   await expect(panel).toBeHidden();
   await page.reload();
   await expect(expand).toBeVisible();
   await expect(panel).toBeHidden();
 
-  await elements.click();
+  await containers.click();
   await panel.getByRole("button", { name: "Add container…" }).click();
   const picker = page.getByRole("dialog", { name: "Add container" });
   await expect(picker).toBeVisible();
@@ -246,5 +248,5 @@ test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", a
   await expect(picker).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await expect(elements).toBeFocused();
+  await expect(containers).toBeFocused();
 });

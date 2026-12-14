@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { openRegion } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -140,52 +141,32 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator(".pages").getByRole("button", { name: "Opening hours", exact: true })).toHaveCount(0);
   await expect(page.getByText("All changes saved")).toBeVisible();
 
-  // --- The ribbon: one tab per site region, a File panel, contextual tabs.
+  // Permanent task tabs and deliberate entry into contextual region tools.
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   await expect(page.getByRole("button", { name: "File", exact: true })).toHaveAttribute("aria-haspopup", "menu");
-  for (const name of [
-    "General",
-    "Body",
-    "Container",
-    "Header",
-    "Menu",
-    "Slideshow",
-    "Content",
-    "Sidebar",
-    "Footer",
-    "Widget areas",
-    "Elements",
-  ])
-    await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
+  const permanent = ["General", "Container", "Content", "Menu", "Regions"] as const;
+  const regions = ["Body", "Header", "Slideshow", "Sidebar", "Footer"] as const;
+  for (const name of permanent) await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
+  for (const name of regions) await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
+  for (const name of ["Elements", "Widget areas"])
+    await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
   await ribbon.getByRole("tab", { name: "Format", exact: true }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("Select an element to use formatting controls.");
+  await expect(page.locator("#ribbon-panel")).toContainText("Select an element to use formatting controls.");
 
-  // Every command on every region tab is built, except the S5 ones waiting
-  // for the targets (R15, R16), which say so (see tabs.test.ts).
-  for (const name of [
-    "General",
-    "Body",
-    "Container",
-    "Header",
-    "Menu",
-    "Slideshow",
-    "Content",
-    "Sidebar",
-    "Footer",
-    "Widget areas",
-    "Elements",
-  ]) {
+  for (const name of permanent) {
     await ribbon.getByRole("tab", { name, exact: true }).click();
     await expect(page.locator(".ribbon-panel .cmd").first()).toBeVisible();
-    // Every schema batch is compiled by both targets (ready.ts is all on),
-    // so no command may be unavailable. (Stricter than the check it
-    // replaces, which allowed R15/R16 commands while S5 waited for X5.)
+    await expect(page.locator(".ribbon-panel .cmd.unavailable"), name).toHaveCount(0);
+  }
+  for (const name of regions) {
+    await openRegion(page, name);
+    await expect(page.locator(".ribbon-panel .cmd").first()).toBeVisible();
     await expect(page.locator(".ribbon-panel .cmd.unavailable"), name).toHaveCount(0);
   }
 
   // Region tabs carry TemplateToaster's Background, Layout and Effects
   // groups: each selects the region's box and opens that style field.
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
   await expect(page.locator('.ribbon-group[aria-label="Layout"] .cmd-stack .cmd.small')).toHaveCount(4);
   await page.locator('[data-command="header-box-bg"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Group" })).toBeVisible();
@@ -224,7 +205,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(await css(".studio", "font-family")).toMatch(/^"Segoe UI"/);
   await page.locator('[data-command="select-container"]').hover();
   await expect(page.locator('[data-command="select-container"]')).toHaveCSS("background-color", "rgb(238, 241, 246)");
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
   const hues = await page
     .locator(".ribbon-panel .cmd .icon")
     .evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).color)).size);
@@ -258,7 +239,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("searchbox", { name: "Find a page" }).fill("abo");
   await expect(page.locator("aside.pages .tree .row")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Find a page" }).fill("");
-  await ribbon.getByRole("tab", { name: "Content" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="templates-parts"]').click();
   const structure = page.getByRole("dialog", { name: "Templates and parts" });
   await expect(structure.getByRole("heading", { name: "Templates and parts" })).toBeVisible();
@@ -315,7 +296,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
 
   // Header › Select header selects the header part's container.
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
   await page.locator('[data-command="select-header"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Group" })).toBeVisible();
   await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
@@ -323,7 +304,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Elements › Heading inserts after the selection; Format then edits it.
   const added = canvas.getByRole("heading", { name: "Heading", exact: true });
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="insert-heading"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(added).toHaveCount(1);
@@ -393,7 +374,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
 
   // Body › Colour: the page background follows the chosen site colour.
-  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await openRegion(page, "Body");
   await page.locator('[data-command="body-bg"]').click();
   await tool.getByLabel("Background", { exact: true }).selectOption({ label: "Muted" });
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -517,7 +498,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=",
     "base64",
   );
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="images"]').click();
   await expect(page.getByRole("dialog", { name: "Images and videos" })).toBeVisible();
   await tool
@@ -537,7 +518,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(shown).toHaveCount(0);
   // Body › Image: the uploaded file behind every page.
-  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await openRegion(page, "Body");
   await page.locator('[data-command="body-image"]').click();
   await tool.locator("#body-backgroundImage").selectOption("shop-front.png");
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -546,7 +527,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-image", "none");
   await closeTool();
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="images"]').click();
   await expect(tile).toContainText("unused");
   await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
@@ -580,7 +561,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
 
   // Header (R4): sticky header, tagline, social icons and a logo.
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
   await page.locator('[data-command="sticky"]').click();
   await expect(page.locator('[data-command="sticky"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -631,7 +612,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   await closeTool();
   // Footer (R7): a copyright line with this year.
-  await ribbon.getByRole("tab", { name: "Footer" }).click();
+  await openRegion(page, "Footer");
   await page.locator('[data-command="copyright"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
@@ -664,7 +645,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
   // Region depth (R16, S5): a texture on the page, and the header laid
   // over what follows it.
-  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await openRegion(page, "Body");
   await page.locator('[data-command="body-texture"]').click();
   await expect(page.locator("#body-texture")).toBeFocused();
   await page.locator("#body-texture").selectOption("dots");
@@ -673,7 +654,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator("#body-texture").selectOption("");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await closeTool();
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
   await page.locator('[data-command="header-overlay"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(page.locator('[data-command="header-overlay"]')).toHaveAttribute("aria-pressed", "true");
@@ -683,7 +664,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator(".studiora-header-overlay")).toHaveCount(0);
 
   // Body › Scroll to top (R2): a back-to-top button on every page.
-  await ribbon.getByRole("tab", { name: "Body" }).click();
+  await openRegion(page, "Body");
   await page.locator('[data-command="to-top"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(page.locator('[data-command="to-top"]')).toHaveAttribute("aria-pressed", "true");
@@ -691,7 +672,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Header and footer presets (R4, R7): the header is laid out again,
   // centred, with every piece kept; the footer gets three columns.
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
   await page.locator('[data-command="header-presets"]').click();
   const headerPresets = page.getByRole("radiogroup", { name: "Header presets" });
   await headerPresets.locator('[data-preset="centred"]').click();
@@ -705,7 +686,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header.is-row a.social-link.is-instagram")).toHaveCount(1);
   await closeTool();
-  await ribbon.getByRole("tab", { name: "Footer" }).click();
+  await openRegion(page, "Footer");
   await page.locator('[data-command="footer-presets"]').click();
   await page.getByRole("radiogroup", { name: "Footer presets" }).locator('[data-preset="columns"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -721,7 +702,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="footer-social"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("footer .social-links")).toHaveCount(1);
-  await ribbon.getByRole("tab", { name: "Header" }).click();
+  await openRegion(page, "Header");
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="header-add-text"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header").getByText("Write something…")).toBeVisible();
@@ -729,7 +711,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="insert-list"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("ul.list li")).toHaveText(["First point", "Second point"]);
@@ -814,7 +796,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Content (R6): the home page's template shows the page title, then
   // hides it; Rows and cells adds a row whose cells are re-laid.
-  await ribbon.getByRole("tab", { name: "Content" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   const pageTitle = page.locator('[data-command="page-title"]');
   await expect(pageTitle).toHaveAttribute("aria-pressed", "false");
   await pageTitle.click();
@@ -826,6 +808,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("h1.page-title")).toHaveCount(0);
   // The heading sits in a row: Cells selects that row and re-lays it.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+  await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
   const rowsCmd = page.locator('[data-command="rows"]');
   await expect(rowsCmd).toHaveText("Select row");
   await rowsCmd.click();
@@ -862,8 +845,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Slideshow (R11): two slides after the heading, then a fade transition.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Slideshow" }).click();
+  await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
   await page.locator('[data-command="insert-slideshow"]').click();
+  await openRegion(page, "Slideshow");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow .slide")).toHaveCount(2);
   await expect(canvas.locator(".studiora-slideshow .slideshow-dots a")).toHaveCount(2);
@@ -872,7 +856,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator("#f-transition").selectOption("fade");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow")).toHaveClass(/has-fade/);
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="slideshow-add-text"]').click();
+  await openRegion(page, "Slideshow");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow .slide").first().getByText("Write something…")).toHaveCount(1);
   // Position (R17): into the header, so every page shows it, then back to
@@ -888,9 +874,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator(".studiora-slideshow")).toHaveCount(1);
 
   // Sidebar (R10): the page's template gets a sidebar, moved left and narrowed.
-  await ribbon.getByRole("tab", { name: "Sidebar" }).click();
+  await openRegion(page, "Sidebar");
   await expect(page.locator('[data-command="sidebar-left"]')).toBeDisabled();
+  await page.locator('[data-command="open-sidebar-containers"]').click();
   await page.locator('[data-command="sidebar"]').click();
+  await openRegion(page, "Sidebar");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".with-sidebar aside.sidebar")).toHaveCount(1);
   await page.locator('[data-command="sidebar-left"]').click();
@@ -904,12 +892,13 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   await closeTool();
   // Widget area (R12): an area for widgets in the new sidebar.
-  await ribbon.getByRole("tab", { name: "Widget areas" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="widget-area"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
   // Rows of areas (atlas screens 12 and 25): three cells next to the new
   // area, each a widget area of its own.
+  await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
   await page.locator('[data-command="area-row-3"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(4);
@@ -917,7 +906,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
   // A vertical menu in the sidebar (atlas screen 16), with its own style.
-  await ribbon.getByRole("tab", { name: "Sidebar" }).click();
+  await openRegion(page, "Sidebar");
   await page.locator('[data-command="sidebar-menu"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar nav.menu")).toHaveCount(1);
@@ -926,7 +915,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar nav.menu")).toHaveCount(0);
-  await ribbon.getByRole("tab", { name: "Widget areas" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
 
   // File drops down a menu (atlas screen 18): commands on the left, recent
   // projects or the pointed item's detail on the right. Only the region
@@ -1054,7 +1043,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="copy"]').click();
   const outline = page.getByRole("complementary", { name: "Outline" });
   await outline.getByRole("button", { name: "About", exact: true }).click();
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await expect(page.locator('[data-command="paste"]')).toContainText("Paste heading");
   await page.locator('[data-command="paste"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -1074,7 +1063,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await sectionName.getByRole("button", { name: "Save to library" }).click();
   await expect(page.getByText("“Bread heading” is in the library.")).toBeVisible();
   await outline.getByRole("button", { name: "About", exact: true }).click();
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="library"]').click();
   const library = page.getByRole("dialog", { name: "Library" });
   const saved = library.getByRole("list", { name: "Saved sections" }).getByRole("listitem");
@@ -1102,7 +1091,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // S6b (R21, atlas screens 33 and 39): a map and a YouTube video show as
   // consent placeholders; nothing loads from another site on the canvas.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="insert-map"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-consent[aria-label='Our place']")).toBeVisible();
@@ -1160,7 +1149,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(freshHeading).toHaveCSS("animation-name", "none");
 
   // S6b (R18, atlas screen 13): default looks for quotes, lines, lists and tables.
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="content-defaults"]').click();
   await expect(page.locator("#el-which option")).toHaveText([
     "Paragraphs",
@@ -1194,7 +1183,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator(".post-view-bar").getByRole("button", { name: "Back to Home" }).click();
   await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toBeVisible();
 
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="post-defaults"]').click();
   await expect(tool.locator("#el-which option")).toHaveText([
     "Post titles",
@@ -1243,7 +1232,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
 
   // M6: place and label a contact form without allowing the canvas to send.
-  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="insert-contact-form"]').click();
   await expect(inspector.getByRole("heading", { name: "Contact form" })).toBeVisible();
   await inspector.getByLabel("Name field label").fill("Your full name");
@@ -1373,10 +1362,10 @@ test("switches the desktop interface to French without translating the site", as
   await expect(prefs.getByLabel("Langue de l’interface")).toHaveValue("fr");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await prefs.getByRole("button", { name: "Fermer" }).click();
-  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Éléments" })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Contenu", exact: true })).toBeVisible();
 
-  const frenchElements = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Éléments" });
-  await frenchElements.click();
+  const frenchContent = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Contenu", exact: true });
+  await frenchContent.click();
   await expect(page.getByRole("button", { name: "Formulaire de contact" })).toBeVisible();
 
   await page.keyboard.press("Control+k");

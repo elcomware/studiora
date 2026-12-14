@@ -9,7 +9,7 @@ test("inserting above local video keeps the editing document and playhead", asyn
   const canvas = page.frameLocator("iframe.canvas");
   const heading = canvas.getByRole("heading", { name: "What we do" });
   await heading.click();
-  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="insert-video"]').click();
   await page.locator(".inspector").getByLabel("Video files").setInputFiles({
     name: "Local Clip.webm", mimeType: "video/webm",

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
+import { PropertySection } from "./PropertySection";
 import { MeasurementInput } from "./MeasurementInput";
 import type { MeasurementKind, RenderedElement } from "./measurements";
 import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
@@ -14,13 +15,26 @@ import {
   styleSections,
   wholeProps,
   type Device,
+  type InspectorView,
+  type StyleTab,
   type PreviewDevice,
   type StyleProp,
 } from "./styles";
 
-// StyleEditor (Format › Box styles, R3): the style properties of the
-// selected element, for all sizes or a specific device scope.
-export function StyleEditor(props: { doc: Doc; path: string; rendered?: RenderedElement; previewDevice: PreviewDevice; onChange: (d: Doc) => void }) {
+type InspectorStyleView = {
+  id: string;
+  view: InspectorView;
+  onView: (patch: Partial<InspectorView>) => void;
+  layoutStart?: ReactNode;
+  appearanceEnd?: ReactNode;
+};
+
+// A selection edits one style map. The device and open sections are
+// workspace state; the fields themselves stay keyed to the selected node.
+export function StyleEditor(props: {
+  doc: Doc; path: string; rendered?: RenderedElement; previewDevice: PreviewDevice;
+  inspector: InspectorStyleView; onChange: (d: Doc) => void;
+}) {
   const { doc, path } = props;
   const node = getNode(doc, path);
   if (!node) return null;
@@ -33,19 +47,15 @@ export function StyleEditor(props: { doc: Doc; path: string; rendered?: Rendered
       whole={!!spec(node.type)?.container}
       rendered={props.rendered}
       previewDevice={props.previewDevice}
-      // These content properties are emitted inline by a target; showing an
-      // Appearance field that the browser would ignore is misleading.
+      inspector={props.inspector}
+      // Content-specific spacer height and image width win in target markup.
       omit={node.type === "spacer" ? ["boxHeight"] :
         node.type === "image" && node.props?.width ? ["boxWidth"] : undefined}
-      openDimensions
       onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
     />
   );
 }
 
-// StyleFields edits a map of style properties with device overrides: a
-// node's props, tokens.body or one tokens.elements entry. sections limits
-// the sections shown (by label); all by default.
 export function StyleFields(props: {
   doc: Doc;
   values: Record<string, string | undefined>;
@@ -54,41 +64,83 @@ export function StyleFields(props: {
   onSet: (key: string, value: string) => void;
   sections?: string[];
   rendered?: RenderedElement;
-  openDimensions?: boolean;
+  inspector?: InspectorStyleView;
   previewDevice?: PreviewDevice;
   omit?: string[];
-  // whole: offer wholeProps (a container or the page body), on All only.
   whole?: boolean;
 }) {
-  const { doc, values, idPrefix } = props;
+  const { doc, values, idPrefix, inspector } = props;
   const { text, caption, number } = useText();
-  const [device, setDevice] = useState<Device>("");
+  const [localDevice, setLocalDevice] = useState<Device>("");
+  const [localFolds, setLocalFolds] = useState<Record<string, boolean>>({});
+  const device = inspector?.view.device ?? localDevice;
+  const folds = inspector?.view.folds ?? localFolds;
   const holder = { props: values } as DNode;
-  const sections = styleSections.filter((s) => !s.pending && (!props.sections || props.sections.includes(s.label)));
-  // Sections the user opened stay open across device switches; at first,
-  // the ones with values are open (all of them when only one is shown).
-  const [open, setOpen] = useState<Set<string>>(
-    () =>
-      new Set(
-        sections
-          .filter((sec) => sections.length === 1 || (props.openDimensions && sec.label === "Dimensions") ||
-            sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)])))
-          .map((s) => s.label),
-      ),
-  );
+  const sections = styleSections
+    .filter((s) => !s.pending && (!props.sections || props.sections.includes(s.label)))
+    .map((s) => ({
+      ...s,
+      props: s.props.filter((p) => !props.omit?.includes(p.key) &&
+        (!wholeProps.includes(p.key) || (props.whole && device === ""))),
+    }))
+    .filter((s) => s.props.length > 0);
   const listId = `${idPrefix}-spacing`;
+  const renderSections = (tab?: StyleTab) => {
+    const visible = tab ? sections.filter((s) => s.tab === tab) : sections;
+    return visible.map((sec) => {
+      const n = sec.props.filter((p) => values[styleKey(p.key, device)]).length;
+      const open = folds[sec.label] ?? (
+        visible.length === 1 || !!inspector && sec.label === "Dimensions" ||
+        sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)]))
+      );
+      return (
+        <PropertySection key={sec.label}
+          title={sec.message ? text(sec.message) : caption(sec.label)}
+          icon={sec.icon}
+          summary={n ? text("inspector.overrides", { count: number.format(n) }) : undefined}
+          open={open}
+          onOpen={(isOpen) => {
+            if (inspector) inspector.onView({ folds: { [sec.label]: isOpen } });
+            else setLocalFolds((previous) => ({ ...previous, [sec.label]: isOpen }));
+          }}>
+          {sec.props.map((p) => {
+            const key = styleKey(p.key, device);
+            const previewMatches = matchesRenderedStyle(holder, p.key, device, props.previewDevice);
+            return (
+              <StyleControl
+                key={key}
+                prop={p}
+                doc={doc}
+                id={`${idPrefix}-${key}`}
+                value={values[key] ?? ""}
+                inherited={inheritedStyle(holder, p.key, device)}
+                rendered={previewMatches ? props.rendered?.values : undefined}
+                spacingList={listId}
+                gradient={!!(values[styleKey("gradientFrom", device)] || values.gradientFrom) &&
+                  !!(values[styleKey("gradientTo", device)] || values.gradientTo)}
+                onChange={(v) => props.onSet(key, v)}
+              />
+            );
+          })}
+        </PropertySection>
+      );
+    });
+  };
+
   return (
-    <section className="style-editor" aria-label={caption(props.label)}>
-      <h4 className="section-label">{caption(props.label)}</h4>
+    <section className={`style-editor${inspector ? " inspector-style-editor" : ""}`}
+      aria-label={caption(props.label)} hidden={inspector?.view.tab === "content"}>
+      {!inspector && <h4 className="section-label">{caption(props.label)}</h4>}
       <div className="device-switch" role="group" aria-label={text("style.devices", { style: caption(props.label) })}>
         {devices.map((d) => {
           const n = styleCount(holder, d.id);
           return (
             <button
               key={d.id}
+              type="button"
               data-breakpoint={d.id || "all"}
               aria-pressed={device === d.id}
-              onClick={() => setDevice(d.id)}
+              onClick={() => inspector ? inspector.onView({ device: d.id }) : setLocalDevice(d.id)}
               title={caption(d.label)}
             >
               {text(d.message)}
@@ -98,48 +150,16 @@ export function StyleFields(props: {
         })}
       </div>
       <datalist id={listId}>
-        {spacingChoices(doc).map((s) => (
-          <option key={s} value={s} />
-        ))}
+        {spacingChoices(doc).map((s) => <option key={s} value={s} />)}
       </datalist>
-      {sections.map((sec) => (
-        <details
-          key={sec.label}
-          open={open.has(sec.label)}
-          onToggle={(e) => {
-            const isOpen = (e.currentTarget as HTMLDetailsElement).open;
-            setOpen((o) => {
-              const n = new Set(o);
-              if (isOpen) n.add(sec.label);
-              else n.delete(sec.label);
-              return n;
-            });
-          }}
-        >
-          <summary>{caption(sec.label)}</summary>
-          {sec.props
-            .filter((p) => !props.omit?.includes(p.key) && (!wholeProps.includes(p.key) || (props.whole && device === "")))
-            .map((p) => {
-              const key = styleKey(p.key, device);
-              const previewMatches = matchesRenderedStyle(holder, p.key, device, props.previewDevice);
-              return (
-                <StyleControl
-                  key={key}
-                  prop={p}
-                  doc={doc}
-                  id={`${idPrefix}-${key}`}
-                  value={values[key] ?? ""}
-                  inherited={inheritedStyle(holder, p.key, device)}
-                  rendered={previewMatches ? props.rendered?.values : undefined}
-                  spacingList={listId}
-                  gradient={!!(values[styleKey("gradientFrom", device)] || values.gradientFrom) &&
-                    !!(values[styleKey("gradientTo", device)] || values.gradientTo)}
-                  onChange={(v) => props.onSet(key, v)}
-                />
-              );
-            })}
-        </details>
-      ))}
+      {inspector ? (["layout", "appearance", "motion"] as const).map((tab) => (
+        <div key={tab} className="inspector-pane" id={`${inspector.id}-${tab}`} role="tabpanel"
+          aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab}>
+          {tab === "layout" && inspector.layoutStart}
+          {renderSections(tab)}
+          {tab === "appearance" && inspector.appearanceEnd}
+        </div>
+      )) : renderSections()}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
-import { previewStyleDevice } from "./styles";
+import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
@@ -15,6 +15,7 @@ import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
   getNode,
+  insert,
   insertNear,
   issuesAt,
   postTemplate,
@@ -37,6 +38,7 @@ import { Ribbon } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { ToolDialog } from "./ToolDialog";
 import { ContainerPicker } from "./ContainerPicker";
+import { HeroPatterns } from "./HeroPatterns";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { PageSettings } from "./PageSettings";
 import { StructureTool, describeStructureNode } from "./StructureTool";
@@ -89,6 +91,10 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
+  const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
+    ...previous, ...patch, folds: patch.folds ? { ...previous.folds, ...patch.folds } : previous.folds,
+  }));
   const [rendered, setRendered] = useState<RenderedElement | null>(null);
   const onMeasure = useCallback((next: RenderedElement | null) => {
     setRendered((previous) => sameMeasurement(previous, next) ? previous : next);
@@ -96,7 +102,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
@@ -417,8 +423,10 @@ export function Studio(props: StudioProps) {
       page,
       selected,
       select: setSelected,
+      activateTab: setTab,
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
+      openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
       edit,
       addPage: async () => {
         const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
@@ -445,6 +453,7 @@ export function Studio(props: StudioProps) {
         if (r) {
           edit(r.doc, r.path);
           setShowInspector(true);
+          updateInspectorView({ tab: spec(type)?.container ? "layout" : "content" });
         }
       },
       clipboard: clip,
@@ -512,6 +521,8 @@ export function Studio(props: StudioProps) {
     const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
     if (r) {
       edit(r.doc, r.path);
+      setShowInspector(true);
+      updateInspectorView({ tab: "content" });
       setTool(null);
     }
   };
@@ -650,6 +661,16 @@ export function Studio(props: StudioProps) {
                 setPostViewState("");
               }}
             />
+            {!pageFilter.trim() && (
+              <button type="button" className="outline-regions"
+                onClick={() => {
+                  const regions = document.getElementById("tab-regions");
+                  regions?.focus();
+                  regions?.click();
+                }}>
+                <Icon name="part" size={15} /> {text("studio.outlineRegions")}
+              </button>
+            )}
             {page && !postView && !pageFilter.trim() && (
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
@@ -802,6 +823,8 @@ export function Studio(props: StudioProps) {
                 issues={selectedIssues}
                 rendered={rendered?.path === selected ? rendered : undefined}
                 previewDevice={previewStyleDevice(device)}
+                view={inspectorView}
+                onView={updateInspectorView}
                 onChange={edit}
               />
             ) : (
@@ -820,6 +843,7 @@ export function Studio(props: StudioProps) {
           <ToolDialog
             key={tool.panel}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
+              tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
@@ -841,11 +865,22 @@ export function Studio(props: StudioProps) {
                 edit(added.doc, added.path);
                 setShowInspector(true);
                 setTool(null);
-                if (getNode(added.doc, added.path)?.type === "columns") requestAnimationFrame(() => requestAnimationFrame(() => {
-                  const tab = document.querySelector<HTMLButtonElement>('.inspector [data-inspector-tab="content"]');
-                  if (tab?.getAttribute("aria-selected") === "false") tab.click();
-                  document.getElementById("row-layout")?.focus();
-                }));
+                if (getNode(added.doc, added.path)?.type === "columns") {
+                  updateInspectorView({ tab: "layout", folds: { structure: true } });
+                  requestAnimationFrame(() => document.getElementById("row-layout")?.focus());
+                }
+              }} />
+            ) : tool.panel === "hero-patterns" ? (
+              tool.pageId && <HeroPatterns doc={doc} pageId={tool.pageId} onChoose={(node) => {
+                // Media preparation can outlive a save response. Build on the
+                // current draft and the page bound when the dialog opened.
+                const latest = docRef.current;
+                const added = latest && insert(latest, `page:${tool.pageId}`, node, 0);
+                if (!added) return;
+                edit(added.doc, added.path);
+                setShowInspector(true);
+                updateInspectorView({ tab: "layout" });
+                setTool(null);
               }} />
             ) : tool.panel === "page-settings" ? (
               page && <PageSettings doc={doc} pageId={page.id} onChange={edit} />

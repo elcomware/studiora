@@ -21,3 +21,10 @@
   border-block-end: 1px solid var(--line);
   box-shadow: 0 4px 9px rgb(0 0 0 / 0.14);
 }
+
+/* Region tools use the same restrained accent as the active editor. */
+.ribbon .ribbon-tabs [role="tab"].contextual { color: var(--brand-cobalt); }
+.ribbon .ribbon-tabs [role="tab"].contextual[aria-selected="true"] {
+  color: var(--brand-cobalt);
+  box-shadow: inset 0 2px 0 var(--brand-cobalt);
+}

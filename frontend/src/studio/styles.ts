@@ -1,3 +1,5 @@
+import type { Message } from "../i18n/messages";
+import type { IconName } from "./icons";
 import type { Doc, DNode } from "./doc";
 import { ready } from "./ready";
 
@@ -17,6 +19,10 @@ export const devices = [
 ] as const;
 export type Device = (typeof devices)[number]["id"];
 export type PreviewDevice = Exclude<Device, "">;
+export const inspectorTabs = ["content", "layout", "appearance", "motion"] as const;
+export type InspectorTab = (typeof inspectorTabs)[number];
+export type StyleTab = Exclude<InspectorTab, "content">;
+export type InspectorView = { tab: InspectorTab; device: Device; folds: Record<string, boolean> };
 
 export function previewStyleDevice(width: number): PreviewDevice {
   return width >= 1024 ? "desktop" : width >= 600 ? "tablet" : "mobile";
@@ -24,12 +30,24 @@ export function previewStyleDevice(width: number): PreviewDevice {
 
 // A section with pending set is in the schema but not offered yet: the
 // targets do not compile it (ready.ts).
-export const styleSections: { label: string; props: StyleProp[]; pending?: boolean }[] = [
+export const styleSections: {
+  label: string;
+  message?: Message;
+  icon: IconName;
+  tab: StyleTab;
+  props: StyleProp[];
+  pending?: boolean;
+}[] = [
   {
-    label: "Dimensions",
+    label: "Dimensions", icon: "width", tab: "layout",
     props: [
       { key: "boxWidth", label: "Width", kind: "length" },
       { key: "boxHeight", label: "Height", kind: "length" },
+    ],
+  },
+  {
+    label: "Size limits", message: "inspector.limits", icon: "height", tab: "layout",
+    props: [
       { key: "minWidth", label: "Min width", kind: "length" },
       { key: "maxWidth", label: "Max width", kind: "length" },
       { key: "minHeight", label: "Min height", kind: "length" },
@@ -37,7 +55,7 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Background",
+    label: "Background", icon: "background", tab: "appearance",
     props: [
       { key: "background", label: "Colour", kind: "color" },
       { key: "backgroundImage", label: "Image", kind: "image" },
@@ -46,7 +64,7 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Text",
+    label: "Text", icon: "font", tab: "appearance",
     props: [
       { key: "color", label: "Colour", kind: "color" },
       { key: "fontFamily", label: "Font", kind: "font" },
@@ -64,14 +82,14 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Spacing",
+    label: "Spacing", icon: "spacing", tab: "layout",
     props: [
       { key: "padding", label: "Padding", kind: "box" },
       { key: "margin", label: "Margin", kind: "box" },
     ],
   },
   {
-    label: "Border",
+    label: "Border", icon: "border", tab: "appearance",
     props: [
       { key: "borderWidth", label: "Width", kind: "length" },
       { key: "borderStyle", label: "Style", kind: "enum", values: ["none", "solid", "dashed", "dotted"] },
@@ -80,15 +98,16 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Visibility and shadow",
-    props: [
-      { key: "shadow", label: "Shadow", kind: "enum", values: ["none", "small", "medium", "large"] },
-      { key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] },
-    ],
+    label: "Visibility", message: "inspector.visibility", icon: "hidden", tab: "layout",
+    props: [{ key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] }],
+  },
+  {
+    label: "Shadow", icon: "shadow", tab: "appearance",
+    props: [{ key: "shadow", label: "Shadow", kind: "enum", values: ["none", "small", "medium", "large"] }],
   },
   {
     // S5 (R16): the atlas's Effects, Texture, Fixed/Scroll and Video.
-    label: "Gradient and texture",
+    label: "Gradient and texture", icon: "gradient", tab: "appearance",
     pending: !ready.regionDepth,
     props: [
       { key: "backgroundOverlay", label: "Overlay colour", kind: "color" },
@@ -110,7 +129,7 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
   {
     // S6b (R18): the atlas's Angle and Entrance effects. An animation
     // plays once as the page opens, never with reduced motion.
-    label: "Motion",
+    label: "Motion", icon: "history", tab: "motion",
     pending: !ready.s6b,
     props: [
       { key: "rotate", label: "Rotate (degrees)", kind: "angle" },
@@ -121,6 +140,8 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
 ];
 
 export const styleProps: StyleProp[] = styleSections.flatMap((s) => s.props);
+const styleTabByKey = new Map(styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)));
+export const inspectorStyleTab = (key: string): StyleTab => styleTabByKey.get(key) ?? "appearance";
 
 // wholeProps cannot differ per device and apply only to containers and the
 // page body (design.WholeProps): targets add markup for them, not CSS.

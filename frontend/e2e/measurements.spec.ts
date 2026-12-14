@@ -14,7 +14,7 @@ test("shows actual canvas measurements and edits dimensions by typing or nudging
   await expect(size).toHaveText(await dims());
   await iframe.evaluate((frame: HTMLIFrameElement) => Object.assign(frame, { beforeSizing: frame.contentDocument }));
 
-  await inspector.getByRole("tab", { name: "Appearance" }).click();
+  await inspector.getByRole("tab", { name: "Layout" }).click();
   const width = inspector.locator("#st-boxWidth");
   await width.fill("240");
   await expect(heading).toHaveCSS("width", "240px");
@@ -67,6 +67,7 @@ test("shows actual canvas measurements and edits dimensions by typing or nudging
   await expect(heading).toHaveCSS("width", "266px");
   await previews.getByRole("button", { name: "Desktop", exact: true }).click();
   await expect(heading).toHaveCSS("width", "240px");
+  await inspector.getByRole("tab", { name: "Appearance" }).click();
   await inspector.getByText("Rendered on the canvas", { exact: true }).click();
   await expect(inspector.getByText("Corner radius", { exact: true })).toBeVisible();
   await expect(inspector.getByText("Background", { exact: true }).last()).toBeVisible();
@@ -80,4 +81,47 @@ test("shows actual canvas measurements and edits dimensions by typing or nudging
   await expect(heading).toHaveCSS("height", "80px");
   await previews.getByRole("button", { name: "Mobile", exact: true }).click();
   await expect(heading).toHaveCSS("width", "180px");
+});
+
+
+test("keeps Inspector lens, disclosures and device while comparing different elements", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Compare inspector");
+
+  const canvas = page.frameLocator("iframe.canvas");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const headings = canvas.getByRole("heading", { name: "What we do" });
+  await headings.click();
+  const tabs = inspector.getByRole("tablist", { name: "Element properties" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Content", "Layout", "Appearance", "Motion"]);
+  await tabs.getByRole("tab", { name: "Content" }).focus();
+  await page.keyboard.press("ArrowRight");
+  const layout = tabs.getByRole("tab", { name: "Layout" });
+  await expect(layout).toBeFocused();
+  await expect(layout).toHaveAttribute("aria-selected", "true");
+  await inspector.getByText("Size limits", { exact: true }).click();
+  const maxWidth = inspector.getByRole("textbox", { name: "Max width", exact: true });
+  await expect(maxWidth).toBeVisible();
+  await inspector.locator('[data-breakpoint="mobile"]').click();
+  await maxWidth.fill("250px");
+  const otherHeading = canvas.getByRole("heading", { level: 1 }).first();
+  await otherHeading.click();
+  await expect(layout).toHaveAttribute("aria-selected", "true");
+  await expect(inspector.locator('[data-breakpoint="mobile"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(maxWidth).toBeVisible();
+  await expect(maxWidth).not.toHaveValue("250px");
+  await headings.click();
+  await expect(maxWidth).toHaveValue("250px");
+
+  await layout.focus();
+  await page.keyboard.press("End");
+  await expect(tabs.getByRole("tab", { name: "Motion" })).toBeFocused();
+  await expect(inspector.getByLabel("Entrance", { exact: true })).toBeVisible();
+  await expect(maxWidth).toBeHidden();
+
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Container", exact: true }).click();
+  await page.locator('[data-command="container-add"]').click();
+  await page.getByRole("dialog", { name: "Add container" }).getByRole("button", { name: "Add stacked group" }).click();
+  await expect(inspector.locator(".inspector-selection-detail")).toContainText(/group/i);
+  await expect(tabs.getByRole("tab", { name: "Motion" })).toHaveAttribute("aria-selected", "true");
 });

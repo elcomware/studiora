@@ -13,6 +13,9 @@ const blockIcons = new Map<string, IconName>([
   ["part", "part"], ["post-list", "posts"], ["breadcrumbs", "breadcrumbs"],
 ]);
 
+export const structureIcon = (node: DNode): IconName =>
+  blockIcons.get(node.type) ?? (spec(node.type)?.container ? "group" : "part");
+
 function OutlineLabel({ icon, label }: { icon: IconName; label: string }) {
   return <span className="outline-label">
     <Icon name={icon} size={16} />
@@ -102,7 +105,7 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails }: Omit
         aria-current={selected === path ? "true" : undefined} data-outline-path={path}
         aria-label={label} aria-describedby={details != null ? detailsId : undefined}
         title={label} onClick={() => onSelect(path)}>
-        <OutlineLabel icon={blockIcons.get(node.type) ?? (hasChildren ? "group" : "part")} label={label} />
+        <OutlineLabel icon={structureIcon(node)} label={label} />
         {details != null && <small id={detailsId} className="outline-node-meta">{details}</small>}
       </button>
     </div>

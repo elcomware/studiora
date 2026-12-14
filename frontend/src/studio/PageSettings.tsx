@@ -1,6 +1,7 @@
 import { copyPageLayout, templateFor } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
+import { PropertySection } from "./PropertySection";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
 
 export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, select?: string) => void }) {
@@ -15,66 +16,70 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
   const seo = page.seo ?? {};
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
-    <div className="tool-fields">
-      <div className="field compact">
-        <label htmlFor="pg-title">{text("studio.title")}</label>
-        <input
-          id="pg-title"
-          value={page.title}
-          onChange={(e) => props.onChange(updatePage(doc, page.id, { title: e.target.value }))}
-        />
-      </div>
-      {!page.home && (
+    <div className="page-settings-fields">
+      <PropertySection title={text("studio.pageDetails")} icon="page" open>
         <div className="field compact">
-          <label htmlFor="pg-slug">{text("studio.address")}</label>
+          <label htmlFor="pg-title">{text("studio.title")}</label>
           <input
-            id="pg-slug"
-            value={page.slug}
-            onChange={(e) => props.onChange(updatePage(doc, page.id, { slug: e.target.value }))}
+            id="pg-title"
+            value={page.title}
+            onChange={(e) => props.onChange(updatePage(doc, page.id, { title: e.target.value }))}
           />
         </div>
-      )}
-      <div className="field compact">
-        <label htmlFor="pg-status">{text("studio.status")}</label>
-        <select
-          id="pg-status"
-          value={page.status}
-          onChange={(e) =>
-            props.onChange(
-              updatePage(doc, page.id, {
-                status: e.target.value as "draft" | "publish",
-              }),
-            )
-          }
-        >
-          <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
-          <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
-        </select>
-      </div>
-      <div className="field compact">
-        <label htmlFor="pg-template">{text("studio.template")}</label>
-        <select
-          id="pg-template"
-          value={page.template ?? ""}
-          onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
-        >
-          <option value="">{text(page.home ? "studio.autoHomeTemplate" : "studio.autoPageTemplate")}</option>
-          {doc.templates?.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-        <div className="tool-row">
-          <button type="button" disabled={!templateFor(doc, page)} onClick={() => {
-            const copy = copyPageLayout(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
-            if (copy) props.onChange(copy.doc);
-          }}>{text("studio.copyPageLayout")}</button>
+        {!page.home && (
+          <div className="field compact">
+            <label htmlFor="pg-slug">{text("studio.address")}</label>
+            <input
+              id="pg-slug"
+              value={page.slug}
+              onChange={(e) => props.onChange(updatePage(doc, page.id, { slug: e.target.value }))}
+            />
+          </div>
+        )}
+        <div className="field compact">
+          <label htmlFor="pg-status">{text("studio.status")}</label>
+          <select
+            id="pg-status"
+            value={page.status}
+            onChange={(e) =>
+              props.onChange(
+                updatePage(doc, page.id, {
+                  status: e.target.value as "draft" | "publish",
+                }),
+              )
+            }
+          >
+            <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
+            <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
+          </select>
         </div>
-        <small className="muted">{text("studio.copyPageLayoutHelp")}</small>
-      </div>
+      </PropertySection>
+      <PropertySection title={text("studio.pageLayoutSettings")} icon="template" open>
+        <div className="field compact">
+          <label htmlFor="pg-template">{text("studio.template")}</label>
+          <select
+            id="pg-template"
+            value={page.template ?? ""}
+            onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
+          >
+            <option value="">{text(page.home ? "studio.autoHomeTemplate" : "studio.autoPageTemplate")}</option>
+            {doc.templates?.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <div className="tool-row">
+            <button type="button" disabled={!templateFor(doc, page)} onClick={() => {
+              const copy = copyPageLayout(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
+              if (copy) props.onChange(copy.doc);
+            }}>{text("studio.copyPageLayout")}</button>
+          </div>
+          <small className="muted">{text("studio.copyPageLayoutHelp")}</small>
+        </div>
+      </PropertySection>
       {!page.home && !!doc.site?.locales?.length && (
-        <>
+        <PropertySection title={text("studio.contentLanguage")} icon="defaults">
           <div className="field compact">
             <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
             <select id="pg-language" value={locale} disabled={translations.length > 0}
@@ -95,10 +100,9 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
               <small className="muted">{text("studio.translationHelp")}</small>
             </div>
           )}
-        </>
+        </PropertySection>
       )}
-      <details>
-        <summary>{text("studio.seo")}</summary>
+      <PropertySection title={text("studio.seo")} icon="search">
         <div className="field compact">
           <label htmlFor="pg-seo-title">{text("studio.seoTitle")}</label>
           <input
@@ -130,7 +134,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
           </label>
           <small className="muted">{text("studio.hideSearchHelp")}</small>
         </div>
-      </details>
+      </PropertySection>
       <p className="muted small">{text("studio.pageHelp")}</p>
     </div>
   );

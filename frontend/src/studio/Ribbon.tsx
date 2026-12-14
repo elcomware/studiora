@@ -30,16 +30,25 @@ export type Command = {
   keywords?: string;
   action?: "add" | "select";
   opensDialog?: boolean;
+  // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
+  navigatesRibbon?: boolean;
 };
 
-export type Group = { label: string; commands: Command[] };
+export type Group = { label: string; commands: Command[]; hidden?: boolean };
 export type Tab = {
   id: string;
   label: string;
   groups: Group[];
   contextual?: boolean;
+  contextRelevant?: boolean;
   empty?: string;
 };
+
+// Keep an explicitly opened region available. Other regions are exposed
+// only when the selection pertains to them, but stay in command search.
+export function visibleRibbonTabs(tabs: Tab[], active: string): Tab[] {
+  return tabs.filter((tab) => tab.contextRelevant !== false || tab.id === active);
+}
 
 export function Ribbon(props: {
   tabs: Tab[];
@@ -63,7 +72,8 @@ export function Ribbon(props: {
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(false);
-  const tab = props.tabs.find((t) => t.id === props.active) ?? props.tabs[0];
+  const tabs = visibleRibbonTabs(props.tabs, props.active);
+  const tab = tabs.find((t) => t.id === props.active) ?? tabs[0];
   const showingPeek = props.collapsed && peek && !props.fileOpen && !props.palette;
   const showingPanel = !props.collapsed || showingPeek;
   const collapseLabel = text(showingPeek ? "ribbon.pin" : props.collapsed ? "ribbon.expand" : "ribbon.collapse");
@@ -115,13 +125,30 @@ export function Ribbon(props: {
         <button className="ribbon-file" aria-haspopup="menu" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
           {text("ribbon.file")}
         </button>
-        <div className="ribbon-tablist" role="tablist" aria-label={text("ribbon.title")}>
-          {props.tabs.map((t) => (
+        <div
+          className="ribbon-tablist"
+          role="tablist"
+          aria-label={text("ribbon.title")}
+          onKeyDown={(event) => {
+            const index = tabs.findIndex((tab) => event.target === document.getElementById(`tab-${tab.id}`));
+            if (index < 0) return;
+            const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+              : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length
+              : event.key === "ArrowRight" ? (index + 1) % tabs.length : -1;
+            if (nextIndex < 0) return;
+            event.preventDefault();
+            const next = tabs[nextIndex];
+            props.onActivate(next.id);
+            document.getElementById(`tab-${next.id}`)?.focus();
+          }}
+        >
+          {tabs.map((t) => (
             <button
               key={t.id}
               role="tab"
               id={`tab-${t.id}`}
               aria-selected={t.id === tab.id}
+              tabIndex={t.id === tab.id ? 0 : -1}
               aria-controls="ribbon-panel"
               className={t.contextual ? "contextual" : undefined}
               onClick={() => {
@@ -168,7 +195,13 @@ export function Ribbon(props: {
           ref={panel}
           hidden={!showingPanel}
           onClick={(event) => {
-            if (!showingPeek || !(event.target as Element).closest("button.cmd")) return;
+            const command = (event.target as Element).closest<HTMLButtonElement>("button.cmd");
+            if (!command) return;
+            if (command.dataset.ribbonNavigation !== undefined) {
+              requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
+              return;
+            }
+            if (!showingPeek) return;
             if (panel.current?.contains(document.activeElement))
               root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
             setPeek(false);
@@ -176,7 +209,7 @@ export function Ribbon(props: {
         >
           {tab.empty && <p className="muted small ribbon-empty">{caption(tab.empty)}</p>}
           <div className="ribbon-groups">
-            {tab.groups.map((g) => (
+            {tab.groups.filter((g) => !g.hidden).map((g) => (
               <section key={g.label} className="ribbon-group" aria-label={caption(g.label)}>
                 <div className="ribbon-commands">
                   {layout(g.commands).map((item) =>
@@ -241,6 +274,7 @@ export function CommandButton(props: { c: Command; compact?: boolean }) {
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
       title={why ? `${label}: ${why}` : label}
       data-command={c.id}
+      data-ribbon-navigation={c.navigatesRibbon ? "" : undefined}
     >
       <Icon name={c.icon} />
       <span>{label}</span>

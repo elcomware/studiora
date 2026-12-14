@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { addPostTemplates, findFirst, getNode, parentOf, type Doc, type PostView } from "./doc";
 import { ready } from "./ready";
 import { studioTabs, type TabContext } from "./tabs";
+import { visibleRibbonTabs } from "./Ribbon";
 
 const simple = (): Doc => JSON.parse(simpleJSON);
 
@@ -78,8 +79,7 @@ describe("ribbon", () => {
           "Content",
           "Sidebar",
           "Footer",
-          "Widget areas",
-          "Elements",
+          "Regions",
         ]),
       );
       for (const tab of tabs)
@@ -97,25 +97,55 @@ describe("ribbon", () => {
           }
     }
   };
-  it("follows TemplateToaster's region tabs, in order, each region with its style groups", () => {
-    const tabs = studioTabs(context(simple()));
-    expect(tabs.filter((t) => !t.contextual).map((t) => t.label)).toEqual([
-      "General",
-      "Body",
-      "Container",
-      "Header",
-      "Menu",
-      "Slideshow",
-      "Content",
-      "Sidebar",
-      "Footer",
-      "Widget areas",
-      "Elements",
+  it("starts with task tabs and shows named regions only when applicable", () => {
+    const doc = simple();
+    const tabs = studioTabs(context(doc));
+    expect(visibleRibbonTabs(tabs, "general").slice(0, 5).map((t) => t.label)).toEqual([
+      "General", "Container", "Content", "Menu", "Regions",
     ]);
+    for (const id of ["body", "header", "footer", "slideshow", "sidebar"])
+      expect(visibleRibbonTabs(tabs, "general").find((tab) => tab.id === id)).toBeUndefined();
+    expect(visibleRibbonTabs(tabs, "sidebar").some((tab) => tab.id === "sidebar")).toBe(true);
+    const header = studioTabs(context(doc, "part:header/0"));
+    expect(visibleRibbonTabs(header, "content").some((tab) => tab.id === "header")).toBe(true);
+    expect(visibleRibbonTabs(header, "content").some((tab) => tab.id === "footer")).toBe(false);
+  });
+
+  it("opens region tools explicitly and selects the visible region without editing", () => {
+    const select = vi.fn(), activateTab = vi.fn(), edit = vi.fn();
+    const doc = simple();
+    const tabs = studioTabs({ ...context(doc), activateTab, select, edit });
+    const regions = tabs.find((t) => t.id === "regions")!;
+    const commands = regions.groups.flatMap((g) => g.commands);
+    expect(commands.map((c) => c.id)).toEqual([
+      "region-open-body", "region-open-header", "region-open-footer", "region-open-slideshow", "region-open-sidebar",
+    ]);
+    commands.find((c) => c.id === "region-open-header")!.run?.();
+    expect(activateTab).toHaveBeenCalledWith("header");
+    expect(select).toHaveBeenCalledWith("part:header/0");
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("puts all structural insertion together and text, media and widgets in Content", () => {
+    const openHeroPatterns = vi.fn();
+    const tabs = studioTabs({ ...context(simple()), openHeroPatterns });
+    const find = (id: string) => tabs.filter(t => t.groups.some(g => g.commands.some(c => c.id === id))).map(t => t.id);
+    for (const id of ["container-add", "insert-columns", "insert-group", "rows", "insert-slideshow", "add-hero",
+      "hero-patterns", "header-add-container", "footer-add-container", "footer-columns", "area-row-2"])
+      expect(find(id), id).toEqual(["container"]);
+    for (const id of ["insert-heading", "insert-image", "insert-icon", "widget-area", "area-in-header"])
+      expect(find(id), id).toEqual(["content"]);
+    expect(tabs.some((t) => t.id === "elements")).toBe(false);
+    regionCommand({ ...context(simple()), openHeroPatterns }, "hero-patterns").run?.();
+    expect(openHeroPatterns).toHaveBeenCalledOnce();
+  });
+
+  it("keeps structural and region formatting groups", () => {
+    const tabs = studioTabs(context(simple()));
     for (const id of ["container", "header", "menu", "slideshow", "sidebar", "footer"]) {
       const groups = tabs.find((t) => t.id === id)!.groups.map((g) => g.label);
-      // Atlas order: the tab's first group, then Background, Layout, Effects.
-      expect(groups.slice(1, 4), id).toEqual(["Background", "Layout", "Effects"]);
+      const styleGroups = groups.slice(groups.indexOf("Background"), groups.indexOf("Background") + 3);
+      expect(styleGroups, id).toEqual(["Background", "Layout", "Effects"]);
       const layout = tabs.find((t) => t.id === id)!.groups.find((g) => g.label === "Layout")!;
       expect(layout.commands.every((c) => c.small)).toBe(true);
     }
@@ -197,12 +227,12 @@ describe("ribbon arrangement boundaries", () => {
 });
 
 it("opens responsive styles without switching the selected scope", () => {
-  const appearanceClick = vi.fn(), scopeClick = vi.fn(), focus = vi.fn();
+  const layoutClick = vi.fn(), scopeClick = vi.fn(), focus = vi.fn();
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => cb(0));
   vi.stubGlobal("document", {
     querySelector: (selector: string) => {
-      if (selector === '.inspector [data-inspector-tab="appearance"]') {
-        return { getAttribute: () => "false", click: appearanceClick };
+      if (selector === '.inspector [data-inspector-tab="layout"]') {
+        return { getAttribute: () => "false", click: layoutClick };
       }
       if (selector === '.inspector .style-editor [data-breakpoint][aria-pressed="true"]') {
         return { title: "Mobile uniquement (moins de 600 px)", click: scopeClick, focus };
@@ -216,9 +246,38 @@ it("opens responsive styles without switching the selected scope", () => {
     const commands = studioTabs(context(doc, heading)).find((t) => t.id === "format")!
       .groups.flatMap((group) => group.commands);
     commands.find((c) => c.id === "box-devices")!.run?.();
-    expect(appearanceClick).toHaveBeenCalledOnce();
+    expect(layoutClick).toHaveBeenCalledOnce();
     expect(focus).toHaveBeenCalledOnce();
     expect(scopeClick).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  ["box-padding", "layout", "padding"],
+  ["box-bg", "appearance", "background"],
+  ["entrance", "motion", "animation"],
+])("opens the tab that owns %s before focusing its field", (id, tab, prop) => {
+  const open = vi.fn(), focus = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => cb(0));
+  vi.stubGlobal("document", {
+    querySelector: (selector: string) => {
+      if (selector === `.inspector [data-inspector-tab="${tab}"]`) return { getAttribute: () => "false", click: open };
+      if (selector === ".inspector .style-editor") return {
+        querySelector: (field: string) => field.startsWith(`[id="st-${prop}"]`) && {
+          closest: () => null, focus, scrollIntoView() {},
+        },
+      };
+      return null;
+    },
+  });
+  try {
+    const doc = simple();
+    const heading = findFirst(doc, "page:home", "heading");
+    regionCommand(context(doc, heading), id).run?.();
+    expect(open).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -258,7 +317,7 @@ describe("container and selection commands", () => {
 
   it("offers a picker for a selected part even without an open page", () => {
     const openContainers = vi.fn();
-    const add = command({ ...context(simple(), "part:header/0"), page: undefined, openContainers }, "add-container");
+    const add = command({ ...context(simple(), "part:header/0"), page: undefined, openContainers }, "container-add");
     expect(add.disabled).toBeUndefined();
     add.run?.();
     expect(openContainers).toHaveBeenCalledWith(false);
@@ -323,6 +382,17 @@ describe("region insertion", () => {
 });
 
 describe("active template sidebar", () => {
+  it("selects the new sidebar so its regional tools are discoverable", () => {
+    const doc = simple();
+    const edit = vi.fn();
+    const add = regionCommand({ ...context(doc), edit }, "sidebar");
+    expect(add.label).toBe("Add sidebar");
+    add.run?.();
+    const [next, selected] = edit.mock.calls[0];
+    expect(selected).toBe("part:sidebar/0");
+    expect(visibleRibbonTabs(studioTabs(context(next, selected)), "container").some((tab) => tab.id === "sidebar")).toBe(true);
+  });
+
   it.each(["", "single"] as const)("targets its sidebar instead of the first sidebar (%s)", (view) => {
     const doc = addPostTemplates(simple())!;
     const page = doc.pages![0];
@@ -432,4 +502,14 @@ it("adds a populated first navigation to a blank site's visible header", () => {
   expect(next.menus[0].items.map((item: { page: string }) => item.page)).toEqual(["home", "work"]);
   expect(doc.menus).toEqual([]);
   expect(regionCommand(context(next), "select-menu").disabled).toBeUndefined();
+});
+
+it("offers the language switcher with navigation tools before any menu is selected", () => {
+  const doc = simple();
+  doc.site = { ...doc.site, locales: [{ tag: "fr", label: "Français" }] };
+  const tabs = studioTabs(context(doc, "page:home/0"));
+  const menu = tabs.find((tab) => tab.id === "menu")!;
+  const command = menu.groups.flatMap((group) => group.commands).find((cmd) => cmd.id === "menu-language-switcher");
+  expect(command?.label).toBe("Language switcher");
+  expect(command?.disabled).toBeUndefined();
 });

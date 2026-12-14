@@ -44,7 +44,7 @@ import { addMenu, addItem } from "./menus";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
-import { wholeProps } from "./styles";
+import { inspectorStyleTab, wholeProps, type InspectorTab } from "./styles";
 import { richCommand, richTypes, type RichCommand } from "./richtext";
 
 export type { Panel };
@@ -58,6 +58,8 @@ export type TabContext = {
   page: Page | undefined;
   selected: string;
   select: (path: string) => void;
+  activateTab?: (id: string) => void;
+  openHeroPatterns?: () => void;
   showPanel: (p: Panel, focusId?: string, target?: { menuId?: string; partId?: string }) => void;
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
@@ -307,13 +309,13 @@ export function placeCmd(
 
 // Element-only commands stay in the narrow Inspector, but open the
 // relevant tab before focusing a field.
-const selectInspectorTab = (tab: "content" | "appearance") => {
+const selectInspectorTab = (tab: InspectorTab) => {
   const button = document.querySelector<HTMLButtonElement>(`.inspector [data-inspector-tab="${tab}"]`);
   if (button?.getAttribute("aria-selected") === "false") button.click();
 };
 
-const focusInspectorContent = (id: string) => {
-  selectInspectorTab("content");
+const focusInspectorField = (id: string, tab: InspectorTab = "content") => {
+  selectInspectorTab(tab);
   requestAnimationFrame(() => document.getElementById(id)?.focus());
 };
 
@@ -337,7 +339,7 @@ function fieldCmd(
     pressed: undefined,
     run: () => {
       base.run?.();
-      requestAnimationFrame(() => focusInspectorContent(`f-${field}`));
+      requestAnimationFrame(() => focusInspectorField(`f-${field}`));
     },
   };
 }
@@ -354,7 +356,7 @@ function slideshowField(ctx: TabContext, id: string, label: string, icon: IconNa
     disabled: path ? undefined : "Add a slideshow first",
     run: () => {
       ctx.select(path);
-      requestAnimationFrame(() => focusInspectorContent(`f-${field}`));
+      requestAnimationFrame(() => focusInspectorField(`f-${field}`));
     },
   };
 }
@@ -467,7 +469,7 @@ function regionContainerCmd(ctx: TabContext, area: "header" | "footer"): Command
       ctx.selected : regionTarget(ctx.doc, part, "group");
   }
   return {
-    id: `${area}-add-container`, label: "Add container…", icon: "group", opensDialog: true,
+    id: `${area}-add-container`, label: area === "header" ? "Add in header…" : "Add in footer…", icon: "group", opensDialog: true,
     keywords: `${area} nested layout columns row stack grid`,
     disabled: part ? undefined : `This design has no ${area}`,
     run: () => { if (anchor) ctx.openContainers(false, anchor); },
@@ -543,7 +545,7 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
           icon: "sidebar",
           keywords: "aside column",
           disabled: !tpl ? "Add a page first" : add ? undefined : `The ${tpl.name} template has no content slot`,
-          run: () => add && ctx.edit(add),
+          run: () => { if (add) ctx.edit(add, regionBox({ ...ctx, doc: add }, "sidebar")); },
         },
   ];
   const placement: Command[] = [
@@ -740,7 +742,7 @@ function rowsCmd(ctx: TabContext): Command {
     keywords: "row cells columns layout grid",
     run: () => {
       ctx.select(row);
-      requestAnimationFrame(() => focusInspectorContent("row-layout"));
+      requestAnimationFrame(() => focusInspectorField("row-layout", "layout"));
     },
   };
 }
@@ -799,7 +801,7 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
 // focusStyle opens the selection's style section holding prop and puts the
 // cursor in that field (whichever device the editor shows).
 function focusStyle(prop: string) {
-  selectInspectorTab("appearance");
+  selectInspectorTab(inspectorStyleTab(prop));
   const selector = `[id="st-${prop}"], [id^="st-${prop}@"]`;
   const editor = () => document.querySelector<HTMLElement>(".inspector .style-editor");
   const focus = () => {
@@ -813,18 +815,20 @@ function focusStyle(prop: string) {
       again?.scrollIntoView({ block: "nearest" });
     });
   };
-  const all = editor()?.querySelector<HTMLButtonElement>('[data-breakpoint="all"][aria-pressed="false"]');
-  if (wholeProps.includes(prop) && all) {
-    all.click();
-    requestAnimationFrame(focus);
-  } else {
-    requestAnimationFrame(focus);
-  }
+  requestAnimationFrame(() => {
+    const all = editor()?.querySelector<HTMLButtonElement>('[data-breakpoint="all"][aria-pressed="false"]');
+    if (wholeProps.includes(prop) && all) {
+      all.click();
+      requestAnimationFrame(focus);
+    } else {
+      focus();
+    }
+  });
 }
 
 const selectStyle = (ctx: TabContext, prop: string) => {
   ctx.select(ctx.selected);
-  focusStyle(prop);
+  requestAnimationFrame(() => focusStyle(prop));
 };
 
 // boxCmd opens the selection's style editor at a property; until both
@@ -852,6 +856,81 @@ const richCmd = (ctx: TabContext, id: string, label: string, icon: IconName, cmd
     });
   },
 });
+
+function elementGroups(ctx: TabContext): Group[] {
+  return [
+    {
+      label: "Text",
+      commands: [
+        insertCmd(ctx, "heading", "heading"),
+        insertCmd(ctx, "paragraph", "paragraph"),
+        insertCmd(ctx, "button", "button"),
+      ],
+    },
+    {
+      label: "Media",
+      commands: [
+        insertCmd(ctx, "image", "image"),
+        insertCmd(ctx, "video", "video"),
+        s6b("R21", insertCmd(ctx, "embed", "video")),
+        s6b("R21", insertCmd(ctx, "map", "pin")),
+        {
+          id: "images",
+          label: "Images",
+          icon: "upload",
+          run: () => ctx.showPanel("assets"),
+          keywords: "upload assets media pictures logo",
+        },
+      ],
+    },
+    {
+      label: "More",
+      commands: [
+        insertCmd(ctx, "list", "list"),
+        insertCmd(ctx, "quote", "quote"),
+        insertCmd(ctx, "separator", "separator"),
+        insertCmd(ctx, "icon", "star"),
+        insertCmd(ctx, "table", "table"),
+      ],
+    },
+    {
+      label: "Contact",
+      commands: [{ ...insertCmd(ctx, "contact-form", "form"), keywords: "contact email enquiry inquiry form message" }],
+    },
+    {
+      label: "Styles",
+      commands: [
+        s6b("R18", {
+          id: "content-defaults",
+          label: "Text and tables",
+          icon: "palette",
+          keywords: "paragraph quote line separator list table defaults element styles",
+          run: () => ctx.showPanel("el-content"),
+        }),
+        s7({
+          id: "post-defaults",
+          label: "Posts and widgets",
+          icon: "posts",
+          keywords: "post title hover meta date author widget title breadcrumbs pagination defaults element styles colours",
+          run: () => ctx.showPanel("el-posts"),
+        }),
+      ],
+    },
+    {
+      label: "Clipboard",
+      commands: [
+        { ...pasteCmd(ctx), small: false },
+        {
+          id: "library",
+          label: "Library…",
+          icon: "library",
+          keywords: "saved sections bookmark reuse",
+          run: ctx.openLibrary,
+        },
+      ],
+    },
+  ];
+}
 
 function baseTabs(ctx: TabContext): Tab[] {
   const { doc, page, selected } = ctx;
@@ -1021,7 +1100,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Edit",
-          commands: [selectIn(ctx, "select-header", "Select header", "header", "header"), regionContainerCmd(ctx, "header")],
+          commands: [selectIn(ctx, "select-header", "Select header", "header", "header")],
         },
         {
           label: "Branding",
@@ -1162,10 +1241,14 @@ function baseTabs(ctx: TabContext): Tab[] {
             },
           ],
         },
-        regionAdds(ctx, "menu", ctx.doc.site?.locales?.length ? [
-          addCmd(ctx, "menu", "menu-language-switcher", "Language switcher", "menu", "language-switcher",
-            "visitor language translations localized pages"),
-        ] : []),
+        ...(ctx.doc.site?.locales?.length ? [{
+          label: "Languages",
+          commands: [
+            addCmd(ctx, "menu", "menu-language-switcher", "Language switcher", "menu", "language-switcher",
+              "visitor language translations localized pages"),
+          ],
+        }] : []),
+        regionAdds(ctx, "menu"),
       ],
     },
     {
@@ -1174,7 +1257,10 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Slides",
-          commands: [insertCmd(ctx, "slideshow", "slides")],
+          commands: slideshowPath(ctx) ? [{
+            id: "select-slideshow", label: "Select slideshow", icon: "slides",
+            run: () => ctx.select(slideshowPath(ctx)),
+          }] : [openContainerTab(ctx, "slideshow")],
         },
         {
           label: "Playback",
@@ -1244,10 +1330,6 @@ function baseTabs(ctx: TabContext): Tab[] {
             },
           ],
         },
-        {
-          label: "Columns",
-          commands: [insertCmd(ctx, "columns", "columns"), insertCmd(ctx, "group", "group"), rowsCmd(ctx)],
-        },
         ...postGroups(ctx),
       ],
     },
@@ -1257,7 +1339,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Sidebar",
-          commands: sidebarCmds(ctx).main,
+          commands: regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : [openContainerTab(ctx, "sidebar")],
         },
         {
           label: "Placement",
@@ -1272,13 +1354,12 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Edit",
-          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer"), regionContainerCmd(ctx, "footer")],
+          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer")],
         },
         {
           label: "Content",
           commands: [
             placeCmd(ctx, "copyright", "Copyright", "copyright", "footer", "copyright", ["paragraph", "menu"], "year holder"),
-            placeCmd(ctx, "footer-columns", "Footer columns", "columns", "footer", "columns", ["paragraph"], "layout"),
             placeCmd(
               ctx,
               "footer-social",
@@ -1306,88 +1387,6 @@ function baseTabs(ctx: TabContext): Tab[] {
               keywords: "footer layout gallery",
               disabled: regionPart(ctx, "footer") ? undefined : "This design has no footer",
               run: () => ctx.showPanel("footer-presets", undefined, { partId: regionPart(ctx, "footer")?.id }),
-            },
-          ],
-        },
-      ],
-    },
-    {
-      id: "elements",
-      label: "Elements",
-      groups: [
-        {
-          label: "Text",
-          commands: [
-            insertCmd(ctx, "heading", "heading"),
-            insertCmd(ctx, "paragraph", "paragraph"),
-            insertCmd(ctx, "button", "button"),
-          ],
-        },
-        {
-          label: "Media",
-          commands: [
-            insertCmd(ctx, "image", "image"),
-            insertCmd(ctx, "video", "video"),
-            s6b("R21", insertCmd(ctx, "embed", "video")),
-            s6b("R21", insertCmd(ctx, "map", "pin")),
-            {
-              id: "images",
-              label: "Images",
-              icon: "upload",
-              run: () => ctx.showPanel("assets"),
-              keywords: "upload assets media pictures logo",
-            },
-          ],
-        },
-        {
-          label: "Layout",
-          commands: [
-            containerCmd(ctx, "add-container"), addHeroCmd(ctx), insertCmd(ctx, "spacer", "spacer"),
-          ],
-        },
-        {
-          label: "More",
-          commands: [
-            insertCmd(ctx, "list", "list"),
-            insertCmd(ctx, "quote", "quote"),
-            insertCmd(ctx, "separator", "separator"),
-            insertCmd(ctx, "icon", "star"),
-            insertCmd(ctx, "table", "table"),
-          ],
-        },
-        {
-          label: "Contact",
-          commands: [{ ...insertCmd(ctx, "contact-form", "form"), keywords: "contact email enquiry inquiry form message" }],
-        },
-        {
-          label: "Styles",
-          commands: [
-            s6b("R18", {
-              id: "content-defaults",
-              label: "Text and tables",
-              icon: "palette",
-              keywords: "paragraph quote line separator list table defaults element styles",
-              run: () => ctx.showPanel("el-content"),
-            }),
-            s7({
-              id: "post-defaults",
-              label: "Posts and widgets",
-              icon: "posts",
-              keywords: "post title hover meta date author widget title breadcrumbs pagination defaults element styles colours",
-              run: () => ctx.showPanel("el-posts"),
-            }),
-          ],
-        },
-        {
-          label: "Clipboard",
-          commands: [
-            { ...pasteCmd(ctx), small: false },
-            {
-              id: "library",
-              label: "Library…",
-              icon: "library",
-              keywords: "saved sections bookmark reuse",
-              run: ctx.openLibrary,
             },
           ],
         },
@@ -1479,7 +1478,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "link",
               small: true,
               keywords: "one page section id #",
-              run: () => { ctx.select(ctx.selected); focusInspectorContent("f-anchor"); },
+              run: () => { ctx.select(ctx.selected); focusInspectorField("f-anchor"); },
             }),
           ],
         },
@@ -1507,7 +1506,7 @@ function baseTabs(ctx: TabContext): Tab[] {
                   run: () => {
                     ctx.select(ctx.selected);
                     requestAnimationFrame(() => {
-                      selectInspectorTab("appearance");
+                      selectInspectorTab("layout");
                       requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(
                         '.inspector .style-editor [data-breakpoint][aria-pressed="true"]',
                       )?.focus());
@@ -1836,8 +1835,58 @@ function findInHeader(ctx: TabContext, type: string): string {
   return h ? findFirst(ctx.doc, `part:${h.id}`, type) : "";
 }
 
-// studioTabs is the ribbon: TemplateToaster's region tabs in its order,
-// each region with its own commands and its box's style groups.
+const regionEntries = [
+  ["body", "Body", "Edit body", "page"],
+  ["header", "Header", "Edit header", "header"],
+  ["footer", "Footer", "Edit footer", "footer"],
+  ["slideshow", "Slideshow", "Edit slideshow", "slides"],
+  ["sidebar", "Sidebar", "Edit sidebar", "sidebar"],
+] as const satisfies readonly (readonly [string, string, string, IconName])[];
+
+type RegionTab = (typeof regionEntries)[number][0];
+
+function selectedRegion(ctx: TabContext): RegionTab | undefined {
+  const path = parsePath(ctx.selected);
+  if (!path) return undefined;
+  for (let node = ctx.selected; node.includes("/"); node = parentOf(node)) {
+    if (getNode(ctx.doc, node)?.type === "slideshow") return "slideshow";
+  }
+  if (path.scope === "part") {
+    const area = ctx.doc.parts?.find((part) => part.id === path.id)?.area;
+    if ((area === "header" || area === "footer" || area === "sidebar") && regionPart(ctx, area)?.id === path.id) return area;
+  }
+  if (path.scope === "page" || path.scope === "template") return "body";
+}
+
+function openContainerTab(ctx: TabContext, region: "slideshow" | "sidebar"): Command {
+  return {
+    id: `open-${region}-containers`, label: "Open Container tools", icon: "group",
+    keywords: `add ${region} container layout`, navigatesRibbon: true,
+    run: () => ctx.activateTab?.("container"),
+  };
+}
+
+function regionsTab(ctx: TabContext, active?: RegionTab): Tab {
+  return {
+    id: "regions",
+    label: "Regions",
+    groups: [{
+      label: "Edit a site region",
+      commands: regionEntries.map(([region, title, label, icon]) => ({
+        id: `region-open-${region}`, label, icon, navigatesRibbon: true,
+        keywords: `${title} site region section controls`,
+        run: () => {
+          const path = region === "slideshow" ? slideshowPath(ctx) : region === "body" ? "" : regionBox(ctx, region);
+          if (active !== region) ctx.select(path);
+          ctx.activateTab?.(region);
+        },
+      })),
+    }],
+  };
+}
+
+// Build task tabs followed by selection and region tools. All commands
+// remain indexed by the finder, even while their tab is contextual.
 export function studioTabs(ctx: TabContext): Tab[] {
   const tabs = baseTabs(ctx);
   const header = regionPart(ctx, "header");
@@ -1861,6 +1910,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
         label: "Container",
         commands: [
           containerCmd(ctx, "container-add"),
+          rowsCmd(ctx),
+          insertCmd(ctx, "group", "group"),
           {
             id: "select-container",
             label: "Select container",
@@ -1878,39 +1929,83 @@ export function studioTabs(ctx: TabContext): Tab[] {
           },
         ],
       },
+      {
+        label: "Sections",
+        commands: [
+          addHeroCmd(ctx),
+          ...(ctx.openHeroPatterns ? [{
+            id: "hero-patterns", label: "Hero patterns…", icon: "template" as const,
+            keywords: "hero patterns section banner layout video overlay",
+            opensDialog: true, run: ctx.openHeroPatterns,
+          }] : []),
+          insertCmd(ctx, "slideshow", "slides"),
+          insertCmd(ctx, "spacer", "spacer"),
+          insertCmd(ctx, "columns", "columns"),
+        ],
+      },
+      {
+        label: "Region layouts",
+        commands: [
+          regionContainerCmd(ctx, "header"),
+          regionContainerCmd(ctx, "footer"),
+          placeCmd(ctx, "footer-columns", "Footer columns", "columns", "footer", "columns", ["paragraph"], "layout"),
+          ...(!regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : []),
+        ],
+      },
+      { label: "Row of areas", commands: [areaRowCmd(ctx, 2), areaRowCmd(ctx, 3), areaRowCmd(ctx, 4)] },
       ...regionStyle(ctx, "container", container, "The page's template has no content slot"),
     ],
   };
-  const areasTab: Tab = {
-    id: "widget-areas",
-    label: "Widget areas",
-    groups: [
-      {
-        label: "Areas",
-        commands: [
-          areaCmd(ctx),
-          (() => {
-            const first = (["header", "footer", "sidebar"] as const)
-              .map((a) => regionPart(ctx, a))
-              .map((p) => (p ? findFirst(ctx.doc, `part:${p.id}`, "area") : ""))
-              .find(Boolean);
-            return {
-              id: "select-area",
-              label: "Select area",
-              icon: "part",
-              keywords: "widget area region position",
-              disabled: first ? undefined : "No widget area yet",
-              run: () => ctx.select(first!),
-            } as Command;
-          })(),
-        ],
-      },
-      { label: "Add in", commands: [areaIn(ctx, "header"), areaIn(ctx, "sidebar"), areaIn(ctx, "footer")] },
-      { label: "Row of areas", commands: [areaRowCmd(ctx, 2), areaRowCmd(ctx, 3), areaRowCmd(ctx, 4)] },
-    ],
-  };
-  const at = (id: string) => tabs.findIndex((t) => t.id === id);
-  tabs.splice(at("body") + 1, 0, containerTab);
-  tabs.splice(at("footer") + 1, 0, areasTab);
-  return tabs;
+  const areaGroups: Group[] = [
+    {
+      label: "Widget areas",
+      commands: [
+        areaCmd(ctx),
+        (() => {
+          const first = (["header", "footer", "sidebar"] as const)
+            .map((a) => regionPart(ctx, a))
+            .map((p) => (p ? findFirst(ctx.doc, `part:${p.id}`, "area") : ""))
+            .find(Boolean);
+          return {
+            id: "select-area",
+            label: "Select area",
+            icon: "part",
+            keywords: "widget area region position",
+            disabled: first ? undefined : "No widget area yet",
+            run: () => ctx.select(first!),
+          } as Command;
+        })(),
+      ],
+    },
+    { label: "Place widget area", commands: [areaIn(ctx, "header"), areaIn(ctx, "sidebar"), areaIn(ctx, "footer")] },
+  ];
+
+  const get = (id: string) => tabs.find((tab) => tab.id === id)!;
+  const content = get("content");
+  const regionGroups: Group[] = [];
+  const selected = selectedRegion(ctx);
+  for (const [id, title] of [...regionEntries, ["menu", "Menu"]] as const) {
+    const source = get(id);
+    if (id !== "menu") {
+      source.contextual = true;
+      source.contextRelevant = selected === id;
+    }
+    const index = source.groups.findIndex((group) => group.label === "Add");
+    if (index >= 0) {
+      const [add] = source.groups.splice(index, 1);
+      regionGroups.push({
+        ...add, label: `${title} elements`,
+        hidden: id === "menu" ? getNode(ctx.doc, ctx.selected)?.type !== "menu" : selected !== id,
+      });
+    }
+  }
+  // Page creation, frequently inserted blocks, and widgets go before
+  // specialised template, post, and default-style commands.
+  const [pages, ...pageTools] = content.groups;
+  const elements = elementGroups(ctx);
+  const insertion = elements.filter((g) => g.label !== "Styles" && g.label !== "Clipboard");
+  content.groups = [pages, ...insertion, ...regionGroups, ...areaGroups, ...pageTools,
+    ...elements.filter((g) => !insertion.includes(g))];
+  return [get("general"), containerTab, content, get("menu"), regionsTab(ctx, selected),
+    ...regionEntries.map(([id]) => get(id)), ...["format", "editor", "table"].map(get)];
 }

@@ -1,6 +1,6 @@
 import styleGo from "../../../internal/domain/design/style.go?raw";
 import { describe, expect, it } from "vitest";
-import { inheritedStyle, matchesRenderedStyle, previewStyleDevice, styleCount, styleKey, styleProps, wholeProps } from "./styles";
+import { inspectorStyleTab, inheritedStyle, matchesRenderedStyle, previewStyleDevice, styleCount, styleKey, styleProps, wholeProps } from "./styles";
 
 // The Go table is the authority: same keys, kinds and allowed values.
 describe("style properties", () => {
@@ -18,6 +18,16 @@ describe("style properties", () => {
       expect(ts[g.key].kind, g.key).toBe(g.kind);
       expect(ts[g.key].values, g.key).toEqual(g.values);
     }
+  });
+
+  it("gives every authored style one Inspector lens", () => {
+    const tabs = (keys: string[]) => keys.map(inspectorStyleTab);
+    expect(tabs(["boxWidth", "boxHeight", "minWidth", "maxHeight", "padding", "margin", "hidden"]))
+      .toEqual(Array(7).fill("layout"));
+    expect(tabs(["background", "backgroundVideo", "fontFamily", "gradientAngle", "shadow", "borderRadius"]))
+      .toEqual(Array(6).fill("appearance"));
+    expect(tabs(["rotate", "animation", "animationDelay"])).toEqual(Array(3).fill("motion"));
+    expect(styleProps.every(({ key }) => ["layout", "appearance", "motion"].includes(inspectorStyleTab(key)))).toBe(true);
   });
 
   it("mirror design.WholeProps", () => {
