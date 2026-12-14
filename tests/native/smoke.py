@@ -16,10 +16,12 @@ BUTTONS = {"push button", "button", "menu item", "link"}
 
 
 def info(node):
+    parts = [node.name, node.description]
     try:
-        return " ".join(filter(None, [node.name, node.description, node.queryText().getText(0, -1)]))
+        parts.append(node.queryText().getText(0, -1))
     except (NotImplementedError, RuntimeError, AttributeError):
-        return node.name or ""
+        pass
+    return " ".join(filter(None, parts))
 
 
 def tree():
@@ -63,8 +65,13 @@ def visible(node):
     return states.contains(pyatspi.STATE_SHOWING) and states.contains(pyatspi.STATE_VISIBLE)
 
 
-def click(name, timeout=50, roles=BUTTONS):
-    control = wait(lambda n: n.name == name and n.getRoleName() in roles and visible(n), name, timeout)
+def click(name, timeout=50, roles=BUTTONS, prefix=False):
+    def matches(node):
+        actual = (node.name or "").casefold()
+        target = name.casefold()
+        label_matches = actual.startswith(target + " ") if prefix else actual == target
+        return label_matches and node.getRoleName() in roles and visible(node)
+    control = wait(matches, name, timeout)
     action = control.queryAction()
     for index in range(action.nActions):
         if action.getName(index).lower() in {"click", "press", "activate", "jump"} and action.doAction(index):
@@ -84,8 +91,8 @@ def main():
     with open(sys.argv[2], "w", encoding="utf-8") as log:
         app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
         try:
-            wait(lambda n: n.name == PROJECT and visible(n), "the seeded recent project")
-            click(PROJECT)
+            # WebKit includes the visible project folder in the recent button's accessible name.
+            click(PROJECT, prefix=True)
             click("Open Studio")
             wait(lambda n: n.name == "What we do" and visible(n), "the real WebKit design canvas")
             click("Live preview")
