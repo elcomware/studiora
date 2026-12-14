@@ -202,6 +202,7 @@ func (v *validator) run() {
 	if homes > 1 {
 		v.add("pages", "only one page can be the home page")
 	}
+	v.localizedPages()
 	for _, m := range d.Menus {
 		v.menuItems("menu:"+m.ID, m.Items, 1)
 	}

@@ -55,7 +55,7 @@ func (r *renderer) seoHead(p design.Page, title, description string) {
 	}
 	base := staticSEOBase(r.doc)
 	if base != "" {
-		canonical := seoPageURL(base, p)
+		canonical := base + r.doc.PageRoute(p)
 		r.w("<link rel=\"canonical\" href=\"%s\">\n", esc(canonical))
 		r.w("<meta property=\"og:url\" content=\"%s\">\n", esc(canonical))
 	}
@@ -78,13 +78,6 @@ func (r *renderer) seoHead(p design.Page, title, description string) {
 	r.w("<meta name=\"twitter:card\" content=\"%s\">\n", card)
 }
 
-func seoPageURL(base string, p design.Page) string {
-	if p.Home {
-		return base
-	}
-	return base + p.Slug + "/"
-}
-
 func addSitemap(src ports.Source, root string, files map[string][]byte) error {
 	base := staticSEOBase(src.Design)
 	if base == "" || src.Preview {
@@ -100,7 +93,7 @@ func addSitemap(src ports.Source, root string, files map[string][]byte) error {
 	}{XMLNS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
 	for _, p := range src.Design.Pages {
 		if p.Status == design.PagePublished && (p.SEO == nil || !p.SEO.NoIndex) {
-			sitemap.URLs = append(sitemap.URLs, sitemapURL{Location: seoPageURL(base, p)})
+			sitemap.URLs = append(sitemap.URLs, sitemapURL{Location: base + src.Design.PageRoute(p)})
 		}
 	}
 	raw, err := xml.MarshalIndent(sitemap, "", "  ")

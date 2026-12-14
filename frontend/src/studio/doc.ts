@@ -25,6 +25,11 @@ export interface SiteSEO {
   baseUrl?: string;
   shareImage?: string;
 }
+export interface ContentLocale {
+  tag: string;
+  label: string;
+  direction?: "ltr" | "rtl";
+}
 export interface Page {
   id: string;
   slug: string;
@@ -33,6 +38,8 @@ export interface Page {
   template?: string;
   home?: boolean;
   seo?: PageSEO;
+  language?: string;
+  translationOf?: string;
   nodes: DNode[] | null;
 }
 export interface Part {
@@ -71,6 +78,7 @@ export const productFields = ["title", "gallery", "price", "summary", "rating", 
 export type ProductField = (typeof productFields)[number];
 export interface SiteSettings {
   language?: string;
+  locales?: ContentLocale[];
   direction?: "" | "ltr" | "rtl";
   icon?: string;
   thumbnail?: string;
@@ -313,13 +321,15 @@ export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
 export function updatePage(
   doc: Doc,
   id: string,
-  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo">>,
+  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf">>,
 ): Doc {
   const next = clone(doc);
   const page = next.pages?.find((p) => p.id === id);
   if (!page) return doc;
   Object.assign(page, patch);
   if (page.template === "") delete page.template; // "" means automatic
+  if (page.language === "") delete page.language;
+  if (page.translationOf === "") delete page.translationOf;
   if (page.seo && !Object.values(page.seo).some(Boolean)) delete page.seo;
   return next;
 }
@@ -331,6 +341,7 @@ export function removePage(doc: Doc, id: string): Doc {
   if (!page || page.home) return doc;
   const next = clone(doc);
   next.pages = (next.pages ?? []).filter((p) => p.id !== id);
+  for (const remaining of next.pages) if (remaining.translationOf === id) delete remaining.translationOf;
   const unlinkItems = (items: MenuItem[] | null | undefined): MenuItem[] =>
     (items ?? []).filter((it) => it.page !== id).map((it) => ({ ...it, items: unlinkItems(it.items) }));
   for (const m of next.menus ?? []) m.items = unlinkItems(m.items);
@@ -380,12 +391,29 @@ export function updateSite(doc: Doc, patch: Partial<SiteSettings>): Doc {
   const next = clone(doc);
   const site: SiteSettings = { ...next.site, ...patch };
   if (site.seo && !Object.values(site.seo).some(Boolean)) delete site.seo;
+  if (!site.locales?.length) delete site.locales;
   for (const key of Object.keys(site) as (keyof SiteSettings)[]) {
     if (!site[key]) delete site[key];
   }
   if (Object.keys(site).length) next.site = site;
   else delete next.site;
   return next;
+}
+
+// Public languages are independent of the editor interface.
+export const languageTag = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+export const primaryLanguage = (doc: Doc): string => doc.site?.language || "en";
+export function alternateLanguage(doc: Doc, page: Page): string {
+  const key = (page.language ?? "").toLowerCase();
+  return doc.site?.locales?.find((locale) => locale.tag.toLowerCase() === key)?.tag ?? "";
+}
+export function translationParents(doc: Doc, page: Page): Page[] {
+  const language = alternateLanguage(doc, page).toLowerCase();
+  if (!language) return [];
+  const pages = doc.pages ?? [];
+  const used = new Set(pages.filter((p) => p.id !== page.id && alternateLanguage(doc, p).toLowerCase() === language).map((p) => p.translationOf));
+  return pages.filter((p) => p.id !== page.id && !p.translationOf && !alternateLanguage(doc, p) && !used.has(p.id) &&
+    (page.status === "draft" || p.status === "publish" || p.id === page.translationOf));
 }
 
 export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: string): Doc {
@@ -407,7 +435,8 @@ export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
 
 // templateFor is the template a page renders with (design.TemplateFor).
 export function templateFor(doc: Doc, page: Page | undefined): Template | undefined {
-  const tries = [page?.template ?? "", ...(page?.home ? ["front-page"] : []), "page", "index"];
+  const front = page?.home || (!!page?.translationOf && doc.pages?.some((p) => p.id === page.translationOf && p.home));
+  const tries = [page?.template ?? "", ...(front ? ["front-page"] : []), "page", "index"];
   for (const id of tries) {
     const t = id ? doc.templates?.find((x) => x.id === id) : undefined;
     if (t) return t;
@@ -1525,6 +1554,12 @@ export const specs: Spec[] = [
     },
     make: () => ({ type: "video", props: { src: "https://" } }),
   },
+  {
+    type: "language-switcher",
+    label: "Language switcher",
+    fields: [{ key: "label", label: "Accessible label", kind: "text" }],
+    make: () => ({ type: "language-switcher" }),
+  },
   // S7 (R19, ADR 0015): posts are designed in templates; their content
   // stays in the CMS. Pending until both targets compile them (ready.s7).
   ...s7Specs(),
@@ -1723,6 +1758,7 @@ export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] 
     if (s.templateOnly && scope !== "template") return false;
     if (s.notInPages && scope === "page") return false;
     if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;
+    if (s.type === "language-switcher" && !doc.site?.locales?.length) return false;
     return true;
   });
 }

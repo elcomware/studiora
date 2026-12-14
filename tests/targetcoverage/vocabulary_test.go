@@ -308,6 +308,22 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 					if checkS7Vocabulary(t, target, kind) {
 						return
 					}
+					if kind == design.NodeLanguageSwitcher {
+						src := source(t)
+						src.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}
+						nodePath := placeVocabulary(src.Design, design.Node{Type: design.NodeLanguageSwitcher})
+						src.Design.Pages = append(src.Design.Pages, design.Page{
+							ID: "accueil", Slug: "accueil", Title: "Accueil", Status: design.PagePublished, TranslationOf: "home", Language: "fr",
+						})
+						if reported(target, src, nodePath, "language-switcher") {
+							return
+						}
+						out := compile(t, target, src)
+						if !strings.Contains(string(out.files["coverage/index.html"]), `href="fr/" lang="fr"`) {
+							t.Fatal("language switcher neither rendered nor reported")
+						}
+						return
+					}
 					sample, ok := samples[kind]
 					if !ok {
 						t.Fatal("design node type needs a rendered sample or exact Compatibility assertion")

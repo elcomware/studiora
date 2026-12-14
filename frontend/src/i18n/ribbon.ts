@@ -4,6 +4,8 @@ import type { InterfaceLocale } from "./messages";
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
   Contact: "Contact",
+  "Language switcher": "Sélecteur de langue",
+  "Accessible label": "Libellé accessible",
   "Contact form": "Formulaire de contact",
   "Name field label": "Libellé du nom",
   "Email field label": "Libellé de l’adresse e-mail",

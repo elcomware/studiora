@@ -3,6 +3,9 @@ import { MenuEditor } from "./MenuEditor";
 import { useState } from "react";
 import {
   applyPartPreset,
+  alternateLanguage,
+  languageTag,
+  primaryLanguage,
   footerPresets,
   headerPresets,
   applyMenuPreset,
@@ -590,6 +593,62 @@ const PostDefaults = (p: PanelProps) => <ElementDefaults {...p} group="posts" />
 // SiteSettingsPanel: website settings (S5, R15; atlas General › Website
 // Preferences, Favicons, Theme Thumbnail, CSS and JavaScript).
 const languages = ["en", "en-GB", "fr", "fr-CA", "de", "es", "pt-BR", "it", "nl", "ar", "he", "fa", "ur", "zh", "ja"];
+function ContentLanguages({ doc, onChange }: PanelProps) {
+  const { text } = useText();
+  const [tag, setTag] = useState("");
+  const [label, setLabel] = useState("");
+  const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  const locales = doc.site?.locales ?? [];
+  const candidate = tag.trim();
+  const duplicate = [primaryLanguage(doc), ...locales.map((l) => l.tag)].some((known) => known.toLowerCase() === candidate.toLowerCase());
+  const reserved = (doc.pages ?? []).some((p) => !p.home && !alternateLanguage(doc, p) && p.slug === candidate.toLowerCase());
+  const canAdd = languageTag.test(candidate) && label.trim().length > 0 && !duplicate && !reserved;
+  const change = (next: NonNullable<Doc["site"]>["locales"]) => onChange(updateSite(doc, { locales: next }));
+  return (
+    <details>
+      <summary>{text("panel.contentLanguages")}</summary>
+      <p className="muted">{text("panel.contentLanguagesHelp")}</p>
+      {locales.map((locale) => {
+        const used = (doc.pages ?? []).some((p) => alternateLanguage(doc, p) === locale.tag);
+        return (
+          <div key={locale.tag} className="field compact">
+            <label htmlFor={`locale-${locale.tag}`}>{locale.label} ({locale.tag})</label>
+            <select id={`locale-${locale.tag}`} value={locale.direction ?? "ltr"}
+              onChange={(e) => change(locales.map((item) => item.tag === locale.tag
+                ? { ...item, direction: e.target.value as "ltr" | "rtl" } : item))}>
+              <option value="ltr">{text("panel.leftToRight")}</option>
+              <option value="rtl">{text("panel.rightToLeft")}</option>
+            </select>
+            <button type="button" disabled={used} onClick={() => change(locales.filter((item) => item.tag !== locale.tag))}>
+              {text("panel.removeContentLanguage", { language: locale.label })}
+            </button>
+            {used && <small className="muted">{text("panel.contentLanguageInUse")}</small>}
+          </div>
+        );
+      })}
+      <div className="field compact">
+        <label htmlFor="content-language-tag">{text("panel.languageTag")}</label>
+        <input id="content-language-tag" placeholder="fr-CA" maxLength={42} value={tag} onChange={(e) => setTag(e.target.value)} />
+        {(duplicate || reserved) && <small className="muted">{text("panel.languageTagUnavailable")}</small>}
+        <label htmlFor="content-language-label">{text("panel.languageLabel")}</label>
+        <input id="content-language-label" maxLength={100} value={label} onChange={(e) => setLabel(e.target.value)} />
+        <label htmlFor="content-language-direction">{text("panel.direction")}</label>
+        <select id="content-language-direction" value={direction} onChange={(e) => setDirection(e.target.value as "ltr" | "rtl")}>
+          <option value="ltr">{text("panel.leftToRight")}</option>
+          <option value="rtl">{text("panel.rightToLeft")}</option>
+        </select>
+        <button type="button" disabled={!canAdd} onClick={() => {
+          if (!canAdd) return;
+          change([...locales, { tag: candidate, label: label.trim(), direction }]);
+          setTag("");
+          setLabel("");
+          setDirection("ltr");
+        }}>{text("panel.addContentLanguage")}</button>
+      </div>
+    </details>
+  );
+}
+
 function SiteSettingsPanel({ doc, onChange }: PanelProps) {
   const { text } = useText();
   const site = doc.site ?? {};
@@ -600,6 +659,7 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
         <label htmlFor="site-language">{text("panel.language")}</label>
         <input
           id="site-language"
+          disabled={!!site.locales?.length}
           list="site-languages"
           placeholder="en"
           value={site.language ?? ""}
@@ -622,6 +682,7 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
           <option value="rtl">{text("panel.rightToLeft")}</option>
         </select>
       </div>
+      <ContentLanguages doc={doc} onChange={onChange} />
       <div className="field compact">
         <label htmlFor="site-icon">{text("panel.favicon")}</label>
         <ImageField id="site-icon" value={site.icon ?? ""} onChange={(v) => set({ icon: v })} />
