@@ -73,6 +73,7 @@ export interface Color {
   name: string;
   value: string;
 }
+export type StorefrontRole = "catalog" | "product" | "cart" | "checkout";
 export interface SiteSettings {
   language?: string;
   locales?: ContentLocale[];
@@ -82,6 +83,7 @@ export interface SiteSettings {
   customCss?: string;
   customJs?: string;
   seo?: SiteSEO;
+  storefront?: Partial<Record<StorefrontRole, string>>;
 }
 export interface Doc {
   schema: number;
@@ -410,6 +412,15 @@ export function translationParents(doc: Doc, page: Page): Page[] {
   const used = new Set(pages.filter((p) => p.id !== page.id && alternateLanguage(doc, p).toLowerCase() === language).map((p) => p.translationOf));
   return pages.filter((p) => p.id !== page.id && !p.translationOf && !alternateLanguage(doc, p) && !used.has(p.id) &&
     (page.status === "draft" || p.status === "publish" || p.id === page.translationOf));
+}
+
+export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: string): Doc {
+  if (template && !findFirst(doc, `template:${template}`, "content")) return doc;
+  const storefront = { ...doc.site?.storefront };
+  if ((storefront[role] ?? "") === template) return doc;
+  if (template) storefront[role] = template;
+  else delete storefront[role];
+  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
 }
 
 // templateFor is the template a page renders with (design.TemplateFor).

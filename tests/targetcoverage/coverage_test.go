@@ -145,6 +145,14 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 						}
 						return
 					}
+					if field == "storefront" {
+						src := source(t)
+						src.Design.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "page"}}
+						if !reported(target, src, "site.storefront", "") {
+							t.Fatal("target silently dropped the storefront layout assignment")
+						}
+						return
+					}
 					if field == "seo" {
 						verifySiteSEO(t, target)
 						return

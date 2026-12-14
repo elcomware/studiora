@@ -47,8 +47,9 @@ type Site struct {
 	CustomCSS string `json:"customCss,omitempty"`
 	// CustomJS is loaded on every page of the exported site (never on the
 	// canvas, which runs no script).
-	CustomJS string   `json:"customJs,omitempty"`
-	SEO      *SiteSEO `json:"seo,omitempty"`
+	CustomJS   string             `json:"customJs,omitempty"`
+	SEO        *SiteSEO           `json:"seo,omitempty"`
+	Storefront *StorefrontLayouts `json:"storefront,omitempty"`
 }
 
 // Meta describes the design as a product (theme name, version).
