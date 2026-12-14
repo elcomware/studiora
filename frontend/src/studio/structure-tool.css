@@ -1,0 +1,49 @@
+.structure-tool {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.structure-tool h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.structure-tool-intro,
+.structure-tool-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.structure-tool-scopes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.structure-tool-scope {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+}
+.structure-tool .structure-tool-scope-toggle {
+  display: grid;
+  grid-template-columns: 12px 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  text-align: start;
+  font-weight: 600;
+}
+.structure-tool-scope-toggle:hover { background: var(--hover, var(--bg)); }
+.structure-tool-scope-toggle[aria-expanded="true"] > .icon:first-child { transform: rotate(90deg); }
+.structure-tool-scope-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.structure-tool-scope-body { padding: 6px 8px 8px; border-top: 1px solid var(--line); }
+.structure-tool-scope-body > .outline-nodes { margin: 0 0 6px; }
+.structure-tool-scope-body > .structure-tool-empty { padding: 4px 20px 8px; }
+.structure-tool .structure-tool-add { margin-inline-start: 20px; font-size: 12px; }

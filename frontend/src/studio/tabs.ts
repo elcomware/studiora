@@ -56,7 +56,7 @@ export type TabContext = {
   page: Page | undefined;
   selected: string;
   select: (path: string) => void;
-  showPanel: (p: Panel) => void;
+  showPanel: (p: Panel, focusId?: string) => void;
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
   deletePage: () => void;
@@ -224,29 +224,6 @@ function postGroups(ctx: TabContext): Group[] {
   ];
 }
 
-// focusField puts the cursor in a field of the panel that just opened,
-// opening the folded section that holds it first.
-const focusField = (id: string) => {
-  const origin = document.activeElement;
-  // The inspector may mount after a few frames. Don't steal focus if the
-  // user has already moved to another control in the meantime.
-  const canFocus = () => document.activeElement === origin || document.activeElement === document.body;
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      if (!canFocus()) return;
-      const details = document.getElementById(id)?.closest("details");
-      if (details && !details.open) details.open = true;
-      // Opening re-renders the section; focus once that settles.
-      requestAnimationFrame(() => {
-        if (!canFocus()) return;
-        const el = document.getElementById(id);
-        el?.focus();
-        el?.scrollIntoView({ block: "nearest" });
-      });
-    }),
-  );
-};
-
 // siteCmd opens Website settings at one of its fields (R15).
 const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, field: string, keywords: string): Command =>
   s5(ready.siteSettings, "R15", {
@@ -254,10 +231,7 @@ const siteCmd = (ctx: TabContext, id: string, label: string, icon: IconName, fie
     label,
     icon,
     keywords,
-    run: () => {
-      ctx.showPanel("site");
-      focusField(field);
-    },
+    run: () => ctx.showPanel("site", field),
   });
 
 // bodyCmd opens Page background at one of the body's style fields.
@@ -268,10 +242,7 @@ const bodyCmd = (ctx: TabContext, id: string, label: string, icon: IconName, pro
     icon,
     small,
     keywords: `page body ${prop}`,
-    run: () => {
-      ctx.showPanel("page-background");
-      focusField(`body-${prop}`);
-    },
+    run: () => ctx.showPanel("page-background", `body-${prop}`),
   });
 
 // selectIn selects the first node of a type in a site region, or is
@@ -328,6 +299,18 @@ export function placeCmd(
   };
 }
 
+// Element-only commands stay in the narrow Inspector, but open the
+// relevant tab before focusing a field.
+const selectInspectorTab = (tab: "content" | "appearance") => {
+  const button = document.querySelector<HTMLButtonElement>(`.inspector [data-inspector-tab="${tab}"]`);
+  if (button?.getAttribute("aria-selected") === "false") button.click();
+};
+
+const focusInspectorContent = (id: string) => {
+  selectInspectorTab("content");
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+};
+
 // fieldCmd selects the region's element of a type and puts the cursor in
 // one of its inspector fields.
 function fieldCmd(
@@ -347,7 +330,7 @@ function fieldCmd(
     pressed: undefined,
     run: () => {
       base.run?.();
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+      requestAnimationFrame(() => focusInspectorContent(`f-${field}`));
     },
   };
 }
@@ -364,7 +347,7 @@ function slideshowField(ctx: TabContext, id: string, label: string, icon: IconNa
     disabled: path ? undefined : "Add a slideshow first",
     run: () => {
       ctx.select(path);
-      requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`f-${field}`)?.focus()));
+      requestAnimationFrame(() => focusInspectorContent(`f-${field}`));
     },
   };
 }
@@ -671,7 +654,7 @@ function rowsCmd(ctx: TabContext): Command {
     disabled: fallback ? undefined : "Add a page first",
     run: () => {
       const focus = () =>
-        requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("row-layout")?.focus()));
+        requestAnimationFrame(() => focusInspectorContent("row-layout"));
       if (row) {
         ctx.select(row);
         focus();
@@ -739,7 +722,8 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
 
 // focusStyle opens the selection's style section holding prop and puts the
 // cursor in that field (whichever device the editor shows).
-export function focusStyle(prop: string) {
+function focusStyle(prop: string) {
+  selectInspectorTab("appearance");
   const selector = `[id="st-${prop}"], [id^="st-${prop}@"]`;
   const editor = () => document.querySelector<HTMLElement>(".inspector .style-editor");
   const focus = () => {
@@ -758,16 +742,21 @@ export function focusStyle(prop: string) {
     all.click();
     requestAnimationFrame(focus);
   } else {
-    focus();
+    requestAnimationFrame(focus);
   }
 }
+
+const selectStyle = (ctx: TabContext, prop: string) => {
+  ctx.select(ctx.selected);
+  focusStyle(prop);
+};
 
 // boxCmd opens the selection's style editor at a property; until both
 // targets compile box styles (ready.boxStyles) it says which plan item
 // brings it.
-const boxCmd = (id: string, label: string, icon: IconName, prop: string, disabled?: string): Command =>
+const boxCmd = (ctx: TabContext, id: string, label: string, icon: IconName, prop: string, disabled?: string): Command =>
   ready.boxStyles
-    ? { id, label, icon, run: () => focusStyle(prop), disabled, keywords: "style box" }
+    ? { id, label, icon, run: () => selectStyle(ctx, prop), disabled, keywords: "style box" }
     : soon(id, label, icon, "R3 · box styles (waiting for the targets)");
 
 // richCmd applies an inline format to the selected words of the open
@@ -778,9 +767,13 @@ const richCmd = (ctx: TabContext, id: string, label: string, icon: IconName, cmd
   icon,
   keywords: "format inline rich text",
   run: () => {
-    if (richCommand(cmd)) return;
+    const inspector = document.querySelector(".inspector:not([hidden])");
+    if (inspector && !inspector.querySelector('[data-inspector-tab="content"][aria-selected="false"]') && richCommand(cmd)) return;
     ctx.select(ctx.selected);
-    requestAnimationFrame(() => requestAnimationFrame(() => richCommand(cmd)));
+    requestAnimationFrame(() => {
+      selectInspectorTab("content");
+      requestAnimationFrame(() => richCommand(cmd));
+    });
   },
 });
 
@@ -898,8 +891,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Image",
               icon: "image",
               run: () => {
-                ctx.showPanel("page-background");
-                focusField("body-backgroundImage");
+                ctx.showPanel("page-background", "body-backgroundImage");
               },
               keywords: "page background picture",
             },
@@ -1133,9 +1125,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "page-settings",
               label: "Page settings",
               icon: "settings",
-              run: () => ctx.showPanel(""),
+              run: () => ctx.showPanel("page-settings"),
               disabled: page ? undefined : "No page is open",
-              pressed: !!page && !selected,
             },
             {
               id: "delete-page",
@@ -1166,10 +1157,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "page-template",
               label: "Template",
               icon: "template",
-              run: () => {
-                ctx.showPanel("");
-                focusField("pg-template");
-              },
+              run: () => ctx.showPanel("page-settings", "pg-template"),
               disabled: page ? undefined : "No page is open",
               keywords: "layout page template",
             },
@@ -1391,7 +1379,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "orientation",
               small: true,
               keywords: "angle tilt",
-              run: () => focusStyle("rotate"),
+              run: () => selectStyle(ctx, "rotate"),
             }),
             s6b("R18", {
               id: "entrance",
@@ -1399,7 +1387,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "transition",
               small: true,
               keywords: "animation effect fade rise zoom",
-              run: () => focusStyle("animation"),
+              run: () => selectStyle(ctx, "animation"),
             }),
             s6b("R21", {
               id: "anchor",
@@ -1407,20 +1395,20 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "link",
               small: true,
               keywords: "one page section id #",
-              run: () => focusField("f-anchor"),
+              run: () => { ctx.select(ctx.selected); focusInspectorContent("f-anchor"); },
             }),
           ],
         },
         {
           label: "Box",
           commands: [
-            boxCmd("box-bg", "Background", "background", "background"),
-            boxCmd("box-padding", "Padding", "padding", "padding"),
-            boxCmd("box-margin", "Margin", "margin", "margin"),
-            boxCmd("box-border", "Border", "border", "borderWidth"),
-            boxCmd("box-radius", "Corners", "radius", "borderRadius"),
-            boxCmd("box-shadow", "Shadow", "shadow", "shadow"),
-            boxCmd("box-height", "Min height", "height", "minHeight"),
+            boxCmd(ctx, "box-bg", "Background", "background", "background"),
+            boxCmd(ctx, "box-padding", "Padding", "padding", "padding"),
+            boxCmd(ctx, "box-margin", "Margin", "margin", "margin"),
+            boxCmd(ctx, "box-border", "Border", "border", "borderWidth"),
+            boxCmd(ctx, "box-radius", "Corners", "radius", "borderRadius"),
+            boxCmd(ctx, "box-shadow", "Shadow", "shadow", "shadow"),
+            boxCmd(ctx, "box-height", "Min height", "height", "minHeight"),
           ],
         },
         {
@@ -1432,13 +1420,14 @@ function baseTabs(ctx: TabContext): Tab[] {
                   label: "Tablet and desktop",
                   icon: "tablet",
                   keywords: "responsive breakpoint hide show",
-                  run: () =>
-                    document
-                      .querySelector<HTMLButtonElement>('.inspector .style-editor [data-breakpoint="tablet"]')
-                      ?.click(),
+                  run: () => {
+                    ctx.select(ctx.selected);
+                    selectInspectorTab("appearance");
+                    document.querySelector<HTMLButtonElement>('.inspector .style-editor [data-breakpoint="tablet"]')?.click();
+                  },
                 }
               : soon("box-devices", "Tablet and desktop", "tablet", "R3 · box styles (waiting for the targets)"),
-            boxCmd("box-hidden", "Show or hide", "hidden", "hidden"),
+            boxCmd(ctx, "box-hidden", "Show or hide", "hidden", "hidden"),
           ],
         },
       ],
@@ -1477,13 +1466,13 @@ function baseTabs(ctx: TabContext): Tab[] {
           {
             label: "Font",
             commands: [
-              { id: "text-size", label: "Size", icon: "font", keywords: "font size", run: () => focusStyle("fontSize") },
+              { id: "text-size", label: "Size", icon: "font", keywords: "font size", run: () => selectStyle(ctx, "fontSize") },
               {
                 id: "text-colour",
                 label: "Colour",
                 icon: "textColor",
                 keywords: "font colour color",
-                run: () => focusStyle("color"),
+                run: () => selectStyle(ctx, "color"),
               },
               {
                 id: "text-weight",
@@ -1491,16 +1480,16 @@ function baseTabs(ctx: TabContext): Tab[] {
                 icon: "bold",
                 keywords: "font weight",
                 small: true,
-                run: () => focusStyle("fontWeight"),
+                run: () => selectStyle(ctx, "fontWeight"),
               },
-              { id: "text-line", label: "Line height", icon: "height", small: true, run: () => focusStyle("lineHeight") },
+              { id: "text-line", label: "Line height", icon: "height", small: true, run: () => selectStyle(ctx, "lineHeight") },
               {
                 id: "text-case",
                 label: "Case",
                 icon: "title",
                 small: true,
                 keywords: "uppercase",
-                run: () => focusStyle("textTransform"),
+                run: () => selectStyle(ctx, "textTransform"),
               },
             ],
           },

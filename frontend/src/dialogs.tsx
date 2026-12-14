@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { ModalSurface } from "./ModalSurface";
 import { useText } from "./i18n/InterfaceLanguage";
 
 // In-app dialogs in place of window.prompt and window.confirm. The browser
@@ -50,43 +51,29 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
   const { req, close } = props;
   const { text: uiText } = useText();
   const [text, setText] = useState(req.kind === "text" ? req.initial : "");
-  const input = useRef<HTMLInputElement>(null);
-  const okButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (req.kind === "text") input.current?.select();
-    else okButton.current?.focus();
-  }, [req.kind]);
   const accept = () => close(req.kind === "text" ? text : true);
   const cancel = () => close(req.kind === "text" ? null : false);
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={cancel}>
-      <form
-        className="modal app-dialog"
-        role={req.kind === "confirm" ? "alertdialog" : "dialog"}
-        aria-modal="true"
-        aria-labelledby="app-dialog-message"
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            cancel();
-          }
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          accept();
-        }}
-      >
+    <ModalSurface
+      className="app-dialog"
+      role={req.kind === "confirm" ? "alertdialog" : "dialog"}
+      labelledBy="app-dialog-message"
+      focusId={req.kind === "text" ? "app-dialog-input" : req.danger ? "app-dialog-cancel" : "app-dialog-ok"}
+      selectInput={req.kind === "text"}
+      dismissOnBackdrop
+      onDismiss={cancel}
+    >
+      <form onSubmit={(e) => { e.preventDefault(); accept(); }}>
         <p id="app-dialog-message">{req.message}</p>
         {req.kind === "text" && (
-          <input ref={input} aria-labelledby="app-dialog-message" value={text} onChange={(e) => setText(e.target.value)} />
+          <input id="app-dialog-input" aria-labelledby="app-dialog-message" value={text} onChange={(e) => setText(e.target.value)} />
         )}
         <div className="actions">
-          <button type="button" onClick={cancel}>
+          <button id="app-dialog-cancel" type="button" onClick={cancel}>
             {uiText("common.cancel")}
           </button>
           <button
-            ref={okButton}
+            id="app-dialog-ok"
             type="submit"
             className={req.kind === "confirm" && req.danger ? "primary danger-fill" : "primary"}
           >
@@ -94,6 +81,6 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
           </button>
         </div>
       </form>
-    </div>
+    </ModalSurface>
   );
 }

@@ -39,7 +39,7 @@ import { ready } from "./ready";
 // canvas and in every export.
 
 export type Panel =
-  | ""
+  | "page-settings"
   | "colors"
   | "fonts"
   | "sizes"
@@ -65,7 +65,7 @@ export type Panel =
 
 type PanelProps = { doc: Doc; onChange: (d: Doc, select?: string) => void };
 
-export const panelTitles: Record<Exclude<Panel, "">, string> = {
+export const panelTitles: Record<Exclude<Panel, "page-settings">, string> = {
   colors: "Site colours",
   fonts: "Fonts",
   sizes: "Font sizes",
@@ -92,12 +92,10 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
 
 export function SitePanel(
   props: PanelProps & {
-    panel: Exclude<Panel, "" | "structure">;
-    onClose: () => void;
+    panel: Exclude<Panel, "page-settings" | "structure">;
     onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
   },
 ) {
-  const { text, caption } = useText();
   const Body =
     props.panel === "assets"
       ? null
@@ -124,11 +122,7 @@ export function SitePanel(
           site: SiteSettingsPanel,
         }[props.panel];
   return (
-    <div className="inspector-body">
-      <button className="link" onClick={props.onClose}>
-        {text("panel.back")}
-      </button>
-      <h3>{caption(panelTitles[props.panel])}</h3>
+    <div className="tool-fields">
       {Body ? <Body doc={props.doc} onChange={props.onChange} /> : <AssetsPanel onInsert={props.onInsertImage} />}
     </div>
   );

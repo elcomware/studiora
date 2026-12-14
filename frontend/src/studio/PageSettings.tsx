@@ -1,0 +1,129 @@
+import { useText } from "../i18n/InterfaceLanguage";
+import { ShareImageField } from "./assets";
+import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
+
+export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, select?: string) => void }) {
+  const { doc } = props;
+  const { text } = useText();
+  const page = doc.pages?.find((p) => p.id === props.pageId);
+  if (!page) return null;
+  const locale = alternateLanguage(doc, page);
+  const translations = (doc.pages ?? []).filter((p) => p.translationOf === page.id);
+  const primary = doc.pages?.find((p) => p.id === page.translationOf);
+  const requiredToPublish = translations.some((p) => p.status === "publish");
+  const seo = page.seo ?? {};
+  const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
+  return (
+    <div className="tool-fields">
+      <div className="field compact">
+        <label htmlFor="pg-title">{text("studio.title")}</label>
+        <input
+          id="pg-title"
+          value={page.title}
+          onChange={(e) => props.onChange(updatePage(doc, page.id, { title: e.target.value }))}
+        />
+      </div>
+      {!page.home && (
+        <div className="field compact">
+          <label htmlFor="pg-slug">{text("studio.address")}</label>
+          <input
+            id="pg-slug"
+            value={page.slug}
+            onChange={(e) => props.onChange(updatePage(doc, page.id, { slug: e.target.value }))}
+          />
+        </div>
+      )}
+      <div className="field compact">
+        <label htmlFor="pg-status">{text("studio.status")}</label>
+        <select
+          id="pg-status"
+          value={page.status}
+          onChange={(e) =>
+            props.onChange(
+              updatePage(doc, page.id, {
+                status: e.target.value as "draft" | "publish",
+              }),
+            )
+          }
+        >
+          <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
+          <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
+        </select>
+      </div>
+      <div className="field compact">
+        <label htmlFor="pg-template">{text("studio.template")}</label>
+        <select
+          id="pg-template"
+          value={page.template ?? ""}
+          onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
+        >
+          <option value="">{text(page.home ? "studio.autoHomeTemplate" : "studio.autoPageTemplate")}</option>
+          {doc.templates?.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!page.home && !!doc.site?.locales?.length && (
+        <>
+          <div className="field compact">
+            <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
+            <select id="pg-language" value={locale} disabled={translations.length > 0}
+              onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
+              <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
+              {doc.site.locales.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
+            </select>
+            {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
+          </div>
+          {!!locale && (
+            <div className="field compact">
+              <label htmlFor="pg-translation-of">{text("studio.translationOf")}</label>
+              <select id="pg-translation-of" value={page.translationOf ?? ""}
+                onChange={(e) => props.onChange(updatePage(doc, page.id, { translationOf: e.target.value }))}>
+                <option value="">{text("studio.noTranslationLink")}</option>
+                {translationParents(doc, page).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+              <small className="muted">{text("studio.translationHelp")}</small>
+            </div>
+          )}
+        </>
+      )}
+      <details>
+        <summary>{text("studio.seo")}</summary>
+        <div className="field compact">
+          <label htmlFor="pg-seo-title">{text("studio.seoTitle")}</label>
+          <input
+            id="pg-seo-title"
+            maxLength={200}
+            value={seo.title ?? ""}
+            placeholder={page.title}
+            onChange={(e) => setSEO({ title: e.target.value })}
+          />
+        </div>
+        <div className="field compact">
+          <label htmlFor="pg-seo-description">{text("studio.seoDescription")}</label>
+          <input
+            id="pg-seo-description"
+            maxLength={500}
+            value={seo.description ?? ""}
+            onChange={(e) => setSEO({ description: e.target.value })}
+          />
+        </div>
+        <div className="field compact">
+          <label htmlFor="pg-seo-image">{text("studio.seoImage")}</label>
+          <ShareImageField id="pg-seo-image" value={seo.shareImage ?? ""} onChange={(shareImage) => setSEO({ shareImage })} />
+          <small className="muted">{text("studio.seoImageHelp")}</small>
+        </div>
+        <div className="field compact">
+          <label>
+            <input type="checkbox" checked={!!seo.noIndex} onChange={(e) => setSEO({ noIndex: e.target.checked })} />{" "}
+            {text("studio.hideSearch")}
+          </label>
+          <small className="muted">{text("studio.hideSearchHelp")}</small>
+        </div>
+      </details>
+      <p className="muted small">{text("studio.pageHelp")}</p>
+    </div>
+  );
+}

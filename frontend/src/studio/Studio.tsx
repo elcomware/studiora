@@ -7,24 +7,19 @@ import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
-import { AssetsContext, ShareImageField, useAssets } from "./assets";
+import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import {
   addPage,
-  alternateLanguage,
-  primaryLanguage,
-  translationParents,
   getNode,
   insertNear,
   issuesAt,
   postTemplate,
   removePage,
   spec,
-  updatePage,
   type Doc,
   type DNode,
-  type PageSEO,
   type PostView,
 } from "./doc";
 import { ExportDialog } from "./ExportDialog";
@@ -35,7 +30,10 @@ import { NodeInspector } from "./Inspector";
 import { NodeOutline, PageOutline } from "./Outline";
 import { useLive } from "./live";
 import { Ribbon } from "./Ribbon";
-import { SitePanel } from "./panels";
+import { SitePanel, panelTitles } from "./panels";
+import { ToolDialog } from "./ToolDialog";
+import { PageSettings } from "./PageSettings";
+import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
@@ -73,7 +71,7 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
 ];
 
 export function Studio(props: StudioProps) {
-  const { number, text } = useText();
+  const { number, text, caption } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
   // Save responses advance the disk revision, but are not a second edit.
@@ -88,25 +86,25 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [panel, setPanel] = useState<Panel>("");
+  const [tool, setTool] = useState<{ panel: Panel; focusId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
-  // the reference. Whatever needs the inspector opens it again.
+  // the reference. Ribbon tool dialogs leave this view preference alone.
   const [showPages, setShowPages] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
   const [pageFilter, setPageFilter] = useState("");
-  // Rulers and guides: switched on and off from the bottom bar, kept per
+  // Rulers, guides and grid: switched on and off from the bottom bar, kept per
   // project on this computer (they are a working aid, not part of the design).
   const viewKey = `studiora.view.${props.dir}`;
-  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides }>(() => {
+  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides; gridOn: boolean }>(() => {
     try {
       const v = JSON.parse(localStorage.getItem(viewKey) ?? "");
-      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return v;
+      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return { ...v, gridOn: v.gridOn === true };
     } catch {
       /* first visit */
     }
     const p = getPrefs();
-    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] } };
+    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] }, gridOn: false };
   });
   useEffect(() => {
     localStorage.setItem(viewKey, JSON.stringify(view));
@@ -147,10 +145,9 @@ export function Studio(props: StudioProps) {
     shell().then((s) => setBrowser(s.browser));
   }, []);
 
-  // Selecting something shows its settings, not a site-wide panel.
+  // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
-    setPanel("");
     if (path) setShowInspector(true);
   }, []);
 
@@ -243,7 +240,7 @@ export function Studio(props: StudioProps) {
   keys.current = { ...keys.current, undo, redo };
   const onKey = useCallback((e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
-    if (!(e.ctrlKey || e.metaKey) || target?.isContentEditable ||
+    if (!(e.ctrlKey || e.metaKey) || target?.isContentEditable || target?.closest?.("dialog[open]") ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
     const k = e.key.toLowerCase();
     if ((k === "c" || k === "v") && !e.shiftKey) {
@@ -359,11 +356,7 @@ export function Studio(props: StudioProps) {
       page,
       selected,
       select: setSelected,
-      showPanel: (p) => {
-        setSelectedState("");
-        setPanel(p);
-        setShowInspector(true);
-      },
+      showPanel: (panel, focusId) => setTool({ panel, focusId }),
       edit,
       addPage: async () => {
         const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
@@ -398,8 +391,7 @@ export function Studio(props: StudioProps) {
       setPostView: (v) => {
         setPostViewState(v);
         setSelectedState("");
-        setPanel("");
-      },
+          },
     });
   }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text]);
 
@@ -426,7 +418,7 @@ export function Studio(props: StudioProps) {
   // browser is the title bar, so they move to the end of the tab row.
   const quick = (
     <>
-      <SaveBadge status={status} onReload={load} />
+      {!tool && <SaveBadge status={status} onReload={load} />}
       <button
         className="icon-button"
         onClick={undo}
@@ -452,7 +444,10 @@ export function Studio(props: StudioProps) {
   const insertImage = (src: string, alt: string, kind: "image" | "video" = "image") => {
     const node = kind === "video" ? { type: "video", props: { src } } : { type: "image", props: { src, alt } };
     const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
-    if (r) edit(r.doc, r.path);
+    if (r) {
+      edit(r.doc, r.path);
+      setTool(null);
+    }
   };
 
   return (
@@ -528,7 +523,7 @@ export function Studio(props: StudioProps) {
             {message}
           </p>
         )}
-        {status === "invalid" && issues.length > 0 && (
+        {!tool && status === "invalid" && issues.length > 0 && (
           <div className="banner error strip" role="alert">
             {text(issues.length === 1 ? "studio.oneIssue" : "studio.manyIssues", { count: number.format(issues.length) })}{" "}
             {issues.slice(0, 3).map((i) => (
@@ -591,7 +586,13 @@ export function Studio(props: StudioProps) {
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
                 {page.nodes?.length ? (
-                  <NodeOutline nodes={page.nodes} scope={`page:${page.id}`} selected={selected} onSelect={setSelected} />
+                  <NodeOutline
+                    nodes={page.nodes}
+                    scope={`page:${page.id}`}
+                    selected={selected}
+                    onSelect={setSelected}
+                    renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
+                  />
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
               </section>
             )}
@@ -620,6 +621,7 @@ export function Studio(props: StudioProps) {
                 onKeyDown={onKey}
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
+                showGrid={view.gridOn}
                 guides={view.guides}
                 onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
                 rtl={rtlPreview}
@@ -662,6 +664,15 @@ export function Studio(props: StudioProps) {
               </button>
               <button
                 className="view-toggle"
+                aria-pressed={view.gridOn}
+                data-command="toggle-grid"
+                onClick={() => setView((v) => ({ ...v, gridOn: !v.gridOn }))}
+                title={text("studio.gridTip")}
+              >
+                {text("studio.grid")}
+              </button>
+              <button
+                className="view-toggle"
                 aria-pressed={rtlPreview}
                 data-command="toggle-rtl"
                 onClick={() => setRtlPreview((on) => !on)}
@@ -698,48 +709,70 @@ export function Studio(props: StudioProps) {
           <aside className="inspector" aria-label={text("studio.inspector")} hidden={!showInspector}>
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
-              <button
-                className="rail-toggle"
-                data-command="fold-inspector"
-                title={text("studio.foldInspector")}
-                onClick={() => setShowInspector(false)}
-              >
-                <Icon name="forward" size={14} />
-              </button>
-            </div>
-            {panel === "structure" ? (
-              <div className="structure-panel">
-                <button className="link" onClick={() => setPanel("")}>
-                  {text("studio.returnSettings", { name: page?.title ?? text("studio.page") })}
+              <div className="inspector-panel-actions">
+                {selected && getNode(doc, selected) && (
+                  <button type="button" className="link small" onClick={() => setSelected("")}>{text("inspector.clearSelection")}</button>
+                )}
+                <button
+                  className="rail-toggle"
+                  data-command="fold-inspector"
+                  title={text("studio.foldInspector")}
+                  onClick={() => setShowInspector(false)}
+                >
+                  <Icon name="forward" size={14} />
                 </button>
-                <h3>{text("studio.partsAndTemplates")}</h3>
-                <p className="muted small">{text("studio.structureHint")}</p>
-                <h4 className="section-label">{text("studio.templates")}</h4>
-                <ScopeList
-                  kind="template"
-                  items={doc.templates ?? []}
-                  selected={selected}
-                  onSelect={setSelected}
-                  onAdd={addNode}
-                />
-                <h4 className="section-label">{text("studio.parts")}</h4>
-                <ScopeList kind="part" items={doc.parts ?? []} selected={selected} onSelect={setSelected} onAdd={addNode} />
               </div>
-            ) : panel ? (
-              <SitePanel panel={panel} doc={doc} onChange={edit} onClose={() => setPanel("")} onInsertImage={insertImage} />
-            ) : selected && getNode(doc, selected) ? (
-              <>
-                <button className="link" onClick={() => setSelected("")}>
-                  {text("studio.returnSettings", { name: page?.title ?? text("studio.page") })}
-                </button>
-                <NodeInspector doc={doc} path={selected} issues={selectedIssues} onChange={edit} />
-              </>
-            ) : page ? (
-              <PageSettings doc={doc} pageId={page.id} onChange={edit} />
-            ) : null}
+            </div>
+            {selected && getNode(doc, selected) ? (
+              <NodeInspector key={selected} doc={doc} path={selected} issues={selectedIssues} onChange={edit} />
+            ) : (
+              <div className="inspector-empty">
+                {page && <h3>{page.title}</h3>}
+                <p className="muted small">{text("inspector.pageSummary")}</p>
+                {page && (
+                  <button type="button" onClick={() => setTool({ panel: "page-settings" })}>{text("tool.pageSettings")}</button>
+                )}
+              </div>
+            )}
           </aside>
         </div>
 
+        {tool && (
+          <ToolDialog
+            key={tool.panel}
+            title={tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
+            focusId={tool.focusId}
+            onClose={() => setTool(null)}
+            status={
+              <>
+                <SaveBadge status={status} onReload={() => { setTool(null); load(); }} />
+                {status === "invalid" && issues.length > 0 && (
+                  <ul role="alert" className="studio-tool-issues">
+                    {issues.slice(0, 3).map((issue) => <li key={issue.path + issue.message}>{issue.message}</li>)}
+                  </ul>
+                )}
+              </>
+            }
+          >
+            {tool.panel === "page-settings" ? (
+              page && <PageSettings doc={doc} pageId={page.id} onChange={edit} />
+            ) : tool.panel === "structure" ? (
+              <StructureTool
+                doc={doc}
+                selected={selected}
+                onSelect={(path) => { setSelected(path); setTool(null); }}
+                onAdd={(scope, type) => { addNode(scope, type); setTool(null); }}
+              />
+            ) : (
+              <SitePanel
+                panel={tool.panel}
+                doc={doc}
+                onChange={(next, path) => { edit(next, path); if (path !== undefined) setTool(null); }}
+                onInsertImage={insertImage}
+              />
+            )}
+          </ToolDialog>
+        )}
         {prefsOpen && <PrefsDialog onClose={() => setPrefsOpen(false)} />}
         {libraryOpen && (
           <LibraryDialog
@@ -781,166 +814,6 @@ function SaveBadge(props: { status: SaveState; onReload: () => void }) {
         </button>
       )}
     </span>
-  );
-}
-
-// ScopeList shows parts or templates with their top-level elements, so
-// containers and template-only nodes are easy to select.
-function ScopeList(props: {
-  kind: "part" | "template";
-  items: { id: string; name: string; nodes: DNode[] | null }[];
-  selected: string;
-  onSelect: (p: string) => void;
-  onAdd: (scope: string, type: string) => void;
-}) {
-  const { text } = useText();
-  return (
-    <ul className="tree">
-      {props.items.map((it) => (
-        <li key={it.id}>
-          <details>
-            <summary>
-              <Icon name={props.kind === "part" ? "part" : "template"} size={16} /> {it.name}
-            </summary>
-            <ul className="tree nested">
-              <li><NodeOutline nodes={it.nodes} scope={`${props.kind}:${it.id}`} selected={props.selected} onSelect={props.onSelect} /></li>
-              <li>
-                <button className="row muted" onClick={() => props.onAdd(`${props.kind}:${it.id}`, "group")}>
-                  {text("studio.addGroup")}
-                </button>
-              </li>
-            </ul>
-          </details>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, select?: string) => void }) {
-  const { doc } = props;
-  const { text } = useText();
-  const page = doc.pages?.find((p) => p.id === props.pageId);
-  if (!page) return null;
-  const locale = alternateLanguage(doc, page);
-  const translations = (doc.pages ?? []).filter((p) => p.translationOf === page.id);
-  const primary = doc.pages?.find((p) => p.id === page.translationOf);
-  const requiredToPublish = translations.some((p) => p.status === "publish");
-  const seo = page.seo ?? {};
-  const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
-  return (
-    <div className="inspector-body">
-      <h3>{text("studio.page")}</h3>
-      <div className="field compact">
-        <label htmlFor="pg-title">{text("studio.title")}</label>
-        <input
-          id="pg-title"
-          value={page.title}
-          onChange={(e) => props.onChange(updatePage(doc, page.id, { title: e.target.value }))}
-        />
-      </div>
-      {!page.home && (
-        <div className="field compact">
-          <label htmlFor="pg-slug">{text("studio.address")}</label>
-          <input
-            id="pg-slug"
-            value={page.slug}
-            onChange={(e) => props.onChange(updatePage(doc, page.id, { slug: e.target.value }))}
-          />
-        </div>
-      )}
-      <div className="field compact">
-        <label htmlFor="pg-status">{text("studio.status")}</label>
-        <select
-          id="pg-status"
-          value={page.status}
-          onChange={(e) =>
-            props.onChange(
-              updatePage(doc, page.id, {
-                status: e.target.value as "draft" | "publish",
-              }),
-            )
-          }
-        >
-          <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
-          <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
-        </select>
-      </div>
-      <div className="field compact">
-        <label htmlFor="pg-template">{text("studio.template")}</label>
-        <select
-          id="pg-template"
-          value={page.template ?? ""}
-          onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
-        >
-          <option value="">{text(page.home ? "studio.autoHomeTemplate" : "studio.autoPageTemplate")}</option>
-          {doc.templates?.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      {!page.home && !!doc.site?.locales?.length && (
-        <>
-          <div className="field compact">
-            <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
-            <select id="pg-language" value={locale} disabled={translations.length > 0}
-              onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
-              <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
-              {doc.site.locales.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
-            </select>
-            {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
-          </div>
-          {!!locale && (
-            <div className="field compact">
-              <label htmlFor="pg-translation-of">{text("studio.translationOf")}</label>
-              <select id="pg-translation-of" value={page.translationOf ?? ""}
-                onChange={(e) => props.onChange(updatePage(doc, page.id, { translationOf: e.target.value }))}>
-                <option value="">{text("studio.noTranslationLink")}</option>
-                {translationParents(doc, page).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-              </select>
-              <small className="muted">{text("studio.translationHelp")}</small>
-            </div>
-          )}
-        </>
-      )}
-      <details>
-        <summary>{text("studio.seo")}</summary>
-        <div className="field compact">
-          <label htmlFor="pg-seo-title">{text("studio.seoTitle")}</label>
-          <input
-            id="pg-seo-title"
-            maxLength={200}
-            value={seo.title ?? ""}
-            placeholder={page.title}
-            onChange={(e) => setSEO({ title: e.target.value })}
-          />
-        </div>
-        <div className="field compact">
-          <label htmlFor="pg-seo-description">{text("studio.seoDescription")}</label>
-          <input
-            id="pg-seo-description"
-            maxLength={500}
-            value={seo.description ?? ""}
-            onChange={(e) => setSEO({ description: e.target.value })}
-          />
-        </div>
-        <div className="field compact">
-          <label htmlFor="pg-seo-image">{text("studio.seoImage")}</label>
-          <ShareImageField id="pg-seo-image" value={seo.shareImage ?? ""} onChange={(shareImage) => setSEO({ shareImage })} />
-          <small className="muted">{text("studio.seoImageHelp")}</small>
-        </div>
-        <div className="field compact">
-          <label>
-            <input type="checkbox" checked={!!seo.noIndex} onChange={(e) => setSEO({ noIndex: e.target.checked })} />{" "}
-            {text("studio.hideSearch")}
-          </label>
-          <small className="muted">{text("studio.hideSearchHelp")}</small>
-        </div>
-      </details>
-      <p className="muted small">{text("studio.pageHelp")}</p>
-    </div>
   );
 }
 

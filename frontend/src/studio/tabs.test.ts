@@ -306,3 +306,16 @@ describe("active template sidebar", () => {
     expect(edit).toHaveBeenLastCalledWith(expect.anything(), expect.stringMatching(/^part:visible-sidebar\//));
   });
 });
+
+it("routes page settings into the page tool without changing the selected element", () => {
+  const doc = simple();
+  const selected = findFirst(doc, "page:home", "heading");
+  const showPanel = vi.fn();
+  const select = vi.fn();
+  const cmd = studioTabs({ ...context(doc, selected), showPanel, select }).flatMap((t) =>
+    t.groups.flatMap((g) => g.commands),
+  ).find((c) => c.id === "page-settings")!;
+  cmd.run?.();
+  expect(showPanel).toHaveBeenCalledWith("page-settings");
+  expect(select).not.toHaveBeenCalled();
+});

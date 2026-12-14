@@ -1,14 +1,46 @@
-.pages .editor-outline-pages .outline-page {
+.editor-outline-pages,
+.outline-nodes { --outline-icon: 16px; --outline-gap: 6px; }
+
+.editor-outline-pages .tree .outline-page,
+.outline-nodes .outline-node-line > .row {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding-block: 5px;
+  align-items: stretch;
+  text-align: start;
+  line-height: 18px;
+  padding-block: 4px;
+  border-radius: 2px;
 }
-.outline-page > svg { flex: none; margin-block-start: 2px; }
-.outline-page-copy { min-width: 0; flex: 1; }
+.outline-label {
+  display: grid;
+  grid-template-columns: var(--outline-icon) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--outline-gap);
+  text-align: start;
+  min-width: 0;
+}
+.outline-label > .icon,
+.outline-disclosure > .icon {
+  margin: 0;
+  color: var(--muted);
+}
+.outline-label .icon-fill { display: none; }
+.outline-page.active .outline-label > .icon,
+.outline-node-line > .active .outline-label > .icon { color: var(--accent); }
+.outline-page.active .outline-label { font-weight: 600; }
 .outline-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.outline-page-meta { display: flex; flex-wrap: wrap; gap: 3px 8px; color: var(--muted); font-size: 11px; }
+.outline-page .outline-page-meta,
+.outline-node-line .outline-node-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-inline-start: calc(var(--outline-icon) + var(--outline-gap));
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+.outline-page-meta span + span { border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
 .outline-page-meta [data-state="draft"] { font-weight: 600; }
+.editor-outline-pages .outline-add { text-align: start; padding-inline: 6px; }
 .outline-empty { padding: 0 6px 8px; color: var(--muted); font-size: 12px; }
 .outline-empty p { margin: 2px 0 4px; }
 .editor-page-structure { border-block-start: 1px solid var(--line); margin-block-start: 12px; padding-block-start: 7px; }
@@ -17,7 +49,10 @@
 .outline-node-line { display: flex; align-items: stretch; min-width: 0; }
 .outline-node-line[data-descendant="true"] { background: var(--hover); }
 .outline-node-line > .row { flex: 1; width: auto; min-width: 0; padding-inline: 4px; }
-.outline-nodes .outline-nodes { border-inline-start: 1px solid var(--line); margin-inline-start: 9px; padding-inline-start: 3px; }
+.outline-node-line > .row:hover:not(.active),
+.editor-outline-pages .outline-page:hover:not(.active),
+.outline-disclosure:hover { background: var(--hover); }
+.outline-nodes .outline-nodes { border-inline-start: 1px solid var(--line); margin-inline-start: 9px; padding-inline-start: 7px; }
 .outline-nodes { margin-block-end: 0; }
 .outline-disclosure, .outline-disclosure-spacer { flex: 0 0 19px; }
 .outline-disclosure { display: grid; place-items: center; border: 0; background: transparent; padding: 0; }

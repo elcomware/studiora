@@ -59,7 +59,7 @@ export function Ribbon(props: {
   // Ctrl+K opens the command finder, like most editors.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog.managed-dialog[open]")) {
         e.preventDefault();
         onPalette.current(true);
       }

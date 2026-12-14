@@ -52,7 +52,7 @@ export function FileMenu(props: {
   // Escape or a click outside the menu (the File tab aside) closes it.
   useEffect(() => {
     // A dialog the menu opened (naming a version, say) is not outside it.
-    const inDialog = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".modal-backdrop");
+    const inDialog = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".modal-backdrop, dialog[open]");
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !inDialog(e.target) && close.current();
     const onDown = (e: MouseEvent) => {
       const t = e.target as Element;

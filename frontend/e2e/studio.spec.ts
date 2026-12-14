@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
+test.use({ actionTimeout: 15_000 });
+
 // The M1 path in a real browser engine against the real Go API:
 // New Project → Studio → select on the canvas → edit → autosave →
 // invalid edit is refused and fixed → add page → undo → Export as.
@@ -51,11 +53,39 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   expect(page.context().pages()).toHaveLength(1);
   const canvas = page.frameLocator("iframe.canvas");
+  const tool = page.locator("dialog.studio-tool-dialog[open]");
+  const closeTool = () => tool.getByRole("button", { name: "Close", exact: true }).click();
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
 
   // Click-to-select on the canvas opens the inspector for that node.
   await canvas.getByRole("heading", { name: "What we do" }).click();
   await expect(page.locator(".inspector h3", { hasText: "Heading" })).toBeVisible();
+  // Metadata belongs below the page name, not on the icon's centerline.
+  // The selected text block is nested: its own icon and label must align
+  // without losing the indentation that identifies its parent.
+  await expect(page.locator(".editor-page-structure .outline-node-meta").first()).toBeVisible();
+  const pageRow = page.locator('.editor-outline-pages [aria-current="page"]');
+  const selectedNode = page.locator('.editor-page-structure .outline-nodes .outline-nodes [aria-current="true"]');
+  for (const row of [pageRow, selectedNode]) {
+    const icon = row.locator("svg");
+    const label = row.locator(".outline-clip");
+    await expect(icon).toBeVisible({ timeout: 3000 });
+    await expect(icon).toHaveAttribute("aria-hidden", "true");
+    const glyph = (await icon.boundingBox())!;
+    const title = (await label.boundingBox())!;
+    expect(Math.abs(glyph.y + glyph.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(0.5);
+    expect(glyph.x + glyph.width).toBeLessThan(title.x);
+    await row.evaluate((element) => element.setAttribute("dir", "rtl"));
+    const rtlGlyph = (await icon.boundingBox())!;
+    const rtlTitle = (await label.boundingBox())!;
+    expect(Math.abs(rtlGlyph.y + rtlGlyph.height / 2 - (rtlTitle.y + rtlTitle.height / 2))).toBeLessThanOrEqual(0.5);
+    expect(rtlTitle.x + rtlTitle.width).toBeLessThan(rtlGlyph.x);
+    await row.evaluate((element) => element.removeAttribute("dir"));
+  }
+  const outlinePageTitle = (await pageRow.locator(".outline-clip").boundingBox())!;
+  const pageMeta = (await pageRow.locator(".outline-page-meta").boundingBox())!;
+  expect(pageMeta.y).toBeGreaterThanOrEqual(outlinePageTitle.y + outlinePageTitle.height);
+  expect(Math.abs(pageMeta.x - outlinePageTitle.x)).toBeLessThanOrEqual(0.5);
   const text = page.getByRole("textbox", { name: "Text", exact: true });
   await expect(text).toHaveText("What we do");
   // Found in the native window: the rich-text field looked like plain text.
@@ -107,13 +137,13 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   page.on("dialog", (d) => {
     throw new Error(`unexpected browser popup: ${d.message()}`);
   });
-  await page.getByRole("button", { name: "+ Add page" }).click();
+  await page.locator(".editor-outline-pages").getByRole("button", { name: "Add page", exact: true }).click();
   const ask = page.getByRole("dialog", { name: "Page title" });
   await ask.getByRole("textbox").fill("Never added");
   await ask.press("Escape");
   await expect(ask).toBeHidden();
   await expect(page.locator(".pages").getByText("Never added")).toHaveCount(0);
-  await page.getByRole("button", { name: "+ Add page" }).click();
+  await page.locator(".editor-outline-pages").getByRole("button", { name: "Add page", exact: true }).click();
   await ask.getByRole("textbox").fill("Opening hours");
   await ask.getByRole("button", { name: "Add page" }).click();
   await expect(page.locator(".pages").getByRole("button", { name: "Opening hours", exact: true })).toBeVisible();
@@ -242,10 +272,15 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("searchbox", { name: "Find a page" }).fill("");
   await ribbon.getByRole("tab", { name: "Content" }).click();
   await page.locator('[data-command="templates-parts"]').click();
-  const structure = page.locator(".structure-panel");
+  const structure = page.getByRole("dialog", { name: "Templates and parts" });
   await expect(structure.getByRole("heading", { name: "Templates and parts" })).toBeVisible();
-  await structure.locator("summary", { hasText: "Header" }).click();
-  await structure.locator("details[open] .tree.nested").getByRole("button", { name: "Group", exact: true }).click();
+  const headerScope = structure.getByRole("button", { name: "Header", exact: true });
+  await expect(headerScope).toHaveAttribute("aria-expanded", "true");
+  await headerScope.click();
+  await expect(headerScope).toHaveAttribute("aria-expanded", "false");
+  await headerScope.click();
+  await expect(structure.getByRole("group", { name: "Header" }).locator(".outline-node-meta").first()).toContainText(/elements?/);
+  await structure.getByRole("group", { name: "Header" }).getByRole("button", { name: "Group", exact: true }).click();
   await expect(page.locator(".inspector .editor-inspector-path, .inspector h3").first()).toBeVisible();
 
   // Rulers in page pixels and guides, each switched on and off; a click
@@ -285,10 +320,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator(".guide")).toHaveCount(0);
   await page.locator('[data-command="toggle-rulers"]').click();
 
-  // General › Site colours opens the colour scheme in the inspector.
+  // General › Site colours opens its own dialog.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-colors"]').click();
-  await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Site colours" })).toBeVisible();
+  await closeTool();
 
   // Header › Select header selects the header part's container.
   await ribbon.getByRole("tab", { name: "Header" }).click();
@@ -335,23 +371,24 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await search.fill("site colours");
   await search.press("Enter");
   await expect(search).toHaveCount(0);
-  await expect(page.locator(".inspector h3", { hasText: "Site colours" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Site colours" })).toBeVisible();
+  await closeTool();
 
   // General › Fonts: the heading font follows the choice on the canvas.
   const inspector = page.locator(".inspector");
   const freshHeading = canvas.getByRole("heading", { name: "Fresh bread, every morning" });
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="fonts"]').click();
-  await inspector.getByLabel("Headings", { exact: true }).selectOption({ label: "Same as body text" });
+  await tool.getByLabel("Headings", { exact: true }).selectOption({ label: "Same as body text" });
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("font-family", /system-ui/);
-  await inspector.getByLabel("Headings", { exact: true }).selectOption({ label: "Serif" });
+  await tool.getByLabel("Headings", { exact: true }).selectOption({ label: "Serif" });
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("font-family", /Georgia/);
   // A font in use cannot be removed. A bundled font uses the existing
   // stack as fallback and loads from the preview's own asset endpoint.
-  await expect(inspector.getByRole("button", { name: "Remove Serif" })).toBeDisabled();
-  const serif = inspector.locator(".token-block").filter({ has: page.getByLabel("Serif local font") });
+  await expect(tool.getByRole("button", { name: "Remove Serif" })).toBeDisabled();
+  const serif = tool.locator(".token-block").filter({ has: page.getByLabel("Serif local font") });
   const fontBytes = Buffer.from(readFileSync(new URL("./fixtures/studio-fixture.woff2.b64", import.meta.url), "utf8"), "base64");
   await serif.getByLabel("Font files").setInputFiles({ name: "Studio Fixture.woff2", mimeType: "font/woff2", buffer: fontBytes });
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -365,24 +402,27 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await serif.getByLabel("Serif local font").selectOption("");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("font-family", /Georgia/);
+  await closeTool();
 
   // Body › Colour: the page background follows the chosen site colour.
   await ribbon.getByRole("tab", { name: "Body" }).click();
   await page.locator('[data-command="body-bg"]').click();
-  await inspector.getByLabel("Background", { exact: true }).selectOption({ label: "Muted" });
+  await tool.getByLabel("Background", { exact: true }).selectOption({ label: "Muted" });
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-color", "rgb(244, 244, 245)");
-  await inspector.getByLabel("Background", { exact: true }).selectOption({ label: "Base" });
+  await tool.getByLabel("Background", { exact: true }).selectOption({ label: "Base" });
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await closeTool();
 
   // General › Content width: an invalid width is refused, then fixed.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="widths"]').click();
-  await inspector.getByLabel("Content width", { exact: true }).fill("wide");
+  await tool.getByLabel("Content width", { exact: true }).fill("wide");
   await expect(page.getByText("Not saved: fix the problems")).toBeVisible();
-  await inspector.getByLabel("Content width", { exact: true }).fill("760px");
+  await tool.getByLabel("Content width", { exact: true }).fill("760px");
   await expect(page.getByText("All changes saved")).toBeVisible();
+  await closeTool();
 
   // Format › Box: padding for all sizes, a tablet-and-up override, and a
   // spacing size from General › Spacing scale. The canvas follows each.
@@ -416,47 +456,54 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // A spacing size: add it, use it, and it cannot be removed while used.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="spacing"]').click();
-  await inspector.getByRole("button", { name: "+ Add space" }).click();
-  await expect(inspector.getByLabel("Small space", { exact: true })).toHaveValue("0.5rem");
+  await tool.getByRole("button", { name: "+ Add space" }).click();
+  await expect(tool.getByLabel("Small space", { exact: true })).toHaveValue("0.5rem");
+  await closeTool();
+
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
   await ribbon.getByRole("tab", { name: "Format" }).click();
   await page.locator('[data-command="box-padding"]').click();
+  // Dialogs preserve the selected heading and its last responsive context.
+  await inspector.locator('.style-editor [data-breakpoint="all"]').click();
   await page.locator('.inspector [id="st-padding"]').fill("small");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("padding-top", "8px");
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="spacing"]').click();
-  await expect(inspector.getByRole("button", { name: "Remove Small" })).toBeDisabled();
-  await inspector.getByLabel("Small space", { exact: true }).fill("1rem");
+  await expect(tool.getByRole("button", { name: "Remove Small" })).toBeDisabled();
+  await tool.getByLabel("Small space", { exact: true }).fill("1rem");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("padding-top", "16px");
+  await closeTool();
 
   // General › Headings: an element default reaches every heading; a
   // heading's own style still wins.
   await page.locator('[data-command="el-headings"]').click();
-  await expect(inspector.getByLabel("Element", { exact: true })).toHaveValue("heading");
-  await inspector.locator("summary", { hasText: /^Text$/ }).click();
-  await page.locator('.inspector [id="el-textTransform"]').selectOption("uppercase");
+  await expect(tool.getByLabel("Element", { exact: true })).toHaveValue("heading");
+  await tool.locator("summary", { hasText: /^Text$/ }).click();
+  await page.locator('.studio-tool-dialog [id="el-textTransform"]').selectOption("uppercase");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("text-transform", "uppercase");
-  await page.locator('.inspector [id="el-textTransform"]').selectOption("");
+  await page.locator('.studio-tool-dialog [id="el-textTransform"]').selectOption("");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("text-transform", "none");
+  await closeTool();
 
   // Menu › Menu items: a link added and nested shows on the canvas as a
   // submenu of the header menu, then goes away when removed.
   const submenuLink = canvas.locator(".menu .menu-bar li ul a", { hasText: "Our team" });
   await ribbon.getByRole("tab", { name: "Menu" }).click();
   await page.locator('[data-command="menu-editor"]').click();
-  await expect(page.locator(".inspector h3", { hasText: "Menu items" })).toBeVisible();
-  await inspector.getByRole("button", { name: "+ Add link" }).click();
-  await inspector.getByLabel("Label of New link", { exact: true }).fill("Our team");
-  await inspector.getByLabel("Link of Our team", { exact: true }).selectOption({ label: "Page: About" });
-  await inspector.getByRole("button", { name: "Nest Our team", exact: true }).click();
-  await expect(inspector.getByRole("list", { name: "Submenu of Contact" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Menu items" })).toBeVisible();
+  await tool.getByRole("button", { name: "+ Add link" }).click();
+  await tool.getByLabel("Label of New link", { exact: true }).fill("Our team");
+  await tool.getByLabel("Link of Our team", { exact: true }).selectOption({ label: "Page: About" });
+  await tool.getByRole("button", { name: "Nest Our team", exact: true }).click();
+  await expect(tool.getByRole("list", { name: "Submenu of Contact" })).toBeVisible();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(submenuLink).toHaveCount(1);
   await expect(submenuLink).toHaveAttribute("href", /about/);
+  await closeTool();
 
   // S7: change a real existing submenu into a mega panel and back.
   const megaMenu = page.locator('[data-command="menu-mega"]');
@@ -469,9 +516,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".menu-bar .studiora-mega-panel")).toHaveCount(0);
   await page.locator('[data-command="menu-editor"]').click();
-  await inspector.getByRole("button", { name: "Remove Our team", exact: true }).click();
+  await tool.getByRole("button", { name: "Remove Our team", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(submenuLink).toHaveCount(0);
+  await closeTool();
 
   // Elements › Images: upload an image into the project, insert it on the
   // page, and see it on the canvas. A used image cannot be deleted.
@@ -481,11 +529,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   );
   await ribbon.getByRole("tab", { name: "Elements" }).click();
   await page.locator('[data-command="images"]').click();
-  await expect(page.locator(".inspector h3", { hasText: "Images" })).toBeVisible();
-  await inspector
+  await expect(page.getByRole("dialog", { name: "Images and videos" })).toBeVisible();
+  await tool
     .getByLabel("Image or video files")
     .setInputFiles({ name: "Shop Front.png", mimeType: "image/png", buffer: png });
-  const tile = inspector.getByRole("list", { name: "Project files" }).getByRole("listitem").filter({ hasText: "shop-front.png" });
+  const tile = tool.getByRole("list", { name: "Project files" }).getByRole("listitem").filter({ hasText: "shop-front.png" });
   await expect(tile).toBeVisible();
   await expect(tile.locator("img")).toHaveJSProperty("naturalWidth", 2);
   await tile.getByRole("button", { name: "Insert shop-front.png" }).click();
@@ -501,18 +549,20 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Body › Image: the uploaded file behind every page.
   await ribbon.getByRole("tab", { name: "Body" }).click();
   await page.locator('[data-command="body-image"]').click();
-  await page.locator('.inspector [id="body-backgroundImage"]').selectOption("shop-front.png");
+  await tool.locator("#body-backgroundImage").selectOption("shop-front.png");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-image", /assets\/shop-front\.png/);
-  await page.locator('.inspector [id="body-backgroundImage"]').selectOption("");
+  await tool.locator("#body-backgroundImage").selectOption("");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-image", "none");
+  await closeTool();
   await ribbon.getByRole("tab", { name: "Elements" }).click();
   await page.locator('[data-command="images"]').click();
   await expect(tile).toContainText("unused");
   await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
   await page.getByRole("alertdialog", { name: "Delete shop-front.png?" }).getByRole("button", { name: "Delete" }).click();
   await expect(tile).toHaveCount(0);
+  await closeTool();
 
   // Video upload: the Video element's own field takes a WebM, which plays
   // on the canvas from design/assets; images fields never list it.
@@ -532,11 +582,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await inspector.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.locator('[data-command="images"]').click();
-  const clipTile = inspector.getByRole("listitem").filter({ hasText: "hero-clip.webm" });
+  const clipTile = tool.getByRole("listitem").filter({ hasText: "hero-clip.webm" });
   await expect(clipTile.locator("video")).toHaveCount(1);
   await clipTile.getByRole("button", { name: "Delete hero-clip.webm" }).click();
   await page.getByRole("alertdialog", { name: "Delete hero-clip.webm?" }).getByRole("button", { name: "Delete" }).click();
   await expect(clipTile).toHaveCount(0);
+  await closeTool();
 
   // Header (R4): sticky header, tagline, social icons and a logo.
   await ribbon.getByRole("tab", { name: "Header" }).click();
@@ -545,8 +596,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".part.is-sticky")).toHaveCSS("position", "sticky");
   await page.locator('[data-command="tagline"]').click();
-  await inspector.getByLabel("Tagline text").fill("Baked before sunrise");
-  await inspector.getByRole("button", { name: "Show it in the header" }).click();
+  await tool.getByLabel("Tagline text").fill("Baked before sunrise");
+  await tool.getByRole("button", { name: "Show it in the header" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".site-tagline")).toHaveText("Baked before sunrise");
   await page.locator('[data-command="social"]').click();
@@ -584,9 +635,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await menuPresetList.getByRole("radio", { name: /Plain/ }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("nav.menu")).toHaveCSS("background-color", menuBg);
+  await closeTool();
   await page.locator('[data-command="menu-position"]').click();
   await expect(page.getByRole("radiogroup", { name: "Header presets" })).toBeVisible();
 
+  await closeTool();
   // Footer (R7): a copyright line with this year.
   await ribbon.getByRole("tab", { name: "Footer" }).click();
   await page.locator('[data-command="copyright"]').click();
@@ -618,6 +671,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".site-title").first()).not.toHaveCSS("letter-spacing", "3px");
 
+  await closeTool();
   // Region depth (R16, S5): a texture on the page, and the header laid
   // over what follows it.
   await ribbon.getByRole("tab", { name: "Body" }).click();
@@ -628,6 +682,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("body")).toHaveCSS("background-image", /data:image\/svg\+xml/);
   await page.locator("#body-texture").selectOption("");
   await expect(page.getByText("All changes saved")).toBeVisible();
+  await closeTool();
   await ribbon.getByRole("tab", { name: "Header" }).click();
   await page.locator('[data-command="header-overlay"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -659,6 +714,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await headerPresets.locator('[data-preset="social"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header.is-row a.social-link.is-instagram")).toHaveCount(1);
+  await closeTool();
   await ribbon.getByRole("tab", { name: "Footer" }).click();
   await page.locator('[data-command="footer-presets"]').click();
   await page.getByRole("radiogroup", { name: "Footer presets" }).locator('[data-preset="columns"]').click();
@@ -666,6 +722,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("footer .columns > .column")).toHaveCount(3);
   await expect(canvas.locator("footer .copyright")).toHaveText(`© ${new Date().getFullYear()} E2E Bakery`);
 
+  await closeTool();
   // Region content (R17): each region tab adds the atlas's Image, Text
   // area, Video (and credit, social icons in the footer) into its region.
   await page.locator('[data-command="footer-credit"]').click();
@@ -796,7 +853,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // With nothing selected, Rows and cells adds a row at the end of the page.
   await page
     .locator(".inspector")
-    .getByRole("button", { name: /settings$/ })
+    .getByRole("button", { name: "Clear selection", exact: true })
     .click();
   await expect(rowsCmd).toHaveText(/Rows and cells/);
   await rowsCmd.click();
@@ -849,10 +906,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".with-sidebar")).toHaveClass(/sidebar-left/);
   await page.locator('[data-command="sidebar-width"]').click();
-  await page.locator('.inspector [id^="sb-width-"]').fill("18rem");
+  await tool.locator('[id^="sb-width-"]').fill("18rem");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".with-sidebar")).toHaveAttribute("style", /--sidebar-width:\s*18rem/);
 
+  await closeTool();
   // Widget area (R12): an area for widgets in the new sidebar.
   await ribbon.getByRole("tab", { name: "Widget areas" }).click();
   await page.locator('[data-command="widget-area"]').click();
@@ -1092,7 +1150,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(freshHeading).toHaveAttribute("id", "bread");
   await ribbon.getByRole("tab", { name: "Menu" }).click();
   await page.locator('[data-command="menu-editor"]').click();
-  await expect(inspector.locator("option", { hasText: "Section: #bread (Home)" }).first()).toBeAttached();
+  await expect(tool.locator("option", { hasText: "Section: #bread (Home)" }).first()).toBeAttached();
+  await closeTool();
   // Back to how it was, through the same commands.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
   await ribbon.getByRole("tab", { name: "Format" }).click();
@@ -1119,7 +1178,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "Tables",
     "Table header cells",
   ]);
-  await inspector.getByRole("button", { name: "← Page settings" }).click();
+  await closeTool();
 
   // S7: create both post templates and see changes on sample content
   // without writing any actual posts into the project or the CMS.
@@ -1145,7 +1204,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   await ribbon.getByRole("tab", { name: "Elements" }).click();
   await page.locator('[data-command="post-defaults"]').click();
-  await expect(inspector.locator("#el-which option")).toHaveText([
+  await expect(tool.locator("#el-which option")).toHaveText([
     "Post titles",
     "Post titles, on hover",
     "Post date, author and categories",
@@ -1154,39 +1213,42 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "Breadcrumbs",
     "Pagination",
   ]);
-  await inspector.getByRole("button", { name: "← Page settings" }).click();
+  await closeTool();
 
-  // M4: keyboard-open the existing inspector sections, then save the
+  // M4: keyboard-open the existing settings sections, then save the
   // public deployment address and a custom search title without touching
   // the visible page title in the canvas.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
-  await inspector.locator("summary", { hasText: "Search and sharing" }).press("Enter");
-  const publicAddress = inspector.getByLabel("Public website address");
+  await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  const publicAddress = tool.getByLabel("Public website address");
   await publicAddress.fill("https://bakery.example.test/shop/");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(publicAddress).toHaveValue("https://bakery.example.test/shop/");
-  await inspector.locator("summary", { hasText: "Storefront layouts" }).press("Enter");
-  await inspector.getByLabel("Shop catalog layout").selectOption("page");
+  await tool.locator("summary", { hasText: "Storefront layouts" }).press("Enter");
+  await tool.getByLabel("Shop catalog layout").selectOption("page");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expect(inspector.getByLabel("Shop catalog layout")).toHaveValue("page");
-  const productFields = inspector.getByRole("list", { name: "Single product fields" });
-  await inspector.getByLabel("Choose a product field").selectOption("price");
-  await inspector.getByRole("button", { name: "Add product field" }).click();
-  await inspector.getByLabel("Choose a product field").selectOption("title");
-  await inspector.getByRole("button", { name: "Add product field" }).click();
-  await inspector.getByRole("button", { name: "Move Product title up" }).click();
+  await expect(tool.getByLabel("Shop catalog layout")).toHaveValue("page");
+  const productFields = tool.getByRole("list", { name: "Single product fields" });
+  await tool.getByLabel("Choose a product field").selectOption("price");
+  await tool.getByRole("button", { name: "Add product field" }).click();
+  await tool.getByLabel("Choose a product field").selectOption("title");
+  await tool.getByRole("button", { name: "Add product field" }).click();
+  await tool.getByRole("button", { name: "Move Product title up" }).click();
   await expect(productFields.getByRole("listitem").first()).toContainText("Product title");
   await expect(productFields.getByRole("listitem").last()).toContainText("Price");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expect(inspector.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
-  await inspector.getByRole("button", { name: "← Page settings" }).click();
-  await inspector.locator("summary", { hasText: "Search and sharing" }).press("Enter");
-  await inspector.getByLabel("Search title").fill("Fresh bakery in town");
-  await inspector.getByLabel("Search description").fill("A small bakery with daily bread.");
-  await inspector.getByLabel("Hide from search engines").check();
+  await expect(tool.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
+  await closeTool();
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await page.locator('[data-command="page-settings"]').click();
+  await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  await tool.getByLabel("Search title").fill("Fresh bakery in town");
+  await tool.getByLabel("Search description").fill("A small bakery with daily bread.");
+  await tool.getByLabel("Hide from search engines").check();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toBeVisible();
+  await closeTool();
 
   // M6: place and label a contact form without allowing the canvas to send.
   await ribbon.getByRole("tab", { name: "Elements" }).click();
@@ -1203,27 +1265,31 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Authored languages are independent of the Studio interface.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
-  await inspector.locator("summary", { hasText: "Website content languages" }).press("Enter");
-  await inspector.getByLabel("Language tag").fill("fr");
-  await inspector.getByLabel("Visitor-facing language name").fill("Français");
-  await inspector.getByRole("button", { name: "Add language" }).click();
+  await tool.locator("summary", { hasText: "Website content languages" }).press("Enter");
+  await tool.getByLabel("Language tag").fill("fr");
+  await tool.getByLabel("Visitor-facing language name").fill("Français");
+  await tool.getByRole("button", { name: "Add language" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
+  await closeTool();
 
   await ribbon.getByRole("tab", { name: "Menu" }).click();
   await page.locator('[data-command="menu-language-switcher"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await page.getByRole("button", { name: "+ Add page" }).click();
+  await page.locator(".editor-outline-pages").getByRole("button", { name: "Add page", exact: true }).click();
   await ask.getByRole("textbox").fill("Accueil");
   await ask.getByRole("button", { name: "Add page" }).click();
-  await inspector.getByLabel("Page language").selectOption("fr");
-  await inspector.getByLabel("Translation of").selectOption("home");
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await page.locator('[data-command="page-settings"]').click();
+  await tool.getByLabel("Page language").selectOption("fr");
+  await tool.getByLabel("Translation of").selectOption("home");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("html")).toHaveAttribute("lang", "fr");
   const alternate = canvas.getByRole("navigation", { name: "Language versions" });
   await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("aria-current", "page");
   await expect(alternate.getByRole("link", { name: "en", exact: true })).toBeVisible();
-  await inspector.getByLabel("Status").selectOption("publish");
+  await tool.getByLabel("Status").selectOption("publish");
   await expect(page.getByText("All changes saved")).toBeVisible();
+  await closeTool();
   await outline.getByRole("button", { name: /^Home/ }).click();
   await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
   await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("href", "accueil/");

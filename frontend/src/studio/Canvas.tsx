@@ -8,6 +8,9 @@ import { latestWork, type Work } from "./canvasWork";
 // in-memory design, independently of autosave, using the HTML target.
 type CanvasDraft = { design: Doc; pageId: string; view: PostView };
 
+// Grid spacing is in document pixels, just like rulers and guides.
+const GRID_STEP = 24;
+
 const overlayCSS = `
 [data-studiora] { cursor: pointer; }
 [data-studiora]:hover { outline: 1px dashed #3858e9; outline-offset: 1px; }
@@ -33,6 +36,7 @@ export function Canvas(props: {
   // added by clicking a ruler, moved by dragging, removed by double-click.
   rulers?: boolean;
   showGuides?: boolean;
+  showGrid?: boolean;
   guides?: Guides;
   onGuides?: (g: Guides) => void;
   // rtl shows the page right to left (atlas Preview RTL) without changing
@@ -193,6 +197,7 @@ export function Canvas(props: {
   }, []);
   const scale = room.w > 0 ? Math.min(1, room.w / props.width) : 1;
   const viewH = room.h > 0 ? room.h / scale : 0;
+  const gridStep = GRID_STEP * scale;
   const guides = props.guides ?? { x: [], y: [] };
   const setGuides = (g: Guides) => props.onGuides?.(g);
   return (
@@ -218,6 +223,16 @@ export function Canvas(props: {
               px
             </span>
           </>
+        )}
+        {ready && props.showGrid && (
+          <div
+            className="canvas-grid"
+            aria-hidden="true"
+            style={{
+              backgroundSize: `${gridStep}px ${gridStep}px`,
+              backgroundPosition: `0 ${-(scrollY % GRID_STEP) * scale}px`,
+            }}
+          />
         )}
         {props.showGuides && (
           <div className="guides" data-page-height={pageHeight}>
