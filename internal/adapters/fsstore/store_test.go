@@ -201,3 +201,16 @@ func TestSafeRel(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadRejectsManifestAliases(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeJSON(filepath.Join(dir, "other.json"), manifest(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other.json", filepath.Join(dir, project.ManifestFile)); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := (&Store{}).Load(ctx, dir); err == nil {
+		t.Fatal("a manifest must be a regular file, not an alias")
+	}
+}

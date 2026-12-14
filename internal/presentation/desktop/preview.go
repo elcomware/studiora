@@ -1,14 +1,19 @@
 package desktop
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"mime"
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"studiora/internal/application/projects"
 	"studiora/internal/application/studio"
+	"studiora/internal/domain/design"
 	"studiora/internal/ports"
 )
 
@@ -22,14 +27,45 @@ type PreviewHandler struct {
 	Studio *studio.Service
 }
 
-const previewCSP = "default-src 'self'; script-src 'none'; object-src 'none'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
+const previewCSP = "default-src 'none'; script-src 'none'; object-src 'none'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
+
+const canvasFile = ".studiora-canvas.html"
+const canvasShell = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>`
+
+type canvasRequest struct {
+	Design design.Document `json:"design"`
+	PageID string          `json:"pageId"`
+	View   string          `json:"view"`
+}
 
 func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	id, file, ok := previewRequest(w, r, PreviewPrefix)
+	isCanvasPost := r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/"+canvasFile)
+	id, file, ok := previewRequest(w, r, PreviewPrefix, isCanvasPost)
 	if !ok {
 		return
 	}
-	data, err := h.Studio.PreviewFile(r.Context(), id, file)
+	if file == canvasFile {
+		if _, loaded := h.Studio.Dir(id); !loaded {
+			http.NotFound(w, r)
+		} else if isCanvasPost {
+			h.renderCanvas(w, r, id)
+		} else {
+			servePreview(w, file, []byte(canvasShell))
+		}
+		return
+	}
+	if isCanvasPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var data []byte
+	var err error
+	isAsset := strings.HasPrefix(file, "assets/")
+	if isAsset {
+		data, err = h.Studio.CanvasAsset(r.Context(), id, strings.TrimPrefix(file, "assets/"))
+	} else {
+		data, err = h.Studio.PreviewFile(r.Context(), id, file)
+	}
 	switch {
 	case studio.IsNotFound(err), errors.Is(err, ports.ErrNotAProject):
 		http.NotFound(w, r)
@@ -40,7 +76,51 @@ func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("The design cannot be previewed: " + err.Error()))
 		return
 	}
+	if isAsset {
+		previewHeaders(w, file)
+		http.ServeContent(w, r, path.Base(file), time.Time{}, bytes.NewReader(data))
+		return
+	}
 	servePreview(w, file, data)
+}
+
+// renderCanvas is a read-only JSON endpoint for the current editor's draft.
+func (h PreviewHandler) renderCanvas(w http.ResponseWriter, r *http.Request, id string) {
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		http.Error(w, "cross-origin canvas request", http.StatusForbidden)
+		return
+	}
+	ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if ct != "application/json" {
+		http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
+		return
+	}
+	const limit = 8 << 20
+	body := http.MaxBytesReader(w, r.Body, limit)
+	defer body.Close()
+	d := json.NewDecoder(body)
+	var request canvasRequest
+	if d.Decode(&request) != nil || d.Decode(new(any)) != io.EOF {
+		http.Error(w, "invalid canvas request", http.StatusBadRequest)
+		return
+	}
+	frame, err := h.Studio.RenderCanvas(r.Context(), id, request.Design, request.PageID, request.View)
+	if studio.IsNotFound(err) || errors.Is(err, ports.ErrNotAProject) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "This draft cannot be rendered.", http.StatusUnprocessableEntity)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	enc := json.NewEncoder(w)
+	// The response is JSON, never embedded in the editor page. JSON escaping
+	// still applies, without inflating every HTML bracket and ampersand.
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(frame)
 }
 
 // StarterPreviewPrefix is where the New Project gallery loads starter
@@ -54,7 +134,7 @@ type StarterPreviewHandler struct {
 }
 
 func (h StarterPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	id, file, ok := previewRequest(w, r, StarterPreviewPrefix)
+	id, file, ok := previewRequest(w, r, StarterPreviewPrefix, false)
 	if !ok {
 		return
 	}
@@ -71,10 +151,10 @@ func (h StarterPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	servePreview(w, file, data)
 }
 
-// previewRequest checks a preview GET and splits <prefix><id>/<file>; a
+// previewRequest checks the method and splits <prefix><id>/<file>; a
 // folder means its index.html. It answers the request itself when not ok.
-func previewRequest(w http.ResponseWriter, r *http.Request, prefix string) (id, file string, ok bool) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+func previewRequest(w http.ResponseWriter, r *http.Request, prefix string, allowPost bool) (id, file string, ok bool) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !allowPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return "", "", false
 	}
@@ -100,6 +180,11 @@ var mediaTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", "
 // servePreview writes a preview file under the canvas policy: no script,
 // nothing from other origins but images and media.
 func servePreview(w http.ResponseWriter, name string, data []byte) {
+	previewHeaders(w, name)
+	_, _ = w.Write(data)
+}
+
+func previewHeaders(w http.ResponseWriter, name string) {
 	ct := mediaTypes[path.Ext(name)]
 	if ct == "" {
 		ct = mime.TypeByExtension(path.Ext(name))
@@ -114,5 +199,4 @@ func servePreview(w http.ResponseWriter, name string, data []byte) {
 	if h.Get("Cache-Control") == "" {
 		h.Set("Cache-Control", "no-store")
 	}
-	_, _ = w.Write(data)
 }

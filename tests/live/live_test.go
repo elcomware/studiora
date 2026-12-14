@@ -214,6 +214,19 @@ func save(t *testing.T, ss *studio.Service, dir string, d design.Document) desig
 	if err != nil || res.LiveError != "" {
 		t.Fatalf("save: %v %s", err, res.LiveError)
 	}
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(25 * time.Millisecond) {
+		status, err := ss.LiveStatus(context.Background(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !status.Refreshing {
+			if status.RefreshError != "" {
+				t.Fatal(status.RefreshError)
+			}
+			return res.Design
+		}
+	}
+	t.Fatal("live refresh did not finish")
 	return res.Design
 }
 

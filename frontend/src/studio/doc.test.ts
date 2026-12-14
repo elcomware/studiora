@@ -609,3 +609,24 @@ describe("post templates (S7)", () => {
     expect(postPreviewPath("single")).toBe(`_posts/${firstSamplePost}/`);
   });
 });
+
+describe("precise slideshow placement", () => {
+  it("moves a nested page slideshow to the actual top of that page", () => {
+    const doc = simple();
+    const home = doc.pages!.find((p) => p.home)!;
+    home.nodes = [{ type: "group", children: [{ type: "slideshow" }] }];
+    const result = placeSlideshow(doc, `page:${home.id}/0/0`, "page", home.id)!;
+    expect(result.path).toBe(`page:${home.id}/0`);
+    expect(getNode(result.doc, result.path)?.type).toBe("slideshow");
+  });
+
+  it("moves a footer slideshow to the actual header", () => {
+    const doc = simple();
+    const footer = doc.parts!.find((p) => p.area === "footer")!;
+    const header = doc.parts!.find((p) => p.area === "header")!;
+    footer.nodes = [{ type: "slideshow" }];
+    const result = placeSlideshow(doc, `part:${footer.id}/0`, "header", doc.pages![0].id)!;
+    expect(result.path).toMatch(new RegExp(`^part:${header.id}/`));
+    expect(result.doc.parts!.find((p) => p.id === footer.id)!.nodes).toHaveLength(0);
+  });
+});

@@ -249,6 +249,7 @@ func TestLiveBuildsThenStartsAndRebuildsOnSave(t *testing.T) {
 	if err != nil || res.LiveError != "" {
 		t.Fatalf("save: %v %s", err, res.LiveError)
 	}
+	waitRefresh(t, e.studio, dir)
 	part, _ := os.ReadFile(filepath.Join(spec.BuildDir, spec.Slug, "parts", d.Parts[0].ID+".html"))
 	if !strings.Contains(string(part), "Live edit") {
 		t.Fatal("running site not rebuilt on save")
@@ -277,6 +278,7 @@ func TestLiveBuildCarriesSitePages(t *testing.T) {
 	if res, err := e.studio.SaveDesign(ctx, dir, d); err != nil || res.LiveError != "" {
 		t.Fatalf("save: %v %s", err, res.LiveError)
 	}
+	waitRefresh(t, e.studio, dir)
 	raw, _ := os.ReadFile(pages)
 	if !strings.Contains(string(raw), "Page edit") {
 		t.Fatal("page edit not in the live build")

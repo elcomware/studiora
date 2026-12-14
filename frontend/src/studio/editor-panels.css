@@ -1,0 +1,30 @@
+.pages .editor-outline-pages .outline-page {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 5px;
+}
+.outline-page > svg { flex: none; margin-block-start: 2px; }
+.outline-page-copy { min-width: 0; flex: 1; }
+.outline-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline-page-meta { display: flex; flex-wrap: wrap; gap: 3px 8px; color: var(--muted); font-size: 11px; }
+.outline-page-meta [data-state="draft"] { font-weight: 600; }
+.outline-empty { padding: 0 6px 8px; color: var(--muted); font-size: 12px; }
+.outline-empty p { margin: 2px 0 4px; }
+.editor-page-structure { border-block-start: 1px solid var(--line); margin-block-start: 12px; padding-block-start: 7px; }
+.editor-page-structure > h3 { margin: 0; font-size: 12px; font-weight: 600; padding: 4px 2px; overflow-wrap: anywhere; }
+.editor-page-structure > p { margin: 4px 2px; }
+.outline-node-line { display: flex; align-items: stretch; min-width: 0; }
+.outline-node-line[data-descendant="true"] { background: var(--hover); }
+.outline-node-line > .row { flex: 1; width: auto; min-width: 0; padding-inline: 4px; }
+.outline-nodes .outline-nodes { border-inline-start: 1px solid var(--line); margin-inline-start: 9px; padding-inline-start: 3px; }
+.outline-nodes { margin-block-end: 0; }
+.outline-disclosure, .outline-disclosure-spacer { flex: 0 0 19px; }
+.outline-disclosure { display: grid; place-items: center; border: 0; background: transparent; padding: 0; }
+.outline-disclosure[aria-expanded="true"] svg { transform: rotate(90deg); }
+[dir="rtl"] .outline-disclosure[aria-expanded="false"] svg { transform: rotate(180deg); }
+.inspector .editor-inspector-context { border-block: 1px solid var(--line); padding: 8px 2px; }
+.inspector .editor-inspector-context h3 { margin: 4px 0 0; }
+.editor-inspector-path { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 5px; font-size: 11px; }
+.editor-inspector-path > span { overflow-wrap: anywhere; }
+.editor-inspector-path > span + span::before { content: "/"; margin-inline-end: 5px; opacity: .7; }

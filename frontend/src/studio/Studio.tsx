@@ -18,9 +18,7 @@ import {
   getNode,
   insertNear,
   issuesAt,
-  postPreviewPath,
   postTemplate,
-  previewPath,
   removePage,
   spec,
   updatePage,
@@ -34,6 +32,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
 import { NodeInspector } from "./Inspector";
+import { NodeOutline, PageOutline } from "./Outline";
 import { useLive } from "./live";
 import { Ribbon } from "./Ribbon";
 import { SitePanel } from "./panels";
@@ -42,8 +41,8 @@ import { studioTabs, type Panel } from "./tabs";
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
 // a ribbon of site-region tabs over an outline (pages, templates, parts),
 // the canvas with device tabs, and an inspector for the selection. Edits
-// are local and autosaved; the canvas shows the last saved design, so what
-// you see is what every target compiles.
+// are local and autosaved. The same renderer updates the canvas independently
+// of the disk save and the home CMS live preview.
 
 type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error";
 
@@ -77,6 +76,8 @@ export function Studio(props: StudioProps) {
   const { number, text } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
+  // Save responses advance the disk revision, but are not a second edit.
+  const [canvasDesign, setCanvasDesign] = useState<Doc | null>(null);
   const [past, setPast] = useState<Doc[]>([]);
   const [future, setFuture] = useState<Doc[]>([]);
   const [status, setStatus] = useState<SaveState>("saved");
@@ -136,7 +137,10 @@ export function Studio(props: StudioProps) {
   const inFlight = useRef(false);
   const statusRef = useRef<SaveState>("saved");
   statusRef.current = status;
-  const live = useLive(props.dir, setLiveError);
+  const home = ws?.targets?.find((t) => t.home);
+  const live = useLive(props.dir, setLiveError, !!home?.live);
+  const cancelLiveCheck = useRef(live.cancel);
+  cancelLiveCheck.current = live.cancel;
   const assets = useAssets(props.dir, ws?.manifest.id ?? "", doc?.revision ?? 0);
 
   useEffect(() => {
@@ -157,12 +161,17 @@ export function Studio(props: StudioProps) {
     guard.current = async () => {
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
-        if (s === "saved") return true;
+        if (s === "saved") {
+          cancelLiveCheck.current();
+          return true;
+        }
         if (s !== "dirty" && s !== "saving") break;
         await new Promise((r) => setTimeout(r, 100));
       }
       const why = unsavedReason[statusRef.current] ?? "saving is taking too long";
-      return askConfirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`, { ok: "Leave Studio", danger: true });
+      const leave = await askConfirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`, { ok: "Leave Studio", danger: true });
+      if (leave) cancelLiveCheck.current();
+      return leave;
     };
     return () => {
       guard.current = null;
@@ -176,6 +185,7 @@ export function Studio(props: StudioProps) {
       setWs(w);
       docRef.current = d;
       setDocState(d);
+      setCanvasDesign(d);
       setPast([]);
       setFuture([]);
       setStatus("saved");
@@ -195,6 +205,7 @@ export function Studio(props: StudioProps) {
   const show = (next: Doc) => {
     docRef.current = next;
     setDocState(next);
+    setCanvasDesign(next);
     setStatus("dirty");
   };
 
@@ -230,29 +241,28 @@ export function Studio(props: StudioProps) {
 
   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      const k = e.key.toLowerCase();
-      // Ctrl+C and Ctrl+V copy and paste elements (R23), but never while
-      // words are being edited or selected: those stay the system's.
-      if ((k === "c" || k === "v") && !e.shiftKey) {
-        const t = e.target as HTMLElement;
-        if (t.isContentEditable || t.tagName === "SELECT" || (window.getSelection()?.toString() ?? "") !== "") return;
-        if (k === "c" && keys.current.copy) keys.current.copy();
-        else if (k === "v" && keys.current.paste) keys.current.paste();
-        else return;
-        e.preventDefault();
-        return;
-      }
-      if (k === "z" && !e.shiftKey) keys.current.undo();
-      else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
+  const onKey = useCallback((e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (!(e.ctrlKey || e.metaKey) || target?.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
+    const k = e.key.toLowerCase();
+    if ((k === "c" || k === "v") && !e.shiftKey) {
+      if ((target?.ownerDocument?.getSelection()?.toString() ?? window.getSelection()?.toString() ?? "") !== "") return;
+      if (k === "c" && keys.current.copy) keys.current.copy();
+      else if (k === "v" && keys.current.paste) keys.current.paste();
       else return;
       e.preventDefault();
-    };
+      return;
+    }
+    if (k === "z" && !e.shiftKey) keys.current.undo();
+    else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
+    else return;
+    e.preventDefault();
+  }, []);
+  useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [onKey]);
 
   // Autosave: one save at a time; edits made during a save are kept and
   // saved next, on top of the new revision.
@@ -296,6 +306,8 @@ export function Studio(props: StudioProps) {
   }, [status, doc, props.dir, saveTick, prefs.autosaveMs]);
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
+  const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
+  const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
 
   const copySelection = useCallback(() => {
     const n = doc && selected ? getNode(doc, selected) : undefined;
@@ -306,10 +318,10 @@ export function Studio(props: StudioProps) {
   const pasteClipboard = useCallback(() => {
     const n = readClipboard();
     if (!n || !doc) return;
-    const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", n) : null;
+    const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
     if (r) edit(r.doc, r.path);
     else setMessage(text("studio.pasteUnavailable", { kind: spec(n.type)?.label.toLowerCase() ?? n.type }));
-  }, [doc, page, selected, edit, text]);
+  }, [doc, insertionScope, selected, edit, text]);
   keys.current = { ...keys.current, copy: copySelection, paste: pasteClipboard };
 
   // R23: the library keeps sections for every project.
@@ -330,20 +342,14 @@ export function Studio(props: StudioProps) {
       setMessage(errorMessage(e));
     }
   }, [doc, selected, props.dir, text]);
-  // scopeOf is where a new element goes with nothing selected: the post
-  // template on screen, else the open page.
-  const scopeOf = (d: Doc) => {
-    const tpl = postView ? postTemplate(d, postView) : undefined;
-    return tpl ? `template:${tpl.id}` : page ? `page:${page.id}` : "";
-  };
   const insertNode = useCallback(
     (n: DNode) => {
       if (!doc) return;
-      const r = page || selected ? insertNear(doc, selected, scopeOf(doc), n) : null;
+      const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
       if (r) edit(r.doc, r.path);
       else setMessage(text("studio.pasteUnavailable", { kind: spec(n.type)?.label.toLowerCase() ?? n.type }));
     },
-    [doc, page, selected, edit, postView, text],
+    [doc, insertionScope, selected, edit, text],
   );
 
   const tabs = useMemo(() => {
@@ -356,7 +362,7 @@ export function Studio(props: StudioProps) {
       showPanel: (p) => {
         setSelectedState("");
         setPanel(p);
-        if (p) setShowInspector(true);
+        setShowInspector(true);
       },
       edit,
       addPage: async () => {
@@ -380,7 +386,7 @@ export function Studio(props: StudioProps) {
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
       insertElement: (type) => {
-        const r = page || selected ? insertNear(doc, selected, scopeOf(doc), spec(type)!.make(doc)) : null;
+        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, spec(type)!.make(doc)) : null;
         if (r) edit(r.doc, r.path);
       },
       clipboard: clip,
@@ -395,7 +401,7 @@ export function Studio(props: StudioProps) {
         setPanel("");
       },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, text]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text]);
 
   if (loadError)
     return (
@@ -407,10 +413,6 @@ export function Studio(props: StudioProps) {
   if (!ws) return <p className="muted studio-error">{text("project.loading")}</p>;
   if (!doc) return <PluginStudio ws={ws} onBack={props.onBack} />;
 
-  const canvasSrc = page
-    ? `/preview/${encodeURIComponent(ws.manifest.id)}/${postView ? postPreviewPath(postView) : previewPath(page)}?v=${doc.revision}`
-    : "";
-  const home = ws.targets?.find((t) => t.home);
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "general";
@@ -449,7 +451,7 @@ export function Studio(props: StudioProps) {
 
   const insertImage = (src: string, alt: string, kind: "image" | "video" = "image") => {
     const node = kind === "video" ? { type: "video", props: { src } } : { type: "image", props: { src, alt } };
-    const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", node) : null;
+    const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
     if (r) edit(r.doc, r.path);
   };
 
@@ -566,47 +568,33 @@ export function Studio(props: StudioProps) {
                 <Icon name="back" size={14} />
               </button>
             </div>
-            <input
-              className="page-find"
-              type="search"
-              placeholder={text("studio.findPage")}
-              aria-label={text("studio.findPage")}
-              value={pageFilter}
-              onChange={(e) => setPageFilter(e.target.value)}
-            />
-            <ul className="tree">
-              {doc.pages
-                ?.filter((p) => p.title.toLowerCase().includes(pageFilter.trim().toLowerCase()))
-                .map((p) => (
-                  <li key={p.id}>
-                    <button
-                      className={p.id === page?.id ? "row active" : "row"}
-                      onClick={() => {
-                        setPageId(p.id);
-                        setSelected("");
-                      }}
-                    >
-                      <span>
-                        <Icon name="page" size={16} /> {p.title}
-                        {p.home && <small className="muted"> · {text("studio.home")}</small>}
-                        {p.status === "draft" && <small className="muted"> · {text("studio.draftBadge")}</small>}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-            </ul>
-            <button
-              className="outline-add"
-              onClick={async () => {
+            <PageOutline
+              pages={doc.pages}
+              activeId={page?.id}
+              filter={pageFilter}
+              onFind={setPageFilter}
+              onPage={(id) => {
+                setPageId(id);
+                setPostViewState("");
+                setSelected("");
+              }}
+              onAdd={async () => {
                 const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
                 if (!title) return;
                 const r = addPage(doc, title);
                 edit(r.doc, "");
                 setPageId(r.id);
+                setPostViewState("");
               }}
-            >
-              + {text("studio.addPage")}
-            </button>
+            />
+            {page && !postView && !pageFilter.trim() && (
+              <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
+                <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
+                {page.nodes?.length ? (
+                  <NodeOutline nodes={page.nodes} scope={`page:${page.id}`} selected={selected} onSelect={setSelected} />
+                ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
+              </section>
+            )}
           </aside>
 
           <main className="stage">
@@ -620,11 +608,16 @@ export function Studio(props: StudioProps) {
             )}
             {page ? (
               <Canvas
-                src={canvasSrc}
+                key={ws.manifest.id}
+                projectID={ws.manifest.id}
+                design={canvasDesign ?? doc}
+                pageId={page.id}
+                view={postView}
                 selected={selected}
                 issuePaths={issuePaths}
                 width={device}
                 onSelect={setSelected}
+                onKeyDown={onKey}
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
                 guides={view.guides}
@@ -800,7 +793,7 @@ function ScopeList(props: {
   onSelect: (p: string) => void;
   onAdd: (scope: string, type: string) => void;
 }) {
-  const { text, caption } = useText();
+  const { text } = useText();
   return (
     <ul className="tree">
       {props.items.map((it) => (
@@ -810,16 +803,7 @@ function ScopeList(props: {
               <Icon name={props.kind === "part" ? "part" : "template"} size={16} /> {it.name}
             </summary>
             <ul className="tree nested">
-              {(it.nodes ?? []).map((n, i) => {
-                const path = `${props.kind}:${it.id}/${i}`;
-                return (
-                  <li key={path}>
-                    <button className={props.selected === path ? "row active" : "row"} onClick={() => props.onSelect(path)}>
-                      {caption(spec(n.type)?.label ?? n.type)}
-                    </button>
-                  </li>
-                );
-              })}
+              <li><NodeOutline nodes={it.nodes} scope={`${props.kind}:${it.id}`} selected={props.selected} onSelect={props.onSelect} /></li>
               <li>
                 <button className="row muted" onClick={() => props.onAdd(`${props.kind}:${it.id}`, "group")}>
                   {text("studio.addGroup")}

@@ -128,19 +128,24 @@ func postTemplate(doc *design.Document, name string) (design.Template, bool) {
 	return index, false
 }
 
-func (r *renderer) previewPosts(files map[string][]byte, root string) {
-	archive, hasArchive := postTemplate(r.doc, "archive")
-	single, _ := postTemplate(r.doc, "single")
-	view, queries := archiveQueries(archive)
+func archiveFallback(tpl design.Template, view postView, hasArchive bool) postView {
 	if !hasArchive {
 		var hasList, hasContent bool
-		walkNodes("template:"+archive.ID, archive.Nodes, func(_ string, node design.Node) {
+		walkNodes("template:"+tpl.ID, tpl.Nodes, func(_ string, node design.Node) {
 			hasList = hasList || node.Type == design.NodePostList
 			hasContent = hasContent || node.Type == design.NodeContent
 		})
 		view.fallback = !hasList
 		view.appendFallback = !hasList && !hasContent
 	}
+	return view
+}
+
+func (r *renderer) previewPosts(files map[string][]byte, root string) {
+	archive, hasArchive := postTemplate(r.doc, "archive")
+	single, _ := postTemplate(r.doc, "single")
+	view, queries := archiveQueries(archive)
+	view = archiveFallback(archive, view, hasArchive)
 	file := archivePath(1) + "index.html"
 	files[path.Join(root, file)] = []byte(r.renderPage(design.Page{Title: postsTitle}, archive, file, view))
 	for _, query := range queries {

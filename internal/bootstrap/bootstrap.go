@@ -159,6 +159,7 @@ func (s *Services) Shutdown() {
 	s.stopOnce.Do(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+		_ = s.API.Studio.ShutdownLive(ctx)
 		for _, rt := range s.Runtimes {
 			_ = rt.StopAll(ctx)
 		}

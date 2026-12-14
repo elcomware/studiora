@@ -142,3 +142,16 @@ func TestFolderCreatesTheExportsFolderWhenAsked(t *testing.T) {
 		t.Fatalf("dest %s, %v", dest, err)
 	}
 }
+
+func TestBundleRequiresPortableNames(t *testing.T) {
+	for _, name := range []string{"nested\\file.css", "draft:example.html", "AUX.txt", "draft.", "draft ", "draft\n.html"} {
+		b := export.Bundle{Root: "preview", Files: map[string][]byte{"preview/" + name: nil}}
+		if err := checkBundle(b); err == nil {
+			t.Errorf("non-portable file name accepted: %q", name)
+		}
+		b = export.Bundle{Root: name, Files: map[string][]byte{name + "/index.html": nil}}
+		if err := checkBundle(b); err == nil {
+			t.Errorf("non-portable root name accepted: %q", name)
+		}
+	}
+}

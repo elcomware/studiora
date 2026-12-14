@@ -14,7 +14,7 @@ import (
 	"studiora/starters"
 )
 
-func loadStarter(t *testing.T, name string) *design.Document {
+func loadStarter(t testing.TB, name string) *design.Document {
 	t.Helper()
 	raw, err := starters.Designs.ReadFile("designs/" + name + ".json")
 	if err != nil {

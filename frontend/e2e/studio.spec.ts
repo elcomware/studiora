@@ -62,10 +62,32 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(text).toHaveCSS("border-top-style", "solid");
   await expect(text).toHaveCSS("background-color", "rgb(255, 255, 255)");
 
-  // Edit → autosave → the canvas shows the saved design.
-  await text.fill("Fresh bread daily");
+  // The canvas updates even while the real disk save is held. An ordinary
+  // edit must never navigate the iframe or replace its document/unchanged DOM.
+  const iframe = page.locator("iframe.canvas");
+  await iframe.evaluate((frame: HTMLIFrameElement) => {
+    Object.assign(frame, { beforeEditDocument: frame.contentDocument, beforeEditNav: frame.contentDocument?.querySelector("nav") });
+  });
+  let releaseSave!: () => void;
+  const saveHeld = new Promise<void>((resolve) => (releaseSave = resolve));
+  await page.route("**/call/2022586983", async (route) => {
+    await saveHeld;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await text.fill("Fresh bread daily");
+    await expect(canvas.getByRole("heading", { name: "Fresh bread daily" })).toBeVisible({ timeout: 2_000 });
+    await expect(page.getByText("All changes saved")).not.toBeVisible();
+    expect(await iframe.evaluate((frame: HTMLIFrameElement & { beforeEditDocument?: Document; beforeEditNav?: Element }) =>
+      frame.contentDocument === frame.beforeEditDocument && frame.contentDocument?.querySelector("nav") === frame.beforeEditNav,
+    )).toBe(true);
+  } finally {
+    releaseSave();
+  }
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expect(canvas.getByRole("heading", { name: "Fresh bread daily" })).toBeVisible();
+  expect(await iframe.evaluate((frame: HTMLIFrameElement & { beforeEditDocument?: Document }) =>
+    frame.contentDocument === frame.beforeEditDocument,
+  )).toBe(true);
 
   // An invalid edit is refused with the problem, then fixed.
   await text.fill("");
@@ -94,11 +116,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("button", { name: "+ Add page" }).click();
   await ask.getByRole("textbox").fill("Opening hours");
   await ask.getByRole("button", { name: "Add page" }).click();
-  await expect(page.locator(".pages").getByText("Opening hours")).toBeVisible();
+  await expect(page.locator(".pages").getByRole("button", { name: "Opening hours", exact: true })).toBeVisible();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.getByText("Start writing…")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".pages").getByText("Opening hours")).toHaveCount(0);
+  await expect(page.locator(".pages").getByRole("button", { name: "Opening hours", exact: true })).toHaveCount(0);
   await expect(page.getByText("All changes saved")).toBeVisible();
 
   // --- The ribbon: one tab per site region, a File panel, contextual tabs.
@@ -224,7 +246,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(structure.getByRole("heading", { name: "Templates and parts" })).toBeVisible();
   await structure.locator("summary", { hasText: "Header" }).click();
   await structure.locator("details[open] .tree.nested").getByRole("button", { name: "Group", exact: true }).click();
-  await expect(page.locator(".inspector .crumb, .inspector h3").first()).toBeVisible();
+  await expect(page.locator(".inspector .editor-inspector-path, .inspector h3").first()).toBeVisible();
 
   // Rulers in page pixels and guides, each switched on and off; a click
   // on a ruler adds a guide, double-click removes it; they persist.
@@ -272,7 +294,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await ribbon.getByRole("tab", { name: "Header" }).click();
   await page.locator('[data-command="select-header"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Group" })).toBeVisible();
-  await expect(page.locator(".inspector .crumb")).toContainText("Part: Header");
+  await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
 
   // Elements › Heading inserts after the selection; Format then edits it.
   const added = canvas.getByRole("heading", { name: "Heading", exact: true });
@@ -656,7 +678,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="header-add-text"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header").getByText("Write something…")).toBeVisible();
-  await expect(page.locator(".inspector .crumb")).toContainText("Part: Header");
+  await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
 
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();

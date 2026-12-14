@@ -24,7 +24,7 @@ model is planned (M10).
 
 ## Quick start
 
-Prerequisites: Go 1.26+, [Wails 3](https://v3.wails.io), Bun, PHP (lint
+Prerequisites: Go 1.26.12+, [Wails 3](https://v3.wails.io), Bun, PHP (lint
 only), Docker (fresh-site verification only), and **Node.js 24.18+** for the
 WordPress live preview (WordPress Playground).
 
@@ -45,4 +45,6 @@ wails3 task verify:fresh   # prove WordPress exports install on a stock WordPres
 | `tests/fresh/` | Installs exported themes and plugins on a stock WordPress in Docker |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [status](docs/STATUS.md), [decisions](docs/adr/), [contracts](docs/contracts/README.md) |
 
-Read [AGENTS.md](AGENTS.md) before changing anything.
+Read [AGENTS.md](AGENTS.md) before changing anything. See the
+[release-readiness report](docs/RELEASE-READINESS.md) for editor behavior,
+verification and supported environments.

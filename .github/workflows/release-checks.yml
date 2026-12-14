@@ -1,0 +1,52 @@
+name: Release checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-build:
+    name: Desktop compile (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+      - name: Build the embedded frontend
+        working-directory: frontend
+        run: bun install --frozen-lockfile && bun run build
+      - name: Compile the production desktop app
+        shell: bash
+        run: go build -tags production -trimpath -o "studiora${{ runner.os == 'Windows' && '.exe' || '' }}" .
+
+  advisory-scan:
+    name: Dependency advisories (Go and frontend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+      - name: Scan the Go module graph and Linux server symbols
+        env: { CGO_ENABLED: "0" }
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck -mode source -scan module
+          govulncheck -tags server,production ./internal/...
+      - name: Scan installed frontend dependencies
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile
+          bun audit

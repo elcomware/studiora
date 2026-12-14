@@ -52,13 +52,20 @@ export function NodeInspector(props: {
 
   return (
     <div className="inspector-body">
-      <p className="crumb muted">
-        {text("inspector.scope", {
-          scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
-          name: scopeLabel(doc, p),
-        })}
-      </p>
-      <h3>{caption(s?.label ?? node.type)}</h3>
+      <header className="editor-inspector-context">
+        <div className="editor-inspector-path muted" aria-label={text("inspector.selectionPath")}>
+          <span>{text("inspector.scope", {
+            scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
+            name: scopeLabel(doc, p),
+          })}</span>
+          {p.indexes.slice(1).map((_, depth) => {
+            const ancestorPath = `${p.scope}:${p.id}/${p.indexes.slice(0, depth + 1).join("/")}`;
+            const ancestor = getNode(doc, ancestorPath);
+            return ancestor && <span key={ancestorPath}>{caption(spec(ancestor.type)?.label ?? ancestor.type)}</span>;
+          })}
+        </div>
+        <h3>{caption(s?.label ?? node.type)}</h3>
+      </header>
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}

@@ -154,11 +154,13 @@ const (
 
 // Site is a snapshot of a project's running CMS.
 type Site struct {
-	ProjectID string    `json:"projectId"`
-	Target    string    `json:"target"`
-	State     SiteState `json:"state"`
-	URL       string    `json:"url"`
-	Error     string    `json:"error,omitempty"`
+	ProjectID    string    `json:"projectId"`
+	Target       string    `json:"target"`
+	State        SiteState `json:"state"`
+	URL          string    `json:"url"`
+	Error        string    `json:"error,omitempty"`
+	Refreshing   bool      `json:"refreshing,omitempty"`
+	RefreshError string    `json:"refreshError,omitempty"`
 }
 
 // SiteRuntime boots and stops local CMS instances for one target.

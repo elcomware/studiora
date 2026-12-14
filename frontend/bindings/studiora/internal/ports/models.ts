@@ -24,6 +24,8 @@ export interface Site {
     "state": SiteState;
     "url": string;
     "error"?: string;
+    "refreshing"?: boolean;
+    "refreshError"?: string;
 }
 
 /**

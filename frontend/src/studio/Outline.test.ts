@@ -1,0 +1,29 @@
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { NodeOutline, PageOutline } from "./Outline";
+import type { Page } from "./doc";
+
+const home: Page = {
+  id: "home", title: "Home", slug: "home", status: "publish", home: true,
+  nodes: [{ type: "group", children: [{ type: "heading", props: { text: "Welcome" } }] }],
+};
+const noop = () => {};
+
+it("distinguishes page role from publication status and handles no matches", () => {
+  const pages = [home, { ...home, id: "contact", title: "Contact", home: false, status: "draft" as const }];
+  const render = (filter: string) => renderToStaticMarkup(h(PageOutline, {pages, activeId:"home", filter, onFind:noop, onPage:noop, onAdd:noop}));
+  expect(render("")).toContain('aria-current="page"');
+  expect(render("")).toContain("Published");
+  expect(render("")).toContain("Draft");
+  expect(render(" contact ")).not.toContain("Published");
+  expect(render("unknown")).toContain('role="status"');
+  expect(render("unknown")).toContain("No pages match");
+});
+
+it("uses canvas paths, opens active ancestors and identifies the selected block", () => {
+  const render = (selected: string) => renderToStaticMarkup(h(NodeOutline, {nodes:home.nodes, scope:"page:home", selected, onSelect:noop}));
+  expect(render("page:home/0/0")).toMatch(/aria-current="true"[^>]*data-outline-path="page:home\/0\/0"/);
+  expect(render("page:home/0/0")).toContain('aria-expanded="true"');
+  expect(render("page:home/0/0")).toContain("Welcome");
+});

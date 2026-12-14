@@ -21,26 +21,43 @@ func FontSourceName(ref string) (string, bool) {
 // props (any device), style tokens and the website settings (favicon and
 // theme thumbnail and sharing images), so a file in use is never deleted.
 func (d Document) AssetUses(name string) int {
-	ref := AssetPrefix + name
 	n := 0
-	count := func(props map[string]string) {
-		for _, v := range props {
-			if v == ref {
-				n++
-			}
+	d.visitAssetReferences(func(ref string) {
+		if ref == AssetPrefix+name {
+			n++
+		}
+	})
+	return n
+}
+
+// AssetUseCounts indexes all asset use in one walk for the media catalogue.
+func (d Document) AssetUseCounts() map[string]int {
+	counts := make(map[string]int)
+	d.visitAssetReferences(func(ref string) {
+		if name, ok := strings.CutPrefix(ref, AssetPrefix); ok && name != "" {
+			counts[name]++
+		}
+	})
+	return counts
+}
+
+func (d Document) visitAssetReferences(visit func(string)) {
+	props := func(values map[string]string) {
+		for _, value := range values {
+			visit(value)
 		}
 	}
 	var walk func([]Node)
 	walk = func(nodes []Node) {
-		for _, x := range nodes {
-			count(x.Props)
-			walk(x.Children)
+		for _, node := range nodes {
+			props(node.Props)
+			walk(node.Children)
 		}
 	}
 	for _, p := range d.Pages {
 		walk(p.Nodes)
-		if p.SEO != nil && p.SEO.ShareImage == ref {
-			n++
+		if p.SEO != nil {
+			visit(p.SEO.ShareImage)
 		}
 	}
 	for _, p := range d.Parts {
@@ -50,21 +67,19 @@ func (d Document) AssetUses(name string) int {
 		walk(t.Nodes)
 	}
 	if d.Site != nil {
-		count(map[string]string{"icon": d.Site.Icon, "thumbnail": d.Site.Thumbnail})
-		if d.Site.SEO != nil && d.Site.SEO.ShareImage == ref {
-			n++
+		visit(d.Site.Icon)
+		visit(d.Site.Thumbnail)
+		if d.Site.SEO != nil {
+			visit(d.Site.SEO.ShareImage)
 		}
 	}
-	for _, f := range d.Tokens.Fonts {
-		if f.Source == ref {
-			n++
-		}
+	for _, font := range d.Tokens.Fonts {
+		visit(font.Source)
 	}
-	count(d.Tokens.Body)
-	for _, el := range d.Tokens.Elements {
-		count(el)
+	props(d.Tokens.Body)
+	for _, element := range d.Tokens.Elements {
+		props(element)
 	}
-	return n
 }
 
 // NodeAssets lists the design assets ("logo.png") a node and its children

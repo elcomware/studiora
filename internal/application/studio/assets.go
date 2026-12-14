@@ -163,13 +163,25 @@ func checkAsset(ext string, data []byte) error {
 
 // Assets lists the project's media files with how often the design uses each.
 func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
-	_, d, files, err := s.assetState(ctx, dir)
+	m, err := s.Store.Load(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
-	out := []Asset{}
+	if !m.Kind.HasDesign() {
+		return nil, ErrNoDesign
+	}
+	d, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
+	if err != nil {
+		return nil, err
+	}
+	files, err := s.canvasFiles(ctx, m.ID, dir)
+	if err != nil {
+		return nil, err
+	}
+	counts := d.AssetUseCounts()
+	out := make([]Asset, 0, len(files))
 	for name, data := range files {
-		out = append(out, Asset{Name: name, Size: len(data), Uses: d.AssetUses(name), Kind: assetKind(name)})
+		out = append(out, Asset{Name: name, Size: len(data), Uses: counts[name], Kind: assetKind(name)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -251,5 +263,6 @@ func (s *Service) assetsChanged(ctx context.Context, dir string) {
 	}
 	s.mu.Lock()
 	delete(s.preview, m.ID)
+	s.invalidateCanvasFiles(m.ID)
 	s.mu.Unlock()
 }

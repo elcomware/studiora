@@ -116,7 +116,7 @@ tasks:
       - task: common:run:server
 
   build:docker:
-    summary: Builds a Docker image for server mode deployment
+    summary: Builds a Docker image for the local browser shell
     cmds:
       - task: common:build:docker
 
