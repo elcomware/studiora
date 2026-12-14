@@ -31,7 +31,7 @@ jobs:
           site="$RUNNER_TEMP/studiora-drupal"
           composer create-project --no-interaction --no-progress drupal/recommended-project:11.5.0 "$site"
           cd "$site"
-          composer require --no-interaction --no-progress drush/drush:13.7.7
+          composer require --no-interaction --no-progress drush/drush:13.8.1
           vendor/bin/drush --uri=http://127.0.0.1:9845 site:install standard -y             --db-url='sqlite://sites/default/files/.ht.sqlite?module=sqlite'             --site-name='Studiora Drupal fixture' --site-mail='fixture@example.invalid'             install_configure_form.enable_update_status_emails=NULL
           printf 'STUDIORA_DRUPAL_ROOT=%s\n' "$site" >>"$GITHUB_ENV"
           printf 'STUDIORA_DRUPAL_URL=http://127.0.0.1:9845\n' >>"$GITHUB_ENV"
