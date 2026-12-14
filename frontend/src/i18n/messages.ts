@@ -460,6 +460,14 @@ export const english = {
     "A preset lays out the {area} again with the pieces it already has. Your menu, links and colours stay; other elements move below it. Undo brings the old layout back.",
   "panel.partHeader": "header",
   "panel.partFooter": "footer",
+  "panel.storefront": "Storefront layouts",
+  "panel.storefrontHelp":
+    "Choose a template for each store view. These choices apply only when exporting to WooCommerce. Cart and checkout keep their page content.",
+  "panel.storefront.catalog": "Shop catalog layout",
+  "panel.storefront.product": "Product page layout",
+  "panel.storefront.cart": "Cart layout",
+  "panel.storefront.checkout": "Checkout layout",
+  "panel.storefrontDefault": "Use the default layout",
 } as const;
 
 export type Message = keyof typeof english;
@@ -933,6 +941,14 @@ export const french: Record<Message, string> = {
     "Un modèle réorganise {area} avec ses éléments actuels. Le menu, les liens et les couleurs restent en place. Les autres éléments passent en dessous. Annuler rétablit l’ancienne disposition.",
   "panel.partHeader": "l’en-tête",
   "panel.partFooter": "le pied de page",
+  "panel.storefront": "Mises en page de la boutique",
+  "panel.storefrontHelp":
+    "Choisissez un modèle pour chaque vue de la boutique. Ces choix ne s’appliquent qu’à l’export WooCommerce. Le panier et la validation de commande conservent le contenu de leurs pages.",
+  "panel.storefront.catalog": "Mise en page du catalogue",
+  "panel.storefront.product": "Mise en page de la fiche produit",
+  "panel.storefront.cart": "Mise en page du panier",
+  "panel.storefront.checkout": "Mise en page de la commande",
+  "panel.storefrontDefault": "Utiliser la mise en page par défaut",
 };
 
 export type InterfaceLocale = "en" | "fr";

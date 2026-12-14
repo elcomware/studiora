@@ -53,7 +53,12 @@ func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
 	if strings.Contains(page, d.Meta.Name) || bytes.Contains(b.Files[p+"css/styles.css"], []byte("://fonts.")) {
 		t.Fatal("theme inserted authored Twig or external font service")
 	}
-	if other, err := (Target{}).Compile(ports.Source{Kind: project.KindSite, Design: &d, Slug: "store"}); err == nil {
-		t.Fatalf("claimed unsupported Drupal site export: %#v", other)
+	src.Kind = project.KindSite
+	if fromSite, err := (Target{}).Compile(src); err != nil || len(fromSite) != 1 || fromSite[0].Kind != export.KindTheme {
+		t.Fatalf("website should export only a Drupal theme, got %d bundles and %v", len(fromSite), err)
+	}
+	src.Live = true
+	if _, err := (Target{}).Compile(src); err == nil {
+		t.Fatal("theme exporter must not imply live preview")
 	}
 }

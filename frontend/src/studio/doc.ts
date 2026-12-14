@@ -66,6 +66,7 @@ export interface Color {
   name: string;
   value: string;
 }
+export type StorefrontRole = "catalog" | "product" | "cart" | "checkout";
 export interface SiteSettings {
   language?: string;
   direction?: "" | "ltr" | "rtl";
@@ -74,6 +75,7 @@ export interface SiteSettings {
   customCss?: string;
   customJs?: string;
   seo?: SiteSEO;
+  storefront?: Partial<Record<StorefrontRole, string>>;
 }
 export interface Doc {
   schema: number;
@@ -382,6 +384,15 @@ export function updateSite(doc: Doc, patch: Partial<SiteSettings>): Doc {
   if (Object.keys(site).length) next.site = site;
   else delete next.site;
   return next;
+}
+
+export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: string): Doc {
+  if (template && !findFirst(doc, `template:${template}`, "content")) return doc;
+  const storefront = { ...doc.site?.storefront };
+  if ((storefront[role] ?? "") === template) return doc;
+  if (template) storefront[role] = template;
+  else delete storefront[role];
+  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
 }
 
 // templateFor is the template a page renders with (design.TemplateFor).

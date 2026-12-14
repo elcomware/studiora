@@ -26,7 +26,7 @@ func TestRegistry(t *testing.T) {
 	if _, err := r.Get("wordpress"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Get("drupal"); !errors.Is(err, ports.ErrNotAvailable) {
+	if _, err := r.Get("joomla"); !errors.Is(err, ports.ErrNotAvailable) {
 		t.Fatalf("planned target: %v", err)
 	}
 	if _, err := r.Get("nope"); !errors.Is(err, ports.ErrUnknownTarget) {

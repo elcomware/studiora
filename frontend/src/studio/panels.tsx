@@ -14,6 +14,7 @@ import {
   insertNear,
   setDescription,
   setSidebar,
+  setStorefrontLayout,
   setStyleToken,
   spec,
   tokenSlug,
@@ -25,6 +26,7 @@ import {
 } from "./doc";
 import { StyleFields } from "./StyleEditor";
 import { useText } from "../i18n/InterfaceLanguage";
+import { ready } from "./ready";
 
 // Site-wide panels opened from the ribbon (General, Body). They edit the
 // design tokens: every element that refers to a token follows it, on the
@@ -649,6 +651,7 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
           />
         </div>
       </details>
+      {ready.storefront && <StorefrontLayoutFields doc={doc} onChange={onChange} />}
       <div className="field compact">
         <label htmlFor="site-css">{text("panel.css")}</label>
         <textarea
@@ -674,6 +677,36 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
         <small className="muted">{text("panel.jsAdvice")}</small>
       </div>
     </>
+  );
+}
+
+const storeRoles = ["catalog", "product", "cart", "checkout"] as const;
+
+function StorefrontLayoutFields({ doc, onChange }: PanelProps) {
+  const { text } = useText();
+  const layouts = (doc.templates ?? []).filter((tpl) => findFirst(doc, `template:${tpl.id}`, "content"));
+  return (
+    <details>
+      <summary>{text("panel.storefront")}</summary>
+      <p className="muted small">{text("panel.storefrontHelp")}</p>
+      {storeRoles.map((role) => (
+        <div className="field compact" key={role}>
+          <label htmlFor={`site-store-${role}`}>{text(`panel.storefront.${role}`)}</label>
+          <select
+            id={`site-store-${role}`}
+            value={doc.site?.storefront?.[role] ?? ""}
+            onChange={(e) => onChange(setStorefrontLayout(doc, role, e.currentTarget.value))}
+          >
+            <option value="">{text("panel.storefrontDefault")}</option>
+            {layouts.map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>
+                {tpl.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+    </details>
   );
 }
 

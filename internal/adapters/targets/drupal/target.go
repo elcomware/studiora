@@ -24,9 +24,9 @@ var _ ports.Target = Target{}
 
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
-		ID: ID, Name: "Drupal", Status: ports.TargetAvailable,
+		ID: ID, Name: "Drupal", Status: ports.TargetAvailable, ExportOnly: true,
 		Description: "Drupal 11 theme with native Twig regions and bundled design styles.",
-		Kinds:       []project.Kind{project.KindTheme},
+		Kinds:       []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
 
@@ -55,7 +55,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 }
 
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
-	if src.Live || src.Kind != project.KindTheme {
+	if src.Live || !src.Kind.HasDesign() {
 		return nil, fmt.Errorf("drupal: this target supports theme export only")
 	}
 	if !project.ValidSlug(src.Slug) {
@@ -63,6 +63,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	}
 	root := machineName(src.Slug)
 	src.Slug = root
+	src.Kind = project.KindTheme // Drupal installs a theme, not a site or its content.
 	styles, err := (static.Target{}).Compile(src)
 	if err != nil {
 		return nil, err
