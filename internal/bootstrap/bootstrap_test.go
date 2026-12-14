@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"archive/zip"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -34,7 +35,7 @@ func TestBuildWiresServicesAndExtractsCompanion(t *testing.T) {
 	for _, info := range svc.API.Targets() {
 		ids[info.ID] = true
 	}
-	for _, want := range []string{"wordpress", "html", "drupal", "joomla"} {
+	for _, want := range []string{"wordpress", "html", "joomla"} {
 		if !ids[want] {
 			t.Errorf("target %s not registered", want)
 		}
@@ -82,6 +83,50 @@ func TestWooCommerceIsExportOnly(t *testing.T) {
 	}
 	if len(result.Artifacts) != 2 || !strings.Contains(result.Artifacts[0].Path, "woocommerce-theme") {
 		t.Fatalf("expected WooCommerce theme and content exports, got %+v", result.Artifacts)
+	}
+}
+
+func TestDrupalExportsOneThemeWithoutChangingProjectCMS(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	svc, err := Build(Paths{Config: filepath.Join(root, "cfg"), Cache: filepath.Join(root, "cache")}, nopUI{}, nopUI{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Shutdown()
+	for _, info := range svc.API.Targets() {
+		if info.ID == "drupal" {
+			t.Fatal("theme export was offered as a Drupal project home")
+		}
+	}
+	req := projects.CreateRequest{Kind: project.KindSite, Name: "Drupal transfer", Target: "drupal", StarterID: "simple", ParentDir: root}
+	if _, err := svc.API.Create(ctx, req); err == nil || !strings.Contains(err.Error(), "export target only") {
+		t.Fatalf("expected explicit export-only guard, got %v", err)
+	}
+	req.Target = "wordpress"
+	sum, err := svc.API.Create(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	product, err := svc.API.ExportAs(ctx, sum.Dir, "drupal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(product.Artifacts) != 1 || !strings.Contains(product.Artifacts[0].Path, "-drupal-theme-") {
+		t.Fatalf("exported %v, want exactly one Drupal theme", product.Artifacts)
+	}
+	theme, err := zip.OpenReader(product.Artifacts[0].Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer theme.Close()
+	info, err := theme.Open("studiora_drupal_transfer/studiora_drupal_transfer.info.yml")
+	if err != nil {
+		t.Fatalf("theme does not use its native machine name: %v", err)
+	}
+	_ = info.Close()
+	if current, err := svc.API.LoadWorkspace(ctx, sum.Dir); err != nil || current.Manifest.Target != "wordpress" {
+		t.Fatalf("Drupal export must not change the home CMS: %v", err)
 	}
 }
 
