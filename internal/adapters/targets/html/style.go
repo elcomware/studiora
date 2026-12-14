@@ -70,7 +70,10 @@ a { color: inherit; text-decoration: underline; }
 		fmt.Fprintf(&b, ".has-%[1]s-color { color: var(--color-%[1]s); }\n.has-%[1]s-background-color { background-color: var(--color-%[1]s); }\n", c.Slug)
 	}
 
-	b.WriteString(`.skip-link { position: absolute; left: -9999px; }
+	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
+.studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
+.studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.skip-link { position: absolute; left: -9999px; }
 .skip-link:focus { left: 1rem; top: 1rem; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
 .group, .slide { --gap: var(--block-gap); }
 .studiora-contact fieldset { display: grid; gap: .85rem; min-inline-size: 0; max-inline-size: 40rem; margin: 1rem 0; padding: 1rem; }

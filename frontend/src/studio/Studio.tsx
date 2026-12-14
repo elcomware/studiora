@@ -12,6 +12,9 @@ import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import {
   addPage,
+  alternateLanguage,
+  primaryLanguage,
+  translationParents,
   getNode,
   insertNear,
   issuesAt,
@@ -835,6 +838,10 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
   const { text } = useText();
   const page = doc.pages?.find((p) => p.id === props.pageId);
   if (!page) return null;
+  const locale = alternateLanguage(doc, page);
+  const translations = (doc.pages ?? []).filter((p) => p.translationOf === page.id);
+  const primary = doc.pages?.find((p) => p.id === page.translationOf);
+  const requiredToPublish = translations.some((p) => p.status === "publish");
   const seo = page.seo ?? {};
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
@@ -871,8 +878,8 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
             )
           }
         >
-          <option value="draft">{text("studio.draft")}</option>
-          <option value="publish">{text("studio.published")}</option>
+          <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
+          <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
         </select>
       </div>
       <div className="field compact">
@@ -890,6 +897,30 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
           ))}
         </select>
       </div>
+      {!page.home && !!doc.site?.locales?.length && (
+        <>
+          <div className="field compact">
+            <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
+            <select id="pg-language" value={locale} disabled={translations.length > 0}
+              onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
+              <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
+              {doc.site.locales.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
+            </select>
+            {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
+          </div>
+          {!!locale && (
+            <div className="field compact">
+              <label htmlFor="pg-translation-of">{text("studio.translationOf")}</label>
+              <select id="pg-translation-of" value={page.translationOf ?? ""}
+                onChange={(e) => props.onChange(updatePage(doc, page.id, { translationOf: e.target.value }))}>
+                <option value="">{text("studio.noTranslationLink")}</option>
+                {translationParents(doc, page).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+              <small className="muted">{text("studio.translationHelp")}</small>
+            </div>
+          )}
+        </>
+      )}
       <details>
         <summary>{text("studio.seo")}</summary>
         <div className="field compact">

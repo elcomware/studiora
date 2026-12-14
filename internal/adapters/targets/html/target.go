@@ -97,12 +97,12 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		}
 		files[path.Join(root, "assets", name)] = data
 	}
-	r := renderer{src: src, doc: src.Design}
+	r := renderer{src: src, doc: src.Design, locales: localeGroups(src.Design, src.Preview)}
 	for _, p := range src.Design.Pages {
 		if !r.included(p) {
 			continue
 		}
-		files[path.Join(root, pageFile(p))] = []byte(r.page(p))
+		files[path.Join(root, r.pageFile(p))] = []byte(r.page(p))
 	}
 	if src.Preview {
 		r.previewPosts(files, root)
@@ -126,21 +126,13 @@ func safeRel(p string) bool {
 	return clean == p && clean != ".." && !strings.HasPrefix(clean, "../")
 }
 
-// pageFile is a page's path in the bundle: index.html for the home page,
-// <slug>/index.html otherwise, so links stay clean on any web server.
-func pageFile(p design.Page) string {
-	if p.Home {
-		return "index.html"
-	}
-	return p.Slug + "/index.html"
-}
-
 type renderer struct {
 	src          ports.Source
 	doc          *design.Document
 	pageCur      design.Page     // the page being rendered
 	tplCur       design.Template // its template
-	rootPrefix   string          // from the current output directory to the site root
+	locales      map[string][]design.Page
+	rootPrefix   string // from the current output directory to the site root
 	postView     postView
 	currentPost  *design.SamplePost
 	repeatedPost bool
@@ -168,25 +160,16 @@ func (r *renderer) siteName() string {
 
 func esc(s string) string { return html.EscapeString(s) }
 
-// pageHref links to another page relative to the current one.
-func (r *renderer) pageHref(id string) string {
-	p, ok := r.doc.Page(id)
-	if !ok || !r.included(p) {
-		return "#"
-	}
-	if p.Home {
-		if r.rel() == "" {
-			return "./"
-		}
-		return r.rel()
-	}
-	return r.rel() + p.Slug + "/"
-}
-
 func (r *renderer) w(format string, a ...any) { fmt.Fprintf(&r.b, format, a...) }
 
 func (r *renderer) page(p design.Page) string {
-	return r.renderPage(p, r.doc.TemplateFor(p), pageFile(p), postView{})
+	layoutPage := p
+	if p.Template == "" {
+		if primary, ok := r.doc.Page(p.TranslationOf); ok && primary.Home {
+			layoutPage.Home = true
+		}
+	}
+	return r.renderPage(p, r.doc.TemplateFor(layoutPage), r.pageFile(p), postView{})
 }
 
 func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, posts postView) string {
@@ -210,13 +193,10 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	} else if p.Home && name != "" {
 		title = name
 	}
-	language, direction := "en", ""
+	language, direction := r.doc.PageLanguage(p), ""
 	site := r.doc.Site
 	if site != nil {
-		if site.Language != "" {
-			language = site.Language
-		}
-		dir := site.Direction
+		dir := r.doc.PageDirection(p)
 		if dir == "" {
 			dir = "ltr"
 		}
@@ -238,6 +218,7 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 		r.w("<meta name=\"description\" content=\"%s\">\n", esc(description))
 	}
 	r.seoHead(p, title, description)
+	r.localeHead(p)
 	if site != nil && site.Icon != "" && hasAsset(r.src, site.Icon) {
 		r.w("<link rel=\"icon\" href=\"%s\">\n", esc(r.assetSrc(site.Icon)))
 	}
@@ -475,11 +456,10 @@ func (r *renderer) node(np string, n design.Node) {
 			width = styleAttr([]string{"width:" + w})
 		}
 		r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
+	case design.NodeLanguageSwitcher:
+		r.languageSwitcher(n, m, sc)
 	case design.NodeSiteTitle:
-		home := r.rel()
-		if home == "" {
-			home = "./"
-		}
+		home := r.home()
 		level := n.Prop("level")
 		if level == "" || level == "0" {
 			r.w("<p%s%s><a href=\"%s\">%s</a></p>", classAttr("site-title", sc), m, home, esc(r.siteName()))

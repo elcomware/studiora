@@ -34,6 +34,8 @@ type Document struct {
 type Site struct {
 	// Language is the site's language as a BCP 47 tag ("en", "fr-CA").
 	Language string `json:"language,omitempty"`
+	// Locales are the optional additional authored public languages.
+	Locales []ContentLocale `json:"locales,omitempty"`
 	// Direction is "ltr" (the default) or "rtl".
 	Direction string `json:"direction,omitempty"`
 	// Icon is the favicon: a PNG, SVG or ICO under assets/.
@@ -170,8 +172,12 @@ type Page struct {
 	Status   PageStatus `json:"status"`
 	Template string     `json:"template,omitempty"` // default "page"; home uses "front-page" when present
 	Home     bool       `json:"home,omitempty"`
-	SEO      *PageSEO   `json:"seo,omitempty"`
-	Nodes    []Node     `json:"nodes"`
+	// Language defaults to the project's primary public language.
+	Language string `json:"language,omitempty"`
+	// TranslationOf links to the corresponding primary-language page ID.
+	TranslationOf string   `json:"translationOf,omitempty"`
+	SEO           *PageSEO `json:"seo,omitempty"`
+	Nodes         []Node   `json:"nodes"`
 }
 
 // Menu is a navigation menu.

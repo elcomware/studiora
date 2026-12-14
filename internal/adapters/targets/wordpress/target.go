@@ -53,6 +53,14 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		return nil
 	}
 	var out []design.Issue
+	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
+		out = append(out, design.Issue{Path: "site.locales", Message: "WordPress receives ordinary page records; additional locale routing and translation groups are not installed by this export."})
+	}
+	for _, page := range src.Design.Pages {
+		if page.Language != "" || page.TranslationOf != "" {
+			out = append(out, design.Issue{Path: "page:" + page.ID, Message: "The WordPress export does not assign this page to a language or translation group."})
+		}
+	}
 	if src.Kind == project.KindSite && !src.Live {
 		for _, name := range sortedKeys(src.Assets) {
 			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && !portableMedia(name) {
@@ -66,6 +74,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.Type == design.NodeLanguageSwitcher {
+					out = append(out, design.Issue{Path: np, Message: "The language-switcher is rendered by HTML export; configure a native language menu after enabling a multilingual WordPress solution."})
+				}
 				if n.Type == design.NodeContactForm {
 					message := "Install the optional Studiora Contact plugin and enable delivery in WordPress Settings."
 					if src.Live {
