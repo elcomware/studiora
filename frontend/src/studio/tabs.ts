@@ -16,7 +16,6 @@ import {
   pageTitleOf,
   togglePageTitle,
   rowOf,
-  makeRow,
   updateTokens,
   insert,
   setProp,
@@ -39,6 +38,7 @@ import {
   postTemplate,
 } from "./doc";
 import type { Command, Group, Tab } from "./Ribbon";
+import { containerPlacement } from "./containerPlacement";
 import type { IconName } from "./icons";
 import type { Panel } from "./panels";
 import { ready } from "./ready";
@@ -61,6 +61,7 @@ export type TabContext = {
   addPage: () => void;
   deletePage: () => void;
   insertElement: (type: string) => void;
+  openContainers: (columnsOnly: boolean) => void;
   // R23: the copied element, if any; copy the selection; paste after it.
   clipboard: DNode | null;
   copy: () => void;
@@ -254,6 +255,7 @@ function selectIn(ctx: TabContext, id: string, label: string, icon: IconName, ar
     id,
     label,
     icon,
+    action: label.startsWith("Select ") ? undefined : "select",
     run: () => ctx.select(path),
     disabled: path
       ? undefined
@@ -285,6 +287,7 @@ export function placeCmd(
     label,
     icon,
     keywords,
+    action: found ? "select" : "add",
     pressed: !!found && ctx.selected === found,
     disabled: part ? undefined : `This design has no ${area}`,
     run: () => {
@@ -326,6 +329,7 @@ function fieldCmd(
   const base = selectIn(ctx, id, label, icon, area, type);
   return {
     ...base,
+    action: undefined,
     keywords,
     pressed: undefined,
     run: () => {
@@ -514,7 +518,8 @@ function sidebarContent(ctx: TabContext): Group {
     commands: [
       {
         id: "sidebar-menu",
-        label: menu ? "Sidebar menu" : "Add menu",
+        label: "Sidebar menu",
+        action: menu ? "select" : "add",
         icon: "menu",
         keywords: "vertical menu navigation sidebar links",
         disabled: none ?? (ctx.doc.menus?.length ? undefined : "Add a menu first (Menu › Menu items)"),
@@ -633,39 +638,37 @@ function pageTitleCmd(ctx: TabContext): Command {
   };
 }
 
-// rowsCmd selects the row around the selection, whose inspector picks its
-// cells, or adds a row of two cells where the user is working.
+// The destination follows the active canvas when no element is selected.
+function availableContainerTarget(ctx: TabContext) {
+  const post = ctx.postView ? postTemplate(ctx.doc, ctx.postView) : undefined;
+  const fallback = post ? `template:${post.id}` : ctx.page ? `page:${ctx.page.id}` : "";
+  return containerPlacement(ctx.doc, ctx.selected, fallback);
+}
+
+function containerCmd(ctx: TabContext, id: string, columnsOnly = false): Command {
+  return {
+    id,
+    label: columnsOnly ? "Add columns…" : "Add container…",
+    icon: columnsOnly ? "columns" : "group",
+    keywords: "add insert group container section row cells columns layout grid conteneur groupe colonnes",
+    disabled: availableContainerTarget(ctx) ? undefined : "Add a page first",
+    opensDialog: true,
+    run: () => ctx.openContainers(columnsOnly),
+  };
+}
+
+// Selecting an existing row does not edit; without a row, offer a layout.
 function rowsCmd(ctx: TabContext): Command {
   const row = ctx.selected ? rowOf(ctx.doc, ctx.selected) : "";
-  const sel = ctx.selected && getNode(ctx.doc, ctx.selected) ? parsePath(ctx.selected) : null;
-  const post = ctx.postView ? postTemplate(ctx.doc, ctx.postView) : undefined;
-  const fallback = sel
-    ? `${sel.scope}:${sel.id}`
-    : post
-      ? `template:${post.id}`
-      : ctx.page
-        ? `page:${ctx.page.id}`
-        : "";
+  if (!row) return containerCmd(ctx, "rows", true);
   return {
     id: "rows",
-    label: row ? "Cells" : "Rows and cells",
+    label: "Select row",
     icon: "rows",
     keywords: "row cells columns layout grid",
-    disabled: fallback ? undefined : "Add a page first",
     run: () => {
-      const focus = () =>
-        requestAnimationFrame(() => focusInspectorContent("row-layout"));
-      if (row) {
-        ctx.select(row);
-        focus();
-        return;
-      }
-      if (!fallback) return;
-      const r = insertNear(ctx.doc, ctx.selected, fallback, makeRow("2"));
-      if (r) {
-        ctx.edit(r.doc, r.path);
-        focus();
-      }
+      ctx.select(row);
+      requestAnimationFrame(() => focusInspectorContent("row-layout"));
     },
   };
 }
@@ -714,6 +717,7 @@ const pasteCmd = (ctx: TabContext): Command => ({
 const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   id: `insert-${type}`,
   label: spec(type)?.label ?? type,
+  action: "add",
   icon,
   run: () => ctx.insertElement(type),
   disabled: ctx.page || ctx.selected ? undefined : "Add a page first",
@@ -1259,7 +1263,9 @@ function baseTabs(ctx: TabContext): Tab[] {
         },
         {
           label: "Layout",
-          commands: [insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "group", "group"), insertCmd(ctx, "columns", "columns")],
+          commands: [
+            containerCmd(ctx, "add-container"), insertCmd(ctx, "spacer", "spacer"),
+          ],
         },
         {
           label: "More",
@@ -1499,7 +1505,16 @@ function baseTabs(ctx: TabContext): Tab[] {
     const t = tableAt(doc, selected);
     if (t) tabs.push(tableTab(ctx, t));
   }
-  return tabs;
+  // Keep contextual tab positions predictable. When nothing applies, say
+  // which selection makes the controls available instead of switching tabs.
+  const contextual = [
+    ["format", "Format", "Select an element to use formatting controls."],
+    ["editor", "Editor", "Select a text element to use text editing controls."],
+    ["table", "Table", "Select a table or a cell to use table controls."],
+  ] as const;
+  const available = new Map(tabs.filter((tab) => tab.contextual).map((tab) => [tab.id, tab]));
+  return [...tabs.filter((tab) => !tab.contextual), ...contextual.map(([id, label, empty]) =>
+    available.get(id) ?? { id, label, contextual: true, empty, groups: [] })];
 }
 
 // alignCmd sets the selected text's alignment; pressing it again clears it.
@@ -1762,6 +1777,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
       {
         label: "Container",
         commands: [
+          containerCmd(ctx, "container-add"),
           {
             id: "select-container",
             label: "Select container",

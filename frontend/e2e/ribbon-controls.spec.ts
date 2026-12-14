@@ -40,6 +40,7 @@ test("ribbon sets the Tablet breakpoint in French and inserts rows into the visi
   const singleRows = canvas.locator('.columns[data-studiora^="template:single/"]');
   const prior = await singleRows.count();
   await page.locator('[data-command="rows"]').click();
+  await page.getByRole("dialog", { name: "Add columns" }).locator('[data-container-choice="2"]').click();
   await expect(page.locator(".inspector #row-layout")).toBeFocused();
   await expect(singleRows).toHaveCount(prior + 1);
 
@@ -54,6 +55,11 @@ test("ribbon sets the Tablet breakpoint in French and inserts rows into the visi
   await page.locator('[data-command="box-devices"]').click();
   await expect(tablet).toBeVisible();
   await expect(tablet).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: "Conteneur", exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter un conteneur…" }).click();
+  const picker = page.getByRole("dialog", { name: "Ajouter un conteneur" });
+  await expect(picker.getByRole("button", { name: "Ajouter un groupe horizontal" })).toBeVisible();
+  await picker.getByRole("button", { name: "Fermer", exact: true }).click();
 });
 
 test("ribbon dialogs keep the selected element and the inspector's fold state", async ({ page }) => {
@@ -124,4 +130,103 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
   await expect(menu).toBeVisible();
   await menu.getByRole("button", { name: "Close", exact: true }).click();
   await expect(selection).toBeVisible();
+});
+
+test("container picker stays open until dismissal or choice and adds an undoable layout", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  const next = page.getByRole("button", { name: "Next" });
+  await next.click();
+  await page.getByLabel("Project name").fill("Container Picker");
+  await next.click();
+  await next.click();
+  await page.getByRole("radio", { name: /^Simple business/ }).check();
+  await next.click();
+  await page.getByRole("button", { name: "Choose folder…" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Open Studio" }).click();
+
+  const canvas = page.frameLocator("iframe.canvas");
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
+  const rows = canvas.locator(".columns");
+  const initial = await rows.count();
+  const format = page.getByRole("tab", { name: "Format", exact: true });
+  await format.click();
+  await expect(page.getByText("Select an element to use formatting controls.")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Container", exact: true }).click();
+  const opener = page.getByRole("button", { name: "Add container…", exact: true });
+  await expect(opener).toHaveAttribute("aria-haspopup", "dialog");
+  await opener.click();
+  const picker = page.getByRole("dialog", { name: "Add container" });
+  await expect(picker.getByRole("button", { name: "Add stacked group" })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Add horizontal group" })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Add constrained group" })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Add layout: Wide centre" })).toBeVisible();
+  await expect(rows).toHaveCount(initial);
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(rows).toHaveCount(initial);
+
+  await opener.click();
+  await picker.getByRole("button", { name: "Add layout: Wide centre" }).click();
+  await expect(picker).toBeHidden();
+  await expect(rows).toHaveCount(initial + 1);
+  const added = canvas.locator(".columns[data-studiora-selected]");
+  await expect(added.locator(":scope > .column")).toHaveCount(3);
+  await expect(added.locator(":scope > .column").nth(1)).toHaveAttribute("style", /--basis:\s*50%/);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(rows).toHaveCount(initial);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(rows).toHaveCount(initial + 1);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(rows).toHaveCount(initial + 1);
+
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Format", exact: true })).toBeVisible();
+});
+
+
+test("adds a single icon and chooses the visual variant in the Inspector", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  const next = page.getByRole("button", { name: "Next" });
+  await next.click();
+  await page.getByLabel("Project name").fill("Icon variants");
+  await next.click();
+  await next.click();
+  await page.getByRole("radio", { name: /^Simple business/ }).check();
+  await next.click();
+  await page.getByRole("button", { name: "Choose folder…" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Open Studio" }).click();
+
+  const frame = page.locator("iframe.canvas");
+  const canvas = frame.contentFrame();
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
+  await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeIcon: el.contentDocument }));
+  await page.locator('[data-command="fold-inspector"]').click();
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  const command = page.locator('[data-command="insert-icon"]');
+  await expect(command).toHaveCount(1);
+  await command.click();
+  const element = canvas.locator(".icon[data-studiora-selected]");
+  const glyph = element.locator("svg");
+  const inspector = page.locator("aside.inspector");
+  await expect(element).toHaveCount(1);
+  await expect(inspector.getByRole("heading", { name: "Icon", exact: true })).toBeVisible();
+  const star = await glyph.innerHTML();
+  await inspector.getByText("Choose icon", { exact: true }).click();
+  await expect(inspector.getByRole("radio", { name: "Star", exact: true })).toBeChecked();
+  await inspector.getByText("Heart", { exact: true }).click();
+  await expect(inspector.getByRole("radio", { name: "Heart", exact: true })).toBeChecked();
+  await expect.poll(() => glyph.innerHTML()).not.toBe(star);
+  await expect(inspector.getByRole("textbox", { name: "Size", exact: true })).toBeVisible();
+  await expect(inspector.getByLabel("Label (empty: decorative)", { exact: true })).toBeVisible();
+  expect(await frame.evaluate((el: HTMLIFrameElement & { beforeIcon?: Document }) =>
+    el.beforeIcon === el.contentDocument)).toBe(true);
 });

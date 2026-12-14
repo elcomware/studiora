@@ -170,7 +170,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "Elements",
   ])
     await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
-  await expect(ribbon.getByRole("tab", { name: "Format" })).toHaveCount(0);
+  await ribbon.getByRole("tab", { name: "Format", exact: true }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("Select an element to use formatting controls.");
 
   // Every command on every region tab is built, except the S5 ones waiting
   // for the targets (R15, R16), which say so (see tabs.test.ts).
@@ -837,7 +838,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // The heading sits in a row: Cells selects that row and re-lays it.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
   const rowsCmd = page.locator('[data-command="rows"]');
-  await expect(rowsCmd).toHaveText(/Cells/);
+  await expect(rowsCmd).toHaveText("Select row");
   await rowsCmd.click();
   await expect(page.locator(".inspector h3", { hasText: "Columns" })).toBeVisible();
   await expect(page.locator("#row-layout")).toBeFocused();
@@ -855,8 +856,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     .locator(".inspector")
     .getByRole("button", { name: "Clear selection", exact: true })
     .click();
-  await expect(rowsCmd).toHaveText(/Rows and cells/);
+  await expect(rowsCmd).toHaveText("Add columns…");
   await rowsCmd.click();
+  await page.getByRole("dialog", { name: "Add columns" }).locator('[data-container-choice="2"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   const row = canvas.locator(".columns", { hasText: "Cell 1" });
   await expect(row.locator(".column")).toHaveCount(2);

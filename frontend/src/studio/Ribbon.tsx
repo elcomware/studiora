@@ -27,6 +27,8 @@ export type Command = {
   // Office-style ribbon; large ones stand alone.
   small?: boolean;
   keywords?: string;
+  action?: "add" | "select";
+  opensDialog?: boolean;
 };
 
 export type Group = { label: string; commands: Command[] };
@@ -35,6 +37,7 @@ export type Tab = {
   label: string;
   groups: Group[];
   contextual?: boolean;
+  empty?: string;
 };
 
 export function Ribbon(props: {
@@ -101,6 +104,7 @@ export function Ribbon(props: {
       {props.palette && <CommandSearch tabs={props.tabs} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
       {
         <div className="ribbon-panel" id="ribbon-panel" role="tabpanel" aria-labelledby={`tab-${tab.id}`}>
+          {tab.empty && <p className="muted small ribbon-empty">{caption(tab.empty)}</p>}
           <div className="ribbon-groups">
             {tab.groups.map((g) => (
               <section key={g.label} className="ribbon-group" aria-label={caption(g.label)}>
@@ -138,9 +142,16 @@ function layout(commands: Command[]): (Command | Command[])[] {
   return out;
 }
 
+function commandLabel(c: Command, { text, caption }: ReturnType<typeof useText>) {
+  const name = caption(c.label);
+  return c.action ? text(c.action === "add" ? "ribbon.actionAdd" : "ribbon.actionSelect", { name }) : name;
+}
+
 export function CommandButton(props: { c: Command; compact?: boolean }) {
   const { c } = props;
-  const { text, caption } = useText();
+  const labels = useText();
+  const { text, caption } = labels;
+  const label = commandLabel(c, labels);
   const off = !!c.unavailable || !!c.disabled;
   const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
   return (
@@ -157,11 +168,12 @@ export function CommandButton(props: { c: Command; compact?: boolean }) {
       onClick={c.run}
       disabled={off}
       aria-pressed={c.pressed}
-      title={why ? `${caption(c.label)}: ${why}` : caption(c.label)}
+      aria-haspopup={c.opensDialog ? "dialog" : undefined}
+      title={why ? `${label}: ${why}` : label}
       data-command={c.id}
     >
       <Icon name={c.icon} />
-      <span>{caption(c.label)}</span>
+      <span>{label}</span>
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
     </button>
   );
@@ -171,7 +183,8 @@ export function CommandButton(props: { c: Command; compact?: boolean }) {
 // an unavailable one, says when it comes. It opens over the Studio as a
 // small dialog, so the ribbon keeps only the region tabs' commands.
 function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; onClose: () => void }) {
-  const { text, caption } = useText();
+  const labels = useText();
+  const { text, caption } = labels;
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const box = useRef<HTMLInputElement>(null);
@@ -183,10 +196,10 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
     const matches = commandMatcher(q);
     return all
       .filter(({ c, tab, group }) =>
-        matches(c.label, caption(c.label), c.keywords ?? "", tab.label, caption(tab.label), group, caption(group)),
+        matches(c.label, commandLabel(c, labels), c.action ?? "", c.keywords ?? "", tab.label, caption(tab.label), group, caption(group)),
       )
       .slice(0, 8);
-  }, [q, all, caption]);
+  }, [q, all, labels, caption]);
 
   useEffect(() => box.current?.focus(), []);
 
@@ -236,7 +249,7 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
               >
                 <Icon name={c.icon} />
                 <span className="grow">
-                  {caption(c.label)}{" "}
+                  {commandLabel(c, labels)}{" "}
                   <small className="muted">
                     · {caption(tab.label)} › {caption(group)}
                   </small>

@@ -67,3 +67,16 @@ func TestClassIgnoresContent(t *testing.T) {
 		t.Error("a per-device content prop needs a class")
 	}
 }
+
+func TestBoxDimensionsCompileAndKeepColumnBasisDistinct(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeColumn, ".card", map[string]string{
+		"width@desktop": "40%", "boxWidth": "300px", "boxHeight": "12rem",
+		"minWidth": "100px", "maxHeight@tablet": "16rem",
+	})
+	for _, want := range []string{"width: 300px", "height: 12rem", "min-width: 100px", "max-height: 16rem", "--basis: 40%; flex: 0 1 40%;"} {
+		if !strings.Contains(b.String(), want) {
+			t.Fatalf("missing %q in %s", want, b.String())
+		}
+	}
+}

@@ -49,7 +49,13 @@ test("the Grid toggle shows page-aligned lines without reloading or blocking can
   await page.getByRole("button", { name: "Mobile", exact: true }).click();
   await expect.poll(step).toBe(24);
   await iframe.evaluate((frame: HTMLIFrameElement) => frame.contentWindow?.scrollTo(0, 113));
-  await expect(grid).toHaveCSS("background-position", "0px -17px, 0px -17px");
+  // Chromium versions may serialize identical layers once or as a list.
+  // Verify the offset of every serialized layer, not its CSSOM spelling.
+  await expect.poll(() => grid.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return css.backgroundPositionY.split(",").every((y) => y.trim() === "-17px") &&
+      (css.backgroundImage.match(/linear-gradient\(/g) ?? []).length === 2;
+  })).toBe(true);
   await expect(canvas.locator(".canvas-grid")).toHaveCount(0);
   await toggle.click();
   await expect(grid).toHaveCount(0);

@@ -1,0 +1,51 @@
+import { useText } from "../i18n/InterfaceLanguage";
+import { columnLayouts, getNode, parsePath, spec, type Doc } from "./doc";
+import type { ContainerPlacement } from "./containerPlacement";
+import { Icon } from "./icons";
+import "./container-picker.css";
+
+export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
+  doc: Doc; target: ContainerPlacement | null; columnsOnly: boolean; onChoose: (choice: string) => void;
+}) {
+  const { text, caption } = useText();
+  if (!target) return <p>{text("containers.noTarget")}</p>;
+  const p = parsePath(target.anchor);
+  const node = getNode(doc, target.anchor);
+  const name = node ? caption(spec(node.type)?.label ?? node.type) :
+    p?.scope === "page" ? doc.pages?.find((x) => x.id === p.id)?.title :
+    p?.scope === "template" ? doc.templates?.find((x) => x.id === p.id)?.name :
+    doc.parts?.find((x) => x.id === p?.id)?.name;
+  return <div className="container-picker">
+    <p>{text(target.relation === "inside" ? "containers.inside" :
+      target.relation === "after" ? "containers.after" : "containers.end", { name: name ?? "" })}</p>
+    {!columnsOnly && <section>
+      <h3>{text("containers.group")}</h3>
+      <div className="container-picker-layouts">
+        {([
+          ["group", "containers.addGroup", "containers.groupHint"],
+          ["group-row", "containers.addHorizontalGroup", "containers.horizontalGroupHint"],
+          ["group-constrained", "containers.addConstrainedGroup", "containers.constrainedGroupHint"],
+        ] as const).map(([id, label, hint]) => (
+          <button key={id} type="button" className="container-picker-group" data-container-choice={id} onClick={() => onChoose(id)}>
+            <Icon name="group" size={18} />
+            <span><strong>{text(label)}</strong><small>{text(hint)}</small></span>
+          </button>
+        ))}
+      </div>
+    </section>}
+    <section>
+      <h3>{text("containers.columns")}</h3>
+      <p>{text("containers.columnsHint")}</p>
+      <div className="container-picker-layouts">
+        {columnLayouts.map(({ id, label, widths }) => (
+          <button type="button" key={id} data-container-choice={id} onClick={() => onChoose(id)}>
+            <span className="container-picker-diagram" aria-hidden="true">
+              {widths.map((width, i) => <span key={i} style={{ flexGrow: width ? parseFloat(width) : 1 }} />)}
+            </span>
+            {text("containers.addLayout", { layout: caption(label) })}
+          </button>
+        ))}
+      </div>
+    </section>
+  </div>;
+}

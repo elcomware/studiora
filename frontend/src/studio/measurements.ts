@@ -1,0 +1,98 @@
+export type MeasurementKind = "length" | "box" | "fontSize" | "number" | "angle";
+
+type StepOptions = {
+  kind: MeasurementKind;
+  fallback?: string;
+  allowNegative?: boolean;
+  resolve?: (token: string) => string;
+};
+
+const scalar = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|rem|em|%|vh|vw|ch)?$/;
+const plain = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+export function normalizeMeasurement(value: string, kind: MeasurementKind): string {
+  const trimmed = value.trim();
+  if (kind === "number" || kind === "angle" || !trimmed) return trimmed;
+  return trimmed.split(/\s+/).map((part) => {
+    if (!plain.test(part)) return part;
+    const n = Number(part);
+    return !Number.isFinite(n) ? part : n === 0 ? "0" : `${n}px`;
+  }).join(" ");
+}
+
+// Nudge numeric values in their current units. A step on a design token is
+// explicit: use its numeric value; typing a token still keeps its link.
+export function stepMeasurement(value: string, direction: 1 | -1, options: StepOptions): string | null {
+  const unitless = options.kind === "number" || options.kind === "angle";
+  const step = (input: string): string | null => {
+    const resolved = options.resolve?.(input) ?? input;
+    const m = scalar.exec(resolved);
+    if (!m) return null;
+    const n = Number(m[1]);
+    if (!Number.isFinite(n) || (unitless && m[2])) return null;
+    const unit = unitless ? "" : m[2] ?? "px";
+    const increment = options.kind === "angle" ? 5
+      : options.kind === "number" || ["rem", "em", "ch"].includes(unit) ? 0.1 : 1;
+    const lower = options.kind === "angle" ? -180 : options.allowNegative ? -Infinity : 0;
+    const upper = options.kind === "angle" ? 180 : options.kind === "number" ? 9.9 : Infinity;
+    const next = Math.max(lower, Math.min(upper, n + direction * increment));
+    const rounded = Math.round(next * 1000) / 1000;
+    if ((rounded - n) * direction < 0) return null;
+    return `${rounded}${unit}`;
+  };
+  const base = value.trim();
+  if (!base) return (options.fallback ? step(options.fallback) : null) ?? step(options.kind === "number" ? "1.5" : "0");
+  const parts = base.split(/\s+/);
+  if (parts.length > (options.kind === "box" ? 4 : 1)) return null;
+  const next = parts.map(step);
+  return next.some((v) => v === null) ? null : next.join(" ");
+}
+
+export type RenderedElement = {
+  path: string;
+  width: number;
+  height: number;
+  values: Record<string, string>;
+  hasBackgroundImage: boolean;
+};
+
+export function measureElement(element: Element, path: string): RenderedElement | null {
+  const css = element.ownerDocument.defaultView?.getComputedStyle(element);
+  if (!css || !element.getClientRects().length) return null;
+  const bound = element.getBoundingClientRect();
+  // offset sizes describe the unrotated CSS border box. The scaled iframe is
+  // presentation chrome, not a change to the authored size.
+  const html = element as Partial<HTMLElement>;
+  const width = html.offsetWidth ?? bound.width;
+  const height = html.offsetHeight ?? bound.height;
+  return {
+    path,
+    width,
+    height,
+    values: {
+      boxWidth: css.width,
+      boxHeight: css.height,
+      minWidth: css.minWidth,
+      maxWidth: css.maxWidth,
+      minHeight: css.minHeight,
+      maxHeight: css.maxHeight,
+      padding: css.padding,
+      margin: css.margin,
+      borderWidth: css.borderTopWidth,
+      borderRadius: css.borderRadius,
+      background: css.backgroundColor,
+      color: css.color,
+      fontFamily: css.fontFamily,
+      fontSize: css.fontSize,
+      fontWeight: css.fontWeight,
+      lineHeight: css.lineHeight,
+      letterSpacing: css.letterSpacing,
+    },
+    hasBackgroundImage: css.backgroundImage !== "none",
+  };
+}
+
+export function sameMeasurement(a: RenderedElement | null, b: RenderedElement | null) {
+  return a === b || !!(a && b && a.path === b.path && a.width === b.width && a.height === b.height &&
+    a.hasBackgroundImage === b.hasBackgroundImage && Object.keys(a.values).every((p) => a.values[p] === b.values[p]));
+}

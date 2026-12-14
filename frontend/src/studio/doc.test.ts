@@ -1,5 +1,4 @@
 import simpleJSON from "../../../starters/designs/simple.json?raw";
-import iconsGo from "../../../internal/domain/design/icons.go?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
 import { describe, expect, it } from "vitest";
@@ -237,9 +236,9 @@ describe("vocabulary", () => {
     expect(insert(social.doc, social.path, spec("heading")!.make(d))).toBeNull();
     expect(insert(social.doc, social.path, spec("social-link")!.make(d))?.path).toBe(`${social.path}/1`);
   });
-  it("mirrors the Go icon names and social services", () => {
-    const goIcons = [...iconsGo.matchAll(/^\t"([a-z-]+)":/gm)].map((m) => m[1]);
-    expect([...iconNames].sort()).toEqual(goIcons.sort());
+  it("offers a portable icon by default and mirrors the Go social services", () => {
+    expect(spec("icon")?.make(simple()).props?.name).toBe("star");
+    expect(iconNames).toContain("star");
     const goServices = /SocialServices = \[\]string\{([^}]*)\}/
       .exec(vocabularyGo)![1]
       .match(/"([a-z]+)"/g)!

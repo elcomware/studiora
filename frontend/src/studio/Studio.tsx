@@ -10,13 +10,16 @@ import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
+import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
   getNode,
   insertNear,
   issuesAt,
   postTemplate,
+  remove,
   removePage,
+  sameNode,
   spec,
   type Doc,
   type DNode,
@@ -32,6 +35,8 @@ import { useLive } from "./live";
 import { Ribbon } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { ToolDialog } from "./ToolDialog";
+import { ContainerPicker } from "./ContainerPicker";
+import { containerPlacement, insertContainer } from "./containerPlacement";
 import { PageSettings } from "./PageSettings";
 import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
@@ -83,10 +88,14 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  const [rendered, setRendered] = useState<RenderedElement | null>(null);
+  const onMeasure = useCallback((next: RenderedElement | null) => {
+    setRendered((previous) => sameMeasurement(previous, next) ? previous : next);
+  }, []);
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel; focusId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers"; focusId?: string; columnsOnly?: boolean; anchor?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
@@ -236,12 +245,49 @@ export function Studio(props: StudioProps) {
     show({ ...future[0], revision: cur.revision });
   }, [future]);
 
+  const deletingNode = useRef(false);
+  const deleteNode = useCallback(async (path: string) => {
+    if (!path || deletingNode.current) return;
+    const node = docRef.current && getNode(docRef.current, path);
+    if (!node) return;
+    const restoreCanvas = document.activeElement?.closest(".canvas-actions") != null;
+    deletingNode.current = true;
+    try {
+      if (node.children?.length && !(await askConfirm(text("canvas.deleteContainer"), {
+        ok: text("history.delete"), danger: true,
+      }))) return;
+      const latest = docRef.current;
+      // A confirmation must not delete a replacement now at that path.
+      if (!latest || !sameNode(getNode(latest, path), node)) {
+        setMessage(text("canvas.selectionChanged"));
+        return;
+      }
+      edit(remove(latest, path), "");
+      if (restoreCanvas) requestAnimationFrame(() => document.querySelector<HTMLIFrameElement>(".studio iframe.canvas")?.focus());
+    } finally {
+      deletingNode.current = false;
+    }
+  }, [edit, text]);
+  const nodeDeleteKey = useRef<() => void>(() => {});
+  nodeDeleteKey.current = () => { if (selected) void deleteNode(selected); };
+
   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
   const onKey = useCallback((e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
-    if (!(e.ctrlKey || e.metaKey) || target?.isContentEditable || target?.closest?.("dialog[open]") ||
+    if (e.defaultPrevented || e.isComposing || target?.isContentEditable || target?.closest?.('dialog[open], [role="dialog"], [role="alertdialog"], [role="textbox"]') ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
+    if (e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      const inFrame = target?.ownerDocument != null && target.ownerDocument !== window.document;
+      const inEditor = inFrame || target?.closest?.(".canvas-actions, .pages, .inspector");
+      if (inEditor && !e.repeat && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]') &&
+        !target?.ownerDocument?.getSelection()?.toString()) {
+        e.preventDefault();
+        nodeDeleteKey.current();
+      }
+      return;
+    }
+    if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if ((k === "c" || k === "v") && !e.shiftKey) {
       if ((target?.ownerDocument?.getSelection()?.toString() ?? window.getSelection()?.toString() ?? "") !== "") return;
@@ -357,6 +403,7 @@ export function Studio(props: StudioProps) {
       selected,
       select: setSelected,
       showPanel: (panel, focusId) => setTool({ panel, focusId }),
+      openContainers: (columnsOnly) => setTool({ panel: "containers", columnsOnly }),
       edit,
       addPage: async () => {
         const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
@@ -380,7 +427,10 @@ export function Studio(props: StudioProps) {
       },
       insertElement: (type) => {
         const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, spec(type)!.make(doc)) : null;
-        if (r) edit(r.doc, r.path);
+        if (r) {
+          edit(r.doc, r.path);
+          setShowInspector(true);
+        }
       },
       clipboard: clip,
       copy: copySelection,
@@ -407,6 +457,7 @@ export function Studio(props: StudioProps) {
 
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
+  const containerTarget = tool?.panel === "containers" ? containerPlacement(doc, tool.anchor ?? selected, insertionScope, !!tool.anchor) : null;
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "general";
 
   const addNode = (scope: string, type: string) => {
@@ -618,6 +669,9 @@ export function Studio(props: StudioProps) {
                 issuePaths={issuePaths}
                 width={device}
                 onSelect={setSelected}
+                onMeasure={onMeasure}
+                onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
+                onDeleteAt={deleteNode}
                 onKeyDown={onKey}
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
@@ -724,7 +778,15 @@ export function Studio(props: StudioProps) {
               </div>
             </div>
             {selected && getNode(doc, selected) ? (
-              <NodeInspector key={selected} doc={doc} path={selected} issues={selectedIssues} onChange={edit} />
+              <NodeInspector
+                key={selected}
+                doc={doc}
+                path={selected}
+                issues={selectedIssues}
+                rendered={rendered?.path === selected ? rendered : undefined}
+                previewDevice={device >= 1024 ? "desktop" : device >= 600 ? "tablet" : ""}
+                onChange={edit}
+              />
             ) : (
               <div className="inspector-empty">
                 {page && <h3>{page.title}</h3>}
@@ -740,7 +802,8 @@ export function Studio(props: StudioProps) {
         {tool && (
           <ToolDialog
             key={tool.panel}
-            title={tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
+            title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
+              tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
             status={
@@ -754,7 +817,20 @@ export function Studio(props: StudioProps) {
               </>
             }
           >
-            {tool.panel === "page-settings" ? (
+            {tool.panel === "containers" ? (
+              <ContainerPicker doc={doc} target={containerTarget} columnsOnly={!!tool.columnsOnly} onChoose={(choice) => {
+                const added = containerTarget && insertContainer(doc, containerTarget, choice);
+                if (!added) return;
+                edit(added.doc, added.path);
+                setShowInspector(true);
+                setTool(null);
+                if (getNode(added.doc, added.path)?.type === "columns") requestAnimationFrame(() => requestAnimationFrame(() => {
+                  const tab = document.querySelector<HTMLButtonElement>('.inspector [data-inspector-tab="content"]');
+                  if (tab?.getAttribute("aria-selected") === "false") tab.click();
+                  document.getElementById("row-layout")?.focus();
+                }));
+              }} />
+            ) : tool.panel === "page-settings" ? (
               page && <PageSettings doc={doc} pageId={page.id} onChange={edit} />
             ) : tool.panel === "structure" ? (
               <StructureTool

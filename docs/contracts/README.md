@@ -25,7 +25,7 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `backgroundPosition` | `center` `top` `bottom` `left` `right` |
 | `padding`, `borderRadius` | 1–4 values, each a CSS length or a `tokens.spacing` slug (CSS shorthand order) |
 | `margin` | as padding, plus `auto` and negative lengths |
-| `borderWidth`, `minHeight`, `maxWidth` | CSS length |
+| `borderWidth`, `boxWidth`, `boxHeight`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | CSS length. Box dimensions are CSS overrides, separate from a column basis or a media size. |
 | `letterSpacing` | CSS length, may be negative |
 | `borderStyle` | `none` `solid` `dashed` `dotted` |
 | `shadow` | `none` `small` `medium` `large` (CSS values fixed in `design.Shadows`) |

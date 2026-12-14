@@ -16,6 +16,7 @@ const context = (doc: Doc, selected = "", postView: PostView = ""): TabContext =
   addPage: () => {},
   deletePage: () => {},
   insertElement: () => {},
+  openContainers: () => {},
   clipboard: null,
   copy: () => {},
   paste: () => {},
@@ -214,38 +215,70 @@ it("opens Tablet styles independently of the interface language", () => {
   }
 });
 
-describe("Rows and cells insertion scope", () => {
-  it.each(["archive", "single"] as const)("inserts into the visible %s template without changing the open page", (view) => {
+describe("container and selection commands", () => {
+  const command = (ctx: TabContext, id: string) => studioTabs(ctx)
+    .flatMap((t) => t.groups.flatMap((group) => group.commands)).find((c) => c.id === id)!;
+
+  it.each(["archive", "single"] as const)("opens column layouts without editing the %s template", (view) => {
     const doc = addPostTemplates(simple())!;
-    const edit = vi.fn();
+    const edit = vi.fn(), openContainers = vi.fn();
+    const rows = command({ ...context(doc, "", view), edit, openContainers }, "rows");
+    expect(rows.disabled).toBeUndefined();
+    expect(rows.label).toBe("Add columns…");
+    rows.run?.();
+    expect(openContainers).toHaveBeenCalledWith(true);
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("selects an existing row without editing or opening the picker", () => {
+    const doc = simple();
+    const row = findFirst(doc, "page:home", "columns");
+    const edit = vi.fn(), select = vi.fn(), openContainers = vi.fn();
     vi.stubGlobal("requestAnimationFrame", vi.fn());
     try {
-      const cmd = studioTabs({ ...context(doc, "", view), edit }).flatMap((t) =>
-        t.groups.flatMap((g) => g.commands),
-      ).find((c) => c.id === "rows")!;
-      expect(cmd.disabled).toBeUndefined();
-      cmd.run?.();
-      expect(edit).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(new RegExp(`^template:${view}/`)));
-      expect(edit.mock.calls[0][0].pages).toEqual(doc.pages);
+      const rows = command({ ...context(doc, row), edit, select, openContainers }, "rows");
+      expect(rows.label).toBe("Select row");
+      rows.run?.();
+      expect(select).toHaveBeenCalledWith(row);
+      expect(edit).not.toHaveBeenCalled();
+      expect(openContainers).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it("allows insertion beside a valid selection without an open page", () => {
+  it("offers a picker for a selected part even without an open page", () => {
+    const openContainers = vi.fn();
+    const add = command({ ...context(simple(), "part:header/0"), page: undefined, openContainers }, "add-container");
+    expect(add.disabled).toBeUndefined();
+    add.run?.();
+    expect(openContainers).toHaveBeenCalledWith(false);
+  });
+
+  it("labels a regional shortcut as Add before insertion and Select afterwards", () => {
     const doc = simple();
-    const edit = vi.fn();
-    vi.stubGlobal("requestAnimationFrame", vi.fn());
-    try {
-      const cmd = studioTabs({ ...context(doc, "part:header/0"), page: undefined, edit }).flatMap((t) =>
-        t.groups.flatMap((g) => g.commands),
-      ).find((c) => c.id === "rows")!;
-      expect(cmd.disabled).toBeUndefined();
-      cmd.run?.();
-      expect(edit).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(/^part:header\//));
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    const edit = vi.fn(), select = vi.fn();
+    const absent = command({ ...context(doc), edit, select }, "logo");
+    expect(absent.action).toBe("add");
+    absent.run?.();
+    const [next, path] = edit.mock.calls[0];
+    expect(path).toMatch(/^part:header\//);
+
+    edit.mockClear();
+    const present = command({ ...context(next), edit, select }, "logo");
+    expect(present.action).toBe("select");
+    present.run?.();
+    expect(select).toHaveBeenCalledWith(path);
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("keeps contextual tabs at the same positions when selection changes", () => {
+    const doc = simple();
+    const empty = studioTabs(context(doc));
+    const selected = studioTabs(context(doc, findFirst(doc, "page:home", "heading")));
+    expect(selected.map(({ id }) => id)).toEqual(empty.map(({ id }) => id));
+    expect(empty.find(({ id }) => id === "format")?.empty).toBeTruthy();
+    expect(selected.find(({ id }) => id === "format")?.empty).toBeUndefined();
   });
 });
 
