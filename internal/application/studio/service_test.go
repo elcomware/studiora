@@ -99,7 +99,7 @@ func TestLoadListsTargetsHonestly(t *testing.T) {
 	for _, c := range w.Targets {
 		got[c.ID] = c
 	}
-	if !got["wordpress"].Usable || !got["wordpress"].Home || !got["html"].Usable || got["drupal"].Usable || got["drupal"].Reason == "" {
+	if !got["wordpress"].Usable || !got["wordpress"].Home || !got["html"].Usable || got["joomla"].Usable || got["joomla"].Reason == "" {
 		t.Fatalf("choices = %+v", w.Targets)
 	}
 
@@ -206,7 +206,7 @@ func TestExportAsEveryUsableTarget(t *testing.T) {
 			}
 		}
 	}
-	if _, err := e.studio.ExportAs(ctx, dir, "drupal"); !errors.Is(err, ports.ErrNotAvailable) {
+	if _, err := e.studio.ExportAs(ctx, dir, "joomla"); !errors.Is(err, ports.ErrNotAvailable) {
 		t.Fatalf("planned target: %v", err)
 	}
 	issues, err := e.studio.Compatibility(ctx, dir, "wordpress")
