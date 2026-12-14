@@ -16,6 +16,7 @@ test("previews real content in optional layouts and copies one only to the curre
   await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
   await page.locator('[data-command="template-gallery"]').click();
   const gallery = page.getByRole("dialog", { name: "Template gallery" });
+  await expect(gallery.getByText("Previewing does not change the page.", { exact: false })).toBeVisible();
   await gallery.getByRole("radio", { name: "Editorial page", exact: true }).check();
   await expect(gallery.getByText("Layout sketch", { exact: false }).first()).toBeVisible();
   await gallery.getByRole("button", { name: "Preview actual page", exact: true }).click();

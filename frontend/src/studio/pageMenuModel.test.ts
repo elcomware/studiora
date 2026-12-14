@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import type { Doc } from "./doc";
-import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuPlacement";
+import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuModel";
 
 function fixture(): Doc {
   const doc = JSON.parse(simpleJSON) as Doc;

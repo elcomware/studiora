@@ -849,6 +849,7 @@ export function Studio(props: StudioProps) {
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
+            hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : undefined}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
             status={

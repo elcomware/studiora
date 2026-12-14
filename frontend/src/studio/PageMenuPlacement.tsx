@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Doc, Menu, Page } from "./doc";
 import { menuUses } from "./menus";
-import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuPlacement";
+import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuModel";
 
 type PlacementProps = { doc: Doc; page: Page; onChange: (d: Doc) => void };
 

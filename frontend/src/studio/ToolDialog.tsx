@@ -6,6 +6,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 // inspector; closing the dialog does not roll back an already applied edit.
 export function ToolDialog(props: {
   title: string;
+  hint?: string;
   focusId?: string;
   onClose: () => void;
   status: ReactNode;
@@ -25,7 +26,7 @@ export function ToolDialog(props: {
       <header className="studio-tool-header">
         <div>
           <h2 id={`${id}-title`}>{props.title}</h2>
-          <p id={`${id}-hint`} className="muted small">{text("tool.autosave")}</p>
+          <p id={`${id}-hint`} className="muted small">{props.hint ?? text("tool.autosave")}</p>
         </div>
         <button id={`${id}-close`} type="button" onClick={props.onClose}>{text("common.close")}</button>
       </header>
