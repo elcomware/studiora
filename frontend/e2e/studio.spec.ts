@@ -1148,6 +1148,15 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await inspector.getByLabel("Shop catalog layout").selectOption("page");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(inspector.getByLabel("Shop catalog layout")).toHaveValue("page");
+  const productFields = inspector.getByRole("list", { name: "Single product fields" });
+  await inspector.getByLabel("Choose a product field").selectOption("price");
+  await inspector.getByRole("button", { name: "Add product field" }).click();
+  await inspector.getByLabel("Choose a product field").selectOption("title");
+  await inspector.getByRole("button", { name: "Add product field" }).click();
+  await inspector.getByRole("button", { name: "Move Product title up" }).click();
+  await expect(productFields.getByRole("listitem").first()).toContainText("Product title");
+  await expect(productFields.getByRole("listitem").last()).toContainText("Price");
+  await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(inspector.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
   await inspector.getByRole("button", { name: "← Page settings" }).click();
   await inspector.locator("summary", { hasText: "Search and sharing" }).press("Enter");

@@ -21,3 +21,12 @@ a product inventory or migrate customer and order data. Studio's local
 canvas is not a running WooCommerce store. The fresh-store check uses
 one fictional product and verifies routes and a guest cart without
 placing an order or charging anyone.
+
+### Single product fields
+
+Under **General → Website settings → Storefront layouts**, add, remove,
+and order native product fields: title, images, price, short description,
+rating, SKU, Add to cart, and details. They render in the product layout’s
+content slot (or in the default shell if no layout is selected). Prices
+and products are always read from WooCommerce, never stored in Studio.
+Remove all fields to keep WooCommerce’s complete default product view.

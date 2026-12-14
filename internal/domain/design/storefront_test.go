@@ -27,3 +27,12 @@ func TestStorefrontReferencesTemplatesWithContentSlots(t *testing.T) {
 		})
 	}
 }
+
+func TestProductFieldsRejectAliasesAndDuplicates(t *testing.T) {
+	d := load(t, "simple")
+	d.Site = &Site{Storefront: &StorefrontLayouts{ProductFields: []ProductField{ProductTitle, "invalid", ProductTitle}}}
+	got := strings.Join(issues(t, d), "\n")
+	if !strings.Contains(got, "productFields[1]: unknown product field") || !strings.Contains(got, "productFields[2]: product field") {
+		t.Fatalf("unknown and repeated product fields must both be reported: %s", got)
+	}
+}
