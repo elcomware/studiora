@@ -129,6 +129,22 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 			for i := range fields.NumField() {
 				field, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
 				t.Run(field, func(t *testing.T) {
+					if field == "locales" {
+						src := source(t)
+						src.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}
+						src.Design.Pages = append(src.Design.Pages, design.Page{
+							ID: "accueil", Slug: "accueil", Title: "Accueil", Status: design.PagePublished, TranslationOf: "home", Language: "fr",
+						})
+						if reported(target, src, "site.locales", "") {
+							return
+						}
+						out := compile(t, target, src)
+						page := string(out.files["coverage/fr/index.html"])
+						if !strings.Contains(page, `lang="fr"`) {
+							t.Fatal("target neither compiled nor reported additional locales")
+						}
+						return
+					}
 					if field == "storefront" {
 						src := source(t)
 						src.Design.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "page"}}

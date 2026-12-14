@@ -16,8 +16,9 @@ const (
 	NodeButton    NodeType = "button"    // props: text, page | url, style (fill|outline)
 	NodeImage     NodeType = "image"     // props: src, alt, width
 	// Site
-	NodeSiteTitle NodeType = "site-title" // the site's name, linked home; props: level
-	NodeMenu      NodeType = "menu"       // props: menu (menu ID), orientation, overlay, submenu
+	NodeSiteTitle        NodeType = "site-title"        // the site's name, linked home; props: level
+	NodeLanguageSwitcher NodeType = "language-switcher" // reciprocal visitor links; optional label
+	NodeMenu             NodeType = "menu"              // props: menu (menu ID), orientation, overlay, submenu
 	// Site, batch S2
 	NodeSiteLogo    NodeType = "site-logo"    // the logo image, linked home; props: src, alt, width
 	NodeSiteTagline NodeType = "site-tagline" // the site's tagline (meta.description); props: align
@@ -88,14 +89,15 @@ var Vocabulary = map[NodeType]Spec{
 		"layout":  {"", "stack", "row", "constrained"},
 		"justify": {"", "start", "center", "end", "space-between"},
 	}},
-	NodeColumns:   {Container: true, Children: NodeColumn, Props: []string{"gap"}},
-	NodeColumn:    {Container: true, Parent: NodeColumns, Props: []string{"width"}},
-	NodeSpacer:    {Required: []string{"height"}, Props: []string{"height"}},
-	NodeHeading:   {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
-	NodeParagraph: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
-	NodeButton:    {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:     {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
-	NodeSiteTitle: {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
+	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap"}},
+	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
+	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height"}},
+	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+	NodeParagraph:        {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
+	NodeImage:            {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
+	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
+	NodeLanguageSwitcher: {Props: []string{"label"}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.

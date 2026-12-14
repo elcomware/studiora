@@ -1169,6 +1169,35 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(contact.getByRole("button", { name: "Send" })).toBeDisabled();
   await expect(contact.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "about/");
 
+  // Authored languages are independent of the Studio interface.
+  await ribbon.getByRole("tab", { name: "General" }).click();
+  await page.locator('[data-command="site-settings"]').click();
+  await inspector.locator("summary", { hasText: "Website content languages" }).press("Enter");
+  await inspector.getByLabel("Language tag").fill("fr");
+  await inspector.getByLabel("Visitor-facing language name").fill("Français");
+  await inspector.getByRole("button", { name: "Add language" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  await ribbon.getByRole("tab", { name: "Menu" }).click();
+  await page.locator('[data-command="menu-language-switcher"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("button", { name: "+ Add page" }).click();
+  await ask.getByRole("textbox").fill("Accueil");
+  await ask.getByRole("button", { name: "Add page" }).click();
+  await inspector.getByLabel("Page language").selectOption("fr");
+  await inspector.getByLabel("Translation of").selectOption("home");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator("html")).toHaveAttribute("lang", "fr");
+  const alternate = canvas.getByRole("navigation", { name: "Language versions" });
+  await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("aria-current", "page");
+  await expect(alternate.getByRole("link", { name: "en", exact: true })).toBeVisible();
+  await inspector.getByLabel("Status").selectOption("publish");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await outline.getByRole("button", { name: /^Home/ }).click();
+  await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
+  await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("href", "accueil/");
+  await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
+
   // Device widths resize the canvas.
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
   await expect(page.locator("iframe.canvas")).toHaveCSS("width", "390px");
