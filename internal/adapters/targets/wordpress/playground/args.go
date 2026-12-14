@@ -152,10 +152,20 @@ func Blueprint(spec ports.SiteSpec, firstBoot bool) ([]byte, error) {
 			steps = append(steps, step{"step": "activateTheme", "themeFolderName": spec.Slug})
 		}
 		steps = append(steps, step{"step": "setSiteOptions", "options": map[string]any{
-			"blogname":            spec.Name,
-			"permalink_structure": "/%postname%/",
+			"blogname": spec.Name,
 		}})
 	}
+	// Updating the raw permalink option during Blueprint loading leaves the
+	// already initialized WP_Rewrite object on the old (dated) structure.
+	// Set it through WordPress on first boot, and soft-flush the derived
+	// rules on later boots to repair previously created preview sites
+	// without replacing anyone's saved permalink format or .htaccess.
+	routing := "<?php\nrequire_once '/wordpress/wp-load.php';\n"
+	if firstBoot {
+		routing += "global $wp_rewrite;\n$wp_rewrite->set_permalink_structure( '/%postname%/' );\n"
+	}
+	routing += "flush_rewrite_rules( false );\n"
+	steps = append(steps, step{"step": "runPHP", "code": routing})
 	return json.MarshalIndent(map[string]any{
 		"$schema":     "https://playground.wordpress.net/blueprint-schema.json",
 		"landingPage": landing,

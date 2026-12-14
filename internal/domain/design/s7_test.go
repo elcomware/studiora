@@ -144,3 +144,29 @@ func TestSamplePosts(t *testing.T) {
 		}
 	}
 }
+
+func TestS7MegaMenuDepth(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		children []MenuItem
+	}{
+		{"no child slice", nil},
+		{"empty child slice", []MenuItem{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := s7(t)
+			root := MenuItem{Label: "Start", URL: "/"}
+			column := MenuItem{Label: "Resources", URL: "/resources/"}
+			leaf := MenuItem{Label: "Guides", URL: "/resources/guides/", Items: tc.children}
+			column.Items = []MenuItem{leaf}
+			root.Items = []MenuItem{column}
+			d.Menus[0].Items = []MenuItem{root}
+			if got := issues(t, d); len(got) != 0 {
+				t.Fatalf("three actual menu levels must be valid: %v", got)
+			}
+
+			d.Menus[0].Items[0].Items[0].Items[0].Items = []MenuItem{{Label: "Fourth level", URL: "/too-deep/"}}
+			expectIssue(t, d, "menus nest at most 3 levels")
+		})
+	}
+}

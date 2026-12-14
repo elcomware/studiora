@@ -601,6 +601,9 @@ func (v *validator) link(path, page, url string) {
 }
 
 func (v *validator) menuItems(path string, items []MenuItem, depth int) {
+	if len(items) == 0 {
+		return
+	}
 	if depth > 3 {
 		v.add(path, "menus nest at most 3 levels")
 		return

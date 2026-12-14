@@ -187,7 +187,9 @@ func TestS7MegaMenuIsCompiledOrReported(t *testing.T) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			src := vocabularySource(t)
 			src.Design.Menus[0].Items[0].Items = []design.MenuItem{
-				{Label: "Vocabulary first column", Page: "home"},
+				{Label: "Vocabulary first column", Page: "home", Items: []design.MenuItem{
+					{Label: "Vocabulary third-level link", Page: "home"},
+				}},
 				{Label: "Vocabulary second column", Page: "home"},
 			}
 			n := design.Node{Type: design.NodeMenu, Props: map[string]string{"menu": "vocabulary-menu", "submenu": "mega"}}
@@ -198,7 +200,7 @@ func TestS7MegaMenuIsCompiledOrReported(t *testing.T) {
 			}
 			page := compiledPage(t, target, out, src.Slug)
 			if !strings.Contains(page, "studiora-mega-menu") || !strings.Contains(page, "Vocabulary second column") ||
-				!hasRule(out.css, "studiora-mega-menu", "display: grid") {
+				!strings.Contains(page, "Vocabulary third-level link") || !hasRule(out.css, "studiora-mega-menu", "display: grid") {
 				t.Errorf("%s neither compiled a column-based mega menu at %s nor reported submenu", target.Info().ID, owner)
 			}
 		})

@@ -14,11 +14,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", tools: none }
       - name: Linux build dependencies for Wails
-        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       - name: Install task runner
         run: go install github.com/go-task/task/v3/cmd/task@latest
       - name: Frontend dist (embedded by main.go)
-        run: cd frontend && bun install && bun run build
+        run: cd frontend && bun install --frozen-lockfile && bun run build
       - name: Fast checks
         run: task check
       - name: Desktop binary builds
@@ -31,7 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: go test -tags fresh -count=1 -v ./tests/fresh/
+      - run: docker info >/dev/null
+      - run: go test -tags fresh -count=1 -timeout 30m -v ./tests/fresh/
 
   studio-in-browser:
     runs-on: ubuntu-24.04
@@ -41,4 +42,25 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+      - run: docker info >/dev/null
       - run: go test -tags e2e -count=1 -v ./tests/e2e/
+
+  render-contracts:
+    runs-on: ubuntu-24.04
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - gate: static
+            timeout: 10m
+          - gate: fidelity
+            timeout: 24m
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: docker info >/dev/null
+      - run: go test -tags "${{ matrix.gate }}" -count=1 -timeout "${{ matrix.timeout }}" -v "./tests/${{ matrix.gate }}/"
