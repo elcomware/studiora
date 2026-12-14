@@ -1,9 +1,14 @@
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import iconsGo from "../../../internal/domain/design/icons.go?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
+import samplesGo from "../../../internal/domain/design/samples.go?raw";
 import { describe, expect, it } from "vitest";
 import { ready } from "./ready";
 import {
+  addPostTemplates,
+  firstSamplePost,
+  postPreviewPath,
+  previewPosts,
   updatePart,
   updateSite,
   tableAt,
@@ -487,5 +492,70 @@ describe("widget area rows", () => {
     const withRow = insert(d, `part:${d.parts!.find((p) => p.area === "footer")!.id}`, row)!;
     const again = areaRow(withRow.doc, 2).children!.map((c) => c.children![0].props!.name);
     for (const n of again) expect(names).not.toContain(n);
+  });
+});
+
+describe("post templates (S7)", () => {
+  it("adds single and archive from the index template, its content slot holding the post nodes", () => {
+    const d = JSON.parse(simpleJSON) as Doc;
+    const next = addPostTemplates(d)!;
+    const single = next.templates!.find((t) => t.id === "single")!;
+    const archive = next.templates!.find((t) => t.id === "archive")!;
+    const types = (t: { nodes: DNode[] | null }): string[] => {
+      const out: string[] = [];
+      const walk = (ns: DNode[] | null | undefined) => (ns ?? []).forEach((n) => (out.push(n.type), walk(n.children)));
+      walk(t.nodes);
+      return out;
+    };
+    expect(types(single)).toEqual(expect.arrayContaining(["breadcrumbs", "post-title", "post-date", "post-image", "content"]));
+    expect(types(archive)).toEqual(expect.arrayContaining(["post-list", "post-title", "pagination"]));
+    expect(types(archive)).not.toContain("content");
+    // One title each: the base template's page-title gives way.
+    expect(types(single).filter((t) => t === "page-title")).toHaveLength(0);
+    expect(types(archive).filter((t) => t === "page-title")).toHaveLength(1);
+    // The rest of the index template (header and footer parts) is kept.
+    const base = d.templates!.find((t) => t.id === "index")!;
+    expect(types(single).filter((t) => t === "part")).toHaveLength(types(base).filter((t) => t === "part").length);
+    expect(addPostTemplates(next)).toBeNull();
+  });
+  it("retains a shared sidebar and gives copied widget areas distinct names", () => {
+    const before = JSON.parse(simpleJSON) as Doc;
+    const index = before.templates!.find((t) => t.id === "index")!;
+    index.sidebar = { part: "test-sidebar", side: "left", width: "18rem", height: "full" };
+    before.parts!.push({ id: "test-sidebar", name: "Sidebar", area: "sidebar", nodes: [] });
+    index.nodes!.push({ type: "area", props: { name: "index-widgets", label: "Editor picks" } });
+
+    const after = addPostTemplates(before)!;
+    const single = after.templates!.find((t) => t.id === "single")!;
+    const archive = after.templates!.find((t) => t.id === "archive")!;
+    const walk = (nodes: DNode[] | null | undefined): DNode[] => (nodes ?? []).flatMap((node) => [node, ...walk(node.children)]);
+
+    expect(single.sidebar).toEqual(index.sidebar);
+    expect(archive.sidebar ?? null).toBeNull();
+    const archiveColumns = walk(archive.nodes).find(
+      (node) =>
+        node.type === "columns" && node.children?.some((col) => col.children?.some((part) => part.props?.ref === "test-sidebar")),
+    );
+    expect(archiveColumns?.children?.[0]).toEqual({
+      type: "column",
+      props: { width: "18rem", minHeight: "100vh" },
+      children: [{ type: "part", props: { ref: "test-sidebar" } }],
+    });
+    expect(walk(archiveColumns?.children?.[1].children).some((node) => node.type === "post-list")).toBe(true);
+    const widgetNames = after.templates!.flatMap((t) =>
+      walk(t.nodes)
+        .filter((n) => n.type === "area")
+        .map((n) => n.props?.name),
+    );
+    expect(widgetNames).toHaveLength(3);
+    expect(new Set(widgetNames).size).toBe(3);
+    expect(walk(index.nodes).find((node) => node.type === "area")?.props?.name).toBe("index-widgets");
+  });
+
+  it("mirrors design.PreviewPosts and the first sample post", () => {
+    expect(samplesGo).toContain(`const PreviewPosts = "${previewPosts}"`);
+    expect(samplesGo).toMatch(new RegExp(`SamplePosts = \\[\\]SamplePost\\{\\s*\\{\\s*Slug: "${firstSamplePost}"`));
+    expect(postPreviewPath("archive")).toBe("_posts/");
+    expect(postPreviewPath("single")).toBe(`_posts/${firstSamplePost}/`);
   });
 });

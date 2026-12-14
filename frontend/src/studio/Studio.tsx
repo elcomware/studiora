@@ -10,7 +10,21 @@ import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
-import { addPage, getNode, insertNear, issuesAt, previewPath, removePage, spec, updatePage, type Doc, type DNode } from "./doc";
+import {
+  addPage,
+  getNode,
+  insertNear,
+  issuesAt,
+  postPreviewPath,
+  postTemplate,
+  previewPath,
+  removePage,
+  spec,
+  updatePage,
+  type Doc,
+  type DNode,
+  type PostView,
+} from "./doc";
 import { ExportDialog } from "./ExportDialog";
 import { Icon, type IconName } from "./icons";
 import { NodeInspector } from "./Inspector";
@@ -63,6 +77,9 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  // postView shows a post template on the canvas with sample posts (S7).
+  const [postView, setPostViewState] = useState<PostView>("");
+  useEffect(() => setPostViewState(""), [pageId]);
   const [panel, setPanel] = useState<Panel>("");
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
@@ -302,14 +319,20 @@ export function Studio(props: StudioProps) {
       setMessage(errorMessage(e));
     }
   }, [doc, selected, props.dir]);
+  // scopeOf is where a new element goes with nothing selected: the post
+  // template on screen, else the open page.
+  const scopeOf = (d: Doc) => {
+    const tpl = postView ? postTemplate(d, postView) : undefined;
+    return tpl ? `template:${tpl.id}` : page ? `page:${page.id}` : "";
+  };
   const insertNode = useCallback(
     (n: DNode) => {
       if (!doc) return;
-      const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", n) : null;
+      const r = page || selected ? insertNear(doc, selected, scopeOf(doc), n) : null;
       if (r) edit(r.doc, r.path);
       else setMessage(`A ${spec(n.type)?.label.toLowerCase() ?? n.type} cannot go here.`);
     },
-    [doc, page, selected, edit],
+    [doc, page, selected, edit, postView],
   );
 
   const tabs = useMemo(() => {
@@ -346,7 +369,7 @@ export function Studio(props: StudioProps) {
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
       insertElement: (type) => {
-        const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", spec(type)!.make(doc)) : null;
+        const r = page || selected ? insertNear(doc, selected, scopeOf(doc), spec(type)!.make(doc)) : null;
         if (r) edit(r.doc, r.path);
       },
       clipboard: clip,
@@ -354,8 +377,14 @@ export function Studio(props: StudioProps) {
       paste: pasteClipboard,
       saveToLibrary,
       openLibrary: () => setLibraryOpen(true),
+      postView,
+      setPostView: (v) => {
+        setPostViewState(v);
+        setSelectedState("");
+        setPanel("");
+      },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView]);
 
   if (loadError)
     return (
@@ -367,7 +396,9 @@ export function Studio(props: StudioProps) {
   if (!ws) return <p className="muted studio-error">Loading…</p>;
   if (!doc) return <PluginStudio ws={ws} onBack={props.onBack} />;
 
-  const canvasSrc = page ? `/preview/${encodeURIComponent(ws.manifest.id)}/${previewPath(page)}?v=${doc.revision}` : "";
+  const canvasSrc = page
+    ? `/preview/${encodeURIComponent(ws.manifest.id)}/${postView ? postPreviewPath(postView) : previewPath(page)}?v=${doc.revision}`
+    : "";
   const home = ws.targets?.find((t) => t.home);
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
@@ -556,6 +587,15 @@ export function Studio(props: StudioProps) {
           </aside>
 
           <main className="stage">
+            {page && postView && (
+              <div className="post-view-bar" role="status">
+                Designing the {postTemplate(doc, postView)?.name ?? postView} template, shown with sample posts. Your real posts
+                stay in the CMS.
+                <button className="link" onClick={() => setPostViewState("")}>
+                  Back to {page.title}
+                </button>
+              </div>
+            )}
             {page ? (
               <Canvas
                 src={canvasSrc}

@@ -31,6 +31,9 @@ import {
   type SlideshowPlace,
   type DNode,
   type Page,
+  addPostTemplates,
+  canAddPostTemplates,
+  type PostView,
 } from "./doc";
 import type { Command, Group, Tab } from "./Ribbon";
 import type { IconName } from "./icons";
@@ -61,6 +64,9 @@ export type TabContext = {
   // R23: keep the selection in the library; open the library to insert.
   saveToLibrary: () => void;
   openLibrary: () => void;
+  // S7: the post template on the canvas ("" for the open page).
+  postView: PostView;
+  setPostView: (v: PostView) => void;
 };
 
 const soon = (id: string, label: string, icon: IconName, item: string, keywords?: string): Command => ({
@@ -79,6 +85,130 @@ const gate = (on: boolean, wave: string, batch: string, c: Command): Command =>
   on ? c : soon(c.id, c.label, c.icon, `${wave} · ${batch}, waiting for the targets`, c.keywords);
 const s5 = (on: boolean, wave: string, c: Command): Command => gate(on, wave, "S5", c);
 const s6b = (wave: string, c: Command): Command => gate(ready.s6b, wave, "S6b", c);
+const s7 = (c: Command): Command => gate(ready.s7, "R19", "S7", c);
+
+// ---- Posts (S7, R19; atlas screens 24, 30) ----------------------------------
+
+const postFieldTypes = [
+  "post-title",
+  "post-date",
+  "post-author",
+  "post-categories",
+  "post-excerpt",
+  "post-image",
+  "post-read-more",
+];
+
+// postInsert adds a post node to the post template on the canvas: post
+// fields go into its list of posts on the Posts template (that is where
+// they mean one post), next to the selection when it is inside.
+function postInsert(ctx: TabContext, type: string, label: string, icon: IconName, keywords: string, small = false): Command {
+  const view = ctx.postView;
+  const tpl = view ? ctx.doc.templates?.find((t) => t.id === view) : undefined;
+  let into = tpl ? `template:${tpl.id}` : "";
+  let anchor = into && ctx.selected.startsWith(into + "/") ? ctx.selected : "";
+  let why: string | undefined = !view
+    ? "Show the posts page or a post first (Content › Posts)"
+    : !tpl
+      ? "Add the post templates first"
+      : undefined;
+  if (!why && view === "archive" && postFieldTypes.includes(type)) {
+    const list = findFirst(ctx.doc, into, "post-list");
+    if (!list) why = "Add a post list first";
+    else {
+      if (!anchor.startsWith(list + "/")) anchor = "";
+      into = list;
+    }
+  }
+  return s7({
+    id: `post-add-${type}`,
+    label,
+    icon,
+    small,
+    keywords: `post blog ${keywords}`,
+    disabled: why,
+    run: () => {
+      const node = spec(type)?.make(ctx.doc);
+      const r = node ? insertNear(ctx.doc, anchor, into, node) : null;
+      if (r) ctx.edit(r.doc, r.path);
+    },
+  });
+}
+
+// megaCmd turns the header menu's submenus into mega panels (atlas Menu ›
+// Layout › Mega), or back to drop-downs.
+function megaCmd(ctx: TabContext): Command {
+  const header = partOf(ctx.doc, "header");
+  const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
+  const on = !!menu && getNode(ctx.doc, menu)?.props?.submenu === "mega";
+  return s7({
+    id: "menu-mega",
+    label: "Mega menu",
+    icon: "mega",
+    keywords: "wide panel columns submenu layout",
+    pressed: on,
+    disabled: menu ? undefined : "The header has no menu",
+    run: () => ctx.edit(setProp(ctx.doc, menu, "submenu", on ? "" : "mega"), menu),
+  });
+}
+
+// postGroups: Content › Posts, Post list and Post fields.
+function postGroups(ctx: TabContext): Group[] {
+  const canAdd = canAddPostTemplates(ctx.doc);
+  const both = ["single", "archive"].every((id) => ctx.doc.templates?.some((t) => t.id === id));
+  const view = (v: "archive" | "single", id: string, label: string, icon: IconName, keywords: string): Command =>
+    s7({
+      id,
+      label,
+      icon,
+      keywords: `blog ${keywords}`,
+      pressed: ctx.postView === v,
+      disabled: ctx.page ? undefined : "Add a page first",
+      run: () => ctx.setPostView(ctx.postView === v ? "" : v),
+    });
+  return [
+    {
+      label: "Posts",
+      commands: [
+        s7({
+          id: "post-templates",
+          label: "Post templates",
+          icon: "template",
+          keywords: "blog single archive add posts layout",
+          disabled: canAdd ? undefined : both ? "The design has both post templates" : "No index or page template to start from",
+          run: () => {
+            const added = addPostTemplates(ctx.doc);
+            if (!added) return;
+            ctx.edit(added);
+            ctx.setPostView("archive");
+          },
+        }),
+        view("archive", "post-view-archive", "Posts page", "posts", "archive list category"),
+        view("single", "post-view-single", "One post", "post", "single article"),
+      ],
+    },
+    {
+      label: "Post list",
+      commands: [
+        postInsert(ctx, "post-list", "Post list", "posts", "loop grid featured"),
+        postInsert(ctx, "pagination", "Pagination", "pagination", "pages next previous numbers"),
+        postInsert(ctx, "breadcrumbs", "Breadcrumbs", "breadcrumbs", "trail path"),
+      ],
+    },
+    {
+      label: "Post fields",
+      commands: [
+        postInsert(ctx, "post-title", "Title", "title", "heading name", true),
+        postInsert(ctx, "post-date", "Date", "calendar", "metadata published", true),
+        postInsert(ctx, "post-author", "Author", "author", "metadata writer", true),
+        postInsert(ctx, "post-categories", "Categories", "tag", "metadata tags", true),
+        postInsert(ctx, "post-excerpt", "Excerpt", "paragraph", "summary", true),
+        postInsert(ctx, "post-image", "Featured image", "image", "thumbnail picture", true),
+        postInsert(ctx, "post-read-more", "Read more", "readMore", "continue link", true),
+      ],
+    },
+  ];
+}
 
 // focusField puts the cursor in a field of the panel that just opened,
 // opening the folded section that holds it first.
@@ -807,7 +937,19 @@ function baseTabs(ctx: TabContext): Tab[] {
             ),
           ],
         },
-        regionAdds(ctx, "header"),
+        regionAdds(ctx, "header", [
+          s7(
+            addCmd(
+              ctx,
+              "header",
+              "header-add-breadcrumbs",
+              "Breadcrumbs",
+              "breadcrumbs",
+              "breadcrumbs",
+              "trail path in the header",
+            ),
+          ),
+        ]),
         {
           label: "Behaviour",
           commands: [
@@ -865,6 +1007,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               "mobile hamburger collapse",
             ),
             fieldCmd(ctx, "menu-submenu", "Submenus", "submenu", "header", "menu", "submenu", "dropdown hover click"),
+            megaCmd(ctx),
           ],
         },
         {
@@ -986,6 +1129,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           label: "Columns",
           commands: [insertCmd(ctx, "columns", "columns"), insertCmd(ctx, "group", "group"), rowsCmd(ctx)],
         },
+        ...postGroups(ctx),
       ],
     },
     {
@@ -1098,6 +1242,13 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "palette",
               keywords: "paragraph quote line separator list table defaults element styles",
               run: () => ctx.showPanel("el-content"),
+            }),
+            s7({
+              id: "post-defaults",
+              label: "Posts and widgets",
+              icon: "posts",
+              keywords: "post title hover meta date author widget title breadcrumbs pagination defaults element styles colours",
+              run: () => ctx.showPanel("el-posts"),
             }),
           ],
         },

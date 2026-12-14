@@ -420,6 +420,18 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(submenuLink).toHaveCount(1);
   await expect(submenuLink).toHaveAttribute("href", /about/);
+
+  // S7: change a real existing submenu into a mega panel and back.
+  const megaMenu = page.locator('[data-command="menu-mega"]');
+  await megaMenu.click();
+  await expect(megaMenu).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".menu-bar .studiora-mega-panel a", { hasText: "Our team" })).toHaveAttribute("href", /about/);
+  await megaMenu.click();
+  await expect(megaMenu).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(canvas.locator(".menu-bar .studiora-mega-panel")).toHaveCount(0);
+  await page.locator('[data-command="menu-editor"]').click();
   await inspector.getByRole("button", { name: "Remove Our team", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(submenuLink).toHaveCount(0);
@@ -1072,6 +1084,41 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   ]);
   await inspector.getByRole("button", { name: "← Page settings" }).click();
 
+  // S7: create both post templates and see changes on sample content
+  // without writing any actual posts into the project or the CMS.
+  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await page.locator('[data-command="post-templates"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator(".post-view-bar")).toContainText("Designing the Posts template");
+  const samplePost = canvas.getByRole("heading", { name: "A new season starts here", level: 2 });
+  await expect(samplePost.getByRole("link")).toHaveAttribute("href", /_posts\/a-new-season\/$/);
+  const firstDate = canvas.locator('time[datetime="2026-03-14"]');
+  await expect(firstDate).toHaveCount(0);
+  await page.locator('[data-command="post-add-post-date"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(firstDate).toBeVisible();
+
+  await page.locator('[data-command="post-view-single"]').click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(page.locator(".post-view-bar")).toContainText("Designing the Post template");
+  await expect(canvas.getByRole("heading", { name: "A new season starts here", level: 1 })).toBeVisible();
+  await expect(canvas.getByRole("navigation", { name: "Breadcrumbs" })).toContainText("A new season starts here");
+  await page.locator(".post-view-bar").getByRole("button", { name: "Back to Home" }).click();
+  await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toBeVisible();
+
+  await ribbon.getByRole("tab", { name: "Elements" }).click();
+  await page.locator('[data-command="post-defaults"]').click();
+  await expect(inspector.locator("#el-which option")).toHaveText([
+    "Post titles",
+    "Post titles, on hover",
+    "Post date, author and categories",
+    "Widgets",
+    "Widget titles",
+    "Breadcrumbs",
+    "Pagination",
+  ]);
+  await inspector.getByRole("button", { name: "← Page settings" }).click();
+
   // Device widths resize the canvas.
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
   await expect(page.locator("iframe.canvas")).toHaveCSS("width", "390px");
@@ -1085,7 +1132,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(dialog.getByText("Planned for M8")).toBeVisible();
 
   await dialog.getByRole("radio", { name: /^Static HTML/ }).check();
-  await expect(dialog.getByText("Everything in this project exports to this CMS.")).toBeVisible();
+  await expect(dialog.getByText("What this export leaves out")).toBeVisible();
+  await expect(dialog.getByText("Static HTML has no post content for post-list.", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-html-site-0.1.0.zip" })).toBeVisible();
 

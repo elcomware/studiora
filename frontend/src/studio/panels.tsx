@@ -43,6 +43,7 @@ export type Panel =
   | "el-heading"
   | "el-menu"
   | "el-content"
+  | "el-posts"
   | "tagline"
   | "sidebar"
   | "header-presets"
@@ -68,6 +69,7 @@ export const panelTitles: Record<Exclude<Panel, "">, string> = {
   "el-heading": "Element defaults",
   "el-menu": "Element defaults",
   "el-content": "Element defaults",
+  "el-posts": "Element defaults",
   tagline: "Tagline",
   sidebar: "Sidebar",
   "header-presets": "Header presets",
@@ -102,6 +104,7 @@ export function SitePanel(
           "el-heading": HeadingDefaults,
           "el-menu": MenuDefaults,
           "el-content": ContentDefaults,
+          "el-posts": PostDefaults,
           tagline: Tagline,
           sidebar: SidebarPanel,
           "header-presets": HeaderPresets,
@@ -488,6 +491,17 @@ const elementChoices: Record<string, { key: string; label: string }[]> = {
     { key: "table", label: "Tables" },
     { key: "table-header", label: "Table header cells" },
   ],
+  // S7 (R19): the atlas's post title, metadata, widget, breadcrumb and
+  // pagination styles (screens 15, 17, 24, 30, 32).
+  posts: [
+    { key: "post-title", label: "Post titles" },
+    { key: "post-title:hover", label: "Post titles, on hover" },
+    { key: "post-meta", label: "Post date, author and categories" },
+    { key: "widget", label: "Widgets" },
+    { key: "widget-title", label: "Widget titles" },
+    { key: "breadcrumbs", label: "Breadcrumbs" },
+    { key: "pagination", label: "Pagination" },
+  ],
 };
 
 function ElementDefaults({
@@ -529,6 +543,7 @@ const LinkDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" />;
 const HeadingDefaults = (p: PanelProps) => <ElementDefaults {...p} group="heading" />;
 const MenuDefaults = (p: PanelProps) => <ElementDefaults {...p} group="link" initial="menu" />;
 const ContentDefaults = (p: PanelProps) => <ElementDefaults {...p} group="content" />;
+const PostDefaults = (p: PanelProps) => <ElementDefaults {...p} group="posts" />;
 
 // Tagline: the site's description, shown by the tagline element. The
 // element needs a description, so the text comes first.
