@@ -1,0 +1,127 @@
+"""Drive the real Wails WebKitGTK window through Linux accessibility."""
+
+import re
+import subprocess
+import sys
+import time
+from urllib.error import URLError
+from urllib.request import urlopen
+
+import pyatspi
+
+DESKTOP = pyatspi.Registry.getDesktop(0)
+PROJECT = "Studiora Native Bakery"
+LOOPBACK = re.compile(r"http://(?:127\.0\.0\.1|localhost):[0-9]+/?")
+BUTTONS = {"push button", "button", "menu item", "link"}
+
+
+def info(node):
+    try:
+        return " ".join(filter(None, [node.name, node.description, node.queryText().getText(0, -1)]))
+    except (NotImplementedError, RuntimeError, AttributeError):
+        return node.name or ""
+
+
+def tree():
+    pending = [DESKTOP]
+    seen = set()
+    while pending and len(seen) < 9000:
+        item = pending.pop()
+        try:
+            if item is None or item in seen:
+                continue
+            seen.add(item)
+            yield item
+            pending.extend(item[i] for i in range(item.childCount - 1, -1, -1))
+        except (RuntimeError, TypeError, AttributeError, IndexError):
+            # A rerender can dispose a node while AT-SPI is reading it.
+            continue
+
+
+def wait(match, label, timeout=50):
+    expiry = time.monotonic() + timeout
+    while time.monotonic() < expiry:
+        for node in tree():
+            try:
+                if match(node):
+                    return node
+            except (RuntimeError, AttributeError, TypeError):
+                continue
+        time.sleep(0.35)
+    sample = []
+    for node in tree():
+        try:
+            if node.name:
+                sample.append(f"{node.getRoleName()}: {node.name}")
+        except (RuntimeError, AttributeError):
+            continue
+    raise AssertionError(f"Timed out waiting for {label}; desktop: {sample[:100]}")
+
+
+def visible(node):
+    states = node.getState()
+    return states.contains(pyatspi.STATE_SHOWING) and states.contains(pyatspi.STATE_VISIBLE)
+
+
+def click(name, timeout=50, roles=BUTTONS):
+    control = wait(lambda n: n.name == name and n.getRoleName() in roles and visible(n), name, timeout)
+    action = control.queryAction()
+    for index in range(action.nActions):
+        if action.getName(index).lower() in {"click", "press", "activate", "jump"} and action.doAction(index):
+            return
+    raise AssertionError(f"No working native click action on {name}")
+
+
+def live_address(node):
+    if not visible(node):
+        return None
+    found = LOOPBACK.search(info(node))
+    return found.group(0) if found else None
+
+
+def main():
+    # Launch native binary without a server/web bridge or alternate frontend.
+    with open(sys.argv[2], "w", encoding="utf-8") as log:
+        app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+        try:
+            wait(lambda n: n.name == PROJECT and visible(n), "the seeded recent project")
+            click(PROJECT)
+            click("Open Studio")
+            wait(lambda n: n.name == "What we do" and visible(n), "the real WebKit design canvas")
+            click("Live preview")
+            click("File", timeout=370)
+            if not any(n.name == "Stop" for n in tree()):
+                click("Live preview", roles={"menu item"})
+            status = wait(live_address, "the live preview’s loopback address", timeout=370)
+            url = live_address(status)
+            if not url:
+                raise AssertionError("Live preview stopped before its URL could be read")
+            with urlopen(url, timeout=15) as response:
+                page = response.read().decode("utf-8")
+                if response.status != 200 or "What we do" not in page:
+                    raise AssertionError("The live WordPress front page did not render the seeded starter")
+            try:
+                click("Stop", timeout=5)
+            except AssertionError:
+                click("Stop live site")
+            for _ in range(18):
+                try:
+                    with urlopen(url, timeout=2):
+                        pass
+                except (URLError, ConnectionError, TimeoutError):
+                    print("Native WebKit canvas rendered; real WordPress preview started, served the design and stopped.")
+                    return
+                time.sleep(0.5)
+            raise AssertionError("The preview server still responds after Stop")
+        finally:
+            if app.poll() is None:
+                app.terminate()
+                try:
+                    app.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    app.kill()
+                    app.wait()
+
+
+if __name__ == "__main__":
+    main()
