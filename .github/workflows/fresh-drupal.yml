@@ -4,11 +4,23 @@ on:
   push:
     paths:
       - 'internal/adapters/targets/drupal/**'
+      - 'internal/adapters/archive/**'
+      - 'internal/adapters/fsstore/**'
+      - 'internal/domain/design/**'
+      - 'internal/ports/**'
+      - 'go.mod'
+      - 'go.sum'
       - 'tests/drupal/**'
       - '.github/workflows/fresh-drupal.yml'
   pull_request:
     paths:
       - 'internal/adapters/targets/drupal/**'
+      - 'internal/adapters/archive/**'
+      - 'internal/adapters/fsstore/**'
+      - 'internal/domain/design/**'
+      - 'internal/ports/**'
+      - 'go.mod'
+      - 'go.sum'
       - 'tests/drupal/**'
       - '.github/workflows/fresh-drupal.yml'
 

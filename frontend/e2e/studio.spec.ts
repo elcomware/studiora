@@ -246,7 +246,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(structure.getByRole("heading", { name: "Templates and parts" })).toBeVisible();
   await structure.locator("summary", { hasText: "Header" }).click();
   await structure.locator("details[open] .tree.nested").getByRole("button", { name: "Group", exact: true }).click();
-  await expect(page.locator(".inspector .crumb, .inspector h3").first()).toBeVisible();
+  await expect(page.locator(".inspector .editor-inspector-path, .inspector h3").first()).toBeVisible();
 
   // Rulers in page pixels and guides, each switched on and off; a click
   // on a ruler adds a guide, double-click removes it; they persist.
@@ -294,7 +294,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await ribbon.getByRole("tab", { name: "Header" }).click();
   await page.locator('[data-command="select-header"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Group" })).toBeVisible();
-  await expect(page.locator(".inspector .crumb")).toContainText("Part: Header");
+  await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
 
   // Elements › Heading inserts after the selection; Format then edits it.
   const added = canvas.getByRole("heading", { name: "Heading", exact: true });
@@ -678,7 +678,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="header-add-text"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header").getByText("Write something…")).toBeVisible();
-  await expect(page.locator(".inspector .crumb")).toContainText("Part: Header");
+  await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
 
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
