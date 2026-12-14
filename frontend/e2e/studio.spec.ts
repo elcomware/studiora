@@ -852,7 +852,14 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator(".studiora-slideshow .slide")).toHaveCount(2);
   await expect(canvas.locator(".studiora-slideshow .slideshow-dots a")).toHaveCount(2);
   await page.locator('[data-command="slide-transition"]').click();
-  await expect(page.locator("#f-transition")).toBeFocused();
+  const slideInspector = page.locator(".inspector");
+  const playback = slideInspector.getByRole("tabpanel", { name: "Motion", exact: true });
+  await expect(playback.locator("#f-transition")).toBeFocused();
+  await expect(slideInspector.locator("#f-dots")).toBeHidden();
+  await playback.getByText("Playback", { exact: true }).click();
+  await expect(playback.locator("#f-transition")).toBeHidden();
+  await page.locator('[data-command="slide-transition"]').click();
+  await expect(playback.locator("#f-transition")).toBeFocused();
   await page.locator("#f-transition").selectOption("fade");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow")).toHaveClass(/has-fade/);
@@ -1098,7 +1105,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="insert-embed"]').click();
   await inspector.getByLabel("Video ID").fill("M7lc1UVf-VE");
   await inspector.getByLabel("Title (for screen readers)").fill("Our bakery");
-  await inspector.getByLabel("Shape").selectOption("4:3");
+  await expect(inspector.getByLabel("Shape")).toBeHidden();
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByRole("tabpanel", { name: "Layout", exact: true }).getByLabel("Shape").selectOption("4:3");
+  await expect(inspector.getByLabel("Video ID")).toBeHidden();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-consent.studiora-ratio-4-3[aria-label='Our bakery']")).toBeVisible();
   await expect(canvas.locator("iframe")).toHaveCount(0);

@@ -27,8 +27,7 @@ type InspectorStyleView = {
   id: string;
   view: InspectorView;
   onView: (patch: Partial<InspectorView>) => void;
-  layoutStart?: ReactNode;
-  appearanceStart?: ReactNode;
+  sectionsBefore?: Partial<Record<StyleTab, ReactNode>>;
   appearanceEnd?: ReactNode;
 };
 
@@ -54,14 +53,17 @@ export function StyleEditor(props: {
       previewDevice={props.previewDevice}
       inspector={node.type !== "list" ? inspector : {
         ...inspector,
-        appearanceStart: (
-          <PropertySection title={text("list.marker.title")} icon="list"
-            open={inspector.view.folds.listMarker ?? true}
-            onOpen={(open) => inspector.onView({ folds: { listMarker: open } })}>
-            <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
-              onChange={(value) => props.onChange(setProp(doc, path, "marker", value))} />
-          </PropertySection>
-        ),
+        sectionsBefore: {
+          ...inspector.sectionsBefore,
+          appearance: (
+            <PropertySection title={text("list.marker.title")} icon="list" summary={text("style.allDevices")}
+              open={inspector.view.folds.listMarker ?? true}
+              onOpen={(open) => inspector.onView({ folds: { listMarker: open } })}>
+              <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
+                onChange={(value) => props.onChange(setProp(doc, path, "marker", value))} />
+            </PropertySection>
+          ),
+        },
       }}
       onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
     />
@@ -174,9 +176,8 @@ export function StyleFields(props: {
       {inspector ? (["layout", "appearance", "motion"] as const).map((tab) => (
         <div key={tab} className="inspector-pane" id={`${inspector.id}-${tab}`} role="tabpanel"
           aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab}>
-          {tab === "layout" && inspector.layoutStart}
-          {tab === "appearance" && inspector.appearanceStart}
-          {!sections.some((section) => section.tab === tab) && (tab !== "layout" || !inspector.layoutStart) &&
+          {inspector.sectionsBefore?.[tab]}
+          {!sections.some((section) => section.tab === tab) && !inspector.sectionsBefore?.[tab] &&
             <p className="muted small">{text("inspector.noSettings")}</p>}
           {renderSections(tab)}
           {tab === "appearance" && inspector.appearanceEnd}

@@ -13,7 +13,7 @@ import { structureIcon } from "./Outline";
 import { Icon } from "./icons";
 import { describeStructureNode } from "./StructureTool";
 import { PropertySection } from "./PropertySection";
-import { hasInspectorTypography } from "./inspectorCapabilities";
+import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
 import { BoxAlignmentControls } from "./BoxAlignmentControls";
 import { arrangementOf, setSelectedAlignment } from "./boxAlignment";
 import {
@@ -71,10 +71,14 @@ export function NodeInspector(props: {
 
   const choices = adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type);
 
-  const layoutField = (field: Field) => ready.boxStyles && ["layout", "justify", "gap", "width", "height"].includes(field.key);
   const arrangement = arrangementOf(node, props.view.device);
-  const layoutFields = s?.fields.filter((field) => layoutField(field) && (field.key !== "justify" || node.type !== "group")) ?? [];
-  const contentFields = s?.fields.filter((field) => !layoutField(field)) ?? [];
+  const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
+    (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
+    !(ready.boxStyles && node.type === "group" && field.key === "justify")) ?? [];
+  const contentFields = fieldsFor("content");
+  const layoutFields = fieldsFor("layout");
+  const appearanceFields = fieldsFor("appearance");
+  const motionFields = fieldsFor("motion");
   const kind = node.type === "group" ? text(node.props?.layout === "row" ? "inspector.kindRow" :
     node.props?.layout === "constrained" ? "inspector.kindConstrained" : "inspector.kindStack") : "";
   const structure = describeStructureNode(node, { text, caption, number });
@@ -223,20 +227,36 @@ export function NodeInspector(props: {
         <StyleEditor doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice}
           onChange={(d) => props.onChange(d)}
           inspector={{ id, view: props.view, onView: props.onView,
-            layoutStart: (layoutFields.length > 0 || columnControls) && (
-              <PropertySection title={text("inspector.structure")} icon="columns"
-                open={props.view.folds.structure ?? true}
-                onOpen={(open) => props.onView({ folds: { structure: open } })}>
-                {layoutFields.map(renderField)}
-                {columnControls}
-                {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
-                  onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
-                  onSetItems={(picked, v) => {
-                    const next = setSelectedAlignment(doc, path, picked, props.view.device, v);
-                    if (next !== doc) props.onChange(next);
-                  }} />}
-              </PropertySection>
-            ),
+            sectionsBefore: {
+              layout: (layoutFields.length > 0 || columnControls) && (
+                <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                  open={props.view.folds.structure ?? true}
+                  onOpen={(open) => props.onView({ folds: { structure: open } })}>
+                  {layoutFields.map(renderField)}
+                  {columnControls}
+                  {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
+                    onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
+                    onSetItems={(picked, v) => {
+                      const next = setSelectedAlignment(doc, path, picked, props.view.device, v);
+                      if (next !== doc) props.onChange(next);
+                    }} />}
+                </PropertySection>
+              ),
+              appearance: appearanceFields.length > 0 && (
+                <PropertySection title={text("inspector.elementAppearance")} icon="background" summary={text("style.allDevices")}
+                  open={props.view.folds.elementAppearance ?? true}
+                  onOpen={(open) => props.onView({ folds: { elementAppearance: open } })}>
+                  {appearanceFields.map(renderField)}
+                </PropertySection>
+              ),
+              motion: motionFields.length > 0 && (
+                <PropertySection title={text("inspector.playback")} icon="history" summary={text("style.allDevices")}
+                  open={props.view.folds.playback ?? true}
+                  onOpen={(open) => props.onView({ folds: { playback: open } })}>
+                  {motionFields.map(renderField)}
+                </PropertySection>
+              ),
+            },
             appearanceEnd: <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />,
           }} />
       )}

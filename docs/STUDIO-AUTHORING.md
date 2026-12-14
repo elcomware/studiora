@@ -17,11 +17,15 @@ export and preference tools.
   they work on. Use **Ctrl+K** to find commands and **Ctrl+F1** to fold or
   expand the ribbon.
 - Read the selected type, layout kind, selection path and measured canvas
-  size from the Inspector. **Content** edits the item; **Layout** handles
-  geometry, spacing and visibility; **Appearance** handles colours, text,
-  border and background; **Motion** handles rotation and entrance effects.
-  The current tab, breakpoint and expanded property groups stay open
-  while comparing different elements. The values still belong to the
+  size from the Inspector. **Content** edits text, media sources and links.
+  **Layout** handles geometry, proportions, spacing and visibility.
+  **Appearance** handles colours, typography, borders, list markers and
+  controls such as slideshow arrows and dots. **Motion** handles rotation,
+  entrance effects and media playback (autoplay, looping and transitions).
+  A group marked **All sizes** edits the element itself. Responsive style
+  fields follow the selected device scope. The ribbon opens the correct tab
+  and expands the group before focusing its field. Tab, scope and expanded
+  groups stay open while comparing elements, but values still belong to the
   selected element. **Page settings** groups page details, layout,
   language and search settings in its own dialog.
 

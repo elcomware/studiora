@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authoredInspectorStyle, supportsInspectorStyle } from "./inspectorCapabilities";
+import { authoredInspectorStyle, inspectorFieldTab, supportsInspectorStyle } from "./inspectorCapabilities";
 
 describe("selection-specific styling", () => {
   it("offers typography on headings and containers, not images or video", () => {
@@ -24,5 +24,25 @@ describe("selection-specific styling", () => {
     expect(authoredInspectorStyle(image, "boxWidth", "mobile")).toBe(true);
     expect(authoredInspectorStyle(image, "boxWidth", "desktop")).toBe(false);
     expect(supportsInspectorStyle({ type: "spacer" }, "boxHeight")).toBe(false);
+  });
+});
+
+describe("element property location", () => {
+  it("separates media files, shape, and playback", () => {
+    expect(inspectorFieldTab("video", "src")).toBe("content");
+    expect(inspectorFieldTab("video", "poster")).toBe("content");
+    expect(inspectorFieldTab("video", "ratio")).toBe("layout");
+    expect(inspectorFieldTab("video", "autoplay")).toBe("motion");
+    expect(inspectorFieldTab("video", "loop")).toBe("motion");
+  });
+
+  it("keeps structural widths in Layout and moves slideshow controls to their respective tabs", () => {
+    expect(inspectorFieldTab("image", "width")).toBe("layout");
+    expect(inspectorFieldTab("column", "width")).toBe("layout");
+    expect(inspectorFieldTab("button", "style")).toBe("appearance");
+    expect(inspectorFieldTab("slideshow", "arrows")).toBe("appearance");
+    expect(inspectorFieldTab("slideshow", "transition")).toBe("motion");
+    expect(inspectorFieldTab("button", "url")).toBe("content");
+    expect(inspectorFieldTab("heading", "level")).toBe("content");
   });
 });

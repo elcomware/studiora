@@ -1,3 +1,4 @@
+import { inspectorFieldTab } from "./inspectorCapabilities";
 import {
   duplicate,
   findFirst,
@@ -317,7 +318,16 @@ const selectInspectorTab = (tab: InspectorTab) => {
 
 const focusInspectorField = (id: string, tab: InspectorTab = "content") => {
   selectInspectorTab(tab);
-  requestAnimationFrame(() => document.getElementById(id)?.focus());
+  requestAnimationFrame(() => {
+    const field = document.getElementById(id);
+    const fold = field?.closest?.("details");
+    if (fold && !fold.open) {
+      fold.open = true;
+      requestAnimationFrame(() => document.getElementById(id)?.focus());
+    } else {
+      field?.focus();
+    }
+  });
 };
 
 // fieldCmd selects the region's element of a type and puts the cursor in
@@ -340,7 +350,7 @@ function fieldCmd(
     pressed: undefined,
     run: () => {
       base.run?.();
-      requestAnimationFrame(() => focusInspectorField(`f-${field}`));
+      requestAnimationFrame(() => focusInspectorField(`f-${field}`, ready.boxStyles ? inspectorFieldTab(type, field) : "content"));
     },
   };
 }
@@ -357,7 +367,7 @@ function slideshowField(ctx: TabContext, id: string, label: string, icon: IconNa
     disabled: path ? undefined : "Add a slideshow first",
     run: () => {
       ctx.select(path);
-      requestAnimationFrame(() => focusInspectorField(`f-${field}`));
+      requestAnimationFrame(() => focusInspectorField(`f-${field}`, ready.boxStyles ? inspectorFieldTab("slideshow", field) : "content"));
     },
   };
 }

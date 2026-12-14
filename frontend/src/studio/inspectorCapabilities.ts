@@ -1,5 +1,5 @@
 import type { DNode } from "./doc";
-import { styleKey, type Device } from "./styles";
+import { styleKey, type Device, type InspectorTab } from "./styles";
 
 const noTypography = new Set(["image", "video", "site-logo", "post-image", "icon", "separator", "spacer", "social-link", "social-links"]);
 const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textAlign"]);
@@ -26,4 +26,17 @@ export function supportsInspectorStyle(node: DNode, key: string): boolean {
 // where it is stored, so opening an existing project never throws data away.
 export function authoredInspectorStyle(node: DNode, key: string, device: Device): boolean {
   return Boolean(node.props?.[styleKey(key, device)]);
+}
+
+// Intrinsic fields and ribbon shortcuts share the same destination. The
+// saved vocabulary is unchanged; these rules only group the editing controls.
+const layoutFields = new Set(["layout", "justify", "gap", "width", "height", "ratio", "align"]);
+export function inspectorFieldTab(type: string, key: string): InspectorTab {
+  if (layoutFields.has(key)) return "layout";
+  if ((type === "video" && (key === "loop" || key === "autoplay")) ||
+      (type === "slideshow" && (key === "transition" || key === "interval" || key === "autoplay"))) return "motion";
+  if ((type === "slideshow" && (key === "arrows" || key === "dots")) ||
+      ((type === "button" || type === "separator") && key === "style") ||
+      (type === "social-links" && key === "size")) return "appearance";
+  return "content";
 }
