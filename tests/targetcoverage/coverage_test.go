@@ -129,6 +129,14 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 			for i := range fields.NumField() {
 				field, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
 				t.Run(field, func(t *testing.T) {
+					if field == "storefront" {
+						src := source(t)
+						src.Design.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "page"}}
+						if !reported(target, src, "site.storefront", "") {
+							t.Fatal("target silently dropped the storefront layout assignment")
+						}
+						return
+					}
 					if field == "seo" {
 						verifySiteSEO(t, target)
 						return

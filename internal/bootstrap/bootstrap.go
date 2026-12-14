@@ -22,6 +22,7 @@ import (
 	"studiora/internal/adapters/starters"
 	"studiora/internal/adapters/targets/html"
 	"studiora/internal/adapters/targets/registry"
+	"studiora/internal/adapters/targets/woocommerce"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/adapters/targets/wordpress/playground"
 	"studiora/internal/application/projects"
@@ -99,7 +100,8 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 
 	targets := registry.New().
 		Add(wordpress.Target{}, wpRuntime).
-		Add(html.Target{}, nil)
+		Add(html.Target{}, nil).
+		Add(woocommerce.Target{}, nil)
 	for _, planned := range registry.Planned {
 		targets.Plan(planned)
 	}

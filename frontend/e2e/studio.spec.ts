@@ -1144,6 +1144,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await publicAddress.fill("https://bakery.example.test/shop/");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(publicAddress).toHaveValue("https://bakery.example.test/shop/");
+  await inspector.locator("summary", { hasText: "Storefront layouts" }).press("Enter");
+  await inspector.getByLabel("Shop catalog layout").selectOption("page");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(inspector.getByLabel("Shop catalog layout")).toHaveValue("page");
   await expect(inspector.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
   await inspector.getByRole("button", { name: "← Page settings" }).click();
   await inspector.locator("summary", { hasText: "Search and sharing" }).press("Enter");
@@ -1183,6 +1187,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(dialog.getByText("Static HTML cannot provide contact form delivery.", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-html-site-0.1.0.zip" })).toBeVisible();
+
+  // WooCommerce exports from this WordPress project, but is not a home CMS.
+  await dialog.getByRole("radio", { name: /^WooCommerce/ }).check();
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(dialog.locator("code", { hasText: "e2e-bakery-woocommerce-theme-0.1.0.zip" })).toBeVisible();
 
   await dialog.getByRole("radio", { name: /^WordPress/ }).check();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();

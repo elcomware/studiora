@@ -49,6 +49,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		return nil
 	}
 	var out []design.Issue
+	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
+		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
+	}
 	for _, p := range src.Design.Pages {
 		if p.Status != design.PagePublished {
 			out = append(out, design.Issue{Path: "page:" + p.ID,

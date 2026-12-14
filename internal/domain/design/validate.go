@@ -582,6 +582,7 @@ func (v *validator) site() {
 		return
 	}
 	v.siteSEO(s.SEO)
+	v.storefront(s.Storefront)
 	if s.Language != "" && !langRe.MatchString(s.Language) {
 		v.add("site.language", "language must be a tag like en or fr-CA, got %q", s.Language)
 	}
