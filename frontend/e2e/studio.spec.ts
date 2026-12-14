@@ -1189,7 +1189,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(alternate.getByRole("link", { name: "en", exact: true })).toBeVisible();
   await inspector.getByLabel("Status").selectOption("publish");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await page.locator(".pages").getByText("Home", { exact: true }).click();
+  await outline.getByRole("button", { name: /^Home/ }).click();
   await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
   await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("href", "accueil/");
   await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
