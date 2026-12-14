@@ -3,6 +3,13 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
+  Contact: "Contact",
+  "Contact form": "Formulaire de contact",
+  "Name field label": "Libellé du nom",
+  "Email field label": "Libellé de l’adresse e-mail",
+  "Message field label": "Libellé du message",
+  "Send button label": "Libellé du bouton d’envoi",
+  "Privacy policy page": "Page de politique de confidentialité",
   Address: "Adresse",
   Alignment: "Alignement",
   "All headings": "Tous les titres",

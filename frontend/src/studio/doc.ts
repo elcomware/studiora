@@ -336,6 +336,7 @@ export function removePage(doc: Doc, id: string): Doc {
         n.props = { ...n.props, page: undefined, url: "/" };
         delete n.props.page;
       }
+      if (n.type === "contact-form" && n.props?.privacyPage === id) delete n.props.privacyPage;
       unlinkNodes(n.children);
     }
   };
@@ -1250,6 +1251,18 @@ const ratioField: Field = {
 };
 
 export const specs: Spec[] = [
+  {
+    type: "contact-form",
+    label: "Contact form",
+    fields: [
+      { key: "nameLabel", label: "Name field label", kind: "text" },
+      { key: "emailLabel", label: "Email field label", kind: "text" },
+      { key: "messageLabel", label: "Message field label", kind: "text" },
+      { key: "submitLabel", label: "Send button label", kind: "text" },
+      { key: "privacyPage", label: "Privacy policy page", kind: "page" },
+    ],
+    make: () => ({ type: "contact-form" }),
+  },
   {
     type: "group",
     label: "Group",
