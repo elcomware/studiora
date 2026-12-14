@@ -59,6 +59,11 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			[]string{`class="column"`, "--basis:37%", "Vocabulary column content"},
 			[]string{"<!-- wp:column ", "flex-basis:37%", "Vocabulary column content"},
 		},
+		design.NodeContactForm: {
+			design.Node{Type: design.NodeContactForm},
+			[]string{`class="studiora-contact"`, "This form cannot send messages on this site."},
+			[]string{`<!-- wp:html -->`, "Preview only. Contact delivery can be set up in WordPress."},
+		},
 		design.NodeSpacer: {
 			design.Node{Type: design.NodeSpacer, Props: map[string]string{"height": "53px"}},
 			[]string{`class="spacer"`, "height:53px"},

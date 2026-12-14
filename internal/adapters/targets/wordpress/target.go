@@ -69,6 +69,13 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.Type == design.NodeContactForm {
+					message := "Install the optional Studiora Contact plugin and enable delivery in WordPress Settings."
+					if src.Live {
+						message = "Live preview does not send contact messages."
+					}
+					out = append(out, design.Issue{Path: np, Message: message})
+				}
 				if n.Type == design.NodeMap || n.Type == design.NodeEmbed {
 					if _, field := consent.ForNode(n); field != "" {
 						out = append(out, design.Issue{Path: np, Message: fmt.Sprintf(
@@ -128,8 +135,13 @@ func (t Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if err != nil {
 			return nil, err
 		}
+		bundles := []export.Bundle{theme}
+		addContact := !src.Live && usesType(src.Design, design.NodeContactForm)
 		if src.Kind == project.KindTheme {
-			return []export.Bundle{theme}, nil
+			if addContact {
+				bundles = append(bundles, contactBundle())
+			}
+			return bundles, nil
 		}
 		compileContent := compilePortableContent
 		if src.Live {
@@ -139,7 +151,11 @@ func (t Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if err != nil {
 			return nil, err
 		}
-		return []export.Bundle{theme, content}, nil
+		bundles = append(bundles, content)
+		if addContact {
+			bundles = append(bundles, contactBundle())
+		}
+		return bundles, nil
 	}
 	return nil, fmt.Errorf("wordpress: unsupported kind %q", src.Kind)
 }

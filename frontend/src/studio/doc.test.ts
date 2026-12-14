@@ -153,6 +153,14 @@ describe("pages", () => {
     expect(getNode(next, "page:home/0")?.props).toEqual({ text: "Go", url: "/" });
   });
 
+  it("keeps the contact form when removing its privacy page", () => {
+    const d = simple();
+    const contact = insert(d, "page:home", { type: "contact-form", props: { privacyPage: "about", nameLabel: "Your name" } }, 0)!;
+    const next = removePage(contact.doc, "about");
+    expect(getNode(next, contact.path)?.props).toEqual({ nameLabel: "Your name" });
+    expect(getNode(contact.doc, contact.path)?.props?.privacyPage).toBe("about");
+  });
+
   it("updates fields", () => {
     expect(updatePage(simple(), "about", { title: "Our story" }).pages!.find((p) => p.id === "about")!.title).toBe("Our story");
   });

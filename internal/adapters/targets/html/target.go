@@ -62,6 +62,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
 	out = append(out, regionIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
+	out = append(out, contactIssues(src.Design)...)
 	return append(out, anchorIssues(src)...)
 }
 
@@ -445,6 +446,8 @@ func (r *renderer) node(np string, n design.Node) {
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
+	case design.NodeContactForm:
+		r.contact(n, m, sc)
 	case design.NodeSpacer:
 		r.w("<div%s style=\"height:%s\" aria-hidden=\"true\"%s></div>", classAttr("spacer", sc), esc(n.Prop("height")), m)
 	case design.NodeHeading:

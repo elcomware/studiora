@@ -145,20 +145,24 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			if c.kind == project.KindSite {
 				want = 2
 			}
+			if c.label == "content" {
+				want++ // the project uses the optional contact delivery plugin
+			}
 			if len(res.Artifacts) != want {
 				t.Fatalf("artifacts = %+v", res.Artifacts)
 			}
 			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
 			siteSettingsFlag, consentFlag, postTemplatesFlag := "0", "0", "0"
-			contentDir := ""
+			contentDir, contactZip := "", ""
 			switch c.label {
 			case "content":
 				folders, err := ss.ExportTo(ctx, sum.Dir, wordpress.ID, studio.ExportOptions{Folder: true, Dest: t.TempDir()})
-				if err != nil || len(folders.Artifacts) != 2 || folders.Artifacts[1].Kind != "content" {
+				if err != nil || len(folders.Artifacts) != 3 || folders.Artifacts[1].Kind != "content" || folders.Artifacts[2].Kind != "plugin" {
 					t.Fatalf("portable content folder: %+v %v", folders, err)
 				}
 				contentDir = folders.Artifacts[1].Path
+				contactZip = res.Artifacts[2].Path
 			case "site-settings":
 				checkThemeScreenshot(t, res.Artifacts[0].Path)
 				siteSettingsFlag = "1"
@@ -172,6 +176,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 				"STUDIORA_FRESH_CONSENT="+consentFlag,
 				"STUDIORA_FRESH_POST_TEMPLATES="+postTemplatesFlag,
 				"STUDIORA_FRESH_CONTENT_DIR="+contentDir,
+				"STUDIORA_FRESH_CONTACT_ZIP="+contactZip,
 			)
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
@@ -189,6 +194,9 @@ func portableContent(d *design.Document) []string {
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
 		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset"}},
+		design.Node{Type: design.NodeContactForm, Props: map[string]string{
+			"nameLabel": "Your full name", "submitLabel": "Send test enquiry", "privacyPage": d.Pages[1].ID,
+		}},
 	)
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft

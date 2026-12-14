@@ -73,6 +73,11 @@ a { color: inherit; text-decoration: underline; }
 	b.WriteString(`.skip-link { position: absolute; left: -9999px; }
 .skip-link:focus { left: 1rem; top: 1rem; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
 .group, .slide { --gap: var(--block-gap); }
+.studiora-contact fieldset { display: grid; gap: .85rem; min-inline-size: 0; max-inline-size: 40rem; margin: 1rem 0; padding: 1rem; }
+.studiora-contact label { display: grid; gap: .3em; }
+.studiora-contact :is(input, textarea, button) { color: inherit; font: inherit; }
+.studiora-contact :is(input, textarea) { width: 100%; padding: .5em; }
+.studiora-contact button { justify-self: start; padding: .45em .85em; }
 body > :not(.skip-link) + *,
 .page-main > * + *,
 .content > * + *,

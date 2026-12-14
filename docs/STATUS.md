@@ -15,6 +15,7 @@ _2026-12-13 X2 update. The offline runtime check now has real WordPress evidence
 | Search and social metadata | [M4 SEO checks](https://github.com/elcomware/studiora/actions/runs/49185783218), including fresh stock WordPress: native title, description, social cards, noindex and sitemap; no companion plugin required. |
 | Local font files | [M4 font checks](https://github.com/elcomware/studiora/actions/runs/49185852452): import and canvas use in Chromium, no remote font fetch in static exports, both target compilers, and served font files in a fresh WordPress install. |
 | English and French interface | [M4 locale checks](https://github.com/elcomware/studiora/actions/runs/49187590516): changed language in Preferences, searched commands, edited English site content in French Studio, reloaded, exported and switched back. The website language stayed English. |
+| Optional WordPress contact delivery | [M6 contact checks](https://github.com/elcomware/studiora/actions/runs/49189799752): stock WordPress 7.2 imports the block, keeps the fallback until delivery is enabled, follows the native privacy-page permalink, and accepts a guest message through a local mail fixture only. Incorrect fields, token and immediate duplicate requests are checked. |
 
 These runs prove the listed builds, browsers and CMSs, not a recorded
 workflow in the native WebKitGTK desktop window.

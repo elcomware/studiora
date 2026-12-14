@@ -1241,6 +1241,10 @@ function baseTabs(ctx: TabContext): Tab[] {
           ],
         },
         {
+          label: "Contact",
+          commands: [{ ...insertCmd(ctx, "contact-form", "form"), keywords: "contact email enquiry inquiry form message" }],
+        },
+        {
           label: "Styles",
           commands: [
             s6b("R18", {

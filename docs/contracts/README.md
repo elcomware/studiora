@@ -330,7 +330,22 @@ addresses when a post template is edited.
 in `Compatibility()`. Studio offers none of it until both targets compile
 it (`ready.s7`).
 
-### Storefront layouts (M7, additive)
+### 2.9 Contact form (additive)
+
+`contact-form` is a leaf node with optional plain-text `nameLabel`,
+`emailLabel`, `messageLabel` and `submitLabel` (one line, up to 80
+characters). `privacyPage` is an optional ID of a page in the document.
+Removing that page unlinks it without removing the form.
+
+The Studio canvas renders an inert preview. Static HTML exports retain a
+clear unavailable message and report there is no delivery server. The
+WordPress adapter exports a native `core/html` block with inert markup;
+the optional contact plugin recognises its `data-studiora-contact="1"`
+marker. The theme and content still install without that plugin. The
+WordPress-only recipient, delivery toggle and runtime tokens are not
+stored in `site.json`. See [Contact form setup](../WORDPRESS-CONTACT.md).
+
+### 2.10 Storefront layouts (M7, additive)
 
 `site.storefront` optionally names existing templates in four roles:
 `catalog`, `product`, `cart` and `checkout`. Each nonempty reference
