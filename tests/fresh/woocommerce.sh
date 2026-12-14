@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Sourced only for a disposable stock WordPress/WooCommerce fixture.
 # No real order, payment, customer or outgoing mail is involved.
-[ "$(wp plugin get woocommerce --field=version)" = '11.3.2' ] || fail "unexpected WooCommerce version"
+# Test the version of the plugin actually loaded by WordPress, rather
+# than matching the presentation (and notices) from "wp plugin get".
+woo_details=$(wp eval 'printf("studiora-woo-version=%s\n", WC()->version);')
+woo_version=$(printf '%s\n' "$woo_details" | sed -n 's/^studiora-woo-version=//p')
+[ "$woo_version" = '11.3.2' ] || fail "unexpected active WooCommerce version: ${woo_version:-unreported}"
 wp option update woocommerce_allow_tracking no >/dev/null
 wp option update woocommerce_coming_soon no >/dev/null
 wp option update woocommerce_store_pages_only no >/dev/null
