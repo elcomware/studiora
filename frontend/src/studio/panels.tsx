@@ -128,14 +128,30 @@ export function SitePanel(
 
 // RemoveButton removes a token nothing uses; a token in use says by how
 // many, since removing it would break those elements.
-function RemoveButton(props: PanelProps & { list: TokenList; slug: string; name: string; last?: boolean }) {
+function RemoveButton(
+  props: PanelProps & {
+    list: TokenList;
+    slug: string;
+    name: string;
+    last?: boolean;
+  },
+) {
+  const { text } = useText();
   const uses = tokenUses(props.doc, props.list, props.slug);
-  const why = props.last ? "The design needs at least one" : uses ? `Used ${uses} time${uses > 1 ? "s" : ""}` : "";
+  const why = props.last
+    ? text("panel.removeLast")
+    : uses
+      ? text(uses === 1 ? "panel.removeUsedOne" : "panel.removeUsedMore", {
+          count: uses,
+        })
+      : "";
   return (
     <button
       className="icon-button danger"
-      aria-label={`Remove ${props.name}`}
-      title={why ? `Cannot remove: ${why.toLowerCase()}` : `Remove ${props.name}`}
+      aria-label={text("panel.removeNamed", { name: props.name })}
+      title={
+        why ? text("panel.removeReason", { reason: why.toLocaleLowerCase() }) : text("panel.removeNamed", { name: props.name })
+      }
       disabled={!!why}
       onClick={() =>
         props.onChange(
@@ -152,20 +168,21 @@ function RemoveButton(props: PanelProps & { list: TokenList; slug: string; name:
 }
 
 function Colours({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const colors = doc.tokens.colors ?? [];
   return (
     <>
-      <p className="muted small">Name a colour by its role (Primary, Accent), not its hue, so it can change later.</p>
+      <p className="muted small">{text("panel.colourAdvice")}</p>
       {colors.map((c, i) => (
         <div key={c.slug} className="token-row">
           <input
             type="color"
-            aria-label={`${c.name} colour`}
+            aria-label={text("panel.fieldColour", { name: c.name })}
             value={c.value}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = e.target.value)))}
           />
           <input
-            aria-label={`${c.name} name`}
+            aria-label={text("panel.fieldName", { name: c.name })}
             value={c.name}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].name = e.target.value)))}
           />
@@ -193,19 +210,20 @@ function Colours({ doc, onChange }: PanelProps) {
           )
         }
       >
-        + Add colour
+        {text("panel.colourAdd")}
       </button>
     </>
   );
 }
 
 function Fonts({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const fonts = doc.tokens.fonts ?? [];
   const base = doc.tokens.base;
   return (
     <>
       <div className="field compact">
-        <label htmlFor="tk-font">Body text</label>
+        <label htmlFor="tk-font">{text("panel.fontBody")}</label>
         <select
           id="tk-font"
           value={base.font}
@@ -219,7 +237,7 @@ function Fonts({ doc, onChange }: PanelProps) {
         </select>
       </div>
       <div className="field compact">
-        <label htmlFor="tk-heading-font">Headings</label>
+        <label htmlFor="tk-heading-font">{text("panel.fontHeadings")}</label>
         <select
           id="tk-heading-font"
           value={base.headingFont ?? ""}
@@ -232,7 +250,7 @@ function Fonts({ doc, onChange }: PanelProps) {
             )
           }
         >
-          <option value="">Same as body text</option>
+          <option value="">{text("panel.fontSame")}</option>
           {fonts.map((f) => (
             <option key={f.slug} value={f.slug}>
               {f.name}
@@ -241,7 +259,7 @@ function Fonts({ doc, onChange }: PanelProps) {
         </select>
       </div>
       <div className="field compact">
-        <label htmlFor="tk-line-height">Line height</label>
+        <label htmlFor="tk-line-height">{text("panel.fontLeading")}</label>
         <input
           id="tk-line-height"
           inputMode="decimal"
@@ -250,30 +268,27 @@ function Fonts({ doc, onChange }: PanelProps) {
           onChange={(e) => onChange(updateTokens(doc, (t) => void (t.base.lineHeight = e.target.value)))}
         />
       </div>
-      <h4 className="section-label">Font families</h4>
-      <p className="muted small">
-        Use a system font list, or add a licensed WOFF2 file. Local fonts export with the site; the system list stays as a
-        fallback.
-      </p>
+      <h4 className="section-label">{text("panel.fontFamilies")}</h4>
+      <p className="muted small">{text("panel.fontAdvice")}</p>
       {fonts.map((f, i) => (
         <div key={f.slug} className="token-block">
           <div className="token-row">
             <input
-              aria-label={`${f.name} name`}
+              aria-label={text("panel.fieldName", { name: f.name })}
               value={f.name}
               onChange={(e) => onChange(updateTokens(doc, (t) => void (t.fonts![i].name = e.target.value)))}
             />
             <RemoveButton doc={doc} onChange={onChange} list="fonts" slug={f.slug} name={f.name} last={fonts.length === 1} />
           </div>
           <input
-            aria-label={`${f.name} font list`}
+            aria-label={text("panel.fontList", { name: f.name })}
             className="mono"
             value={f.stack}
             style={{ fontFamily: f.stack }}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.fonts![i].stack = e.target.value)))}
           />
           <FontFileField
-            label={`${f.name} local font`}
+            label={text("panel.fontLocal", { name: f.name })}
             value={f.source ?? ""}
             onChange={(v) =>
               onChange(
@@ -306,26 +321,27 @@ function Fonts({ doc, onChange }: PanelProps) {
           )
         }
       >
-        + Add font
+        {text("panel.fontAdd")}
       </button>
     </>
   );
 }
 
 function Sizes({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const sizes = doc.tokens.fontSizes ?? [];
   return (
     <>
-      <p className="muted small">The sizes text can use. Values are CSS lengths: 1rem, 18px, clamp(…).</p>
+      <p className="muted small">{text("panel.sizeAdvice")}</p>
       {sizes.map((s, i) => (
         <div key={s.slug} className="token-row">
           <input
-            aria-label={`${s.name} name`}
+            aria-label={text("panel.fieldName", { name: s.name })}
             value={s.name}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.fontSizes![i].name = e.target.value)))}
           />
           <input
-            aria-label={`${s.name} size`}
+            aria-label={text("panel.fieldSize", { name: s.name })}
             className="short"
             value={s.value}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.fontSizes![i].value = e.target.value)))}
@@ -353,18 +369,19 @@ function Sizes({ doc, onChange }: PanelProps) {
           )
         }
       >
-        + Add size
+        {text("panel.sizeAdd")}
       </button>
     </>
   );
 }
 
 function Widths({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   return (
     <>
-      <p className="muted small">How wide text and wide sections may grow on large screens. CSS lengths: 720px, 48rem.</p>
+      <p className="muted small">{text("panel.widthAdvice")}</p>
       <div className="field compact">
-        <label htmlFor="tk-content-width">Content width</label>
+        <label htmlFor="tk-content-width">{text("panel.widthContent")}</label>
         <input
           id="tk-content-width"
           value={doc.tokens.contentWidth}
@@ -372,7 +389,7 @@ function Widths({ doc, onChange }: PanelProps) {
         />
       </div>
       <div className="field compact">
-        <label htmlFor="tk-wide-width">Wide width</label>
+        <label htmlFor="tk-wide-width">{text("panel.widthWide")}</label>
         <input
           id="tk-wide-width"
           value={doc.tokens.wideWidth}
@@ -384,12 +401,18 @@ function Widths({ doc, onChange }: PanelProps) {
 }
 
 function PageColours({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const colors = doc.tokens.colors ?? [];
   const pick = (id: string, label: string, key: "background" | "text") => (
     <div className="field compact">
       <label htmlFor={id}>{label}</label>
       <div className="token-row">
-        <span className="swatch" style={{ background: colors.find((c) => c.slug === doc.tokens.base[key])?.value }} />
+        <span
+          className="swatch"
+          style={{
+            background: colors.find((c) => c.slug === doc.tokens.base[key])?.value,
+          }}
+        />
         <select
           id={id}
           value={doc.tokens.base[key]}
@@ -406,30 +429,28 @@ function PageColours({ doc, onChange }: PanelProps) {
   );
   return (
     <>
-      <p className="muted small">The page behind every section, and the default text colour. Both come from the site colours.</p>
-      {pick("tk-page-bg", "Background", "background")}
-      {pick("tk-page-text", "Text", "text")}
+      <p className="muted small">{text("panel.pageColours")}</p>
+      {pick("tk-page-bg", text("panel.pageBackground"), "background")}
+      {pick("tk-page-text", text("panel.pageText"), "text")}
     </>
   );
 }
 
 function Spacing({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const spacing = doc.tokens.spacing ?? [];
   return (
     <>
-      <p className="muted small">
-        Named spaces padding, margins and corners can use (Format › Box styles). Change a value here and every element using it
-        follows. CSS lengths: 1rem, 24px.
-      </p>
+      <p className="muted small">{text("panel.spacingAdvice")}</p>
       {spacing.map((s, i) => (
         <div key={s.slug} className="token-row">
           <input
-            aria-label={`${s.name} name`}
+            aria-label={text("panel.fieldName", { name: s.name })}
             value={s.name}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.spacing![i].name = e.target.value)))}
           />
           <input
-            aria-label={`${s.name} space`}
+            aria-label={text("panel.fieldSpace", { name: s.name })}
             className="short"
             value={s.value}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.spacing![i].value = e.target.value)))}
@@ -452,18 +473,17 @@ function Spacing({ doc, onChange }: PanelProps) {
           )
         }
       >
-        + Add space
+        {text("panel.spacingAdd")}
       </button>
     </>
   );
 }
 
 function PageBackground({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   return (
     <>
-      <p className="muted small">
-        An image behind every page, over the page colour. Use Tablet and Desktop to change it on larger screens.
-      </p>
+      <p className="muted small">{text("panel.backgroundAdvice")}</p>
       <StyleFields
         doc={doc}
         values={doc.tokens.body ?? {}}
@@ -524,17 +544,18 @@ function ElementDefaults({
   group,
   initial,
 }: PanelProps & { group: keyof typeof elementChoices; initial?: string }) {
+  const { text, caption } = useText();
   const choices = elementChoices[group];
   const [el, setEl] = useState(initial ?? choices[0].key);
   return (
     <>
-      <p className="muted small">The default look. An element with its own style keeps it.</p>
+      <p className="muted small">{text("panel.elementAdvice")}</p>
       <div className="field compact">
-        <label htmlFor="el-which">Element</label>
+        <label htmlFor="el-which">{text("panel.element")}</label>
         <select id="el-which" value={el} onChange={(e) => setEl(e.target.value)}>
           {choices.map((c) => (
             <option key={c.key} value={c.key}>
-              {c.label}
+              {caption(c.label)}
               {Object.keys(doc.tokens.elements?.[c.key] ?? {}).length ? " •" : ""}
             </option>
           ))}
@@ -565,12 +586,13 @@ const PostDefaults = (p: PanelProps) => <ElementDefaults {...p} group="posts" />
 // Preferences, Favicons, Theme Thumbnail, CSS and JavaScript).
 const languages = ["en", "en-GB", "fr", "fr-CA", "de", "es", "pt-BR", "it", "nl", "ar", "he", "fa", "ur", "zh", "ja"];
 function SiteSettingsPanel({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const site = doc.site ?? {};
   const set = (patch: Parameters<typeof updateSite>[1]) => onChange(updateSite(doc, patch));
   return (
     <>
       <div className="field compact">
-        <label htmlFor="site-language">Language</label>
+        <label htmlFor="site-language">{text("panel.language")}</label>
         <input
           id="site-language"
           list="site-languages"
@@ -585,30 +607,30 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
         </datalist>
       </div>
       <div className="field compact">
-        <label htmlFor="site-direction">Text direction</label>
+        <label htmlFor="site-direction">{text("panel.direction")}</label>
         <select
           id="site-direction"
           value={site.direction ?? ""}
           onChange={(e) => set({ direction: e.target.value as "" | "ltr" | "rtl" })}
         >
-          <option value="">Left to right</option>
-          <option value="rtl">Right to left (Arabic, Hebrew, Persian, Urdu)</option>
+          <option value="">{text("panel.leftToRight")}</option>
+          <option value="rtl">{text("panel.rightToLeft")}</option>
         </select>
       </div>
       <div className="field compact">
-        <label htmlFor="site-icon">Site icon (favicon)</label>
+        <label htmlFor="site-icon">{text("panel.favicon")}</label>
         <ImageField id="site-icon" value={site.icon ?? ""} onChange={(v) => set({ icon: v })} />
-        <small className="muted">A square PNG, SVG or ICO from the project's pictures.</small>
+        <small className="muted">{text("panel.faviconAdvice")}</small>
       </div>
       <div className="field compact">
-        <label htmlFor="site-thumbnail">Theme thumbnail</label>
+        <label htmlFor="site-thumbnail">{text("panel.themeThumbnail")}</label>
         <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
-        <small className="muted">What a CMS shows in its theme list (PNG or JPEG, 1200 × 900).</small>
+        <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
       </div>
       <details>
-        <summary>Search and sharing</summary>
+        <summary>{text("panel.seo")}</summary>
         <div className="field compact">
-          <label htmlFor="site-seo-address">Public website address</label>
+          <label htmlFor="site-seo-address">{text("panel.seoAddress")}</label>
           <input
             id="site-seo-address"
             type="url"
@@ -616,10 +638,10 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
             value={site.seo?.baseUrl ?? ""}
             onChange={(e) => set({ seo: { ...site.seo, baseUrl: e.target.value.trim() } })}
           />
-          <small className="muted">Used for static links and the sitemap. WordPress uses its own site address.</small>
+          <small className="muted">{text("panel.seoAddressHelp")}</small>
         </div>
         <div className="field compact">
-          <label htmlFor="site-seo-image">Default sharing image</label>
+          <label htmlFor="site-seo-image">{text("panel.seoImage")}</label>
           <ShareImageField
             id="site-seo-image"
             value={site.seo?.shareImage ?? ""}
@@ -628,7 +650,7 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
         </div>
       </details>
       <div className="field compact">
-        <label htmlFor="site-css">Custom CSS</label>
+        <label htmlFor="site-css">{text("panel.css")}</label>
         <textarea
           id="site-css"
           className="code"
@@ -637,7 +659,7 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
           value={site.customCss ?? ""}
           onChange={(e) => set({ customCss: e.target.value })}
         />
-        <small className="muted">Added after the design's styles, on every page and on the canvas.</small>
+        <small className="muted">{text("panel.cssAdvice")}</small>
       </div>
       <div className="field compact">
         <label htmlFor="site-js">JavaScript</label>
@@ -649,17 +671,18 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
           value={site.customJs ?? ""}
           onChange={(e) => set({ customJs: e.target.value })}
         />
-        <small className="muted">Runs on the exported site only: the canvas runs no script.</small>
+        <small className="muted">{text("panel.jsAdvice")}</small>
       </div>
     </>
   );
 }
 
 function Tagline({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const header = doc.parts?.find((p) => p.area === "header");
   const scope = header ? `part:${header.id}` : "";
   const shown = scope ? findFirst(doc, scope, "site-tagline") : "";
-  const text = doc.meta.description;
+  const description = doc.meta.description;
   const add = () => {
     if (!header) return;
     const anchor = findFirst(doc, scope, "site-title");
@@ -670,18 +693,23 @@ function Tagline({ doc, onChange }: PanelProps) {
   };
   return (
     <>
-      <p className="muted small">A short line about the site. Search engines use it too, as the site's description.</p>
+      <p className="muted small">{text("panel.taglineAdvice")}</p>
       <div className="field compact">
-        <label htmlFor="site-description">Tagline text</label>
-        <textarea id="site-description" rows={2} value={text} onChange={(e) => onChange(setDescription(doc, e.target.value))} />
+        <label htmlFor="site-description">{text("panel.taglineText")}</label>
+        <textarea
+          id="site-description"
+          rows={2}
+          value={description}
+          onChange={(e) => onChange(setDescription(doc, e.target.value))}
+        />
       </div>
       {!header ? (
-        <p className="muted small">This design has no header to show it in.</p>
+        <p className="muted small">{text("panel.taglineNoHeader")}</p>
       ) : shown ? (
-        <button onClick={() => onChange(doc, shown)}>Select it in the header</button>
+        <button onClick={() => onChange(doc, shown)}>{text("panel.taglineSelect")}</button>
       ) : (
-        <button onClick={add} disabled={!text.trim()} title={text.trim() ? undefined : "Write the tagline first"}>
-          Show it in the header
+        <button onClick={add} disabled={!description.trim()} title={description.trim() ? undefined : text("panel.taglineFirst")}>
+          {text("panel.taglineShow")}
         </button>
       )}
     </>
@@ -690,30 +718,34 @@ function Tagline({ doc, onChange }: PanelProps) {
 
 // SidebarPanel: the sidebar of each template that has one.
 function SidebarPanel({ doc, onChange }: PanelProps) {
+  const { text } = useText();
   const withSidebar = (doc.templates ?? []).filter((t) => t.sidebar);
-  if (!withSidebar.length)
-    return <p className="muted small">No template has a sidebar yet. Use Sidebar › Add sidebar on a page.</p>;
+  if (!withSidebar.length) return <p className="muted small">{text("panel.sidebarEmpty")}</p>;
   return (
     <>
-      <p className="muted small">
-        The sidebar sits beside the page content from 782px wide, and below it on phones. Width is a CSS length: 30%, 18rem.
-      </p>
+      <p className="muted small">{text("panel.sidebarHelp")}</p>
       {withSidebar.map((t) => (
         <div key={t.id} className="token-block">
           <h4 className="section-label">{t.name}</h4>
           <div className="field compact">
-            <label htmlFor={`sb-side-${t.id}`}>Side</label>
+            <label htmlFor={`sb-side-${t.id}`}>{text("panel.side")}</label>
             <select
               id={`sb-side-${t.id}`}
               value={t.sidebar!.side}
-              onChange={(e) => onChange(setSidebar(doc, t.id, { side: e.target.value as "left" | "right" }))}
+              onChange={(e) =>
+                onChange(
+                  setSidebar(doc, t.id, {
+                    side: e.target.value as "left" | "right",
+                  }),
+                )
+              }
             >
-              <option value="left">Left</option>
-              <option value="right">Right</option>
+              <option value="left">{text("panel.sideLeft")}</option>
+              <option value="right">{text("panel.sideRight")}</option>
             </select>
           </div>
           <div className="field compact">
-            <label htmlFor={`sb-width-${t.id}`}>Width</label>
+            <label htmlFor={`sb-width-${t.id}`}>{text("panel.sideWidth")}</label>
             <input
               id={`sb-width-${t.id}`}
               value={t.sidebar!.width ?? ""}
@@ -722,7 +754,7 @@ function SidebarPanel({ doc, onChange }: PanelProps) {
             />
           </div>
           <button className="danger" onClick={() => onChange(setSidebar(doc, t.id, null))}>
-            Remove sidebar from {t.name}
+            {text("panel.removeSidebar", { name: t.name })}
           </button>
         </div>
       ))}
@@ -747,6 +779,7 @@ const sketchNames: Record<string, string> = {
 };
 
 function Sketch({ nodes, layout, align }: { nodes: DNode[]; layout: string; align?: string }) {
+  const { caption } = useText();
   return (
     <span className={`sk sk-${layout}`} style={align ? { justifyContent: "center", alignItems: "center" } : undefined}>
       {nodes.map((n, i) =>
@@ -759,7 +792,7 @@ function Sketch({ nodes, layout, align }: { nodes: DNode[]; layout: string; alig
           />
         ) : (
           <span key={i} className="sk-leaf">
-            {sketchNames[n.type] ?? n.type}
+            {caption(sketchNames[n.type] ?? n.type)}
           </span>
         ),
       )}
@@ -769,16 +802,23 @@ function Sketch({ nodes, layout, align }: { nodes: DNode[]; layout: string; alig
 
 function presetPanel(area: "header" | "footer") {
   return function PresetPanel({ doc, onChange }: PanelProps) {
-    if (!doc.parts?.some((p) => p.area === area)) return <p className="muted small">This design has no {area} part.</p>;
+    const { text, caption } = useText();
+    if (!doc.parts?.some((p) => p.area === area))
+      return <p className="muted small">{text(area === "header" ? "panel.noHeaderPart" : "panel.noFooterPart")}</p>;
     const list = area === "header" ? headerPresets : footerPresets;
     const current = presetOf(doc, area);
     return (
       <>
         <p className="muted small">
-          A preset lays out the {area} again with the pieces it already has. Your menu, links and colours stay; other elements
-          move below it. Undo brings the old layout back.
+          {text("panel.partPresetHelp", {
+            area: text(area === "header" ? "panel.partHeader" : "panel.partFooter"),
+          })}
         </p>
-        <div className="preset-list" role="radiogroup" aria-label={`${area === "header" ? "Header" : "Footer"} presets`}>
+        <div
+          className="preset-list"
+          role="radiogroup"
+          aria-label={text(area === "header" ? "panel.headerPresets" : "panel.footerPresets")}
+        >
           {list.map((p) => (
             <button
               key={p.id}
@@ -792,7 +832,7 @@ function presetPanel(area: "header" | "footer") {
                 layout={p.wrapper.layout === "row" ? "row" : "stack"}
                 align={p.wrapper.textAlign}
               />
-              <span>{p.label}</span>
+              <span>{caption(p.label)}</span>
             </button>
           ))}
         </div>
@@ -803,15 +843,13 @@ function presetPanel(area: "header" | "footer") {
 // MenuPresets sets the menu's look as a whole (tokens.elements.menu); a
 // small menu drawn in the preset's colours shows each one.
 function MenuPresets({ doc, onChange }: PanelProps) {
+  const { text, caption } = useText();
   const current = menuPresetOf(doc);
   const colour = (slug?: string) => (slug ? doc.tokens.colors?.find((c) => c.slug === slug)?.value : undefined);
   return (
     <>
-      <p className="muted small">
-        A preset sets the look of the whole menu: every menu in the design follows it. Item styles fine-tune it; Undo brings the
-        old look back.
-      </p>
-      <div className="preset-list" role="radiogroup" aria-label="Menu presets">
+      <p className="muted small">{text("panel.menuPresetsHelp")}</p>
+      <div className="preset-list" role="radiogroup" aria-label={text("panel.menuPresets")}>
         {menuPresets.map((p) => {
           const v = p.props(doc);
           return (
@@ -836,11 +874,11 @@ function MenuPresets({ doc, onChange }: PanelProps) {
                   borderRadius: v.borderRadius,
                 }}
               >
-                <span>Home</span>
-                <span>About</span>
-                <span>Contact</span>
+                <span>{text("panel.sampleHome")}</span>
+                <span>{text("panel.sampleAbout")}</span>
+                <span>{text("panel.sampleContact")}</span>
               </span>
-              <span>{p.label}</span>
+              <span>{caption(p.label)}</span>
             </button>
           );
         })}
