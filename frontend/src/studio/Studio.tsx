@@ -241,31 +241,28 @@ export function Studio(props: StudioProps) {
 
   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!(e.ctrlKey || e.metaKey) || target?.isContentEditable ||
-        target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
-      const k = e.key.toLowerCase();
-      // Ctrl+C and Ctrl+V copy and paste elements (R23), but never while
-      // words are being edited or selected: those stay the system's.
-      if ((k === "c" || k === "v") && !e.shiftKey) {
-        const t = e.target as HTMLElement;
-        if (t.isContentEditable || (window.getSelection()?.toString() ?? "") !== "") return;
-        if (k === "c" && keys.current.copy) keys.current.copy();
-        else if (k === "v" && keys.current.paste) keys.current.paste();
-        else return;
-        e.preventDefault();
-        return;
-      }
-      if (k === "z" && !e.shiftKey) keys.current.undo();
-      else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
+  const onKey = useCallback((e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (!(e.ctrlKey || e.metaKey) || target?.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
+    const k = e.key.toLowerCase();
+    if ((k === "c" || k === "v") && !e.shiftKey) {
+      if ((target?.ownerDocument?.getSelection()?.toString() ?? window.getSelection()?.toString() ?? "") !== "") return;
+      if (k === "c" && keys.current.copy) keys.current.copy();
+      else if (k === "v" && keys.current.paste) keys.current.paste();
       else return;
       e.preventDefault();
-    };
+      return;
+    }
+    if (k === "z" && !e.shiftKey) keys.current.undo();
+    else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
+    else return;
+    e.preventDefault();
+  }, []);
+  useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [onKey]);
 
   // Autosave: one save at a time; edits made during a save are kept and
   // saved next, on top of the new revision.
@@ -309,6 +306,8 @@ export function Studio(props: StudioProps) {
   }, [status, doc, props.dir, saveTick, prefs.autosaveMs]);
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
+  const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
+  const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
 
   const copySelection = useCallback(() => {
     const n = doc && selected ? getNode(doc, selected) : undefined;
@@ -319,10 +318,10 @@ export function Studio(props: StudioProps) {
   const pasteClipboard = useCallback(() => {
     const n = readClipboard();
     if (!n || !doc) return;
-    const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", n) : null;
+    const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
     if (r) edit(r.doc, r.path);
     else setMessage(text("studio.pasteUnavailable", { kind: spec(n.type)?.label.toLowerCase() ?? n.type }));
-  }, [doc, page, selected, edit, text]);
+  }, [doc, insertionScope, selected, edit, text]);
   keys.current = { ...keys.current, copy: copySelection, paste: pasteClipboard };
 
   // R23: the library keeps sections for every project.
@@ -343,20 +342,14 @@ export function Studio(props: StudioProps) {
       setMessage(errorMessage(e));
     }
   }, [doc, selected, props.dir, text]);
-  // scopeOf is where a new element goes with nothing selected: the post
-  // template on screen, else the open page.
-  const scopeOf = (d: Doc) => {
-    const tpl = postView ? postTemplate(d, postView) : undefined;
-    return tpl ? `template:${tpl.id}` : page ? `page:${page.id}` : "";
-  };
   const insertNode = useCallback(
     (n: DNode) => {
       if (!doc) return;
-      const r = page || selected ? insertNear(doc, selected, scopeOf(doc), n) : null;
+      const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
       if (r) edit(r.doc, r.path);
       else setMessage(text("studio.pasteUnavailable", { kind: spec(n.type)?.label.toLowerCase() ?? n.type }));
     },
-    [doc, page, selected, edit, postView, text],
+    [doc, insertionScope, selected, edit, text],
   );
 
   const tabs = useMemo(() => {
@@ -369,7 +362,7 @@ export function Studio(props: StudioProps) {
       showPanel: (p) => {
         setSelectedState("");
         setPanel(p);
-        if (p) setShowInspector(true);
+        setShowInspector(true);
       },
       edit,
       addPage: async () => {
@@ -393,7 +386,7 @@ export function Studio(props: StudioProps) {
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
       insertElement: (type) => {
-        const r = page || selected ? insertNear(doc, selected, scopeOf(doc), spec(type)!.make(doc)) : null;
+        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, spec(type)!.make(doc)) : null;
         if (r) edit(r.doc, r.path);
       },
       clipboard: clip,
@@ -408,7 +401,7 @@ export function Studio(props: StudioProps) {
         setPanel("");
       },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, text]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text]);
 
   if (loadError)
     return (
@@ -458,7 +451,7 @@ export function Studio(props: StudioProps) {
 
   const insertImage = (src: string, alt: string, kind: "image" | "video" = "image") => {
     const node = kind === "video" ? { type: "video", props: { src } } : { type: "image", props: { src, alt } };
-    const r = page || selected ? insertNear(doc, selected, page ? `page:${page.id}` : "", node) : null;
+    const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
     if (r) edit(r.doc, r.path);
   };
 
@@ -624,6 +617,7 @@ export function Studio(props: StudioProps) {
                 issuePaths={issuePaths}
                 width={device}
                 onSelect={setSelected}
+                onKeyDown={onKey}
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
                 guides={view.guides}

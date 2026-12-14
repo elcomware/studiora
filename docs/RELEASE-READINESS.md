@@ -38,7 +38,13 @@ go test -run '^$' -bench '^BenchmarkCanvasRendering$' -benchmem ./internal/adapt
 
 The Chromium test holds the actual disk-save acknowledgement while typing,
 then confirms the text appeared in the same canvas document and its
-unchanged navigation node remained intact.
+unchanged navigation node remained intact. A separate regression seeks
+a local clip, holds the save, inserts a paragraph immediately before the
+clip, and verifies the same clip element and playhead survive both the edit
+and the save. Ambiguous duplicate media and deliberate movement across
+different containers still do not have persistent content IDs.
+The media catalogue and the canvas also share one media read, and the
+catalogue counts references in one pass.
 
 ## Reference study
 

@@ -14,12 +14,26 @@ test("ribbon sets the Tablet breakpoint in French and inserts rows into the visi
   await page.getByRole("button", { name: "Create project" }).click();
   await page.getByRole("button", { name: "Open Studio" }).click();
 
+  const canvas = page.frameLocator("iframe.canvas");
+  await canvas.getByRole("heading", { name: "What we do" }).click();
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("studiora.clipboard"))).toContain("What we do");
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  // Commands must reveal the settings even if the inspector was folded.
+  await page.locator('[data-command="fold-inspector"]').click();
+  await expect(page.locator("#pg-template")).toHaveCount(0);
+  await page.locator('[data-command="page-settings"]').click();
+  await expect(page.locator("#pg-template")).toBeVisible();
+  await page.locator('[data-command="fold-inspector"]').click();
+  await page.locator('[data-command="page-template"]').click();
+  await expect(page.locator("#pg-template")).toBeFocused();
+
   await page.locator('[data-command="post-templates"]').click();
   await page.locator('[data-command="post-view-single"]').click();
-  const canvas = page.frameLocator("iframe.canvas");
   await expect(canvas.getByRole("heading", { name: "A new season starts here", level: 1 })).toBeVisible();
+  await page.keyboard.press("Control+v");
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   const singleRows = canvas.locator('.columns[data-studiora^="template:single/"]');
   const prior = await singleRows.count();
   await page.locator('[data-command="rows"]').click();

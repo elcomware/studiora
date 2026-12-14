@@ -258,3 +258,51 @@ it("offers background video only for regions with an editable container", () => 
   header.nodes = [{ type: "heading", props: { text: "A simple header" } }];
   expect(video().disabled).toBe("Background video needs a container");
 });
+
+describe("region insertion", () => {
+  it.each([
+    ["header-add-text", "header"],
+    ["logo", "header"],
+    ["area-in-header", "header"],
+    ["area-in-footer", "footer"],
+  ])("places %s beside a restricted first container", (id, area) => {
+    const doc = simple();
+    const part = doc.parts?.find((candidate) => candidate.area === area)!;
+    part.nodes = [{ type: "social-links", children: [{ type: "social-link" }] }];
+    const edit = vi.fn();
+    const command = studioTabs({ ...context(doc), edit }).flatMap((t) =>
+      t.groups.flatMap((g) => g.commands),
+    ).find((c) => c.id === id)!;
+    expect(command.disabled).toBeUndefined();
+    command.run?.();
+    expect(edit).toHaveBeenCalledWith(expect.anything(), `part:${part.id}/1`);
+    expect(edit.mock.calls[0][0].parts.find((candidate: { id: string }) => candidate.id === part.id).nodes[0]).toEqual(part.nodes[0]);
+  });
+});
+
+describe("active template sidebar", () => {
+  it.each(["", "single"] as const)("targets its sidebar instead of the first sidebar (%s)", (view) => {
+    const doc = addPostTemplates(simple())!;
+    const page = doc.pages![0];
+    page.template = "page";
+    const tpl = doc.templates!.find((candidate) => candidate.id === (view || page.template))!;
+    tpl.sidebar = { part: "visible-sidebar", side: "right" };
+    doc.parts!.push(
+      { id: "unrelated-sidebar", name: "Hidden sidebar", area: "sidebar", nodes: [{ type: "group" }] },
+      { id: "visible-sidebar", name: "Visible sidebar", area: "sidebar", nodes: [{ type: "group" }] },
+    );
+    const edit = vi.fn();
+    const select = vi.fn();
+    const commands = studioTabs({ ...context(doc, "", view), edit, select }).flatMap((t) =>
+      t.groups.flatMap((g) => g.commands),
+    );
+    const command = (id: string) => commands.find((c) => c.id === id)!;
+    expect(command("sidebar").label).toBe("Edit sidebar");
+    command("sidebar").run?.();
+    expect(select).toHaveBeenLastCalledWith("part:visible-sidebar/0");
+    command("area-in-sidebar").run?.();
+    expect(edit).toHaveBeenLastCalledWith(expect.anything(), expect.stringMatching(/^part:visible-sidebar\//));
+    command("widget-area").run?.();
+    expect(edit).toHaveBeenLastCalledWith(expect.anything(), expect.stringMatching(/^part:visible-sidebar\//));
+  });
+});

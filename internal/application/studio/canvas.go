@@ -74,7 +74,7 @@ func (s *Service) CanvasAsset(ctx context.Context, projectID, name string) ([]by
 // bytes; refresh and asset operations invalidate the cache.
 func (s *Service) canvasFiles(ctx context.Context, id, dir string) (map[string][]byte, error) {
 	s.mu.Lock()
-	if s.canvasAssetID == id {
+	if s.canvasAssetID == id && s.canvasAssetDir == dir {
 		files := s.canvasAssetFiles
 		s.mu.Unlock()
 		return files, nil
@@ -87,7 +87,7 @@ func (s *Service) canvasFiles(ctx context.Context, id, dir string) (map[string][
 	}
 	s.mu.Lock()
 	if s.canvasAssetGeneration == generation {
-		s.canvasAssetID, s.canvasAssetFiles = id, files
+		s.canvasAssetID, s.canvasAssetDir, s.canvasAssetFiles = id, dir, files
 	}
 	s.mu.Unlock()
 	return files, nil
@@ -97,6 +97,6 @@ func (s *Service) canvasFiles(ctx context.Context, id, dir string) (map[string][
 func (s *Service) invalidateCanvasFiles(id string) {
 	s.canvasAssetGeneration++
 	if s.canvasAssetID == id {
-		s.canvasAssetID, s.canvasAssetFiles = "", nil
+		s.canvasAssetID, s.canvasAssetDir, s.canvasAssetFiles = "", "", nil
 	}
 }

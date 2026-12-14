@@ -40,6 +40,7 @@ type Service struct {
 	open                  map[string]string // project ID → folder, for the preview handler
 	preview               map[string]cached // project ID → last saved render
 	canvasAssetID         string
+	canvasAssetDir        string
 	canvasAssetFiles      map[string][]byte
 	canvasAssetGeneration uint64
 

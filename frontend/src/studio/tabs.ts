@@ -3,6 +3,7 @@ import {
   findFirst,
   getNode,
   insertNear,
+  insertable,
   move,
   parentOf,
   parsePath,
@@ -31,6 +32,7 @@ import {
   type SlideshowPlace,
   type DNode,
   type Page,
+  type Part,
   addPostTemplates,
   canAddPostTemplates,
   type PostView,
@@ -80,6 +82,16 @@ const soon = (id: string, label: string, icon: IconName, item: string, keywords?
 });
 
 const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p.area === area);
+
+// Keep a region's wrapper when it accepts the child. A specialized first
+// container (e.g. a list of social links) is not a wrapper for other blocks.
+function regionTarget(doc: Doc, part: Part, childType: string): string {
+  const scope = `part:${part.id}`;
+  const first = part.nodes?.[0];
+  return first && spec(first.type)?.container && insertable(doc, "part", first.type).some((item) => item.type === childType)
+    ? `${scope}/0`
+    : scope;
+}
 
 // s5 offers an S5 command once both targets compile S5 (ready.ts); until
 // then it shows, unavailable, with the wave that brings it.
@@ -309,8 +321,7 @@ export function placeCmd(
       const make = spec(type)?.make;
       if (!part || !make) return;
       const anchor = anchors.map((a) => findFirst(ctx.doc, scope, a)).find(Boolean) ?? "";
-      const first = part.nodes?.[0];
-      const fallback = first && spec(first.type)?.container ? `${scope}/0` : scope;
+      const fallback = regionTarget(ctx.doc, part, type);
       const r = insertNear(ctx.doc, anchor, fallback, make(ctx.doc));
       if (r) ctx.edit(r.doc, r.path);
     },
@@ -364,7 +375,7 @@ type Region = "header" | "footer" | "slideshow" | "menu";
 // selection when it is inside the region, else at the end of the region's
 // first container (the selected or first slide for a slideshow; after the
 // menu for the menu).
-function regionSpot(ctx: TabContext, region: Region): { anchor: string; into: string; why?: string } {
+function regionSpot(ctx: TabContext, region: Region, type: string): { anchor: string; into: string; why?: string } {
   const inside = (scope: string) => (ctx.selected === scope || ctx.selected.startsWith(scope + "/") ? ctx.selected : "");
   if (region === "slideshow") {
     const ss = slideshowPath(ctx);
@@ -384,8 +395,7 @@ function regionSpot(ctx: TabContext, region: Region): { anchor: string; into: st
   const part = partOf(ctx.doc, region === "menu" ? "header" : region);
   if (!part) return { anchor: "", into: "", why: `This design has no ${region === "menu" ? "header" : region}` };
   const scope = `part:${part.id}`;
-  const first = part.nodes?.[0];
-  const into = first && spec(first.type)?.container ? `${scope}/0` : scope;
+  const into = regionTarget(ctx.doc, part, type);
   if (region === "menu") {
     const menu = findFirst(ctx.doc, scope, "menu");
     if (!menu) return { anchor: "", into: "", why: "The header has no menu" };
@@ -406,7 +416,7 @@ function addCmd(
   keywords: string,
   make?: () => import("./doc").DNode,
 ): Command {
-  const spot = regionSpot(ctx, region);
+  const spot = regionSpot(ctx, region, type);
   return {
     id,
     label,
@@ -439,9 +449,18 @@ function regionAdds(ctx: TabContext, region: Region, extra: Command[] = []): Gro
   };
 }
 
+const activeTemplate = (ctx: TabContext) =>
+  ctx.postView ? postTemplate(ctx.doc, ctx.postView) : templateFor(ctx.doc, ctx.page);
+
+function regionPart(ctx: TabContext, area: "header" | "sidebar" | "footer") {
+  if (area !== "sidebar") return partOf(ctx.doc, area);
+  const id = activeTemplate(ctx)?.sidebar?.part;
+  return ctx.doc.parts?.find((p) => p.id === id && p.area === "sidebar");
+}
+
 // sidebarCmds work on the template of the page on screen.
 function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] } {
-  const tpl = templateFor(ctx.doc, ctx.page);
+  const tpl = activeTemplate(ctx);
   const side = tpl?.sidebar;
   const none = !tpl ? "Add a page first" : side ? undefined : "Add a sidebar first";
   const add = tpl ? addSidebar(ctx.doc, tpl.id) : null;
@@ -454,7 +473,7 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
           icon: "sidebar",
           keywords: "add sidebar part",
           run: () => {
-            const part = ctx.doc.parts?.find((p) => p.id === side.part);
+            const part = regionPart(ctx, "sidebar");
             ctx.select(part?.nodes?.length ? `${sidePart}/0` : "");
             if (!part?.nodes?.length) ctx.showPanel("sidebar");
           },
@@ -502,8 +521,8 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
 // sidebarContent: a vertical menu in the sidebar with its own styles
 // (atlas screen 16), and a widget area there.
 function sidebarContent(ctx: TabContext): Group {
-  const tpl = templateFor(ctx.doc, ctx.page);
-  const part = tpl?.sidebar ? ctx.doc.parts?.find((p) => p.id === tpl.sidebar!.part) : undefined;
+  const tpl = activeTemplate(ctx);
+  const part = regionPart(ctx, "sidebar");
   const scope = part ? `part:${part.id}` : "";
   const menu = scope ? findFirst(ctx.doc, scope, "menu") : "";
   const none = !tpl ? "Add a page first" : part ? undefined : "Add a sidebar first";
@@ -521,8 +540,7 @@ function sidebarContent(ctx: TabContext): Group {
           if (menu) return ctx.select(menu);
           const node = { ...spec("menu")!.make(ctx.doc) };
           node.props = { ...node.props, orientation: "vertical", overlay: "never" };
-          const first = part!.nodes?.[0];
-          const into = first && spec(first.type)?.container ? `${scope}/0` : scope;
+          const into = regionTarget(ctx.doc, part!, "menu");
           const r = insert(ctx.doc, into, node, 0);
           if (r) ctx.edit(r.doc, r.path);
         },
@@ -546,7 +564,7 @@ function sidebarContent(ctx: TabContext): Group {
 // areaIn adds a widget area at the end of a region's part (atlas: Draw
 // Position, as a choice of region).
 function areaIn(ctx: TabContext, area: "header" | "sidebar" | "footer"): Command {
-  const part = ctx.doc.parts?.find((p) => p.area === area);
+  const part = regionPart(ctx, area);
   return {
     id: `area-in-${area}`,
     label: area === "header" ? "In the header" : area === "sidebar" ? "In the sidebar" : "In the footer",
@@ -556,8 +574,7 @@ function areaIn(ctx: TabContext, area: "header" | "sidebar" | "footer"): Command
     disabled: part ? undefined : area === "sidebar" ? "Add a sidebar first" : `This design has no ${area}`,
     run: () => {
       if (!part) return;
-      const first = part.nodes?.[0];
-      const into = first && spec(first.type)?.container ? `part:${part.id}/0` : `part:${part.id}`;
+      const into = regionTarget(ctx.doc, part, "area");
       const r = insert(ctx.doc, into, spec("area")!.make(ctx.doc));
       if (r) ctx.edit(r.doc, r.path);
     },
@@ -595,7 +612,7 @@ function areaCmd(ctx: TabContext): Command {
   const target =
     sel && sel.scope !== "page"
       ? ctx.selected
-      : (["sidebar", "footer"] as const).map((a) => ctx.doc.parts?.find((p) => p.area === a)).find(Boolean);
+      : regionPart(ctx, "sidebar") ?? regionPart(ctx, "footer");
   return {
     id: "widget-area",
     label: "Widget area",
@@ -1116,7 +1133,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "page-settings",
               label: "Page settings",
               icon: "settings",
-              run: () => ctx.select(""),
+              run: () => ctx.showPanel(""),
               disabled: page ? undefined : "No page is open",
               pressed: !!page && !selected,
             },
@@ -1150,8 +1167,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Template",
               icon: "template",
               run: () => {
-                ctx.select("");
-                setTimeout(() => document.getElementById("pg-template")?.focus(), 0);
+                ctx.showPanel("");
+                focusField("pg-template");
               },
               disabled: page ? undefined : "No page is open",
               keywords: "layout page template",
@@ -1671,8 +1688,8 @@ function regionStyle(ctx: TabContext, region: string, path: string, none: string
 }
 
 // regionBox is the path of a part's outer box ("part:header/0"), or "".
-const regionBox = (ctx: TabContext, area: string): string => {
-  const part = ctx.doc.parts?.find((p) => p.area === area);
+const regionBox = (ctx: TabContext, area: "header" | "sidebar" | "footer"): string => {
+  const part = regionPart(ctx, area);
   return part?.nodes?.length ? `part:${part.id}/0` : "";
 };
 
@@ -1694,10 +1711,10 @@ function slideshowPath(ctx: TabContext): string {
 // or in the header so every page shows it (atlas: Position).
 function slideshowPosition(ctx: TabContext): Group {
   const path = slideshowPath(ctx);
-  const at = path ? slideshowPlace(path) : undefined;
+  const at = slideshowPlace(ctx.doc, path, ctx.page?.id ?? "");
   const place = (where: SlideshowPlace) => () => {
     const r = placeSlideshow(ctx.doc, path, where, ctx.page?.id ?? "");
-    if (r) ctx.edit(r.doc, r.path);
+    if (r && r.doc !== ctx.doc) ctx.edit(r.doc, r.path);
   };
   const none = path ? undefined : "Add a slideshow first";
   return {
@@ -1785,8 +1802,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
         commands: [
           areaCmd(ctx),
           (() => {
-            const first = ["header", "footer", "sidebar"]
-              .map((a) => ctx.doc.parts?.find((p) => p.area === a))
+            const first = (["header", "footer", "sidebar"] as const)
+              .map((a) => regionPart(ctx, a))
               .map((p) => (p ? findFirst(ctx.doc, `part:${p.id}`, "area") : ""))
               .find(Boolean);
             return {

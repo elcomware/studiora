@@ -116,11 +116,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("button", { name: "+ Add page" }).click();
   await ask.getByRole("textbox").fill("Opening hours");
   await ask.getByRole("button", { name: "Add page" }).click();
-  await expect(page.locator(".pages").getByText("Opening hours")).toBeVisible();
+  await expect(page.locator(".pages").getByRole("button", { name: "Opening hours", exact: true })).toBeVisible();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.getByText("Start writing…")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".pages").getByText("Opening hours")).toHaveCount(0);
+  await expect(page.locator(".pages").getByRole("button", { name: "Opening hours", exact: true })).toHaveCount(0);
   await expect(page.getByText("All changes saved")).toBeVisible();
 
   // --- The ribbon: one tab per site region, a File panel, contextual tabs.

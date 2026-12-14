@@ -761,14 +761,19 @@ export function presetOf(doc: Doc, area: "header" | "footer"): string {
 // placeSlideshow moves a slideshow to the top of a page, or into the
 // header part (below its row, so on every page). R17, atlas screen 7.
 export type SlideshowPlace = "page" | "header";
-export function slideshowPlace(path: string): SlideshowPlace {
-  return path.startsWith("part:") ? "header" : "page";
+export function slideshowPlace(doc: Doc, path: string, pageId: string): SlideshowPlace | undefined {
+  const location = parsePath(path);
+  if (!location || location.indexes.length !== 1) return undefined;
+  if (location.scope === "page" && location.id === pageId && location.indexes[0] === 0) return "page";
+  const header = doc.parts?.find((p) => p.area === "header");
+  if (location.scope === "part" && location.id === header?.id) return "header";
+  return undefined;
 }
 export function placeSlideshow(doc: Doc, path: string, where: SlideshowPlace, pageId: string): { doc: Doc; path: string } | null {
   const node = getNode(doc, path);
   const header = doc.parts?.find((p) => p.area === "header");
   if (node?.type !== "slideshow" || (where === "header" && !header) || (where === "page" && !pageId)) return null;
-  if (slideshowPlace(path) === where && (where === "header" || path.startsWith(`page:${pageId}/`))) return { doc, path };
+  if (slideshowPlace(doc, path, pageId) === where) return { doc, path };
   const without = remove(doc, path);
   return where === "header"
     ? insert(without, `part:${header!.id}`, node, header!.nodes?.length ?? 0)

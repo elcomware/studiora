@@ -27,6 +27,7 @@ export function Canvas(props: {
   // up) show as they will on a desktop.
   width: number;
   onSelect: (path: string) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
   // Rulers along the top and left, in the page's own pixels; guides are
   // lines at page positions (x from the left, y from the top of the page),
   // added by clicking a ruler, moved by dragging, removed by double-click.
@@ -53,7 +54,8 @@ export function Canvas(props: {
   const [pageHeight, setPageHeight] = useState(0);
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
-  const appliedView = useRef<{ pageId: string; view: PostView }>();
+  const appliedView = useRef<CanvasDraft>();
+  const revealNext = useRef(false);
   const applyDirection = (doc: Document) => {
     const direction = current.current.rtl ? "rtl" : originalDirection.current;
     if (direction) doc.documentElement.dir = direction;
@@ -74,7 +76,11 @@ export function Canvas(props: {
       if (reveal) el?.scrollIntoView({ block: "nearest" });
     }
   };
-  useEffect(() => { if (document) mark(document, true); }, [document, props.selected]);
+  useEffect(() => {
+    if (!document) return;
+    revealNext.current = !!props.selected && appliedView.current?.design !== current.current.design;
+    if (!revealNext.current) mark(document, true);
+  }, [document, props.selected]);
   useEffect(() => { if (document) mark(document, false); }, [document, props.issuePaths]);
   useEffect(() => { if (document) applyDirection(document); }, [document, props.rtl]);
 
@@ -96,8 +102,10 @@ export function Canvas(props: {
       onSelect.current(el?.getAttribute("data-studiora") ?? "");
     };
     const blockSubmit = (event: SubmitEvent) => event.preventDefault();
+    const shortcut = (event: KeyboardEvent) => current.current.onKeyDown?.(event);
     doc.addEventListener("click", select, true);
     doc.addEventListener("submit", blockSubmit, true);
+    doc.addEventListener("keydown", shortcut, true);
     win.addEventListener("scroll", track, { passive: true });
     const observer = new ResizeObserver(track);
     observer.observe(doc.body);
@@ -120,8 +128,9 @@ export function Canvas(props: {
         originalDirection.current = result.direction;
         applyDirection(doc);
         if (previous && (previous.pageId !== draft.pageId || previous.view !== draft.view)) win.scrollTo(0, 0);
-        appliedView.current = { pageId: draft.pageId, view: draft.view };
-        mark(doc, false);
+        appliedView.current = draft;
+        mark(doc, revealNext.current);
+        revealNext.current = false;
         track();
         setFailed(false);
         setReady(true);
@@ -139,6 +148,7 @@ export function Canvas(props: {
       overlay.remove();
       doc.removeEventListener("click", select, true);
       doc.removeEventListener("submit", blockSubmit, true);
+      doc.removeEventListener("keydown", shortcut, true);
       win.removeEventListener("scroll", track);
     };
   }, [document, endpoint]);

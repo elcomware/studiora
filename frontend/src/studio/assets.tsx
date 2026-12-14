@@ -52,12 +52,15 @@ export function useAssets(dir: string, projectId: string, revision: number): Ass
   const [list, setList] = useState<Asset[]>([]);
   const [error, setError] = useState("");
   const [bust, setBust] = useState(0);
+  const listing = useRef(0);
 
   const refresh = useCallback(async () => {
+    const version = ++listing.current;
     try {
-      setList((await Desktop.Assets(dir)) ?? []);
+      const next = await Desktop.Assets(dir);
+      if (listing.current === version) setList(next ?? []);
     } catch (e) {
-      setError(errorMessage(e));
+      if (listing.current === version) setError(errorMessage(e));
     }
   }, [dir]);
 

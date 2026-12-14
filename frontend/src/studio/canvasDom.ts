@@ -12,7 +12,8 @@ export type CanvasMarkup = {
 export function updateCanvas(doc: Document, markup: CanvasMarkup) {
   const template = doc.createElement("template");
   template.innerHTML = markup.body;
-  syncChildren(doc.body, template.content);
+  const retainMedia = !!doc.body.querySelector(mediaSelector) && !!template.content.querySelector(mediaSelector);
+  syncChildren(doc.body, template.content, retainMedia);
   if (doc.body.className !== markup.class) doc.body.className = markup.class;
   if (doc.documentElement.lang !== markup.language) doc.documentElement.lang = markup.language;
   setStyle(doc, "canvas-style", markup.css);
@@ -29,37 +30,93 @@ function setStyle(doc: Document, id: string, text: string) {
   if (style.textContent !== text) style.textContent = text;
 }
 
-function syncChildren(target: Node, source: Node) {
-  // Walk the existing nodes in place. Unchanged images/videos/click targets
-  // keep identity and playback even while their siblings' text changes.
+const mediaSelector = "video[src], audio[src]";
+
+// Edit paths are positional. Source URLs, when unambiguous among siblings,
+// let a retained clip survive an insertion without moving the clip itself.
+function mediaKey(node: ChildNode) {
+  if (node.nodeType !== 1) return "";
+  const element = node as Element;
+  const media = element.matches(mediaSelector) ? [element] : Array.from(element.querySelectorAll(mediaSelector));
+  return media.length ? JSON.stringify([element.localName, ...media.map((m) => [m.localName, m.getAttribute("src")])]) : "";
+}
+
+function uniqueMedia(parent: Node) {
+  const result = new Map<string, ChildNode | null>();
+  for (let child = parent.firstChild; child; child = child.nextSibling) {
+    const key = mediaKey(child);
+    if (key) result.set(key, result.has(key) ? null : child);
+  }
+  return result;
+}
+
+function syncChildren(target: Node, source: Node, retainMedia: boolean) {
+  const retained = new Map<ChildNode, ChildNode>();
+  const stillNeeded = new Set<ChildNode>();
+  if (retainMedia) {
+    const previous = uniqueMedia(target);
+    for (const [key, fresh] of uniqueMedia(source)) {
+      const node = previous.get(key);
+      if (fresh && node) {
+        retained.set(fresh, node);
+        stillNeeded.add(node);
+      }
+    }
+  }
+
   let current = target.firstChild;
   for (let fresh = source.firstChild; fresh; fresh = fresh.nextSibling) {
+    const media = retained.get(fresh);
+    if (media && media !== current) {
+      // Deleting siblings before a retained clip doesn't disturb playback.
+      while (current && current !== media && !stillNeeded.has(current)) {
+        // Stop at any other retained clip so it can be matched later.
+        const following = current.nextSibling;
+        target.removeChild(current);
+        current = following;
+      }
+      if (media !== current) {
+        const parent = target as Node & { moveBefore?: (n: Node, before: Node | null) => void };
+        if (parent.moveBefore) parent.moveBefore(media, current);
+        else parent.insertBefore(media, current);
+      }
+      current = media;
+    } else if (!media && current && stillNeeded.has(current)) {
+      // Insert new content before the preserved node instead of replacing it.
+      target.insertBefore(fresh.cloneNode(true), current);
+      continue;
+    }
     if (!current) {
       target.appendChild(fresh.cloneNode(true));
       continue;
     }
     const next: ChildNode | null = current.nextSibling;
-    if (current.nodeType !== fresh.nodeType || current.nodeName !== fresh.nodeName ||
-      (current.nodeType === 1 && (current as Element).namespaceURI !== (fresh as Element).namespaceURI)) {
-      target.replaceChild(fresh.cloneNode(true), current);
-    } else if (!current.isEqualNode(fresh)) {
-      if (current.nodeType === 1) {
-        const oldElement = current as Element, newElement = fresh as Element;
-        for (const attr of Array.from(oldElement.attributes))
-          if (!newElement.hasAttributeNS(attr.namespaceURI, attr.localName)) oldElement.removeAttributeNS(attr.namespaceURI, attr.localName);
-        for (const attr of Array.from(newElement.attributes))
-          if (oldElement.getAttributeNS(attr.namespaceURI, attr.localName) !== attr.value)
-            oldElement.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
-        syncChildren(oldElement, newElement);
-      } else if (current.nodeValue !== fresh.nodeValue) {
-        current.nodeValue = fresh.nodeValue;
-      }
-    }
+    syncNode(target, current, fresh, retainMedia);
+    stillNeeded.delete(current);
     current = next;
   }
   while (current) {
     const next: ChildNode | null = current.nextSibling;
     target.removeChild(current);
     current = next;
+  }
+}
+
+function syncNode(parent: Node, current: ChildNode, fresh: ChildNode, retainMedia: boolean) {
+  if (current.nodeType !== fresh.nodeType || current.nodeName !== fresh.nodeName ||
+    (current.nodeType === 1 && (current as Element).namespaceURI !== (fresh as Element).namespaceURI)) {
+    parent.replaceChild(fresh.cloneNode(true), current);
+  } else if (!current.isEqualNode(fresh)) {
+    if (current.nodeType === 1) {
+      const oldElement = current as Element, newElement = fresh as Element;
+      for (const attr of Array.from(oldElement.attributes))
+        if (!newElement.hasAttributeNS(attr.namespaceURI, attr.localName)) oldElement.removeAttributeNS(attr.namespaceURI, attr.localName);
+      for (const attr of Array.from(newElement.attributes))
+        if (oldElement.getAttributeNS(attr.namespaceURI, attr.localName) !== attr.value)
+          oldElement.setAttributeNS(attr.namespaceURI, attr.name, attr.value);
+      syncChildren(oldElement, newElement, retainMedia);
+    } else if (current.nodeValue !== fresh.nodeValue) {
+      current.nodeValue = fresh.nodeValue;
+    }
   }
 }
