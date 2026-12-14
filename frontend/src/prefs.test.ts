@@ -15,6 +15,12 @@ describe("preferences", () => {
     setPrefs({ autosaveMs: 1500, rulers: false }, s);
     expect(getPrefs(s)).toEqual({ ...defaultPrefs, autosaveMs: 1500, rulers: false });
   });
+  it("persists a supported interface locale without mutating other preferences", () => {
+    const s = memory();
+    setPrefs({ interfaceLocale: "fr" }, s);
+    expect(getPrefs(s)).toEqual({ ...defaultPrefs, interfaceLocale: "fr" });
+    expect(parsePrefs('{"interfaceLocale":"fr-CA"}').interfaceLocale).toBe("en");
+  });
   it("ignore damaged, unknown and out-of-range values", () => {
     expect(parsePrefs("{not json")).toEqual(defaultPrefs);
     expect(parsePrefs(JSON.stringify({ autosaveMs: 5, rulers: "no", extra: 1 }))).toEqual(defaultPrefs);

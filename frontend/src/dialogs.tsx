@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useText } from "./i18n/InterfaceLanguage";
 
 // In-app dialogs in place of window.prompt and window.confirm. The browser
 // popups look different in every shell, and the desktop webview (WebKitGTK)
@@ -7,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 // a dialog and resolve when it closes.
 
 type Request =
-  | { kind: "text"; message: string; initial: string; ok: string; resolve: (v: string | null) => void }
-  | { kind: "confirm"; message: string; ok: string; danger: boolean; resolve: (v: boolean) => void };
+  | { kind: "text"; message: string; initial: string; ok?: string; resolve: (v: string | null) => void }
+  | { kind: "confirm"; message: string; ok?: string; danger: boolean; resolve: (v: boolean) => void };
 
 let queue: Request[] = [];
 let notify: (() => void) | null = null;
@@ -18,12 +19,12 @@ function push(r: Request) {
   notify?.();
 }
 
-export function askText(message: string, initial = "", ok = "OK"): Promise<string | null> {
+export function askText(message: string, initial = "", ok?: string): Promise<string | null> {
   return new Promise((resolve) => push({ kind: "text", message, initial, ok, resolve }));
 }
 
 export function askConfirm(message: string, opts: { ok?: string; danger?: boolean } = {}): Promise<boolean> {
-  return new Promise((resolve) => push({ kind: "confirm", message, ok: opts.ok ?? "OK", danger: opts.danger ?? false, resolve }));
+  return new Promise((resolve) => push({ kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false, resolve }));
 }
 
 export function DialogHost() {
@@ -47,6 +48,7 @@ export function DialogHost() {
 
 function Dialog(props: { req: Request; close: (v: string | boolean | null) => void }) {
   const { req, close } = props;
+  const { text: uiText } = useText();
   const [text, setText] = useState(req.kind === "text" ? req.initial : "");
   const input = useRef<HTMLInputElement>(null);
   const okButton = useRef<HTMLButtonElement>(null);
@@ -81,14 +83,14 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
         )}
         <div className="actions">
           <button type="button" onClick={cancel}>
-            Cancel
+            {uiText("common.cancel")}
           </button>
           <button
             ref={okButton}
             type="submit"
             className={req.kind === "confirm" && req.danger ? "primary danger-fill" : "primary"}
           >
-            {req.ok}
+            {req.ok ?? uiText("common.ok")}
           </button>
         </div>
       </form>

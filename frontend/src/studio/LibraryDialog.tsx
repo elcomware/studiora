@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Desktop, errorMessage } from "../api";
 import { askConfirm } from "../dialogs";
+import { useText } from "../i18n/InterfaceLanguage";
 import { isNode } from "./clipboard";
 import { spec, type DNode } from "./doc";
 import { Icon } from "./icons";
@@ -14,6 +15,7 @@ export function LibraryDialog(props: {
   onInsert: (n: DNode) => void;
   onClose: () => void;
 }) {
+  const { text, date, number, caption } = useText();
   type Item = NonNullable<Awaited<ReturnType<typeof Desktop.LibraryItems>>>[number];
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
@@ -46,15 +48,15 @@ export function LibraryDialog(props: {
   const insert = (it: Item) =>
     run(async () => {
       const n: unknown = await Desktop.InsertFromLibrary(props.dir, it.id);
-      if (!isNode(n)) throw new Error("The library returned something that is not an element.");
+      if (!isNode(n)) throw new Error(text("library.invalid"));
       props.onInsert(n);
       props.onClose();
     });
   const remove = (it: Item) =>
     run(async () => {
       if (
-        !(await askConfirm(`Delete “${it.name}” from the library? Projects that use it keep their copy.`, {
-          ok: "Delete",
+        !(await askConfirm(text("library.deleteAsk", { name: it.name }), {
+          ok: text("history.delete"),
           danger: true,
         }))
       )
@@ -72,21 +74,19 @@ export function LibraryDialog(props: {
         aria-labelledby="library-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="library-title">Library</h2>
-        <p className="muted small">
-          Sections saved here can go into any project. To add one, select it and use Format › Save to library.
-        </p>
+        <h2 id="library-title">{text("library.title")}</h2>
+        <p className="muted small">{text("library.intro")}</p>
         {error && (
           <p className="banner error small" role="alert">
             {error}
           </p>
         )}
         {items === null ? (
-          <p className="muted small">Loading…</p>
+          <p className="muted small">{text("project.loading")}</p>
         ) : items.length === 0 ? (
-          <p className="muted">No sections saved yet.</p>
+          <p className="muted">{text("library.empty")}</p>
         ) : (
-          <ul className="library-list" aria-label="Saved sections">
+          <ul className="library-list" aria-label={text("library.savedSections")}>
             {items.map((it) => (
               <li key={it.id}>
                 <Icon name="library" size={20} />
@@ -94,8 +94,10 @@ export function LibraryDialog(props: {
                   <strong>{it.name}</strong>
                   <span className="muted small">
                     {" "}
-                    {spec(it.type)?.label ?? it.type} · {new Date(it.savedAt).toLocaleDateString()}
-                    {it.assets?.length ? ` · ${it.assets.length} file${it.assets.length > 1 ? "s" : ""}` : ""}
+                    {caption(spec(it.type)?.label ?? it.type)} · {date.format(new Date(it.savedAt))}
+                    {it.assets?.length
+                      ? ` · ${text(it.assets.length === 1 ? "library.assetOne" : "library.assetMany", { count: number.format(it.assets.length) })}`
+                      : ""}
                   </span>
                 </span>
                 <button
@@ -104,9 +106,14 @@ export function LibraryDialog(props: {
                   disabled={busy || !!props.canInsert}
                   title={props.canInsert}
                 >
-                  Insert
+                  {text("library.insert")}
                 </button>
-                <button className="icon-btn" aria-label={`Delete ${it.name}`} onClick={() => remove(it)} disabled={busy}>
+                <button
+                  className="icon-btn"
+                  aria-label={text("history.deleteNamed", { name: it.name })}
+                  onClick={() => remove(it)}
+                  disabled={busy}
+                >
                   <Icon name="trash" size={16} />
                 </button>
               </li>
@@ -115,7 +122,7 @@ export function LibraryDialog(props: {
         )}
         <div className="actions">
           <button className="btn" onClick={props.onClose}>
-            Close
+            {text("common.close")}
           </button>
         </div>
       </div>

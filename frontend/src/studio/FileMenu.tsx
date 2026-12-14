@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import brandLogo from "../assets/studiora-logo.png";
+import { useText } from "../i18n/InterfaceLanguage";
+import type { Message } from "../i18n/messages";
 import { Desktop, errorMessage, type RecentEntry, type Workspace } from "../api";
 import { askConfirm, askText } from "../dialogs";
 import { Icon, type IconName } from "./icons";
@@ -32,6 +34,7 @@ export function FileMenu(props: {
   // initialPane opens the menu on a pane other than Recent (the "?" button opens Help).
   initialPane?: Pane;
 }) {
+  const { dateTime, number, text } = useText();
   const [pane, setPane] = useState<Pane>(props.initialPane ?? "recent");
   const [recent, setRecent] = useState<RecentEntry[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -71,17 +74,17 @@ export function FileMenu(props: {
   };
   type Item = { label: string; icon: IconName; hint?: string; run?: () => void; pane?: Pane };
   const items: Item[] = [
-    { label: "New project", icon: "new", run: props.onNew },
-    { label: "Open project", icon: "open", run: props.onOpen },
-    { label: "Save", icon: "save", hint: props.saved ? "All changes saved" : "Save now", run: props.onSave },
-    { label: "Export…", icon: "export", hint: "Choose a CMS", run: then(props.onExport) },
-    ...(props.live ? [{ label: "Live preview", icon: "live" as const, pane: "live" as const }] : []),
-    { label: "Find a command", icon: "search", hint: "Ctrl+K", run: then(props.onFind) },
-    ...(ws.design ? [{ label: "History", icon: "history" as const, pane: "history" as const }] : []),
-    { label: "Project info", icon: "info", pane: "info" },
-    { label: "Preferences", icon: "prefs", hint: "Autosave, rulers, start", run: then(props.onPrefs) },
-    { label: "Help", icon: "help", pane: "help" },
-    { label: "About Studiora", icon: "info", pane: "about" },
+    { label: text("project.new"), icon: "new", run: props.onNew },
+    { label: text("file.openProject"), icon: "open", run: props.onOpen },
+    { label: text("file.save"), icon: "save", hint: text(props.saved ? "file.saved" : "file.saveNow"), run: props.onSave },
+    { label: text("export.title"), icon: "export", hint: text("file.chooseCMS"), run: then(props.onExport) },
+    ...(props.live ? [{ label: text("wizard.live"), icon: "live" as const, pane: "live" as const }] : []),
+    { label: text("ribbon.find"), icon: "search", hint: "Ctrl+K", run: then(props.onFind) },
+    ...(ws.design ? [{ label: text("file.history"), icon: "history" as const, pane: "history" as const }] : []),
+    { label: text("file.info"), icon: "info", pane: "info" },
+    { label: text("prefs.title"), icon: "prefs", hint: text("file.prefsHint"), run: then(props.onPrefs) },
+    { label: text("common.help"), icon: "help", pane: "help" },
+    { label: text("file.about"), icon: "info", pane: "about" },
   ];
 
   // Arrow keys move between the commands, as in any menu.
@@ -94,7 +97,7 @@ export function FileMenu(props: {
   };
 
   return (
-    <div className="file-menu" ref={box} role="menu" aria-label="File" onKeyDown={onKeyDown}>
+    <div className="file-menu" ref={box} role="menu" aria-label={text("ribbon.file")} onKeyDown={onKeyDown}>
       <div className="file-menu-body">
         <div className="file-menu-items">
           {items.map((it) => (
@@ -120,13 +123,13 @@ export function FileMenu(props: {
             </button>
           ))}
         </div>
-        <section className="file-menu-pane" aria-label={paneTitle[pane]}>
-          <h3>{paneTitle[pane]}</h3>
+        <section className="file-menu-pane" aria-label={text(paneTitle[pane])}>
+          <h3>{text(paneTitle[pane])}</h3>
           {pane === "recent" &&
             (recent === null ? (
-              <p className="muted">Loading…</p>
+              <p className="muted">{text("project.loading")}</p>
             ) : recent.length === 0 ? (
-              <p className="muted">No other recent projects. Open project finds one on disk.</p>
+              <p className="muted">{text("file.noRecent")}</p>
             ) : (
               <ul className="file-menu-recent">
                 {recent.slice(0, 10).map((r) => (
@@ -144,13 +147,10 @@ export function FileMenu(props: {
             ))}
           {pane === "live" && props.live && (
             <>
-              <p>
-                Runs this project on a local {home?.name ?? "CMS"}. Every save updates it, pages included. Leaving Studio stops
-                it.
-              </p>
+              <p>{text("live.runs", { cms: home?.name ?? "CMS" })}</p>
               <LiveButtons live={props.live} />
               <p className="muted small">
-                Status: {props.live.site?.state ?? "stopped"}
+                {text("live.status", { state: liveState(props.live.site?.state, text) })}
                 {props.live.site?.url ? ` · ${props.live.site.url}` : ""}
               </p>
             </>
@@ -161,56 +161,50 @@ export function FileMenu(props: {
           {pane === "info" && (
             <>
               <dl className="facts">
-                <dt>Name</dt>
+                <dt>{text("file.name")}</dt>
                 <dd>{ws.manifest.name}</dd>
-                <dt>Folder</dt>
+                <dt>{text("export.folder")}</dt>
                 <dd>
                   <code>{ws.dir}</code>
                 </dd>
-                <dt>Kind</dt>
-                <dd>{ws.manifest.kind}</dd>
-                <dt>Home CMS</dt>
+                <dt>{text("file.kind")}</dt>
+                <dd>{ws.manifest.kind ? text(`project.kind.${ws.manifest.kind}`) : "—"}</dd>
+                <dt>{text("project.homeCMS")}</dt>
                 <dd>{home?.name ?? ws.manifest.target}</dd>
-                <dt>Also exports to</dt>
+                <dt>{text("project.otherCMS")}</dt>
                 <dd>
                   {ws.targets
                     ?.filter((t) => !t.home && t.usable)
                     .map((t) => t.name)
                     .join(", ") || "—"}
                 </dd>
-                <dt>Pages</dt>
-                <dd>{props.pages}</dd>
-                <dt>Design revision</dt>
-                <dd>{props.revision}</dd>
-                <dt>Created</dt>
-                <dd>{new Date(ws.manifest.createdAt).toLocaleString()}</dd>
+                <dt>{text("file.pages")}</dt>
+                <dd>{number.format(props.pages)}</dd>
+                <dt>{text("file.designRevision")}</dt>
+                <dd>{number.format(props.revision)}</dd>
+                <dt>{text("file.created")}</dt>
+                <dd>{dateTime.format(new Date(ws.manifest.createdAt))}</dd>
               </dl>
-              <p className="muted small">
-                The design lives in <code>design/site.json</code> in this folder. The canvas, the live site and every export are
-                built from it.
-              </p>
+              <p className="muted small">{text("file.designLives", { path: "design/site.json" })}</p>
             </>
           )}
           {pane === "help" && (
             <>
               <dl className="facts keys">
                 <dt>Ctrl+K</dt>
-                <dd>Find a command</dd>
+                <dd>{text("ribbon.find")}</dd>
                 <dt>Ctrl+Z, Ctrl+Y</dt>
-                <dd>Undo, redo</dd>
+                <dd>{text("help.undo")}</dd>
                 <dt>Ctrl+B, Ctrl+I</dt>
-                <dd>Bold, italic, in text being edited</dd>
+                <dd>{text("help.boldItalic")}</dd>
                 <dt>Escape</dt>
-                <dd>Close a menu or a dialog</dd>
-                <dt>Arrow keys</dt>
-                <dd>Move in this menu and in lists</dd>
-                <dt>Click a ruler</dt>
-                <dd>Add a guide; drag to move it, double-click to remove it</dd>
+                <dd>{text("help.escape")}</dd>
+                <dt>{text("help.arrows")}</dt>
+                <dd>{text("help.arrowsUse")}</dd>
+                <dt>{text("help.ruler")}</dt>
+                <dd>{text("help.rulerUse")}</dd>
               </dl>
-              <p className="muted small">
-                Each ribbon tab is a region of the site: pick the tab, then a command. Click anything on the canvas to edit it in
-                the inspector. Every change saves itself and can be undone.
-              </p>
+              <p className="muted small">{text("help.intro")}</p>
             </>
           )}
           {pane === "about" && (
@@ -220,40 +214,48 @@ export function FileMenu(props: {
                 <span>
                   <strong>Studiora</strong> {version}
                   <br />
-                  <span className="muted small">Desktop &amp; server CMS builder</span>
+                  <span className="muted small">{text("file.aboutProduct")}</span>
                 </span>
               </p>
-              <p className="muted small">
-                One design for every CMS: Studiora keeps the site in <code>design/site.json</code> and builds a theme or a site
-                for each CMS from it, saying what each one cannot show.
-              </p>
+              <p className="muted small">{text("file.aboutIntro", { path: "design/site.json" })}</p>
             </>
           )}
         </section>
       </div>
       <footer className="file-menu-foot">
         <button role="menuitem" onClick={props.onBack}>
-          <Icon name="close" /> Close project
+          <Icon name="close" /> {text("file.closeProject")}
         </button>
       </footer>
     </div>
   );
 }
 
-const paneTitle: Record<Pane, string> = {
-  recent: "Recent projects",
-  live: "Live preview",
-  history: "History",
-  info: "Project info",
-  help: "Help",
-  about: "About Studiora",
+const paneTitle: Record<Pane, Message> = {
+  recent: "file.recentProjects",
+  live: "wizard.live",
+  history: "file.history",
+  info: "file.info",
+  help: "common.help",
+  about: "file.about",
 };
+
+function liveState(state: string | undefined, text: ReturnType<typeof useText>["text"]) {
+  return state === "starting"
+    ? text("live.startingState")
+    : state === "running"
+      ? text("live.running")
+      : state === "failed"
+        ? text("live.failed")
+        : text("live.stopped");
+}
 
 // HistoryPane keeps named versions of the design (atlas screen 36, backup
 // and recovery), in .studiora/history inside the project. Restoring keeps
 // the design it replaces as a version first, so a restore can be undone.
 // Both work on the saved design, so they wait until every change is saved.
 function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; onRestored: () => void }) {
+  const { dateTime, number, text } = useText();
   type Version = NonNullable<Awaited<ReturnType<typeof Desktop.Versions>>>[number];
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [error, setError] = useState("");
@@ -281,40 +283,45 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
   };
   const keep = () =>
     run(async () => {
-      const name = await askText("Name this version", `Version of ${new Date().toLocaleString()}`, "Keep");
+      const name = await askText(
+        text("history.name"),
+        text("history.versionOf", { date: dateTime.format(new Date()) }),
+        text("history.keep"),
+      );
       if (name === null) return;
       await Desktop.SaveVersion(props.dir, name);
       await refresh();
     });
   const restore = (v: Version) =>
     run(async () => {
-      if (!(await askConfirm(`Restore “${v.name}”? The current design is kept as a version first.`, { ok: "Restore" }))) return;
+      if (!(await askConfirm(text("history.restorePrompt", { name: v.name }), { ok: text("history.restore") }))) return;
       await Desktop.RestoreVersion(props.dir, v.id);
       props.onRestored();
     });
   const remove = (v: Version) =>
     run(async () => {
-      if (!(await askConfirm(`Delete the version “${v.name}”?`, { ok: "Delete", danger: true }))) return;
+      if (!(await askConfirm(text("history.deletePrompt", { name: v.name }), { ok: text("history.delete"), danger: true })))
+        return;
       await Desktop.DeleteVersion(props.dir, v.id);
       await refresh();
     });
   const compare = (v: Version) =>
     run(async () => setCompared({ name: v.name, changes: (await Desktop.CompareVersion(props.dir, v.id)) ?? [] }));
-  const wait = props.saved ? undefined : "Wait until every change is saved";
+  const wait = props.saved ? undefined : text("history.waitSave");
 
   return (
     <>
-      <p className="muted small">Keep the design as it is now, and go back to it later. Versions stay in this project folder.</p>
+      <p className="muted small">{text("history.intro")}</p>
       {!props.saved && (
         <p className="small">
-          Some changes are not saved yet.{" "}
+          {text("history.notSaved")}{" "}
           <button className="link" onClick={props.onSave}>
-            Save now
+            {text("file.saveNow")}
           </button>
         </p>
       )}
       <button className="btn" onClick={keep} disabled={busy || !props.saved} title={wait}>
-        <Icon name="save" /> Keep this version…
+        <Icon name="save" /> {text("history.keepVersion")}
       </button>
       {error && (
         <p className="banner error small" role="alert">
@@ -322,27 +329,32 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
         </p>
       )}
       {versions === null ? (
-        <p className="muted small">Loading…</p>
+        <p className="muted small">{text("project.loading")}</p>
       ) : versions.length === 0 ? (
-        <p className="muted small">No versions kept yet.</p>
+        <p className="muted small">{text("history.noVersions")}</p>
       ) : (
-        <ul className="history-list" aria-label="Versions">
+        <ul className="history-list" aria-label={text("history.versions")}>
           {versions.map((v) => (
             <li key={v.id}>
               <span>
                 <strong>{v.name}</strong>
                 <span className="muted small">
                   {" "}
-                  {new Date(v.at).toLocaleString()} · revision {v.revision}
+                  {text("history.versionLabel", { date: dateTime.format(new Date(v.at)), revision: number.format(v.revision) })}
                 </span>
               </span>
               <button className="btn small" onClick={() => compare(v)} disabled={busy}>
-                Compare
+                {text("history.compare")}
               </button>
               <button className="btn small" onClick={() => restore(v)} disabled={busy || !props.saved} title={wait}>
-                Restore
+                {text("history.restore")}
               </button>
-              <button className="icon-btn" aria-label={`Delete ${v.name}`} onClick={() => remove(v)} disabled={busy}>
+              <button
+                className="icon-btn"
+                aria-label={text("history.deleteNamed", { name: v.name })}
+                onClick={() => remove(v)}
+                disabled={busy}
+              >
                 <Icon name="trash" size={16} />
               </button>
             </li>
@@ -350,23 +362,23 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
         </ul>
       )}
       {compared && (
-        <section className="history-compare" aria-label="Changes since this version">
+        <section className="history-compare" aria-label={text("history.changes")}>
           <h4>
-            Since “{compared.name}”{" "}
+            {text("history.since", { name: compared.name })}{" "}
             <button className="link" onClick={() => setCompared(null)}>
-              Close
+              {text("common.close")}
             </button>
           </h4>
           {compared.changes.length === 0 ? (
-            <p className="muted small">Nothing has changed since this version.</p>
+            <p className="muted small">{text("history.noChanges")}</p>
           ) : (
             <ul>
               {compared.changes.map((c, i) => (
                 <li key={i} className={`change-${c.kind}`}>
                   <span className="change-kind">
-                    {c.kind === "added" ? "Added" : c.kind === "removed" ? "Removed" : "Changed"}
+                    {text(c.kind === "added" ? "history.added" : c.kind === "removed" ? "history.removed" : "history.changed")}
                   </span>{" "}
-                  {areaNames[c.area] ?? c.area} <strong>{c.name}</strong>
+                  {areaNames[c.area] ? text(areaNames[c.area]!) : c.area === "site" ? "" : c.area} <strong>{c.name}</strong>
                   {c.note ? <span className="muted"> — {c.note}</span> : null}
                 </li>
               ))}
@@ -378,33 +390,33 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
   );
 }
 
-const areaNames: Record<string, string> = {
-  page: "page",
-  part: "part",
-  template: "template",
-  menu: "menu",
-  styles: "site style:",
-  site: "",
+const areaNames: Partial<Record<string, Message>> = {
+  page: "history.area.page",
+  part: "history.area.part",
+  template: "history.area.template",
+  menu: "history.area.menu",
+  styles: "history.area.styles",
 };
 
 // LiveButtons: start, open and stop the project's live site.
 export function LiveButtons(props: { live: Live }) {
+  const { text } = useText();
   const { site, busy, start, stop, open } = props.live;
   if (site?.state === "running")
     return (
       <span className="live">
         <button onClick={() => open(site.url)}>
-          <Icon name="external" /> Open live site
+          <Icon name="external" /> {text("live.open")}
         </button>
         <button onClick={stop} disabled={busy}>
-          <Icon name="stop" /> Stop
+          <Icon name="stop" /> {text("live.stop")}
         </button>
       </span>
     );
   return (
     <span className="live">
-      <button onClick={start} disabled={busy} title="Run this project on its CMS locally">
-        <Icon name="live" /> {busy ? "Starting live site…" : "Live preview"}
+      <button onClick={start} disabled={busy} title={text("live.runTitle")}>
+        <Icon name="live" /> {text(busy ? "live.starting" : "wizard.live")}
       </button>
     </span>
   );
@@ -413,6 +425,7 @@ export function LiveButtons(props: { live: Live }) {
 // LiveQuick: the live preview as icon buttons for the quick access
 // toolbar, so a running site stays in sight with the File menu closed.
 export function LiveQuick(props: { live: Live }) {
+  const { text } = useText();
   const { site, busy, start, stop, open } = props.live;
   if (site?.state === "running")
     return (
@@ -420,12 +433,18 @@ export function LiveQuick(props: { live: Live }) {
         <button
           className="icon-button live-on"
           onClick={() => open(site.url)}
-          title={`Open live site (${site.url})`}
-          aria-label="Open live site"
+          title={text("live.openAt", { url: site.url })}
+          aria-label={text("live.open")}
         >
           <Icon name="external" size={18} />
         </button>
-        <button className="icon-button" onClick={stop} disabled={busy} title="Stop the live site" aria-label="Stop live site">
+        <button
+          className="icon-button"
+          onClick={stop}
+          disabled={busy}
+          title={text("live.stopTitle")}
+          aria-label={text("live.stopLabel")}
+        >
           <Icon name="stop" size={18} />
         </button>
       </>
@@ -435,8 +454,8 @@ export function LiveQuick(props: { live: Live }) {
       className="icon-button"
       onClick={start}
       disabled={busy}
-      title={busy ? "Starting live site…" : "Live preview: run this project on its CMS locally"}
-      aria-label={busy ? "Starting live site…" : "Live preview"}
+      title={text(busy ? "live.starting" : "live.previewTitle")}
+      aria-label={text(busy ? "live.starting" : "wizard.live")}
     >
       <Icon name="live" size={18} />
     </button>
