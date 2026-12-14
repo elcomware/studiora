@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import pyatspi
 
@@ -111,10 +111,13 @@ def main():
                 url = live_address(status)
             if not url:
                 raise AssertionError("Live preview stopped before its URL could be read")
-            with urlopen(url, timeout=15) as response:
+            # Match the app's own readiness probe: request the public
+            # front page without Playground trying to auto-log us in.
+            guest = Request(url, headers={"Cookie": "playground_auto_login_already_happened=1"})
+            with urlopen(guest, timeout=15) as response:
                 page = response.read().decode("utf-8")
-                if response.status != 200 or "What we do" not in page:
-                    raise AssertionError("The live WordPress front page did not render the seeded starter")
+                if response.status != 200 or "What we do" not in page or 'id="wpadminbar"' in page:
+                    raise AssertionError("The guest WordPress front page did not render the seeded starter")
             try:
                 click("Stop", timeout=5)
             except AssertionError:
