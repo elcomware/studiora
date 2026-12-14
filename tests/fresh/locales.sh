@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Sourced by verify.sh on a new WordPress with the exported theme.
-[[ $html != *'studiora-language-switcher'* ]] || fail "switcher rendered before Polylang was configured"
+# Class names also occur in the compiled theme stylesheet. Check native
+# markup, not a CSS selector, and refuse visible unprocessed shortcode text.
+[[ $html != *'<nav class="studiora-language-switcher"'* && $html != *'[studiora_language_switcher'* ]] ||
+  fail "switcher rendered before Polylang was configured"
 wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "standard importer did not activate"
 with_locale_files() { dc run --rm -T -v "$STUDIORA_FRESH_LOCALES_DIR:/locales:ro" cli wp "$@"; }
 with_locale_files import /locales/content.xml --authors=skip --rewrite_urls || fail "native content import failed"
@@ -64,10 +67,11 @@ read -r en_url fr_url <<<"$addresses"
   fail "Polylang did not give each language a native URL"
 english=$(curl -fsSL "$en_url")
 french=$(curl -fsSL "$fr_url")
-[[ $english == *'What we do'* && $english == *'Choose site language'* && $english == *"$fr_url"* &&
-   $french == *'Contenu de la page française.'* && $french == *'Choose site language'* && $french == *"$en_url"* &&
-   $french == *'lang="fr-FR"'* && $french != *'Cette version doit rester privée.'* ]] ||
-  fail "native translated pages did not render independently (French response: $(save locale-fr "$french"))"
+[[ $english == *'What we do'* && $french == *'Contenu de la page française.'* &&
+   $french != *'Cette version doit rester privée.'* ]] ||
+  fail "native translated page content did not render independently (French response: $(save locale-fr "$french"))"
+python3 "$here/locales_markup.py" "$en_url" "$fr_url" "$(save locale-en "$english")" "$(save locale-fr "$french")" ||
+  fail "the actual switcher navigation did not link the two published versions"
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
   fail "a draft translation is publicly accessible"
 pass "native multilingual pages render on distinct WordPress URLs; draft and unrelated content unchanged"
