@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -81,6 +82,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (Summary, error
 		return Summary{}, err
 	}
 	info := target.Info()
+	if info.ExportOnly {
+		return Summary{}, fmt.Errorf("%s is an export target only; use a supported home CMS", info.Name)
+	}
 	if !info.Supports(req.Kind) {
 		return Summary{}, fmt.Errorf("%w (%s, %s)", ErrKindUnsupported, info.Name, req.Kind)
 	}
@@ -186,7 +190,9 @@ func (s *Service) Forget(ctx context.Context, dir string) error {
 func (s *Service) StarterList() []ports.StarterInfo { return s.Starters.List() }
 
 // TargetList lists every target, available and planned.
-func (s *Service) TargetList() []ports.TargetInfo { return s.Targets.List() }
+func (s *Service) TargetList() []ports.TargetInfo {
+	return slices.DeleteFunc(slices.Clone(s.Targets.List()), func(info ports.TargetInfo) bool { return info.ExportOnly })
+}
 
 // touch records a recent project. A failure to update the list must not fail
 // the create or open the user asked for.

@@ -13,6 +13,11 @@ import (
 // it for navigation.
 
 func (r *renderer) home() string {
+	for _, page := range r.doc.Pages {
+		if page.Home && r.included(page) {
+			return r.pageHref(page.ID)
+		}
+	}
 	if h := r.rel(); h != "" {
 		return h
 	}

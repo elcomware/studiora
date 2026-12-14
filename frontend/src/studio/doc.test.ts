@@ -11,6 +11,7 @@ import {
   previewPosts,
   updatePart,
   updateSite,
+  setStorefrontLayout,
   tableAt,
   insertTableRow,
   insertTableColumn,
@@ -160,8 +161,34 @@ describe("pages", () => {
     expect(getNode(contact.doc, contact.path)?.props?.privacyPage).toBe("about");
   });
 
+  it("preserves the translated page when deleting its primary page", () => {
+    const added = addPage(simple(), "À propos");
+    const linked = updatePage(added.doc, added.id, { language: "fr", translationOf: "about" });
+    const result = removePage(linked, "about");
+    expect(result.pages!.find((p) => p.id === added.id)).toMatchObject({ language: "fr", title: "À propos" });
+    expect(result.pages!.find((p) => p.id === added.id)?.translationOf).toBeUndefined();
+  });
+
+  it("offers the visitor language switcher only in a multilingual project", () => {
+    const d = simple();
+    expect(insertable(d, "part").map((x) => x.type)).not.toContain("language-switcher");
+    expect(insertable({ ...d, site: { locales: [{ tag: "fr", label: "Français" }] } }, "part").map((x) => x.type))
+      .toContain("language-switcher");
+  });
+
   it("updates fields", () => {
     expect(updatePage(simple(), "about", { title: "Our story" }).pages!.find((p) => p.id === "about")!.title).toBe("Our story");
+  });
+});
+
+describe("storefront layout assignments", () => {
+  it("assigns a real template, rejects missing layouts and restores the default on clearing", () => {
+    const source = simple();
+    const changed = setStorefrontLayout(source, "catalog", "page");
+    expect(source.site).toBeUndefined();
+    expect(changed.site?.storefront).toEqual({ catalog: "page" });
+    expect(setStorefrontLayout(changed, "cart", "not-a-template")).toBe(changed);
+    expect(setStorefrontLayout(changed, "catalog", "").site).toBeUndefined();
   });
 });
 

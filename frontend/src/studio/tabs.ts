@@ -1049,7 +1049,10 @@ function baseTabs(ctx: TabContext): Tab[] {
             },
           ],
         },
-        regionAdds(ctx, "menu"),
+        regionAdds(ctx, "menu", ctx.doc.site?.locales?.length ? [
+          addCmd(ctx, "menu", "menu-language-switcher", "Language switcher", "menu", "language-switcher",
+            "visitor language translations localized pages"),
+        ] : []),
       ],
     },
     {

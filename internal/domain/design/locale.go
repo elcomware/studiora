@@ -1,0 +1,150 @@
+package design
+
+import (
+	"fmt"
+	"strings"
+)
+
+// ContentLocale is an authored public language, not the editor language.
+// The project's existing Site.Language remains the unprefixed primary.
+type ContentLocale struct {
+	Tag       string `json:"tag"`
+	Label     string `json:"label"`
+	Direction string `json:"direction,omitempty"`
+}
+
+func (d Document) DefaultContentLanguage() string {
+	if d.Site != nil && d.Site.Language != "" {
+		return d.Site.Language
+	}
+	return "en"
+}
+
+func (d Document) alternateLocale(tag string) (ContentLocale, bool) {
+	if d.Site != nil {
+		for _, locale := range d.Site.Locales {
+			if strings.EqualFold(locale.Tag, tag) {
+				return locale, true
+			}
+		}
+	}
+	return ContentLocale{}, false
+}
+
+func (d Document) PageLanguage(p Page) string {
+	primary := d.DefaultContentLanguage()
+	if p.Language == "" || strings.EqualFold(p.Language, primary) {
+		return primary
+	}
+	if item, ok := d.alternateLocale(p.Language); ok {
+		return item.Tag
+	}
+	return p.Language
+}
+
+func (d Document) PageDirection(p Page) string {
+	if locale, ok := d.alternateLocale(d.PageLanguage(p)); ok {
+		return locale.Direction
+	}
+	if d.Site != nil {
+		return d.Site.Direction
+	}
+	return ""
+}
+
+// PageRoute is a slash-terminated public site-relative path, without a
+// leading slash. The primary home page is represented by an empty path.
+func (d Document) PageRoute(p Page) string {
+	if p.Home {
+		return ""
+	}
+	language := d.PageLanguage(p)
+	if !strings.EqualFold(language, d.DefaultContentLanguage()) {
+		prefix := strings.ToLower(language) + "/"
+		if primary, ok := d.Page(p.TranslationOf); ok && primary.Home {
+			return prefix
+		}
+		return prefix + p.Slug + "/"
+	}
+	return p.Slug + "/"
+}
+
+// ContentAlternates lists real authored members of the translation group,
+// with the primary page first, then the document's page order. Never
+// synthesize a translated page. Preview may include drafts.
+func (d Document) ContentAlternates(p Page, includeDrafts bool) []Page {
+	root := p.ID
+	if p.TranslationOf != "" {
+		root = p.TranslationOf
+	}
+	included := func(p Page) bool { return includeDrafts || p.Status == PagePublished }
+	var pages []Page
+	if primary, ok := d.Page(root); ok && included(primary) {
+		pages = append(pages, primary)
+	}
+	for _, candidate := range d.Pages {
+		if candidate.TranslationOf == root && included(candidate) {
+			pages = append(pages, candidate)
+		}
+	}
+	return pages
+}
+
+func (v *validator) localizedPages() {
+	primary := strings.ToLower(v.doc.DefaultContentLanguage())
+	locales := map[string]ContentLocale{}
+	if v.doc.Site != nil {
+		for i, locale := range v.doc.Site.Locales {
+			at := fmt.Sprintf("site.locales[%d]", i)
+			tag := strings.ToLower(locale.Tag)
+			if !langRe.MatchString(locale.Tag) {
+				v.add(at+".tag", "language must be a tag like fr-CA, got %q", locale.Tag)
+			}
+			if _, exists := locales[tag]; exists || tag == primary {
+				v.add(at+".tag", "duplicate locale %q", locale.Tag)
+			}
+			locales[tag] = locale
+			if strings.TrimSpace(locale.Label) == "" {
+				v.add(at+".label", "a visitor-facing label is required")
+			}
+			if locale.Direction != "" && locale.Direction != "ltr" && locale.Direction != "rtl" {
+				v.add(at+".direction", `direction must be "ltr" or "rtl", got %q`, locale.Direction)
+			}
+		}
+	}
+	type groupLocale struct{ root, language string }
+	used := map[groupLocale]bool{}
+	for _, page := range v.doc.Pages {
+		at := "page:" + page.ID
+		language := strings.ToLower(v.doc.PageLanguage(page))
+		if language != primary {
+			if _, ok := locales[language]; !ok {
+				v.add(at+".language", "%q is not a configured locale", page.Language)
+			}
+			if page.Home {
+				v.add(at+".home", "the site's home flag is reserved for the primary-language page")
+			}
+		} else if reserve, ok := locales[page.Slug]; ok && !page.Home {
+			v.add(at+".slug", "%q is reserved for the %s locale", page.Slug, reserve.Tag)
+		}
+		if page.TranslationOf == "" {
+			continue
+		}
+		parent, ok := v.doc.Page(page.TranslationOf)
+		if !ok || parent.TranslationOf != "" || !strings.EqualFold(v.doc.PageLanguage(parent), primary) {
+			v.add(at+".translationOf", "must reference a primary-language page")
+			continue
+		}
+		if language == primary {
+			v.add(at+".language", "a translated page needs an alternate locale")
+		}
+		if page.Status == PagePublished && parent.Status != PagePublished {
+			v.add(at+".translationOf", "the primary page must be published before assigning a published translation")
+		}
+		key := groupLocale{parent.ID, language}
+		if used[key] {
+			v.add(at+".translationOf", "%q already has a translation in %s", parent.ID, v.doc.PageLanguage(page))
+		}
+		used[key] = true
+	}
+}

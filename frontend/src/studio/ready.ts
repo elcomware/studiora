@@ -16,4 +16,6 @@ export const ready = {
   // S7 (R19, ADR 0015): posts, breadcrumbs, mega menu, widget and post
   // element defaults (X7, contract §2.8).
   s7: true,
+  // The WooCommerce exporter consumes the assigned WordPress layouts.
+  storefront: true,
 };
