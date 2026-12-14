@@ -331,7 +331,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(inspector.getByRole("button", { name: "Remove Serif" })).toBeDisabled();
   const serif = inspector.locator(".token-block").filter({ has: page.getByLabel("Serif local font") });
   const fontBytes = Buffer.from(
-    readFileSync(new URL("../../internal/application/studio/testdata/studio-fixture.woff2.b64", import.meta.url), "utf8"),
+    readFileSync(new URL("./fixtures/studio-fixture.woff2.b64", import.meta.url), "utf8"),
     "base64",
   );
   await serif.getByLabel("Font files").setInputFiles({ name: "Studio Fixture.woff2", mimeType: "font/woff2", buffer: fontBytes });

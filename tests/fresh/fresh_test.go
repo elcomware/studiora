@@ -62,7 +62,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 	}
 	root := repoRoot()
 	companion := filepath.Join(root, "internal", "adapters", "targets", "wordpress", "companion", "studiora")
-	fontData, err := os.ReadFile(filepath.Join(root, "internal", "application", "studio", "testdata", "studio-fixture.woff2.b64"))
+	fontData, err := os.ReadFile(filepath.Join(root, "frontend", "e2e", "fixtures", "studio-fixture.woff2.b64"))
 	if err != nil {
 		t.Fatal(err)
 	}

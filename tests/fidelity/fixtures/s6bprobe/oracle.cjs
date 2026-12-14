@@ -189,6 +189,12 @@ async function verifyConsent(page, fixture, traffic, options) {
       assert.equal(await frame.count(), 1, at(item, "one iframe after trusted click"));
       assert.equal(await frame.getAttribute("src"), item.frame, at(item, "iframe.src including fragment"));
       assert.equal(await frame.getAttribute("title"), item.label, at(item, "iframe accessible title"));
+      // Response headers can arrive before the document commits. Prove the
+      // test-owned response rendered before a viewport reload cancels it.
+      await frame.contentFrame().getByText("Local fixture response", { exact: true })
+        .waitFor({ state: "visible", timeout: 5000 }).catch(error => {
+          throw new Error(at(item, `mock provider document did not render: ${error.message}`));
+        });
       assert.equal(await frame.getAttribute("referrerpolicy"), "strict-origin-when-cross-origin", at(item, "iframe referrer policy"));
       assert.equal((await frame.getAttribute("allowfullscreen")) !== null, item.video, at(item, "only video permits fullscreen"));
       const { width, height } = await frame.evaluate(element => element.getBoundingClientRect().toJSON());

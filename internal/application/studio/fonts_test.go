@@ -11,7 +11,7 @@ import (
 )
 
 func TestLocalFontUploadAndReference(t *testing.T) {
-	f, err := os.ReadFile("testdata/studio-fixture.woff2.b64")
+	f, err := os.ReadFile("../../../frontend/e2e/fixtures/studio-fixture.woff2.b64")
 	if err != nil {
 		t.Fatal(err)
 	}
