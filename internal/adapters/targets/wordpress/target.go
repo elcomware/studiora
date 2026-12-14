@@ -99,6 +99,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out = append(out, styleIssues(src)...)
 	out = append(out, siteIssues(src)...)
 	out = append(out, anchorCollisions(src)...)
+	out = append(out, postIssues(src.Design)...)
 	return append(out, tableIssues(src.Design)...)
 }
 
@@ -144,9 +145,14 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	put("theme.json", tj)
 	patterns := map[string][]byte{}
+	queryID := 0
 	writer := func() *blockWriter {
 		w := newBlockWriter(src)
 		w.patterns = patterns
+		w.nextQueryID = func() int {
+			queryID++
+			return queryID
+		}
 		return w
 	}
 	for _, p := range d.Parts {
@@ -154,11 +160,20 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		w.nodes(p.Nodes)
 		put("parts/"+p.ID+".html", []byte(w.b.String()))
 	}
-	for _, tpl := range d.Templates {
+	writeTemplate := func(tpl design.Template) {
 		w := writer()
 		w.tpl = &tpl
 		w.nodes(tpl.Nodes)
 		put("templates/"+tpl.ID+".html", []byte(w.b.String()))
+	}
+	for _, tpl := range d.Templates {
+		writeTemplate(tpl)
+	}
+	if archive, ok := d.Template("archive"); ok {
+		if _, hasSearch := d.Template("search"); !hasSearch {
+			archive.ID = "search"
+			writeTemplate(archive)
+		}
 	}
 	if src.Live && src.Kind == project.KindSite {
 		// The live content bundle refers to the same patterns for page images.
@@ -182,7 +197,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	site := shipSiteFiles(put, src)
 	f := themeFeatures{
 		CSS: css != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
-		ToTop: d.Tokens.ScrollToTop, Site: site, Videos: videos,
+		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
+		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos,
 	}
 	if f.any() {
 		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), f)))

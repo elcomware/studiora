@@ -46,6 +46,9 @@ var elementSelectors = map[string]string{
 	"paragraph": "p:where(:not(.site-title, .site-tagline, .copyright, .quote p))",
 	"quote":     ".quote", "separator": ".separator", "list": ".list",
 	"table": ".table", "table-header": ".table thead th",
+	"widget": ".area > :where(*)", "widget-title": ".area :where(h1, h2, h3, h4, h5, h6)",
+	"post-title": ".studiora-post-title", "post-title:hover": ".studiora-post-title > a:hover",
+	"post-meta": ".studiora-post-meta", "pagination": ".studiora-pagination", "breadcrumbs": ".studiora-breadcrumbs",
 }
 
 // elementRules writes tokens.body and tokens.elements in their layer.

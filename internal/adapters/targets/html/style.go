@@ -121,6 +121,20 @@ body > :not(.skip-link) + *,
 .menu .has-submenu > details > summary::-webkit-details-marker { display: none; }
 .menu .has-submenu > details > summary::after { content: " ▾"; }
 .menu .has-submenu > details[open] > ul { display: flex; }
+.menu.studiora-mega-menu .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel,
+.menu.studiora-mega-menu .menu-overlay > ul {
+  position: fixed; inset: auto max(1rem, calc((100vw - var(--wide-width)) / 2)) auto; z-index: 30;
+  min-inline-size: 0; max-block-size: 65dvh; overflow: auto; padding: 1rem;
+}
+.menu.studiora-mega-menu .menu-bar .has-studiora-mega:is(:hover, :focus-within) > .studiora-mega-panel,
+.menu.studiora-mega-menu .menu-overlay .has-studiora-mega > .studiora-mega-panel {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .75rem;
+}
+.menu.studiora-mega-menu .studiora-mega-panel li ul {
+  display: flex; position: static; min-inline-size: 0; padding: .5rem 0 0; box-shadow: none; background: none;
+}
+.studiora-breadcrumbs ol, .studiora-pagination ul { display: flex; flex-wrap: wrap; gap: .5em; margin: 0; padding: 0; list-style: none; }
+.breadcrumb-separator { margin-inline-end: .5em; }
 .social-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; font-size: 1.5rem; }
 .social-links.is-size-small { font-size: 1rem; }
 .social-links.is-size-large { font-size: 2.25rem; }
@@ -159,6 +173,9 @@ body > :not(.skip-link) + *,
 	}
 	if t.ScrollToTop {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, totop.CSS("", "var(--color-"+t.Base.Text+")", "var(--color-"+t.Base.Background+")"))
+	}
+	if preview {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, postCSS)
 	}
 	b.WriteString(`@layer ` + layerBase + ` {
 .with-sidebar { display: flex; flex-direction: column; gap: 2rem; }

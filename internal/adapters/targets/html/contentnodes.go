@@ -86,7 +86,7 @@ func (r *renderer) embed(owner string, n design.Node, attrs, style string) {
 		r.hasConsent = true
 		owner = ""
 	}
-	r.b.WriteString(placeholder.Markup(style, n.Prop("anchor"), owner, interactive))
+	r.b.WriteString(placeholder.Markup(style, r.nodeAnchor(n), owner, interactive))
 }
 
 func (r *renderer) icon(n design.Node, m, sc string) {
@@ -140,7 +140,7 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 	count := len(n.Children)
 	ids := make([]string, count)
 	for i, slide := range n.Children {
-		ids[i] = slide.Prop("anchor")
+		ids[i] = r.nodeAnchor(slide)
 		if ids[i] == "" {
 			ids[i] = r.reserveID(fmt.Sprintf("slideshow-%d-%d", r.shows, i+1))
 		}

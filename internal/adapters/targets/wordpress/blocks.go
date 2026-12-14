@@ -19,9 +19,10 @@ type blockWriter struct {
 	slug string // the theme's slug, for pattern names
 	// patterns collects theme patterns for images from the design's
 	// assets (assets.go); nil writes them nowhere.
-	patterns map[string][]byte
-	tpl      *design.Template // the template being written, if any
-	b        strings.Builder
+	patterns    map[string][]byte
+	tpl         *design.Template // the template being written, if any
+	nextQueryID func() int       // allocated across all theme templates
+	b           strings.Builder
 }
 
 // attrJSON serialises block attributes the way WordPress does, so the
@@ -50,8 +51,17 @@ func (w *blockWriter) void(name string, attrs map[string]any) {
 func (w *blockWriter) raw(s string) { w.b.WriteString(s) }
 
 func (w *blockWriter) nodes(nodes []design.Node) {
-	for _, n := range nodes {
-		w.node(n)
+	for i := 0; i < len(nodes); i++ {
+		if n := nodes[i]; n.Type == design.NodePostList {
+			end := i + 1
+			for end < len(nodes) && nodes[end].Type == design.NodePagination {
+				end++
+			}
+			w.postList(n, nodes[i+1:end])
+			i = end - 1
+		} else {
+			w.node(n)
+		}
 		w.b.WriteByte('\n')
 	}
 }
@@ -217,10 +227,12 @@ func (w *blockWriter) node(n design.Node) {
 		dynamicAnchor(n, attrs)
 		w.void("template-part", attrs)
 	case design.NodePageTitle:
-		attrs := map[string]any{"level": 1}
-		classed(n, attrs)
-		dynamicAnchor(n, attrs)
-		w.void("post-title", attrs)
+		w.pageTitle(n)
+	case design.NodePostTitle, design.NodePostDate, design.NodePostAuthor, design.NodePostCategories,
+		design.NodePostExcerpt, design.NodePostImage, design.NodePostReadMore:
+		w.postField(n)
+	case design.NodeBreadcrumbs:
+		w.breadcrumbs(n)
 	}
 }
 
@@ -315,6 +327,9 @@ func (w *blockWriter) menu(n design.Node) {
 	}
 	if n.Prop("submenu") == "click" {
 		attrs["openSubmenusOnClick"] = true
+	}
+	if n.Prop("submenu") == "mega" {
+		attrs["className"] = megaMenuClass
 	}
 	classed(n, attrs)
 	dynamicAnchor(n, attrs)

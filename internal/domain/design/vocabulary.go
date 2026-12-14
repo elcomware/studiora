@@ -42,6 +42,18 @@ const (
 	// from another site.
 	NodeMap   NodeType = "map"   // an OpenStreetMap map; props: lat, lng, zoom, label, height
 	NodeEmbed NodeType = "embed" // a YouTube or Vimeo video; props: provider, video, title, ratio, start
+	// Batch S7 (ADR 0015): posts, designed in templates; their content
+	// stays in the CMS.
+	NodePostList       NodeType = "post-list"       // the loop; children are the look of one post; props: count, layout, columns, source
+	NodePostTitle      NodeType = "post-title"      // props: level, link
+	NodePostDate       NodeType = "post-date"       // the post's date
+	NodePostAuthor     NodeType = "post-author"     // the post's author
+	NodePostExcerpt    NodeType = "post-excerpt"    // props: words
+	NodePostImage      NodeType = "post-image"      // the featured image; props: ratio, link
+	NodePostCategories NodeType = "post-categories" // the post's categories, linked
+	NodePostReadMore   NodeType = "post-read-more"  // a link to the post; props: text
+	NodePagination     NodeType = "pagination"      // links to more posts; props: style
+	NodeBreadcrumbs    NodeType = "breadcrumbs"     // where the page sits; props: separator, home
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
 	NodeContent   NodeType = "content"    // where the page's own nodes go
@@ -87,8 +99,9 @@ var Vocabulary = map[NodeType]Spec{
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
 		"overlay": {"", "mobile", "always", "never"},
-		// submenu: how nested links open.
-		"submenu": {"", "hover", "click"},
+		// submenu: how nested links open; mega (S7) opens a top-level
+		// item's submenu as a wide panel of columns.
+		"submenu": {"", "hover", "click", "mega"},
 	}},
 	NodeSiteLogo:    {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
@@ -123,14 +136,33 @@ var Vocabulary = map[NodeType]Spec{
 	NodeMap:  {Required: []string{"lat", "lng", "label"}, Props: []string{"lat", "lng", "zoom", "label", "height"}},
 	NodeEmbed: {Required: []string{"provider", "video", "title"}, Props: []string{"provider", "video", "title", "ratio", "start"},
 		Allowed: map[string][]string{"provider": {"youtube", "vimeo"}, "ratio": Ratios}},
-	NodePart:      {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
-	NodeContent:   {TemplateOnly: true},
-	NodePageTitle: {TemplateOnly: true},
+	NodePostList: {Container: true, TemplateOnly: true, Props: []string{"count", "layout", "columns", "source"},
+		Allowed: map[string][]string{"layout": {"", "list", "grid"}, "columns": {"", "2", "3", "4"}, "source": {"", "current", "latest"}}},
+	NodePostTitle:      {TemplateOnly: true, Props: []string{"level", "link"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "link": {"", "true"}}},
+	NodePostDate:       {TemplateOnly: true},
+	NodePostAuthor:     {TemplateOnly: true},
+	NodePostExcerpt:    {TemplateOnly: true, Props: []string{"words"}},
+	NodePostImage:      {TemplateOnly: true, Props: []string{"ratio", "link"}, Allowed: map[string][]string{"ratio": Ratios, "link": {"", "true"}}},
+	NodePostCategories: {TemplateOnly: true},
+	NodePostReadMore:   {TemplateOnly: true, Props: []string{"text"}},
+	NodePagination:     {TemplateOnly: true, Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "numbers", "prev-next"}}},
+	NodeBreadcrumbs:    {Props: []string{"separator", "home"}, Allowed: map[string][]string{"separator": {"", "›", "/", "»", "|"}}},
+	NodePart:           {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
+	NodeContent:        {TemplateOnly: true},
+	NodePageTitle:      {TemplateOnly: true},
 }
 
 // Ratios are the aspect ratios of a video or an embed (S6b); "" keeps the
 // file's own shape for a video and 16:9 for an embed.
 var Ratios = []string{"", "16:9", "4:3", "1:1", "9:16"}
+
+// PostFields are the post nodes valid inside a post-list, or anywhere in
+// the "single" template (S7).
+var PostFields = []NodeType{NodePostTitle, NodePostDate, NodePostAuthor, NodePostExcerpt, NodePostImage, NodePostCategories, NodePostReadMore}
+
+// PostTemplates are the template IDs that show posts (S7): one post, and
+// lists of posts. "index" stays the fallback for both.
+var PostTemplates = []string{"single", "archive"}
 
 // CommonProps are content properties every node accepts (S6b): anchor
 // gives the element an id that links ("#anchor", a menu item) jump to.

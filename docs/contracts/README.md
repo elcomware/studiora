@@ -282,6 +282,54 @@ site, and where script runs a play button that loads the player
 and prop is compiled or reported in `Compatibility()`. Studio offers none
 of it until both targets do (`ready.s6b`).
 
+### 2.8 Batch S7: posts, breadcrumbs, mega menu, widget defaults (additive)
+Decision: ADR 0015. Defined in `vocabulary.go`, `style.go` and
+`validate.go`; tests in `s7_test.go` (`s7(t)` is a full document). Plan:
+R19; audit rows 08, 15, 17, 23, 24, 30, 32.
+
+**Templates.** `single` lays out one post, `archive` lists posts; `index`
+stays the fallback (`design.PostTemplates`).
+
+**Template-only nodes:**
+
+| Node | Props | Notes |
+|---|---|---|
+| `post-list` | `count` (1–50), `layout` (`list` `grid`), `columns` (`2` `3` `4`), `source` (`current`: the template's own posts, `latest`) | container; its children are the look of one post; not inside another `post-list` |
+| `post-title` | `level` (1–6), `link` (`true`) | a post field |
+| `post-date`, `post-author`, `post-categories` | — | post fields |
+| `post-excerpt` | `words` (10–100) | a post field |
+| `post-image` | `ratio` (as `video`), `link` (`true`) | a post field: the featured image |
+| `post-read-more` | `text` | a post field: a link to the post |
+| `pagination` | `style` (`numbers` `prev-next`) | |
+
+Post fields (`design.PostFields`) are valid inside a `post-list`, or
+anywhere in the `single` template.
+
+**`breadcrumbs`** (templates and parts, not pages): `separator` (`›` `/`
+`»` `|`), `home` (the first crumb's label).
+
+**Mega menu.** Menu `submenu` also takes `mega`: a top-level item's
+submenu opens as a wide panel whose nested items form columns.
+
+**Element defaults.** `tokens.elements` also takes `widget`,
+`widget-title` (what the CMS puts in widget areas), `post-title`,
+`post-title:hover`, `post-meta` (date, author, categories), `breadcrumbs`
+and `pagination`.
+
+**Canvas.** In preview mode, targets fill post fields from
+`design.SamplePosts` (`samples.go`), a fixed, CMS-neutral set; exports never
+ship them. The canvas target also writes `_posts/index.html`, drawn by the
+`archive` template (else `index`) with the sample posts, and
+`_posts/<slug>/index.html` for each sample, drawn by `single` (else
+`index`), its `content` node showing the sample's paragraphs. Page slugs
+cannot start with `_` (`design.PreviewPosts`). `post-image` draws a neutral
+placeholder of its ratio, so preview makes no request. Studio opens these
+addresses when a post template is edited.
+
+**Targets.** As in S5 and S6b. A CMS without posts reports the post nodes
+in `Compatibility()`. Studio offers none of it until both targets compile
+it (`ready.s7`).
+
 ## 3. Target port
 `ports.Target` (`Info`, `Compatibility`, `Compile`), `ports.PluginTarget`
 and `ports.SiteRuntime`. Compile is pure. Bundles carry their root folder and
@@ -332,6 +380,7 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 | 2026-12-12 | `Source.Live` and live content format 1 (`pages.json`), companion 0.3.0: a website's pages show on the live preview. REST contract unchanged. |
 | 2026-12-13 | Design schema 1, batch S1 (additive): style properties on every node, `@tablet`/`@desktop` overrides, `tokens.spacing`, `tokens.body`, `tokens.elements`; unknown node properties are now refused. |
 | 2026-12-13 | Design schema 1 (additive): `tokens.scrollToTop` (R2). |
+| 2026-12-13 | Design schema 1, batch S7 (additive, branch `claude/s7`, ADR 0015): `post-list`, post fields, `pagination`, `breadcrumbs`; menu `submenu: mega`; element keys for widgets, posts, breadcrumbs and pagination. |
 | 2026-12-13 | Design schema 1, batch S6b (additive, branch `claude/s6b`): element keys `paragraph`, `quote`, `separator`, `list`, `table`, `table-header`; style props `rotate`, `animation`, `animationDelay`; `anchor` on every node; `map` and `embed` nodes; `video.ratio`. |
 | 2026-12-13 | Design schema 1, batch S6a (additive): rich text accepts `u`, `s`, `sub`, `sup`, `mark` and `span data-color`; `InlineRich` added; `InlineHTML` writes colour spans as preset classes. |
 | 2026-12-13 | Design schema 1, batch S5 (additive): `site` (language, direction, icon, thumbnail, customCss, customJs); style props `gradientFrom`, `gradientTo`, `gradientAngle`, `texture`, `textureTone`, `backgroundAttachment`, `backgroundVideo`; part `overlay`; `Template.sidebar.height`. |

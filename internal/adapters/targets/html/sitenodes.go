@@ -113,18 +113,22 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 		classes = append(classes, "is-vertical")
 	}
 	click := n.Prop("submenu") == "click"
+	mega := n.Prop("submenu") == "mega"
 	if click {
 		classes = append(classes, "submenu-click")
+	}
+	if mega {
+		classes = append(classes, "studiora-mega-menu")
 	}
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.menuItems(menu.Items, click)
+		r.menuItems(menu.Items, click, "", mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
-		r.menuItems(menu.Items, click)
+		r.menuItems(menu.Items, click, "", mega)
 		r.w("</div>")
 	}
 	r.w("</nav>")

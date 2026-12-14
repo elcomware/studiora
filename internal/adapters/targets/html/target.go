@@ -56,6 +56,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 	}
 	out = append(out, regionIssues(src)...)
+	out = append(out, postIssues(src.Design)...)
 	return append(out, anchorIssues(src)...)
 }
 
@@ -100,6 +101,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		}
 		files[path.Join(root, pageFile(p))] = []byte(r.page(p))
 	}
+	if src.Preview {
+		r.previewPosts(files, root)
+	}
 	version := src.Version
 	if version == "" {
 		version = src.Design.Meta.Version
@@ -126,14 +130,18 @@ func pageFile(p design.Page) string {
 }
 
 type renderer struct {
-	src         ports.Source
-	doc         *design.Document
-	pageCur     design.Page     // the page being rendered
-	tplCur      design.Template // its template
-	shows       int             // slideshows on the page so far, for ids
-	fragmentIDs map[string]string
-	hasConsent  bool
-	b           strings.Builder
+	src          ports.Source
+	doc          *design.Document
+	pageCur      design.Page     // the page being rendered
+	tplCur       design.Template // its template
+	rootPrefix   string          // from the current output directory to the site root
+	postView     postView
+	currentPost  *design.SamplePost
+	repeatedPost bool
+	shows        int // slideshows on the page so far, for ids
+	fragmentIDs  map[string]string
+	hasConsent   bool
+	b            strings.Builder
 }
 
 func (r *renderer) included(p design.Page) bool {
@@ -142,10 +150,7 @@ func (r *renderer) included(p design.Page) bool {
 
 // rel is the prefix from the current page back to the site root.
 func (r *renderer) rel() string {
-	if r.pageCur.Home {
-		return ""
-	}
-	return "../"
+	return r.rootPrefix
 }
 
 func (r *renderer) siteName() string {
@@ -175,10 +180,18 @@ func (r *renderer) pageHref(id string) string {
 func (r *renderer) w(format string, a ...any) { fmt.Fprintf(&r.b, format, a...) }
 
 func (r *renderer) page(p design.Page) string {
+	return r.renderPage(p, r.doc.TemplateFor(p), pageFile(p), postView{})
+}
+
+func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, posts postView) string {
 	r.pageCur = p
-	r.tplCur = r.doc.TemplateFor(p)
+	r.tplCur = tpl
+	r.rootPrefix = strings.Repeat("../", strings.Count(file, "/"))
+	r.postView = posts
+	r.currentPost = posts.single
+	r.repeatedPost = false
 	r.shows = 0
-	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, nil)
+	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
 	r.hasConsent = false
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
@@ -242,46 +255,73 @@ func (r *renderer) page(p design.Page) string {
 // trailing footers keep their own landmarks and their position in the design.
 func (r *renderer) template(tpl design.Template) {
 	start, end := 0, len(tpl.Nodes)
-	for start < end && r.pageBoundary(tpl.Nodes[start]) {
+	for start < end && r.boundaryLandmark(tpl.Nodes[start]) != "" {
 		start++
 	}
-	for end > start && r.pageBoundary(tpl.Nodes[end-1]) {
+	for end > start && r.boundaryLandmark(tpl.Nodes[end-1]) != "" {
 		end--
 	}
 	hasMain := start < end
+	fallbackAt := -1
+	if !hasMain && r.postView.appendFallback {
+		fallbackAt = len(tpl.Nodes)
+		for fallbackAt > 0 && r.boundaryLandmark(tpl.Nodes[fallbackAt-1]) == "footer" {
+			fallbackAt--
+		}
+	}
 	var mainID string
-	if hasMain {
+	if hasMain || fallbackAt >= 0 {
 		mainID = r.reserveID("main")
 		r.w("<a class=\"skip-link\" href=\"#%s\">Skip to content</a>\n", esc(mainID))
 	}
+	openMain := func() { r.w("<main id=\"%s\" class=\"page-main\" tabindex=\"-1\">\n", esc(mainID)) }
+	fallbackMain := func() {
+		openMain()
+		r.sampleArchiveList()
+		r.w("\n</main>\n")
+	}
 	for i, node := range tpl.Nodes {
+		if i == fallbackAt {
+			fallbackMain()
+		}
 		if hasMain && i == start {
-			r.w("<main id=\"%s\" class=\"page-main\" tabindex=\"-1\">\n", esc(mainID))
+			openMain()
 		}
 		r.node(fmt.Sprintf("template:%s/%d", tpl.ID, i), node)
 		r.b.WriteByte('\n')
 		if hasMain && i+1 == end {
+			if r.postView.appendFallback {
+				r.sampleArchiveList()
+				r.b.WriteByte('\n')
+			}
 			r.w("</main>\n")
 		}
 	}
+	if fallbackAt == len(tpl.Nodes) {
+		fallbackMain()
+	}
 }
 
-func (r *renderer) pageBoundary(n design.Node) bool {
+func (r *renderer) boundaryLandmark(n design.Node) string {
 	switch n.Type {
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
-		return partLandmark(part.Area) != "div"
+		if tag := partLandmark(part.Area); tag != "div" {
+			return tag
+		}
 	case design.NodeGroup:
 		tag := n.Prop("tag")
-		return (tag == "header" || tag == "footer") && !hasPageContent(n.Children)
-	default:
-		return false
+		if (tag == "header" || tag == "footer") && !hasPageContent(n.Children) {
+			return tag
+		}
 	}
+	return ""
 }
 
 func hasPageContent(nodes []design.Node) bool {
 	for _, node := range nodes {
 		if node.Type == design.NodePageTitle || node.Type == design.NodeContent ||
+			node.Type == design.NodePostTitle || node.Type == design.NodePostList ||
 			(node.Type == design.NodeGroup && node.Prop("tag") == "main") || hasPageContent(node.Children) {
 			return true
 		}
@@ -482,7 +522,7 @@ func (r *renderer) node(np string, n design.Node) {
 			r.w("<div class=\"with-sidebar sidebar-%s\"%s>\n", esc(side.Side), styleAttr([]string{"--sidebar-width:" + width}))
 		}
 		r.w("<div%s%s>\n", classAttr("content", "is-constrained", sc), m)
-		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
+		r.contentSlot()
 		r.w("</div>")
 		if side != nil {
 			part, _ := r.doc.Part(side.Part)
@@ -503,21 +543,27 @@ func (r *renderer) node(np string, n design.Node) {
 		r.w("</div>")
 	case design.NodePageTitle:
 		r.w("<h1%s%s>%s</h1>", classAttr("page-title", sc), m, esc(r.pageCur.Title))
+	case design.NodeBreadcrumbs:
+		r.breadcrumbs(n, m, sc)
+	default:
+		if r.src.Preview && isPostNode(n.Type) {
+			r.postNode(np, n, m, sc)
+		}
 	}
 }
 
-func (r *renderer) menuItems(items []design.MenuItem, click bool) {
+func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, mega bool) {
 	if len(items) == 0 {
 		return
 	}
-	r.w("<ul>")
+	r.w("<ul%s>", classAttr(class))
 	for _, it := range items {
-		r.menuItem(it, click)
+		r.menuItem(it, click, mega)
 	}
 	r.w("</ul>")
 }
 
-func (r *renderer) menuItem(it design.MenuItem, click bool) {
+func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 	href := it.URL
 	current := ""
 	if it.Page != "" {
@@ -531,13 +577,17 @@ func (r *renderer) menuItem(it design.MenuItem, click bool) {
 		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", esc(it.Label))
 		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, esc(it.Label))
 		for _, sub := range it.Items {
-			r.menuItem(sub, click)
+			r.menuItem(sub, click, false)
 		}
 		r.w("</ul></details></li>")
 		return
 	}
-	r.w("<li><a href=\"%s\"%s>%s</a>", esc(href), current, esc(it.Label))
-	r.menuItems(it.Items, click)
+	itemClass, listClass := "", ""
+	if mega && len(it.Items) > 0 {
+		itemClass, listClass = "has-studiora-mega", "studiora-mega-panel"
+	}
+	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, esc(it.Label))
+	r.menuItems(it.Items, click, listClass, false)
 	r.w("</li>")
 }
 

@@ -159,17 +159,18 @@ func assetStylesheet(d *design.Document) string {
 // each only when the design needs it.
 // themeFeatures are the design features functions.php must load.
 type themeFeatures struct {
-	CSS       bool // studiora-assets.css (ADR 0014)
-	Slideshow bool // studiora-slideshow.js (ADR 0013)
-	Consent   bool // studiora-consent.js (S6b)
-	Anchors   bool // fallback anchors for dynamic blocks
-	ToTop     bool // the back-to-top button (R2), printed in the footer
-	Site      siteThemeFiles
-	Videos    themeVideos
+	CSS         bool // studiora-assets.css (ADR 0014)
+	Slideshow   bool // studiora-slideshow.js (ADR 0013)
+	Consent     bool // studiora-consent.js (S6b)
+	Anchors     bool // fallback anchors for dynamic blocks
+	Breadcrumbs bool
+	ToTop       bool // the back-to-top button (R2), printed in the footer
+	Site        siteThemeFiles
+	Videos      themeVideos
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.ToTop || f.Site.any() || f.Videos.any()
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.ToTop || f.Site.any() || f.Videos.any()
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -205,6 +206,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	f.Videos.writeHooks(&b)
 	if f.Anchors {
 		writeAnchorHook(&b)
+	}
+	if f.Breadcrumbs {
+		writeBreadcrumbsHook(&b)
 	}
 	return b.String()
 }

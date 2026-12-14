@@ -76,9 +76,11 @@ func Uses(d *design.Document) bool {
 }
 
 // CSS styles slideshows. Selectors start with :root so they hold against
-// CMS block styles; it suits plain HTML too.
-const CSS = `:root .studiora-slideshow { position: relative; }
-:root .studiora-slideshow .slides { display: flex; gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+// CMS block styles; it suits plain HTML too. The scroll strip reserves room
+// for text ink outside its line box (some fallback fonts have taller glyph
+// metrics). Offset the added room so the slide still aligns with its region.
+const CSS = `:root .studiora-slideshow { position: relative; display: flow-root; }
+:root .studiora-slideshow .slides { display: flex; gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding-block: .25em; margin-block: -.25em; }
 :root .studiora-slideshow .slides::-webkit-scrollbar { display: none; }
 :root .studiora-slideshow .slides > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
 :root .studiora-slideshow .slides > * { position: relative; }

@@ -300,6 +300,9 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for _, kind := range slices.Sorted(maps.Keys(design.Vocabulary)) {
 				t.Run(string(kind), func(t *testing.T) {
+					if checkS7Vocabulary(t, target, kind) {
+						return
+					}
 					sample, ok := samples[kind]
 					if !ok {
 						t.Fatal("design node type needs a rendered sample or exact Compatibility assertion")

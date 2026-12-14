@@ -103,10 +103,10 @@ func TestBlueprintOnlyOverwritesChoicesOnFirstBoot(t *testing.T) {
 	if b.LandingPage != "/" {
 		t.Fatal("site landing page should be the front end")
 	}
-	if got := strings.Join(first, ","); got != "defineWpConfigConsts,activatePlugin,activateTheme,setSiteOptions" {
+	if got := strings.Join(first, ","); got != "defineWpConfigConsts,activatePlugin,activateTheme,setSiteOptions,runPHP" {
 		t.Fatal(got)
 	}
-	if _, later := parse(t, spec(), false); strings.Join(later, ",") != "defineWpConfigConsts,activatePlugin" {
+	if _, later := parse(t, spec(), false); strings.Join(later, ",") != "defineWpConfigConsts,activatePlugin,runPHP" {
 		t.Fatal(later)
 	}
 }
@@ -131,5 +131,28 @@ func TestNodeVersion(t *testing.T) {
 	}
 	if _, ok := ParseNodeVersion("bun 1.2"); ok {
 		t.Fatal("garbage should not parse")
+	}
+}
+
+func TestBlueprintRebuildsWordPressRoutingFromTheActivePermalinkStructure(t *testing.T) {
+	for _, firstBoot := range []bool{true, false} {
+		b, _ := parse(t, spec(), firstBoot)
+		var routing string
+		for _, step := range b.Steps {
+			if step["step"] == "setSiteOptions" {
+				if opts, ok := step["options"].(map[string]any); ok && opts["permalink_structure"] != nil {
+					t.Fatal("updating the option directly can regenerate rules from the previously initialized permalink structure")
+				}
+			}
+			if step["step"] == "runPHP" {
+				routing, _ = step["code"].(string)
+			}
+		}
+		if !strings.Contains(routing, "flush_rewrite_rules( false )") {
+			t.Fatal("first boot and restarts must refresh derived rules without touching .htaccess")
+		}
+		if strings.Contains(routing, "set_permalink_structure") != firstBoot {
+			t.Fatal("only the first boot may set the permalink format")
+		}
 	}
 }
