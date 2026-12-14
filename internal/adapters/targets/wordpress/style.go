@@ -128,6 +128,12 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeIcon) {
 		b.WriteString(".studiora-icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }\n")
 	}
+	if usesType(d, design.NodeLanguageSwitcher) {
+		b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
+.studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
+.studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+`)
+	}
 	if t.ScrollToTop {
 		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")"))
 	}
