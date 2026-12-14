@@ -1132,7 +1132,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(dialog.getByText("Planned for M8")).toBeVisible();
 
   await dialog.getByRole("radio", { name: /^Static HTML/ }).check();
-  await expect(dialog.getByText("Everything in this project exports to this CMS.")).toBeVisible();
+  await expect(dialog.getByText("What this export leaves out")).toBeVisible();
+  await expect(dialog.getByText("Static HTML has no post content for post-list.", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-html-site-0.1.0.zip" })).toBeVisible();
 
