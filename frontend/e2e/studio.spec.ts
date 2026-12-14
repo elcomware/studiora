@@ -1119,6 +1119,25 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   ]);
   await inspector.getByRole("button", { name: "← Page settings" }).click();
 
+  // M4: keyboard-open the existing inspector sections, then save the
+  // public deployment address and a custom search title without touching
+  // the visible page title in the canvas.
+  await ribbon.getByRole("tab", { name: "General" }).click();
+  await page.locator('[data-command="site-settings"]').click();
+  await inspector.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  const publicAddress = inspector.getByLabel("Public website address");
+  await publicAddress.fill("https://bakery.example.test/shop/");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(publicAddress).toHaveValue("https://bakery.example.test/shop/");
+  await expect(inspector.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
+  await inspector.getByRole("button", { name: "← Page settings" }).click();
+  await inspector.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  await inspector.getByLabel("Search title").fill("Fresh bakery in town");
+  await inspector.getByLabel("Search description").fill("A small bakery with daily bread.");
+  await inspector.getByLabel("Hide from search engines").check();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(freshHeading).toBeVisible();
+
   // Device widths resize the canvas.
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
   await expect(page.locator("iframe.canvas")).toHaveCSS("width", "390px");

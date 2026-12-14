@@ -3,6 +3,7 @@ package targetcoverage
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -128,6 +129,10 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 			for i := range fields.NumField() {
 				field, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
 				t.Run(field, func(t *testing.T) {
+					if field == "seo" {
+						verifySiteSEO(t, target)
+						return
+					}
 					value, ok := values[field]
 					if !ok {
 						t.Fatal("design site field needs an output or Compatibility assertion")
@@ -143,6 +148,28 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func verifySiteSEO(t *testing.T, target ports.Target) {
+	t.Helper()
+	src := source(t)
+	const base = "https://example.test/site/"
+	src.Design.Site = &design.Site{SEO: &design.SiteSEO{BaseURL: base, ShareImage: "assets/preview.png"}}
+	out := compile(t, target, src)
+	switch target.Info().ID {
+	case html.ID:
+		if !strings.Contains(out.markup, `rel="canonical" href="`+base+`"`) ||
+			!strings.Contains(out.markup, base+"assets/preview.png") || !strings.Contains(string(out.files["coverage/sitemap.xml"]), base) {
+			t.Fatal("static site did not compile the public address and default share image")
+		}
+	case wordpress.ID:
+		want := base64.StdEncoding.EncodeToString([]byte(`{"enabled":true,"image":"assets/preview.png"}`))
+		if !strings.Contains(string(out.files["coverage/studiora-seo.php"]), want) || !reported(target, src, "site.seo.baseUrl", "") {
+			t.Fatal("WordPress did not compile the default share image and report its native public address")
+		}
+	default:
+		t.Fatal("add site SEO assertions for the new target")
 	}
 }
 

@@ -143,6 +143,21 @@ class Studiora_Content {
 			} else {
 				delete_post_meta( $post_id, '_wp_page_template' );
 			}
+			$seo = is_array( $page['seo'] ?? null ) ? $page['seo'] : array();
+			$seo_fields = array(
+				'title' => $seo['title'] ?? '',
+				'description' => $seo['description'] ?? '',
+				'image' => $seo['shareImage'] ?? '',
+				'noindex' => empty( $seo['noIndex'] ) ? '' : '1',
+			);
+			foreach ( $seo_fields as $key => $value ) {
+				$meta = '_studiora_seo_' . $key;
+				if ( is_string( $value ) && '' !== trim( $value ) ) {
+					update_post_meta( $post_id, $meta, wp_slash( trim( $value ) ) );
+				} else {
+					delete_post_meta( $post_id, $meta );
+				}
+			}
 			if ( ! empty( $page['front'] ) && 'publish' === $status ) {
 				$front = $post_id;
 			}

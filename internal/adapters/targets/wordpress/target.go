@@ -102,6 +102,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	}
 	out = append(out, styleIssues(src)...)
 	out = append(out, siteIssues(src)...)
+	out = append(out, seoIssues(src)...)
 	out = append(out, anchorCollisions(src)...)
 	out = append(out, postIssues(src.Design)...)
 	return append(out, tableIssues(src.Design)...)
@@ -206,7 +207,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	f := themeFeatures{
 		CSS: css != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
-		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos,
+		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
 	}
 	if f.any() {
 		put("functions.php", []byte(functionsPHP(src.Slug, themeVersion(src), f)))

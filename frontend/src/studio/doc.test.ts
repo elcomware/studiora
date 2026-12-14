@@ -63,6 +63,21 @@ import {
 // The real starter, so these tests break if the format drifts.
 const simple = (): Doc => JSON.parse(simpleJSON);
 
+describe("search and sharing settings", () => {
+  it("keeps search metadata separate from the visible page title and drops empty overrides", () => {
+    const original = simple();
+    const updated = updatePage(original, "about", { seo: { title: "Search title", noIndex: true } });
+    const page = updated.pages!.find((p) => p.id === "about")!;
+    expect(page.title).toBe("About");
+    expect(page.seo).toEqual({ title: "Search title", noIndex: true });
+    expect(
+      updatePage(updated, "about", { seo: { title: "", noIndex: false } }).pages!.find((p) => p.id === "about")!.seo,
+    ).toBeUndefined();
+    const updatedSite = updateSite(original, { language: "fr", seo: { baseUrl: "https://example.test/shop/" } });
+    expect(updateSite(updatedSite, { seo: { baseUrl: "" } }).site).toEqual({ language: "fr" });
+  });
+});
+
 describe("paths", () => {
   it("parses and rejects", () => {
     expect(parsePath("page:home/0/2")).toEqual({ scope: "page", id: "home", indexes: [0, 2] });

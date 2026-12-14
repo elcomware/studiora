@@ -376,6 +376,10 @@ Defined in `internal/adapters/targets/wordpress/content.go` and
 Website exports add a separate [content bundle](wordpress-content.md) with
 native pages, menus and local media. It does not replace the live JSON format.
 
+## 8. Search and sharing metadata (additive)
+Optional site and page [SEO settings](seo.md) feed static and WordPress
+output. Live content format 1 can additionally carry page SEO.
+
 ## History
 | Date | Change |
 |---|---|

@@ -1,4 +1,4 @@
-import { AssetsPanel, ImageField } from "./assets";
+import { AssetsPanel, ImageField, ShareImageField } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useState } from "react";
 import {
@@ -591,6 +591,28 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
         <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
         <small className="muted">What a CMS shows in its theme list (PNG or JPEG, 1200 × 900).</small>
       </div>
+      <details>
+        <summary>Search and sharing</summary>
+        <div className="field compact">
+          <label htmlFor="site-seo-address">Public website address</label>
+          <input
+            id="site-seo-address"
+            type="url"
+            placeholder="https://example.com"
+            value={site.seo?.baseUrl ?? ""}
+            onChange={(e) => set({ seo: { ...site.seo, baseUrl: e.target.value.trim() } })}
+          />
+          <small className="muted">Used for static links and the sitemap. WordPress uses its own site address.</small>
+        </div>
+        <div className="field compact">
+          <label htmlFor="site-seo-image">Default sharing image</label>
+          <ShareImageField
+            id="site-seo-image"
+            value={site.seo?.shareImage ?? ""}
+            onChange={(shareImage) => set({ seo: { ...site.seo, shareImage } })}
+          />
+        </div>
+      </details>
       <div className="field compact">
         <label htmlFor="site-css">Custom CSS</label>
         <textarea

@@ -15,6 +15,16 @@ export interface DNode {
   props?: Props | null;
   children?: DNode[] | null;
 }
+export interface PageSEO {
+  title?: string;
+  description?: string;
+  shareImage?: string;
+  noIndex?: boolean;
+}
+export interface SiteSEO {
+  baseUrl?: string;
+  shareImage?: string;
+}
 export interface Page {
   id: string;
   slug: string;
@@ -22,6 +32,7 @@ export interface Page {
   status: "draft" | "publish";
   template?: string;
   home?: boolean;
+  seo?: PageSEO;
   nodes: DNode[] | null;
 }
 export interface Part {
@@ -62,6 +73,7 @@ export interface SiteSettings {
   thumbnail?: string;
   customCss?: string;
   customJs?: string;
+  seo?: SiteSEO;
 }
 export interface Doc {
   schema: number;
@@ -294,12 +306,17 @@ export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
   return { doc: next, id };
 }
 
-export function updatePage(doc: Doc, id: string, patch: Partial<Pick<Page, "title" | "slug" | "status" | "template">>): Doc {
+export function updatePage(
+  doc: Doc,
+  id: string,
+  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo">>,
+): Doc {
   const next = clone(doc);
   const page = next.pages?.find((p) => p.id === id);
   if (!page) return doc;
   Object.assign(page, patch);
   if (page.template === "") delete page.template; // "" means automatic
+  if (page.seo && !Object.values(page.seo).some(Boolean)) delete page.seo;
   return next;
 }
 
@@ -356,12 +373,12 @@ export function updatePart(doc: Doc, id: string, patch: { sticky?: boolean; over
 // field, and an empty site object is removed.
 export function updateSite(doc: Doc, patch: Partial<SiteSettings>): Doc {
   const next = clone(doc);
-  const site: Record<string, string> = { ...(next.site ?? {}) };
-  for (const [k, v] of Object.entries(patch)) {
-    if (v) site[k] = v;
-    else delete site[k];
+  const site: SiteSettings = { ...next.site, ...patch };
+  if (site.seo && !Object.values(site.seo).some(Boolean)) delete site.seo;
+  for (const key of Object.keys(site) as (keyof SiteSettings)[]) {
+    if (!site[key]) delete site[key];
   }
-  if (Object.keys(site).length) next.site = site as SiteSettings;
+  if (Object.keys(site).length) next.site = site;
   else delete next.site;
   return next;
 }

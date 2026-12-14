@@ -7,7 +7,7 @@ import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
-import { AssetsContext, useAssets } from "./assets";
+import { AssetsContext, ShareImageField, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import {
@@ -23,6 +23,7 @@ import {
   updatePage,
   type Doc,
   type DNode,
+  type PageSEO,
   type PostView,
 } from "./doc";
 import { ExportDialog } from "./ExportDialog";
@@ -813,6 +814,8 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
   const { doc } = props;
   const page = doc.pages?.find((p) => p.id === props.pageId);
   if (!page) return null;
+  const seo = page.seo ?? {};
+  const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
     <div className="inspector-body">
       <h3>Page</h3>
@@ -847,7 +850,7 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
             )
           }
         >
-          <option value="draft">Draft (not exported)</option>
+          <option value="draft">Draft</option>
           <option value="publish">Published</option>
         </select>
       </div>
@@ -866,6 +869,40 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
           ))}
         </select>
       </div>
+      <details>
+        <summary>Search and sharing</summary>
+        <div className="field compact">
+          <label htmlFor="pg-seo-title">Search title</label>
+          <input
+            id="pg-seo-title"
+            maxLength={200}
+            value={seo.title ?? ""}
+            placeholder={page.title}
+            onChange={(e) => setSEO({ title: e.target.value })}
+          />
+        </div>
+        <div className="field compact">
+          <label htmlFor="pg-seo-description">Search description</label>
+          <input
+            id="pg-seo-description"
+            maxLength={500}
+            value={seo.description ?? ""}
+            onChange={(e) => setSEO({ description: e.target.value })}
+          />
+        </div>
+        <div className="field compact">
+          <label htmlFor="pg-seo-image">Page sharing image</label>
+          <ShareImageField id="pg-seo-image" value={seo.shareImage ?? ""} onChange={(shareImage) => setSEO({ shareImage })} />
+          <small className="muted">Leave empty to use the website’s default image.</small>
+        </div>
+        <div className="field compact">
+          <label>
+            <input type="checkbox" checked={!!seo.noIndex} onChange={(e) => setSEO({ noIndex: e.target.checked })} /> Hide from
+            search engines
+          </label>
+          <small className="muted">A published page still opens for visitors who have its address.</small>
+        </div>
+      </details>
       <p className="muted small">
         Click anything on the canvas to edit it. Insert elements from the <strong>Elements</strong> tab: they go after the
         selection, or at the end of the page.

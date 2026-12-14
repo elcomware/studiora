@@ -55,6 +55,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
 		}
 	}
+	out = append(out, seoCompatibility(src)...)
 	out = append(out, regionIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
 	return append(out, anchorIssues(src)...)
@@ -103,6 +104,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	}
 	if src.Preview {
 		r.previewPosts(files, root)
+	}
+	if err := addSitemap(src, root, files); err != nil {
+		return nil, fmt.Errorf("static sitemap: %w", err)
 	}
 	version := src.Version
 	if version == "" {
@@ -218,10 +222,20 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	r.w("<!DOCTYPE html>\n<html lang=\"%s\"%s>\n<head>\n<meta charset=\"utf-8\">\n", esc(language), direction)
 	r.w("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-	r.w("<title>%s</title>\n", esc(title))
-	if d := r.doc.Meta.Description; d != "" {
-		r.w("<meta name=\"description\" content=\"%s\">\n", esc(d))
+	description := r.doc.Meta.Description
+	if p.SEO != nil && !r.src.Preview {
+		if custom := strings.TrimSpace(p.SEO.Title); custom != "" {
+			title = custom
+		}
+		if custom := strings.TrimSpace(p.SEO.Description); custom != "" {
+			description = custom
+		}
 	}
+	r.w("<title>%s</title>\n", esc(title))
+	if description != "" {
+		r.w("<meta name=\"description\" content=\"%s\">\n", esc(description))
+	}
+	r.seoHead(p, title, description)
 	if site != nil && site.Icon != "" && hasAsset(r.src, site.Icon) {
 		r.w("<link rel=\"icon\" href=\"%s\">\n", esc(r.assetSrc(site.Icon)))
 	}

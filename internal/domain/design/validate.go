@@ -194,6 +194,7 @@ func (v *validator) run() {
 		if p.Home {
 			homes++
 		}
+		v.pageSEO("page:"+p.ID+".seo", p.SEO)
 		v.nodes("page:"+p.ID, p.Nodes, scopePage)
 	}
 	if homes > 1 {
@@ -559,6 +560,7 @@ func (v *validator) site() {
 	if s == nil {
 		return
 	}
+	v.siteSEO(s.SEO)
 	if s.Language != "" && !langRe.MatchString(s.Language) {
 		v.add("site.language", "language must be a tag like en or fr-CA, got %q", s.Language)
 	}
