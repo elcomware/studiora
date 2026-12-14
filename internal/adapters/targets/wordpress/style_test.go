@@ -121,7 +121,7 @@ func TestListAndQuoteMatchTheCanvas(t *testing.T) {
 		design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "q"}})
 	css := customCSS(d)
 	for _, want := range []string{
-		":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-left: 1.5em; }",
+		":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }",
 		":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }",
 	} {
 		if !strings.Contains(css, want) {

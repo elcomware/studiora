@@ -130,3 +130,27 @@ func TestIconSVG(t *testing.T) {
 		t.Error("unknown icon drew something")
 	}
 }
+
+func TestListMarkerVocabulary(t *testing.T) {
+	for _, tc := range []struct {
+		nodeType NodeType
+		marker   string
+		valid    bool
+	}{
+		{NodeList, "circle", true},
+		{NodeList, "arrow", true},
+		{NodeList, "check", true},
+		{NodeList, "none; color: red", false},
+		{NodeParagraph, "circle", false},
+	} {
+		d := load(t, "simple")
+		node := Node{Type: tc.nodeType, Props: map[string]string{"marker": tc.marker}}
+		if tc.nodeType == NodeList {
+			node.Children = []Node{{Type: NodeListItem, Props: map[string]string{"text": "One"}}}
+		}
+		d.Pages[0].Nodes = append(d.Pages[0].Nodes, node)
+		if found := issues(t, d); (len(found) == 0) != tc.valid {
+			t.Errorf("%s with %q (valid=%v) unexpected issues: %v", tc.nodeType, tc.marker, tc.valid, found)
+		}
+	}
+}

@@ -34,7 +34,11 @@ func (w *blockWriter) list(n design.Node) {
 			start = ` start="` + esc(s) + `"`
 		}
 	}
-	class := join("wp-block-list", classed(n, attrs))
+	marker := stylecss.ListMarkerClass(n)
+	if marker != "" {
+		attrs["className"] = marker
+	}
+	class := join(join("wp-block-list", marker), classed(n, attrs))
 	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("list", attrs)
 	w.raw(fmt.Sprintf(`<%s%s class="%s"%s>`, tag, start, class, id))

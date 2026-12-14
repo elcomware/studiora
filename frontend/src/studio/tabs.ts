@@ -60,6 +60,7 @@ export type TabContext = {
   select: (path: string) => void;
   activateTab?: (id: string) => void;
   openHeroPatterns?: () => void;
+  openTemplateGallery?: () => void;
   showPanel: (p: Panel, focusId?: string, target?: { menuId?: string; partId?: string }) => void;
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
@@ -1314,6 +1315,10 @@ function baseTabs(ctx: TabContext): Tab[] {
               keywords: "outline tree nodes header footer layout",
               run: () => ctx.showPanel("structure"),
             },
+            ...(ctx.openTemplateGallery ? [{
+              id: "template-gallery", label: "Template gallery…", icon: "template" as const,
+              keywords: "choose page layout sketch preview templates design", opensDialog: true, run: ctx.openTemplateGallery,
+            }] : []),
           ],
         },
         {

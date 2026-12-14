@@ -29,6 +29,7 @@ const overlayCSS = `
 
 export function Canvas(props: {
   projectID: string;
+  previewOnly?: boolean;
   design: Doc;
   pageId: string;
   view: PostView;
@@ -147,7 +148,7 @@ export function Canvas(props: {
     const overlay = doc.createElement("style");
     overlay.setAttribute("data-canvas-overlay", "");
     overlay.textContent = overlayCSS;
-    doc.head.appendChild(overlay);
+    if (!props.previewOnly) doc.head.appendChild(overlay);
     const track = () => {
       setScrollY(win.scrollY);
       setPageHeight(doc.documentElement.scrollHeight);
@@ -156,6 +157,7 @@ export function Canvas(props: {
       if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
+      if (current.current.previewOnly) return;
       const el = (event.target as Element | null)?.closest?.("[data-studiora]");
       setContext(null);
       onSelect.current(el?.getAttribute("data-studiora") ?? "");
@@ -239,7 +241,7 @@ export function Canvas(props: {
       doc.removeEventListener("keydown", shortcut, true);
       win.removeEventListener("scroll", track);
     };
-  }, [document, endpoint]);
+  }, [document, endpoint, props.previewOnly]);
 
   const { design, pageId, view } = props;
   useEffect(() => { setContext(null); }, [pageId, view]);
@@ -352,8 +354,8 @@ export function Canvas(props: {
         )}
         <iframe
           ref={frame}
-          className="canvas"
-          title={text("canvas.label")}
+          className={props.previewOnly ? "canvas template-preview-frame" : "canvas"}
+          title={text(props.previewOnly ? "templateGallery.actualCanvas" : "canvas.label")}
           src={endpoint}
           sandbox="allow-same-origin"
           onLoad={() => setDocument(frame.current?.contentDocument ?? null)}

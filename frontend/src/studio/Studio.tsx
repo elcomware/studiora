@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
@@ -38,11 +38,13 @@ import { Ribbon } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { ToolDialog } from "./ToolDialog";
 import { ContainerPicker } from "./ContainerPicker";
-import { HeroPatterns } from "./HeroPatterns";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { PageSettings } from "./PageSettings";
 import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
+
+const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
+const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
 // a ribbon of site-region tabs over an outline (pages, templates, parts),
@@ -102,7 +104,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
@@ -427,6 +429,7 @@ export function Studio(props: StudioProps) {
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
+      openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
       addPage: async () => {
         const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
@@ -844,6 +847,7 @@ export function Studio(props: StudioProps) {
             key={tool.panel}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
+              tool.panel === "template-gallery" ? text("templateGallery.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
@@ -871,7 +875,8 @@ export function Studio(props: StudioProps) {
                 }
               }} />
             ) : tool.panel === "hero-patterns" ? (
-              tool.pageId && <HeroPatterns doc={doc} pageId={tool.pageId} onChoose={(node) => {
+              tool.pageId && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+              <HeroPatterns doc={doc} pageId={tool.pageId} onChoose={(node) => {
                 // Media preparation can outlive a save response. Build on the
                 // current draft and the page bound when the dialog opened.
                 const latest = docRef.current;
@@ -882,15 +887,28 @@ export function Studio(props: StudioProps) {
                 updateInspectorView({ tab: "layout" });
                 setTool(null);
               }} />
+              </Suspense>
+            ) : tool.panel === "template-gallery" ? (
+              <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+                <TemplateLibraryTool doc={doc} latestDoc={() => docRef.current} projectId={ws.manifest.id}
+                  pageId={tool.pageId ?? ""}
+                  onBack={() => setTool({ panel: "structure" })}
+                  onApply={(next) => { edit(next, ""); setTool(null); }} />
+              </Suspense>
             ) : tool.panel === "page-settings" ? (
               page && <PageSettings doc={doc} pageId={page.id} onChange={edit} />
             ) : tool.panel === "structure" ? (
+              <>
+              <button type="button" onClick={() => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined })}>
+                {text("templateGallery.title")}
+              </button>
               <StructureTool
                 doc={doc}
                 selected={selected}
                 onSelect={(path) => { setSelected(path); setTool(null); }}
                 onAdd={(scope, type) => { addNode(scope, type); setTool(null); }}
               />
+              </>
             ) : (
               <SitePanel
                 panel={tool.panel}

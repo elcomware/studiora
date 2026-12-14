@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { PropertySection } from "./PropertySection";
+import { ListMarkerField } from "./ListMarkerField";
 import { MeasurementInput } from "./MeasurementInput";
 import type { MeasurementKind, RenderedElement } from "./measurements";
 import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
@@ -26,6 +27,7 @@ type InspectorStyleView = {
   view: InspectorView;
   onView: (patch: Partial<InspectorView>) => void;
   layoutStart?: ReactNode;
+  appearanceStart?: ReactNode;
   appearanceEnd?: ReactNode;
 };
 
@@ -35,7 +37,8 @@ export function StyleEditor(props: {
   doc: Doc; path: string; rendered?: RenderedElement; previewDevice: PreviewDevice;
   inspector: InspectorStyleView; onChange: (d: Doc) => void;
 }) {
-  const { doc, path } = props;
+  const { doc, path, inspector } = props;
+  const { text } = useText();
   const node = getNode(doc, path);
   if (!node) return null;
   return (
@@ -47,7 +50,17 @@ export function StyleEditor(props: {
       whole={!!spec(node.type)?.container}
       rendered={props.rendered}
       previewDevice={props.previewDevice}
-      inspector={props.inspector}
+      inspector={node.type !== "list" ? inspector : {
+        ...inspector,
+        appearanceStart: (
+          <PropertySection title={text("list.marker.title")} icon="list"
+            open={inspector.view.folds.listMarker ?? true}
+            onOpen={(open) => inspector.onView({ folds: { listMarker: open } })}>
+            <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
+              onChange={(value) => props.onChange(setProp(doc, path, "marker", value))} />
+          </PropertySection>
+        ),
+      }}
       // Content-specific spacer height and image width win in target markup.
       omit={node.type === "spacer" ? ["boxHeight"] :
         node.type === "image" && node.props?.width ? ["boxWidth"] : undefined}
@@ -156,6 +169,7 @@ export function StyleFields(props: {
         <div key={tab} className="inspector-pane" id={`${inspector.id}-${tab}`} role="tabpanel"
           aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab}>
           {tab === "layout" && inspector.layoutStart}
+          {tab === "appearance" && inspector.appearanceStart}
           {renderSections(tab)}
           {tab === "appearance" && inspector.appearanceEnd}
         </div>

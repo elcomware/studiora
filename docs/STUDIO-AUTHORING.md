@@ -45,3 +45,32 @@ publishing.
 Pattern insertion is a single undo step. The result is ordinary Studiora
 design nodes backed by the existing HTML and WordPress exporters. It
 does not add a schema version, a separate renderer or a media service.
+
+## Preview a page layout without changing the site
+
+Open **Content → Template gallery…**, or choose **Template gallery** in
+**Templates and parts**. Compare the layouts already in the project with
+three adjustable suggestions: Landing canvas, Editorial page, and Page
+with sidebar. The first view is a labelled structure sketch. Choose
+**Preview actual page** for your real text, media and shared regions at
+desktop or phone width. Preview is read-only and never saves the choice.
+
+**Copy layout to this page** makes a separate, undoable template copy and
+changes only the open page's assignment. It does not replace content,
+colours, fonts or menus. Shared header/footer parts stay linked where the
+chosen layout uses them, so editing a shared part can still affect other
+pages. The Landing canvas omits the template title: give the main content a
+heading of its own when using it.
+
+## Add a page to navigation or style a list
+
+In **Content → Page settings → Navigation menus**, publish the page, choose
+a menu, pick **Top level** or a published parent item, and confirm **Add to
+menu**. The pane shows existing placements and avoids duplicate links in
+the same menu. Add the menu itself to the site separately if it isn't
+placed yet.
+
+A List stays a List. In **Content**, choose bulleted or numbered and the
+starting number. In **Appearance**, an unordered list can choose a dot,
+ring, square, arrow, check, star or diamond. Switching to numbered use
+keeps native numbers and remembers the unordered marker for later.

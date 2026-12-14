@@ -44,6 +44,15 @@ desktop too unless `@desktop` overrides it; mobile never cascades upward.
 Device suffixes are allowed on responsive style properties and on the
 content props `gap`, `width`, `align`, `layout`, `justify`.
 
+**List markers (additive).** A `list` node may store `marker`: unset
+(theme default), `disc`, `circle`, `square`, `arrow`, `check`, `star` or
+`diamond`. This is a whole-list visual choice at all sizes, not list content.
+Unordered lists keep native `<ul>/<li>` semantics and show the chosen
+marker. Ordered lists always keep native `<ol>` numbering and `start`;
+a stored marker stays dormant until the list is unordered again. Canvas,
+HTML and WordPress/WooCommerce use the same fixed styles (no external
+icons or scripts). Drupal exports a theme, not authored page/list content.
+
 **Strict properties.** Each node type lists the content properties it
 accepts (`Spec.Props`). Any other property is refused by validation, so no
 target can drop one silently.

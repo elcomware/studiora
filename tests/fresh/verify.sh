@@ -224,7 +224,11 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"
   wp plugin deactivate wordpress-importer >/dev/null
-  pass "portable content imports natively; existing pages, draft state and bundled media are preserved"
+  if ! grep -Eq '<ul[^>]+class="[^"]*studiora-marker-check[^"]*"' <<<"$imported" ||
+    [[ $imported != *'Native marked list item'* || $imported != *'ul.studiora-marker-check > li'* ]]; then
+    fail "imported native list lost its chosen marker or theme CSS (HTML: $(save content-marker "$imported"))"
+  fi
+  pass "portable content imports natively; existing pages, draft state, bundled media and native list markers are preserved"
 
   [[ $imported == *'<title>Fresh launch search title</title>'* &&
      $imported == *'property="og:description" content="Native discovery description"'* &&

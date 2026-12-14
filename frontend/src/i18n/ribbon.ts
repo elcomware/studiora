@@ -347,6 +347,7 @@ const captions: Record<string, string> = {
   "Mobile only (under 600px)": "Mobile uniquement (moins de 600 px)",
   Tagline: "Slogan",
   Template: "Modèle",
+  "Template gallery…": "Galerie des mises en page…",
   "Templates and parts": "Modèles et parties",
   Text: "Texte",
   "Text and tables": "Texte et tableaux",

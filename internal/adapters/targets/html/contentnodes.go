@@ -6,6 +6,7 @@ import (
 
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
 
@@ -32,7 +33,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 			start = ` start="` + esc(s) + `"`
 		}
 	}
-	r.w("<%s%s%s%s>", tag, classAttr("list", sc), start, m)
+	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n)), start, m)
 	for i, c := range n.Children {
 		r.w("<li%s%s>%s</li>", classAttr(styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), richText(c))
 	}

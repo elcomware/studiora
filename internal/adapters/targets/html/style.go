@@ -157,7 +157,7 @@ body > :not(.skip-link) + *,
    still separates a list, quote or video from what comes before it, as
    WordPress's block gap does. */
 :where(.list, .quote, .video) { margin: 0; }
-.list { padding-left: 1.5em; }
+.list { padding-inline-start: 1.5em; }
 .quote { padding-left: 1.25em; border-left: 4px solid currentColor; }
 .quote p { font-size: var(--studiora-quote-font-size, var(--title-size)); }
 .quote cite { display: block; margin-top: .5rem; font-size: var(--size-small, .875rem); font-style: normal; }
@@ -202,6 +202,7 @@ body > :not(.skip-link) + *,
 `)
 	elementRules(&b, t, preview)
 	nodeRules(&b, d, preview)
+	b.WriteString(stylecss.ListMarkerCSS())
 	b.WriteString(stylecss.BackgroundVideoCSS)
 	if consent.Uses(d) || consent.UsesRatio(d) {
 		b.WriteString(consent.CSS)

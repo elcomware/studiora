@@ -2,6 +2,7 @@ import { copyPageLayout, templateFor } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
 import { PropertySection } from "./PropertySection";
+import { PageMenuPlacement } from "./PageMenuPlacement";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
 
 export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, select?: string) => void }) {
@@ -102,6 +103,9 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
           )}
         </PropertySection>
       )}
+      <PropertySection title={text("studio.pageMenuSection")} icon="menu" open>
+        <PageMenuPlacement key={page.id} doc={doc} page={page} onChange={props.onChange} />
+      </PropertySection>
       <PropertySection title={text("studio.seo")} icon="search">
         <div className="field compact">
           <label htmlFor="pg-seo-title">{text("studio.seoTitle")}</label>

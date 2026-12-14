@@ -26,7 +26,7 @@ const (
 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
 	// Content, batch S3
-	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start
+	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start, marker
 	NodeListItem  NodeType = "list-item"  // props: text, rich
 	NodeQuote     NodeType = "quote"      // props: text, rich, cite, align
 	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
@@ -82,6 +82,9 @@ type Spec struct {
 	Parent NodeType
 }
 
+// ListMarkers are portable, cosmetic alternatives for unordered lists.
+var ListMarkers = []string{"disc", "circle", "square", "arrow", "check", "star", "diamond"}
+
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
 	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap"}, Allowed: map[string][]string{
@@ -115,7 +118,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSocialLink: {Required: []string{"service", "url"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
 		Allowed: map[string][]string{"service": SocialServices}},
 	NodeCopyright: {Props: []string{"holder", "from"}},
-	NodeList: {Container: true, Props: []string{"ordered", "start"}, Allowed: map[string][]string{"ordered": {"", "true"}},
+	NodeList: {Container: true, Props: []string{"ordered", "start", "marker"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...)},
 		Children: NodeListItem},
 	NodeListItem:  {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
 	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},

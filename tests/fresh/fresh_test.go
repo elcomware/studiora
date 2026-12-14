@@ -193,6 +193,9 @@ func portableContent(d *design.Document) []string {
 	d.Pages[1].SEO = &design.PageSEO{NoIndex: true}
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
+		design.Node{Type: design.NodeList, Props: map[string]string{"marker": "check"}, Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked list item"}},
+		}},
 		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset"}},
 		design.Node{Type: design.NodeContactForm, Props: map[string]string{
 			"nameLabel": "Your full name", "submitLabel": "Send test enquiry", "privacyPage": d.Pages[1].ID,
