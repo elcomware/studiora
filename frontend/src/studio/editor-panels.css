@@ -94,3 +94,7 @@
 .inspector-icon-options label:hover span { background: var(--hover); }
 .inspector-icon-options input:checked + span { border-color: var(--accent); color: var(--accent); }
 .inspector-icon-options input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.custom-columns { margin-block: 8px; }
+.custom-columns > summary { margin-block: 4px; cursor: pointer; }
+.custom-columns > .field { margin-block: 6px; }

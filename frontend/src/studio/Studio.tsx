@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
-import { getPrefs, usePrefs } from "../prefs";
+import { getPrefs, setPrefs, usePrefs } from "../prefs";
+import { previewStyleDevice } from "./styles";
 import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
@@ -95,7 +96,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers"; focusId?: string; columnsOnly?: boolean; anchor?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
@@ -273,8 +274,22 @@ export function Studio(props: StudioProps) {
 
   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
+  const toggleRibbon = useCallback(() => {
+    setPrefs({ ribbonCollapsed: !getPrefs().ribbonCollapsed });
+  }, []);
   const onKey = useCallback((e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
+    if (e.key === "F1" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.defaultPrevented &&
+      !e.isComposing && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+      e.preventDefault();
+      if (!e.repeat) {
+        // Hiding the command row must not strand a keyboard user in it.
+        if (target?.closest?.("#ribbon-panel"))
+          window.document.querySelector<HTMLElement>('.ribbon [role="tab"][aria-selected="true"]')?.focus();
+        toggleRibbon();
+      }
+      return;
+    }
     if (e.defaultPrevented || e.isComposing || target?.isContentEditable || target?.closest?.('dialog[open], [role="dialog"], [role="alertdialog"], [role="textbox"]') ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
     if (e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -301,7 +316,7 @@ export function Studio(props: StudioProps) {
     else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
     else return;
     e.preventDefault();
-  }, []);
+  }, [toggleRibbon]);
   useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -402,8 +417,8 @@ export function Studio(props: StudioProps) {
       page,
       selected,
       select: setSelected,
-      showPanel: (panel, focusId) => setTool({ panel, focusId }),
-      openContainers: (columnsOnly) => setTool({ panel: "containers", columnsOnly }),
+      showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
+      openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       edit,
       addPage: async () => {
         const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
@@ -520,6 +535,8 @@ export function Studio(props: StudioProps) {
         <Ribbon
           tabs={tabs}
           active={activeTab}
+          collapsed={prefs.ribbonCollapsed}
+          onToggleCollapsed={toggleRibbon}
           fileOpen={fileOpen}
           onFile={() => {
             setFilePane("recent");
@@ -784,7 +801,7 @@ export function Studio(props: StudioProps) {
                 path={selected}
                 issues={selectedIssues}
                 rendered={rendered?.path === selected ? rendered : undefined}
-                previewDevice={device >= 1024 ? "desktop" : device >= 600 ? "tablet" : ""}
+                previewDevice={previewStyleDevice(device)}
                 onChange={edit}
               />
             ) : (
@@ -842,6 +859,8 @@ export function Studio(props: StudioProps) {
             ) : (
               <SitePanel
                 panel={tool.panel}
+                menuId={tool.menuId}
+                partId={tool.partId}
                 doc={doc}
                 onChange={(next, path) => { edit(next, path); if (path !== undefined) setTool(null); }}
                 onInsertImage={insertImage}

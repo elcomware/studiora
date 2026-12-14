@@ -13,13 +13,14 @@ import (
 //
 // Every node accepts the style properties in StyleProps. A style property
 // may carry a device suffix, "padding@tablet", to override the base value
-// from that breakpoint up: styles are mobile first, the base value applies
-// everywhere and overrides apply at and above their breakpoint.
+// from that breakpoint up. The base applies everywhere, while @mobile
+// is an optional override only below the tablet breakpoint.
 
 // Device is a breakpoint name used as a property suffix.
 type Device string
 
 const (
+	DeviceMobile  Device = "mobile"
 	DeviceTablet  Device = "tablet"
 	DeviceDesktop Device = "desktop"
 )
@@ -31,7 +32,8 @@ type Breakpoint struct {
 	MinWidth string
 }
 
-// Breakpoints in ascending order.
+// Cumulative minimum-width breakpoints in ascending order. Mobile-only
+// declarations are bounded by the first breakpoint instead.
 var Breakpoints = []Breakpoint{{DeviceTablet, "600px"}, {DeviceDesktop, "1024px"}}
 
 // StyleKind says how a style value is written and checked.
@@ -48,6 +50,7 @@ const (
 	KindImage                     // safe URL or a file under assets/
 	KindVideo                     // safe URL or a file under assets/, .mp4 .webm or .ogv (S5)
 	KindAngle                     // whole degrees from -180 to 180 (S6b)
+	KindPercent                   // whole percent from 0 to 100, without %
 )
 
 // StyleProp describes one style property.
@@ -91,13 +94,15 @@ var StyleProps = map[string]StyleProp{
 	// hidden hides the node, usually per device: "hidden@desktop": "true".
 	"hidden": {Kind: KindEnum, Values: []string{"true", "false"}},
 	// S5: region depth (atlas Effects, Texture, Fixed/Scroll, Video).
-	"gradientFrom":         {Kind: KindColor},
-	"gradientTo":           {Kind: KindColor},
-	"gradientAngle":        {Kind: KindEnum, Values: []string{"0", "45", "90", "135", "180", "225", "270", "315"}},
-	"texture":              {Kind: KindEnum, Values: []string{"dots", "grid", "lines", "diagonal", "cross"}},
-	"textureTone":          {Kind: KindEnum, Values: []string{"dark", "light"}},
-	"backgroundAttachment": {Kind: KindEnum, Values: []string{"scroll", "fixed"}},
-	"backgroundVideo":      {Kind: KindVideo},
+	"gradientFrom":             {Kind: KindColor},
+	"gradientTo":               {Kind: KindColor},
+	"gradientAngle":            {Kind: KindEnum, Values: []string{"0", "45", "90", "135", "180", "225", "270", "315"}},
+	"texture":                  {Kind: KindEnum, Values: []string{"dots", "grid", "lines", "diagonal", "cross"}},
+	"textureTone":              {Kind: KindEnum, Values: []string{"dark", "light"}},
+	"backgroundAttachment":     {Kind: KindEnum, Values: []string{"scroll", "fixed"}},
+	"backgroundVideo":          {Kind: KindVideo},
+	"backgroundOverlay":        {Kind: KindColor},
+	"backgroundOverlayOpacity": {Kind: KindPercent},
 	// S6b: rotation and entrance animation (atlas: Angle, Entrance effects).
 	// An animation plays once as the page opens, never with
 	// prefers-reduced-motion; animationDelay is in milliseconds.
@@ -190,6 +195,9 @@ func SplitProp(name string) (base string, device Device) {
 
 // KnownDevice reports whether d is a breakpoint name.
 func KnownDevice(d Device) bool {
+	if d == DeviceMobile {
+		return true
+	}
 	for _, b := range Breakpoints {
 		if b.Device == d {
 			return true
@@ -241,6 +249,7 @@ func SortedKeys(m map[string]string) []string {
 
 var (
 	numberRe   = regexp.MustCompile(`^[0-9](\.[0-9]+)?$`)
+	percentRe  = regexp.MustCompile(`^[0-9]{1,3}$`)
 	angleRe    = regexp.MustCompile(`^-?[0-9]{1,3}$`)
 	boxPartRe  = regexp.MustCompile(`^(0|-?[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
 	signedLen  = regexp.MustCompile(`^(0|-?[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
@@ -295,6 +304,10 @@ func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
 	case KindNumber:
 		if !numberRe.MatchString(val) {
 			return fmt.Sprintf("%s must be a unitless number like 1.6", name)
+		}
+	case KindPercent:
+		if n, err := strconv.Atoi(val); err != nil || !percentRe.MatchString(val) || n > 100 {
+			return fmt.Sprintf("%s must be a whole percent from 0 to 100, got %q", name, val)
 		}
 	case KindAngle:
 		if !angleRe.MatchString(val) {

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("ribbon sets the Tablet breakpoint in French and inserts rows into the visible post template", async ({ page }) => {
+test("ribbon opens responsive styles in French and inserts rows into the visible post template", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).first().click();
   const next = page.getByRole("button", { name: "Next" });
@@ -53,7 +53,15 @@ test("ribbon sets the Tablet breakpoint in French and inserts rows into the visi
   await expect(tablet).toBeHidden();
   await expect(tablet).toHaveAttribute("aria-pressed", "false");
   await page.locator('[data-command="box-devices"]').click();
-  await expect(tablet).toBeVisible();
+  const allSizes = page.locator('.inspector [data-breakpoint="all"]');
+  await expect(allSizes).toBeFocused();
+  await expect(allSizes).toHaveAttribute("aria-pressed", "true");
+  const mobile = page.locator('.inspector [data-breakpoint="mobile"]');
+  await expect(mobile).toHaveAttribute("title", "Mobile uniquement (moins de 600 px)");
+  await tablet.click();
+  await expect(tablet).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[data-command="box-devices"]').click();
+  await expect(tablet).toBeFocused();
   await expect(tablet).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("tab", { name: "Conteneur", exact: true }).click();
   await page.getByRole("button", { name: "Ajouter un conteneur…" }).click();
@@ -229,4 +237,63 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   await expect(inspector.getByLabel("Label (empty: decorative)", { exact: true })).toBeVisible();
   expect(await frame.evaluate((el: HTMLIFrameElement & { beforeIcon?: Document }) =>
     el.beforeIcon === el.contentDocument)).toBe(true);
+});
+
+test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  const next = page.getByRole("button", { name: "Next" });
+  await next.click();
+  await page.getByLabel("Project name").fill("Folded Ribbon");
+  await next.click();
+  await next.click();
+  await page.getByRole("radio", { name: /^Simple business/ }).check();
+  await next.click();
+  await page.getByRole("button", { name: "Choose folder…" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Open Studio" }).click();
+
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  const elements = ribbon.getByRole("tab", { name: "Elements", exact: true });
+  const panel = page.locator("#ribbon-panel");
+  const collapse = page.getByRole("button", { name: "Collapse ribbon", exact: true });
+  const expand = page.getByRole("button", { name: "Expand ribbon", exact: true });
+  await expect(collapse).toHaveAttribute("aria-keyshortcuts", "Control+F1");
+  await collapse.click();
+  await expect(panel).toBeHidden();
+  await expect(elements).toBeVisible();
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  const canvas = page.locator("iframe.canvas");
+  const canvasHeight = await canvas.boundingBox();
+
+  await elements.click();
+  await expect(panel.getByRole("button", { name: "Add container…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep ribbon open", exact: true })).toHaveAttribute("aria-expanded", "true");
+  expect((await canvas.boundingBox())?.height).toBeCloseTo(canvasHeight!.height, 0);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(elements).toBeFocused();
+
+  await elements.click();
+  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" }).click();
+  await expect(panel).toBeHidden();
+  await page.keyboard.press("Control+F1");
+  await expect(panel).toBeVisible();
+  await expect(collapse).toBeVisible();
+
+  await elements.dblclick();
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await expect(expand).toBeVisible();
+  await expect(panel).toBeHidden();
+
+  await elements.click();
+  await panel.getByRole("button", { name: "Add container…" }).click();
+  const picker = page.getByRole("dialog", { name: "Add container" });
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Control+F1");
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(elements).toBeFocused();
 });

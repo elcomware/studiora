@@ -1,4 +1,4 @@
-import { columnLayouts, getNode, insert, insertable, makeRow, parentOf, parsePath, spec, type Doc } from "./doc";
+import { columnWidths, getNode, insert, insertable, makeRow, parentOf, parsePath, spec, type Doc } from "./doc";
 
 export type ContainerPlacement = { into: string; relation: "inside" | "after" | "end"; anchor: string; index?: number };
 
@@ -25,7 +25,8 @@ export function containerPlacement(doc: Doc, selected: string, fallback: string,
     // either container. Keep the insertion in the same part/page/template.
     fallback = `${parsed.scope}:${parsed.id}`;
   }
-  if (anchored) return null;
+  if (anchored) return parsed && !parsed.indexes.length && allowed(selected) ?
+    { into: selected, relation: "end", anchor: selected } : null;
   return allowed(fallback) ? { into: fallback, relation: "end", anchor: fallback } : null;
 }
 
@@ -33,6 +34,6 @@ export function insertContainer(doc: Doc, target: ContainerPlacement, choice: st
   const layout = choice === "group" ? "stack" : choice === "group-row" ? "row" :
     choice === "group-constrained" ? "constrained" : "";
   const node = layout ? { ...spec("group")!.make(doc), props: { layout } } :
-    columnLayouts.some(({ id }) => id === choice) ? makeRow(choice) : null;
+    columnWidths(choice) ? makeRow(choice, true) : null;
   return node ? insert(doc, target.into, node, target.index) : null;
 }

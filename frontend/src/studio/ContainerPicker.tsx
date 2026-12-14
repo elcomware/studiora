@@ -1,6 +1,7 @@
 import { useText } from "../i18n/InterfaceLanguage";
 import { columnLayouts, getNode, parsePath, spec, type Doc } from "./doc";
 import type { ContainerPlacement } from "./containerPlacement";
+import { ColumnRatioField } from "./ColumnRatioField";
 import { Icon } from "./icons";
 import "./container-picker.css";
 
@@ -11,10 +12,10 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
   if (!target) return <p>{text("containers.noTarget")}</p>;
   const p = parsePath(target.anchor);
   const node = getNode(doc, target.anchor);
-  const name = node ? caption(spec(node.type)?.label ?? node.type) :
-    p?.scope === "page" ? doc.pages?.find((x) => x.id === p.id)?.title :
+  const scopeName = p?.scope === "page" ? doc.pages?.find((x) => x.id === p.id)?.title :
     p?.scope === "template" ? doc.templates?.find((x) => x.id === p.id)?.name :
     doc.parts?.find((x) => x.id === p?.id)?.name;
+  const name = node ? [scopeName, caption(spec(node.type)?.label ?? node.type)].filter(Boolean).join(" / ") : scopeName;
   return <div className="container-picker">
     <p>{text(target.relation === "inside" ? "containers.inside" :
       target.relation === "after" ? "containers.after" : "containers.end", { name: name ?? "" })}</p>
@@ -46,6 +47,7 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
           </button>
         ))}
       </div>
+      <ColumnRatioField adding onApply={onChoose} />
     </section>
   </div>;
 }

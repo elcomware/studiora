@@ -51,4 +51,33 @@ describe("placing new containers", () => {
     expect(containerPlacement(doc, "template:single/0/99", "page:home", true)).toBeNull();
     expect(containerPlacement(doc, "template:single/1/0", "page:home", true)).toBeNull();
   });
+
+  it("creates empty 1:4 columns inside the active header, then stacks real nested boxes", () => {
+    const header = containerPlacement(doc, "part:header/0", "page:home", true)!;
+    const row = insertContainer(doc, header, "ratio:1:4")!;
+    expect(row.path).toBe("part:header/0/0");
+    expect(getNode(row.doc, row.path)?.children).toEqual([
+      { type: "column", props: { width: "20%" }, children: [] },
+      { type: "column", props: { width: "80%" }, children: [] },
+    ]);
+    const cell = containerPlacement(row.doc, row.path + "/0", "page:home", true)!;
+    const identity = insertContainer(row.doc, cell, "group")!;
+    expect(identity.path).toBe(row.path + "/0/0");
+    const links = containerPlacement(identity.doc, row.path + "/1", "page:home", true)!;
+    const nested = insertContainer(identity.doc, links, "4")!;
+    expect(nested.path).toBe(row.path + "/1/0");
+    expect(getNode(nested.doc, nested.path)?.children).toHaveLength(4);
+    expect(nested.doc.pages).toEqual(doc.pages);
+  });
+
+  it("refuses malformed ratios and supports ordinary empty editorial boxes", () => {
+    const target = containerPlacement(doc, "part:header/0", "page:home", true)!;
+    for (const invalid of ["ratio:1:0", "ratio:1::4", "ratio:NaN:4", "ratio:1:4;display:none", "equal:13"]) {
+      expect(insertContainer(doc, target, invalid)).toBeNull();
+    }
+    const result = insertContainer(doc, target, "equal:7")!;
+    expect(getNode(result.doc, result.path)?.children).toEqual(Array.from({ length: 7 }, () => ({
+      type: "column", children: [],
+    })));
+  });
 });

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { askConfirm } from "../dialogs";
 import { Desktop, errorMessage, type Asset } from "../api";
 import { Icon } from "./icons";
@@ -111,6 +111,15 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
   const assets = useAssetsContext();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const onUploaded = useRef(props.onUploaded);
+  // A media upload can finish after autosave or another edit. Apply it
+  // using the mounted field's current document, not its old callback.
+  // A field removed or switched away from during the upload leaves the
+  // file in Media without changing a different block.
+  useLayoutEffect(() => {
+    onUploaded.current = props.onUploaded;
+    return () => { onUploaded.current = undefined; };
+  }, [props.onUploaded]);
   if (!assets) return null;
   return (
     <>
@@ -148,7 +157,7 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
           let last: Asset | null = null;
           for (const f of files) last = (await assets.upload(f)) ?? last;
           setBusy(false);
-          if (last) props.onUploaded?.(last);
+          if (last) onUploaded.current?.(last);
         }}
       />
     </>

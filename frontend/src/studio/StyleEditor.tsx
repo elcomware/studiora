@@ -7,18 +7,20 @@ import { getNode, setProp, spec, type DNode, type Doc } from "./doc";
 import {
   devices,
   inheritedStyle,
+  matchesRenderedStyle,
   spacingChoices,
   styleCount,
   styleKey,
   styleSections,
   wholeProps,
   type Device,
+  type PreviewDevice,
   type StyleProp,
 } from "./styles";
 
 // StyleEditor (Format › Box styles, R3): the style properties of the
-// selected element, for all sizes or from tablet / desktop up.
-export function StyleEditor(props: { doc: Doc; path: string; rendered?: RenderedElement; previewDevice: Device; onChange: (d: Doc) => void }) {
+// selected element, for all sizes or a specific device scope.
+export function StyleEditor(props: { doc: Doc; path: string; rendered?: RenderedElement; previewDevice: PreviewDevice; onChange: (d: Doc) => void }) {
   const { doc, path } = props;
   const node = getNode(doc, path);
   if (!node) return null;
@@ -53,7 +55,7 @@ export function StyleFields(props: {
   sections?: string[];
   rendered?: RenderedElement;
   openDimensions?: boolean;
-  previewDevice?: Device;
+  previewDevice?: PreviewDevice;
   omit?: string[];
   // whole: offer wholeProps (a container or the page body), on All only.
   whole?: boolean;
@@ -89,7 +91,7 @@ export function StyleFields(props: {
               onClick={() => setDevice(d.id)}
               title={caption(d.label)}
             >
-              {text(d.id === "" ? "style.allDevices" : d.id === "tablet" ? "studio.device.tablet" : "studio.device.desktop")}
+              {text(d.message)}
               {n > 0 && <small className="count"> {number.format(n)}</small>}
             </button>
           );
@@ -119,9 +121,7 @@ export function StyleFields(props: {
             .filter((p) => !props.omit?.includes(p.key) && (!wholeProps.includes(p.key) || (props.whole && device === "")))
             .map((p) => {
               const key = styleKey(p.key, device);
-              const previewMatches = device === props.previewDevice ||
-                (device === "" && !values[styleKey(p.key, "tablet")] &&
-                  (props.previewDevice !== "desktop" || !values[styleKey(p.key, "desktop")]));
+              const previewMatches = matchesRenderedStyle(holder, p.key, device, props.previewDevice);
               return (
                 <StyleControl
                   key={key}
@@ -132,6 +132,8 @@ export function StyleFields(props: {
                   inherited={inheritedStyle(holder, p.key, device)}
                   rendered={previewMatches ? props.rendered?.values : undefined}
                   spacingList={listId}
+                  gradient={!!(values[styleKey("gradientFrom", device)] || values.gradientFrom) &&
+                    !!(values[styleKey("gradientTo", device)] || values.gradientTo)}
                   onChange={(v) => props.onSet(key, v)}
                 />
               );
@@ -149,6 +151,7 @@ function StyleControl(props: {
   value: string;
   inherited: string;
   rendered?: Record<string, string>;
+  gradient?: boolean;
   spacingList: string;
   onChange: (v: string) => void;
 }) {
@@ -200,6 +203,11 @@ function StyleControl(props: {
       break;
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;
+      break;
+    case "percent":
+      control = <input id={id} type="number" min="0" max="100" step="1" value={value}
+        placeholder={props.inherited || (props.gradient ? "100" : "45")}
+        onChange={(e) => props.onChange(e.target.value)} />;
       break;
     case "angle":
       control = stepper("angle", "0");

@@ -80,3 +80,30 @@ func TestBoxDimensionsCompileAndKeepColumnBasisDistinct(t *testing.T) {
 		}
 	}
 }
+
+func TestMobileOverridesDoNotCascadeToLargerScreens(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeGroup, ".x", map[string]string{
+		"padding": "1rem", "padding@mobile": "2rem", "padding@tablet": "3rem", "hidden@mobile": "true",
+		"animation@mobile": "rise", "backgroundImage": "assets/base.png",
+		"backgroundImage@mobile": "assets/phone.png", "gradientFrom": "ink", "gradientTo": "ink",
+		"gradientAngle@tablet": "45",
+	})
+	css := b.String()
+	for _, want := range []string{
+		"@media (width < 600px) and (prefers-reduced-motion: no-preference) {\n  .x { animation-name: studiora-enter-rise;",
+		"@media (width < 600px) {\n  .x { padding: 2rem; }",
+		"@media (width < 600px) {\n  .x { display: none !important; }",
+		"@media (min-width: 600px) {\n  .x { padding: 3rem; }",
+		`linear-gradient(45deg, C(ink), C(ink)), url("../assets/base.png")`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in:\n%s", want, css)
+		}
+	}
+	for _, marker := range []string{"phone.png", "display: none !important", "animation-name: studiora-enter-rise"} {
+		if strings.Count(css, marker) != 1 {
+			t.Errorf("phone-only %q leaked or was absent:\n%s", marker, css)
+		}
+	}
+}

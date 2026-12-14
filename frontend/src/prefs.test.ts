@@ -21,6 +21,12 @@ describe("preferences", () => {
     expect(getPrefs(s)).toEqual({ ...defaultPrefs, interfaceLocale: "fr" });
     expect(parsePrefs('{"interfaceLocale":"fr-CA"}').interfaceLocale).toBe("en");
   });
+  it("persists the ribbon display without changing project or interface preferences", () => {
+    const s = memory();
+    setPrefs({ ribbonCollapsed: true }, s);
+    expect(getPrefs(s)).toEqual({ ...defaultPrefs, ribbonCollapsed: true });
+    expect(parsePrefs('{"ribbonCollapsed":"true"}').ribbonCollapsed).toBe(false);
+  });
   it("ignore damaged, unknown and out-of-range values", () => {
     expect(parsePrefs("{not json")).toEqual(defaultPrefs);
     expect(parsePrefs(JSON.stringify({ autosaveMs: 5, rulers: "no", extra: 1 }))).toEqual(defaultPrefs);

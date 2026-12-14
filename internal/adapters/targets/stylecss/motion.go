@@ -23,7 +23,7 @@ var entranceStart = map[string]string{
 	"slide-right": "translate: .75rem 0",
 }
 
-func writeEntranceRules(b *strings.Builder, selector, minWidth string, props map[string]string) {
+func writeEntranceRules(b *strings.Builder, selector, widthQuery string, props map[string]string) {
 	var declarations []string
 	if effect := props["animation"]; entranceStart[effect] != "" {
 		declarations = append(declarations,
@@ -42,8 +42,8 @@ func writeEntranceRules(b *strings.Builder, selector, minWidth string, props map
 		return
 	}
 	query := motionAllowed
-	if minWidth != "" {
-		query = "(min-width: " + minWidth + ") and " + query
+	if widthQuery != "" {
+		query = widthQuery + " and " + query
 	}
 	fmt.Fprintf(b, "@media %s {\n  %s { %s; }\n}\n", query, selector, strings.Join(declarations, "; "))
 }

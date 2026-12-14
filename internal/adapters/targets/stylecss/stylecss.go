@@ -6,13 +6,14 @@
 // Every node with style properties, or with per-device layout props, gets a
 // class named after a hash of those properties, so equal styles share one
 // rule and output stays stable. Rules are mobile first: the base value, then
-// one min-width media query per breakpoint. hidden is worked out per device
+// a disjoint mobile-only query, then min-width queries. Hidden is worked out per device
 // range so a node hidden on desktop only is never hidden on a phone.
 package stylecss
 
 import (
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"slices"
 	"strings"
 
@@ -208,7 +209,7 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 		imageSelector = sel + ":not(." + BackgroundVideoHost + "), " + sel + "." + BackgroundVideoHost + "::before"
 	}
 	background := map[string]string{}
-	tier := func(over map[string]string) (ordinary, images []string) {
+	tier := func(over, background map[string]string) (ordinary, images []string) {
 		if !depth {
 			return o.Declarations(t, nt, over), nil
 		}
@@ -234,19 +235,18 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 			fmt.Fprintf(b, "%s%s { %s; }\n", indent, selector, strings.Join(declarations, "; "))
 		}
 	}
-	ordinary, images := tier(byDev[""])
+	ordinary, images := tier(byDev[""], background)
 	write("", sel, ordinary)
 	write("", imageSelector, images)
 	writeEntranceRules(b, sel, "", byDev[""])
-	for _, bp := range design.Breakpoints {
-		over := byDev[bp.Device]
-		writeEntranceRules(b, sel, bp.MinWidth, over)
-		ordinary, images := tier(over)
+	writeOverride := func(query string, over, backdrop map[string]string) {
+		writeEntranceRules(b, sel, query, over)
+		ordinary, images := tier(over, backdrop)
 		constrained := over["layout"] == "constrained"
 		if len(ordinary) == 0 && len(images) == 0 && !constrained {
-			continue
+			return
 		}
-		fmt.Fprintf(b, "@media (min-width: %s) {\n", bp.MinWidth)
+		fmt.Fprintf(b, "@media %s {\n", query)
 		write("  ", sel, ordinary)
 		write("  ", imageSelector, images)
 		if constrained {
@@ -254,6 +254,17 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 		}
 		b.WriteString("}\n")
 	}
+	mobileQuery := "(width < " + design.Breakpoints[0].MinWidth + ")"
+	mobile := byDev[design.DeviceMobile]
+	if len(mobile) != 0 {
+		// A phone backdrop branches off the base, not into the layers
+		// inherited by the cumulative tablet and desktop breakpoints.
+		writeOverride(mobileQuery, mobile, maps.Clone(background))
+	}
+	for _, bp := range design.Breakpoints {
+		writeOverride("(min-width: "+bp.MinWidth+")", byDev[bp.Device], background)
+	}
+
 	hidden := "false"
 	hide := "display: none !important"
 	if o.Preview {
@@ -267,10 +278,16 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 		if v := byDev[dev]["hidden"]; v != "" {
 			hidden = v
 		}
-		if hidden != "true" {
+		tierHidden := hidden
+		q := tierQuery(i)
+		if i == 0 && mobile["hidden"] != "" {
+			tierHidden = mobile["hidden"]
+			q = mobileQuery
+		}
+		if tierHidden != "true" {
 			continue
 		}
-		if q := tierQuery(i); q != "" {
+		if q != "" {
 			fmt.Fprintf(b, "@media %s {\n  %s { %s; }\n}\n", q, sel, hide)
 		} else {
 			fmt.Fprintf(b, "%s { %s; }\n", sel, hide)

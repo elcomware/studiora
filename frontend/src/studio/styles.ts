@@ -4,16 +4,23 @@ import { ready } from "./ready";
 // Style properties (schema batch S1), mirroring design.StyleProps in
 // internal/domain/design/style.go. Every node accepts them; "<prop>@tablet"
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
+// "<prop>@mobile" applies only below 600px.
 
-export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
 
 export const devices = [
-  { id: "", label: "All sizes" },
-  { id: "tablet", label: "Tablet and up (600px)" },
-  { id: "desktop", label: "Desktop (1024px)" },
+  { id: "", label: "All sizes", message: "style.allDevices" },
+  { id: "mobile", label: "Mobile only (under 600px)", message: "studio.device.mobile" },
+  { id: "tablet", label: "Tablet and up (600px)", message: "studio.device.tablet" },
+  { id: "desktop", label: "Desktop (1024px)", message: "studio.device.desktop" },
 ] as const;
 export type Device = (typeof devices)[number]["id"];
+export type PreviewDevice = Exclude<Device, "">;
+
+export function previewStyleDevice(width: number): PreviewDevice {
+  return width >= 1024 ? "desktop" : width >= 600 ? "tablet" : "mobile";
+}
 
 // A section with pending set is in the schema but not offered yet: the
 // targets do not compile it (ready.ts).
@@ -84,6 +91,8 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     label: "Gradient and texture",
     pending: !ready.regionDepth,
     props: [
+      { key: "backgroundOverlay", label: "Overlay colour", kind: "color" },
+      { key: "backgroundOverlayOpacity", label: "Overlay opacity (%)", kind: "percent" },
       { key: "gradientFrom", label: "Gradient from", kind: "color" },
       { key: "gradientTo", label: "Gradient to", kind: "color" },
       {
@@ -120,13 +129,23 @@ export const wholeProps = ["backgroundVideo"];
 // styleKey is the prop name for a style property on a device.
 export const styleKey = (key: string, device: Device) => (device ? `${key}@${device}` : key);
 
-// effectiveStyle is the value that applies on a device when it has none
-// of its own: desktop inherits tablet, which inherits the base value.
+// Desktop inherits tablet, which inherits the base value. Mobile also
+// inherits the base, but never passes its overrides to larger sizes.
 export function inheritedStyle(node: DNode, key: string, device: Device): string {
   const p = node.props ?? {};
   if (device === "desktop") return p[`${key}@tablet`] ?? p[key] ?? "";
-  if (device === "tablet") return p[key] ?? "";
+  if (device === "tablet" || device === "mobile") return p[key] ?? "";
   return "";
+}
+
+// The canvas value can supply a fallback only when it shows the requested
+// override, or when the property has no override there and All is edited.
+export function matchesRenderedStyle(node: DNode, key: string, editing: Device, preview?: PreviewDevice): boolean {
+  if (!preview) return false;
+  if (editing === preview) return true;
+  if (editing !== "") return false;
+  return !node.props?.[styleKey(key, preview)] &&
+    (preview !== "desktop" || !node.props?.[styleKey(key, "tablet")]);
 }
 
 // styledProps counts the style values a node sets, per device.

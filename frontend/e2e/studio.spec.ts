@@ -436,7 +436,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("padding-top", "40px");
   await page.locator('[data-command="box-devices"]').click();
-  await expect(inspector.getByRole("button", { name: "Tablet" })).toHaveAttribute("aria-pressed", "true");
+  const tabletStyles = inspector.getByRole("button", { name: "Tablet", exact: true });
+  await tabletStyles.click();
+  await expect(tabletStyles).toHaveAttribute("aria-pressed", "true");
   await page.locator('.inspector [id="st-padding@tablet"]').fill("8px");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("padding-top", "8px");
@@ -860,8 +862,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await rowsCmd.click();
   await page.getByRole("dialog", { name: "Add columns" }).locator('[data-container-choice="2"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
-  const row = canvas.locator(".columns", { hasText: "Cell 1" });
-  await expect(row.locator(".column")).toHaveCount(2);
+  const newRow = canvas.locator(".columns[data-studiora-selected]");
+  await expect(newRow.locator(":scope > .column")).toHaveCount(2);
+  const row = canvas.locator(`[data-studiora="${await newRow.getAttribute("data-studiora")}"]`);
   await page.locator('#row-layout [data-layout="25-50-25"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(row.locator(".column")).toHaveCount(3);

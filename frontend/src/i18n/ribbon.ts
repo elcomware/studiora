@@ -3,6 +3,11 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
+  "Hero": "Bannière",
+  "Add hero section": "Ajouter une bannière",
+  "Open a page to add a hero": "Ouvrez une page pour ajouter une bannière.",
+  "Overlay colour": "Couleur du voile",
+  "Overlay opacity (%)": "Opacité du voile (%)",
   "Left arrow": "Flèche gauche",
   "Right arrow": "Flèche droite",
   "Calendar": "Calendrier",
@@ -319,7 +324,8 @@ const captions: Record<string, string> = {
   Style: "Style",
   Styles: "Styles",
   Table: "Tableau",
-  "Tablet and desktop": "Tablette et ordinateur",
+  "Responsive styles": "Styles adaptatifs",
+  "Mobile only (under 600px)": "Mobile uniquement (moins de 600 px)",
   Tagline: "Slogan",
   Template: "Modèle",
   "Templates and parts": "Modèles et parties",

@@ -195,13 +195,19 @@ describe("ribbon arrangement boundaries", () => {
   });
 });
 
-it("opens Tablet styles independently of the interface language", () => {
-  const click = vi.fn();
+it("opens responsive styles without switching the selected scope", () => {
+  const appearanceClick = vi.fn(), scopeClick = vi.fn(), focus = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => cb(0));
   vi.stubGlobal("document", {
-    querySelector: (selector: string) =>
-      selector === '.inspector .style-editor [data-breakpoint="tablet"]'
-        ? { title: "Tablette et plus (600 px)", click }
-        : null,
+    querySelector: (selector: string) => {
+      if (selector === '.inspector [data-inspector-tab="appearance"]') {
+        return { getAttribute: () => "false", click: appearanceClick };
+      }
+      if (selector === '.inspector .style-editor [data-breakpoint][aria-pressed="true"]') {
+        return { title: "Mobile uniquement (moins de 600 px)", click: scopeClick, focus };
+      }
+      return null;
+    },
   });
   try {
     const doc = simple();
@@ -209,7 +215,9 @@ it("opens Tablet styles independently of the interface language", () => {
     const commands = studioTabs(context(doc, heading)).find((t) => t.id === "format")!
       .groups.flatMap((group) => group.commands);
     commands.find((c) => c.id === "box-devices")!.run?.();
-    expect(click).toHaveBeenCalledOnce();
+    expect(appearanceClick).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(scopeClick).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -351,4 +359,59 @@ it("routes page settings into the page tool without changing the selected elemen
   cmd.run?.();
   expect(showPanel).toHaveBeenCalledWith("page-settings");
   expect(select).not.toHaveBeenCalled();
+});
+
+const regionCommand = (ctx: TabContext, id: string) => studioTabs(ctx)
+  .flatMap((tab) => tab.groups.flatMap((group) => group.commands)).find((item) => item.id === id)!;
+
+it("adds a non-slideshow hero at the start of the page without replacing content", () => {
+  const d = simple();
+  const edit = vi.fn();
+  const add = regionCommand({ ...context(d, "part:header/0"), edit }, "add-hero");
+  expect(add.disabled).toBeUndefined();
+  add.run?.();
+  const [next, path] = edit.mock.calls[0];
+  expect(path).toBe("page:" + d.pages![0].id + "/0");
+  expect(getNode(next, path)).toMatchObject({ type: "group", props: { tag: "section" }, children: [] });
+  expect(next.pages[0].nodes.slice(1)).toEqual(d.pages![0].nodes);
+  expect(next.parts).toEqual(d.parts);
+});
+
+it("adds layout to the header and footer referenced by the current template, not the first parts", () => {
+  const d = simple();
+  const openContainers = vi.fn();
+  const select = vi.fn();
+  const tpl = d.templates!.find((t) => t.id === "page")!;
+  d.pages![0].template = tpl.id;
+  d.parts!.push(
+    { id: "new-header", area: "header", name: "Header for this template", nodes: [{ type: "group" }] },
+    { id: "new-footer", area: "footer", name: "Footer for this template", nodes: [] },
+  );
+  tpl.nodes = [
+    { type: "group", children: [{ type: "part", props: { ref: "new-header" } }] },
+    { type: "content" }, { type: "part", props: { ref: "new-footer" } },
+  ];
+  const showPanel = vi.fn();
+  const ctx = { ...context(d), openContainers, select, showPanel };
+  regionCommand(ctx, "header-presets").run?.();
+  expect(showPanel).toHaveBeenLastCalledWith("header-presets", undefined, { partId: "new-header" });
+  regionCommand(ctx, "footer-presets").run?.();
+  expect(showPanel).toHaveBeenLastCalledWith("footer-presets", undefined, { partId: "new-footer" });
+  regionCommand(ctx, "header-add-container").run?.();
+  expect(openContainers).toHaveBeenLastCalledWith(false, "part:new-header/0");
+  regionCommand(ctx, "footer-add-container").run?.();
+  expect(openContainers).toHaveBeenLastCalledWith(false, "part:new-footer");
+  regionCommand(ctx, "select-header").run?.();
+  expect(select).toHaveBeenLastCalledWith("part:new-header/0");
+});
+
+it("opens the menu from the active header for submenu editing", () => {
+  const d = simple();
+  const showPanel = vi.fn();
+  d.menus!.push({ id: "custom-nav", name: "Custom navigation", items: [] });
+  const header = d.parts!.find((p) => p.area === "header")!;
+  const menu = getNode(d, findFirst(d, `part:${header.id}`, "menu"))!;
+  menu.props = { menu: "custom-nav" };
+  regionCommand({ ...context(d), showPanel }, "menu-editor").run?.();
+  expect(showPanel).toHaveBeenCalledWith("menu", undefined, { menuId: "custom-nav" });
 });

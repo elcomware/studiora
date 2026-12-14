@@ -15,7 +15,7 @@ func TestStylesCompileToThemeCSS(t *testing.T) {
 	d.Tokens.Spacing = []design.Size{{Slug: "md", Name: "Medium", Value: "1.5rem"}}
 	d.Tokens.Elements = map[string]map[string]string{"h2": {"fontSize@desktop": "3rem"}}
 	c := d.Tokens.Colors[1].Slug
-	head := design.Node{Type: design.NodeHeading, Props: map[string]string{"text": "Hi", "align": "center", "padding": "md", "background": c, "hidden@tablet": "true"}}
+	head := design.Node{Type: design.NodeHeading, Props: map[string]string{"text": "Hi", "align": "center", "padding": "md", "padding@mobile": "0.75rem", "background": c, "hidden@tablet": "true"}}
 	btn := design.Node{Type: design.NodeButton, Props: map[string]string{"text": "Go", "url": "https://example.com", "style": "outline", "borderRadius": "0"}}
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes, head, btn)
 	b := compileStarterTheme(t, d)
@@ -39,6 +39,7 @@ func TestStylesCompileToThemeCSS(t *testing.T) {
 	hc, bc := stylecss.Class(head), stylecss.Class(btn)
 	for _, want := range []string{
 		":root ." + hc + " { background-color: var(--wp--preset--color--" + c + "); padding: var(--wp--preset--spacing--md); }",
+		"@media (width < 600px) {\n  :root ." + hc + " { padding: 0.75rem; }\n}",
 		"@media (min-width: 600px) and (max-width: 1023.98px) {\n  :root ." + hc + " { display: none !important; }",
 		":root ." + bc + " .wp-block-button__link { border-radius: 0; }",
 		"@media (min-width: 1024px) {\n  :root h2 { font-size: 3rem; }\n}",

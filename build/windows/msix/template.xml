@@ -17,7 +17,7 @@
         PackageDisplayName="My Product"
         PublisherName="CN=Elcomware Inc."
         PublisherDisplayName="Elcomware Inc."
-        Version="0.1.0.0"
+        Version="0.1.1.0"
         PackageDescription="A studiora application">
         <Capabilities>
             <Capability Name="runFullTrust" />

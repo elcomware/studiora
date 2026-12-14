@@ -23,6 +23,7 @@ func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Meta.Name = "Studio : `Design` {{ authored }}"
+	d.Tokens.Body = map[string]string{"padding@mobile": "0.75rem"}
 	src := ports.Source{Kind: project.KindTheme, Design: &d, Slug: "studio-theme", Assets: map[string][]byte{"local-logo.svg": []byte("<svg/>")}}
 	bs, err := (Target{}).Compile(src)
 	if err != nil {
@@ -37,6 +38,9 @@ func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
 		if len(b.Files[p+file]) == 0 {
 			t.Errorf("theme did not ship %s", file)
 		}
+	}
+	if !strings.Contains(string(b.Files[p+"css/styles.css"]), "@media (width < 600px) {\n  body { padding: 0.75rem; }") {
+		t.Error("Drupal theme dropped the mobile-only body padding")
 	}
 	info := string(b.Files[p+b.Root+".info.yml"])
 	page := string(b.Files[p+"templates/layout/page.html.twig"])

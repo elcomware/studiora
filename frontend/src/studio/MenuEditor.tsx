@@ -24,12 +24,13 @@ import {
 
 const URL_CHOICE = "__url";
 
-export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void }) {
+export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initialMenuId?: string }) {
   const { doc, onChange } = props;
   const { text, number } = useText();
   const menus = doc.menus ?? [];
-  // Start with a menu the site shows, else the first.
-  const [menuId, setMenuId] = useState(() => menus.find((m) => menuUses(doc, m.id) > 0)?.id ?? menus[0]?.id ?? "");
+  // Start with the menu selected on the canvas or used by its header.
+  const [menuId, setMenuId] = useState(() => menus.find((m) => m.id === props.initialMenuId)?.id ??
+    menus.find((m) => menuUses(doc, m.id) > 0)?.id ?? menus[0]?.id ?? "");
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
 
   const newMenu = async () => {

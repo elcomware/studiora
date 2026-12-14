@@ -53,3 +53,32 @@ func TestTextureKeepsItsTileSizeWithoutABackgroundImage(t *testing.T) {
 		t.Errorf("image sizing and positioning must not scale a texture tile:\n%s", got)
 	}
 }
+
+func TestBackdropTintAndGradientStayInTheBackgroundStack(t *testing.T) {
+	var css strings.Builder
+	props := map[string]string{
+		"backgroundImage": "assets/hero.png", "backgroundVideo": "assets/hero.webm",
+		"backgroundOverlay": "ink", "backgroundOverlayOpacity": "44",
+		"gradientFrom": "ink", "gradientTo": "paper", "gradientAngle": "90",
+		"backgroundOverlayOpacity@tablet": "65", "backgroundSize": "cover",
+	}
+	opts.Rules(&css, tokens, design.NodeGroup, ".hero", props)
+	got := css.String()
+	for _, want := range []string{
+		".hero.has-background-video::before", "color-mix(in srgb, C(ink) 44%, transparent)",
+		"color-mix(in srgb, C(paper) 44%, transparent)", "color-mix(in srgb, C(ink) 65%, transparent)",
+		`background-size: auto, cover`, `url("../assets/hero.png")`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+}
+
+func TestSolidBackdropUsesModerateDefaultOpacity(t *testing.T) {
+	var css strings.Builder
+	opts.Rules(&css, tokens, design.NodeGroup, ".hero", map[string]string{"backgroundOverlay": "ink"})
+	if !strings.Contains(css.String(), "linear-gradient(180deg, color-mix(in srgb, C(ink) 45%, transparent), color-mix(in srgb, C(ink) 45%, transparent))") {
+		t.Fatalf("solid tint must not obscure the page: %s", css.String())
+	}
+}

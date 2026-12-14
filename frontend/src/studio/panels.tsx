@@ -93,6 +93,8 @@ export const panelTitles: Record<Exclude<Panel, "page-settings">, string> = {
 export function SitePanel(
   props: PanelProps & {
     panel: Exclude<Panel, "page-settings" | "structure">;
+    menuId?: string;
+    partId?: string;
     onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
   },
 ) {
@@ -123,7 +125,7 @@ export function SitePanel(
         }[props.panel];
   return (
     <div className="tool-fields">
-      {Body ? <Body doc={props.doc} onChange={props.onChange} /> : <AssetsPanel onInsert={props.onInsertImage} />}
+      {Body ? <Body doc={props.doc} onChange={props.onChange} initialMenuId={props.menuId} partId={props.partId} /> : <AssetsPanel onInsert={props.onInsertImage} />}
     </div>
   );
 }
@@ -943,12 +945,12 @@ function Sketch({ nodes, layout, align }: { nodes: DNode[]; layout: string; alig
 }
 
 function presetPanel(area: "header" | "footer") {
-  return function PresetPanel({ doc, onChange }: PanelProps) {
+  return function PresetPanel({ doc, onChange, partId }: PanelProps & { partId?: string }) {
     const { text, caption } = useText();
-    if (!doc.parts?.some((p) => p.area === area))
+    if (!doc.parts?.some((p) => p.area === area && (!partId || p.id === partId)))
       return <p className="muted small">{text(area === "header" ? "panel.noHeaderPart" : "panel.noFooterPart")}</p>;
     const list = area === "header" ? headerPresets : footerPresets;
-    const current = presetOf(doc, area);
+    const current = presetOf(doc, area, partId);
     return (
       <>
         <p className="muted small">
@@ -967,7 +969,7 @@ function presetPanel(area: "header" | "footer") {
               role="radio"
               aria-checked={current === p.id}
               data-preset={p.id}
-              onClick={() => onChange(applyPartPreset(doc, area, p.id))}
+              onClick={() => onChange(applyPartPreset(doc, area, p.id, partId))}
             >
               <Sketch
                 nodes={p.build(sketchPieces)}

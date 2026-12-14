@@ -2,6 +2,7 @@ package stylecss
 
 import (
 	"html"
+	"strconv"
 	"strings"
 
 	"studiora/internal/domain/design"
@@ -13,7 +14,7 @@ func BackgroundLayerProp(key string) bool {
 	base, _ := design.SplitProp(key)
 	switch base {
 	case "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundAttachment", "backgroundVideo",
-		"gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone":
+		"gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "backgroundOverlay", "backgroundOverlayOpacity":
 		return true
 	}
 	return false
@@ -24,7 +25,7 @@ func UsesBackgroundDepth(props map[string]string) bool {
 	for key, value := range props {
 		base, _ := design.SplitProp(key)
 		switch base {
-		case "backgroundAttachment", "backgroundVideo", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone":
+		case "backgroundAttachment", "backgroundVideo", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "backgroundOverlay", "backgroundOverlayOpacity":
 			if value != "" {
 				return true
 			}
@@ -48,8 +49,13 @@ func (o Options) backgroundDeclarations(props map[string]string) []string {
 		images = append(images, texture)
 	}
 	from, to := props["gradientFrom"], props["gradientTo"]
+	opacity := props["backgroundOverlayOpacity"]
 	if from != "" && to != "" {
-		images = append(images, design.GradientImage(o.Vars.Color(from), o.Vars.Color(to), props["gradientAngle"]))
+		images = append(images, design.GradientImage(tint(o.Vars.Color(from), opacity, 100),
+			tint(o.Vars.Color(to), opacity, 100), props["gradientAngle"]))
+	} else if color := props["backgroundOverlay"]; color != "" {
+		shade := tint(o.Vars.Color(color), opacity, 45)
+		images = append(images, design.GradientImage(shade, shade, "180"))
 	}
 	decorations := len(images)
 	if image := props["backgroundImage"]; image != "" {
@@ -73,6 +79,19 @@ func (o Options) backgroundDeclarations(props map[string]string) []string {
 		out = append(out, "background-attachment: "+attachment)
 	}
 	return out
+}
+
+// tint changes the alpha of a backdrop layer, not the contents of its
+// host. Existing gradients stay opaque unless the designer changes opacity.
+func tint(color, opacity string, fallback int) string {
+	pct, err := strconv.Atoi(opacity)
+	if err != nil || pct < 0 || pct > 100 {
+		pct = fallback
+	}
+	if pct == 100 {
+		return color
+	}
+	return "color-mix(in srgb, " + color + " " + strconv.Itoa(pct) + "%, transparent)"
 }
 
 const (

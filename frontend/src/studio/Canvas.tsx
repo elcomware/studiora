@@ -16,6 +16,12 @@ const GRID_STEP = 24;
 const overlayCSS = `
 @media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
 [data-studiora] { cursor: pointer; }
+:where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
+  min-block-size: 34px; min-inline-size: min(100%, 28px); outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
+}
+.columns[data-studiora]:not(:has(> .column > :not(.studiora-background-video))) {
+  min-inline-size: min(100%, 9rem);
+}
 [data-studiora]:hover { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
 [data-studiora-issue] { outline: 2px solid #dc2626 !important; outline-offset: 2px; }

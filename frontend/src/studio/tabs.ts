@@ -56,12 +56,12 @@ export type TabContext = {
   page: Page | undefined;
   selected: string;
   select: (path: string) => void;
-  showPanel: (p: Panel, focusId?: string) => void;
+  showPanel: (p: Panel, focusId?: string, target?: { menuId?: string; partId?: string }) => void;
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
   deletePage: () => void;
   insertElement: (type: string) => void;
-  openContainers: (columnsOnly: boolean) => void;
+  openContainers: (columnsOnly: boolean, anchor?: string) => void;
   // R23: the copied element, if any; copy the selection; paste after it.
   clipboard: DNode | null;
   copy: () => void;
@@ -82,7 +82,7 @@ const soon = (id: string, label: string, icon: IconName, item: string, keywords?
   keywords,
 });
 
-const partOf = (doc: Doc, area: "header" | "footer") => doc.parts?.find((p) => p.area === area);
+
 
 // Keep a region's wrapper when it accepts the child. A specialized first
 // container (e.g. a list of social links) is not a wrapper for other blocks.
@@ -153,7 +153,7 @@ function postInsert(ctx: TabContext, type: string, label: string, icon: IconName
 // megaCmd turns the header menu's submenus into mega panels (atlas Menu ›
 // Layout › Mega), or back to drop-downs.
 function megaCmd(ctx: TabContext): Command {
-  const header = partOf(ctx.doc, "header");
+  const header = regionPart(ctx, "header");
   const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
   const on = !!menu && getNode(ctx.doc, menu)?.props?.submenu === "mega";
   return s7({
@@ -249,8 +249,9 @@ const bodyCmd = (ctx: TabContext, id: string, label: string, icon: IconName, pro
 // selectIn selects the first node of a type in a site region, or is
 // disabled with the reason when there is none.
 function selectIn(ctx: TabContext, id: string, label: string, icon: IconName, area: "header" | "footer", type?: string): Command {
-  const part = partOf(ctx.doc, area);
-  const path = !part ? "" : type ? findFirst(ctx.doc, `part:${part.id}`, type) : part.nodes?.length ? `part:${part.id}/0` : "";
+  const part = regionPart(ctx, area);
+  const path = !part ? "" : type && type !== area ? findFirst(ctx.doc, `part:${part.id}`, type) :
+    part.nodes?.length ? `part:${part.id}/0` : "";
   return {
     id,
     label,
@@ -279,7 +280,7 @@ export function placeCmd(
   anchors: string[],
   keywords?: string,
 ): Command {
-  const part = partOf(ctx.doc, area);
+  const part = regionPart(ctx, area);
   const scope = part ? `part:${part.id}` : "";
   const found = part ? findFirst(ctx.doc, scope, type) : "";
   return {
@@ -379,7 +380,7 @@ function regionSpot(ctx: TabContext, region: Region, type: string): { anchor: st
         : `${ss}/0`;
     return { anchor: sel && sel !== ss && sel !== slide ? sel : "", into: slide };
   }
-  const part = partOf(ctx.doc, region === "menu" ? "header" : region);
+  const part = regionPart(ctx, region === "menu" ? "header" : region);
   if (!part) return { anchor: "", into: "", why: `This design has no ${region === "menu" ? "header" : region}` };
   const scope = `part:${part.id}`;
   const into = regionTarget(ctx.doc, part, type);
@@ -439,10 +440,51 @@ function regionAdds(ctx: TabContext, region: Region, extra: Command[] = []): Gro
 const activeTemplate = (ctx: TabContext) =>
   ctx.postView ? postTemplate(ctx.doc, ctx.postView) : templateFor(ctx.doc, ctx.page);
 
-function regionPart(ctx: TabContext, area: "header" | "sidebar" | "footer") {
-  if (area !== "sidebar") return partOf(ctx.doc, area);
-  const id = activeTemplate(ctx)?.sidebar?.part;
-  return ctx.doc.parts?.find((p) => p.id === id && p.area === "sidebar");
+function regionPart(ctx: TabContext, area: "header" | "sidebar" | "footer"): Part | undefined {
+  const template = activeTemplate(ctx);
+  if (area === "sidebar") return ctx.doc.parts?.find((part) => part.id === template?.sidebar?.part && part.area === area);
+  if (!template) return ctx.doc.parts?.find((part) => part.area === area);
+  // Parts are reusable. A region shortcut must edit the part the active
+  // template actually renders, even if another comes earlier in the file.
+  const parts = new Map(ctx.doc.parts?.filter((part) => part.area === area).map((part) => [part.id, part]));
+  function visit(nodes: DNode[] | null | undefined): Part | undefined {
+    for (const node of nodes ?? []) {
+      const part = (node.type === "part" && parts.get(node.props?.ref ?? "")) || visit(node.children);
+      if (part) return part;
+    }
+  }
+  return visit(template.nodes);
+}
+
+function regionContainerCmd(ctx: TabContext, area: "header" | "footer"): Command {
+  const part = regionPart(ctx, area);
+  let anchor = "";
+  if (part) {
+    const scope = `part:${part.id}`;
+    anchor = ctx.selected.startsWith(scope + "/") && containerPlacement(ctx.doc, ctx.selected, scope, true) ?
+      ctx.selected : regionTarget(ctx.doc, part, "group");
+  }
+  return {
+    id: `${area}-add-container`, label: "Add container…", icon: "group", opensDialog: true,
+    keywords: `${area} nested layout columns row stack grid`,
+    disabled: part ? undefined : `This design has no ${area}`,
+    run: () => { if (anchor) ctx.openContainers(false, anchor); },
+  };
+}
+
+function addHeroCmd(ctx: TabContext): Command {
+  return {
+    id: "add-hero", label: "Add hero section", icon: "group", action: "add",
+    keywords: "hero background image video gradient cover overlay container",
+    disabled: !ctx.page || ctx.postView ? "Open a page to add a hero" : undefined,
+    run: () => {
+      if (!ctx.page || ctx.postView) return;
+      const hero = insert(ctx.doc, `page:${ctx.page.id}`, {
+        type: "group", props: { tag: "section", layout: "constrained", minHeight: "60vh" }, children: [],
+      }, 0);
+      if (hero) { ctx.edit(hero.doc, hero.path); ctx.select(hero.path); }
+    },
+  };
 }
 
 // sidebarCmds work on the template of the page on screen.
@@ -676,7 +718,7 @@ function rowsCmd(ctx: TabContext): Command {
 // stickyCmd keeps the header at the top of the window while the page
 // scrolls (Part.sticky).
 function stickyCmd(ctx: TabContext): Command {
-  const part = partOf(ctx.doc, "header");
+  const part = regionPart(ctx, "header");
   return {
     id: "sticky",
     label: "Sticky header",
@@ -690,7 +732,7 @@ function stickyCmd(ctx: TabContext): Command {
 
 // overlayCmd lays the header over the top of the page (S5, R16).
 function overlayCmd(ctx: TabContext): Command {
-  const part = partOf(ctx.doc, "header");
+  const part = regionPart(ctx, "header");
   return s5(ready.regionDepth, "R16", {
     id: "header-overlay",
     label: "Over the slideshow",
@@ -949,7 +991,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Edit",
-          commands: [selectIn(ctx, "select-header", "Select header", "header", "header")],
+          commands: [selectIn(ctx, "select-header", "Select header", "header", "header"), regionContainerCmd(ctx, "header")],
         },
         {
           label: "Branding",
@@ -1003,7 +1045,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Presets",
               icon: "template",
               keywords: "header layout gallery",
-              run: () => ctx.showPanel("header-presets"),
+              disabled: regionPart(ctx, "header") ? undefined : "This design has no header",
+              run: () => ctx.showPanel("header-presets", undefined, { partId: regionPart(ctx, "header")?.id }),
             },
           ],
         },
@@ -1021,7 +1064,11 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "menu-editor",
               label: "Menu items",
               icon: "submenu",
-              run: () => ctx.showPanel("menu"),
+              run: () => {
+                const selectedMenu = getNode(ctx.doc, ctx.selected);
+                const menu = selectedMenu?.type === "menu" ? selectedMenu : getNode(ctx.doc, findInHeader(ctx, "menu"));
+                ctx.showPanel("menu", undefined, { menuId: menu?.props?.menu });
+              },
               keywords: "links nest reorder submenu navigation",
             },
           ],
@@ -1068,8 +1115,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Position",
               icon: "header",
               keywords: "menu place beside logo centred below header layout",
-              disabled: partOf(ctx.doc, "header") ? undefined : "This design has no header",
-              run: () => ctx.showPanel("header-presets"),
+              disabled: regionPart(ctx, "header") ? undefined : "This design has no header",
+              run: () => ctx.showPanel("header-presets", undefined, { partId: regionPart(ctx, "header")?.id }),
             },
           ],
         },
@@ -1096,8 +1143,8 @@ function baseTabs(ctx: TabContext): Tab[] {
       label: "Slideshow",
       groups: [
         {
-          label: "Slides",
-          commands: [insertCmd(ctx, "slideshow", "slides")],
+          label: "Hero",
+          commands: [addHeroCmd(ctx), insertCmd(ctx, "slideshow", "slides")],
         },
         {
           label: "Playback",
@@ -1195,7 +1242,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Edit",
-          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer")],
+          commands: [selectIn(ctx, "select-footer", "Select footer", "footer", "footer"), regionContainerCmd(ctx, "footer")],
         },
         {
           label: "Content",
@@ -1227,7 +1274,8 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Presets",
               icon: "template",
               keywords: "footer layout gallery",
-              run: () => ctx.showPanel("footer-presets"),
+              disabled: regionPart(ctx, "footer") ? undefined : "This design has no footer",
+              run: () => ctx.showPanel("footer-presets", undefined, { partId: regionPart(ctx, "footer")?.id }),
             },
           ],
         },
@@ -1423,16 +1471,20 @@ function baseTabs(ctx: TabContext): Tab[] {
             ready.boxStyles
               ? {
                   id: "box-devices",
-                  label: "Tablet and desktop",
+                  label: "Responsive styles",
                   icon: "tablet",
                   keywords: "responsive breakpoint hide show",
                   run: () => {
                     ctx.select(ctx.selected);
-                    selectInspectorTab("appearance");
-                    document.querySelector<HTMLButtonElement>('.inspector .style-editor [data-breakpoint="tablet"]')?.click();
+                    requestAnimationFrame(() => {
+                      selectInspectorTab("appearance");
+                      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(
+                        '.inspector .style-editor [data-breakpoint][aria-pressed="true"]',
+                      )?.focus());
+                    });
                   },
                 }
-              : soon("box-devices", "Tablet and desktop", "tablet", "R3 · box styles (waiting for the targets)"),
+              : soon("box-devices", "Responsive styles", "tablet", "R3 · box styles (waiting for the targets)"),
             boxCmd(ctx, "box-hidden", "Show or hide", "hidden", "hidden"),
           ],
         },
@@ -1708,16 +1760,17 @@ const containerPath = (ctx: TabContext): string => {
 function slideshowPath(ctx: TabContext): string {
   for (let p = ctx.selected; p; p = parsePath(p)!.indexes.length > 1 ? parentOf(p) : "")
     if (getNode(ctx.doc, p)?.type === "slideshow") return p;
-  return (ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "") || findInHeader(ctx.doc, "slideshow");
+  return (ctx.page ? findFirst(ctx.doc, `page:${ctx.page.id}`, "slideshow") : "") || findInHeader(ctx, "slideshow");
 }
 
 // slideshowPosition puts the slideshow at the top of the page on screen,
 // or in the header so every page shows it (atlas: Position).
 function slideshowPosition(ctx: TabContext): Group {
   const path = slideshowPath(ctx);
-  const at = slideshowPlace(ctx.doc, path, ctx.page?.id ?? "");
+  const headerId = regionPart(ctx, "header")?.id ?? "";
+  const at = slideshowPlace(ctx.doc, path, ctx.page?.id ?? "", headerId);
   const place = (where: SlideshowPlace) => () => {
-    const r = placeSlideshow(ctx.doc, path, where, ctx.page?.id ?? "");
+    const r = placeSlideshow(ctx.doc, path, where, ctx.page?.id ?? "", headerId);
     if (r && r.doc !== ctx.doc) ctx.edit(r.doc, r.path);
   };
   const none = path ? undefined : "Add a slideshow first";
@@ -1741,23 +1794,23 @@ function slideshowPosition(ctx: TabContext): Group {
         small: true,
         pressed: at === "header",
         keywords: "slideshow position every page header",
-        disabled: none ?? (partOf(ctx.doc, "header") ? undefined : "This design has no header"),
+        disabled: none ?? (regionPart(ctx, "header") ? undefined : "This design has no header"),
         run: place("header"),
       },
     ],
   };
 }
 
-function findInHeader(doc: Doc, type: string): string {
-  const h = partOf(doc, "header");
-  return h ? findFirst(doc, `part:${h.id}`, type) : "";
+function findInHeader(ctx: TabContext, type: string): string {
+  const h = regionPart(ctx, "header");
+  return h ? findFirst(ctx.doc, `part:${h.id}`, type) : "";
 }
 
 // studioTabs is the ribbon: TemplateToaster's region tabs in its order,
 // each region with its own commands and its box's style groups.
 export function studioTabs(ctx: TabContext): Tab[] {
   const tabs = baseTabs(ctx);
-  const header = ctx.doc.parts?.find((p) => p.area === "header");
+  const header = regionPart(ctx, "header");
   const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
   const styles: Record<string, Group[]> = {
     header: regionStyle(ctx, "header", regionBox(ctx, "header"), "This design has no header"),

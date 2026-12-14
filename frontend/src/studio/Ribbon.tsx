@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { useText } from "../i18n/InterfaceLanguage";
 import { commandMatcher } from "../i18n/ribbon";
+import "./ribbon-collapse.css";
 
 // The ribbon: tabs for the site's regions, each with groups of commands
 // (docs/STUDIO-RIBBON.md). It is data driven: Studio passes the commands,
@@ -44,6 +45,8 @@ export function Ribbon(props: {
   tabs: Tab[];
   active: string;
   onActivate: (id: string) => void;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
   onFile: () => void;
   fileOpen: boolean;
   // fileMenu drops down from the File tab, over the command panel.
@@ -57,6 +60,41 @@ export function Ribbon(props: {
   onHelp?: () => void;
 }) {
   const { text, caption } = useText();
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [peek, setPeek] = useState(false);
+  const tab = props.tabs.find((t) => t.id === props.active) ?? props.tabs[0];
+  const showingPeek = props.collapsed && peek && !props.fileOpen && !props.palette;
+  const showingPanel = !props.collapsed || showingPeek;
+  const collapseLabel = text(showingPeek ? "ribbon.pin" : props.collapsed ? "ribbon.expand" : "ribbon.collapse");
+  useEffect(() => { setPeek(false); }, [props.collapsed]);
+  useEffect(() => {
+    if (!showingPeek) return;
+    const outside = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) setPeek(false);
+    };
+    // The canvas lives in a separate iframe; its pointer events do not
+    // bubble to this document, but its window takes focus from the ribbon.
+    const blur = () => setPeek(false);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented ||
+        document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+      setPeek(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    window.addEventListener("blur", blur);
+    window.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [showingPeek]);
+
   const onPalette = useRef(props.onPalette);
   onPalette.current = props.onPalette;
   // Ctrl+K opens the command finder, like most editors.
@@ -64,17 +102,17 @@ export function Ribbon(props: {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog.managed-dialog[open]")) {
         e.preventDefault();
+        setPeek(false);
         onPalette.current(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const tab = props.tabs.find((t) => t.id === props.active) ?? props.tabs[0];
   return (
-    <div className="ribbon">
+    <div className="ribbon" ref={root} data-collapsed={props.collapsed}>
       <div className="ribbon-tabs">
-        <button className="ribbon-file" aria-haspopup="menu" aria-expanded={props.fileOpen} onClick={props.onFile}>
+        <button className="ribbon-file" aria-haspopup="menu" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
           {text("ribbon.file")}
         </button>
         <div className="ribbon-tablist" role="tablist" aria-label={text("ribbon.title")}>
@@ -86,16 +124,35 @@ export function Ribbon(props: {
               aria-selected={t.id === tab.id}
               aria-controls="ribbon-panel"
               className={t.contextual ? "contextual" : undefined}
-              onClick={() => props.onActivate(t.id)}
+              onClick={() => {
+                props.onActivate(t.id);
+                if (props.collapsed) setPeek(true);
+              }}
+              onDoubleClick={() => {
+                setPeek(false);
+                props.onToggleCollapsed();
+              }}
             >
               {caption(t.label)}
             </button>
           ))}
         </div>
         <div className="grow" />
+        <button
+          type="button"
+          className="ribbon-collapse-toggle"
+          aria-label={collapseLabel}
+          aria-controls="ribbon-panel"
+          aria-expanded={showingPanel}
+          aria-keyshortcuts="Control+F1"
+          title={`${collapseLabel} (Ctrl+F1)`}
+          onClick={() => { setPeek(false); props.onToggleCollapsed(); }}
+        >
+          <Icon name={showingPeek ? "pin" : "forward"} size={14} />
+        </button>
         {props.trailing}
         {props.onHelp && (
-          <button className="ribbon-help" aria-label={text("common.help")} title={text("ribbon.help")} onClick={props.onHelp}>
+          <button className="ribbon-help" aria-label={text("common.help")} title={text("ribbon.help")} onClick={() => { setPeek(false); props.onHelp?.(); }}>
             ?
           </button>
         )}
@@ -103,7 +160,20 @@ export function Ribbon(props: {
       </div>
       {props.palette && <CommandSearch tabs={props.tabs} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
       {
-        <div className="ribbon-panel" id="ribbon-panel" role="tabpanel" aria-labelledby={`tab-${tab.id}`}>
+        <div
+          className={showingPeek ? "ribbon-panel ribbon-panel-peek" : "ribbon-panel"}
+          id="ribbon-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${tab.id}`}
+          ref={panel}
+          hidden={!showingPanel}
+          onClick={(event) => {
+            if (!showingPeek || !(event.target as Element).closest("button.cmd")) return;
+            if (panel.current?.contains(document.activeElement))
+              root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+            setPeek(false);
+          }}
+        >
           {tab.empty && <p className="muted small ribbon-empty">{caption(tab.empty)}</p>}
           <div className="ribbon-groups">
             {tab.groups.map((g) => (

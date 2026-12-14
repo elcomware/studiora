@@ -61,6 +61,21 @@ test("shows actual canvas measurements and edits dimensions by typing or nudging
   await inspector.locator('[data-breakpoint="desktop"]').click();
   await inspector.locator('[id="st-boxWidth@desktop"]').fill("240px");
   await expect(heading).toHaveCSS("width", "240px");
+  const previews = page.locator(".device-tabs");
+  await previews.getByRole("button", { name: "Mobile", exact: true }).click();
+  const mobileScope = inspector.locator('[data-breakpoint="mobile"]');
+  await expect(mobileScope).toHaveText("Mobile");
+  await mobileScope.click();
+  const mobile = inspector.locator('[id="st-boxWidth@mobile"]');
+  await mobile.fill("180px");
+  await expect(heading).toHaveCSS("width", "180px");
+  await expect(size).toHaveText(await dims());
+  await inspector.locator('[data-breakpoint="all"]').click();
+  await expect(width).toHaveValue("240px");
+  await previews.getByRole("button", { name: "Tablet", exact: true }).click();
+  await expect(heading).toHaveCSS("width", "266px");
+  await previews.getByRole("button", { name: "Desktop", exact: true }).click();
+  await expect(heading).toHaveCSS("width", "240px");
   await inspector.getByText("Rendered on the canvas", { exact: true }).click();
   await expect(inspector.getByText("Corner radius", { exact: true })).toBeVisible();
   await expect(inspector.getByText("Background", { exact: true }).last()).toBeVisible();
@@ -72,4 +87,6 @@ test("shows actual canvas measurements and edits dimensions by typing or nudging
   await page.reload();
   await expect(heading).toHaveCSS("width", "240px");
   await expect(heading).toHaveCSS("height", "80px");
+  await previews.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(heading).toHaveCSS("width", "180px");
 });

@@ -5,9 +5,10 @@ import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
 import { MeasurementInput } from "./MeasurementInput";
+import { ColumnRatioField } from "./ColumnRatioField";
 import { IconField } from "./IconField";
 import type { RenderedElement } from "./measurements";
-import type { Device } from "./styles";
+import type { PreviewDevice } from "./styles";
 import {
   columnLayouts,
   getNode,
@@ -33,7 +34,7 @@ export function NodeInspector(props: {
   path: string;
   issues: { path: string; message: string }[];
   rendered?: RenderedElement;
-  previewDevice: Device;
+  previewDevice: PreviewDevice;
   onChange: (doc: Doc, select?: string) => void;
 }) {
   const { doc, path } = props;
@@ -169,6 +170,7 @@ export function NodeInspector(props: {
               ))}
             </div>
             <p className="muted small">{text("inspector.cellsHelp")}</p>
+            <ColumnRatioField adding={false} onApply={(layout) => props.onChange(setRowLayout(doc, path, layout))} />
           </div>
         )}
         {ready.s6b && (
