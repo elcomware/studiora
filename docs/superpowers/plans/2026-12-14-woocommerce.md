@@ -52,3 +52,25 @@ processing code, and no touching existing store configuration.
    update the atlas after both adapter and UI work. Don't equate an
    export target with a commerce app, an operational payment provider,
    or a verified live store.
+
+## Authoring assignments
+
+Add optional `site.storefront` references for the catalog, product, cart
+and checkout layouts. Each reference names an existing Studio template
+with a content slot. Unspecified roles use the tested fallback shell.
+The WooCommerce compiler puts native content into the slot, preserving
+the template's authored surrounding regions. Cart and checkout slots
+remain native post-content so WooCommerce can inspect the assigned site
+pages. The ordinary WordPress and HTML targets keep the source layouts
+available for their regular pages and report that they cannot apply the
+storefront assignments. The Studio settings panel selects templates,
+with the existing template editor used for layout changes.
+
+### Existing settings panel checklist
+
+This is one small addition to General → Site settings, not a new screen.
+Follow Search and sharing: a native, keyboard-operable details section,
+four compact labelled selects with a visible default, and muted helper text.
+Keep ordinary pages, the canvas and the editor shell unchanged. Show only
+layouts with a content slot; autosave and undo use the existing document
+path. Translate inspector captions, not authored template labels.

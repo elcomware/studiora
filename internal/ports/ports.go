@@ -56,6 +56,8 @@ type TargetInfo struct {
 	// Live reports whether the target has a runtime for previewing on the
 	// real CMS (WordPress via Playground); the canvas preview always works.
 	Live bool `json:"live"`
+	// ExportOnly excludes the target from project creation without changing the client target payload.
+	ExportOnly bool `json:"-"`
 	// Pins are default runtime versions for new projects.
 	Pins map[string]string `json:"pins,omitempty"`
 	// Milestone names the roadmap milestone that brings a planned target.

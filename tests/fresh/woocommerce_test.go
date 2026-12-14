@@ -30,6 +30,18 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
+	// Import the authored shell along with the WooCommerce storefront. Its
+	// native shop or checkout body must sit inside, not replace, the layout.
+	doc.Templates = append(doc.Templates, design.Template{
+		ID: "studio-store-layout", Name: "Studio store layout",
+		Nodes: []design.Node{
+			{Type: design.NodePart, Props: map[string]string{"ref": "header"}},
+			{Type: design.NodeHeading, Props: map[string]string{"text": "Designed in the Studio", "level": "2"}},
+			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
+		},
+	})
+	doc.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "studio-store-layout", Checkout: "studio-store-layout"}}
 	bundles, err := (woocommerce.Target{}).Compile(ports.Source{
 		Kind: project.KindTheme, Design: &doc, Slug: "studiora-store", Name: "Studiora Store Fixture",
 	})

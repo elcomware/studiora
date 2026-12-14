@@ -87,9 +87,6 @@ func (r *Registry) Runtime(id string) (ports.SiteRuntime, bool) {
 
 // Planned is the list of CMS targets on the roadmap.
 var Planned = []ports.TargetInfo{
-	{ID: "woocommerce", Name: "WooCommerce", Milestone: "M7",
-		Description: "WordPress block theme with shop templates (product, cart, checkout).",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin}},
 	{ID: "drupal", Name: "Drupal", Milestone: "M8",
 		Description: "Drupal theme (Twig templates, regions, libraries) and modules.",
 		Kinds:       []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin}},

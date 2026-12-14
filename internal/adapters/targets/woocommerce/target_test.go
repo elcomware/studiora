@@ -68,3 +68,44 @@ func TestStoreExportAddsNativeTemplatesWithoutReplacingContent(t *testing.T) {
 		t.Fatal("WooCommerce has no verified home-CMS live runtime yet")
 	}
 }
+
+func TestStorefrontUsesChosenLayoutsAndPreservesNativeCheckoutContent(t *testing.T) {
+	raw, err := starters.Designs.ReadFile("designs/simple.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc design.Document
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc.Templates = append(doc.Templates, design.Template{
+		ID: "my-store-layout", Name: "My store layout",
+		Nodes: []design.Node{
+			{Type: design.NodeHeading, Props: map[string]string{"text": "Made by the store owner", "level": "2"}},
+			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+		},
+	})
+	doc.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "my-store-layout", Checkout: "my-store-layout"}}
+	src := ports.Source{Kind: project.KindTheme, Design: &doc, Name: "Store", Slug: "store"}
+	bundles, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := bundles[0].Files
+	catalog := string(files["store/templates/archive-product.html"])
+	checkout := string(files["store/templates/page-checkout.html"])
+	if !strings.Contains(catalog, "Made by the store owner") || !strings.Contains(catalog, "wp:woocommerce/product-collection") ||
+		strings.Contains(catalog, "wp:post-content") ||
+		!strings.Contains(catalog, "wp-block-group ") {
+		t.Fatalf("did not insert native catalog inside authored layout: %s", catalog)
+	}
+	if !strings.Contains(checkout, "Made by the store owner") || !strings.Contains(checkout, "wp:post-content") ||
+		strings.Contains(checkout, "wp:woocommerce/checkout") {
+		t.Fatalf("checkout bypassed its assigned CMS page: %s", checkout)
+	}
+	for _, issue := range (Target{}).Compatibility(src) {
+		if issue.Path == "site.storefront" {
+			t.Fatal("WooCommerce reported its supported layouts as unavailable")
+		}
+	}
+}

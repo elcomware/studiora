@@ -41,22 +41,23 @@ for name in shop product cart checkout cart_api; do
   [ -n "${!name}" ] || fail "store URL missing: $name"
 done
 
-catalog=$(curl --fsSL "$shop")
-single=$(curl --fsSL "$product")
-[[ $catalog == *'wp-block-woocommerce-product-collection'* && $catalog == *'Fixture Studio Notebook'* ]] ||
+catalog=$(curl -fsSL "$shop")
+single=$(curl -fsSL "$product")
+[[ $catalog == *'wp-block-woocommerce-product-collection'* && $catalog == *'Fixture Studio Notebook'* &&
+   $catalog == *'Designed in the Studio'* ]] ||
   fail "native catalog or synthetic product did not render (HTML: $(save woo-catalog "$catalog"))"
 [[ $single == *'Fixture Studio Notebook'* && $single == *'single_add_to_cart_button'* ]] ||
   fail "native product or Add to cart did not render (HTML: $(save woo-product "$single"))"
 
 woocommerce_jar=$(mktemp)
-if ! curl --fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \
+if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \
   "http://127.0.0.1:$port/?add-to-cart=$pid" -o /dev/null; then
   rm -f "$woocommerce_jar"
   fail "could not add synthetic item to a disposable guest cart"
 fi
-cart_html=$(curl --fsSL --cookie "$woocommerce_jar" "$cart")
-checkout_html=$(curl --fsSL --cookie "$woocommerce_jar" "$checkout")
-cart_json=$(curl --fsSL --cookie "$woocommerce_jar" "$cart_api")
+cart_html=$(curl -fsSL --cookie "$woocommerce_jar" "$cart")
+checkout_html=$(curl -fsSL --cookie "$woocommerce_jar" "$checkout")
+cart_json=$(curl -fsSL --cookie "$woocommerce_jar" "$cart_api")
 rm -f "$woocommerce_jar"
 printf '%s' "$cart_json" | python3 -c '
 import json, sys
@@ -66,7 +67,7 @@ assert cart["items"][0]["name"] == "Fixture Studio Notebook"
 ' || fail "the WooCommerce session lost its synthetic cart item"
 [[ $cart_html == *'wp-block-woocommerce-cart'* && $cart_html != *'wc-block-cart__empty-cart__title'* ]] ||
   fail "the designated cart page did not render a non-empty Woo cart (HTML: $(save woo-cart "$cart_html"))"
-[[ $checkout_html == *'wp-block-woocommerce-checkout'* ]] ||
+[[ $checkout_html == *'wp-block-woocommerce-checkout'* && $checkout_html == *'Designed in the Studio'* ]] ||
   fail "the assigned checkout page did not render the native block (HTML: $(save woo-checkout "$checkout_html"))"
 for page_html in "$catalog" "$single" "$cart_html" "$checkout_html"; do
   if grep -qiE 'Fatal error|Warning:|Notice:|Deprecated:' <<<"$page_html"; then
@@ -75,4 +76,4 @@ for page_html in "$catalog" "$single" "$cart_html" "$checkout_html"; do
 done
 [ "$(wp eval 'echo wc_orders_count("processing") + wc_orders_count("completed");')" = 0 ] ||
   fail "store fixture must not create a processing or completed order"
-pass "WooCommerce 11.3.2 renders native catalog, product, guest cart and checkout; no order was placed"
+pass "WooCommerce 11.3.2 renders native catalog, product, guest cart and checkout inside the authored layouts; no order was placed"
