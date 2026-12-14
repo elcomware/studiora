@@ -57,9 +57,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		preserveContent      bool
 	}{
 		{"archive-product", layouts.Catalog, catalog, false},
-		// The maintained WooCommerce product renderer keeps product type
-		// and variant selection in the CMS rather than the design.
-		{"single-product", layouts.Product, `<!-- wp:woocommerce/legacy-template {"template":"single-product"} /-->`, false},
+		{"single-product", layouts.Product, productContent(layouts.ProductFields), false},
 		{"page-cart", layouts.Cart, pageContent, true},
 		{"page-checkout", layouts.Checkout, pageContent, true},
 	} {

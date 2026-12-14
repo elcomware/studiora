@@ -25,10 +25,10 @@ WordPress.**
 - [x] Studio exercised in a real browser engine against the real Go services (Playwright/Chromium, bindings over an HTTP bridge): wizard, click-to-select on the canvas, edit, autosave, validation, add page + undo, device width, export dialog and both zips (`verify:e2e`)
 - [x] Pages and menu built in Studio work on the live site: a website's pages are synced into the running WordPress (live content, contract 6); edits, new and removed pages follow on save (`verify:live`)
 - [x] Whole path on the real app binary in the browser shell (Wails server mode, real runtime and bindings, real live WordPress, exports, nothing left running after quit) (`verify:server`, ADR 0009)
-- [ ] Manual run of the whole path in the desktop window (WebKitGTK), recorded in STATUS _(driven run done: real X input in the native window covers open, select, edit and autosave, add page, guides, export of both formats and back; left for a person: the same with live preview)_
+- [ ] Manual run of the whole path in the desktop window (WebKitGTK), recorded in STATUS _(native Linux editing/export and actual WordPress preview start/stop verified in separate runs; one uninterrupted manual acceptance run is not recorded)_
 - [x] Live preview boots, a saved change shows after refresh, leaving Studio stops the site, quitting leaves nothing running (`verify:live`, `verify:server`; one window since ADR 0010)
-- [ ] Runtime failure (port in use, offline first boot) shows the log tail in Studio _(port in use fails in under a second with a clear message, `verify:live`; Studio shows errors in a panel with the log tail; offline first boot not yet tried)_
-  - [x] 2026-12-13 X2 runtime check (`verify:live-offline`). A cold offline boot explains the missing download, and a warm offline boot serves imported pages. Startup tracks progress with an idle deadline and a hard cap. The offline error panel still needs a recorded Studio run.
+- [x] Runtime failure (port in use, offline first boot) shows useful guidance and the log tail. Busy port and warm/cold offline cases have runtime proof; the cold offline error panel was verified in the browser shell, not the native window.
+  - [x] 2026-12-13 X2 runtime check (`verify:live-offline`). A cold offline boot explains the missing download, and a warm offline boot serves imported pages. Startup tracks progress with an idle deadline and a hard cap. The next check below covers the offline error panel.
   - [x] 2026-12-13 X2 Studio browser-shell check. With cold caches and networking disabled, the error panel displayed the guidance and the saved npm DNS log tail in the same tab.
 
 ## M2: Studio editing depth
@@ -54,9 +54,13 @@ WordPress.**
 ## M4: Cross-cutting foundations (every target must answer each one)
 Each is a neutral setting in the design plus a compatibility check in every
 target, so a CMS that cannot express it says so.
-- [ ] Translations: translatable strings, text domains and `.pot`/`.po` per target
-- [ ] Localisation: multilingual pages and a language switcher (per-CMS mapping)
-- [ ] SEO: per-page title and description, Open Graph, sitemap, canonical URLs
+- [ ] Target translation catalogs and text domains across all targets
+  - [x] English/French Studio interface selection, independent of the site's content language
+- [ ] Localisation across every target
+  - [x] Static multilingual pages, switcher, alternate URLs and draft exclusion
+  - [x] WordPress multilingual page import and public switcher with optional Polylang
+- [ ] SEO across every target
+  - [x] Per-page search title and description, social metadata, canonical URLs and sitemap in static and WordPress exports
 - [ ] Accessibility: validator warnings (alt text, heading order, contrast, link text); skip links already emitted
 - [ ] Privacy: consent settings, no third-party requests by default
 - [ ] Analytics: provider settings compiled per target, gated by consent
@@ -69,14 +73,15 @@ target, so a CMS that cannot express it says so.
 ## M6: CMS essentials (fixing each CMS's weak spots)
 Optional companion plugins or configuration built with Studiora, never
 required by exported themes.
+- [x] Optional WordPress contact delivery with stock-install verification
 - [ ] WordPress media library folders: folders and subfolders, move, rename, remove, search
 - [ ] Catalogue of weaknesses per CMS, each with its fix and a fresh-install check
 
 ## M7: WooCommerce target
-- [ ] Shop templates (product, archive, cart, checkout) as design templates; product nodes; `verify:fresh` with WooCommerce
+- [x] Export theme layouts for the product, catalog, cart and checkout; choose native single-product fields; verify a live guest cart and checkout on fresh stock WooCommerce. No order or payment is placed.
 
 ## M8: Drupal target
-- [ ] Theme (`*.info.yml`, Twig templates, regions, libraries) from the design; fresh Drupal install check
+- [x] Export a Drupal 11 theme (`*.info.yml`, Twig templates, regions and libraries) and verify it on stock Drupal. Drupal home CMS and content migration are not included.
 
 ## M9: Joomla target
 - [ ] Template (`templateDetails.xml`, `index.php`, positions) from the design; fresh Joomla install check

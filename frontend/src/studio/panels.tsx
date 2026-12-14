@@ -18,6 +18,9 @@ import {
   setDescription,
   setSidebar,
   setStorefrontLayout,
+  productFields,
+  type ProductField,
+  setProductFields,
   setStyleToken,
   spec,
   tokenSlug,
@@ -767,7 +770,58 @@ function StorefrontLayoutFields({ doc, onChange }: PanelProps) {
           </select>
         </div>
       ))}
+      <ProductFields doc={doc} onChange={onChange} />
     </details>
+  );
+}
+
+function ProductFields({ doc, onChange }: PanelProps) {
+  const { text } = useText();
+  const fields = doc.site?.storefront?.productFields ?? [];
+  const available = productFields.filter((field) => !fields.includes(field));
+  const [selected, setSelected] = useState<ProductField | "">("");
+  const update = (next: ProductField[]) => onChange(setProductFields(doc, next));
+  const move = (index: number, delta: number) => {
+    const next = [...fields];
+    const other = index + delta;
+    if (other < 0 || other >= next.length) return;
+    [next[index], next[other]] = [next[other], next[index]];
+    update(next);
+  };
+  return (
+    <fieldset className="field compact">
+      <legend>{text("panel.productFields")}</legend>
+      <small className="muted">{text("panel.productFieldsHelp")}</small>
+      {fields.length > 0 ? (
+        <ol aria-label={text("panel.productFields")}>
+          {fields.map((field, index) => {
+            const label = text(`panel.productField.${field}`);
+            return (
+              <li key={field}>
+                <span>{label}</span>{" "}
+                <button type="button" disabled={index === 0} aria-label={text("panel.productFieldUp", { field: label })} onClick={() => move(index, -1)}>↑</button>{" "}
+                <button type="button" disabled={index + 1 === fields.length} aria-label={text("panel.productFieldDown", { field: label })} onClick={() => move(index, 1)}>↓</button>{" "}
+                <button type="button" aria-label={text("panel.productFieldRemove", { field: label })} onClick={() => update(fields.filter((entry) => entry !== field))}>×</button>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <small className="muted">{text("panel.productFieldsDefault")}</small>}
+      {available.length > 0 && (
+        <>
+          <label htmlFor="store-product-field">{text("panel.productFieldChoose")}</label>
+          <select id="store-product-field" value={available.includes(selected as ProductField) ? selected : ""}
+            onChange={(event) => setSelected(event.currentTarget.value as ProductField | "")}>
+            <option value="">{text("panel.productFieldChoose")}</option>
+            {available.map((field) => <option value={field} key={field}>{text(`panel.productField.${field}`)}</option>)}
+          </select>
+          <button type="button" disabled={!selected || !available.includes(selected)}
+            onClick={() => { if (selected && available.includes(selected)) update([...fields, selected]); setSelected(""); }}>
+            {text("panel.productFieldAdd")}
+          </button>
+        </>
+      )}
+    </fieldset>
   );
 }
 

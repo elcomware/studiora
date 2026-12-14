@@ -74,6 +74,8 @@ export interface Color {
   value: string;
 }
 export type StorefrontRole = "catalog" | "product" | "cart" | "checkout";
+export const productFields = ["title", "gallery", "price", "summary", "rating", "sku", "purchase", "details"] as const;
+export type ProductField = (typeof productFields)[number];
 export interface SiteSettings {
   language?: string;
   locales?: ContentLocale[];
@@ -83,7 +85,7 @@ export interface SiteSettings {
   customCss?: string;
   customJs?: string;
   seo?: SiteSEO;
-  storefront?: Partial<Record<StorefrontRole, string>>;
+  storefront?: Partial<Record<StorefrontRole, string>> & { productFields?: ProductField[] };
 }
 export interface Doc {
   schema: number;
@@ -420,6 +422,14 @@ export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: st
   if ((storefront[role] ?? "") === template) return doc;
   if (template) storefront[role] = template;
   else delete storefront[role];
+  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
+}
+
+export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
+  if (new Set(fields).size !== fields.length || fields.some((field) => !productFields.includes(field))) return doc;
+  const storefront = { ...doc.site?.storefront };
+  if (fields.length) storefront.productFields = [...fields];
+  else delete storefront.productFields;
   return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
 }
 

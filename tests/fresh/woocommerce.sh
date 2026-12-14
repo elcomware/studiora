@@ -50,7 +50,8 @@ single=$(curl -fsSL "$product")
 [[ $catalog == *'wp-block-woocommerce-product-collection'* && $catalog == *'Fixture Studio Notebook'* &&
    $catalog == *'Designed in the Studio'* ]] ||
   fail "native catalog or synthetic product did not render (HTML: $(save woo-catalog "$catalog"))"
-[[ $single == *'Fixture Studio Notebook'* && $single == *'single_add_to_cart_button'* ]] ||
+[[ $single == *'Fixture Studio Notebook'* && $single == *'single_add_to_cart_button'* &&
+   $single == *'wp-block-woocommerce-product-price'* && $single == *'Designed in the Studio'* ]] ||
   fail "native product or Add to cart did not render (HTML: $(save woo-product "$single"))"
 
 woocommerce_jar=$(mktemp)

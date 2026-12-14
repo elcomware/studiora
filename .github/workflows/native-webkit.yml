@@ -1,0 +1,54 @@
+name: Native desktop smoke
+on:
+  workflow_dispatch:
+  pull_request:
+
+jobs:
+  real-wails-live-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Install native window and accessibility dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi
+      - name: Build the production desktop binary
+        run: |
+          (cd frontend && bun install --frozen-lockfile && bun run build)
+          go build -o "$RUNNER_TEMP/studiora-native" .
+      - name: Start and stop real WordPress from the Wails WebKitGTK window
+        env:
+          STUDIORA_PLAYGROUND_ENGINE: node
+          GTK_A11Y: atspi
+          ACCESSIBILITY_ENABLED: "1"
+          GDK_BACKEND: x11
+        run: |
+          root="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
+          export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
+          mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
+          go test -tags native_smoke -count=1 ./tests/native
+          # Let only the synthetic runner binary create WebKit's sandbox.
+          # Keep Ubuntu's global restriction and WebKit isolation enabled.
+          profile="$root/studiora-apparmor"
+          cat >"$profile" <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile studiora-native-ci "$RUNNER_TEMP/studiora-native" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r "$profile"
+          trap 'sudo apparmor_parser -R "$profile"' EXIT
+          if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+            /usr/bin/python3 tests/native/smoke.py "$RUNNER_TEMP/studiora-native" "$root/app.log"; then
+            cat "$root/app.log"
+            find "$root/projects" -name "*.log" -type f -exec tail -n 100 {} \;
+            exit 1
+          fi
