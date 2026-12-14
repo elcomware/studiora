@@ -79,7 +79,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
         </div>
       </PropertySection>
       {!page.home && !!doc.site?.locales?.length && (
-        <PropertySection title={text("studio.contentLanguage")} icon="defaults">
+        <PropertySection title={text("studio.contentLanguage")} icon="defaults" open>
           <div className="field compact">
             <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
             <select id="pg-language" value={locale} disabled={translations.length > 0}
