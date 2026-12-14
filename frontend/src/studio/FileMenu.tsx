@@ -77,7 +77,7 @@ export function FileMenu(props: {
     { label: text("project.new"), icon: "new", run: props.onNew },
     { label: text("file.openProject"), icon: "open", run: props.onOpen },
     { label: text("file.save"), icon: "save", hint: text(props.saved ? "file.saved" : "file.saveNow"), run: props.onSave },
-    { label: text("export.title"), icon: "export", hint: text("file.chooseCMS"), run: then(props.onExport) },
+    { label: text("file.export"), icon: "export", hint: text("file.chooseCMS"), run: then(props.onExport) },
     ...(props.live ? [{ label: text("wizard.live"), icon: "live" as const, pane: "live" as const }] : []),
     { label: text("ribbon.find"), icon: "search", hint: "Ctrl+K", run: then(props.onFind) },
     ...(ws.design ? [{ label: text("file.history"), icon: "history" as const, pane: "history" as const }] : []),

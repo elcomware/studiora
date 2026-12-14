@@ -932,13 +932,14 @@ function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, sele
 // LiveErrorPanel shows why the live site failed, including the runtime's
 // log tail, so a port clash or an offline first boot can be diagnosed.
 function LiveErrorPanel(props: { message: string; onDismiss: () => void }) {
+  const { text } = useText();
   const [summary, ...rest] = props.message.split(": ");
   return (
     <div className="banner error strip live-panel" role="alert">
       <div className="live-panel-head">
-        <strong>Live preview failed.</strong> <span>{summary}</span>
+        <strong>{text("live.error")}</strong> <span>{summary}</span>
         <button className="link" onClick={props.onDismiss}>
-          Dismiss
+          {text("live.dismiss")}
         </button>
       </div>
       {rest.length > 0 && <pre>{rest.join(": ")}</pre>}

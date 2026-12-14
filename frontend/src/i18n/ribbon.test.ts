@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ribbonCaption, searchable } from "./ribbon";
+import { commandMatcher, ribbonCaption, searchable } from "./ribbon";
 
 describe("localized ribbon search", () => {
   it("translates known captions without renaming an unknown one", () => {
@@ -9,5 +9,10 @@ describe("localized ribbon search", () => {
   });
   it("does not require accents to find localized commands", () => {
     expect(searchable("ÉLÉMENTS Méga menu")).toBe("elements mega menu");
+    expect(commandMatcher("en-tete mega")("Header", "En-tête", "Méga menu")).toBe(true);
+    expect(commandMatcher("elements mega")("Éléments", "Méga menu")).toBe(true);
+    expect(commandMatcher("header mega")("Header", "En-tête", "Méga menu")).toBe(true);
+    expect(commandMatcher("missing")("Éléments", "Méga menu")).toBe(false);
+    expect(commandMatcher("  ")("Éléments", "Méga menu")).toBe(false);
   });
 });

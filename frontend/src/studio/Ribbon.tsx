@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { useText } from "../i18n/InterfaceLanguage";
-import { searchable } from "../i18n/ribbon";
+import { commandMatcher } from "../i18n/ribbon";
 
 // The ribbon: tabs for the site's regions, each with groups of commands
 // (docs/STUDIO-RIBBON.md). It is data driven: Studio passes the commands,
@@ -142,7 +142,7 @@ export function CommandButton(props: { c: Command; compact?: boolean }) {
   const { c } = props;
   const { text, caption } = useText();
   const off = !!c.unavailable || !!c.disabled;
-  const why = c.unavailable ? text("ribbon.coming", { reason: c.unavailable }) : c.disabled;
+  const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
   return (
     <button
       className={[
@@ -180,13 +180,11 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
     [props.tabs],
   );
   const hits = useMemo(() => {
-    const words = searchable(q).split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
+    const matches = commandMatcher(q);
     return all
-      .filter(({ c, tab, group }) => {
-        const hay = `${caption(c.label)} ${c.keywords ?? ""} ${tab.label} ${group}`.toLowerCase();
-        return words.every((w) => hay.includes(w));
-      })
+      .filter(({ c, tab, group }) =>
+        matches(c.label, caption(c.label), c.keywords ?? "", tab.label, caption(tab.label), group, caption(group)),
+      )
       .slice(0, 8);
   }, [q, all, caption]);
 
@@ -243,8 +241,8 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
                     · {caption(tab.label)} › {caption(group)}
                   </small>
                 </span>
-                {c.unavailable && <small className="soon">{c.unavailable}</small>}
-                {c.disabled && !c.unavailable && <small className="muted">{c.disabled}</small>}
+                {c.unavailable && <small className="soon">{caption(c.unavailable)}</small>}
+                {c.disabled && !c.unavailable && <small className="muted">{caption(c.disabled)}</small>}
               </li>
             ))}
           </ul>

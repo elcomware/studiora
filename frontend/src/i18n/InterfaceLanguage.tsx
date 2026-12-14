@@ -5,7 +5,7 @@ import { ribbonCaption } from "./ribbon";
 
 // Do not expose a locale that can only translate part of the workspace.
 // The catalog, preference and date/number pipeline can land independently.
-export const interfaceLanguageReady = false;
+export const interfaceLanguageReady = true;
 const Locale = createContext<InterfaceLocale>("en");
 
 export function InterfaceLanguage({ children }: PropsWithChildren) {
