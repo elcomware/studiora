@@ -66,6 +66,16 @@ export interface Color {
 }
 
 /**
+ * ContentLocale is an authored public language, not the editor language.
+ * The project's existing Site.Language remains the unprefixed primary.
+ */
+export interface ContentLocale {
+    "tag": string;
+    "label": string;
+    "direction"?: string;
+}
+
+/**
  * Document is the content of design/site.json.
  */
 export interface Document {
@@ -123,12 +133,19 @@ export interface Menu {
 }
 
 /**
- * MenuItem links to a page (by ID) or a URL.
+ * MenuItem links to a page (by ID), optionally to one of its anchors, or a URL.
  */
 export interface MenuItem {
     "label": string;
     "page"?: string;
+    "anchor"?: string;
     "url"?: string;
+
+    /**
+     * Visual enhancements are optional and never replace the link label.
+     */
+    "icon"?: string;
+    "panelImage"?: string;
     "items"?: MenuItem[] | null;
 }
 
@@ -201,7 +218,7 @@ export enum NodeType {
     NodeButton = "button",
 
     /**
-     * props: src, alt, width
+     * props: src, alt, width, caption
      */
     NodeImage = "image",
 
@@ -210,6 +227,11 @@ export enum NodeType {
      * the site's name, linked home; props: level
      */
     NodeSiteTitle = "site-title",
+
+    /**
+     * reciprocal visitor links; optional label
+     */
+    NodeLanguageSwitcher = "language-switcher",
 
     /**
      * props: menu (menu ID), orientation, overlay, submenu
@@ -244,7 +266,7 @@ export enum NodeType {
 
     /**
      * Content, batch S3
-     * children must be list-item nodes; props: ordered, start
+     * children must be list-item nodes; props: ordered, start, marker
      */
     NodeList = "list",
 
@@ -252,6 +274,11 @@ export enum NodeType {
      * props: text, rich
      */
     NodeListItem = "list-item",
+
+    /**
+     * native disclosure; props: summary, open; children: content
+     */
+    NodeDetails = "details",
 
     /**
      * props: text, rich, cite, align
@@ -369,6 +396,11 @@ export enum NodeType {
     NodeBreadcrumbs = "breadcrumbs",
 
     /**
+     * optional contact delivery; labels and a privacy page reference
+     */
+    NodeContactForm = "contact-form",
+
+    /**
      * Template structure (templates and parts only)
      * props: ref (part ID)
      */
@@ -400,6 +432,16 @@ export interface Page {
      */
     "template"?: string;
     "home"?: boolean;
+
+    /**
+     * Language defaults to the project's primary public language.
+     */
+    "language"?: string;
+
+    /**
+     * TranslationOf links to the corresponding primary-language page ID.
+     */
+    "translationOf"?: string;
     "seo"?: PageSEO | null;
     "nodes": Node[] | null;
 }
@@ -428,7 +470,7 @@ export enum PageStatus {
 };
 
 /**
- * Part is a reusable region (header, footer, sidebar).
+ * Part is a reusable region, such as a header, sidebar, or site strip.
  */
 export interface Part {
     "id": string;
@@ -467,6 +509,28 @@ export enum PartArea {
      * S4: shown beside a template's content
      */
     AreaSidebar = "sidebar",
+    AreaBeforeHeader = "before-header",
+    AreaAfterFooter = "after-footer",
+};
+
+/**
+ * ProductField selects a native dynamic value instead of storing product data
+ * in the project. A zero-length sequence leaves WooCommerce's renderer intact.
+ */
+export enum ProductField {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    ProductTitle = "title",
+    ProductGallery = "gallery",
+    ProductPrice = "price",
+    ProductSummary = "summary",
+    ProductRating = "rating",
+    ProductSKU = "sku",
+    ProductPurchase = "purchase",
+    ProductDetails = "details",
 };
 
 /**
@@ -479,6 +543,11 @@ export interface Site {
      * Language is the site's language as a BCP 47 tag ("en", "fr-CA").
      */
     "language"?: string;
+
+    /**
+     * Locales are the optional additional authored public languages.
+     */
+    "locales"?: ContentLocale[] | null;
 
     /**
      * Direction is "ltr" (the default) or "rtl".
@@ -507,6 +576,7 @@ export interface Site {
      */
     "customJs"?: string;
     "seo"?: SiteSEO | null;
+    "storefront"?: StorefrontLayouts | null;
 }
 
 /**
@@ -526,6 +596,19 @@ export interface Size {
      * CSS length, e.g. 1rem
      */
     "value": string;
+}
+
+/**
+ * StorefrontLayouts names the existing design templates used for store
+ * views. An empty reference leaves the target's native layout in place.
+ * Store content, payment and order settings belong to the target CMS.
+ */
+export interface StorefrontLayouts {
+    "catalog"?: string;
+    "product"?: string;
+    "cart"?: string;
+    "checkout"?: string;
+    "productFields"?: ProductField[] | null;
 }
 
 /**

@@ -100,6 +100,13 @@ export function InsertFromLibrary(dir: string, id: string): $CancellablePromise<
 }
 
 /**
+ * KeepDraft records an unsaved Studio draft without touching the saved design.
+ */
+export function KeepDraft(dir: string, name: string, doc: design$0.Document): $CancellablePromise<studio$0.Version> {
+    return $Call.ByID(2166232248, dir, name, doc);
+}
+
+/**
  * Kinds lists the project kinds in wizard order.
  */
 export function Kinds(): $CancellablePromise<$models.KindOption[] | null> {
@@ -149,6 +156,13 @@ export function OpenStudio(dir: string): $CancellablePromise<projects$0.Summary>
 
 export function Preview(req: projects$0.CreateRequest): $CancellablePromise<$models.NewProjectPreview> {
     return $Call.ByID(2520201252, req);
+}
+
+/**
+ * ReadVersion opens a kept version for inspection, not for publication.
+ */
+export function ReadVersion(dir: string, id: string): $CancellablePromise<design$0.Document> {
+    return $Call.ByID(2680212392, dir, id);
 }
 
 export function Recent(): $CancellablePromise<ports$0.RecentEntry[] | null> {

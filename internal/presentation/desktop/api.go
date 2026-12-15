@@ -191,6 +191,16 @@ func (a *API) SaveVersion(ctx context.Context, dir, name string) (studio.Version
 	return a.Studio.SaveVersion(ctx, dir, name)
 }
 
+// KeepDraft records an unsaved Studio draft without touching the saved design.
+func (a *API) KeepDraft(ctx context.Context, dir, name string, doc design.Document) (studio.Version, error) {
+	return a.Studio.KeepDraft(ctx, dir, name, doc)
+}
+
+// ReadVersion opens a kept version for inspection, not for publication.
+func (a *API) ReadVersion(ctx context.Context, dir, id string) (design.Document, error) {
+	return a.Studio.ReadVersion(ctx, dir, id)
+}
+
 // RestoreVersion makes a kept version the current design. The design it
 // replaces is kept first, so a restore can itself be undone.
 func (a *API) RestoreVersion(ctx context.Context, dir, id string) (design.Document, error) {

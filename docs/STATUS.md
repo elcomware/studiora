@@ -74,7 +74,12 @@ substitute for them.
   test closes and reopens the project to check that the last edit survived.
   This does not guarantee a final save when a user confirms immediate exit
   or the browser process is forced to stop.
-- Desktop normal close and safe conflict resolution are not yet verified.
+- Conflict review keeps both copies. Choosing the saved design first keeps
+  the local draft in History; opening it does not immediately publish it.
+  Choosing the local design first keeps the other revision, and the normal
+  write still checks for another revision change. Local Chromium tests cover
+  both choices, a newer external revision, and a recovery-write failure.
+- Desktop normal close and recovery after a forced browser exit are open.
   Do not consider DATA-03/04/05 or UX-08 closed.
 
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)

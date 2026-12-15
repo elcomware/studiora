@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue } from "../api";
 import type { Doc } from "./doc";
 
-export type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error";
+export type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error" | "recovered";
 
 const retryDelays = [2_000, 5_000, 15_000, 30_000];
 
@@ -49,6 +49,13 @@ export function useAutosave(options: SaveOptions) {
     nextDelay.current = undefined;
     failures.current = 0;
     setStatus("saved");
+  }, [setStatus]);
+
+  const holdDraft = useCallback(() => {
+    ++epoch.current;
+    nextDelay.current = undefined;
+    failures.current = 0;
+    setStatus("recovered");
   }, [setStatus]);
 
   const edit = useCallback(() => {
@@ -135,5 +142,5 @@ export function useAutosave(options: SaveOptions) {
     return () => clearTimeout(timer);
   }, [delay, dir, status, work, setStatus, wake]);
 
-  return { status, statusRef, edit, reset, requestSave };
+  return { status, statusRef, edit, reset, holdDraft, requestSave };
 }

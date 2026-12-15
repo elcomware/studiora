@@ -960,6 +960,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await fileButton.click();
   await expect(page.locator(".ribbon-file")).toHaveAttribute("aria-expanded", "true");
   const file = page.getByRole("menu", { name: "File" });
+  // A recent project can start with the same word as a File command.
+  const fileCommands = file.locator(".file-backstage-sidebar");
   for (const name of [
     "New project",
     "Open project",
@@ -973,9 +975,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "About Studiora",
     "Close project",
   ])
-    await expect(file.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
+    await expect(fileCommands.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
   await expect(file.getByRole("region", { name: "Recent projects" })).toBeVisible();
-  await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
+  await expect(fileCommands.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
   await file.getByRole("menuitem", { name: /^Project info/ }).click();
   await expect(file.getByRole("region", { name: "Project info" }).getByText("design/site.json")).toBeVisible();
   await expect(file.getByRole("region", { name: "Project info" }).getByRole("definition").filter({ hasText: "E2E Bakery" })).toBeVisible();

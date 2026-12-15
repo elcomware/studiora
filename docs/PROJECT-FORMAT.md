@@ -91,7 +91,10 @@ rollback to an older build. A valid durable copy wins when both directories
 contain the same ID; neither file is overwritten. An explicit deletion records a
 tombstone before unlinking the new snapshot so a retained or re-imported legacy
 file cannot make that version visible again. Older versions of Studio do not
-read the new version directory or these deletion records.
+read the new version directory or these deletion records. The optional
+`draft: true` flag marks a recovery snapshot that may be incomplete. Studio
+can reopen it for editing without replacing the saved design; it runs the
+usual validation before applying any subsequent save.
 
 Asset and version writes publish a complete, flushed file without replacing
 an existing destination. The directory entry is not explicitly synchronized

@@ -25,6 +25,7 @@ type Version struct {
 	Name     string    `json:"name"`
 	At       time.Time `json:"at"`
 	Revision int       `json:"revision"`
+	Draft    bool      `json:"draft,omitempty"`
 }
 
 type versionFile struct {
@@ -175,11 +176,38 @@ func (s *Service) SaveVersion(ctx context.Context, dir, name string) (Version, e
 	return s.keep(ctx, dir, files, doc, name)
 }
 
+// KeepDraft preserves an unsaved copy without running design validation or
+// changing the current revision. An unfinished draft must still be recoverable.
+func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
+	defer s.lockProject(dir)()
+	files, err := s.history(ctx, dir)
+	if err != nil {
+		return Version{}, err
+	}
+	doc.Schema = design.SchemaVersion
+	return s.keepKind(ctx, dir, files, doc, name, true)
+}
+
+// ReadVersion returns a copy to read or edit, without restoring it on disk.
+func (s *Service) ReadVersion(ctx context.Context, dir, id string) (design.Document, error) {
+	defer s.lockProject(dir)()
+	files, err := s.history(ctx, dir)
+	if err != nil {
+		return design.Document{}, err
+	}
+	version, err := visibleVersion(files, id)
+	return version.Design, err
+}
+
 func (s *Service) keep(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string) (Version, error) {
+	return s.keepKind(ctx, dir, files, doc, name, false)
+}
+
+func (s *Service) keepKind(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string, draft bool) (Version, error) {
 	name = clipName(name, "Untitled version")
 	for {
 		at, id := s.newID(files)
-		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision}
+		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision, Draft: draft}
 		data, err := json.MarshalIndent(versionFile{Version: v, Design: doc}, "", "  ")
 		if err != nil {
 			return Version{}, err

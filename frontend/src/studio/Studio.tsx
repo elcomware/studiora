@@ -6,7 +6,7 @@ import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
-import { Desktop, errorMessage, toDoc, type Issue, type Workspace } from "../api";
+import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { ImageSourceDialog } from "./ImageSourceDialog";
@@ -41,6 +41,7 @@ import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive } from "./live";
 import { useAutosave, type SaveState } from "./useAutosave";
+import { ConflictReview } from "./ConflictReview";
 import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
@@ -100,6 +101,10 @@ export function Studio(props: StudioProps) {
   const [canvasDesign, setCanvasDesign] = useState<Doc | null>(null);
   const [past, setPast] = useState<Doc[]>([]);
   const [future, setFuture] = useState<Doc[]>([]);
+  const [conflictReview, setConflictReview] = useState<Doc | null>(null);
+  const [conflictError, setConflictError] = useState("");
+  const resolving = useRef(false);
+  const [resolvingConflict, setResolvingConflict] = useState(false);
   const [issues, setIssues] = useState<Issue[]>([]);
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
@@ -199,7 +204,7 @@ export function Studio(props: StudioProps) {
   const [browser, setBrowser] = useState<boolean | null>(null);
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
-  const { status, statusRef, edit: scheduleSave, reset: resetSave, requestSave } = useAutosave({
+  const { status, statusRef, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
   });
   const home = ws?.targets?.find((t) => t.home);
@@ -218,13 +223,13 @@ export function Studio(props: StudioProps) {
   useEffect(() => {
     if (!browser) return;
     const leaving = (event: BeforeUnloadEvent) => {
-      if (statusRef.current === "saved") return;
+      if (statusRef.current === "saved" || statusRef.current === "recovered") return;
       requestSave();
       event.preventDefault();
       event.returnValue = true;
     };
     const hide = () => {
-      if (document.visibilityState === "hidden") requestSave();
+      if (document.visibilityState === "hidden" && statusRef.current !== "recovered") requestSave();
     };
     window.addEventListener("beforeunload", leaving);
     document.addEventListener("visibilitychange", hide);
@@ -248,7 +253,7 @@ export function Studio(props: StudioProps) {
       if (finishCanvasWriting.current?.() === false) return false;
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
-        if (s === "saved") {
+        if (s === "saved" || s === "recovered") {
           cancelLiveCheck.current();
           return true;
         }
@@ -288,6 +293,95 @@ export function Studio(props: StudioProps) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const showRecovered = (next: Doc, previous: Doc) => {
+    docRef.current = next;
+    designRef.current = next;
+    setDocState(next);
+    setCanvasDesign(next);
+    setPast((items) => [...items.slice(-(HISTORY - 1)), previous]);
+    setFuture([]);
+    setIssues([]);
+  };
+
+  const openRecoveredVersion = async (id: string) => {
+    const current = docRef.current;
+    if (!current || statusRef.current !== "saved") return;
+    try {
+      const recovered = toDoc(await Desktop.ReadVersion(props.dir, id));
+      if (!recovered || docRef.current !== current || statusRef.current !== "saved") return;
+      showRecovered({ ...recovered, revision: current.revision }, current);
+      holdDraft();
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    }
+  };
+
+  const openConflict = async () => {
+    if (statusRef.current !== "conflict") return;
+    try {
+      const remote = toDoc((await Desktop.LoadWorkspace(props.dir)).design);
+      if (remote && statusRef.current === "conflict") {
+        setTool(null);
+        setConflictError("");
+        setConflictReview(remote);
+      }
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    }
+  };
+
+  const resolveConflict = async (useMine: boolean) => {
+    const draft = docRef.current;
+    const reviewed = conflictReview;
+    if (!draft || !reviewed || resolving.current || statusRef.current !== "conflict") return;
+    resolving.current = true;
+    setResolvingConflict(true);
+    setConflictError("");
+    const diskChanged = (remote: Doc) => {
+      setConflictReview(remote);
+      setConflictError(text("studio.conflictChanged"));
+    };
+    try {
+      const current = toDoc((await Desktop.LoadWorkspace(props.dir)).design);
+      if (!current) throw new Error(text("studio.conflictChanged"));
+      if (current.revision !== reviewed.revision) { diskChanged(current); return; }
+      if (useMine) {
+        // Normal SaveDesign still checks the revision after the backup, so
+        // a subsequent external write is not overwritten.
+        const backup = await Desktop.SaveVersion(props.dir, text("studio.conflictSavedCopy"));
+        if (backup.revision !== current.revision) {
+          const newer = toDoc((await Desktop.LoadWorkspace(props.dir)).design);
+          if (newer) diskChanged(newer);
+          return;
+        }
+        if (docRef.current !== draft) return;
+        const rebased = { ...draft, revision: current.revision };
+        docRef.current = rebased;
+        setDocState(rebased);
+        resetSave();
+        scheduleSave();
+        requestSave();
+      } else {
+        // Do not replace any in-memory edits until a recovery write succeeded.
+        await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(draft));
+        const workspace = await Desktop.LoadWorkspace(props.dir);
+        const newest = toDoc(workspace.design);
+        if (!newest) throw new Error(text("studio.conflictChanged"));
+        if (newest.revision !== current.revision) { diskChanged(newest); return; }
+        if (docRef.current !== draft) return;
+        setWs(workspace);
+        showRecovered(newest, draft);
+        resetSave();
+      }
+      setConflictReview(null);
+    } catch (cause) {
+      setConflictError(errorMessage(cause));
+    } finally {
+      resolving.current = false;
+      setResolvingConflict(false);
+    }
+  };
 
   // show puts a document on screen and schedules its save.
   const show = useCallback((next: Doc) => {
@@ -620,7 +714,7 @@ export function Studio(props: StudioProps) {
   // browser is the title bar, so they move to the end of the tab row.
   const quick = (
     <>
-      {!tool && <SaveBadge status={status} onReload={load} />}
+      {!tool && <SaveBadge status={status} onReview={openConflict} />}
       <button
         className="icon-button"
         onClick={undo}
@@ -717,6 +811,7 @@ export function Studio(props: StudioProps) {
               onOpen={() => props.onNavigate("open")}
               onOpenRecent={(dir) => props.onNavigate({ dir })}
               onRestored={load}
+              onReadDraft={openRecoveredVersion}
             />
           }
         />
@@ -1035,7 +1130,7 @@ export function Studio(props: StudioProps) {
             onClose={() => setTool(null)}
             status={
               <>
-                <SaveBadge status={status} onReload={() => { setTool(null); load(); }} />
+                <SaveBadge status={status} onReview={openConflict} />
                 {status === "invalid" && issues.length > 0 && (
                   <ul role="alert" className="studio-tool-issues">
                     {issues.slice(0, 3).map((issue) => <li key={issue.path + issue.message}>{issue.message}</li>)}
@@ -1124,6 +1219,11 @@ export function Studio(props: StudioProps) {
             onClose={() => setLibraryOpen(false)}
           />
         )}
+        {conflictReview && doc && (
+          <ConflictReview local={doc} remote={conflictReview} busy={resolvingConflict} message={conflictError}
+            onUseSaved={() => void resolveConflict(false)} onUseMine={() => void resolveConflict(true)}
+            onClose={() => { if (!resolving.current) setConflictReview(null); }} />
+        )}
         {exporting && (
           <ExportDialog
             dir={props.dir}
@@ -1137,7 +1237,7 @@ export function Studio(props: StudioProps) {
   );
 }
 
-function SaveBadge(props: { status: SaveState; onReload: () => void }) {
+function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   const { text } = useText();
   const badges: Record<SaveState, Message> = {
     saved: "file.saved",
@@ -1146,13 +1246,14 @@ function SaveBadge(props: { status: SaveState; onReload: () => void }) {
     invalid: "studio.invalid",
     conflict: "studio.conflict",
     error: "studio.saveError",
+    recovered: "studio.recovered",
   };
   return (
     <span className={`save ${props.status}`} role="status">
       {text(badges[props.status])}
       {props.status === "conflict" && (
-        <button className="link" onClick={props.onReload}>
-          {text("studio.reload")}
+        <button className="link" onClick={props.onReview}>
+          {text("studio.reviewConflict")}
         </button>
       )}
     </span>
