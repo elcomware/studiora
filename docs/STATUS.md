@@ -136,6 +136,11 @@ substitute for them.
   remains an accessible description. The isolated visitor iframe and
   unaudited combinations are not covered; ACC-EDIT-03/06 stay partly built.
 
+- **UX-14 first slice:** All 13 reported ribbon gaps are now translated.
+  Tests cover each exact caption, searching in English for a French
+  command, and the unchanged content language. Go-origin feedback and
+  exhaustive French window verification remain open.
+
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order

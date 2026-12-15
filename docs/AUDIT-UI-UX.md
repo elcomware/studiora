@@ -26,7 +26,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-11 | **Verified in the Phase 3 draft (Chromium).** The canvas remains fixed across tab changes. | Browser geometry at 1024/1366/1920 px, and the save-slot geometry with the settings dialog open. Hosted gate pending. |
 | UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
 | UX-13 | **No axe violations in the Phase 3 Chromium matrix.** | Launcher, wizard, Studio/Inspector, File, project overview and nine editor surfaces have automated coverage; not an exhaustive audit of every possible dialog state. |
-| UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
+| UX-14 | **Ribbon gaps fixed and tested.** All 13 reported labels are localized. | Go-origin feedback, localized overflow/dialog permutations and the full-interface claim are not yet closed. |
 | UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
 | UX-16 | **Merged in #23 (`e18a828`).** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
 | UX-17 | **Partly fixed.** Seven list markers, a wave divider, hero patterns, expandable sections, a template gallery | Image with text in all positions, ready-made sections, a divider gallery, grid and rows, nested lists |
@@ -230,6 +230,13 @@ a claim about every window configuration, forced colors or screen readers.
 The wizard and Studio also have no main heading, and the ribbon is outside all page regions. **Fix.** Use `#5f6b7a` or darker for small text, and add the heading and region. **Done when** axe finds nothing on the start page, wizard, Studio, inspector and every window, as a test. Stories: ACC-EDIT-03, ACC-EDIT-06.
 
 ### UX-14 · French is not finished
+
+**Phase 3 evidence.** All 13 reported labels failed a French dictionary
+regression on the baseline. The added captions now pass, with English names
+retained for search. The Go-backed Chromium check switches the interface
+in Preferences, opens the command finder, and verifies all 13 French
+labels while the authored site remains English. The error and full-window
+audit remains open.
 
 These ribbon labels stay in English: 2 cells, 3 cells, 4 cells, Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing. Messages from Go are English too.
 
