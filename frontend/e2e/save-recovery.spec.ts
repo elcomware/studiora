@@ -80,7 +80,7 @@ test("File Save writes immediately without waiting for the autosave timer", asyn
   await text.fill("Saved explicitly from the File menu");
   expect(saves).toBe(0);
   await page.getByRole("button", { name: "File", exact: true }).click({ force: true });
-  const file = page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar");
+  const file = page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar");
   const request = page.waitForRequest((req) => req.url().endsWith("/call/2022586983"), { timeout: 5_000 });
   await file.getByRole("menuitem", { name: /^Save/ }).click({ force: true });
   await page.clock.runFor(50);
@@ -132,7 +132,7 @@ test("File Save recovers the last edit after the automatic retry budget is exhau
   }
   await expect(text).toHaveText(draft);
   await page.getByRole("button", { name: "File", exact: true }).click({ force: true });
-  const file = page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar");
+  const file = page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar");
   await file.getByRole("menuitem", { name: /^Save/ }).click({ force: true });
   await page.clock.runFor(50);
   await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");

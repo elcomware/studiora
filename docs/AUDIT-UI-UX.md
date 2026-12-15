@@ -25,7 +25,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
 | UX-11 | **Verified in the Phase 3 draft (Chromium).** The canvas remains fixed across tab changes. | Browser geometry at 1024/1366/1920 px, and the save-slot geometry with the settings dialog open. Hosted gate pending. |
 | UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
-| UX-13 | **Open.** The same contrast values (`styles.css:322`, `:330`, `:358`) | All of it |
+| UX-13 | **No axe violations in the Phase 3 Chromium matrix.** | Launcher, wizard, Studio/Inspector, File, project overview and nine editor surfaces have automated coverage; not an exhaustive audit of every possible dialog state. |
 | UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
 | UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
 | UX-16 | **Merged in #23 (`e18a828`).** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
@@ -209,6 +209,16 @@ For a heading with no limits, the fields show "344px" and "28.7969px" in grey. T
 **Fix.** Show "None". Put Max and Min behind "More", and open the group that matters for the element: text first for headings, size first for images. Round to whole pixels. Story: DEV-RIB-20.
 
 ### UX-13 · Grey text is too pale
+
+**Phase 3 evidence.** The red browser audit reproduced contrast failures in
+the launcher, wizard, editor, Inspector, File and the project overview. It
+also found the missing Studio heading/landmark, button names that omitted
+visible metadata, and File's menu role wrapping non-menu content. The wizard
+already had an h1. The green axe matrix covers 15 authoring surfaces,
+keeps File's command menu inside its existing dialog, and verifies that
+outline metadata still reaches the accessible description. The scriptless
+visitor iframe is not part of the authoring chrome audit. This is not yet
+a claim about every window configuration, forced colors or screen readers.
 
 | Text | Contrast | Needed |
 |---|---:|---:|

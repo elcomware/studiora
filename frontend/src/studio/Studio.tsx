@@ -1032,6 +1032,7 @@ export function Studio(props: StudioProps) {
           </aside>
 
           <main className="stage">
+            <h1 className="studio-screen-title">{text("studio.editorHeading", { name: ws.manifest.name })}</h1>
             {page && postView && (
               <div className="post-view-bar" role="status">
                 {text("studio.postTemplate", { name: postTemplate(doc, postView)?.name ?? postView })}

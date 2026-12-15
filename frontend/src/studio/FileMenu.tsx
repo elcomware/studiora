@@ -109,19 +109,20 @@ export function FileMenu(props: {
         close.current();
       }}
     >
-      <div className="file-menu-body" role="menu" aria-label={text("ribbon.file")}>
+      <div className="file-menu-body">
         <div className="file-backstage-sidebar">
-          <header className="file-backstage-top">
+          <div className="file-backstage-top">
             <button ref={back} type="button" className="file-backstage-back" aria-label={text("common.back")} title={text("common.back")} onClick={() => close.current()}>
               <BackArrow size={21} />
             </button>
-          </header>
-          <nav className="file-menu-items" aria-label={text("ribbon.file")} onKeyDown={onKeyDown}>
+          </div>
+          <nav className="file-menu-items" role="menu" aria-label={text("ribbon.file")} onKeyDown={onKeyDown}>
             {items.map((it) => (
               <button
                 key={it.label}
                 type="button"
                 role="menuitem"
+                className="file-entry"
                 aria-controls={it.pane ? "file-backstage-pane" : undefined}
                 aria-current={it.pane && pane === it.pane ? "page" : undefined}
                 onClick={() => (it.pane ? setPane(it.pane) : it.run?.())}
@@ -134,11 +135,11 @@ export function FileMenu(props: {
               </button>
             ))}
           </nav>
-          <footer className="file-menu-foot">
-            <button type="button" role="menuitem" onClick={props.onBack}>
+          <div className="file-menu-foot">
+            <button type="button" className="file-entry" onClick={props.onBack}>
               <Icon name="close" size={18} /> {text("file.closeProject")}
             </button>
-          </footer>
+          </div>
         </div>
         <section className="file-menu-pane" id="file-backstage-pane" key={pane} aria-label={text(paneTitle[pane])}>
           <header className="file-backstage-heading">
@@ -163,7 +164,7 @@ export function FileMenu(props: {
               <ul className="file-menu-recent">
                 {recent.slice(0, 10).map((r) => (
                   <li key={r.dir}>
-                    <button role="menuitem" title={r.dir} onClick={then(() => props.onOpenRecent(r.dir))}>
+                    <button className="file-entry" title={r.dir} onClick={then(() => props.onOpenRecent(r.dir))}>
                       <Icon name="file" />
                       <span className="grow">
                         {r.name}

@@ -63,7 +63,7 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   // File › Export… both available targets.
   await studio.getByRole("button", { name: "File" }).click();
   await studio
-    .getByRole("menu", { name: "File" })
+    .getByRole("dialog", { name: "File" })
     .getByRole("menuitem", { name: /^Export…/ })
     .click();
   const dialog = studio.getByRole("dialog", { name: "Export as…" });

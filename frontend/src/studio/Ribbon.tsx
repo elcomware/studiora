@@ -156,7 +156,7 @@ export function Ribbon(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="ribbon" ref={root} data-collapsed={props.collapsed}>
+    <div className="ribbon" role="region" aria-label={text("ribbon.title")} ref={root} data-collapsed={props.collapsed}>
       <div className="ribbon-tabs">
         <button className="ribbon-file" aria-haspopup="dialog" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
           {text("ribbon.file")}

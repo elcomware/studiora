@@ -127,6 +127,15 @@ substitute for them.
   stable. Browser geometry checks cover the tabs and both toolbar shells;
   hosted gate pending.
 
+- **UX-13:** Axe exposed low-contrast secondary text, missing Studio
+  landmarks, action names obscured by visible metadata, and a File
+  menu role that covered the whole dialog. Contrast, heading, regions,
+  action names and File semantics were corrected. The Go-backed Chromium
+  axe run found no violations across 15 authoring surfaces, including
+  setup, outline/Inspector, File/history and common dialogs. Metadata
+  remains an accessible description. The isolated visitor iframe and
+  unaudited combinations are not covered; ACC-EDIT-03/06 stay partly built.
+
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order

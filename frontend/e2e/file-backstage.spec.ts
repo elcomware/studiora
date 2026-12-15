@@ -38,7 +38,7 @@ test("File replaces the workspace, keeps commands available, and returns focus",
   await expect(preferences).toBeVisible();
   await preferences.getByRole("button", { name: "Close" }).click();
   await trigger.click();
-  await file.getByRole("region", { name: "Recent projects" }).getByRole("menuitem", { name: /^Northstar Arts/ }).click();
+  await file.getByRole("region", { name: "Recent projects" }).getByRole("button", { name: /^Northstar Arts/ }).click();
   await expect(file).toHaveCount(0);
   await expect(page).toHaveURL(/northstar-arts/);
 });

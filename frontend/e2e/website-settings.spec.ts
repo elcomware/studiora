@@ -46,7 +46,7 @@ test("website settings panes keep one dialog size and deep links focus compact a
   await dialog.getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "File", exact: true }).click();
-  await page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+  await page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
   const exports = page.getByRole("dialog", { name: "Export as…" });
   await exports.getByText("Compare export features", { exact: true }).click();
   const table = exports.getByRole("table");

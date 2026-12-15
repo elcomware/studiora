@@ -74,7 +74,7 @@ export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: 
       <div className="outline-scroll">
         <ul className="tree">
           {matches.map((p, index) => (
-            <li key={p.id}>
+            <li key={p.id} className="outline-row-card">
               <button className={p.id === activeId ? "row active outline-page" : "row outline-page"}
                 aria-current={p.id === activeId ? "page" : undefined} aria-label={p.title}
                 aria-describedby={`${metaPrefix}-${index}`} title={p.title} onClick={() => onPage(p.id)}>
@@ -83,11 +83,11 @@ export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: 
                   aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m3.5 8 3 3 6-6" />
                 </svg>}
-                <small className="outline-page-meta" id={`${metaPrefix}-${index}`}>
-                  {p.home && <span>{text("studio.home")}</span>}
-                  <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
-                </small>
               </button>
+              <small aria-hidden="true" className="outline-page-meta" id={`${metaPrefix}-${index}`}>
+                {p.home && <span>{text("studio.home")}</span>}
+                <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
+              </small>
             </li>
           ))}
         </ul>
@@ -181,13 +181,15 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
         disabled={!!paths} onClick={() => setChoice({ selection: selected, open: !open })}>
         <Icon name="forward" size={12} />
       </button> : <span className="outline-disclosure-spacer" aria-hidden="true" />}
-      <button className={selected === path ? "row active" : "row"} type="button"
-        aria-current={selected === path ? "true" : undefined} data-outline-path={path}
-        aria-label={label} aria-describedby={details != null ? detailsId : undefined}
-        title={label} onClick={() => onSelect(path)}>
-        <OutlineLabel icon={structureIcon(node)} label={content || kind} />
-        {details != null && <small id={detailsId} className="outline-node-meta">{details}</small>}
-      </button>
+      <div className="outline-row-card">
+        <button className={selected === path ? "row active" : "row"} type="button"
+          aria-current={selected === path ? "true" : undefined} data-outline-path={path}
+          aria-label={label} aria-describedby={details != null ? detailsId : undefined}
+          title={label} onClick={() => onSelect(path)}>
+          <OutlineLabel icon={structureIcon(node)} label={content || kind} />
+        </button>
+        {details != null && <small aria-hidden="true" id={detailsId} className="outline-node-meta">{details}</small>}
+      </div>
       {selected === path && onMove && <button type="button" className="outline-move-handle"
         aria-label={text("move.title")} title={text("move.handle")} draggable={!!dragMove}
         onDragStart={dragMove && ((event) => dragMove.begin(event.nativeEvent, path))}

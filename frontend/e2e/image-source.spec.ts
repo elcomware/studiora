@@ -89,7 +89,7 @@ test("unfinished pictures and video links save but block the public export until
 
   const openExport = async () => {
     await page.getByRole("button", { name: "File", exact: true }).click();
-    await page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+    await page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
     return page.getByRole("dialog", { name: "Export as…" });
   };
   const exportDialog = await openExport();
