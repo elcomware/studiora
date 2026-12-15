@@ -215,3 +215,67 @@ func TestContainerWidthPresetsUseNativeBlockAlignment(t *testing.T) {
 		}
 	}
 }
+
+func TestResponsiveContentGuttersLeaveNativeFullWidthBlocksAlone(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	css := customCSS(doc)
+	for _, fragment := range []string{
+		".wp-block-post-content) > :where(h1",
+		":not(main, .alignfull, .alignwide",
+		"padding-right: var(--studiora-gutter-right)",
+		"--studiora-gutter-right: 1.5rem",
+	} {
+		if !strings.Contains(css, fragment) {
+			t.Errorf("missing responsive gutter contract: %s", fragment)
+		}
+	}
+}
+
+func TestOptionalOuterRegionsCompileToNativePartsInTemplateOrder(t *testing.T) {
+	d := loadStarter(t, "simple")
+	for _, region := range []struct {
+		area design.PartArea
+		text string
+	}{
+		{design.AreaBeforeHeader, "Today’s opening hours"},
+		{design.AreaAfterFooter, "Legal and copyright"},
+	} {
+		d.Parts = append(d.Parts, design.Part{
+			ID: string(region.area), Area: region.area, Name: region.text,
+			Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": region.text}}},
+		})
+	}
+	for i := range d.Templates {
+		tpl := &d.Templates[i]
+		if tpl.ID == "page" {
+			tpl.Nodes = append([]design.Node{{Type: design.NodePart, Props: map[string]string{"ref": "before-header"}}}, tpl.Nodes...)
+			tpl.Nodes = append(tpl.Nodes, design.Node{Type: design.NodePart, Props: map[string]string{"ref": "after-footer"}})
+		}
+	}
+	b := compileStarterTheme(t, d)
+	tpl := string(b.Files["my-site/templates/page.html"])
+	checkBlocks(t, "page", tpl)
+	last := -1
+	for _, value := range []string{
+		`"className":"studiora-before-header","slug":"before-header"`,
+		`"area":"header","slug":"header"`, `<!-- wp:post-content`,
+		`"className":"studiora-footer-region","slug":"footer"`,
+		`"className":"studiora-after-footer","slug":"after-footer"`,
+	} {
+		i := strings.Index(tpl, value)
+		if i <= last {
+			t.Fatalf("template region %q missing or not in order:\n%s", value, tpl)
+		}
+		last = i
+	}
+	for _, part := range d.Parts[len(d.Parts)-2:] {
+		content := string(b.Files["my-site/parts/"+part.ID+".html"])
+		checkBlocks(t, part.ID, content)
+		if !strings.Contains(content, part.Name) {
+			t.Fatalf("missing authored content for %s", part.ID)
+		}
+	}
+	if tpl := string(b.Files["my-site/templates/index.html"]); strings.Contains(tpl, "before-header") || strings.Contains(tpl, "after-footer") {
+		t.Fatal("unused outer parts must not render in templates")
+	}
+}

@@ -96,8 +96,13 @@ func (w *blockWriter) templatePart(n design.Node) {
 	part, _ := w.doc.Part(n.Prop("ref"))
 	attrs := map[string]any{"slug": part.ID, "area": wpArea(part.Area)}
 	nodeClass := classed(n, attrs)
-	if part.Area == design.AreaFooter {
+	switch part.Area {
+	case design.AreaFooter:
 		attrs["className"] = join(stylecss.FooterRegionClass, nodeClass)
+	case design.AreaBeforeHeader:
+		attrs["className"] = join(stylecss.BeforeHeaderClass, nodeClass)
+	case design.AreaAfterFooter:
+		attrs["className"] = join(stylecss.AfterFooterClass, nodeClass)
 	}
 	dynamicAnchor(n, attrs)
 	if !part.Sticky && !part.Overlay {

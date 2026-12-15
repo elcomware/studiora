@@ -1,4 +1,4 @@
-import { findFirst, templateFor, type DNode, type Doc, type Part, type Template } from "./doc";
+import { findFirst, templateFor, type DNode, type Doc, type Part, type Template, type OuterRegion } from "./doc";
 
 type LayoutLabel = { name: string; description: string };
 export type LayoutCopyLabels = {
@@ -22,9 +22,9 @@ function availableId(base: string, ids: string[]): string {
   return `${base}-${n}`;
 }
 
-// Preserve only the header/footer this page actually uses, not the first
+// Preserve only the shared regions this page actually uses, not the first
 // similarly named part in the project. An intentionally absent part stays absent.
-function pageRegion(doc: Doc, template: Template | undefined, area: "header" | "footer"): DNode[] {
+function pageRegion(doc: Doc, template: Template | undefined, area: "header" | "footer" | OuterRegion): DNode[] {
   const ids = new Set((doc.parts ?? []).filter((part) => part.area === area).map((part) => part.id));
   const visit = (nodes?: DNode[] | null): DNode | undefined => {
     for (const node of nodes ?? []) {
@@ -60,12 +60,14 @@ export function pageLayoutChoices(doc: Doc, pageId: string, labels: LayoutCopyLa
         name: labels[id].name,
         ...shell,
         nodes: [
+          ...pageRegion(doc, active, "before-header"),
           ...pageRegion(doc, active, "header"),
           {
             type: "group", props: { tag: "main", layout: "stack", ...styles },
             children: [...heading, { type: "content" }],
           },
           ...pageRegion(doc, active, "footer"),
+          ...pageRegion(doc, active, "after-footer"),
         ],
       },
     };

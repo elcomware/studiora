@@ -44,10 +44,12 @@ export interface Page {
   translationOf?: string;
   nodes: DNode[] | null;
 }
+export type OuterRegion = "before-header" | "after-footer";
+
 export interface Part {
   id: string;
   name: string;
-  area: "header" | "footer" | "general" | "sidebar";
+  area: "header" | "footer" | "general" | "sidebar" | OuterRegion;
   nodes: DNode[] | null;
   sticky?: boolean; // header parts only (S2)
   overlay?: boolean; // header parts only: lies over what follows (S5)
@@ -64,6 +66,9 @@ export interface MenuItem {
   page?: string;
   anchor?: string;
   url?: string;
+  icon?: string;
+  // Decorative local raster art shown only on an open top-level mega panel.
+  panelImage?: string;
   items?: MenuItem[] | null;
 }
 export interface Menu {
@@ -540,6 +545,33 @@ export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
 }
 
 // templateFor is the template a page renders with (design.TemplateFor).
+// Retain the reusable part when hidden so it can be restored without losing its content.
+export function showOuterRegion(doc: Doc, area: OuterRegion, show: boolean): { doc: Doc; path: string } {
+  const next = clone(doc);
+  const parts = next.parts ??= [];
+  let part = parts.find((part) => part.area === area);
+  if (show && !part) {
+    let id: string = area;
+    for (let n = 2; parts.some((candidate) => candidate.id === id); n++) id = `${area}-${n}`;
+    const fr = primaryLanguage(doc).toLowerCase().startsWith("fr");
+    const name = area === "before-header" ? (fr ? "Avant l’en-tête" : "Before header") :
+      (fr ? "Après le pied de page" : "After footer");
+    part = { id, name, area, nodes: [{ type: "group", props: { layout: "row", padding: "0.5rem 1rem" } }] };
+    parts.push(part);
+  }
+  if (!part) return { doc, path: "" };
+  if (show && !part.nodes?.length) {
+    part.nodes = [{ type: "group", props: { layout: "row", padding: "0.5rem 1rem" } }];
+  }
+  const wanted = part.id;
+  for (const template of next.templates ?? []) {
+    const nodes = (template.nodes ?? []).filter((node) => node.type !== "part" || node.props?.ref !== wanted);
+    const reference: DNode = { type: "part", props: { ref: wanted } };
+    template.nodes = !show ? nodes : area === "before-header" ? [reference, ...nodes] : [...nodes, reference];
+  }
+  return { doc: next, path: show ? `part:${wanted}/0` : "" };
+}
+
 export function templateFor(doc: Doc, page: Page | undefined): Template | undefined {
   const front = page?.home || (!!page?.translationOf && doc.pages?.some((p) => p.id === page.translationOf && p.home));
   const tries = [page?.template ?? "", ...(front ? ["front-page"] : []), "page", "index"];

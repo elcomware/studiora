@@ -119,7 +119,7 @@ describe("ribbon", () => {
     const doc = simple();
     const tabs = studioTabs({ ...context(doc), activateTab, select, edit });
     const regions = tabs.find((t) => t.id === "regions")!;
-    const commands = regions.groups.flatMap((g) => g.commands);
+    const commands = regions.groups[0].commands;
     expect(commands.map((c) => c.id)).toEqual([
       "region-open-body", "region-open-header", "region-open-footer", "region-open-slideshow", "region-open-sidebar",
     ]);
@@ -127,6 +127,39 @@ describe("ribbon", () => {
     expect(activateTab).toHaveBeenCalledWith("header");
     expect(select).toHaveBeenCalledWith("part:header/0");
     expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("adds reusable optional outer strips in page order and preserves content when hidden", () => {
+    const doc = simple();
+    const edit = vi.fn();
+    const activateTab = vi.fn();
+    const select = vi.fn();
+    const command = (d: Doc, id: string) => studioTabs({ ...context(d), edit, activateTab, select })
+      .find((tab) => tab.id === "regions")!.groups.flatMap((g) => g.commands).find((c) => c.id === id)!;
+
+    command(doc, "region-before-header").run?.();
+    const [withTop, topPath] = edit.mock.lastCall!;
+    command(withTop, "region-after-footer").run?.();
+    const [next, bottomPath] = edit.mock.lastCall!;
+    expect(topPath).toBe("part:before-header/0");
+    expect(bottomPath).toBe("part:after-footer/0");
+    expect(activateTab).toHaveBeenLastCalledWith("content");
+    expect(doc.parts?.some((part) => part.id === "before-header" || part.id === "after-footer")).toBe(false);
+    for (const original of doc.templates ?? []) {
+      const nodes = next.templates.find((t: { id: string }) => t.id === original.id).nodes;
+      expect(nodes[0]).toEqual({ type: "part", props: { ref: "before-header" } });
+      expect(nodes.slice(1, -1)).toEqual(original.nodes);
+      expect(nodes.at(-1)).toEqual({ type: "part", props: { ref: "after-footer" } });
+    }
+    command(next, "region-after-footer").run?.();
+    expect(select).toHaveBeenCalledWith(bottomPath);
+    expect(edit).toHaveBeenCalledTimes(2);
+    command(next, "region-hide-after-footer").run?.();
+    const [hidden] = edit.mock.lastCall!;
+    expect(hidden.parts).toEqual(next.parts);
+    expect(hidden.templates).toEqual(withTop.templates);
+    command(hidden, "region-after-footer").run?.();
+    expect(edit.mock.lastCall![0]).toEqual(next);
   });
 
   it("keeps layout boxes, basic elements and ready-made inserts in separate tabs", () => {

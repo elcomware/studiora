@@ -72,6 +72,7 @@ func TestStudioInBrowser(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.Handle(httpbridge.Prefix, httpbridge.New(svc.API))
+	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -83,7 +84,7 @@ func TestStudioInBrowser(t *testing.T) {
 	base := "http://" + ln.Addr().String()
 
 	spec := os.Getenv("STUDIORA_E2E_SPEC")
-	specs := []string{"e2e/studio.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/canvas-media.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/page-menu.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+	specs := []string{"e2e/studio.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/canvas-media.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
 	if spec != "" {
 		specs = []string{spec}
 	}
@@ -100,6 +101,9 @@ func TestStudioInBrowser(t *testing.T) {
 	}
 	if spec == "" || spec == "e2e/phosphor-pack.spec.ts" {
 		assertPhosphorPackExports(t, parent, filepath.Join(frontend, "e2e", "fixtures", "phosphor-pack"))
+	}
+	if spec == "" || spec == "e2e/menu-workspace.spec.ts" {
+		assertMenuArtworkExport(t, parent)
 	}
 	// Alternate specs use the same entry point but do not own these files.
 	if spec != "" && spec != "e2e/studio.spec.ts" {
@@ -180,5 +184,35 @@ func assertPhosphorPackExports(t *testing.T, parent, fixture string) {
 				}
 			}
 		})
+	}
+}
+
+func assertMenuArtworkExport(t *testing.T, parent string) {
+	t.Helper()
+	const project = "menu-artwork-proof"
+	zr, err := zip.OpenReader(filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	image, err := zr.Open(project + "/assets/panel-art.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	image.Close()
+	page, err := zr.Open(project + "/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer page.Close()
+	body, err := io.ReadAll(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<span class="menu-item-icon" aria-hidden="true"><svg`,
+		`class="studiora-mega-art" aria-hidden="true"><img src="assets/panel-art.png" alt=""`, ">Services</a>"} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("Static HTML export lost %q", want)
+		}
 	}
 }

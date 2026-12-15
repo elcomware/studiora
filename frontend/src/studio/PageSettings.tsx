@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { copyPageLayout, templateFor } from "./doc";
+import { copyPageLayout, findFirst, templateFor, type Template } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
 import { PropertySection } from "./PropertySection";
@@ -27,6 +27,18 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
   const translations = (doc.pages ?? []).filter((p) => p.translationOf === page.id);
   const primary = doc.pages?.find((p) => p.id === page.translationOf);
   const requiredToPublish = translations.some((p) => p.status === "publish");
+  const currentLayout = templateFor(doc, page);
+  const automaticLayout = templateFor(doc, { ...page, template: undefined });
+  const defaultLayouts = new Map([
+    ["front-page", text("studio.layoutHome")],
+    ["page", text("studio.layoutStandard")],
+    ["index", text("studio.layoutFallback")],
+  ]);
+  const layoutLabel = ({ id, name }: Template) => defaultLayouts.get(id) ?? name;
+  const choices = (doc.templates ?? []).filter((layout) => defaultLayouts.has(layout.id)
+    || page.template === layout.id || !!findFirst(doc, `template:${layout.id}`, "content"));
+  const builtIn = choices.filter((layout) => defaultLayouts.has(layout.id));
+  const savedLayouts = choices.filter((layout) => !defaultLayouts.has(layout.id));
   const seo = page.seo ?? {};
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
@@ -89,21 +101,29 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
         </PropertySection>
         <PropertySection title={text("studio.pageLayoutSettings")} icon="template" open>
           <div className="field compact">
-            <label htmlFor="pg-template">{text("studio.template")}</label>
+            <label htmlFor="pg-template">{text("studio.layoutUse")}</label>
             <select
               id="pg-template"
+              aria-describedby={`${tabId}-layout-help`}
               value={page.template ?? ""}
               onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
             >
-              <option value="">{text(page.home ? "studio.autoHomeTemplate" : "studio.autoPageTemplate")}</option>
-              {doc.templates?.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
+              <option value="">{automaticLayout
+                ? text("studio.layoutUseDefault", { layout: layoutLabel(automaticLayout) })
+                : text("studio.layoutUseDefaultOnly")}</option>
+              {!!builtIn.length && <optgroup label={text("studio.layoutBuiltIns")}>
+                {builtIn.map((layout) => <option key={layout.id} value={layout.id}>{layoutLabel(layout)}</option>)}
+              </optgroup>}
+              {!!savedLayouts.length && <optgroup label={text("studio.layoutSaved")}>
+                {savedLayouts.map((layout) => <option key={layout.id} value={layout.id}>{layoutLabel(layout)}</option>)}
+              </optgroup>}
             </select>
+            <small id={`${tabId}-layout-help`}>{text("studio.layoutWhatItControls")}</small>
+            {currentLayout && <small aria-live="polite">
+              {text("studio.layoutCurrent", { layout: layoutLabel(currentLayout) })}
+            </small>}
             <div className="tool-row">
-              <button type="button" disabled={!templateFor(doc, page)} onClick={() => {
+              <button type="button" disabled={!currentLayout} onClick={() => {
                 const copy = copyPageLayout(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
                 if (copy) props.onChange(copy.doc);
               }}>{text("studio.copyPageLayout")}</button>

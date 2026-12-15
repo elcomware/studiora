@@ -135,8 +135,8 @@ func (v *validator) run() {
 		v.add("templates", `an "index" template is required as the fallback`)
 	}
 	for _, p := range d.Parts {
-		if !slices.Contains([]PartArea{AreaHeader, AreaFooter, AreaGeneral, AreaSidebar}, p.Area) {
-			v.add("part:"+p.ID, "area must be header, footer, sidebar or general")
+		if !slices.Contains([]PartArea{AreaHeader, AreaFooter, AreaGeneral, AreaSidebar, AreaBeforeHeader, AreaAfterFooter}, p.Area) {
+			v.add("part:"+p.ID, "area must be header, footer, sidebar or general, before-header or after-footer")
 		}
 		if p.Sticky && p.Area != AreaHeader {
 			v.add("part:"+p.ID, "only a header part can be sticky")
@@ -657,6 +657,12 @@ func (v *validator) menuItems(path string, items []MenuItem, depth int) {
 			if !slugRe.MatchString(it.Anchor) {
 				v.add(p, "section anchor must be a slug like opening-hours")
 			}
+		}
+		if _, builtIn := Icons[it.Icon]; it.Icon != "" && !builtIn && !(LocalIcon(it.Icon) && !strings.Contains(it.Icon, "..")) {
+			v.add(p+"/icon", "choose a built-in or imported icon")
+		}
+		if it.PanelImage != "" && !MenuPanelImage(it.PanelImage) {
+			v.add(p+"/panelImage", "choose a local raster image")
 		}
 		v.menuItems(p, it.Items, depth+1)
 	}

@@ -113,3 +113,8 @@
   .menu-detail { grid-column: 1; grid-row: 3; min-block-size: 0; }
   .menu-tree-pane { max-block-size: min(34vh, 175px); }
 }
+
+.menu-artwork { min-inline-size: 0; margin-block: .35rem .6rem; }
+.menu-artwork > summary { cursor: pointer; font-weight: 600; }
+.menu-artwork > button, .menu-artwork .menu-detail-field { margin-block-start: .35rem; }
+.menu-artwork-preview { display: block; max-block-size: 5rem; max-inline-size: 100%; object-fit: contain; }

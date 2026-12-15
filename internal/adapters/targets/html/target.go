@@ -313,6 +313,13 @@ func (r *renderer) boundaryLandmark(n design.Node) string {
 	switch n.Type {
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
+		// Outer strips are not landmarks themselves, but they stay outside main.
+		switch part.Area {
+		case design.AreaBeforeHeader:
+			return "header"
+		case design.AreaAfterFooter:
+			return "footer"
+		}
 		if tag := partLandmark(part.Area); tag != "div" {
 			return tag
 		}
@@ -529,8 +536,13 @@ func (r *renderer) node(np string, n design.Node) {
 			sticky = ""
 		}
 		region := ""
-		if part.Area == design.AreaFooter {
+		switch part.Area {
+		case design.AreaFooter:
 			region = stylecss.FooterRegionClass
+		case design.AreaBeforeHeader:
+			region = stylecss.BeforeHeaderClass
+		case design.AreaAfterFooter:
+			region = stylecss.AfterFooterClass
 		}
 		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, region, sticky, sc), m)
 		r.nodes("part:"+part.ID, part.Nodes)
@@ -578,11 +590,14 @@ func (r *renderer) node(np string, n design.Node) {
 	}
 }
 
-func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, mega bool) {
+func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, mega bool, panelImage string) {
 	if len(items) == 0 {
 		return
 	}
 	r.w("<ul%s>", classAttr(class))
+	if design.MenuPanelImage(panelImage) && r.hasMenuAsset(panelImage) {
+		r.w(`<li class="studiora-mega-art" aria-hidden="true"><img src="%s" alt="" decoding="async" loading="lazy"></li>`, esc(r.assetSrc(panelImage)))
+	}
 	for _, it := range items {
 		r.menuItem(it, click, mega)
 	}
@@ -606,23 +621,42 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 			}
 		}
 	}
+	label := esc(it.Label)
+	link := r.menuLinkLabel(it.Icon, label)
 	if click && len(it.Items) > 0 {
 		// The label opens the submenu; the link itself is its first entry.
-		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", esc(it.Label))
-		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, esc(it.Label))
+		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", label)
+		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, link)
 		for _, sub := range it.Items {
 			r.menuItem(sub, click, false)
 		}
 		r.w("</ul></details></li>")
 		return
 	}
-	itemClass, listClass := "", ""
+	itemClass, listClass, panelImage := "", "", ""
 	if mega && len(it.Items) > 0 {
-		itemClass, listClass = "has-studiora-mega", "studiora-mega-panel"
+		itemClass, listClass, panelImage = "has-studiora-mega", "studiora-mega-panel", it.PanelImage
 	}
-	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, esc(it.Label))
-	r.menuItems(it.Items, click, listClass, false)
+	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, link)
+	r.menuItems(it.Items, click, listClass, false, panelImage)
 	r.w("</li>")
+}
+
+func (r *renderer) hasMenuAsset(ref string) bool {
+	name, ok := strings.CutPrefix(ref, design.AssetPrefix)
+	_, available := r.src.Assets[name]
+	return ok && available
+}
+
+func (r *renderer) menuLinkLabel(icon, escapedLabel string) string {
+	body := design.IconSVG(icon, "")
+	if design.LocalIcon(icon) && !strings.Contains(icon, "..") && r.hasMenuAsset(icon) {
+		body = fmt.Sprintf(`<img src="%s" alt="">`, esc(r.assetSrc(icon)))
+	}
+	if body == "" {
+		return escapedLabel
+	}
+	return `<span class="menu-item-icon" aria-hidden="true">` + body + "</span>" + escapedLabel
 }
 
 func alignClass(n design.Node) string {

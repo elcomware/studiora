@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
@@ -145,9 +146,30 @@ func storeShell(doc *design.Document, inner string) string {
 			return
 		}
 	}
+	strip := func(area design.PartArea, class string) {
+		// The default shop shell uses the site's index as its layout reference.
+		// An unreferenced part is a saved but hidden strip.
+		tpl, _ := doc.Template("index")
+		for _, node := range tpl.Nodes {
+			if node.Type != design.NodePart {
+				continue
+			}
+			candidate, ok := doc.Part(node.Prop("ref"))
+			if !ok || candidate.Area != area {
+				continue
+			}
+			attrs, _ := json.Marshal(map[string]string{
+				"slug": candidate.ID, "area": "uncategorized", "className": class,
+			})
+			fmt.Fprintf(&b, "<!-- wp:template-part %s /-->\n", attrs)
+			return
+		}
+	}
+	strip(design.AreaBeforeHeader, stylecss.BeforeHeaderClass)
 	part(design.AreaHeader)
 	b.WriteString(`<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->` + "\n")
 	b.WriteString("<main class=\"wp-block-group\">\n" + inner + "\n</main>\n<!-- /wp:group -->\n")
 	part(design.AreaFooter)
+	strip(design.AreaAfterFooter, stylecss.AfterFooterClass)
 	return b.String()
 }

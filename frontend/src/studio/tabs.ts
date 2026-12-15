@@ -33,6 +33,8 @@ import {
   type DNode,
   type Page,
   type Part,
+  type OuterRegion,
+  showOuterRegion,
   addPostTemplates,
   canAddPostTemplates,
   type PostView,
@@ -1907,6 +1909,43 @@ function openInsertTab(ctx: TabContext, region: "slideshow" | "sidebar"): Comman
   };
 }
 
+function outerRegionsGroup(ctx: TabContext): Group {
+  const commands: Command[] = [];
+  for (const area of ["before-header", "after-footer"] satisfies OuterRegion[]) {
+    const top = area === "before-header";
+    const part = ctx.doc.parts?.find((item) => item.area === area);
+    const shown = part && ctx.doc.templates?.some((template) =>
+      template.nodes?.some((node) => node.type === "part" && node.props?.ref === part.id));
+    const selectedTemplate = activeTemplate(ctx);
+    const here = shown && part.nodes?.length && selectedTemplate?.nodes?.some(
+      (node) => node.type === "part" && node.props?.ref === part.id,
+    );
+    const icon = top ? "header" : "footer";
+    const keywords = top ? "announcement top contact social preheader strip" : "copyright legal bottom postfooter strip";
+    commands.push({
+      id: `region-${area}`, icon, keywords, navigatesRibbon: true,
+      label: here ? (top ? "Edit strip before header" : "Edit strip after footer") :
+        (top ? "Add strip before header" : "Add strip after footer"),
+      disabled: ctx.doc.templates?.length ? undefined : "Add a page first",
+      run: () => {
+        if (here) ctx.select(`part:${part.id}/0`);
+        else {
+          const result = showOuterRegion(ctx.doc, area, true);
+          ctx.edit(result.doc, result.path);
+        }
+        ctx.activateTab?.("content");
+      },
+    });
+    if (shown) commands.push({
+      id: `region-hide-${area}`, icon: "part",
+      label: top ? "Hide strip before header" : "Hide strip after footer",
+      keywords,
+      run: () => ctx.edit(showOuterRegion(ctx.doc, area, false).doc, ""),
+    });
+  }
+  return { label: "Optional site strips", commands };
+}
+
 function regionsTab(ctx: TabContext, active?: RegionTab): Tab {
   return {
     id: "regions",
@@ -1922,7 +1961,7 @@ function regionsTab(ctx: TabContext, active?: RegionTab): Tab {
           ctx.activateTab?.(region);
         },
       })),
-    }],
+    }, outerRegionsGroup(ctx)],
   };
 }
 

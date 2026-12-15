@@ -4,6 +4,8 @@ import { askConfirm, askText } from "../dialogs";
 import { anchorsOf, type Doc, type Menu, type MenuItem } from "./doc";
 import { ready } from "./ready";
 import { Icon } from "./icons";
+import { IconField } from "./IconField";
+import { assetOf, assetRef, useAssetsContext } from "./assets";
 import {
   addItem,
   addMenu,
@@ -290,6 +292,9 @@ function MenuWorkspace({ menu, anchors, doc, onChange, home, unlinked }: {
                 <option key={branch.key} value={branch.key}>{branch.trail.join(" › ")}</option>)}
             </select>
           </div>
+          <MenuArtwork key={selected.key} id={id} item={current}
+            canUsePanelImage={path.length === 1 && selected.children.length > 0}
+            onChange={(patch) => onChange(updateItem(doc, menu.id, path, patch))} />
           <div className="menu-item-tools">
             <button type="button" aria-label={text("menu.moveUp", { name: selected.label })} title={text("menu.moveUpTitle")}
               disabled={position === 0} onClick={() => apply(moveItem(doc, menu.id, path, -1), [...parent, position - 1])}>
@@ -334,4 +339,37 @@ function MenuWorkspace({ menu, anchors, doc, onChange, home, unlinked }: {
         {text("menu.addMissing", { count: number.format(unlinked.length) })}</button>}
     </div>
   </>;
+}
+
+const rasterFile = (name: string) => /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp|gif|avif)$/.test(name) && !name.includes("..");
+
+function MenuArtwork({ id, item, canUsePanelImage, onChange }: {
+  id: string; item: MenuItem; canUsePanelImage: boolean;
+  onChange: (patch: Pick<MenuItem, "icon" | "panelImage">) => void;
+}) {
+  const { text } = useText();
+  const assets = useAssetsContext();
+  const images = assets?.list.filter((asset) => asset.kind === "image" && rasterFile(asset.name)) ?? [];
+  const imageName = assetOf(item.panelImage ?? "");
+  const exists = images.some(({ name }) => name === imageName);
+
+  return <details className="menu-artwork">
+    <summary>{text("menu.artwork")}</summary>
+    <p className="muted small">{text("menu.artworkHint")}</p>
+    <IconField value={item.icon ?? ""} onChange={(icon) => onChange({ icon })} />
+    {!!item.icon && <button type="button" onClick={() => onChange({ icon: "" })}>{text("menu.removeIcon")}</button>}
+    {canUsePanelImage && <div className="field compact menu-detail-field">
+      <label htmlFor={`${id}-panel-image`}>{text("menu.panelImage")}</label>
+      <select id={`${id}-panel-image`} aria-describedby={`${id}-panel-image-hint`} value={imageName}
+        onChange={(event) => onChange({ panelImage: event.target.value ? assetRef(event.target.value) : "" })}>
+        <option value="">{text("asset.none")}</option>
+        {!!imageName && !exists && <option disabled value={imageName}>{text("menu.panelImageMissing", { name: imageName })}</option>}
+        {images.map(({ name }) => <option value={name} key={name}>{name}</option>)}
+      </select>
+      {exists && <img className="menu-artwork-preview" src={assets?.url(imageName)} alt="" />}
+      <small id={`${id}-panel-image-hint`} className="muted">{text("menu.panelImageHint")}</small>
+    </div>}
+    {!canUsePanelImage && !!item.panelImage && <button type="button"
+      onClick={() => onChange({ panelImage: "" })}>{text("menu.removePanelImage")}</button>}
+  </details>;
 }

@@ -143,3 +143,66 @@ func TestSharedFooterWrapperParticipatesInShortPageFlow(t *testing.T) {
 		t.Fatal("the canvas must fill short pages only when main content precedes a site footer")
 	}
 }
+
+func TestCanvasAndExportShareResponsiveContentGutters(t *testing.T) {
+	src := canvasFixture(t, 1)
+	src.Preview = true
+	frame, err := (Target{}).RenderCanvas(src, src.Design.Pages[0].ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.Preview = false
+	bundles, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{
+		"padding-left: var(--studiora-gutter-left)", "--studiora-gutter-right: 1.5rem",
+		":not(.studiora-width-full, .studiora-width-wide", "p, .studiora-contact",
+	} {
+		if !strings.Contains(frame.CSS, fragment) || !strings.Contains(string(bundles[0].Files[src.Slug+"/studiora.css"]), fragment) {
+			t.Errorf("missing shared responsive gutter fragment: %s", fragment)
+		}
+	}
+}
+
+func TestOptionalStripsStayOutsideMainInCanvasAndStaticHTML(t *testing.T) {
+	src := canvasFixture(t, 1)
+	src.Design = loadStarter(t, "simple")
+	for _, area := range []design.PartArea{design.AreaBeforeHeader, design.AreaAfterFooter} {
+		src.Design.Parts = append(src.Design.Parts, design.Part{
+			ID: string(area), Area: area, Name: string(area),
+			Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Inside " + string(area)}}},
+		})
+	}
+	for i := range src.Design.Templates {
+		tpl := &src.Design.Templates[i]
+		tpl.Nodes = append([]design.Node{{Type: design.NodePart, Props: map[string]string{"ref": "before-header"}}}, tpl.Nodes...)
+		tpl.Nodes = append(tpl.Nodes, design.Node{Type: design.NodePart, Props: map[string]string{"ref": "after-footer"}})
+	}
+	id := src.Design.Pages[0].ID
+	frame, err := (Target{}).RenderCanvas(src, id, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.Preview = false
+	out, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"canvas": frame.Body, "static": string(out[0].Files[src.Slug+"/index.html"]),
+	} {
+		last := -1
+		for _, value := range []string{
+			"studiora-before-header", "Inside before-header", "<header", "<main", "</main>",
+			"studiora-footer-region", "studiora-after-footer", "Inside after-footer",
+		} {
+			i := strings.Index(content, value)
+			if i <= last {
+				t.Fatalf("%s: %q missing or not in order:\n%s", name, value, content)
+			}
+			last = i
+		}
+	}
+}

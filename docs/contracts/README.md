@@ -480,3 +480,12 @@ layout's default. A supported direct child can opt out with `alignSelf`;
 override. These properties support the existing breakpoint suffixes. The
 editor can update a checked set of siblings in one undo step. Targets style
 the layout wrapper where it differs from the drawn element (e.g. a button).
+
+### Optional outer site regions (schema 1, optional)
+
+Reusable parts may use `before-header` or `after-footer`. Studio places
+their references at the corresponding end of each template. They stay in
+normal flow, outside the main landmark, and are not a replacement for a
+semantic header or footer. Hiding a strip removes its template references
+while keeping the editable part. Documents without either region are
+unchanged.

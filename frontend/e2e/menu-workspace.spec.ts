@@ -78,3 +78,92 @@ test("finds and manages a third-level link without opening every form", async ({
   await expect(dialog.getByText("All changes saved")).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "Label of A renamed mobile link" })).toBeInViewport();
 });
+
+test("adds decorative art to one menu branch, restores it and exports HTML", async ({ page }) => {
+  page.setDefaultTimeout(10_000);
+  await page.goto("/");
+  await createProject(page, "Menu artwork proof");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", project);
+  const nav = design.parts!.find((part) => part.id === "header")!.nodes![0].children!.find((node) => node.type === "menu")!;
+  nav.props = { ...nav.props, overlay: "never", submenu: "mega" };
+  design.menus![0].items = [
+    { label: "Services", page: "home", items: [{ label: "Design", page: "about" }] },
+    { label: "Contact", page: "contact" },
+  ];
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=";
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0L4 4"/></svg>').toString("base64");
+  await call("AddAsset", project, "panel-art.png", png);
+  await call("AddAsset", project, "icon-test.svg", svg);
+  expect((await call("SaveDesign", project, design)).saved).toBe(true);
+  await page.reload();
+
+  const dialog = page.getByRole("dialog", { name: "Menu items" });
+  const openMenu = async () => {
+    await page.getByRole("tab", { name: "Menu", exact: true }).click();
+    await page.locator('[data-command="menu-editor"]').click();
+    await expect(dialog).toBeVisible();
+  };
+  const openArtwork = () => dialog.getByText("Link artwork", { exact: true }).click();
+  const closeMenu = () => dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await openMenu();
+  await openArtwork();
+  await dialog.getByText("Choose icon", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Browse icon library" }).click();
+  const icons = page.getByRole("dialog", { name: "Icon library" });
+  await icons.getByRole("searchbox", { name: "Search icons" }).fill("star");
+  await icons.getByText("Star", { exact: true }).click();
+  await expect(icons).toBeHidden();
+  const images = dialog.getByRole("combobox", { name: "Mega panel image" });
+  await expect(images.getByRole("option", { name: "icon-test.svg" })).toHaveCount(0);
+  await images.selectOption("panel-art.png");
+  await expect(dialog.getByText("All changes saved")).toBeVisible();
+  await dialog.getByRole("button", { name: "Contact", exact: true }).click();
+  await openArtwork();
+  await expect(dialog.getByRole("button", { name: "Remove link icon" })).toHaveCount(0);
+  await expect(images).toHaveCount(0);
+  await closeMenu();
+
+  const canvas = page.frameLocator("iframe.canvas");
+  const services = canvas.getByRole("link", { name: "Services", exact: true });
+  await expect(services.locator(".menu-item-icon svg")).toHaveAttribute("aria-hidden", "true");
+  // Trigger CSS through focus without navigating to the selected link.
+  await services.focus();
+  const artwork = canvas.locator(".studiora-mega-art img");
+  await expect(artwork).toBeVisible();
+  await expect(artwork).toHaveAttribute("alt", "");
+  await expect.poll(() => artwork.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+
+  await page.reload();
+  await openMenu();
+  await openArtwork();
+  await expect(images).toHaveValue("panel-art.png");
+  await expect(dialog.getByRole("button", { name: "Remove link icon" })).toBeVisible();
+  await closeMenu();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Export as…" });
+  await exportDialog.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exportDialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exportDialog.locator("code", { hasText: "menu-artwork-proof-html-site-0.1.0.zip" })).toBeVisible();
+  await exportDialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  await openMenu();
+  await page.setViewportSize({ width: 390, height: 490 });
+  await openArtwork();
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await images.selectOption("");
+  await dialog.getByRole("button", { name: "Remove link icon" }).click();
+  await expect(dialog.getByText("All changes saved")).toBeVisible();
+  const { design: saved }: { design: Doc } = await call("LoadWorkspace", project);
+  expect(saved.menus![0].items![0]).not.toHaveProperty("icon");
+  expect(saved.menus![0].items![0]).not.toHaveProperty("panelImage");
+});

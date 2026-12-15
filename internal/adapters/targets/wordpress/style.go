@@ -119,6 +119,8 @@ func customCSS(d *design.Document) string {
 	t := d.Tokens
 	b.WriteString(layoutCSS(d))
 	b.WriteString(stylecss.FooterFlowCSS(".wp-site-blocks", ":is(main, .wp-block-post-content, .with-sidebar)", "var(--wp-admin--admin-bar--height, 0px)"))
+	// WordPress's global root block gap should not detach an optional site strip from its immediate neighbor.
+	b.WriteString(stylecss.OuterStripFlowCSS(":root .wp-site-blocks"))
 	b.WriteString(depthLayoutCSS(d))
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
@@ -140,6 +142,10 @@ func customCSS(d *design.Document) string {
 	}
 	b.WriteString(`:root .is-layout-constrained > .wp-block-post-content:where(:has(> :is(.wp-block-group, .wp-block-columns):is(.alignwide, .alignfull))) { max-width: none; }
 `)
+	b.WriteString(stylecss.ContentGutterCSS(
+		".wp-site-blocks > main, .wp-block-post-content",
+		"h1, h2, h3, h4, h5, h6, p, .studiora-contact, :is(.studiora-width-content, .wp-block-group.is-layout-constrained):not(main, .alignfull, .alignwide, :has(> .wp-block-post-content, > .with-sidebar))",
+	))
 	b.WriteString(stylecss.ContainerWidthCSS(
 		":root .studiora-width-content:where(:not(.alignwide, .alignfull))",
 		":root :where(.wp-block-group, .wp-block-columns).alignwide",
@@ -165,6 +171,7 @@ func customCSS(d *design.Document) string {
 		n := r.Node
 		n.Props = withoutAssets(stylecss.Props(n))
 		styleOpts.NodeRules(&b, t, n, sel, item)
+		stylecss.AuthoredGutterRules(&b, sel, n)
 	}
 	stylecss.WriteEntranceKeyframes(&b, d)
 	if consent.Uses(d) || consent.UsesRatio(d) {

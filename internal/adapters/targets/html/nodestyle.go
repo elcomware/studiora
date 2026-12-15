@@ -37,6 +37,7 @@ func nodeRules(b *strings.Builder, d *design.Document, preview bool) {
 			item = ".buttons:has(> " + sel + ")"
 		}
 		o.NodeRules(b, d.Tokens, r.Node, sel, item)
+		stylecss.AuthoredGutterRules(b, sel, r.Node)
 	}
 }
 

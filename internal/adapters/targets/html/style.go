@@ -89,7 +89,7 @@ body > :not(.skip-link) + *,
 .area > * + * { margin-block-start: var(--block-gap); }
 .group:not(.is-row, .is-stack) > * + *,
 .slide > * + * { margin-block-start: var(--gap); }
-:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
+` + stylecss.OuterStripFlowCSS("body") + `:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
 .is-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
@@ -143,6 +143,9 @@ body > :not(.skip-link) + *,
 .menu.studiora-mega-menu .menu-overlay .has-studiora-mega > .studiora-mega-panel {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .75rem;
 }
+.menu .menu-item-icon { display: inline-flex; vertical-align: -.15em; margin-inline-end: .4em; }
+.menu .menu-item-icon img { width: 1em; height: 1em; object-fit: contain; }
+.menu .studiora-mega-art img { display: block; inline-size: 100%; max-block-size: 12rem; aspect-ratio: 4 / 3; object-fit: cover; }
 .menu.studiora-mega-menu .studiora-mega-panel li ul {
   display: flex; position: static; min-inline-size: 0; padding: .5rem 0 0; box-shadow: none; background: none;
 }
@@ -207,7 +210,10 @@ body > :not(.skip-link) + *,
 }
 }
 `)
-	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, pageContentWidths, stylecss.ContainerWidthCSS(
+	fmt.Fprintf(&b, "@layer %s {\n%s%s%s}\n", layerBase, pageContentWidths, stylecss.ContentGutterCSS(
+		".page-main, .page-main > .group.is-constrained, .page-main .content",
+		"h1, h2, h3, h4, h5, h6, p, .studiora-contact, :is(.studiora-width-content, .group.is-constrained):not(.studiora-width-full, .studiora-width-wide, :has(> .content, > .with-sidebar))",
+	), stylecss.ContainerWidthCSS(
 		".studiora-width-content", ".studiora-width-wide", ".studiora-width-full", "--content-width", "--wide-width",
 	))
 	elementRules(&b, t, preview)

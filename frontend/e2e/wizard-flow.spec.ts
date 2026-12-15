@@ -51,6 +51,6 @@ test("creates a blank project directly and never shows an outdated destination",
   await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
   const settings = page.getByRole("dialog", { name: "Page settings" });
-  await settings.getByRole("button", { name: "Copy layout for this page" }).click();
+  await settings.getByRole("button", { name: "Make a copy for this page" }).click();
   await expect(settings.locator("#pg-template")).toHaveValue("layout-home");
 });
