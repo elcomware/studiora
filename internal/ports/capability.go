@@ -53,7 +53,7 @@ func (i TargetInfo) UnsupportedSettings(doc *design.Document) []design.Issue {
 	var issues []design.Issue
 	for _, cap := range i.Capabilities {
 		if cap.Support == CapabilityNone && active[cap.Feature] {
-			issues = append(issues, design.Issue{Path: cap.Feature, Message: cap.Note})
+			issues = append(issues, design.Issue{Path: cap.Feature, Message: cap.Note, Disposition: "omitted"})
 		}
 	}
 	return issues

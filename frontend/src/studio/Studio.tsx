@@ -1380,6 +1380,16 @@ export function Studio(props: StudioProps) {
             targets={ws.targets ?? []}
             doc={doc}
             dirty={status !== "saved"}
+            onJump={(path) => {
+              const owner = path.split("/", 1)[0];
+              const [scope, id] = owner.split(":", 2);
+              if (scope === "page" && id) setPageId(id);
+              if (scope === "template" && (id === "single" || id === "archive")) setPostViewState(id);
+              setCanvasFocus(false);
+              showProperties();
+              setSelected(path.includes("/") ? path : "");
+              setExporting(false);
+            }}
             onClose={() => setExporting(false)}
           />
         )}

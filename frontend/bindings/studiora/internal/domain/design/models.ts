@@ -123,6 +123,7 @@ export interface Issue {
     "message": string;
     "code"?: string;
     "blocking"?: boolean;
+    "disposition"?: string;
 }
 
 /**

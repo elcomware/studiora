@@ -28,7 +28,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-13 | **Open.** The same contrast values (`styles.css:322`, `:330`, `:358`) | All of it |
 | UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
 | UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
-| UX-16 | **Open** | All of it |
+| UX-16 | **Draft, locally verified.** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
 | UX-17 | **Partly fixed.** Seven list markers, a wave divider, hero patterns, expandable sections, a template gallery | Image with text in all positions, ready-made sections, a divider gallery, grid and rows, nested lists |
 | UX-18 | **Mostly fixed.** One setup screen that opens the editor | Start with a designed starter, remember the folder, offer a folder chooser in server mode |
 | UX-19 | **Open** | All of it |

@@ -105,6 +105,13 @@ substitute for them.
   adapters are tested for absence of invalid public markup. A browser test
   adds an image placeholder and a Vimeo link, checks the blocked report,
   completes both and verifies export is available again.
+- The export report separates working features, action needed and omitted
+  content. Equal notes show one entry with a count and links back to authored
+  nodes. After export, the desktop can open only its recent real destination;
+  in browser mode Studio offers the folder path to copy instead. Package
+  installation steps follow the actual outputs (site, theme, content or plugin).
+  The native folder-opening boundary is tested with a fake host; OS file-manager
+  behavior is part of native acceptance.
 
 - Each adapter declares support for every current Site field, with named
   companions where applicable. Unsupported-setting issues reuse the notes from

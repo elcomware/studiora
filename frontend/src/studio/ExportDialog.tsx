@@ -1,4 +1,4 @@
-import { unfinishedMediaMessage } from "./unfinishedMedia";
+import { ExportIssueReport } from "./ExportIssueReport";
 import { useEffect, useState } from "react";
 import { Desktop, errorMessage, type ExportResult, type Issue, type TargetChoice } from "../api";
 import { askText } from "../dialogs";
@@ -14,7 +14,7 @@ import { ToolDialog } from "./ToolDialog";
 // screen 26) into the project's exports folder or a folder you choose,
 // and never over anything that is already there.
 
-export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirty: boolean; doc?: Doc | null; onClose: () => void }) {
+export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirty: boolean; doc?: Doc | null; onJump?: (path: string) => void; onClose: () => void }) {
   const { text, number } = useText();
   const firstUsable = props.targets.find((t) => t.home && t.usable) ?? props.targets.find((t) => t.usable);
   const [target, setTarget] = useState(firstUsable?.id ?? "");
@@ -24,10 +24,15 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
   const [error, setError] = useState("");
   const [folder, setFolder] = useState(false);
   const [dest, setDest] = useState("");
+  const [browser, setBrowser] = useState(true);
+  const [copied, setCopied] = useState(false);
   const blocked = issues?.some((issue) => issue.blocking) ?? false;
+
+  useEffect(() => { void shell().then((current) => setBrowser(current.browser), () => {}); }, []);
 
   useEffect(() => {
     setIssues(null);
+    setCopied(false);
     setResult(null);
     setError("");
     if (!target) return;
@@ -48,6 +53,20 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function openFolder() {
+    if (!result?.folder) return;
+    try {
+      if (browser) {
+        await navigator.clipboard.writeText(result.folder);
+        setCopied(true);
+      } else {
+        await Desktop.OpenExportFolder(props.dir, result.folder);
+      }
+    } catch (error) {
+      setError(errorMessage(error));
     }
   }
 
@@ -110,20 +129,8 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
         </div>
       </fieldset>
 
-      {issues && issues.length > 0 && (
-        <div className="banner warn">
-          <strong>{text(blocked ? "export.finishMedia" : "export.excluded")}</strong>
-          <ul>
-            {issues.map((i) => {
-              const key = i.code && unfinishedMediaMessage[i.code];
-              return <li key={i.path + i.message}>
-                {key && <code>{i.path}</code>}{key ? " " + text(key) : i.message}
-              </li>;
-            })}
-          </ul>
-        </div>
-      )}
-      {issues && issues.length === 0 && <p className="banner ok small">{text("export.allIncluded")}</p>}
+      {issues && <ExportIssueReport doc={props.doc} target={props.targets.find((choice) => choice.id === target)}
+        issues={issues} onJump={props.onJump} />}
       {result && (
         <div className="banner ok">
           {text("export.saved")}
@@ -134,6 +141,22 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
               </li>
             ))}
           </ul>
+          {result.folder && <div className="export-layout">
+            <code>{result.folder}</code>
+            <button type="button" onClick={() => void openFolder()}>
+              {text(browser ? "export.copyFolder" : "export.openFolder")}
+            </button>
+            {copied && <span role="status">{text("export.copiedFolder")}</span>}
+          </div>}
+          <details>
+            <summary>{text("export.next")}</summary>
+            <ul>
+              {[...new Set(result.artifacts?.map((artifact) => artifact.kind))].map((kind) =>
+                <li key={kind}>{text(kind === "theme" ? "export.nextTheme" : kind === "content" ? "export.nextContent" :
+                  kind === "site" ? "export.nextSite" : "export.nextPlugin")}</li>
+              )}
+            </ul>
+          </details>
         </div>
       )}
       {error && (

@@ -40,18 +40,19 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		{Path: "target:drupal", Message: "Install the theme on Drupal 11 and assign the site's existing menu and blocks to the theme's regions. This file does not install Drupal or import content."},
 	}
 	for _, page := range src.Design.Pages {
-		issues = append(issues, design.Issue{Path: "page:" + page.ID, Message: "Drupal theme export does not install page content."})
+		issues = append(issues, design.Issue{Disposition: "omitted", Path: "page:" + page.ID, Message: "Drupal theme export does not install page content."})
 	}
 	for _, part := range src.Design.Parts {
-		issues = append(issues, design.Issue{Path: "part:" + part.ID, Message: "Drupal uses its native block regions; the authored region content is not installed."})
+		issues = append(issues, design.Issue{Disposition: "omitted", Path: "part:" + part.ID, Message: "Drupal uses its native block regions; the authored region content is not installed."})
 	}
 	for _, tpl := range src.Design.Templates {
-		issues = append(issues, design.Issue{Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
+		issues = append(issues, design.Issue{Disposition: "omitted", Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
 	}
 	issues = append(issues, (Target{}).Info().UnsupportedSettings(src.Design)...)
 	for _, issue := range src.Design.UnfinishedMedia() {
 		// No authored page or region nodes are installed with the theme.
 		issue.Blocking = false
+		issue.Disposition = "omitted"
 		issues = append(issues, issue)
 	}
 	return append(issues, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)

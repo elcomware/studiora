@@ -14,10 +14,11 @@ import (
 // Issue is one problem found in a document, with a path users can follow
 // ("part:header/0/1" for nodes, as on preview output; "tokens.colors[2]").
 type Issue struct {
-	Path     string `json:"path"`
-	Message  string `json:"message"`
-	Code     string `json:"code,omitempty"`
-	Blocking bool   `json:"blocking,omitempty"`
+	Path        string `json:"path"`
+	Message     string `json:"message"`
+	Code        string `json:"code,omitempty"`
+	Blocking    bool   `json:"blocking,omitempty"`
+	Disposition string `json:"disposition,omitempty"`
 }
 
 func (i Issue) Error() string { return i.Path + ": " + i.Message }

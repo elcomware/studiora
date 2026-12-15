@@ -24,8 +24,8 @@ func TestUnsupportedSettingsUsesConfiguredFieldsAndAdapterNotes(t *testing.T) {
 	}}
 	doc.Tokens.ScrollToTop = true
 	want := []design.Issue{
-		{Path: "site.language", Message: info.Capabilities[0].Note},
-		{Path: "tokens.scrollToTop", Message: info.Capabilities[4].Note},
+		{Path: "site.language", Message: info.Capabilities[0].Note, Disposition: "omitted"},
+		{Path: "tokens.scrollToTop", Message: info.Capabilities[4].Note, Disposition: "omitted"},
 	}
 	if got := info.UnsupportedSettings(doc); !slices.Equal(want, got) {
 		t.Fatalf("configured unsupported fields: got %v, want %v", got, want)

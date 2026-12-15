@@ -41,10 +41,13 @@ func (recents) Forget(context.Context, string) error              { return nil }
 
 type fakeUI struct {
 	browser []string
+	folders []string
 }
 
 func (f *fakeUI) OpenBrowser(url string) error        { f.browser = append(f.browser, url); return nil }
 func (f *fakeUI) ChooseFolder(string) (string, error) { return "", nil }
+
+func (f *fakeUI) OpenFolder(path string) error { f.folders = append(f.folders, path); return nil }
 
 func newAPI() (*API, *fakeUI) {
 	reg := registry.New().Add(wordpress.Target{}, nil).Add(html.Target{}, nil)
@@ -346,5 +349,29 @@ func TestLibraryThroughAPI(t *testing.T) {
 	}
 	if err := a.RemoveFromLibrary(ctx, item.ID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestOpenExportFolderOnlyUsesAnActualNativeExport(t *testing.T) {
+	a, ui := newAPI()
+	dir := create(t, a)
+	guess := project.Layout{Root: dir}.Exports()
+	if err := a.OpenExportFolder(dir, guess); err == nil || len(ui.folders) != 0 {
+		t.Fatalf("opened a folder before a successful export: %v %v", err, ui.folders)
+	}
+	result, err := a.ExportAs(ctx, dir, html.ID)
+	if err != nil || result.Folder == "" {
+		t.Fatalf("the export did not return its real destination: %+v %v", result, err)
+	}
+	if err := a.OpenExportFolder(dir, t.TempDir()); err == nil || len(ui.folders) != 0 {
+		t.Fatalf("opened an unrelated local directory: %v %v", err, ui.folders)
+	}
+	a.Browser = true
+	if err := a.OpenExportFolder(dir, result.Folder); err == nil || len(ui.folders) != 0 {
+		t.Fatalf("browser mode got native shell access: %v %v", err, ui.folders)
+	}
+	a.Browser = false
+	if err := a.OpenExportFolder(dir, result.Folder); err != nil || len(ui.folders) != 1 || ui.folders[0] != result.Folder {
+		t.Fatalf("expected one native folder action on the export destination: %v %v", err, ui.folders)
 	}
 }

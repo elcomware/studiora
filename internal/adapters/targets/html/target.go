@@ -52,7 +52,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
 	for _, p := range src.Design.Pages {
 		if p.Status != design.PagePublished {
-			out = append(out, design.Issue{Path: "page:" + p.ID,
+			out = append(out, design.Issue{Disposition: "omitted", Path: "page:" + p.ID,
 				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
 		}
 	}

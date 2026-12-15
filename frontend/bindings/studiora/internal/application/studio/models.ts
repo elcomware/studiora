@@ -55,6 +55,7 @@ export interface ExportOptions {
  * ExportResult lists the zips written and what the target left out.
  */
 export interface ExportResult {
+    "folder"?: string;
     "artifacts": export$0.Artifact[] | null;
     "issues": design$0.Issue[] | null;
 }

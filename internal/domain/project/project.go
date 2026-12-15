@@ -87,7 +87,7 @@ var (
 	ErrNameTooLong       = errors.New("project name is longer than 80 characters")
 	ErrNameControl       = errors.New("project name cannot contain line breaks or control characters")
 	ErrInvalidSlug       = errors.New("project slug must be 2-60 lowercase letters, digits or hyphens, starting with a letter")
-	ErrInvalidTarget     = errors.New("project target must be a target id such as wordpress or html")
+	ErrInvalidTarget     = errors.New("project target must be a lowercase adapter id")
 	ErrUnsupportedSchema = errors.New("project was saved by a newer Studiora")
 	// ErrOldSchema marks schema 1 (development builds before the generic
 	// core: "cms" and "wordpress" instead of "target" and "pins").

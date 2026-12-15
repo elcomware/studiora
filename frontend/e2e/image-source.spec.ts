@@ -94,11 +94,11 @@ test("unfinished pictures and video links save but block the public export until
   };
   const exportDialog = await openExport();
   await expect(exportDialog.getByText("Finish or remove the unfinished media before exporting.")).toBeVisible();
-  await expect(exportDialog.getByText(/^page:home\//)).toBeVisible();
+  const jump = exportDialog.getByRole("button", { name: /Home · Image/ });
+  await expect(jump).toBeVisible();
   await expect(exportDialog.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
-  await exportDialog.getByRole("button", { name: "Close" }).click();
-
-  await placeholder.click();
+  await jump.click();
+  await expect(exportDialog).toBeHidden();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await inspector.getByRole("combobox", { name: "Image", exact: true }).selectOption("__url");
   await inspector.getByRole("textbox", { name: "Image web address" }).fill("https://example.com/finish.png");
@@ -117,4 +117,8 @@ test("unfinished pictures and video links save but block the public export until
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   const readyExport = await openExport();
   await expect(readyExport.getByRole("button", { name: "Export", exact: true })).toBeEnabled();
+  await readyExport.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(readyExport.getByRole("button", { name: "Open folder", exact: true })).toBeVisible();
+  await readyExport.getByText("What to do next", { exact: true }).click();
+  await expect(readyExport.getByText("Install the exported theme", { exact: false })).toBeVisible();
 });

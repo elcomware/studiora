@@ -33,7 +33,7 @@ const tokenLabels: Record<string, string> = {
   spacing: "Spacing scale", body: "Body", elements: "Element defaults",
 };
 
-function labelFor(feature: string, text: (message: Message) => string, caption: (label: string) => string) {
+export function capabilityLabel(feature: string, text: (message: Message) => string, caption: (label: string) => string) {
   if (features[feature]) return text(features[feature]);
   const [group, key] = feature.split(".", 2);
   if (feature === "node.common.anchor") return caption("Anchor");
@@ -64,7 +64,7 @@ export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetCh
             </th>)}
           </tr></thead>
           <tbody>{result.rows.map((row) => <tr key={row.feature}>
-            <th scope="row">{labelFor(row.feature, text, caption)}</th>
+            <th scope="row">{capabilityLabel(row.feature, text, caption)}</th>
             {row.cells.map((cell, index) => <td key={result.targets[index].id} title={cell?.note}>
               {text(cell && states[cell.support] ? states[cell.support] : "export.capabilityUnverified")}
               {cell?.companion && <small className="muted">{cell.companion}</small>}

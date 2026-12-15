@@ -42,6 +42,7 @@ type Service struct {
 
 	mu                    sync.Mutex
 	open                  map[string]string // project ID → folder, for the preview handler
+	exportFolders         map[string]exportFolder
 	preview               map[string]cached // project ID → last saved render
 	canvasAssetID         string
 	canvasAssetDir        string
@@ -286,6 +287,7 @@ func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Ma
 
 // ExportResult lists the zips written and what the target left out.
 type ExportResult struct {
+	Folder    string            `json:"folder,omitempty"`
 	Artifacts []export.Artifact `json:"artifacts"`
 	Issues    []design.Issue    `json:"issues"`
 }
@@ -353,6 +355,9 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 			return res, err
 		}
 		res.Artifacts = append(res.Artifacts, export.Artifact{Target: targetID, Kind: b.Kind, Path: dest, Bytes: n})
+	}
+	if len(res.Artifacts) > 0 {
+		res.Folder = s.rememberExportFolder(dir, out)
 	}
 	return res, nil
 }

@@ -503,6 +503,14 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .export-where { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .export-where code { word-break: break-all; }
 
+.export-report-section { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; }
+.export-report-section h3 { margin: 0 0 4px; font-size: 13px; }
+.export-report-entries { padding-inline-start: 18px; }
+.export-report-entries > li + li { margin-block-start: .45em; }
+.export-report-locations { display: flex; flex-wrap: wrap; gap: 3px 12px; list-style: none; padding: 0; font-size: 12px; }
+.export-layout { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+.export-layout code { overflow-wrap: anywhere; }
+
 /* Preferences dialog (atlas screen 27). */
 .pref-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .pref-check { display: flex; align-items: center; gap: 6px; }
