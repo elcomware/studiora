@@ -49,6 +49,22 @@ def main():
         try:
             click(PROJECT, prefix=True)
             click("Open Studio")
+            if "--canvas-pointer" in sys.argv[3:]:
+                # Separate from the close proof. The physical X click must
+                # select a node in a preview whose sandbox still forbids scripts.
+                heading = wait(lambda n: n.name == "Why us" and n.getRoleName() == "heading" and visible(n), "the canvas heading")
+                rect = heading.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                send("mousemove", str(rect.x + rect.width // 2), str(rect.y + rect.height // 2), "click", "1")
+                def selected(n):
+                    if n.name != "Text" or not visible(n):
+                        return False
+                    try:
+                        return n.queryText().getText(0, -1).strip() == "Why us"
+                    except (AttributeError, NotImplementedError, RuntimeError):
+                        return False
+                wait(selected, "Inspector text matching the pointer-selected heading")
+                print("Physical X click in the scriptless WebKit canvas selected the matching Inspector node.")
+                return
             wait(lambda n: n.name == "What we do" and visible(n), "canvas")
             # The section is selected through Structure so this close case
             # does not depend on the separate WebKit canvas-pointer bug.

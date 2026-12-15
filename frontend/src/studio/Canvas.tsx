@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, type Doc, type PostView } from "./doc";
+import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { measureElement, type RenderedElement } from "./measurements";
@@ -29,7 +30,7 @@ p[data-studiora]:empty { min-block-size: 1lh; }
 .columns[data-studiora]:not(:has(> .column > :not(.studiora-background-video))) {
   min-inline-size: min(100%, 9rem);
 }
-[data-studiora]:hover { outline: 1px dashed #3858e9; outline-offset: 1px; }
+[data-studiora]:hover, [data-studiora-host-hovered] { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
 [data-move-target="inside"] { outline: 3px solid #3858e9 !important; outline-offset: -2px; }
 [data-move-target="before"] { box-shadow: 0 -3px 0 #3858e9 !important; }
@@ -60,6 +61,7 @@ export function Canvas(props: {
   placeGuide?: MutableRefObject<((axis: keyof Guides) => void) | undefined>;
   onSelect: (path: string) => void;
   onCommitText?: (path: string, value: WritingValue) => void;
+  onOpenWriting?: (path: string) => void;
   textCommand?: CanvasTextCommand;
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
@@ -82,6 +84,11 @@ export function Canvas(props: {
 }) {
   const { text } = useText();
   const frame = useRef<HTMLIFrameElement>(null);
+  const inputPlane = useRef<HTMLDivElement>(null);
+  const hostHover = useRef<Element>();
+  const touch = useRef<{ id: number; startY: number; lastY: number; moved: boolean }>();
+  const hostInput = !props.previewOnly && needsHostCanvasInput(navigator.userAgent);
+
   const endpoint = `/preview/${encodeURIComponent(props.projectID)}/.studiora-canvas.html`;
   const onSelect = useRef(props.onSelect);
   onSelect.current = props.onSelect;
@@ -109,7 +116,8 @@ export function Canvas(props: {
     if (!el || !node || node.type !== rendered?.type || node.props?.text !== rendered.props?.text ||
       node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6")) return;
     setContext(null);
-    writingRef.current.begin(el, path, node.type, text("writing.text"), at);
+    if (hostInput) live.onOpenWriting?.(path);
+    else writingRef.current.begin(el, path, node.type, text("writing.text"), at);
   };
   const startRef = useRef(startWriting);
   startRef.current = startWriting;
@@ -434,6 +442,44 @@ export function Canvas(props: {
   const gridStep = GRID_STEP * scale;
   const guides = props.guides ?? { x: [], y: [] };
   const setGuides = (g: Guides) => props.onGuides?.(g);
+  const pointerTarget = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
+    const view = document?.defaultView, bounds = frame.current?.getBoundingClientRect();
+    const point = view && bounds && frameViewportPoint(bounds, { width: view.innerWidth, height: view.innerHeight }, event);
+    const element = point && document?.elementFromPoint(point.clientX, point.clientY)?.closest("[data-studiora]");
+    return point && element ? { point, element, path: element.getAttribute("data-studiora") ?? "" } : null;
+  };
+  const hover = (element?: Element) => {
+    if (hostHover.current === element) return;
+    hostHover.current?.removeAttribute("data-studiora-host-hovered");
+    element?.setAttribute("data-studiora-host-hovered", "");
+    hostHover.current = element;
+  };
+  const scrollCanvas = (y: number) => {
+    const view = document?.defaultView;
+    if (!view) return;
+    view.scrollBy(0, y);
+    setScrollY(view.scrollY);
+  };
+  useEffect(() => {
+    const plane = inputPlane.current;
+    if (!plane || !hostInput) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return; // keep browser zoom available
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? room.h : 1;
+      if ((event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) && pan.current) {
+        pan.current.scrollLeft += (event.deltaX || event.deltaY) * unit;
+      } else {
+        scrollCanvas(event.deltaY * unit / scale);
+      }
+      event.preventDefault();
+    };
+    plane.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      plane.removeEventListener("wheel", wheel);
+      hover();
+    };
+  }, [document, hostInput, ready, room.h, scale]);
+
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table cells are shorter than the floating controls. Keep those controls
   // off the grid so they cannot catch a click meant for the adjacent row.
@@ -512,6 +558,7 @@ export function Canvas(props: {
               title={text(props.previewOnly ? "templateGallery.actualCanvas" : "canvas.label")}
               src={endpoint}
               sandbox="allow-same-origin"
+              tabIndex={hostInput ? -1 : undefined}
               onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
               data-scale={scale.toFixed(3)}
               style={{
@@ -520,6 +567,86 @@ export function Canvas(props: {
                 transform: scale !== 1 ? `scale(${scale})` : undefined,
               }}
             />
+            {hostInput && ready && document && (
+              <div ref={inputPlane} className="canvas-input-plane" role="region" aria-label={text("canvas.label")} tabIndex={0}
+                style={{ right: Math.max(0, (document.defaultView!.innerWidth - document.documentElement.clientWidth) * scale) }}
+                onClick={(event) => {
+                  if (event.button !== 0 || touch.current?.moved) { touch.current = undefined; return; }
+                  setContext(null);
+                  selectWithoutReveal.current = true;
+                  onSelect.current(pointerTarget(event)?.path ?? "");
+                }}
+                onDoubleClick={(event) => {
+                  const hit = pointerTarget(event);
+                  if (event.button === 0 && hit?.path) startRef.current(hit.path);
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  const hit = pointerTarget(event);
+                  if (!hit?.path || (!props.onAddAt && !props.onDeleteAt && !props.onMoveAt)) {
+                    setContext(null);
+                    return;
+                  }
+                  selectWithoutReveal.current = true;
+                  onSelect.current(hit.path);
+                  setContext({ path: hit.path, x: hit.point.clientX, y: hit.point.clientY });
+                }}
+                onPointerDown={(event) => {
+                  touch.current = undefined;
+                  if (event.pointerType !== "touch") return;
+                  touch.current = { id: event.pointerId, startY: event.clientY, lastY: event.clientY, moved: false };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== "touch") { hover(pointerTarget(event)?.element); return; }
+                  const active = touch.current;
+                  if (active?.id !== event.pointerId) return;
+                  if (!active.moved && Math.abs(event.clientY - active.startY) < 6) return;
+                  active.moved = true;
+                  scrollCanvas((active.lastY - event.clientY) / scale);
+                  active.lastY = event.clientY;
+                }}
+                onPointerLeave={() => hover()}
+                onPointerCancel={() => { touch.current = undefined; }}
+                onKeyDown={(event) => {
+                  if (event.key === "F2" && props.selected) {
+                    event.preventDefault();
+                    startRef.current(props.selected);
+                    return;
+                  }
+                  if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && props.selected &&
+                    (props.onAddAt || props.onDeleteAt || props.onMoveAt)) {
+                    const bounds = document.querySelector(`[data-studiora="${CSS.escape(props.selected)}"]`)?.getBoundingClientRect();
+                    if (bounds) {
+                      event.preventDefault();
+                      setContext({ path: props.selected, x: bounds.left + Math.min(12, bounds.width), y: bounds.top + Math.min(12, bounds.height) });
+                    }
+                    return;
+                  }
+                  if (!event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+                    const steps: Record<string, number> = { ArrowUp: -40, ArrowDown: 40, PageUp: -viewH, PageDown: viewH, Home: -pageHeight, End: pageHeight };
+                    if (Object.prototype.hasOwnProperty.call(steps, event.key)) {
+                      event.preventDefault();
+                      scrollCanvas(steps[event.key]);
+                    }
+                  }
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "none";
+                  const hit = displayedDesign() && pointerTarget(event);
+                  if (hit?.path) props.dragMove?.hover(event.nativeEvent, hit.path, hit.element, hit.point);
+                  else props.dragMove?.clearTarget();
+                }}
+                onDragLeave={() => props.dragMove?.clearTarget()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const hit = displayedDesign() && pointerTarget(event);
+                  if (hit?.path) props.dragMove?.drop(event.nativeEvent, hit.path, hit.element, hit.point);
+                  else props.dragMove?.end();
+                }}
+              />
+            )}
             {ready && document && !writing.active && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
               <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
                 onAdd={props.onAddAt} onDelete={props.onDeleteAt}

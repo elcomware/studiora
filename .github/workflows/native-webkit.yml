@@ -57,3 +57,8 @@ jobs:
             cat "$root/close.log"
             exit 1
           fi
+          if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+            /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/pointer.log" --canvas-pointer; then
+            cat "$root/pointer.log"
+            exit 1
+          fi

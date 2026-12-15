@@ -69,3 +69,46 @@ test("a dropped save acknowledgement does not write a second revision", async ({
   await page.reload();
   await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: acknowledged, exact: true })).toBeVisible();
 });
+
+test("File Save writes immediately without waiting for the autosave timer", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("studiora.prefs", JSON.stringify({ autosaveMs: 3000 })));
+  const text = await openHeading(page, "Explicit File Write");
+  await page.clock.install();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  let saves = 0;
+  page.on("request", (req) => { if (req.url().endsWith("/call/2022586983")) saves++; });
+  await text.fill("Saved explicitly from the File menu");
+  expect(saves).toBe(0);
+  await page.getByRole("button", { name: "File", exact: true }).click({ force: true });
+  const file = page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar");
+  const request = page.waitForRequest((req) => req.url().endsWith("/call/2022586983"), { timeout: 5_000 });
+  await file.getByRole("menuitem", { name: /^Save/ }).click({ force: true });
+  await page.clock.runFor(50);
+  await request;
+  await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
+  expect(saves).toBe(1);
+});
+
+test("a transient failed write retries without overwriting a newer local edit", async ({ page }) => {
+  const text = await openHeading(page, "Retry Transient Write");
+  {
+    let release!: () => void, started!: () => void;
+    const waitForFirst = new Promise<void>((resolve) => { started = resolve; });
+    const firstHeld = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(saveDesign, async (route) => {
+      started();
+      await firstHeld;
+      await route.abort("failed");
+    }, { times: 1 });
+    try {
+      await text.fill("This write could not start");
+      await waitForFirst;
+      await text.fill("The newer edit survived");
+    } finally {
+      release();
+    }
+  }
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible({ timeout: 12_000 });
+  await page.reload();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "The newer edit survived", exact: true })).toBeVisible();
+});

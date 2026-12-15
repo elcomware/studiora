@@ -82,6 +82,7 @@ substitute for them.
   write still checks for another revision change. Local Chromium tests cover
   both choices, a newer external revision, and a recovery-write failure.
 - Native close now waits for a save or an explicit kept-draft decision. The Linux normal-close smoke is in CI; native results remain unverified here.
+- WebKit captures editor input in the host instead of authorizing scripts in the canvas. Selection, context actions and the rich-text dialog are verified via a focused browser fixture; Linux tests will also send a real pointer click. The iframe sandbox is unchanged.
   Do not consider DATA-03/04/05 or UX-08 closed.
 
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)

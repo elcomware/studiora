@@ -15,3 +15,7 @@
 .canvas-zoom { display: flex; gap: 2px; align-items: center; padding: 0 5px; white-space: nowrap; }
 .device-tabs .canvas-zoom button { padding: 2px 6px; font-size: 13px; }
 .canvas-zoom select { font: inherit; font-size: 11px; color: var(--text, #262626); padding: 1px 2px; }
+
+/* Above the scriptless preview but under grid, guides and floating commands. */
+.canvas-input-plane { position: absolute; inset: 0; z-index: 1; outline-offset: -2px; touch-action: none; cursor: default; }
+.canvas-input-plane:focus-visible { outline: 2px solid var(--accent); }

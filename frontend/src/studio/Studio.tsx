@@ -513,7 +513,10 @@ export function Studio(props: StudioProps) {
         return;
       }
       edit(remove(latest, path), "");
-      if (restoreCanvas) requestAnimationFrame(() => document.querySelector<HTMLIFrameElement>(".studio iframe.canvas")?.focus());
+      if (restoreCanvas) requestAnimationFrame(() => {
+        const host = document.querySelector<HTMLElement>(".studio .canvas-input-plane");
+        (host ?? document.querySelector<HTMLIFrameElement>(".studio iframe.canvas"))?.focus();
+      });
     } finally {
       deletingNode.current = false;
     }
@@ -548,7 +551,7 @@ export function Studio(props: StudioProps) {
       ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
     if (e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       const inFrame = target?.ownerDocument != null && target.ownerDocument !== window.document;
-      const inEditor = inFrame || target?.closest?.(".canvas-actions, .pages, .inspector");
+      const inEditor = inFrame || target?.closest?.(".canvas-actions, .canvas-input-plane, .pages, .inspector");
       if (inEditor && !e.repeat && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]') &&
         !target?.ownerDocument?.getSelection()?.toString()) {
         e.preventDefault();
@@ -991,6 +994,10 @@ export function Studio(props: StudioProps) {
                 placeGuide={placeGuide}
                 onSelect={setSelected}
                 onCommitText={applyText}
+                onOpenWriting={(path) => {
+                  const node = docRef.current && getNode(docRef.current, path);
+                  if (node && richTypes.has(node.type)) setTextDraft({ path, node });
+                }}
                 textCommand={canvasText}
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}

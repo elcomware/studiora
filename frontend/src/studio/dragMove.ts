@@ -47,10 +47,10 @@ export function createDragMove(
     clearTarget();
     draft = undefined;
   }
-  function position(event: DragEvent, target: string, element: Element): { place: MovePosition; axis: string } | undefined {
+  function position(point: Pick<DragEvent, "clientX" | "clientY">, target: string, element: Element): { place: MovePosition; axis: string } | undefined {
     if (!draft || !sameRevision(draft, read())) return;
     const { item, inline, reverse } = hitBox(element);
-    const relative = dragTargetFraction(event, item.getBoundingClientRect(), inline, reverse);
+    const relative = dragTargetFraction(point, item.getBoundingClientRect(), inline, reverse);
     const inside = canMoveTo(draft.design, draft.source, target, "inside");
     const place = relative < (inside ? 0.25 : 0.5) ? "before" : relative > (inside ? 0.75 : 0.5) ? "after" : "inside";
     return canMoveTo(draft.design, draft.source, target, place) ? {
@@ -73,10 +73,10 @@ export function createDragMove(
     },
     end,
     clearTarget,
-    hover(event: DragEvent, target: string, element: Element) {
+    hover(event: DragEvent, target: string, element: Element, point: Pick<DragEvent, "clientX" | "clientY"> = event) {
       if (!draft) return;
       event.preventDefault();
-      const dest = position(event, target, element);
+      const dest = position(point, target, element);
       if (event.dataTransfer) event.dataTransfer.dropEffect = dest ? "move" : "none";
       if (highlight !== element || !dest) clearTarget();
       if (dest && (highlight !== element || element.getAttribute("data-move-target") !== dest.place ||
@@ -86,11 +86,11 @@ export function createDragMove(
         highlight = element;
       }
     },
-    drop(event: DragEvent, target: string, element: Element) {
+    drop(event: DragEvent, target: string, element: Element, point: Pick<DragEvent, "clientX" | "clientY"> = event) {
       event.preventDefault();
       if (!draft) return;
       const source = draft;
-      const dest = position(event, target, element);
+      const dest = position(point, target, element);
       end();
       if (!dest) return invalid();
       move(source.source, target, dest.place, source);
