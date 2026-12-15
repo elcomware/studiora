@@ -43,4 +43,18 @@ test("website settings panes keep one dialog size and deep links focus compact a
   await page.locator('[data-command="custom-js"]').click();
   await expect(tabs.getByRole("tab", { name: "Code" })).toHaveAttribute("aria-selected", "true");
   await expect(dialog.locator("#site-js")).toBeFocused();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  await exports.getByText("Compare export features", { exact: true }).click();
+  const table = exports.getByRole("table");
+  await expect(table.getByRole("columnheader", { name: "Drupal", exact: true })).toBeVisible();
+  await expect(table.getByRole("row", { name: /^Search and sharing/ }).getByRole("cell", { name: "Not included", exact: true })).toBeVisible();
+  await expect(table.getByRole("row", { name: /^Storefront layouts/ })).toHaveCount(0);
+  await exports.getByRole("checkbox", { name: "Only features used in this project" }).uncheck();
+  await expect(table.getByRole("row", { name: /^Storefront layouts/ })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 540 });
+  expect(await exports.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

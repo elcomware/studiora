@@ -1,0 +1,40 @@
+import type { DNode, Doc } from "./doc";
+
+export type CapabilityEntry = { feature: string; support: string; note?: string; companion?: string };
+type CapabilityTarget = { id: string; name: string; usable: boolean; capabilities?: readonly CapabilityEntry[] | null };
+
+function configured(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(configured);
+  if (value && typeof value === "object") return Object.values(value).some(configured);
+  if (typeof value === "string") return value.trim() !== "";
+  return typeof value === "number" || value === true;
+}
+
+export function authoredFeatures(doc: Doc): Set<string> {
+  const result = new Set<string>();
+  for (const [key, value] of Object.entries(doc.site ?? {})) {
+    if (configured(value)) result.add("site." + key);
+  }
+  for (const [key, value] of Object.entries(doc.tokens)) {
+    if (configured(value)) result.add("tokens." + key);
+  }
+  const visit = (node: DNode) => {
+    result.add("node." + node.type);
+    for (const child of node.children ?? []) visit(child);
+  };
+  for (const page of [...doc.pages ?? [], ...doc.templates ?? [], ...doc.parts ?? []]) {
+    for (const node of page.nodes ?? []) visit(node);
+  }
+  return result;
+}
+
+export function capabilityRows(doc: Doc, choices: readonly CapabilityTarget[], usedOnly: boolean) {
+  const targets = choices.filter((target) => target.usable);
+  const keys = new Set(targets.flatMap((target) => (target.capabilities ?? []).map((cap) => cap.feature)));
+  const used = usedOnly ? authoredFeatures(doc) : undefined;
+  const rows = [...keys].filter((feature) => !used || used.has(feature)).map((feature) => ({
+    feature,
+    cells: targets.map((target) => target.capabilities?.find((cap) => cap.feature === feature)),
+  }));
+  return { targets, rows };
+}

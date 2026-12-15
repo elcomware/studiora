@@ -1377,6 +1377,7 @@ export function Studio(props: StudioProps) {
           <ExportDialog
             dir={props.dir}
             targets={ws.targets ?? []}
+            doc={doc}
             dirty={status !== "saved"}
             onClose={() => setExporting(false)}
           />

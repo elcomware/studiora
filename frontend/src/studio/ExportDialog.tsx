@@ -3,6 +3,8 @@ import { Desktop, errorMessage, type ExportResult, type Issue, type TargetChoice
 import { askText } from "../dialogs";
 import { shell } from "../shell";
 import { useText } from "../i18n/InterfaceLanguage";
+import { CapabilityMatrix } from "./CapabilityMatrix";
+import type { Doc } from "./doc";
 import { ToolDialog } from "./ToolDialog";
 
 // "Export as…": every target is listed. Planned ones and ones that cannot
@@ -11,7 +13,7 @@ import { ToolDialog } from "./ToolDialog";
 // screen 26) into the project's exports folder or a folder you choose,
 // and never over anything that is already there.
 
-export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirty: boolean; onClose: () => void }) {
+export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirty: boolean; doc?: Doc | null; onClose: () => void }) {
   const { text, number } = useText();
   const firstUsable = props.targets.find((t) => t.home && t.usable) ?? props.targets.find((t) => t.usable);
   const [target, setTarget] = useState(firstUsable?.id ?? "");
@@ -76,6 +78,8 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
           </label>
         ))}
       </fieldset>
+
+      {props.doc && <CapabilityMatrix doc={props.doc} targets={props.targets} />}
 
       <fieldset className="export-how">
         <legend>{text("export.format")}</legend>

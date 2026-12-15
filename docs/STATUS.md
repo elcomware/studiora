@@ -90,7 +90,17 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
-## Phase 2 export coverage (draft; DATA-07)
+## Phase 2 export coverage and capabilities (draft; DATA-07, MNT-01)
+
+- New Project chooses the first compatible available adapter in registry order
+  and uses the starter catalogue without requiring a specific CMS or plugin id.
+  Shared English and French help no longer embeds adapter names.
+- Each adapter declares support for every current Site field, with named
+  companions where applicable. Unsupported-setting issues reuse the notes from
+  that list. The export dialog can compare declared features side by side and
+  defaults to the ones used in the open design. A missing entry never indicates
+  support. The Go-backed browser test exercises the comparison at desktop and
+  narrow widths. Full feature and version coverage is still in progress.
 
 - The all-target guard builds the application's real registry with temporary
   project paths. Export-only adapters are tested in export mode; the portable

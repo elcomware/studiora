@@ -488,6 +488,13 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .ribbon-tabs .file-menu { left: 4px; top: 100%; text-transform: none; }
 
 /* Export dialog: zip or folder, and where (atlas screen 26). */
+.export-capabilities { margin: 10px 0; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; }
+.export-capabilities summary { cursor: pointer; }
+.export-capability-filter { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-size: 12px; }
+.export-capability-scroll { overflow-x: auto; max-width: 100%; }
+.export-capability-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.export-capability-table :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.export-capability-table small { display: block; }
 .export-how { border: 1px solid var(--line); border-radius: 2px; padding: 6px 10px 8px; margin: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .export-how legend { font-size: 12px; color: #5f5f5f; padding: 0 4px; }
 .export-how > label { display: inline-flex; align-items: center; gap: 6px; }
