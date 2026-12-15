@@ -111,6 +111,11 @@ substitute for them.
   Frontend build/tests and server Go checks pass; hosted gates are pending.
   Form/slideshow options and other broader story details are not claimed.
 
+- **UX-07 first slice:** From File, F6 focuses Outline, then the editable
+  canvas; Shift+F6 returns to the previous region. Chromium exercises
+  focus in and out of the real iframe. Folded regions are skipped. Ribbon
+  commands, outline roving focus and Alt key cues still need work.
+
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order

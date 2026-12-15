@@ -12,6 +12,7 @@ import { AssetsContext, useAssets } from "./assets";
 import { ImageSourceDialog } from "./ImageSourceDialog";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
+import { moveWorkspaceFocus } from "./workspaceFocus";
 import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
@@ -588,6 +589,12 @@ export function Studio(props: StudioProps) {
           window.document.querySelector<HTMLElement>('.ribbon [role="tab"][aria-selected="true"]')?.focus();
         toggleRibbon();
       }
+      return;
+    }
+    if (e.key === "F6" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && !e.isComposing &&
+      !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]') &&
+      moveWorkspaceFocus(window.document, e.shiftKey)) {
+      e.preventDefault();
       return;
     }
     if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
