@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"sort"
@@ -74,8 +75,13 @@ func (s *Service) LibraryItems(ctx context.Context) ([]LibraryItem, error) {
 func readLibraryFile(name string, data []byte) (libraryFile, bool) {
 	var f libraryFile
 	if !strings.HasSuffix(name, ".json") || strings.Contains(name, "/") || json.Unmarshal(data, &f) != nil ||
-		f.ID+".json" != name || !knownType(f.Node.Type) {
+		f.ID == "" || strings.ContainsAny(f.ID, `/\:`) || f.ID+".json" != name || !knownType(f.Node.Type) {
 		return f, false
+	}
+	for _, asset := range f.Assets {
+		if !simpleAsset(asset) {
+			return f, false
+		}
 	}
 	return f, true
 }
@@ -88,6 +94,9 @@ func knownType(t design.NodeType) bool {
 // SaveToLibrary keeps a node of the project, with the files it uses, in
 // the library under a name.
 func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node design.Node) (LibraryItem, error) {
+	s.libraryMu.Lock()
+	defer s.libraryMu.Unlock()
+	defer s.lockProject(dir)()
 	files, err := s.libraryItems(ctx)
 	if err != nil {
 		return LibraryItem{}, err
@@ -99,12 +108,26 @@ func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node desi
 	if err != nil {
 		return LibraryItem{}, err
 	}
-	at, id := s.newID(files)
+	root, base := filepath.Dir(s.Library), filepath.Base(s.Library)+"/"
+	var at time.Time
+	var id, reservation string
+	for {
+		at, id = s.newID(files)
+		reservation = base + "assets/" + id + "/.pending"
+		err = s.Store.WriteFile(ctx, root, reservation, nil)
+		if errors.Is(err, fs.ErrExist) {
+			files[id+".json"] = nil
+			continue
+		}
+		if err != nil {
+			return LibraryItem{}, err
+		}
+		break
+	}
+	defer func() { _ = s.Store.RemoveFile(context.WithoutCancel(ctx), root, reservation) }()
 	item := LibraryItem{ID: id, Name: clipName(name, "Untitled section"), Type: string(node.Type), SavedAt: at, Assets: []string{}}
-	carried := map[string][]byte{}
 	for _, a := range design.NodeAssets(node) {
-		if data, ok := assets[a]; ok {
-			carried[a] = data
+		if _, ok := assets[a]; ok && simpleAsset(a) {
 			item.Assets = append(item.Assets, a)
 		}
 	}
@@ -115,28 +138,33 @@ func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node desi
 	if len(data) > MaxLibraryNode {
 		return LibraryItem{}, fmt.Errorf("this section is too large for the library (%d KB at most)", MaxLibraryNode>>10)
 	}
-	// Files first, so a listed section never misses one.
-	if err := s.Store.WriteTree(ctx, filepath.Join(s.Library, "assets", id), carried); err != nil {
-		return LibraryItem{}, err
+	// Publish metadata only when all its files exist. On failure, only clean
+	// up leaves specifically created by this operation.
+	var created []string
+	for _, a := range item.Assets {
+		file := base + "assets/" + id + "/" + a
+		if err := s.Store.WriteFile(ctx, root, file, assets[a]); err != nil {
+			return LibraryItem{}, errors.Join(err, s.removeCreated(ctx, root, created))
+		}
+		created = append(created, file)
 	}
-	files[id+".json"] = data
-	if err := s.Store.WriteTree(ctx, filepath.Join(s.Library, "items"), files); err != nil {
-		return LibraryItem{}, err
+	if err := s.Store.WriteFile(ctx, root, base+"items/"+id+".json", data); err != nil {
+		return LibraryItem{}, errors.Join(err, s.removeCreated(ctx, root, created))
 	}
 	return item, nil
 }
 
-// InsertFromLibrary copies a saved section's files into the project and
-// returns its node, ready to insert, with references to renamed files
-// following them. A file the project already has, byte for byte, is
-// shared rather than copied again.
+// InsertFromLibrary copies assets without rewriting the project's other files.
 func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design.Node, error) {
+	s.libraryMu.Lock()
+	defer s.libraryMu.Unlock()
+	defer s.lockProject(dir)()
 	files, err := s.libraryItems(ctx)
 	if err != nil {
 		return design.Node{}, err
 	}
 	f, ok := readLibraryFile(id+".json", files[id+".json"])
-	if !ok || strings.ContainsAny(id, `/\`) {
+	if !ok {
 		return design.Node{}, ErrLibraryItem
 	}
 	l, _, assets, err := s.assetState(ctx, dir)
@@ -148,55 +176,91 @@ func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design
 		return design.Node{}, err
 	}
 	renames := map[string]string{}
-	added := false
+	type candidate struct {
+		name string
+		data []byte
+	}
+	var add []candidate
+	seen := map[string]bool{}
+	taken := make([]string, 0, len(assets))
+	for n := range assets {
+		taken = append(taken, strings.ToLower(n))
+	}
 	for _, a := range f.Assets {
 		data, ok := carried[a]
-		if !ok {
-			continue // removed from the library folder by hand: the reference stays, as it was
+		if !ok || seen[a] {
+			continue
 		}
+		seen[a] = true
 		if old, ok := assets[a]; ok && bytes.Equal(old, data) {
 			continue
 		}
-		taken := make([]string, 0, len(assets))
-		for n := range assets {
-			taken = append(taken, n)
-		}
-		to, err := AssetName(a, taken)
+		safe, err := AssetName(a, nil)
 		if err != nil {
 			return design.Node{}, err
 		}
-		// The library folder is outside the project: check its files as
-		// strictly as an upload.
-		if err := checkAsset(path.Ext(to), data); err != nil {
+		if err := checkAsset(path.Ext(safe), data); err != nil {
 			return design.Node{}, fmt.Errorf("%s: %w", a, err)
 		}
-		assets[to] = data
-		added = true
-		if to != a {
-			renames[a] = to
+		if strings.HasPrefix(safe, "icon-") && path.Ext(safe) == ".svg" {
+			if err := checkIconSVG(data); err != nil {
+				return design.Node{}, err
+			}
+		}
+		add = append(add, candidate{a, data})
+	}
+	var created []string
+	for _, a := range add {
+		to, err := s.createAsset(ctx, l, a.name, a.data, taken)
+		if err != nil {
+			cleanup := s.removeCreated(ctx, dir, created)
+			if cleanup != nil {
+				s.assetsChanged(context.WithoutCancel(ctx), dir)
+			}
+			return design.Node{}, errors.Join(err, cleanup)
+		}
+		taken = append(taken, to)
+		created = append(created, "design/assets/"+to)
+		if to != a.name {
+			renames[a.name] = to
 		}
 	}
-	if added {
-		if err := s.Store.WriteTree(ctx, l.Assets(), assets); err != nil {
-			return design.Node{}, err
-		}
-		s.assetsChanged(ctx, dir)
+	if len(created) > 0 {
+		s.assetsChanged(context.WithoutCancel(ctx), dir)
 	}
 	return design.RenameAssets(f.Node, renames), nil
 }
 
-// RemoveFromLibrary deletes a saved section and its files.
+// RemoveFromLibrary drops only the requested item and its listed media.
 func (s *Service) RemoveFromLibrary(ctx context.Context, id string) error {
+	s.libraryMu.Lock()
+	defer s.libraryMu.Unlock()
 	files, err := s.libraryItems(ctx)
 	if err != nil {
 		return err
 	}
-	if _, ok := files[id+".json"]; !ok || strings.ContainsAny(id, `/\`) {
+	f, ok := readLibraryFile(id+".json", files[id+".json"])
+	if !ok {
 		return ErrLibraryItem
 	}
-	delete(files, id+".json")
-	if err := s.Store.WriteTree(ctx, filepath.Join(s.Library, "items"), files); err != nil {
+	root, base := filepath.Dir(s.Library), filepath.Base(s.Library)+"/"
+	if err := s.Store.RemoveFile(ctx, root, base+"items/"+id+".json"); err != nil {
 		return err
 	}
-	return s.Store.WriteTree(ctx, filepath.Join(s.Library, "assets", id), map[string][]byte{})
+	var carried []string
+	for _, a := range f.Assets {
+		carried = append(carried, base+"assets/"+id+"/"+a)
+	}
+	return s.removeCreated(ctx, root, carried)
+}
+
+func (s *Service) removeCreated(ctx context.Context, root string, names []string) error {
+	ctx = context.WithoutCancel(ctx)
+	var result error
+	for _, name := range names {
+		if err := s.Store.RemoveFile(ctx, root, name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			result = errors.Join(result, err)
+		}
+	}
+	return result
 }

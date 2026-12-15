@@ -116,7 +116,7 @@ func TestLoadNotAProject(t *testing.T) {
 }
 
 func TestReadWriteTree(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "build")
+	dir := filepath.Join(t.TempDir(), ".studiora", "build", "site")
 	s := &Store{}
 	if got, err := s.ReadTree(ctx, dir); err != nil || len(got) != 0 {
 		t.Fatalf("missing folder: %v %v", got, err)

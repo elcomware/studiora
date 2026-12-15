@@ -63,6 +63,28 @@ GTK/WebKit development libraries. Docker-based fresh CMS and native window
 checks must be verified separately; the local Chromium probe does not
 substitute for them.
 
+## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
+
+- Media uploads and library insertions create named files without replacing
+  existing ones. Removal affects only the selected, known files. Only
+  managed `.studiora/build/<target>` trees can be synchronized wholesale.
+- Named versions now live in `design/history/`. Existing readable versions
+  import from `.studiora/history/` without changing legacy files. An explicit
+  delete leaves a record to prevent stale imports from resurrecting the
+  version.
+- Failure-first regressions reproduce two successful uploads reporting the
+  same name, deletion of an unrelated empty asset folder, and an unmanaged
+  tree sync deleting an unrelated file. The fixes pass 50 rounds of six
+  writers under the race detector. A kept-version regression exercises six
+  concurrent saves, removal of rebuildable state in a disposable project,
+  damaged markers, a partial import and a stale copy after deletion.
+  The rollback regression found that the first-import marker hid later legacy
+  keeps. Both versions now appear and survive clearing the generated cache.
+- See [project format](PROJECT-FORMAT.md) for hard-link filesystem
+  requirements and the durability boundary. No claim is made that an
+  arbitrary external writer is serialized with Studio, or that a hard
+  power-off has been tested. Save recovery and conflict UI are next.
+
 ## Canvas writing in the authoring draft
 
 Double-click a heading or paragraph, or choose **Inspector → Content → Edit on canvas**.

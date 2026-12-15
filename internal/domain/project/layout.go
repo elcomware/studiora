@@ -14,6 +14,7 @@ const DesignFile = "design/site.json"
 //	  studiora.json           manifest (this package)
 //	  design/site.json        site and theme projects: the CMS-neutral design
 //	  design/assets/          images and files the design uses
+//	  design/history/         named design versions (not generated state)
 //	  plugin/                 plugin projects: the extension's code (target-specific)
 //	  exports/                zips handed to the user, per target
 //	  .studiora/
@@ -35,7 +36,10 @@ func (l Layout) Preview() string  { return filepath.Join(l.Internal(), "preview"
 func (l Layout) Logs() string     { return filepath.Join(l.Internal(), "logs") }
 
 // History holds named versions of the design (Studio › File › History).
-func (l Layout) History() string { return filepath.Join(l.Internal(), "history") }
+func (l Layout) History() string { return filepath.Join(filepath.Dir(l.Design()), "history") }
+
+// LegacyHistory is the original cache location, read only for migration.
+func (l Layout) LegacyHistory() string { return filepath.Join(l.Internal(), "history") }
 
 // Build is a target's compiled output folder.
 func (l Layout) Build(target string) string { return filepath.Join(l.Internal(), "build", target) }
