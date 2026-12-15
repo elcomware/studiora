@@ -394,6 +394,7 @@ const captions: Record<string, string> = {
   Excerpt: "Extrait",
   "Featured image": "Image à la une",
   "Read more": "Lire la suite",
+  "Custom JavaScript": "JavaScript personnalisé",
   "Website settings": "Réglages du site",
   "Site icon": "Icône du site",
   "Theme thumbnail": "Vignette du thème",

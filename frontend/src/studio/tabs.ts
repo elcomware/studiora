@@ -1036,8 +1036,8 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Advanced code",
           commands: [
-            siteCmd(ctx, "custom-css", "CSS", "code", "site-css", "custom stylesheet code"),
-            siteCmd(ctx, "custom-js", "JavaScript", "code", "site-js", "custom script code"),
+            siteCmd(ctx, "custom-css", "Custom CSS", "code", "site-css", "custom stylesheet code"),
+            siteCmd(ctx, "custom-js", "Custom JavaScript", "code", "site-js", "custom script code"),
           ],
         },
       ],

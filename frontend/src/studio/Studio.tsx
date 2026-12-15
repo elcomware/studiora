@@ -34,6 +34,8 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
 import { NodeInspector } from "./Inspector";
+import { ElementSource } from "./ElementSource";
+import { ready } from "./ready";
 import { NodeOutline, PageOutline } from "./Outline";
 import { useLive } from "./live";
 import { Ribbon, type Group } from "./Ribbon";
@@ -99,6 +101,7 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
   const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
     ...previous, ...patch, folds: patch.folds ? { ...previous.folds, ...patch.folds } : previous.folds,
@@ -916,6 +919,13 @@ export function Studio(props: StudioProps) {
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
               <div className="inspector-panel-actions">
+                {page && selected && getNode(canvasDesign ?? doc, selected) && (
+                  <button type="button" className="rail-toggle" data-command="view-element-source"
+                    title={text("source.open")} aria-label={text("source.open")}
+                    onClick={() => setSource({ design: canvasDesign ?? doc, pageId: page.id, view: postView, path: selected })}>
+                    <Icon name="code" size={16} />
+                  </button>
+                )}
                 {selected && getNode(doc, selected) && (
                   <button type="button" className="link small" onClick={() => { setSelected(""); if (["format", "editor", "table-design", "table"].includes(tab)) setTab("general"); }}>{text("inspector.clearSelection")}</button>
                 )}
@@ -961,6 +971,11 @@ export function Studio(props: StudioProps) {
                 if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
               }} /> : <p role="alert">{text("move.invalid")}</p>}
           </ToolDialog>
+        )}
+
+        {source && (
+          <ElementSource projectId={ws.manifest.id} {...source} onClose={() => setSource(null)}
+            onEditCode={ready.siteSettings ? (focusId) => { setSource(null); setTool({ panel: "site", focusId }); } : undefined} />
         )}
 
         {tool && (
