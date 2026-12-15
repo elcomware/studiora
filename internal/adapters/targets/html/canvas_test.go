@@ -76,3 +76,40 @@ func BenchmarkCanvasRendering(b *testing.B) {
 		}
 	}
 }
+
+func TestImageCaptionIsSelectableAndExportsAsFigure(t *testing.T) {
+	src := canvasFixture(t, 1)
+	p := &src.Design.Pages[0]
+	p.Nodes = append(p.Nodes,
+		design.Node{Type: design.NodeImage, Props: map[string]string{
+			"src": "https://example.com/harbour.png", "alt": "Two boats", "caption": "The harbour <at sunrise>",
+			"width": "240px", "anchor": "harbour", "alignSelf": "end", "hidden@mobile": "true",
+		}},
+		design.Node{Type: design.NodeImage, Props: map[string]string{
+			"src": "https://example.com/old.png", "alt": "The old pier", "caption": " ",
+		}},
+	)
+	frame, err := (Target{}).RenderCanvas(src, p.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.Preview = false
+	page := string(compile(t, src).Files[src.Slug+"/index.html"])
+	for _, markup := range []string{frame.Body, page} {
+		for _, fragment := range []string{
+			`id="harbour"`, `alt="Two boats" style="width:240px"`,
+			`<figcaption>The harbour &lt;at sunrise&gt;</figcaption></figure>`,
+		} {
+			if !strings.Contains(markup, fragment) {
+				t.Errorf("missing %q in %s", fragment, markup)
+			}
+		}
+		if strings.Count(markup, "<figcaption>") != 1 {
+			t.Error("empty or whitespace caption produced a figure")
+		}
+	}
+	if !strings.Contains(frame.Body, `<figure class="studiora-image-figure `+styleClass(p.Nodes[len(p.Nodes)-2])+`" id="harbour" data-studiora="page:`+p.ID) ||
+		strings.Contains(page, "data-studiora") {
+		t.Error("the figure should own the canvas selection only")
+	}
+}

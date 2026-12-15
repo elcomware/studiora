@@ -182,7 +182,11 @@ func (w *blockWriter) node(n design.Node) {
 			c := classed(n, attrs)
 			id := blockAnchor(n.Prop("anchor"), attrs)
 			w.open("image", attrs)
-			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/></figure>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))
+			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))
+			if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
+				w.raw(`<figcaption class="wp-element-caption">` + esc(caption) + `</figcaption>`)
+			}
+			w.raw("</figure>")
 			w.close("image")
 		}
 		if name := themeAsset(n.Prop("src")); name != "" {

@@ -11,6 +11,10 @@ Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 `internal/domain/design`. The node vocabulary is part of the contract. The
 frontend mirror (`frontend/src/studio/doc.ts`) is tested against the Go list.
+The existing `image` node accepts an optional plain-text `caption`, separate
+from `alt`. A nonblank caption adds a selectable HTML figure and
+`figcaption`, or the native WordPress Image block caption. An empty caption
+keeps the existing image output. Drupal theme export does not import content.
 
 ### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
 Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).

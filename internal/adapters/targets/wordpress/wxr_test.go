@@ -19,7 +19,7 @@ func TestPortableContentIsSeparateAndNative(t *testing.T) {
 	src.Design.Pages[0].Title = "Elcomware & café"
 	src.Design.Pages[1].Status = design.PageDraft
 	src.Design.Pages[0].Nodes = append(src.Design.Pages[0].Nodes, design.Node{
-		Type: design.NodeImage, Props: map[string]string{"src": "assets/sunset.png", "alt": "Test photograph"},
+		Type: design.NodeImage, Props: map[string]string{"src": "assets/sunset.png", "alt": "Test photograph", "caption": "Sunset <over the harbour>"},
 	})
 	src.Design.Menus[0].Items = append(src.Design.Menus[0].Items, design.MenuItem{
 		Label: "Services", URL: "https://example.com/services", Items: []design.MenuItem{{Label: "Design", URL: "https://example.com/design"}},
@@ -67,7 +67,8 @@ func TestPortableContentIsSeparateAndNative(t *testing.T) {
 				drafts++
 			}
 			if i.Title == "Elcomware & café" &&
-				(!strings.Contains(i.Content, "<!-- wp:image") || !strings.Contains(i.Content, "https://studiora.invalid/media/sunset.png")) {
+				(!strings.Contains(i.Content, "<!-- wp:image") || !strings.Contains(i.Content, "https://studiora.invalid/media/sunset.png") ||
+					!strings.Contains(i.Content, `alt="Test photograph"/><figcaption class="wp-element-caption">Sunset &lt;over the harbour&gt;</figcaption></figure>`)) {
 				t.Fatalf("image not in portable page markup: %s", i.Content)
 			}
 		case "wp_navigation":

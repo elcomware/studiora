@@ -1504,6 +1504,7 @@ export const specs: Spec[] = [
     fields: [
       { key: "src", label: "Image", kind: "image", required: true },
       { key: "alt", label: "Alternative text", kind: "text" },
+      { key: "caption", label: "Caption", kind: "text" },
       length("width", "Width"),
     ],
     make: () => ({ type: "image", props: { src: "https://", alt: "" } }), // pick or upload one in the inspector

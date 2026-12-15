@@ -14,7 +14,7 @@ const (
 	NodeHeading   NodeType = "heading"   // props: text, level (1-6), align
 	NodeParagraph NodeType = "paragraph" // props: text, align
 	NodeButton    NodeType = "button"    // props: text, page | url, style (fill|outline)
-	NodeImage     NodeType = "image"     // props: src, alt, width
+	NodeImage     NodeType = "image"     // props: src, alt, width, caption
 	// Site
 	NodeSiteTitle        NodeType = "site-title"        // the site's name, linked home; props: level
 	NodeLanguageSwitcher NodeType = "language-switcher" // reciprocal visitor links; optional label
@@ -108,7 +108,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:            {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
+	NodeImage:            {Required: []string{"src"}, Props: []string{"src", "alt", "width", "caption"}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{

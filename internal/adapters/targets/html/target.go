@@ -465,7 +465,13 @@ func (r *renderer) node(np string, n design.Node) {
 		if w := n.Prop("width"); w != "" {
 			width = styleAttr([]string{"width:" + w})
 		}
-		r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
+		if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
+			r.w("<figure%s%s>", classAttr("studiora-image-figure", sc), m)
+			r.w("<img src=\"%s\" alt=\"%s\"%s>", esc(src), esc(n.Prop("alt")), width)
+			r.w("<figcaption>%s</figcaption></figure>", esc(caption))
+		} else {
+			r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
+		}
 	case design.NodeLanguageSwitcher:
 		r.languageSwitcher(n, m, sc)
 	case design.NodeSiteTitle:

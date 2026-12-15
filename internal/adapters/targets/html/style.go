@@ -166,6 +166,9 @@ body > :not(.skip-link) + *,
 .separator.is-style-dots { border: 0; width: auto; text-align: center; opacity: 1; line-height: 1; }
 .separator.is-style-dots::before { content: "···"; font-size: 1.5em; letter-spacing: 2em; padding-left: 2em; }
 .video video { display: block; width: 100%; height: auto; }
+:where(.studiora-image-figure) { margin: 0; min-inline-size: 0; }
+.studiora-image-figure > img { display: block; border-radius: inherit; }
+.studiora-image-figure > figcaption { font-size: var(--size-small, .875rem); margin-block-start: .5em; overflow-wrap: anywhere; }
 .icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }
 .table { margin: 0; overflow-x: auto; }
 .table table { width: 100%; border-collapse: collapse; }

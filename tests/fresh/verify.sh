@@ -221,6 +221,16 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [[ $imported == *'Portable Studiora content'* && $imported == *"$asset"* && $imported != *'studiora.invalid'* ]] ||
     fail "imported homepage does not render its own attachment"
   curl -fsS -o /dev/null "$asset" || fail "imported Media Library attachment does not load"
+  caption=$(wp eval "
+    \$blocks = parse_blocks(get_post_field('post_content', (int) '$imported_id'));
+    foreach (\$blocks as \$block) {
+      if (\$block['blockName'] === 'core/image' && str_contains(\$block['innerHTML'], 'alt=\"Imported test asset\"')) {
+        echo str_contains(\$block['innerHTML'], '<figcaption class=\"wp-element-caption\">Harbour at sunrise</figcaption>') ? 'native' : 'missing';
+      }
+    }
+  ") || fail "native caption cannot be parsed"
+  [[ $caption == native && $imported == *'<figcaption class="wp-element-caption">Harbour at sunrise</figcaption>'* ]] ||
+    fail "imported native image lost its editable caption (HTML: $(save content-caption "$imported"))"
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"
   wp plugin deactivate wordpress-importer >/dev/null
