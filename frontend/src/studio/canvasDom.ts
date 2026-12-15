@@ -106,6 +106,11 @@ function syncChildren(target: Node, source: Node, retainMedia: boolean) {
 }
 
 function syncNode(parent: Node, current: ChildNode, fresh: ChildNode, retainMedia: boolean) {
+  // Compiler responses can arrive mid-keystroke. The live selection and
+  // browser undo stack belong to this exact editor, not the incoming markup.
+  if (current.nodeType === 1 && fresh.nodeType === 1 && current.nodeName === fresh.nodeName &&
+    (current as Element).hasAttribute("data-canvas-writing") &&
+    (current as Element).getAttribute("data-studiora") === (fresh as Element).getAttribute("data-studiora")) return;
   if (current.nodeType !== fresh.nodeType || current.nodeName !== fresh.nodeName ||
     (current.nodeType === 1 && (current as Element).namespaceURI !== (fresh as Element).namespaceURI)) {
     parent.replaceChild(fresh.cloneNode(true), current);

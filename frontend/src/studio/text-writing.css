@@ -1,0 +1,23 @@
+.canvas-stage { position: relative; }
+.canvas-writing {
+  position: absolute;
+  inset: auto 24px 14px auto;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 48px);
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(20 27 40 / 18%);
+}
+.writing-tools, .writing-launch { display: flex; flex-wrap: wrap; gap: 4px; }
+.writing-tools button { display: inline-grid; place-items: center; min-width: 28px; min-height: 27px; padding: 3px; }
+.canvas-writing > button { min-height: 27px; padding: 3px 8px; }
+.canvas-writing form { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.canvas-writing input { min-width: 0; width: min(180px, 36vw); }
+.writing-expanded { display: grid; gap: 8px; max-width: 72ch; margin-inline: auto; }
+.writing-expanded .rich-text { min-height: min(248px, 40vh); padding: 12px 14px; font-size: 15px; line-height: 1.55; }

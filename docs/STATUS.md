@@ -6,6 +6,18 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## Canvas writing in the authoring draft
+
+Double-click a heading or paragraph, or choose **Inspector → Content → Edit on canvas**.
+Esc or Done finishes the edit; Cancel restores the previous text. For longer passages,
+**Expand editor** opens a writing dialog with Apply and Cancel. Labels stay plain.
+Both paths use the existing rich-text format and saved design; they do not change
+the preview iframe sandbox or export formats. The Go-backed
+`e2e/canvas-writing.spec.ts` covers selection vs. editing, a delayed render on the
+mobile canvas, caret retention, local and project undo, links, plain-text paste,
+heading validation, and save/reopen. This is browser evidence, not a native
+Windows installer test.
+
 ## Evidence
 
 | December 14 checkpoint | Verified evidence |

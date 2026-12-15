@@ -25,6 +25,7 @@ import {
   remove,
   removePage,
   sameNode,
+  setProp,
   spec,
   type Doc,
   type DNode,
@@ -41,6 +42,8 @@ import { NodeOutline, PageOutline } from "./Outline";
 import { useLive } from "./live";
 import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
+import { TextWritingDialog, type WritingValue } from "./TextWriting";
+import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import { MoveDialog } from "./MoveDialog";
 import { createDragMove } from "./dragMove";
@@ -103,6 +106,9 @@ export function Studio(props: StudioProps) {
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
   const [imageInsert, setImageInsert] = useState<{ anchor: string; fallback: string; type?: "image" | "site-logo"; exact?: boolean; index?: number } | null>(null);
+  const finishCanvasWriting = useRef<() => boolean>();
+  const canvasText = useRef<((path: string) => void)>();
+  const [textDraft, setTextDraft] = useState<{ path: string; node: DNode } | null>(null);
   const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
   const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
@@ -220,6 +226,7 @@ export function Studio(props: StudioProps) {
   const { guard } = props;
   useEffect(() => {
     guard.current = async () => {
+      if (finishCanvasWriting.current?.() === false) return false;
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
         if (s === "saved") {
@@ -269,6 +276,7 @@ export function Studio(props: StudioProps) {
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);
+    statusRef.current = "dirty";
     setStatus("dirty");
   };
 
@@ -283,6 +291,14 @@ export function Studio(props: StudioProps) {
     },
     [setSelected],
   );
+
+  const applyText = (path: string, value: WritingValue, original?: DNode) => {
+    const latest = docRef.current;
+    const node = latest && getNode(latest, path);
+    if (!latest || !node || !richTypes.has(node.type) || (original && !sameNode(node, original)) ||
+      ((node.props?.text ?? "") === value.text && (node.props?.rich ?? "") === value.rich)) return;
+    edit(setProp(setProp(latest, path, "text", value.text), path, "rich", value.rich));
+  };
 
   // Undo and redo keep the revision of the latest save, so the restored
   // document saves on top of it rather than conflicting with it.
@@ -831,6 +847,9 @@ export function Studio(props: StudioProps) {
                 onScale={setScale}
                 placeGuide={placeGuide}
                 onSelect={setSelected}
+                onCommitText={applyText}
+                textCommand={canvasText}
+                finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
                 onDeleteAt={deleteNode}
@@ -955,6 +974,11 @@ export function Studio(props: StudioProps) {
                 key={selected}
                 doc={doc}
                 path={selected}
+                onCanvasText={() => canvasText.current?.(selected)}
+                onExpandText={() => {
+                  const node = getNode(doc, selected);
+                  if (node && richTypes.has(node.type)) setTextDraft({ path: selected, node });
+                }}
                 issues={selectedIssues}
                 onInsertImage={(fallback, index, type) => setImageInsert({ fallback, anchor: "", exact: true, index, type })}
                 rendered={rendered?.path === selected ? rendered : undefined}
@@ -975,6 +999,15 @@ export function Studio(props: StudioProps) {
           </aside>
         </div>
 
+        {textDraft && <TextWritingDialog
+          value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
+          required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
+          colours={doc.tokens.colors ?? []}
+          onClose={() => setTextDraft(null)}
+          onApply={value => {
+            applyText(textDraft.path, value, textDraft.node);
+            setTextDraft(null);
+          }} />}
         {moveRequest && (
           <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
             onClose={() => setMoveRequest(null)} status={null}>

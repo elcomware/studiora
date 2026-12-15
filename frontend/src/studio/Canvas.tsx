@@ -7,6 +7,8 @@ import { measureElement, type RenderedElement } from "./measurements";
 import { usesItemMargin } from "./spacingModel";
 import type { DragMove } from "./dragMove";
 import "./canvas-view.css";
+import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
+import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
 
 // The iframe is a persistent, scriptless canvas. Go renders the current
@@ -19,6 +21,8 @@ const GRID_STEP = 24;
 const overlayCSS = `
 @media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
 [data-studiora] { cursor: pointer; }
+[data-studiora][data-canvas-writing], [data-studiora][data-canvas-writing] * { cursor: text; }
+p[data-studiora]:empty { min-block-size: 1lh; }
 :where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
   min-block-size: 34px; min-inline-size: min(100%, 28px); outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
 }
@@ -55,6 +59,9 @@ export function Canvas(props: {
   onScale?: (scale: number) => void;
   placeGuide?: MutableRefObject<((axis: keyof Guides) => void) | undefined>;
   onSelect: (path: string) => void;
+  onCommitText?: (path: string, value: WritingValue) => void;
+  textCommand?: CanvasTextCommand;
+  finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string) => void;
   onDeleteAt?: (path: string) => void;
@@ -90,6 +97,39 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
+  const writingRef = useRef(writing);
+  writingRef.current = writing;
+  const startWriting = (path: string, at?: { x: number; y: number }) => {
+    const live = current.current;
+    const shown = appliedView.current;
+    if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view) return;
+    const node = getNode(live.design, path), rendered = getNode(shown.design, path);
+    const el = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
+    if (!el || !node || node.type !== rendered?.type || node.props?.text !== rendered.props?.text ||
+      node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6")) return;
+    setContext(null);
+    writingRef.current.begin(el, path, node.type, text("writing.text"), at);
+  };
+  const startRef = useRef(startWriting);
+  startRef.current = startWriting;
+  useLayoutEffect(() => {
+    const command = props.textCommand;
+    if (!command || !document) return;
+    command.current = path => startRef.current(path);
+    return () => { command.current = undefined; };
+  }, [props.textCommand, document]);
+
+  useLayoutEffect(() => {
+    const finish = props.finishWriting;
+    if (!finish) return;
+    finish.current = () => writingRef.current.finish();
+    return () => { finish.current = undefined; };
+  }, [props.finishWriting]);
+  useLayoutEffect(() => {
+    const active = writingRef.current.session.current;
+    if (active && active.path !== props.selected) writingRef.current.finish(false);
+  }, [props.selected, props.pageId, props.view]);
   const displayedDesign = () => {
     const shown = appliedView.current, wanted = current.current;
     return shown?.design === wanted.design && shown.pageId === wanted.pageId && shown.view === wanted.view ? shown.design : undefined;
@@ -183,12 +223,23 @@ export function Canvas(props: {
     const select = (event: MouseEvent) => {
       if (event.button !== 0) return;
       if (current.current.previewOnly && (event.target as Element | null)?.closest?.("details > summary")) return;
+      const active = writingRef.current.session.current;
+      if (active?.element.contains(event.target as Node)) {
+        if ((event.target as Element | null)?.closest?.("a")) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
+      if (!writingRef.current.finish()) return;
       if (current.current.previewOnly) return;
       const el = (event.target as Element | null)?.closest?.("[data-studiora]");
       setContext(null);
       onSelect.current(el?.getAttribute("data-studiora") ?? "");
+    };
+    const doubleClick = (event: MouseEvent) => {
+      if (event.button !== 0 || current.current.previewOnly) return;
+      const path = (event.target as Element | null)?.closest?.("[data-studiora]")?.getAttribute("data-studiora");
+      if (path) startRef.current(path, { x: event.clientX, y: event.clientY });
     };
     const blockSubmit = (event: SubmitEvent) => event.preventDefault();
     const openContext = (path: string, x: number, y: number) => {
@@ -200,12 +251,26 @@ export function Canvas(props: {
       setContext({ path, x, y });
     };
     const rightClick = (event: MouseEvent) => {
+      if (writingRef.current.session.current?.element.contains(event.target as Node)) return;
+      if (!writingRef.current.finish()) { event.preventDefault(); return; }
       const path = (event.target as Element | null)?.closest?.("[data-studiora]")?.getAttribute("data-studiora");
       if (!path) { setContext(null); return; }
       event.preventDefault();
       openContext(path, event.clientX, event.clientY);
     };
     const shortcut = (event: KeyboardEvent) => {
+      if (writingRef.current.session.current) {
+        if (event.key === "Escape" && !event.isComposing && !writingRef.current.session.current.composing) {
+          event.preventDefault();
+          event.stopPropagation();
+          writingRef.current.finish(true, true);
+        }
+        return; // composition and local typing undo stay in the editor
+      }
+      if (event.key === "F2" && current.current.selected && !current.current.previewOnly) {
+        startRef.current(current.current.selected);
+        if (writingRef.current.session.current) { event.preventDefault(); return; }
+      }
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
         const path = current.current.selected;
         const el = path && doc.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
@@ -242,6 +307,7 @@ export function Canvas(props: {
     doc.addEventListener("dragleave", dragLeave, true);
     doc.addEventListener("drop", drop, true);
     doc.addEventListener("click", select, true);
+    doc.addEventListener("dblclick", doubleClick, true);
     doc.addEventListener("contextmenu", rightClick, true);
     doc.addEventListener("submit", blockSubmit, true);
     doc.addEventListener("keydown", shortcut, true);
@@ -263,6 +329,8 @@ export function Canvas(props: {
         const next = current.current;
         if (draft.design !== next.design || draft.pageId !== next.pageId || draft.view !== next.view) return;
         const previous = appliedView.current;
+        if (writingRef.current.session.current && (previous?.pageId !== draft.pageId || previous?.view !== draft.view))
+          writingRef.current.finish(false);
         updateCanvas(doc, result, !next.previewOnly);
         originalDirection.current = result.direction;
         applyDirection(doc);
@@ -291,6 +359,7 @@ export function Canvas(props: {
       doc.removeEventListener("dragleave", dragLeave, true);
       doc.removeEventListener("drop", drop, true);
       doc.removeEventListener("click", select, true);
+      doc.removeEventListener("dblclick", doubleClick, true);
       doc.removeEventListener("contextmenu", rightClick, true);
       doc.removeEventListener("submit", blockSubmit, true);
       doc.removeEventListener("keydown", shortcut, true);
@@ -305,7 +374,7 @@ export function Canvas(props: {
     const previous = lastEdit.current;
     const path = props.selected;
     lastEdit.current = { design, pageId, view, selected: path };
-    if (!document || !path || path !== previous.selected || previous.design === design ||
+    if (writingRef.current.session.current?.path === path || !document || !path || path !== previous.selected || previous.design === design ||
       previous.pageId !== pageId || previous.view !== view ||
       appliedView.current?.pageId !== pageId || appliedView.current.view !== view) return;
     const before = getNode(previous.design, path), after = getNode(design, path);
@@ -451,7 +520,7 @@ export function Canvas(props: {
                 transform: scale !== 1 ? `scale(${scale})` : undefined,
               }}
             />
-            {ready && document && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
+            {ready && document && !writing.active && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
               <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
                 onAdd={props.onAddAt} onDelete={props.onDeleteAt}
                 onMove={props.onMoveAt && moveAt}
@@ -477,6 +546,7 @@ export function Canvas(props: {
           </div>
         </div>
       </div>
+      <CanvasWritingTools editor={writing} />
     </div>
   );
 }

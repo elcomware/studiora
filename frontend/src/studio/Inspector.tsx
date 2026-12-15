@@ -36,9 +36,13 @@ import {
 // The inspector edits whatever is selected. Its controls come from the
 // vocabulary specs, so a new node type needs no new inspector code.
 
+import { inlineTextTypes } from "./TextWriting";
+
 export function NodeInspector(props: {
   doc: Doc;
   path: string;
+  onCanvasText: () => void;
+  onExpandText: () => void;
   issues: { path: string; message: string }[];
   onInsertImage: (into: string, index: number | undefined, type: "image" | "site-logo") => void;
   rendered?: RenderedElement;
@@ -90,15 +94,21 @@ export function NodeInspector(props: {
     node.props?.layout === "constrained" ? "inspector.kindConstrained" : "inspector.kindStack") : "";
   const structure = describeStructureNode(node, { text, caption, number });
   const renderField = (f: Field) => f.key === "text" && richTypes.has(node.type) ? (
-    <RichText
-      key={`${path}:text`}
-      id="f-text"
-      label={caption(f.label)}
-      text={node.props?.text ?? ""}
-      rich={node.props?.rich ?? ""}
-      colours={doc.tokens.colors ?? []}
-      onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
-    />
+    <div key={f.key} className="inspector-writing">
+      <RichText
+        key={`${path}:text`}
+        id="f-text"
+        label={caption(f.label)}
+        text={node.props?.text ?? ""}
+        rich={node.props?.rich ?? ""}
+        colours={doc.tokens.colors ?? []}
+        onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
+      />
+      <div className="writing-launch">
+        {inlineTextTypes.has(node.type) && <button type="button" onClick={props.onCanvasText}>{text("writing.canvas")}</button>}
+        <button type="button" onClick={props.onExpandText}>{text("writing.expand")}</button>
+      </div>
+    </div>
   ) : (
     <FieldControl
       key={f.key}
