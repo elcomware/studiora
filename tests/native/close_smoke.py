@@ -1,6 +1,8 @@
 """Verify a real Linux Wails window-manager close preserves a pending edit."""
 
 import json
+import struct
+import zlib
 import os
 from pathlib import Path
 import subprocess
@@ -13,6 +15,7 @@ from Xlib import X, display, protocol
 from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
 
 TEXT = "Pending native edit saved on window close"
+TYPED = "Native keyboard writing keeps the whole line"
 EXPANDED = "Unapplied expanded writing survives a native close attempt"
 BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
 
@@ -72,12 +75,44 @@ def prepare_x_clipboard(text):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=4)
 
 
+def screenshot(name):
+    directory = os.environ.get("STUDIORA_NATIVE_DIAGNOSTICS")
+    if not directory:
+        return
+    try:
+        root_dir = Path(directory)
+        root_dir.mkdir(parents=True, exist_ok=True)
+        d = display.Display()
+        try:
+            root = d.screen().root
+            geometry = root.get_geometry()
+            width, height = geometry.width, geometry.height
+            data = root.get_image(0, 0, width, height, X.ZPixmap, 0xffffffff).data
+            if len(data) != width * height * 4 or sys.byteorder != "little":
+                raise ValueError("Expected the Xvfb runner's 32-bit little-endian pixel buffer")
+            scanlines = []
+            for offset in range(0, len(data), width * 4):
+                row = data[offset:offset + width * 4]
+                rgb = bytearray(width * 3)
+                rgb[0::3], rgb[1::3], rgb[2::3] = row[2::4], row[1::4], row[0::4]
+                scanlines.append(b"\x00" + rgb)
+            def chunk(kind, payload):
+                return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+            (root_dir / f"{name}.png").write_bytes(
+                b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(b"".join(scanlines))) + chunk(b"IEND", b""))
+        finally:
+            d.close()
+    except (AttributeError, OSError, RuntimeError, ValueError) as error:
+        print(f"Could not collect the native diagnostic screenshot: {error}", flush=True)
+
+
 def receipt(project, message, expected):
     current = json.loads(project.read_text())
     relevant = []
     for node in tree():
         try:
-            if visible(node) and (node.getRoleName() in {"alert", "status", "dialog"} or node.name == "Text"):
+            if visible(node) and (node.getRoleName() in {"alert", "status", "dialog"} or node.name in {"Text", "Inspector", "Selection path", "Expand editor", "Element source", "Selected element actions"}):
                 relevant.append((node.getRoleName(), node.name, editor_value(node)))
         except (AttributeError, RuntimeError, TypeError):
             continue
@@ -108,7 +143,9 @@ def main():
                               and visible(n), "native canvas document", timeout=8)
                 frame_rect = canvas.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
                 print(f"Pointer target {initial_heading!r} rect={rect} canvas={frame_rect} click=({x},{y})", flush=True)
-                send("mousemove", str(x), str(y), "click", "1")
+                send("mousemove", str(x), str(y))
+                screenshot("pointer-before")
+                send("click", "1")
                 def selected(n):
                     if n.name != "Text" or not visible(n):
                         return False
@@ -117,6 +154,7 @@ def main():
                     wait(selected, "Inspector text matching the pointer-selected heading", timeout=10)
                 except AssertionError:
                     receipt(project, "Pointer selection mismatch", initial_heading)
+                    screenshot("pointer-after")
                     raise
                 print(f"Physical X click selected {initial_heading!r} in the scriptless WebKit canvas and Inspector.")
                 return
@@ -130,6 +168,24 @@ def main():
             click("Heading: What we do")
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
+            if "--typed-save" in sys.argv[3:]:
+                focus_editor(editor, "Inspector keyboard editor")
+                send("key", "--clearmodifiers", "ctrl+a")
+                send("type", "--clearmodifiers", "--delay", "35", TYPED)
+                try:
+                    wait(lambda n: n.name == "Text" and editor_value(n) == TYPED, "complete keyboard edit", timeout=5)
+                    expiry = monotonic() + 8
+                    while monotonic() < expiry:
+                        current = json.loads(project.read_text())
+                        if current["revision"] > baseline["revision"] and TYPED in json.dumps(current):
+                            print("Normal-speed native keyboard input saved the complete Inspector edit.")
+                            return
+                        sleep(0.05)
+                    raise AssertionError("Complete native keyboard edit did not reach disk")
+                except AssertionError:
+                    receipt(project, "Native keyboard persistence failed", TYPED)
+                    screenshot("typed-after")
+                    raise
             if "--expanded-writer" in sys.argv[3:]:
                 click("Expand editor")
                 # The modal focuses its rich-text box on mount. Check the
