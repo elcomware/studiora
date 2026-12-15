@@ -44,3 +44,8 @@ On `615ec3e`, scratch tests using real Go filesystem services with `-race -tags 
 - **DATA-06:** Six parallel keeps left one entry, and removing the disposable rebuildable cache left zero. The saved site document was unchanged. A separate legacy-history read passed before changes, so the migration must preserve that behavior.
 
 Portability constraint: verify atomic no-replace behavior when creating a file on Windows and filesystems without hard links before claiming cross-platform guarantees. Phase 1 remains staged behind Step 0; these are red baseline tests, not fixes or completed stories.
+
+### Phase 1 closed; Phase 2 starts on merged main
+
+- [PR #22](https://github.com/elcomware/studiora/pull/22) merged at `e54514bf75a191d6540d58cc0cf6599e9fae58b0`; verified against current main. Exact head `0de5fda` passed [native](https://github.com/elcomware/studiora/actions/runs/49649987823), [CI](https://github.com/elcomware/studiora/actions/runs/49649987791) and [release checks](https://github.com/elcomware/studiora/actions/runs/49649987850). The one targeted registry-failure retry passed on locales job 152930527418. Native Windows/macOS operation and hard power cuts were not established. No release.
+- Phase 2 first slice DATA-07: reproduce silently missing Drupal settings against the real export/compatibility boundary; report what the Drupal theme cannot carry (rather than claiming it changes site-wide CMS configuration). Make coverage observe the actual registry and correct export mode in the next slice; then unify capability data, protect/report unfinished elements, and group the report. Test each slice before any production correction; retain the exact compatibility checks.
