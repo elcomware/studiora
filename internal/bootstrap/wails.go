@@ -6,10 +6,15 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // UniqueID identifies the desktop app for its single-instance lock.
 const UniqueID = "app.studiora.desktop"
+
+const nativeCloseEvent = "studiora:close-request"
+
+func init() { application.RegisterEvent[int]("studiora:close-request") }
 
 // Run builds the app and blocks until it quits.
 //
@@ -46,6 +51,15 @@ func Run(assets fs.FS) error {
 		opts.Server.WriteTimeout = 22 * time.Minute
 	}
 	if !browserShell {
+		svc.API.ArmClose = ui.close.arm
+		svc.API.AnswerClose = func(token int, leave bool) {
+			if ui.close.answer(token, leave) {
+				// The frontend has awaited the pending save or written a
+				// recoverable copy before it approves quitting.
+				go ui.app.Quit()
+			}
+		}
+		opts.ShouldQuit = ui.requestClose
 		opts.SingleInstance = &application.SingleInstanceOptions{
 			UniqueID: UniqueID,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
@@ -71,6 +85,11 @@ func Run(assets fs.FS) error {
 			BackgroundColour: application.NewRGB(250, 250, 249),
 			URL:              "/",
 		})
+		ui.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+			if !ui.requestClose() {
+				event.Cancel()
+			}
+		})
 	}
 	return runThenStop(app, svc)
 }
@@ -91,8 +110,17 @@ var errNoFolderDialog = errors.New("the folder picker needs the desktop app; typ
 
 // wailsUI implements desktop.Windows and desktop.Dialogs with Wails.
 type wailsUI struct {
-	app  *application.App
-	main application.Window
+	app   *application.App
+	main  application.Window
+	close closeGate
+}
+
+func (u *wailsUI) requestClose() bool {
+	allowed, token := u.close.request()
+	if token != 0 {
+		u.app.Event.Emit(nativeCloseEvent, token)
+	}
+	return allowed
 }
 
 // OpenBrowser opens url in the default browser.

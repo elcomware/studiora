@@ -77,11 +77,6 @@ type StudioProps = {
   guard: { current: LeaveGuard | null };
 };
 
-const unsavedReason: Partial<Record<SaveState, string>> = {
-  invalid: "the design has problems to fix",
-  conflict: "the design changed elsewhere",
-  error: "the last save failed",
-};
 const HISTORY = 50;
 // Canvas widths: each sits inside one style range (phone below 600px,
 // tablet from 600px, desktop from 1024px), scaled to fit the stage.
@@ -245,12 +240,13 @@ export function Studio(props: StudioProps) {
     if (path && !canvasFocus) showProperties();
   }, [canvasFocus, showProperties]);
 
-  // Before Studio closes: wait for autosave (it runs within a second of the
-  // last edit), then ask only if something cannot be saved.
+  // Project navigation and the native window both await the same guard.
   const { guard } = props;
   useEffect(() => {
-    guard.current = async () => {
+    let pending: Promise<boolean> | null = null;
+    const check = async () => {
       if (finishCanvasWriting.current?.() === false) return false;
+      if (statusRef.current !== "recovered") requestSave();
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
         if (s === "saved" || s === "recovered") {
@@ -260,15 +256,24 @@ export function Studio(props: StudioProps) {
         if (s !== "dirty" && s !== "saving") break;
         await new Promise((r) => setTimeout(r, 100));
       }
-      const why = unsavedReason[statusRef.current] ?? "saving is taking too long";
-      const leave = await askConfirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`, { ok: "Leave Studio", danger: true });
-      if (leave) cancelLiveCheck.current();
-      return leave;
+      const leave = await askConfirm(text("studio.closeDraftPrompt"), { ok: text("studio.keepDraftAndLeave") });
+      if (!leave) return false;
+      const latest = docRef.current;
+      if (!latest) return false;
+      try {
+        await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+        // A later edit made while writing the copy needs its own protection.
+        if (docRef.current !== latest && statusRef.current !== "saved") return false;
+        cancelLiveCheck.current();
+        return true;
+      } catch (cause) {
+        setMessage(errorMessage(cause));
+        return false;
+      }
     };
-    return () => {
-      guard.current = null;
-    };
-  }, [guard]);
+    guard.current = () => pending ?? (pending = check().finally(() => { pending = null; }));
+    return () => { guard.current = null; };
+  }, [guard, props.dir, requestSave, statusRef, text]);
 
   const load = useCallback(async () => {
     try {

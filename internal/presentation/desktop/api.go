@@ -41,6 +41,9 @@ type API struct {
 	// Browser is true when the app is served to a web browser (Wails server
 	// mode) instead of running in native windows.
 	Browser bool
+	// Installed only by the native host.
+	ArmClose    func()
+	AnswerClose func(token int, leave bool)
 }
 
 // ShellInfo tells the frontend what kind of shell it runs in, so it offers
@@ -52,6 +55,20 @@ type ShellInfo struct {
 
 // Shell describes the shell the frontend runs in.
 func (a *API) Shell() ShellInfo { return ShellInfo{Browser: a.Browser} }
+
+// NativeCloseReady arms the native close guard after the UI subscribes.
+func (a *API) NativeCloseReady() {
+	if a.ArmClose != nil {
+		a.ArmClose()
+	}
+}
+
+// CompleteNativeClose answers one native window close request.
+func (a *API) CompleteNativeClose(token int, leave bool) {
+	if a.AnswerClose != nil {
+		a.AnswerClose(token, leave)
+	}
+}
 
 // ---- Launcher -----------------------------------------------------------------
 

@@ -64,6 +64,13 @@ export function Compatibility(dir: string, target: string): $CancellablePromise<
     return $Call.ByID(1480072544, dir, target);
 }
 
+/**
+ * CompleteNativeClose answers one native window close request.
+ */
+export function CompleteNativeClose(token: number, leave: boolean): $CancellablePromise<void> {
+    return $Call.ByID(253878456, token, leave);
+}
+
 export function Create(req: projects$0.CreateRequest): $CancellablePromise<projects$0.Summary> {
     return $Call.ByID(200169540, req);
 }
@@ -129,6 +136,13 @@ export function LiveStatus(dir: string): $CancellablePromise<ports$0.Site> {
  */
 export function LoadWorkspace(dir: string): $CancellablePromise<studio$0.Workspace> {
     return $Call.ByID(1548551897, dir);
+}
+
+/**
+ * NativeCloseReady arms the native close guard after the UI subscribes.
+ */
+export function NativeCloseReady(): $CancellablePromise<void> {
+    return $Call.ByID(4261445736);
 }
 
 /**
