@@ -19,15 +19,21 @@ const labels = {
   "map-pin": "Map pin",
   phone: "Phone",
   search: "Search",
+  "shape-circle": "Circle",
+  "shape-diamond": "Diamond",
+  "shape-flag": "Flag",
+  "shape-wave": "Wave",
   star: "Star",
   user: "User",
 } satisfies Record<keyof typeof glyphs, string>;
 
 const names = Object.keys(glyphs).sort() as (keyof typeof glyphs)[];
+export const shapeNames = ["shape-wave", "shape-flag", "shape-circle", "shape-diamond"] as const;
+export const glyphLabel = (name: keyof typeof glyphs) => labels[name];
 
-function Glyph({ name }: { name: keyof typeof glyphs }) {
+export function Glyph({ name, size = 18 }: { name: keyof typeof glyphs; size?: number }) {
   // Only build-time SVG from the shared catalogue, never project content.
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"
     dangerouslySetInnerHTML={{ __html: glyphs[name] }} />;
 }

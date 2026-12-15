@@ -90,8 +90,10 @@ export function NodeInspector(props: {
   const layoutFields = fieldsFor("layout");
   const appearanceFields = fieldsFor("appearance");
   const motionFields = fieldsFor("motion");
-  const kind = node.type === "group" ? text(node.props?.layout === "row" ? "inspector.kindRow" :
+  const layoutKind = node.type === "group" ? text(node.props?.layout === "row" ? "inspector.kindRow" :
     node.props?.layout === "constrained" ? "inspector.kindConstrained" : "inspector.kindStack") : "";
+  const kind = node.type === "group" && node.props?.tag && node.props.tag !== "div"
+    ? `<${node.props.tag}> · ${layoutKind}` : layoutKind;
   const structure = describeStructureNode(node, { text, caption, number });
   const renderField = (f: Field) => f.key === "text" && richTypes.has(node.type) ? (
     <div key={f.key} className="inspector-writing">

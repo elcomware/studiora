@@ -76,6 +76,7 @@ describe("ribbon", () => {
           "Header",
           "Menu",
           "Slideshow",
+          "Elements",
           "Insert",
           "Pages",
           "Posts",
@@ -102,8 +103,8 @@ describe("ribbon", () => {
   it("starts with task tabs and shows named regions only when applicable", () => {
     const doc = simple();
     const tabs = studioTabs(context(doc));
-    expect(visibleRibbonTabs(tabs, "general").slice(0, 7).map((t) => t.label)).toEqual([
-      "General", "Container", "Insert", "Pages", "Posts", "Menu", "Regions",
+    expect(visibleRibbonTabs(tabs, "general").slice(0, 8).map((t) => t.label)).toEqual([
+      "General", "Container", "Elements", "Insert", "Pages", "Posts", "Menu", "Regions",
     ]);
     for (const id of ["body", "header", "footer", "slideshow", "sidebar"])
       expect(visibleRibbonTabs(tabs, "general").find((tab) => tab.id === id)).toBeUndefined();
@@ -128,18 +129,21 @@ describe("ribbon", () => {
     expect(edit).not.toHaveBeenCalled();
   });
 
-  it("puts all structural insertion together and text, media and widgets in Content", () => {
-    const openHeroPatterns = vi.fn();
-    const tabs = studioTabs({ ...context(simple()), openHeroPatterns });
+  it("keeps layout boxes, basic elements and ready-made inserts in separate tabs", () => {
+    const openHeroPatterns = vi.fn(), openShapes = vi.fn();
+    const ctx = { ...context(simple()), openHeroPatterns, openShapes };
+    const tabs = studioTabs(ctx);
     const find = (id: string) => tabs.filter(t => t.groups.some(g => g.commands.some(c => c.id === id))).map(t => t.id);
-    for (const id of ["container-add", "insert-columns", "insert-group", "rows", "insert-slideshow", "add-hero",
-      "hero-patterns", "header-add-container", "footer-add-container", "footer-columns", "area-row-2"])
-      expect(find(id), id).toEqual(["container"]);
-    for (const id of ["insert-heading", "insert-image", "insert-icon", "widget-area", "area-in-header"])
-      expect(find(id), id).toEqual(["content"]);
-    expect(tabs.some((t) => t.id === "elements")).toBe(false);
-    regionCommand({ ...context(simple()), openHeroPatterns }, "hero-patterns").run?.();
+    for (const id of ["container-add", "rows"]) expect(find(id), id).toEqual(["container"]);
+    for (const id of ["insert-columns", "insert-group"]) expect(find(id), id).toEqual([]);
+    for (const id of ["insert-heading", "insert-image", "insert-icon", "insert-spacer"]) expect(find(id), id).toEqual(["content"]);
+    for (const id of ["insert-table", "shape-gallery", "insert-slideshow", "add-hero", "hero-patterns",
+      "header-presets", "footer-presets", "header-add-container", "footer-add-container", "footer-columns",
+      "parts-browser", "widget-area", "area-in-header", "area-row-2", "library"]) expect(find(id), id).toEqual(["insert"]);
+    regionCommand(ctx, "hero-patterns").run?.();
+    regionCommand(ctx, "shape-gallery").run?.();
     expect(openHeroPatterns).toHaveBeenCalledOnce();
+    expect(openShapes).toHaveBeenCalledOnce();
   });
 
   it("keeps structural and region formatting groups", () => {
@@ -289,14 +293,16 @@ describe("container and selection commands", () => {
   const command = (ctx: TabContext, id: string) => studioTabs(ctx)
     .flatMap((t) => t.groups.flatMap((group) => group.commands)).find((c) => c.id === id)!;
 
-  it.each(["archive", "single"] as const)("opens column layouts without editing the %s template", (view) => {
+  it.each(["archive", "single"] as const)("opens the shared layout picker without editing the %s template", (view) => {
     const doc = addPostTemplates(simple())!;
     const edit = vi.fn(), openContainers = vi.fn();
     const rows = command({ ...context(doc, "", view), edit, openContainers }, "rows");
-    expect(rows.disabled).toBeUndefined();
-    expect(rows.label).toBe("Add columns…");
-    rows.run?.();
-    expect(openContainers).toHaveBeenCalledWith(true);
+    expect(rows.disabled).toBeTruthy();
+    expect(rows.label).toBe("Select row");
+    const add = command({ ...context(doc, "", view), edit, openContainers }, "container-add");
+    expect(add.disabled).toBeUndefined();
+    add.run?.();
+    expect(openContainers).toHaveBeenCalledWith(false);
     expect(edit).not.toHaveBeenCalled();
   });
 

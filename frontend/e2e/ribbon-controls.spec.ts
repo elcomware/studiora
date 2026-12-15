@@ -32,8 +32,8 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   const singleRows = canvas.locator('.columns[data-studiora^="template:single/"]');
   const prior = await singleRows.count();
   await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
-  await page.locator('[data-command="rows"]').click();
-  await page.getByRole("dialog", { name: "Add columns" }).locator('[data-container-choice="2"]').click();
+  await page.locator('[data-command="container-add"]').click();
+  await page.getByRole("dialog", { name: "Add container" }).locator('[data-container-choice="2"]').click();
   await expect(page.locator(".inspector #row-layout")).toBeFocused();
   await expect(singleRows).toHaveCount(prior + 1);
 
@@ -166,7 +166,7 @@ test("container picker stays open until dismissal or choice and adds an undoable
   await page.reload();
   await expect(rows).toHaveCount(initial + 1);
 
-  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Elements", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
   await expect(format).toHaveCount(0);
   await canvas.getByRole("heading", { name: "What we do" }).click();
@@ -183,7 +183,7 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeIcon: el.contentDocument }));
   await page.locator('[data-command="fold-inspector"]').click();
-  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Elements", exact: true }).click();
   const command = page.locator('[data-command="insert-icon"]');
   await expect(command).toHaveCount(1);
   await command.click();

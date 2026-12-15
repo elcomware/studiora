@@ -202,7 +202,7 @@ test("offers styling appropriate to the selected kind", async ({ page }) => {
   await expect(inspector.locator("#st-fontSize")).toHaveCount(1);
   await expect(inspector.locator("#st-backgroundImage")).toHaveCount(0);
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
   await page.locator('[data-command="insert-image"]').click();
   const imagePicker = page.getByRole("dialog", { name: "Add image" });
   await imagePicker.getByRole("combobox", { name: "Image source" }).selectOption("__url");

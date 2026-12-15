@@ -9,7 +9,7 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   await page.setViewportSize({ width: 580, height: 800 });
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   const tab = (name: string) => ribbon.getByRole("tab", { name, exact: true });
-  await tab("Insert").click();
+  await tab("Elements").click();
   const panel = page.locator("#ribbon-panel");
   const toggle = page.getByRole("button", { name: "Collapse ribbon", exact: true });
   const tileRow = panel.locator(".ribbon-groups");
@@ -24,7 +24,8 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   expect(await panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
   // A mid-width ribbon should use both presentation levels in the same row.
   await page.setViewportSize({ width: 990, height: 800 });
-  await expect(panel.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
+  await tab("Insert").click();
+  await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
   await expect(panel.locator(".ribbon-group-trigger").first()).toBeVisible();
   const rowTops = () => panel.locator(".ribbon-groups > *").evaluateAll((groups) =>
     groups.map((group) => group.getBoundingClientRect().top));
@@ -53,6 +54,7 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   await expect(popup).toBeHidden();
 
   await page.setViewportSize({ width: 990, height: 800 });
+  await tab("Elements").click();
   await panel.getByRole("button", { name: "Add Heading", exact: true }).click();
   await expect(canvas.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
 

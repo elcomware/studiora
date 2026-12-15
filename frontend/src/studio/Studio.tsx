@@ -47,6 +47,7 @@ import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import { MoveDialog } from "./MoveDialog";
 import { createDragMove } from "./dragMove";
+import { ShapePicker } from "./ShapePicker";
 import { ContainerPicker } from "./ContainerPicker";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { PageSettings } from "./PageSettings";
@@ -121,7 +122,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "shapes"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -556,6 +557,7 @@ export function Studio(props: StudioProps) {
       viewGroups,
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
+      openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
       openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
@@ -1046,12 +1048,13 @@ export function Studio(props: StudioProps) {
             size={["containers", "hero-patterns", "template-gallery", "structure", "assets"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
             icon={tool.panel === "page-settings" ? "page" : tool.panel === "template-gallery" ? "template" :
-              tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : undefined}
+              tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :
+              tool.panel === "shapes" ? text("shapes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
-            hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : undefined}
+            hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : tool.panel === "shapes" ? text("shapes.hint") : undefined}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
             status={
@@ -1076,6 +1079,17 @@ export function Studio(props: StudioProps) {
                   updateInspectorView({ tab: "layout", folds: { structure: true } });
                   requestAnimationFrame(() => document.getElementById("row-layout")?.focus());
                 }
+              }} />
+            ) : tool.panel === "shapes" ? (
+              <ShapePicker onChoose={name => {
+                const current = docRef.current;
+                const added = current && insertNear(current, selected, insertionScope, { type: "icon", props: { name, size: "4rem" } });
+                if (!added) return false;
+                edit(added.doc, added.path);
+                setShowInspector(true);
+                updateInspectorView({ tab: "content" });
+                setTool(null);
+                return true;
               }} />
             ) : tool.panel === "hero-patterns" ? (
               tool.pageId && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>

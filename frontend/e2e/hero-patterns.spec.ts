@@ -1,3 +1,4 @@
+import { clickRibbonCommand } from "./fixtures/ribbon";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
@@ -9,7 +10,7 @@ test("builds three editable hero layouts from a blank project without replacing 
   await expect(canvas.getByText("Start building here.", { exact: true })).toBeVisible();
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforePatterns: el.contentDocument }));
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   const open = page.locator('[data-command="hero-patterns"]');
   const patternPicker = page.getByRole("dialog", { name: "Hero patterns" });
   const choose = async (id: string) => {

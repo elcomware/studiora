@@ -1,3 +1,4 @@
+import { clickRibbonCommand } from "./fixtures/ribbon";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
@@ -9,7 +10,8 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   const tab = (name: string) => ribbon.getByRole("tab", { name, exact: true });
   await expect(banner).toBeVisible();
-  await expect(tab("Elements")).toHaveCount(0);
+  await expect(tab("Elements")).toBeVisible();
+  await expect(tab("Insert")).toBeVisible();
   await expect(tab("Header")).toHaveCount(0);
   const headingCount = await banner.getByRole("heading").count();
 
@@ -17,7 +19,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   await page.keyboard.press("ArrowRight");
   await expect(tab("Container")).toBeFocused();
   await expect(tab("Container")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator('[data-command="add-hero"]')).toBeVisible();
+  await expect(page.locator('[data-command="add-hero"]')).toHaveCount(0);
 
   await page.getByRole("button", { name: "Page regions", exact: true }).click();
   await page.locator('[data-command="region-open-header"]').click();
@@ -26,12 +28,12 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   await expect(banner.getByRole("heading")).toHaveCount(headingCount);
   await expect(page.locator('[data-command="header-add-container"]')).toHaveCount(0);
 
-  await tab("Container").click();
-  await page.locator('[data-command="header-add-container"]').click();
+  await tab("Insert").click();
+  await clickRibbonCommand(page, "header-add-container", "Site parts");
   const picker = page.getByRole("dialog", { name: "Add container" });
   await picker.getByRole("button", { name: "Add stacked group" }).click();
   await expect(banner.locator('[data-studiora-selected].group')).toHaveCount(1);
-  await tab("Insert").click();
+  await tab("Elements").click();
   await page.locator('[data-command="insert-heading"]').click();
   await expect(banner.getByRole("heading")).toHaveCount(headingCount + 1);
 
@@ -45,8 +47,8 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   await tab("Regions").click();
   await page.locator('[data-command="region-open-slideshow"]').click();
   await expect(tab("Slideshow")).toHaveAttribute("aria-selected", "true");
-  await page.locator('[data-command="open-slideshow-containers"]').click();
-  await expect(tab("Container")).toHaveAttribute("aria-selected", "true");
+  await page.locator('[data-command="open-slideshow-insert"]').click();
+  await expect(tab("Insert")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[data-command="insert-slideshow"]')).toBeVisible();
 });
 

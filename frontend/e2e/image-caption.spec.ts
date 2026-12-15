@@ -4,7 +4,7 @@ import { createProject } from "./fixtures/create-project";
 test("caption is separate from alt text and survives reopening without reloading the canvas on edit", async ({ page }) => {
   await page.goto("/");
   await createProject(page, "Image Caption");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
   await page.locator('[data-command="images"]').click();
   const dialog = page.getByRole("dialog", { name: "Images and videos" });
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");

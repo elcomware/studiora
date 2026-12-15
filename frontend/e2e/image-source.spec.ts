@@ -8,7 +8,7 @@ test("a new image is not inserted until it has a source; both web and uploaded i
   await page.route("https://example.com/studiora-image.png", route => route.fulfill({ contentType: "image/png", body: validPNG }));
   await page.goto("/");
   await createProject(page, "Image sources");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
   const command = page.locator('[data-command="insert-image"]');
   const picker = page.getByRole("dialog", { name: "Add image" });
   const add = picker.getByRole("button", { name: "Insert image", exact: true });
@@ -52,7 +52,7 @@ test("an existing image keeps its source while replacing the web address", async
   await page.route("https://example.com/new.png", route => route.fulfill({ contentType: "image/png", body: validPNG }));
   await page.goto("/");
   await createProject(page, "Replace image address");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
   await page.locator('[data-command="insert-image"]').click();
   const picker = page.getByRole("dialog", { name: "Add image" });
   await picker.getByRole("combobox", { name: "Image source" }).selectOption("__url");
