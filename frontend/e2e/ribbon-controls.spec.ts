@@ -195,9 +195,17 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   const star = await glyph.innerHTML();
   await inspector.getByText("Choose icon", { exact: true }).click();
   await expect(inspector.getByRole("radio", { name: "Star", exact: true })).toBeChecked();
+  await inspector.getByRole("searchbox", { name: "Search icons" }).fill("hear");
+  await expect(inspector.getByRole("radio")).toHaveCount(1);
   await inspector.getByText("Heart", { exact: true }).click();
   await expect(inspector.getByRole("radio", { name: "Heart", exact: true })).toBeChecked();
   await expect.poll(() => glyph.innerHTML()).not.toBe(star);
+  await inspector.getByRole("button", { name: "Browse icon library" }).click();
+  const library = page.getByRole("dialog", { name: "Icon library" });
+  await library.getByLabel("Category").selectOption("shapes");
+  await expect(library.getByRole("radio")).toHaveCount(4);
+  await library.getByText("Wave", { exact: true }).click();
+  await expect(library).toHaveCount(0);
   await expect(inspector.getByRole("textbox", { name: "Size", exact: true })).toBeVisible();
   await expect(inspector.getByLabel("Label (empty: decorative)", { exact: true })).toBeVisible();
   expect(await frame.evaluate((el: HTMLIFrameElement & { beforeIcon?: Document }) =>
@@ -259,4 +267,32 @@ test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", a
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(containers).toBeFocused();
+});
+
+test("imports an SVG icon pack without inserting SVG markup", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Imported icons");
+  const canvas = page.frameLocator("iframe.canvas");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="insert-icon"]').click();
+  const inspector = page.locator("aside.inspector");
+  await inspector.getByText("Choose icon", { exact: true }).click();
+  await inspector.getByRole("button", { name: "Browse icon library" }).click();
+  const library = page.getByRole("dialog", { name: "Icon library" });
+  await library.locator('input[type="file"]').setInputFiles([
+    { name: "ring-test.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="purple"/></svg>') },
+    { name: "square-test.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20"/></svg>') },
+    { name: "not-static.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="external.png"/></svg>') },
+  ]);
+  await expect(library.getByRole("alert")).toContainText("not-static.svg");
+  await expect(library.getByLabel("Category")).toHaveValue("imported");
+  await expect(library.getByRole("radio")).toHaveCount(2);
+  await library.getByText("ring test", { exact: true }).click();
+  const icon = canvas.locator(".icon[data-studiora-selected]");
+  await expect(icon.locator("svg")).toHaveCount(0);
+  await expect(icon.locator("img")).toHaveAttribute("src", /icon-ring-test[.]svg/);
+  await expect.poll(() => icon.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(canvas.locator('.icon img[src*="icon-ring-test.svg"]')).toHaveCount(1);
 });

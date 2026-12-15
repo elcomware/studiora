@@ -8,7 +8,7 @@ import { MeasurementInput } from "./MeasurementInput";
 import { ColumnRatioField } from "./ColumnRatioField";
 import { IconField } from "./IconField";
 import type { RenderedElement } from "./measurements";
-import { inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
+import { inheritedStyle, inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
 import { structureIcon } from "./Outline";
 import { Icon } from "./icons";
 import { describeStructureNode } from "./StructureTool";
@@ -36,6 +36,7 @@ import {
 // The inspector edits whatever is selected. Its controls come from the
 // vocabulary specs, so a new node type needs no new inspector code.
 
+import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 
 export function NodeInspector(props: {
@@ -58,6 +59,7 @@ export function NodeInspector(props: {
   const id = useId();
   const { tab } = props.view;
   const setTab = (tab: InspectorTab) => props.onView({ tab });
+  const [advancedCSS, setAdvancedCSS] = useState(false);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
@@ -281,7 +283,21 @@ export function NodeInspector(props: {
                 </PropertySection>
               ),
             },
-            appearanceEnd: <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />,
+            appearanceEnd: <>
+              <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />
+              {!["table-row", "table-cell", "social-link"].includes(node.type) &&
+                <button type="button" className="element-css-open" aria-haspopup="dialog"
+                  onClick={() => setAdvancedCSS(true)}>{text("advancedCss.open")}</button>}
+              {advancedCSS && <AdvancedCSS
+                value={node.props?.[styleKey("advancedCss", props.view.device)] ?? ""}
+                inherited={inheritedStyle(node, "advancedCss", props.view.device)}
+                scope={text(props.view.device === "mobile" ? "studio.device.mobile" : props.view.device === "tablet"
+                  ? "studio.device.tablet" : props.view.device === "desktop" ? "studio.device.desktop" : "style.allDevices")}
+                onClose={() => setAdvancedCSS(false)} onApply={value => {
+                  props.onChange(setProp(doc, path, styleKey("advancedCss", props.view.device), value));
+                  setAdvancedCSS(false);
+                }} />}
+            </>,
           }} />
       )}
 

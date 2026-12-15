@@ -652,6 +652,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".site-title").first()).toHaveCSS("letter-spacing", "3px");
   await page.locator("#site-css").fill("");
+  await tool.getByRole("tab", { name: "Language", exact: true }).click();
   await page.locator("#site-language").fill("fr");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(":root")).toHaveAttribute("lang", "fr");
@@ -1234,12 +1235,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // the visible page title in the canvas.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
-  await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  await tool.getByRole("tab", { name: "Search and sharing", exact: true }).click();
   const publicAddress = tool.getByLabel("Public website address");
   await publicAddress.fill("https://bakery.example.test/shop/");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(publicAddress).toHaveValue("https://bakery.example.test/shop/");
-  await tool.locator("summary", { hasText: "Storefront layouts" }).press("Enter");
+  await tool.getByRole("tab", { name: "Storefront", exact: true }).click();
   await tool.getByLabel("Shop catalog layout").selectOption("page");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(tool.getByLabel("Shop catalog layout")).toHaveValue("page");
@@ -1252,7 +1253,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(productFields.getByRole("listitem").first()).toContainText("Product title");
   await expect(productFields.getByRole("listitem").last()).toContainText("Price");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expect(tool.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
+  await tool.getByRole("tab", { name: "Language", exact: true }).click();
+  await expect(tool.locator("#site-language")).not.toHaveValue(/https:/);
   await closeTool();
   await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
@@ -1279,7 +1281,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Authored languages are independent of the Studio interface.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
-  await tool.locator("summary", { hasText: "Website content languages" }).press("Enter");
+  await expect(tool.getByRole("heading", { name: "Website content languages" })).toBeVisible();
   await tool.getByLabel("Language tag").fill("fr");
   await tool.getByLabel("Visitor-facing language name").fill("Français");
   await tool.getByRole("button", { name: "Add language" }).click();

@@ -19,6 +19,13 @@ plain-text `summary`, optional `open: "true"` and ordinary nested content.
 It uses HTML details/summary and the native WordPress Details block; the
 authoring canvas opens it for editing without changing the site default.
 Drupal theme export does not import content.
+Per-element `position`, `offsetTop`/`offsetRight`/`offsetBottom`/`offsetLeft`,
+and `zIndex` are additive responsive style keys. `advancedCss` stores declarations
+only on a node, under the same optional breakpoint suffixes; the compiler
+binds it to that node's generated selector. No script, stylesheet, selectors,
+or fetchable resource references go into this field. Global custom CSS/JS remain
+separate. Icons may reference a checked SVG project asset and render it as an
+image, never as embedded project SVG markup.
 
 ### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
 Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).

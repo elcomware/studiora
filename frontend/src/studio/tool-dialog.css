@@ -186,3 +186,31 @@
   color: var(--accent);
   border-color: var(--pressed-line);
 }
+
+.website-settings-tabs {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.website-settings-pane { padding-block-start: 12px; }
+.website-settings-group { display: grid; gap: 9px; min-inline-size: 0; }
+.website-settings-group > :is(h3, p) { margin: 0; }
+.website-settings-group > h3 { font-size: 13px; }
+.website-settings-group .field > button { align-self: flex-start; }
+.website-settings-pane .image-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+}
+.website-settings-pane .image-field > select { grid-area: 1 / 1; min-inline-size: 0; }
+.website-settings-pane .image-field > button {
+  grid-area: 1 / 2;
+  justify-self: end;
+  min-block-size: 30px;
+  padding: 4px 9px;
+}
+.website-settings-pane .image-field > :is(img, input:not([hidden]), small, p) { grid-column: 1 / -1; min-inline-size: 0; }
+@media (max-width: 540px) {
+  .website-settings-tabs button .icon { display: none; }
+}

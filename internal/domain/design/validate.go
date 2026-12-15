@@ -393,7 +393,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 		}
 	case NodeIcon:
 		if name := n.Prop("name"); name != "" {
-			if _, ok := Icons[name]; !ok {
+			if _, ok := Icons[name]; !ok && !LocalIcon(name) {
 				v.add(path, "unknown icon %q (one of: %s)", name, strings.Join(IconNames(), ", "))
 			}
 		}

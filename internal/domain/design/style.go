@@ -40,18 +40,21 @@ var Breakpoints = []Breakpoint{{DeviceTablet, "600px"}, {DeviceDesktop, "1024px"
 type StyleKind int
 
 const (
-	KindColor    StyleKind = iota // colour token slug
-	KindLength                    // one CSS length
-	KindBox                       // 1-4 lengths or spacing slugs (padding, margin, radius)
-	KindEnum                      // one of Values
-	KindFontSize                  // font-size token slug or a CSS length
-	KindFont                      // font token slug
-	KindNumber                    // unitless number, e.g. line height
-	KindImage                     // safe URL or a file under assets/
-	KindVideo                     // safe URL or a file under assets/, .mp4 .webm or .ogv (S5)
-	KindAngle                     // whole degrees from -180 to 180 (S6b)
-	KindPercent                   // whole percent from 0 to 100, without %
-	KindSpacing                   // one length or spacing token on a side or axis
+	KindColor        StyleKind = iota // colour token slug
+	KindLength                        // one CSS length
+	KindBox                           // 1-4 lengths or spacing slugs (padding, margin, radius)
+	KindEnum                          // one of Values
+	KindFontSize                      // font-size token slug or a CSS length
+	KindFont                          // font token slug
+	KindNumber                        // unitless number, e.g. line height
+	KindImage                         // safe URL or a file under assets/
+	KindVideo                         // safe URL or a file under assets/, .mp4 .webm or .ogv (S5)
+	KindAngle                         // whole degrees from -180 to 180 (S6b)
+	KindPercent                       // whole percent from 0 to 100, without %
+	KindSpacing                       // one length or spacing token on a side or axis
+	KindOffset                        // auto or a signed length
+	KindStack                         // bounded signed stacking order or auto
+	KindDeclarations                  // scoped CSS declarations
 )
 
 // StyleProp describes one style property.
@@ -105,7 +108,12 @@ var StyleProps = map[string]StyleProp{
 	"textTransform": {Kind: KindEnum, Values: []string{"none", "uppercase", "lowercase", "capitalize"}},
 	"textAlign":     {Kind: KindEnum, Values: []string{"left", "center", "right"}},
 	// hidden hides the node, usually per device: "hidden@desktop": "true".
-	"hidden": {Kind: KindEnum, Values: []string{"true", "false"}},
+	"hidden":    {Kind: KindEnum, Values: []string{"true", "false"}},
+	"position":  {Kind: KindEnum, Values: []string{"static", "relative", "absolute", "sticky", "fixed"}},
+	"offsetTop": {Kind: KindOffset}, "offsetRight": {Kind: KindOffset},
+	"offsetBottom": {Kind: KindOffset}, "offsetLeft": {Kind: KindOffset},
+	"zIndex":      {Kind: KindStack},
+	"advancedCss": {Kind: KindDeclarations},
 	// S5: region depth (atlas Effects, Texture, Fixed/Scroll, Video).
 	"gradientFrom":             {Kind: KindColor},
 	"gradientTo":               {Kind: KindColor},
@@ -285,6 +293,18 @@ func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
 		if !allowed.MatchString(val) {
 			return fmt.Sprintf("%s must be a CSS length, got %q", name, val)
 		}
+	case KindOffset:
+		if val != "auto" && !signedLen.MatchString(val) {
+			return fmt.Sprintf("%s must be auto or a signed CSS length", name)
+		}
+	case KindStack:
+		if n, err := strconv.Atoi(val); val != "auto" && (err != nil || n < -9999 || n > 9999) {
+			return fmt.Sprintf("%s must be auto or a whole number between -9999 and 9999", name)
+		}
+	case KindDeclarations:
+		if _, err := ElementDeclarations(val); err != nil {
+			return err.Error()
+		}
 	case KindSpacing:
 		allowed := lenRe
 		// The directional margin family allows auto and negative lengths,
@@ -388,6 +408,10 @@ func (v *validator) checkStyleMap(path string, m map[string]string) {
 		}
 		if dev != "" && !KnownDevice(dev) {
 			v.add(path, "unknown device %q in %q", dev, k)
+			continue
+		}
+		if base == "advancedCss" {
+			v.add(path, "advancedCss is allowed only on individual elements")
 			continue
 		}
 		if slices.Contains(WholeProps, base) && (dev != "" || path != "tokens.body") {

@@ -92,13 +92,14 @@ export function StyleFields(props: {
   const folds = inspector?.view.folds ?? localFolds;
   const holder = { props: values } as DNode;
   const sections = styleSections
-    .filter((s) => !s.pending && (!props.sections || props.sections.includes(s.label)))
+    .filter((s) => !s.pending && (s.label !== "Positioning" || props.selection) && (!props.sections || props.sections.includes(s.label)))
     .map((s) => ({
       ...s,
       props: s.props.filter((p) => (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
         (!wholeProps.includes(p.key) || (props.whole && device === ""))),
     }))
     .filter((s) => s.props.length > 0);
+  const position = values[styleKey("position", device)] || inheritedStyle(holder, "position", device) || "static";
   const listId = `${idPrefix}-spacing`;
   const renderSections = (tab?: StyleTab) => {
     const visible = tab ? sections.filter((s) => s.tab === tab) : sections;
@@ -127,7 +128,9 @@ export function StyleFields(props: {
             </div>
             {spacingMode !== "all" && <small className="muted">{text(spacingMode === "axes" ? "style.spacing.axesHint" : "style.spacing.sidesHint")}</small>}
           </>}
-          {sec.props.filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
+          {sec.label === "Positioning" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
+            position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
+          {sec.props.filter(p => !p.key.startsWith("offset") || position !== "static").filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
             spacingMode === "axes" && /[XY]$/.test(p.key) || spacingMode === "sides" && p.kind === "spacing" && !/[XY]$/.test(p.key)).map((p) => {
             const key = styleKey(p.key, device);
             if (props.selection && !supportsInspectorStyle(props.selection, p.key)) {
@@ -234,7 +237,7 @@ function StyleControl(props: {
     return (
       <MeasurementInput
         id={id} label={caption(p.label)} kind={kind} value={value} list={list}
-        allowNegative={p.key.startsWith("margin") || p.key === "letterSpacing"}
+        allowNegative={p.key.startsWith("margin") || p.key.startsWith("offset") || p.key === "letterSpacing"}
         fallback={props.inherited || actual} place={props.inherited || (measured !== "none" ? actual : undefined) || place}
         resolve={(token) => (kind === "box" || p.kind === "spacing" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
           ?.find((size) => size.slug === token)?.value ?? token}
@@ -263,6 +266,14 @@ function StyleControl(props: {
       control = <input id={id} type="number" min="0" max="100" step="1" value={value}
         placeholder={props.inherited || (props.gradient ? "100" : "45")}
         onChange={(e) => props.onChange(e.target.value)} />;
+      break;
+    case "declarations":
+      return null; // Scoped CSS is authored in its own dialog, not as a text field.
+    case "offset":
+      control = stepper("length", text("style.lengthHint"));
+      break;
+    case "stack":
+      control = stepper("integer", "0");
       break;
     case "angle":
       control = stepper("angle", "0");

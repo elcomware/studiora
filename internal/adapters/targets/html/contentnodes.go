@@ -95,7 +95,12 @@ func (r *renderer) icon(n design.Node, m, sc string) {
 	if s := n.Prop("size"); s != "" {
 		style = styleAttr([]string{"font-size:" + s})
 	}
-	r.w("<span%s%s%s>%s</span>", classAttr("icon", sc), style, m, design.IconSVG(n.Prop("name"), n.Prop("label")))
+	name, label := n.Prop("name"), n.Prop("label")
+	body := design.IconSVG(name, label)
+	if design.LocalIcon(name) {
+		body = fmt.Sprintf(`<img src="%s" alt="%s" style="width:1em;height:1em;object-fit:contain">`, esc(r.assetSrc(name)), esc(label))
+	}
+	r.w("<span%s%s%s>%s</span>", classAttr("icon", sc), style, m, body)
 }
 
 func (r *renderer) table(np string, n design.Node, m, sc, video string) {

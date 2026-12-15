@@ -9,7 +9,7 @@ import { inheritedSpacing, spacingFacets, spacingOverrides } from "./spacingMode
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
 // "<prop>@mobile" applies only below 600px.
 
-export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent" | "spacing";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent" | "spacing" | "offset" | "stack" | "declarations";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
 
 const spacingLabels = {
@@ -107,6 +107,17 @@ export const styleSections: {
     ],
   },
   {
+    label: "Positioning", message: "style.positioning", icon: "pin", tab: "layout",
+    props: [
+      { key: "position", label: "Position", kind: "enum", values: ["static", "relative", "absolute", "sticky", "fixed"] },
+      { key: "offsetTop", label: "Top offset", kind: "offset" },
+      { key: "offsetRight", label: "Right offset", kind: "offset" },
+      { key: "offsetBottom", label: "Bottom offset", kind: "offset" },
+      { key: "offsetLeft", label: "Left offset", kind: "offset" },
+      { key: "zIndex", label: "Stacking order", kind: "stack" },
+    ],
+  },
+  {
     label: "Visibility", message: "inspector.visibility", icon: "hidden", tab: "layout",
     props: [{ key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] }],
   },
@@ -148,7 +159,10 @@ export const styleSections: {
   },
 ];
 
-export const styleProps: StyleProp[] = styleSections.flatMap((s) => s.props);
+export const styleProps: StyleProp[] = [
+  ...styleSections.flatMap((s) => s.props),
+  { key: "advancedCss", label: "Advanced CSS", kind: "declarations" },
+];
 const styleTabByKey = new Map(styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)));
 export const inspectorStyleTab = (key: string): StyleTab => styleTabByKey.get(key) ?? "appearance";
 

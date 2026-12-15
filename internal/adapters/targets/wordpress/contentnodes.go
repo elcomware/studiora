@@ -148,9 +148,19 @@ func (w *blockWriter) icon(n design.Node) {
 		style = ` style="font-size:` + esc(s) + `"`
 	}
 	class := join("studiora-icon", stylecss.Class(n))
-	w.open("html", nil)
-	w.raw(`<span class="` + class + `"` + style + anchorID(n.Prop("anchor")) + `>` + design.IconSVG(n.Prop("name"), n.Prop("label")) + `</span>`)
-	w.close("html")
+	name, label := n.Prop("name"), n.Prop("label")
+	render := func(writer *blockWriter, glyph string) {
+		writer.open("html", nil)
+		writer.raw(`<span class="` + class + `"` + style + anchorID(n.Prop("anchor")) + `>` + glyph + `</span>`)
+		writer.close("html")
+	}
+	if design.LocalIcon(name) {
+		w.withAssets([]string{name}, func(writer *blockWriter, srcs []string) {
+			render(writer, `<img src="`+esc(srcs[0])+`" alt="`+esc(label)+`" style="width:1em;height:1em;object-fit:contain">`)
+		})
+		return
+	}
+	render(w, design.IconSVG(name, label))
 }
 
 func (w *blockWriter) table(n design.Node) {

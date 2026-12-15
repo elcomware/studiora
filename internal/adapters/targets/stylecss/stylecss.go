@@ -109,6 +109,8 @@ var cssName = map[string]string{
 	"fontSize": "font-size", "fontFamily": "font-family", "fontWeight": "font-weight",
 	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform",
 	"textAlign": "text-align",
+	"position":  "position", "offsetTop": "top", "offsetRight": "right",
+	"offsetBottom": "bottom", "offsetLeft": "left", "zIndex": "z-index",
 }
 
 var spacingSides = map[string]string{
@@ -193,7 +195,11 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 	// Resolve a scope's shorthand first, axes next, and sides last. A
 	// later device rule still overrides the whole earlier scope.
 	out = append(out, axes...)
-	return append(out, sides...)
+	out = append(out, sides...)
+	if declarations, err := design.ElementDeclarations(props["advancedCss"]); err == nil {
+		out = append(out, declarations...)
+	}
+	return out
 }
 
 // NodeRules separates item layout from appearance when a target wraps the
@@ -219,7 +225,7 @@ func (o Options) NodeRules(b *strings.Builder, t design.Tokens, n design.Node, s
 			// A directional margin moves the layout item, not the styled
 			// inner link. Move accompanying shorthands too, so margins
 			// cascade on a single box. Leave legacy-only margins unchanged.
-			if base == "alignSelf" || moveMargin && (base == "margin" || directionalMargin(base)) {
+			if base == "alignSelf" || positionProp(base) || moveMargin && (base == "margin" || directionalMargin(base)) {
 				itemLayout[k] = v
 				delete(p, k)
 			}
@@ -229,6 +235,14 @@ func (o Options) NodeRules(b *strings.Builder, t design.Tokens, n design.Node, s
 		}
 	}
 	o.Rules(b, t, n.Type, sel, p)
+}
+
+func positionProp(prop string) bool {
+	switch prop {
+	case "position", "offsetTop", "offsetRight", "offsetBottom", "offsetLeft", "zIndex":
+		return true
+	}
+	return false
 }
 
 func justifyValue(v string) string {
