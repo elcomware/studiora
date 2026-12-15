@@ -85,6 +85,11 @@ export interface TargetChoice {
     "kinds": project$0.Kind[] | null;
 
     /**
+     * Capabilities are the destination features declared by its adapter.
+     */
+    "capabilities"?: ports$0.Capability[] | null;
+
+    /**
      * Live reports whether the target has a runtime for previewing on the
      * real CMS (WordPress via Playground); the canvas preview always works.
      */

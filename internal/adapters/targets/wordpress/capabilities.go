@@ -1,0 +1,19 @@
+package wordpress
+
+import "studiora/internal/ports"
+
+func capabilities() []ports.Capability {
+	return []ports.Capability{
+		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors see the language set on the live site. Set the language in WordPress Settings → General → Site Language."},
+		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "The live site's language sets the text direction. Choose a language with the intended direction in WordPress Settings → General."},
+		{Feature: "site.locales", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Without linked translations, visitors will not see the authored language switcher. Import the pages, then assign their languages and translations."},
+		{Feature: "site.icon", Support: ports.CapabilityNative},
+		{Feature: "site.thumbnail", Support: ports.CapabilityNative},
+		{Feature: "site.customCss", Support: ports.CapabilityNative},
+		{Feature: "site.customJs", Support: ports.CapabilityNative},
+		{Feature: "site.seo", Support: ports.CapabilityEmulated, Note: "The export carries the search and sharing defaults but uses the destination site's URL. Check that address before publishing."},
+		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The export uses ordinary page layouts, not the authored store layouts. Choose a target with storefront layout support."},
+		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
+		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
+	}
+}

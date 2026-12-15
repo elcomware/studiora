@@ -38,8 +38,9 @@ var _ ports.PluginTarget = Target{}
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "WordPress", Status: ports.TargetAvailable, Live: true, Pins: DefaultPins,
-		Description: "Block theme (Site Editor ready) and plugins with blocks.",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
+		Capabilities: capabilities(),
+		Description:  "Block theme (Site Editor ready) and plugins with blocks.",
+		Kinds:        []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
 	}
 }
 
@@ -52,7 +53,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	var out []design.Issue
+	out := (Target{}).Info().UnsupportedSettings(src.Design)
 	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
@@ -61,9 +62,6 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			message = "Linked page languages require Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import."
 		}
 		out = append(out, design.Issue{Path: "site.locales", Message: message})
-	}
-	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
-		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
 	}
 	if src.Kind == project.KindSite && !src.Live {
 		for _, name := range sortedKeys(src.Assets) {

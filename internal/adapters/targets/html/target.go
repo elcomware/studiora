@@ -38,8 +38,9 @@ var _ ports.Target = Target{}
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "Static HTML", Status: ports.TargetAvailable,
-		Description: "A plain HTML and CSS site that runs on any web server, no CMS required.",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme},
+		Capabilities: capabilities(),
+		Description:  "A plain HTML and CSS site that runs on any web server, no CMS required.",
+		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
 
@@ -48,10 +49,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	var out []design.Issue
-	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
-		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
-	}
+	out := (Target{}).Info().UnsupportedSettings(src.Design)
 	for _, p := range src.Design.Pages {
 		if p.Status != design.PagePublished {
 			out = append(out, design.Issue{Path: "page:" + p.ID,

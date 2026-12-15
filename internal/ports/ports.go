@@ -53,6 +53,8 @@ type TargetInfo struct {
 	Description string         `json:"description"`
 	Status      TargetStatus   `json:"status"`
 	Kinds       []project.Kind `json:"kinds"`
+	// Capabilities are the destination features declared by its adapter.
+	Capabilities []Capability `json:"capabilities,omitempty"`
 	// Live reports whether the target has a runtime for previewing on the
 	// real CMS (WordPress via Playground); the canvas preview always works.
 	Live bool `json:"live"`
