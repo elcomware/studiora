@@ -90,7 +90,18 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
-## Phase 2 export coverage and capabilities (draft; DATA-07, MNT-01)
+## Phase 3 editor usability (draft)
+
+- **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading
+  immediately above a selected divider opened Move on `e18a828`. Selection
+  commands now sit at the canvas edge, outside the page, in a fixed strip.
+  The Chromium regression selects four adjacent blocks at 1024, 1366 and
+  1920 px with no menu or layout jump, then deliberately opens Add
+  from the strip. Context, table-cell selection and iframe persistence are
+  separately checked in `frontend/e2e/canvas-actions.spec.ts`. This does not
+  complete the broader DEV-CAN-03 command list. Exact hosted gates are pending.
+
+## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order
   and uses the starter catalogue without requiring a specific CMS or plugin id.
@@ -136,8 +147,13 @@ substitute for them.
   their specific owner is named; a generic target warning is not a shortcut.
 - The Drupal theme names settings that remain in the destination CMS, custom
   code and storefront assignments it does not install, and any missing font.
-  Adapter and target-coverage tests pass locally. Hosted CMS/runtime tests
-  remain separate gates; this is not Phase 2 completion.
+  The exact PR head `fe6e447` passed all eleven hosted jobs, including
+  [all fresh WordPress scenarios, browser, static and fidelity](https://github.com/elcomware/studiora/actions/runs/49660508207),
+  [stock Drupal](https://github.com/elcomware/studiora/actions/runs/49660498442),
+  [five Linux native smoke scenarios](https://github.com/elcomware/studiora/actions/runs/49660498402),
+  and cross-compilation and dependency checks. Verified merge `e18a828`.
+  Windows/macOS desktop use, clean installed packages and native file-manager
+  launch are not established by those jobs.
 
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
 

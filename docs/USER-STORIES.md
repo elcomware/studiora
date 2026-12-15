@@ -78,7 +78,7 @@ The status is a first reading from the code, the docs and using the app, on the 
 | Posts and lists of posts | yes | yes | no, reported | canvas only, reported | planned |
 | Forms that send | optional plugin | optional plugin | no | no, reported | planned |
 | Shop pages | no, reported | yes | no | no, reported | planned |
-| Language, direction, favicon | used or reported | used or reported | **dropped in silence** (DATA-07) | yes | planned |
+| Language, direction, favicon | used or reported | used or reported | reported where the theme cannot set them (DATA-07, #23) | yes | planned |
 | Live preview | yes | no | no | canvas | planned |
 | Coverage guard in the tests | yes | **no** | **no** | yes | planned |
 
@@ -463,6 +463,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CAN-03** · Must · Studio · **Partly built**  
   As a developer, when I click an element, I want it to be selected with handles, its size and a small floating toolbar, so that the common actions are where my eyes are.  
   *How it works:* The toolbar has move, duplicate, style copy, component and delete, and it never covers the element.
+  *Evidence:* UX-05 keeps the current Add, Move and Delete actions outside the page. Neighbor selection and intentional Add are browser-tested; remaining toolbar commands are not counted as built.
 - [ ] **DEV-CAN-04** · Must · Studio · **Missing**  
   As a developer, when elements are nested tightly, I want Alt+click to cycle through everything beneath the pointer, so that I can always reach the parent or child I want.  
   *How it works:* A small list shows the stack with icons and names and I can pick from it.

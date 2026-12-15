@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import type { Doc } from "../src/studio/doc";
 
 test("left-click selects and right-click opens block actions, without reloading", async ({ page }) => {
   await page.goto("/");
@@ -30,11 +31,13 @@ test("left-click selects and right-click opens block actions, without reloading"
   const remove = page.getByRole("button", { name: "Delete selected element" });
   await expect(remove).toBeVisible({ timeout: 3000 });
   const bounds = (await frame.boundingBox())!;
+  const dock = (await page.locator(".canvas-action-dock").boundingBox())!;
   const button = (await remove.boundingBox())!;
-  expect(button.x).toBeGreaterThanOrEqual(bounds.x);
-  expect(button.y).toBeGreaterThanOrEqual(bounds.y);
-  expect(button.x + button.width).toBeLessThanOrEqual(bounds.x + bounds.width);
-  expect(button.y + button.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  expect(dock.y).toBeGreaterThanOrEqual(bounds.y + bounds.height);
+  expect(button.x).toBeGreaterThanOrEqual(dock.x);
+  expect(button.y).toBeGreaterThanOrEqual(dock.y);
+  expect(button.x + button.width).toBeLessThanOrEqual(dock.x + dock.width);
+  expect(button.y + button.height).toBeLessThanOrEqual(dock.y + dock.height);
 
   const add = page.getByRole("button", { name: "Add near selected element" });
   await expect(add).toBeVisible();
@@ -95,4 +98,69 @@ test("table rows and cells stay fully clickable beside one another", async ({ pa
   await expect(monday).toHaveAttribute("data-studiora-selected", "");
   await page.locator('[data-command="col-right"]').click();
   await expect(canvas.locator("figure.table tr").first().locator("th, td")).toHaveCount(3);
+});
+
+test("physical clicks select every neighboring block on a dense canvas without opening actions", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Dense canvas blocks");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", project);
+  const tight = { boxWidth: "122px", margin: "0px" };
+  design.pages.find(node => node.id === "about")!.nodes = [
+    { type: "heading", props: { ...tight, anchor: "tight-heading", text: "Read this", level: "2", fontSize: "21px", lineHeight: "1.15" } },
+    { type: "separator", props: { ...tight, anchor: "tight-line" } },
+    { type: "heading", props: { ...tight, anchor: "tight-next", text: "Next part", level: "2", fontSize: "21px", lineHeight: "1.15" } },
+    { type: "paragraph", props: { ...tight, anchor: "tight-text", text: "More info", lineHeight: "1.15" } },
+  ];
+  const saved = await call("SaveDesign", project, design);
+  expect(saved.issues).toEqual([]);
+  expect(saved.saved).toBe(true);
+  await page.reload();
+  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
+  const canvas = page.frameLocator("iframe.canvas");
+  const controls = page.getByRole("group", { name: "Selected element actions" });
+  const pick = async (id: string) => {
+    const block = canvas.locator(`#${id}`);
+    await expect(block).toBeVisible();
+    const rect = (await block.boundingBox())!;
+    const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const hostHit = await page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return { tag: hit?.tagName, action: hit?.closest("button")?.getAttribute("aria-label") };
+    }, point);
+    await page.mouse.click(point.x, point.y);
+    const click = `Clicking ${id} at ${JSON.stringify(point)} hit ${JSON.stringify(hostHit)}`;
+    await expect(page.getByRole("dialog"), click).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(block, click).toHaveAttribute("data-studiora-selected", "");
+  };
+  for (const width of [1366, 1024, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const frame = page.locator("iframe.canvas");
+    // Fit is recalculated by ResizeObserver. Compare selections only after
+    // the new window width has actually reached the rendered canvas.
+    await expect.poll(() => frame.evaluate((iframe: HTMLIFrameElement) => {
+      const pan = iframe.closest(".canvas-pan")!;
+      return Math.abs(iframe.getBoundingClientRect().width - Math.min(iframe.clientWidth, pan.clientWidth));
+    })).toBeLessThan(1);
+    const before = await frame.boundingBox();
+    for (const id of ["tight-line", "tight-heading", "tight-next", "tight-text", "tight-line"]) {
+      await pick(id);
+      expect(await frame.boundingBox()).toEqual(before);
+      await expect(controls.getByRole("button", { name: "Add near selected element" })).toBeVisible();
+    }
+  }
+  await controls.getByRole("button", { name: "Add near selected element" }).click();
+  const picker = page.getByRole("dialog", { name: "Add container" });
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(canvas.locator("#tight-line")).toHaveAttribute("data-studiora-selected", "");
 });

@@ -17,7 +17,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-02 | **Mostly fixed** for images | The same for video and logo, a visible placeholder, and DATA-08 |
 | UX-03 | **Fixed.** Nothing is out of reach at 1,024, 1,366 and 1,440 px in English | Add the test, and run it in French too |
 | UX-04 | **Open** | All of it |
-| UX-05 | **Open.** The Add window opened by accident again | All of it (`CanvasActions.tsx:51`) |
+| UX-05 | **Fixed in the Phase 3 draft.** The action strip is separate from the editable page. | Physical center clicks on four dense blocks at 1024/1366/1920 px; hosted gate pending. |
 | UX-06 | **Partly fixed.** Three good hero patterns, and the label is right | The empty hero still shows 34 px. The helper styles still beat the design (`Canvas.tsx:21`–`:27`) |
 | UX-07 | **Partly fixed.** Arrow keys move between tabs | Still 38 presses from File to the canvas, and no F6 |
 | UX-08 | **Verified for Phase 1 save and conflict flows** | Retry, explicit Save and conflict review preserve the draft and give a next step. |
@@ -28,7 +28,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-13 | **Open.** The same contrast values (`styles.css:322`, `:330`, `:358`) | All of it |
 | UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
 | UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
-| UX-16 | **Draft, locally verified.** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
+| UX-16 | **Merged in #23 (`e18a828`).** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
 | UX-17 | **Partly fixed.** Seven list markers, a wave divider, hero patterns, expandable sections, a template gallery | Image with text in all positions, ready-made sections, a divider gallery, grid and rows, nested lists |
 | UX-18 | **Mostly fixed.** One setup screen that opens the editor | Start with a designed starter, remember the folder, offer a folder chooser in server mode |
 | UX-19 | **Open** | All of it |
@@ -111,6 +111,12 @@ In French it needs 1,638 px. There is no scroll sign. "Widget areas" breaks into
 **Done when** any element can be added and left empty with the rest still saving, and pasting a YouTube or Vimeo link works. Stories: DEV-MED-07, DEV-MED-12.
 
 ### UX-05 · The floating buttons cover the neighbour
+
+**Phase 3 evidence.** The pre-fix browser fixture selected a divider and
+physically clicked the heading's center at (464,305); the host's Move button
+received that click. With a fixed action strip beyond the page viewport,
+the same test selects four adjacent blocks at three window widths, without
+opening a dialog or moving the viewport. Explicit Add still works.
 
 **Experience.** The small "+ and bin" bar sits above the selected element, on top of whatever is there. A click on the heading above a divider hits "+" and opens the Add window. The bin is in the same place.
 

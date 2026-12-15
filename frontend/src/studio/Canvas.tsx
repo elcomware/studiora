@@ -487,12 +487,11 @@ export function Canvas(props: {
   }, [document, hostInput, ready, room.h, scale]);
 
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
-  // Table cells are shorter than the floating controls. Keep those controls
-  // off the grid so they cannot catch a click meant for the adjacent row.
-  // Table ribbon commands, the Outline and the context menu still work.
-  const hasFloatingActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
+  // Table structure still uses its table ribbon, Outline and context menu.
+  const hasQuickActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
+  const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
   return (
-    <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"}>
+    <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
       {props.rulers && (
         <>
           <Ruler
@@ -653,17 +652,6 @@ export function Canvas(props: {
                 }}
               />
             )}
-            {ready && document && !writing.active && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
-              <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
-                onAdd={props.onAddAt} onDelete={props.onDeleteAt}
-                onMove={props.onMoveAt && moveAt}
-                onDragStart={props.dragMove && ((event) => {
-                  const design = displayedDesign();
-                  if (design) props.dragMove?.begin(event, props.selected, design);
-                  else { event.preventDefault(); props.onMoveAt?.(""); }
-                })}
-                onDragEnd={props.dragMove?.end} />
-            )}
             {ready && document && context && context.path === props.selected && (
               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
@@ -679,6 +667,19 @@ export function Canvas(props: {
           </div>
         </div>
       </div>
+      {actionDock && <div className="canvas-action-dock">
+        {ready && document && !writing.active && hasQuickActions && props.selected && (
+          <CanvasActions path={props.selected}
+            onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+            onMove={props.onMoveAt && moveAt}
+            onDragStart={props.dragMove && ((event) => {
+              const design = displayedDesign();
+              if (design) props.dragMove?.begin(event, props.selected, design);
+              else { event.preventDefault(); props.onMoveAt?.(""); }
+            })}
+            onDragEnd={props.dragMove?.end} />
+        )}
+      </div>}
       <CanvasWritingTools editor={writing} />
     </div>
   );
