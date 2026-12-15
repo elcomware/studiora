@@ -51,6 +51,7 @@ const (
 	KindVideo                     // safe URL or a file under assets/, .mp4 .webm or .ogv (S5)
 	KindAngle                     // whole degrees from -180 to 180 (S6b)
 	KindPercent                   // whole percent from 0 to 100, without %
+	KindSpacing                   // one length or spacing token on a side or axis
 )
 
 // StyleProp describes one style property.
@@ -72,6 +73,18 @@ var StyleProps = map[string]StyleProp{
 	"backgroundPosition": {Kind: KindEnum, Values: []string{"center", "top", "bottom", "left", "right"}},
 	"padding":            {Kind: KindBox},
 	"margin":             {Kind: KindBox, Auto: true},
+	"paddingTop":         {Kind: KindSpacing},
+	"paddingRight":       {Kind: KindSpacing},
+	"paddingBottom":      {Kind: KindSpacing},
+	"paddingLeft":        {Kind: KindSpacing},
+	"paddingX":           {Kind: KindSpacing},
+	"paddingY":           {Kind: KindSpacing},
+	"marginTop":          {Kind: KindSpacing, Auto: true},
+	"marginRight":        {Kind: KindSpacing, Auto: true},
+	"marginBottom":       {Kind: KindSpacing, Auto: true},
+	"marginLeft":         {Kind: KindSpacing, Auto: true},
+	"marginX":            {Kind: KindSpacing, Auto: true},
+	"marginY":            {Kind: KindSpacing, Auto: true},
 	"borderWidth":        {Kind: KindLength},
 	"borderStyle":        {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
 	"borderColor":        {Kind: KindColor},
@@ -271,6 +284,16 @@ func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
 		}
 		if !allowed.MatchString(val) {
 			return fmt.Sprintf("%s must be a CSS length, got %q", name, val)
+		}
+	case KindSpacing:
+		allowed := lenRe
+		// The directional margin family allows auto and negative lengths,
+		// just like the margin shorthand; padding permits neither.
+		if p.Auto {
+			allowed = signedLen
+		}
+		if !(p.Auto && val == "auto") && !t.spacingOK(val) && !allowed.MatchString(val) {
+			return fmt.Sprintf("%s: %q is not a length or a spacing size", name, val)
 		}
 	case KindBox:
 		parts := strings.Fields(val)

@@ -16,14 +16,20 @@
 .ribbon[data-collapsed="true"] .ribbon-collapse-toggle .icon { transform: rotate(90deg); }
 .ribbon[data-collapsed="true"] .ribbon-collapse-toggle[aria-expanded="true"] .icon { transform: none; }
 .ribbon .ribbon-panel[hidden] { display: none; }
-/* Keep the same lower-edge control when the commands are folded. A temporary
-   ribbon replaces that slim rail as an overlay, never pushing the canvas. */
-.ribbon[data-collapsed="true"] { padding-block-end: 24px; }
+/* Folded commands take no vertical space; the expand control shares the tab row. */
+.ribbon[data-collapsed="true"] .ribbon-tabs { padding-inline-end: 30px; }
 .ribbon[data-collapsed="true"] .ribbon-dock {
   position: absolute;
-  inset: calc(100% - 24px) 0 auto;
+  inset-inline: 0;
   min-block-size: 24px;
 }
+.ribbon[data-collapsed="true"] .ribbon-dock:not(.ribbon-dock-peek) {
+  inset-block-end: 0;
+  z-index: 31;
+  pointer-events: none;
+}
+.ribbon[data-collapsed="true"] .ribbon-dock:not(.ribbon-dock-peek) .ribbon-collapse-toggle { pointer-events: auto; }
+.ribbon[data-collapsed="true"] .ribbon-dock-peek { inset-block-start: 100%; }
 .ribbon-dock-peek {
   z-index: 25;
   background: var(--surface);

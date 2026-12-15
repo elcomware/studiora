@@ -30,6 +30,23 @@ describe("style properties", () => {
     expect(styleProps.every(({ key }) => ["layout", "appearance", "motion"].includes(inspectorStyleTab(key)))).toBe(true);
   });
 
+  it("inherits spacing from side, axis and shorthand without taking mobile into desktop", () => {
+    const node = { type: "button", props: {
+      padding: "2px 4px 8px 12px", paddingX: "16px", "paddingLeft@mobile": "6px",
+      "padding@tablet": "18px 24px", "marginTop@desktop": "-6px",
+    } };
+    expect(inheritedStyle(node, "paddingLeft", "mobile")).toBe("16px");
+    expect(inheritedStyle(node, "paddingX", "mobile")).toBe("16px");
+    expect(inheritedStyle(node, "paddingTop", "mobile")).toBe("2px");
+    expect(inheritedStyle(node, "paddingBottom", "mobile")).toBe("8px");
+    expect(inheritedStyle(node, "paddingLeft", "desktop")).toBe("24px");
+    expect(inheritedStyle(node, "paddingY", "desktop")).toBe("18px");
+    expect(matchesRenderedStyle(node, "paddingX", "", "mobile")).toBe(false);
+    expect(matchesRenderedStyle(node, "paddingRight", "", "mobile")).toBe(true);
+    expect(matchesRenderedStyle(node, "paddingRight", "", "desktop")).toBe(false);
+    expect(matchesRenderedStyle(node, "margin", "", "desktop")).toBe(false);
+  });
+
   it("mirror design.WholeProps", () => {
     const list = /var WholeProps = \[\]string\{([^}]*)\}/.exec(styleGo)![1];
     expect(wholeProps).toEqual(list.match(/"([^"]*)"/g)!.map((q) => q.slice(1, -1)));

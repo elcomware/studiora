@@ -84,6 +84,10 @@ func (o Options) value(t design.Tokens, name, val string) string {
 		if _, ok := t.Size(val); ok {
 			return o.Vars.Size(val)
 		}
+	case design.KindSpacing:
+		if _, ok := t.Spacer(val); ok {
+			return o.Vars.Spacing(val)
+		}
 	case design.KindBox:
 		parts := strings.Fields(val)
 		for i, part := range parts {
@@ -107,13 +111,32 @@ var cssName = map[string]string{
 	"textAlign": "text-align",
 }
 
+var spacingSides = map[string]string{
+	"paddingTop": "padding-top", "paddingRight": "padding-right", "paddingBottom": "padding-bottom", "paddingLeft": "padding-left",
+	"marginTop": "margin-top", "marginRight": "margin-right", "marginBottom": "margin-bottom", "marginLeft": "margin-left",
+}
+
+var spacingAxes = map[string][2]string{
+	"paddingX": {"padding-left", "padding-right"}, "paddingY": {"padding-top", "padding-bottom"},
+	"marginX": {"margin-left", "margin-right"}, "marginY": {"margin-top", "margin-bottom"},
+}
+
 // Declarations turns props without device suffixes into CSS declarations,
 // in a stable order. hidden is left to Rules.
 func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[string]string) []string {
-	var out []string
+	var out, axes, sides []string
 	for _, k := range design.SortedKeys(props) {
 		v := props[k]
 		if v == "" {
+			continue
+		}
+		if properties, ok := spacingAxes[k]; ok {
+			value := o.value(t, k, v)
+			axes = append(axes, properties[0]+": "+value, properties[1]+": "+value)
+			continue
+		}
+		if property, ok := spacingSides[k]; ok {
+			sides = append(sides, property+": "+o.value(t, k, v))
 			continue
 		}
 		switch k {
@@ -167,7 +190,10 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 	if a := props["alignItems"]; a != "" {
 		out = append(out, "align-items: "+justifyValue(a))
 	}
-	return out
+	// Resolve a scope's shorthand first, axes next, and sides last. A
+	// later device rule still overrides the whole earlier scope.
+	out = append(out, axes...)
+	return append(out, sides...)
 }
 
 // NodeRules separates item layout from appearance when a target wraps the
@@ -175,15 +201,31 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 func (o Options) NodeRules(b *strings.Builder, t design.Tokens, n design.Node, sel, item string) {
 	p := Props(n)
 	if item != sel {
-		alignment := map[string]string{}
+		directionalMargin := func(key string) bool {
+			prop := design.StyleProps[key]
+			return prop.Kind == design.KindSpacing && prop.Auto
+		}
+		moveMargin := false
+		for key := range p {
+			base, _ := design.SplitProp(key)
+			if directionalMargin(base) {
+				moveMargin = true
+				break
+			}
+		}
+		itemLayout := map[string]string{}
 		for k, v := range p {
-			if base, _ := design.SplitProp(k); base == "alignSelf" {
-				alignment[k] = v
+			base, _ := design.SplitProp(k)
+			// A directional margin moves the layout item, not the styled
+			// inner link. Move accompanying shorthands too, so margins
+			// cascade on a single box. Leave legacy-only margins unchanged.
+			if base == "alignSelf" || moveMargin && (base == "margin" || directionalMargin(base)) {
+				itemLayout[k] = v
 				delete(p, k)
 			}
 		}
-		if len(alignment) != 0 {
-			o.Rules(b, t, n.Type, item, alignment)
+		if len(itemLayout) != 0 {
+			o.Rules(b, t, n.Type, item, itemLayout)
 		}
 	}
 	o.Rules(b, t, n.Type, sel, p)

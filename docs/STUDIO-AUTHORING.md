@@ -21,6 +21,15 @@ Use Left/Right or Home/End within those tabs.
 - Use **Container** for stacked, horizontal or constrained groups, and for
   equal or custom-weight columns. Ordinary boxes can nest inside the
   header, content or footer. Inserting a box does not replace a template.
+- Select an element and use **Layout → Spacing**. **All edges** accepts CSS
+  shorthand. **Axes** sets both horizontal or vertical edges (like px/py or
+  mx/my); **Sides** sets edges separately, with an explicit side taking
+  priority over an axis at the same device scope. Padding changes the inside
+  and margin changes the space outside. Blank fields inherit or use the default.
+  In a row or stack, **Position inside the parent box** aligns just the selected
+  item; dragging or **Move to…** changes its order or parent instead of giving
+  it fixed screen coordinates.
+
 - Open **Regions** from the ribbon or **Page regions** in the outline.
   Body, Header, Footer, Sidebar and Slideshow have their own tools.
   Tools also become available when the selection is inside the matching

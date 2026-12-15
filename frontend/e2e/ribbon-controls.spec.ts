@@ -218,6 +218,13 @@ test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", a
   await expect(panel).toBeHidden();
   await expect(containers).toBeVisible();
   await expect(expand).toHaveAttribute("aria-expanded", "false");
+  const tabs = (await page.locator(".ribbon-tabs").boundingBox())!;
+  const workspace = (await page.locator(".workspace").boundingBox())!;
+  const toggle = (await expand.boundingBox())!;
+  const help = (await page.getByRole("button", { name: "Help", exact: true }).boundingBox())!;
+  expect(workspace.y - (tabs.y + tabs.height)).toBeLessThanOrEqual(1);
+  expect(toggle.y + toggle.height).toBeLessThanOrEqual(tabs.y + tabs.height);
+  expect(help.x + help.width).toBeLessThanOrEqual(toggle.x);
   const canvas = page.locator("iframe.canvas");
   const canvasHeight = await canvas.boundingBox();
 
@@ -225,6 +232,7 @@ test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", a
   await expect(panel.getByRole("button", { name: "Add container…" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Keep ribbon open", exact: true })).toHaveAttribute("aria-expanded", "true");
   expect((await canvas.boundingBox())?.height).toBeCloseTo(canvasHeight!.height, 0);
+  expect((await page.locator(".workspace").boundingBox())?.y).toBe(workspace.y);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(containers).toBeFocused();

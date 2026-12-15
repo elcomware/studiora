@@ -2,14 +2,22 @@ import type { Message } from "../i18n/messages";
 import type { IconName } from "./icons";
 import type { Doc, DNode } from "./doc";
 import { ready } from "./ready";
+import { inheritedSpacing, spacingFacets, spacingOverrides } from "./spacingModel";
 
 // Style properties (schema batch S1), mirroring design.StyleProps in
 // internal/domain/design/style.go. Every node accepts them; "<prop>@tablet"
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
 // "<prop>@mobile" applies only below 600px.
 
-export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent" | "spacing";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
+
+const spacingLabels = {
+  X: "horizontal", Y: "vertical", Top: "top", Right: "right", Bottom: "bottom", Left: "left",
+} as const;
+const directedSpacing: StyleProp[] = (["padding", "margin"] as const).flatMap(box => spacingFacets.map(facet => ({
+  key: box + facet, label: `${box === "padding" ? "Padding" : "Margin"} ${spacingLabels[facet]}`, kind: "spacing",
+})));
 
 export const devices = [
   { id: "", label: "All sizes", message: "style.allDevices" },
@@ -86,6 +94,7 @@ export const styleSections: {
     props: [
       { key: "padding", label: "Padding", kind: "box" },
       { key: "margin", label: "Margin", kind: "box" },
+      ...directedSpacing,
     ],
   },
   {
@@ -154,6 +163,8 @@ export const styleKey = (key: string, device: Device) => (device ? `${key}@${dev
 // inherits the base, but never passes its overrides to larger sizes.
 export function inheritedStyle(node: DNode, key: string, device: Device): string {
   const p = node.props ?? {};
+  const edge = inheritedSpacing(p, key, device);
+  if (edge !== undefined) return edge;
   if (device === "desktop") return p[`${key}@tablet`] ?? p[key] ?? "";
   if (device === "tablet" || device === "mobile") return p[key] ?? "";
   return "";
@@ -165,8 +176,9 @@ export function matchesRenderedStyle(node: DNode, key: string, editing: Device, 
   if (!preview) return false;
   if (editing === preview) return true;
   if (editing !== "") return false;
-  return !node.props?.[styleKey(key, preview)] &&
-    (preview !== "desktop" || !node.props?.[styleKey(key, "tablet")]);
+  const p = node.props ?? {};
+  const overridden = (device: Device) => !!p[styleKey(key, device)] || spacingOverrides(p, key, device);
+  return !overridden(preview) && (preview !== "desktop" || !overridden("tablet"));
 }
 
 // styledProps counts the style values a node sets, per device.

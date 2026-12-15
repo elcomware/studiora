@@ -56,9 +56,12 @@ export type RenderedElement = {
   hasBackgroundImage: boolean;
 };
 
-export function measureElement(element: Element, path: string): RenderedElement | null {
+export function measureElement(element: Element, path: string, marginOnItem = false): RenderedElement | null {
   const css = element.ownerDocument.defaultView?.getComputedStyle(element);
   if (!css || !element.getClientRects().length) return null;
+  const margin = marginOnItem && element.parentElement
+    ? element.ownerDocument.defaultView?.getComputedStyle(element.parentElement) ?? css : css;
+  const equal = (a: string, b: string) => a === b ? a : "";
   const bound = element.getBoundingClientRect();
   // offset sizes describe the unrotated CSS border box. The scaled iframe is
   // presentation chrome, not a change to the authored size.
@@ -77,7 +80,13 @@ export function measureElement(element: Element, path: string): RenderedElement 
       minHeight: css.minHeight,
       maxHeight: css.maxHeight,
       padding: css.padding,
-      margin: css.margin,
+      margin: margin.margin,
+      paddingTop: css.paddingTop, paddingRight: css.paddingRight,
+      paddingBottom: css.paddingBottom, paddingLeft: css.paddingLeft,
+      paddingX: equal(css.paddingLeft, css.paddingRight), paddingY: equal(css.paddingTop, css.paddingBottom),
+      marginTop: margin.marginTop, marginRight: margin.marginRight,
+      marginBottom: margin.marginBottom, marginLeft: margin.marginLeft,
+      marginX: equal(margin.marginLeft, margin.marginRight), marginY: equal(margin.marginTop, margin.marginBottom),
       borderWidth: css.borderTopWidth,
       borderRadius: css.borderRadius,
       background: css.backgroundColor,

@@ -86,6 +86,7 @@ export function StyleFields(props: {
   const { doc, values, idPrefix, inspector } = props;
   const { text, caption, number } = useText();
   const [localDevice, setLocalDevice] = useState<Device>("");
+  const [spacingMode, setSpacingMode] = useState<"all" | "axes" | "sides">("all");
   const [localFolds, setLocalFolds] = useState<Record<string, boolean>>({});
   const device = inspector?.view.device ?? localDevice;
   const folds = inspector?.view.folds ?? localFolds;
@@ -117,7 +118,17 @@ export function StyleFields(props: {
             if (inspector) inspector.onView({ folds: { [sec.label]: isOpen } });
             else setLocalFolds((previous) => ({ ...previous, [sec.label]: isOpen }));
           }}>
-          {sec.props.map((p) => {
+          {sec.label === "Spacing" && <>
+            <div className="spacing-modes" role="group" aria-label={text("style.spacing.mode")}>
+              {(["all", "axes", "sides"] as const).map(mode => <button key={mode} type="button"
+                aria-pressed={spacingMode === mode} onClick={() => setSpacingMode(mode)}>
+                {text(mode === "all" ? "style.spacing.all" : mode === "axes" ? "style.spacing.axes" : "style.spacing.sides")}
+              </button>)}
+            </div>
+            {spacingMode !== "all" && <small className="muted">{text(spacingMode === "axes" ? "style.spacing.axesHint" : "style.spacing.sidesHint")}</small>}
+          </>}
+          {sec.props.filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
+            spacingMode === "axes" && /[XY]$/.test(p.key) || spacingMode === "sides" && p.kind === "spacing" && !/[XY]$/.test(p.key)).map((p) => {
             const key = styleKey(p.key, device);
             if (props.selection && !supportsInspectorStyle(props.selection, p.key)) {
               return <div className="field compact" key={key}>
@@ -223,9 +234,9 @@ function StyleControl(props: {
     return (
       <MeasurementInput
         id={id} label={caption(p.label)} kind={kind} value={value} list={list}
-        allowNegative={p.key === "margin" || p.key === "letterSpacing"}
+        allowNegative={p.key.startsWith("margin") || p.key === "letterSpacing"}
         fallback={props.inherited || actual} place={props.inherited || (measured !== "none" ? actual : undefined) || place}
-        resolve={(token) => (kind === "box" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
+        resolve={(token) => (kind === "box" || p.kind === "spacing" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
           ?.find((size) => size.slug === token)?.value ?? token}
         onChange={props.onChange}
       />
@@ -255,6 +266,9 @@ function StyleControl(props: {
       break;
     case "angle":
       control = stepper("angle", "0");
+      break;
+    case "spacing":
+      control = stepper("length", text("style.lengthHint"), props.spacingList);
       break;
     case "fontSize":
       control = (

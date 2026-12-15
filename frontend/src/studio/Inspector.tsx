@@ -14,8 +14,8 @@ import { Icon } from "./icons";
 import { describeStructureNode } from "./StructureTool";
 import { PropertySection } from "./PropertySection";
 import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
-import { BoxAlignmentControls } from "./BoxAlignmentControls";
-import { arrangementOf, setSelectedAlignment } from "./boxAlignment";
+import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
+import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
 import {
   columnLayouts,
   getNode,
@@ -72,6 +72,7 @@ export function NodeInspector(props: {
   const choices = adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type);
 
   const arrangement = arrangementOf(node, props.view.device);
+  const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify")) ?? [];
@@ -178,6 +179,7 @@ export function NodeInspector(props: {
               role="tab"
               data-inspector-tab={item}
               aria-selected={tab === item}
+              title={text(labels[item])}
               aria-controls={`${id}-${item}`}
               tabIndex={tab === item ? 0 : -1}
               onClick={() => setTab(item)}
@@ -226,8 +228,8 @@ export function NodeInspector(props: {
           onChange={(d) => props.onChange(d)}
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
-              layout: (layoutFields.length > 0 || columnControls) && (
-                <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+              layout: <>
+                {(layoutFields.length > 0 || columnControls) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {layoutFields.map(renderField)}
@@ -238,8 +240,14 @@ export function NodeInspector(props: {
                       const next = setSelectedAlignment(doc, path, picked, props.view.device, v);
                       if (next !== doc) props.onChange(next);
                     }} />}
-                </PropertySection>
-              ),
+                </PropertySection>}
+                {parentArrangement && <PropertySection title={text("inspector.itemPosition")} icon="columns"
+                  open={props.view.folds.itemAlignment ?? true}
+                  onOpen={open => props.onView({ folds: { itemAlignment: open } })}>
+                  <ItemAlignmentControls node={node} arrangement={parentArrangement} device={props.view.device}
+                    onSet={value => props.onChange(setProp(doc, path, styleKey("alignSelf", props.view.device), value))} />
+                </PropertySection>}
+              </>,
               appearance: appearanceFields.length > 0 && (
                 <PropertySection title={text("inspector.elementAppearance")} icon="background" summary={text("style.allDevices")}
                   open={props.view.folds.elementAppearance ?? true}

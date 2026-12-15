@@ -161,3 +161,28 @@ func TestAlignmentCSSAppliesToThePortableBlockWrappers(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectionalButtonSpacingUsesTheOuterBlockForMargins(t *testing.T) {
+	d := loadStarter(t, "simple")
+	button := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Learn more", "url": "/about", "paddingX": "12px", "paddingRight": "10px",
+		"margin": "0 auto", "marginLeft@mobile": "8px",
+	}}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, button)
+	css := customCSS(d)
+	class := stylecss.Class(button)
+	wrapper := ":root .wp-block-buttons:has(> ." + class + ")"
+	link := ":root ." + class + " .wp-block-button__link"
+	for _, want := range []string{
+		link + " { padding-left: 12px; padding-right: 12px; padding-right: 10px; }",
+		wrapper + " { margin: 0 auto; }",
+		"@media (width < 600px) {\n  " + wrapper + " { margin-left: 8px; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in theme CSS", want)
+		}
+	}
+	if strings.Contains(css, link+" { margin") {
+		t.Errorf("margin should move the button block, not the styled link")
+	}
+}

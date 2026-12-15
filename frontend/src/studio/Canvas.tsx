@@ -4,6 +4,7 @@ import { getNode, type Doc, type PostView } from "./doc";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { measureElement, type RenderedElement } from "./measurements";
+import { usesItemMargin } from "./spacingModel";
 import type { DragMove } from "./dragMove";
 import "./canvas-view.css";
 import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
@@ -147,7 +148,9 @@ export function Canvas(props: {
           if (node) observer.observe(node);
           target = node;
         }
-        onMeasure?.(node ? measureElement(node, selected) : null);
+        const authored = appliedView.current && getNode(appliedView.current.design, selected);
+        const itemMargin = authored?.type === "button" && usesItemMargin(authored.props);
+        onMeasure?.(node ? measureElement(node, selected, itemMargin) : null);
       });
     }
     requestMeasure.current = queue;

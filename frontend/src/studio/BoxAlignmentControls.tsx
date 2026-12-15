@@ -32,6 +32,16 @@ function AlignmentButtons({ label, choices, value, onChange }: {
   </div>;
 }
 
+export function ItemAlignmentControls({ node, device, arrangement, onSet }: {
+  node: DNode; device: Device; arrangement: "row" | "stack"; onSet: (value: string) => void;
+}) {
+  const { text } = useText();
+  const choices = [...(arrangement === "row" ? vertical : horizontal),
+    ["auto", "alignment.followParent", "forward"] as const, ["", "alignment.reset", "history"] as const];
+  return <AlignmentButtons label={text("alignment.itemChoice")} choices={choices}
+    value={scopeValue(node, "alignSelf", device)} onChange={onSet} />;
+}
+
 export function BoxAlignmentControls({ node, device, onSet, onSetItems }: {
   node: DNode; device: Device; onSet: (key: string, value: string) => void;
   onSetItems: (picked: readonly DNode[], value: string) => void;
