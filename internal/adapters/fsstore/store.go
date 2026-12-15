@@ -144,10 +144,20 @@ func (s *Store) WriteTree(ctx context.Context, dir string, files map[string][]by
 			return fmt.Errorf("unsafe path %q", p)
 		}
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	target := filepath.Base(dir)
+	build := filepath.Dir(dir)
+	state := filepath.Dir(build)
+	if !filepath.IsAbs(dir) || !SafeRel(target) || !filepath.IsLocal(target) ||
+		filepath.Base(build) != "build" || filepath.Base(state) != ".studiora" ||
+		filepath.Clean(dir) != dir {
+		return fmt.Errorf("tree replacement requires a managed build folder: %q", dir)
+	}
+	projectRoot, err := openTree(filepath.Dir(state))
+	if err != nil {
 		return err
 	}
-	root, err := openTree(dir)
+	defer projectRoot.Close()
+	root, err := openDirectory(projectRoot, ".studiora/build/"+target, true)
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"studiora/internal/domain/project"
@@ -92,5 +93,107 @@ func TestDesignHistorySkipsDamagedFilesAndPlugins(t *testing.T) {
 	plugin := e.create(t, project.KindPlugin, "wp-block-plugin")
 	if _, err := e.studio.Versions(ctx, plugin); !errors.Is(err, ErrNoDesign) {
 		t.Fatalf("plugin project: %v", err)
+	}
+}
+
+func TestHistorySurvivesCacheReset(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	l := project.Layout{Root: dir}
+	before, err := os.ReadFile(l.Design())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := e.studio.SaveVersion(ctx, dir, "Keep me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(l.Internal()); err != nil {
+		t.Fatal(err)
+	}
+	vs, err := e.studio.Versions(ctx, dir)
+	if err != nil || len(vs) != 1 || vs[0].ID != kept.ID {
+		t.Fatalf("history after cache reset = %+v, %v", vs, err)
+	}
+	after, err := os.ReadFile(l.Design())
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("site design changed: %v", err)
+	}
+}
+
+func TestConcurrentDesignHistory(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			if _, err := e.studio.SaveVersion(ctx, dir, "Keep me"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	vs, err := e.studio.Versions(ctx, dir)
+	if err != nil || len(vs) != 6 {
+		t.Fatalf("concurrent history = %+v, %v", vs, err)
+	}
+}
+
+func TestHistoryMigratesLegacyOnceAndNeverResurrects(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	l := project.Layout{Root: dir}
+	kept, err := e.studio.SaveVersion(ctx, dir, "Legacy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := kept.ID + ".json"
+	durable := filepath.Join(l.History(), file)
+	legacy := filepath.Join(l.LegacyHistory(), file)
+	marker := filepath.Join(l.History(), historyMigrated)
+	data, err := os.ReadFile(durable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(l.LegacyHistory(), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(durable, legacy); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(marker, []byte("not a valid marker"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.studio.Versions(ctx, dir); err == nil {
+		t.Fatal("accepted invalid marker")
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(durable, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	vs, err := e.studio.Versions(ctx, dir)
+	if err != nil || len(vs) != 1 || vs[0].ID != kept.ID {
+		t.Fatalf("migrated history = %+v, %v", vs, err)
+	}
+	if err := e.studio.DeleteVersion(ctx, dir, kept.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(durable); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("removed snapshot is still on disk: %v", err)
+	}
+	if b, err := os.ReadFile(legacy); err != nil || string(b) != string(data) {
+		t.Fatalf("original history changed: %v", err)
+	}
+	// Simulate a stale importer writing its copy after the deletion.
+	if err := os.WriteFile(durable, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if vs, err := e.studio.Versions(ctx, dir); err != nil || len(vs) != 0 {
+		t.Fatalf("deleted version made visible by stale writer: %+v, %v", vs, err)
+	}
+	if _, err := e.studio.RestoreVersion(ctx, dir, kept.ID); err == nil {
+		t.Fatal("restored tombstoned version")
 	}
 }

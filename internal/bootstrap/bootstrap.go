@@ -83,6 +83,9 @@ type Services struct {
 // Build wires everything except the GUI implementations of windows/dialogs.
 // Adding a CMS means adding its target (and runtime, if it has one) here.
 func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services, error) {
+	if err := os.MkdirAll(p.Config, 0755); err != nil {
+		return nil, fmt.Errorf("prepare Studio configuration: %w", err)
+	}
 	companion, err := wordpress.Companion()
 	if err != nil {
 		return nil, err

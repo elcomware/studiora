@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"path"
 	"regexp"
@@ -190,13 +191,14 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 // AddAsset stores a media file under a safe unique name and returns it. The
 // canvas shows it at once: the preview is rebuilt.
 func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (Asset, error) {
+	defer s.lockProject(dir)()
 	l, _, files, err := s.assetState(ctx, dir)
 	if err != nil {
 		return Asset{}, err
 	}
 	taken := make([]string, 0, len(files))
 	for n := range files {
-		taken = append(taken, n)
+		taken = append(taken, strings.ToLower(n))
 	}
 	clean, err := AssetName(name, taken)
 	if err != nil {
@@ -210,28 +212,48 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 	if err := checkAsset(path.Ext(clean), data); err != nil {
 		return Asset{}, err
 	}
-	files[clean] = data
-	if err := s.Store.WriteTree(ctx, l.Assets(), files); err != nil {
+	clean, err = s.createAsset(ctx, l, name, data, taken)
+	if err != nil {
 		return Asset{}, err
 	}
 	s.assetsChanged(ctx, dir)
 	return Asset{Name: clean, Size: len(data), Kind: assetKind(clean)}, nil
 }
 
+// createAsset selects a different name if another writer claimed the original
+// before this write. The receiving filesystem never replaces an existing file.
+func (s *Service) createAsset(ctx context.Context, l project.Layout, name string, data []byte, taken []string) (string, error) {
+	for {
+		candidate, err := AssetName(name, taken)
+		if err != nil {
+			return "", err
+		}
+		err = s.Store.WriteFile(ctx, l.Root, "design/assets/"+candidate, data)
+		if !errors.Is(err, fs.ErrExist) {
+			return candidate, err
+		}
+		taken = append(taken, candidate)
+	}
+}
+
+func simpleAsset(name string) bool {
+	return assetKind(name) != "" && !strings.ContainsAny(name, `/\:`) && !strings.ContainsRune(name, 0)
+}
+
 // RemoveAsset deletes an asset the design no longer uses.
 func (s *Service) RemoveAsset(ctx context.Context, dir, name string) error {
+	defer s.lockProject(dir)()
 	l, d, files, err := s.assetState(ctx, dir)
 	if err != nil {
 		return err
 	}
-	if _, ok := files[name]; !ok {
+	if _, ok := files[name]; !ok || !simpleAsset(name) {
 		return ErrAssetName
 	}
 	if n := d.AssetUses(name); n > 0 {
 		return fmt.Errorf("%w (%d place%s)", ErrAssetInUse, n, map[bool]string{true: "s"}[n > 1])
 	}
-	delete(files, name)
-	if err := s.Store.WriteTree(ctx, l.Assets(), files); err != nil {
+	if err := s.Store.RemoveFile(ctx, l.Root, "design/assets/"+name); err != nil {
 		return err
 	}
 	s.assetsChanged(ctx, dir)

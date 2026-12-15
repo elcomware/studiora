@@ -80,3 +80,20 @@ acme-bakery/
   node in issues and in preview output.
 
 All rules live in `internal/domain/design/validate.go`; tests cover each one.
+
+### Kept design versions
+
+Named design versions are kept in `design/history/`, so clearing generated
+state in `.studiora/` will not delete them. On opening history, Studiora
+imports readable legacy versions from `.studiora/history/` without deleting
+or changing the original files. It resumes a partial import without replacing
+a different snapshot at the same name. An explicit version deletion records a
+tombstone before unlinking the new snapshot so a retained or re-imported legacy
+file cannot make that version visible again. Older versions of Studio do not
+read the new version directory or these deletion records.
+
+Asset and version writes publish a complete, flushed file without replacing
+an existing destination. The directory entry is not explicitly synchronized
+against hardware or power loss. Filesystems without hard-link support reject
+new writes without replacing existing files; NTFS, APFS and filesystem-specific
+durability remain separate verification targets.

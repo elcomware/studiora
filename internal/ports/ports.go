@@ -186,7 +186,12 @@ type ProjectStore interface {
 	// ReadTree reads every file under a folder, paths relative to it.
 	// A missing folder is an empty tree.
 	ReadTree(ctx context.Context, dir string) (map[string][]byte, error)
-	// WriteTree makes a folder hold exactly files: changed files are
+	// WriteFile exclusively publishes one regular relative path in root.
+	// It returns an error matching fs.ErrExist without replacing a leaf.
+	WriteFile(ctx context.Context, root, name string, data []byte) error
+	// RemoveFile deletes one regular relative path in root, not a tree.
+	RemoveFile(ctx context.Context, root, name string) error
+	// WriteTree makes a managed build folder hold exactly files: changed files are
 	// replaced atomically one by one, stale ones removed. The folder itself
 	// stays, because a running CMS may have it mounted.
 	WriteTree(ctx context.Context, dir string, files map[string][]byte) error

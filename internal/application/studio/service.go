@@ -36,6 +36,10 @@ type Service struct {
 	// in the user's app folder; "" when there is none.
 	Library string
 
+	projectMu      sync.Mutex
+	projectWriters map[string]*projectWriter
+	libraryMu      sync.Mutex
+
 	mu                    sync.Mutex
 	open                  map[string]string // project ID → folder, for the preview handler
 	preview               map[string]cached // project ID → last saved render
@@ -138,6 +142,12 @@ type SaveResult struct {
 // SaveDesign validates and writes the design. doc.Revision must be the
 // revision the editor loaded; otherwise ports.ErrConflict.
 func (s *Service) SaveDesign(ctx context.Context, dir string, doc design.Document) (SaveResult, error) {
+	defer s.lockProject(dir)()
+	return s.saveDesign(ctx, dir, doc)
+}
+
+// saveDesign is also used by a restore that already holds the project lock.
+func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Document) (SaveResult, error) {
 	m, err := s.Store.Load(ctx, dir)
 	if err != nil {
 		return SaveResult{}, err

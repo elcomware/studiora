@@ -7,6 +7,14 @@ they bump the version and add a row to the history.
 Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 `internal/domain/project`.
 
+**History location (additive).** Named snapshots now live in `design/history/`.
+Older projects can still read the same design and manifest independently.
+The current app imports readable legacy snapshots from `.studiora/history/`
+without changing them, and records explicit removals in the durable
+history. The app retains conflicting or corrupt files for review rather
+than deleting them during migration.
+
+
 ## 2. Design document: `design/site.json` schema 1
 Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 `internal/domain/design`. The node vocabulary is part of the contract. The

@@ -109,3 +109,30 @@ func TestLibraryRefusals(t *testing.T) {
 		t.Fatalf("plugin project: %v", err)
 	}
 }
+
+func TestRemoveLibraryPreservesUnlistedLocalFiles(t *testing.T) {
+	e := newEnv()
+	e.studio.Library = t.TempDir()
+	dir := e.create(t, project.KindSite, "simple")
+	if _, err := e.studio.AddAsset(ctx, dir, "photo.png", pngBytes(t)); err != nil {
+		t.Fatal(err)
+	}
+	item, err := e.studio.SaveToLibrary(ctx, dir, "Section", design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/photo.png", "alt": "Photo"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(e.studio.Library, "assets", item.ID)
+	foreign := filepath.Join(folder, "my notes.txt")
+	if err := os.WriteFile(foreign, []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.studio.RemoveFromLibrary(ctx, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(foreign); err != nil || string(b) != "keep" {
+		t.Fatalf("unlisted file was modified: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "photo.png")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("saved asset still present: %v", err)
+	}
+}

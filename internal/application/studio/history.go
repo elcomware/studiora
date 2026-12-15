@@ -1,9 +1,12 @@
 package studio
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"sort"
 	"strings"
 	"time"
@@ -13,7 +16,7 @@ import (
 )
 
 // Design history (R22, atlas screen 36): named versions of design/site.json
-// kept in the project's .studiora/history folder. Restoring one saves it
+// kept in the project's design/history folder. Restoring one saves it
 // as the newest revision, after keeping the current design as a version,
 // so a restore can itself be undone.
 
@@ -33,6 +36,40 @@ type versionFile struct {
 // MaxVersionName is the longest version name kept.
 const MaxVersionName = 80
 
+const (
+	historyTimeFormat = "20060102-150405.000000000"
+	historyMigrated   = ".legacy-imported"
+	historyMarker     = "1\n"
+)
+
+func historyPath(name string) string    { return "design/history/" + name }
+func historyTombstone(id string) string { return ".deleted-" + id }
+
+func validHistoryID(id string) bool {
+	at, err := time.Parse(historyTimeFormat, id)
+	return err == nil && at.Format(historyTimeFormat) == id
+}
+func decodeVersion(name string, data []byte) (versionFile, bool) {
+	var f versionFile
+	id, ok := strings.CutSuffix(name, ".json")
+	if !ok || !validHistoryID(id) || json.Unmarshal(data, &f) != nil || f.ID != id || f.Design.Schema == 0 || f.Revision != f.Design.Revision {
+		return versionFile{}, false
+	}
+	return f, true
+}
+func visibleVersion(files map[string][]byte, id string) (versionFile, error) {
+	if !validHistoryID(id) || string(files[historyTombstone(id)]) == historyMarker {
+		return versionFile{}, fmt.Errorf("no version %q", id)
+	}
+	f, ok := decodeVersion(id+".json", files[id+".json"])
+	if !ok {
+		return versionFile{}, fmt.Errorf("version %q cannot be read", id)
+	}
+	return f, nil
+}
+
+// history runs under the project lock, including migration. A partial
+// copy can be resumed, and old snapshots are not written or cleaned up.
 func (s *Service) history(ctx context.Context, dir string) (map[string][]byte, error) {
 	m, err := s.Store.Load(ctx, dir)
 	if err != nil {
@@ -41,20 +78,79 @@ func (s *Service) history(ctx context.Context, dir string) (map[string][]byte, e
 	if !m.Kind.HasDesign() {
 		return nil, ErrNoDesign
 	}
-	return s.Store.ReadTree(ctx, project.Layout{Root: dir}.History())
+	l := project.Layout{Root: dir}
+	files, err := s.Store.ReadTree(ctx, l.History())
+	if err != nil {
+		return nil, err
+	}
+	if marker, ok := files[historyMigrated]; ok {
+		if string(marker) != historyMarker {
+			return nil, fmt.Errorf("invalid design history migration marker")
+		}
+		return files, nil
+	}
+	legacy, err := s.Store.ReadTree(ctx, l.LegacyHistory())
+	if err != nil {
+		return nil, err
+	}
+	if len(legacy) == 0 {
+		return files, nil
+	}
+	for name, data := range legacy {
+		f, ok := decodeVersion(name, data)
+		if !ok || string(files[historyTombstone(f.ID)]) == historyMarker {
+			continue
+		}
+		old, exists := files[name]
+		if !exists {
+			err := s.Store.WriteFile(ctx, dir, historyPath(name), data)
+			if err == nil {
+				files[name] = data
+				continue
+			}
+			if !errors.Is(err, fs.ErrExist) {
+				return nil, fmt.Errorf("import design version %q: %w", name, err)
+			}
+			current, err := s.Store.ReadTree(ctx, l.History())
+			if err != nil {
+				return nil, err
+			}
+			if string(current[historyTombstone(f.ID)]) == historyMarker {
+				continue
+			}
+			old = current[name]
+		}
+		if !bytes.Equal(old, data) {
+			return nil, fmt.Errorf("design history migration conflict for %q; neither snapshot changed", name)
+		}
+	}
+	if err := s.Store.WriteFile(ctx, dir, historyPath(historyMigrated), []byte(historyMarker)); err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, fmt.Errorf("complete design history migration: %w", err)
+	}
+	// Read markers again so an independently completed migration or deletion
+	// cannot be mistaken for a successful merge of stale snapshots.
+	current, err := s.Store.ReadTree(ctx, l.History())
+	if err != nil {
+		return nil, err
+	}
+	if string(current[historyMigrated]) != historyMarker {
+		return nil, fmt.Errorf("invalid design history migration marker")
+	}
+	return current, nil
 }
 
 // Versions lists the saved versions, newest first. A damaged file is left
 // out rather than failing the list.
 func (s *Service) Versions(ctx context.Context, dir string) ([]Version, error) {
+	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
 	out := []Version{}
 	for name, data := range files {
-		var f versionFile
-		if !strings.HasSuffix(name, ".json") || strings.Contains(name, "/") || json.Unmarshal(data, &f) != nil || f.ID+".json" != name {
+		f, ok := decodeVersion(name, data)
+		if !ok || string(files[historyTombstone(f.ID)]) == historyMarker {
 			continue
 		}
 		out = append(out, f.Version)
@@ -65,6 +161,7 @@ func (s *Service) Versions(ctx context.Context, dir string) ([]Version, error) {
 
 // SaveVersion keeps the current saved design under a name.
 func (s *Service) SaveVersion(ctx context.Context, dir, name string) (Version, error) {
+	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
 		return Version{}, err
@@ -78,21 +175,23 @@ func (s *Service) SaveVersion(ctx context.Context, dir, name string) (Version, e
 
 func (s *Service) keep(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string) (Version, error) {
 	name = clipName(name, "Untitled version")
-	at, id := s.newID(files)
-	v := Version{ID: id, Name: name, At: at, Revision: doc.Revision}
-	data, err := json.MarshalIndent(versionFile{Version: v, Design: doc}, "", "  ")
-	if err != nil {
-		return Version{}, err
+	for {
+		at, id := s.newID(files)
+		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision}
+		data, err := json.MarshalIndent(versionFile{Version: v, Design: doc}, "", "  ")
+		if err != nil {
+			return Version{}, err
+		}
+		err = s.Store.WriteFile(ctx, dir, historyPath(id+".json"), data)
+		if errors.Is(err, fs.ErrExist) {
+			files[id+".json"] = data
+			continue
+		}
+		if err != nil {
+			return Version{}, err
+		}
+		return v, nil
 	}
-	next := make(map[string][]byte, len(files)+1)
-	for k, b := range files {
-		next[k] = b
-	}
-	next[id+".json"] = data
-	if err := s.Store.WriteTree(ctx, project.Layout{Root: dir}.History(), next); err != nil {
-		return Version{}, err
-	}
-	return v, nil
 }
 
 // clipName trims a name the user typed, caps it at MaxVersionName
@@ -112,10 +211,15 @@ func clipName(name, fallback string) string {
 // nanosecond at a time until no "<id>.json" in files has it.
 func (s *Service) newID(files map[string][]byte) (time.Time, string) {
 	at := s.Clock.Now().UTC()
-	id := at.Format("20060102-150405.000000000")
-	for files[id+".json"] != nil {
+	id := at.Format(historyTimeFormat)
+	for {
+		_, exists := files[id+".json"]
+		_, deleted := files[historyTombstone(id)]
+		if !exists && !deleted {
+			break
+		}
 		at = at.Add(time.Nanosecond)
-		id = at.Format("20060102-150405.000000000")
+		id = at.Format(historyTimeFormat)
 	}
 	return at, id
 }
@@ -124,17 +228,14 @@ func (s *Service) newID(files map[string][]byte) (time.Time, string) {
 // design is kept as a version first ("Before restoring …"), then the
 // restored one is saved on top of the current revision.
 func (s *Service) RestoreVersion(ctx context.Context, dir, id string) (SaveResult, error) {
+	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
 		return SaveResult{}, err
 	}
-	data, ok := files[id+".json"]
-	if !ok || strings.ContainsAny(id, `/\`) {
-		return SaveResult{}, fmt.Errorf("no version %q", id)
-	}
-	var f versionFile
-	if err := json.Unmarshal(data, &f); err != nil {
-		return SaveResult{}, fmt.Errorf("version %q cannot be read: %w", id, err)
+	f, err := visibleVersion(files, id)
+	if err != nil {
+		return SaveResult{}, err
 	}
 	cur, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
 	if err != nil {
@@ -144,36 +245,41 @@ func (s *Service) RestoreVersion(ctx context.Context, dir, id string) (SaveResul
 		return SaveResult{}, err
 	}
 	f.Design.Revision = cur.Revision
-	return s.SaveDesign(ctx, dir, f.Design)
+	return s.saveDesign(ctx, dir, f.Design)
 }
 
 // DeleteVersion removes a saved version.
 func (s *Service) DeleteVersion(ctx context.Context, dir, id string) error {
+	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
 		return err
 	}
-	if _, ok := files[id+".json"]; !ok || strings.ContainsAny(id, `/\`) {
-		return fmt.Errorf("no version %q", id)
+	if _, err := visibleVersion(files, id); err != nil {
+		return err
 	}
-	delete(files, id+".json")
-	return s.Store.WriteTree(ctx, project.Layout{Root: dir}.History(), files)
+	// Record the deletion before unlinking so that an interrupted cleanup
+	// or even a stale migration cannot resurrect a requested removal.
+	if err := s.Store.WriteFile(ctx, dir, historyPath(historyTombstone(id)), []byte(historyMarker)); err != nil {
+		return fmt.Errorf("record deleted design version: %w", err)
+	}
+	if err := s.Store.RemoveFile(ctx, dir, historyPath(id+".json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("design version removed from history but its snapshot could not be unlinked: %w", err)
+	}
+	return nil
 }
 
 // CompareVersion lists what changed from a kept version to the current
 // saved design.
 func (s *Service) CompareVersion(ctx context.Context, dir, id string) ([]design.Change, error) {
+	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
-	data, ok := files[id+".json"]
-	if !ok || strings.ContainsAny(id, `/\`) {
-		return nil, fmt.Errorf("no version %q", id)
-	}
-	var f versionFile
-	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("version %q cannot be read: %w", id, err)
+	f, err := visibleVersion(files, id)
+	if err != nil {
+		return nil, err
 	}
 	cur, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
 	if err != nil {
