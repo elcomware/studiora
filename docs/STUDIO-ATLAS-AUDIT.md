@@ -1,5 +1,8 @@
 # Studio against the atlas, screen by screen
 
+> A list of features. The tab layout of the atlas is no longer the goal
+> ([ADR 0016](adr/0016-tool-led-ribbon.md)).
+
 The reference is the TemplateToaster atlas in `docs/reference/` (git-ignored),
 screens 01–27. Each row says what the screen shows, what Studiora has, and a
 verdict:
