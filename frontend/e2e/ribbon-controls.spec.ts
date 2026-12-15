@@ -51,7 +51,8 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(allSizes).toBeFocused();
   await expect(allSizes).toHaveAttribute("aria-pressed", "true");
   const mobile = page.locator('.inspector [data-breakpoint="mobile"]');
-  await expect(mobile).toHaveAttribute("title", "Mobile uniquement (moins de 600 px)");
+  await expect(mobile).toHaveAttribute("title", /Mobile uniquement \(moins de 600 px\).*Les valeurs héritées ne sont pas comptées/);
+  await expect(mobile).toHaveAccessibleDescription(/Réglages propres à cet appareil/);
   await tablet.click();
   await expect(tablet).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-command="box-devices"]').click();
