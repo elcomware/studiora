@@ -213,7 +213,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(await css(".cmd", "border-radius")).toBe("2px");
   expect(await css(".cmd", "font-size")).toBe("12px");
   expect(await css(".ribbon-group h4", "font-size")).toBe("11px");
-  expect(await css(".ribbon-group h4", "color")).toBe("rgb(138, 138, 138)");
+  expect(await css(".ribbon-group h4", "color")).toBe("rgb(86, 100, 118)");
   expect(await css(".ribbon-group", "border-right-color")).toBe("rgb(225, 225, 225)");
   expect(await css(".studio", "font-family")).toMatch(/^"Segoe UI"/);
   await page.locator('[data-command="select-container"]').hover();
