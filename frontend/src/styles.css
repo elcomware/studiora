@@ -502,8 +502,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .export-where code { word-break: break-all; }
 
 /* Preferences dialog (atlas screen 27). */
-.modal.prefs fieldset { border: 1px solid var(--line); border-radius: 2px; padding: 6px 10px 8px; margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
-.modal.prefs legend { font-size: 12px; color: #5f5f5f; padding: 0 4px; }
 .pref-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
 .pref-check { display: flex; align-items: center; gap: 6px; }
 .file-menu .facts.keys { grid-template-columns: 110px 1fr; margin: 8px 10px; }
@@ -514,7 +512,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .history-list li { display: flex; align-items: center; gap: 6px; padding: 5px 2px; border-bottom: 1px solid #efefef; font-size: 12px; }
 .history-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Library (R23) */
-.modal.library { width: min(520px, 92vw); }
 .library-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; border-top: 1px solid #e8e8e8; }
 .library-list li { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #efefef; font-size: 12px; }
 .library-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -565,12 +562,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 /* Site and page tools share a wide, native modal rather than taking over the Inspector. */
 .managed-dialog { color: var(--ink, #252525); border: 1px solid var(--line); box-sizing: border-box; }
 .managed-dialog::backdrop { background: rgb(18 24 31 / 42%); }
-.studio-tool-dialog { width: min(710px, calc(100vw - 28px)); max-height: min(86vh, 780px); padding: 0; overflow: hidden; }
-.studio-tool-dialog[open] { display: flex; flex-direction: column; }
-.studio-tool-header { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 13px 16px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.studio-tool-header h2 { margin: 0 0 4px; font-size: 17px; }
-.studio-tool-header p { margin: 0; }
-.studio-tool-body { padding: 14px 16px 18px; overflow: auto; min-height: 0; }
 .tool-fields { display: flex; flex-direction: column; gap: 10px; }
 .tool-fields > details { border-block-start: 1px solid var(--line); padding-block: 8px; }
 .tool-fields > details summary { cursor: pointer; font-weight: 600; }
@@ -584,7 +575,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .inspector-empty { padding: 10px 2px; }
 .inspector-empty h3 { margin: 0 0 5px; font-size: 14px; }
 .inspector-empty p { margin: 0 0 9px; }
-.studio-tool-status { border-block-start: 1px solid var(--line); padding: 7px 16px; font-size: 12px; }
 .studio-tool-issues { margin: 5px 0 0; padding-inline-start: 17px; color: #9e2424; }
 .inspector-panel-actions { display: flex; align-items: center; gap: 6px; }
 .inspector-panel-actions .link { padding: 1px 2px; }

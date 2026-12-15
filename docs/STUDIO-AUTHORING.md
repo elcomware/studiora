@@ -11,6 +11,11 @@ collapse to named menus while the remaining groups keep their commands visible.
 At the narrowest widths, **More groups** opens the remaining named menus. Escape returns from the command list to its group, or closes
 the group menu. Use **Ctrl+F1** to fold the whole ribbon.
 
+Settings, galleries, and quick actions use different dialog widths. The title
+and Close button stay visible while the fields scroll. Page Settings keeps
+page details and layout, menu placement, and search/sharing in separate tabs.
+Use Left/Right or Home/End within those tabs.
+
 - Use **Container** for stacked, horizontal or constrained groups, and for
   equal or custom-weight columns. Ordinary boxes can nest inside the
   header, content or footer. Inserting a box does not replace a template.

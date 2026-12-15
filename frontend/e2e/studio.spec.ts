@@ -13,6 +13,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // it has grown with every ribbon wave, and on a machine shared with the
   // CMS gates it took up to 300 s. Each step keeps its own short timeout.
   test.setTimeout(420_000);
+  // Exercise expanded commands here; the responsive ribbon suite covers popup access.
+  await page.setViewportSize({ width: 2400, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Build sites, themes and plugins visually" })).toBeVisible();
 
@@ -1231,7 +1233,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // the visible page title in the canvas.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
-  await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  await tool.getByRole("tab", { name: "Search and sharing" }).click();
   const publicAddress = tool.getByLabel("Public website address");
   await publicAddress.fill("https://bakery.example.test/shop/");
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -1253,7 +1255,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
   await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
-  await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
+  await tool.getByRole("tab", { name: "Search and sharing" }).click();
   await tool.getByLabel("Search title").fill("Fresh bakery in town");
   await tool.getByLabel("Search description").fill("A small bakery with daily bread.");
   await tool.getByLabel("Hide from search engines").check();

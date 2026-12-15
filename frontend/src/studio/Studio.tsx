@@ -954,7 +954,7 @@ export function Studio(props: StudioProps) {
         </div>
 
         {moveRequest && (
-          <ToolDialog title={text("move.title")} hint={text("move.hint")} focusId="move-destination"
+          <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
             onClose={() => setMoveRequest(null)} status={null}>
             {moveRevision.current?.design === moveRequest.design && moveRevision.current.view === moveRequest.view ?
               <MoveDialog design={moveRequest.design} source={moveRequest.source} onMove={({ path, position }) => {
@@ -966,6 +966,10 @@ export function Studio(props: StudioProps) {
         {tool && (
           <ToolDialog
             key={tool.panel}
+            size={["containers", "hero-patterns", "template-gallery", "structure", "assets"].includes(tool.panel) ? "gallery" :
+              ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
+            icon={tool.panel === "page-settings" ? "page" : tool.panel === "template-gallery" ? "template" :
+              tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : undefined}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :
