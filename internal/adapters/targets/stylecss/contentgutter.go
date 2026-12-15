@@ -9,11 +9,13 @@ import (
 
 // ContentGutterCSS adds responsive fallback padding only to readable blocks
 // at page-content boundaries, not to the viewport, landmarks, or full-width
-// sections. Authored padding overrides these low-specificity declarations.
+// sections. Match the canvas border-box model even on targets that otherwise
+// use content-box. Authored padding overrides these low-specificity declarations.
 func ContentGutterCSS(boundaries, blocks string) string {
 	return fmt.Sprintf(`@media (width < 1024px) {
   :root { --studiora-gutter-left: 1rem; --studiora-gutter-right: 1rem; }
   :where(%[1]s) > :where(%[2]s) {
+    box-sizing: border-box;
     padding-left: var(--studiora-gutter-left);
     padding-right: var(--studiora-gutter-right);
   }

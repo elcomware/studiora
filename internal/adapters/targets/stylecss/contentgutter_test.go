@@ -19,3 +19,14 @@ func TestReadableGutterKeepsAuthoredPaddingOnItsSideAndDevice(t *testing.T) {
 		t.Fatalf("got %s, want %s", b.String(), want)
 	}
 }
+
+func TestReadableGutterNormalizesTheBoxModelOnlyForGutterRecipients(t *testing.T) {
+	css := ContentGutterCSS(".reading-boundary", "p, .reading-group:not(.wide, .full)")
+	want := ":where(.reading-boundary) > :where(p, .reading-group:not(.wide, .full)) {\n" +
+		"    box-sizing: border-box;\n" +
+		"    padding-left: var(--studiora-gutter-left);\n" +
+		"    padding-right: var(--studiora-gutter-right);"
+	if !strings.Contains(css, want) || strings.Count(css, "box-sizing:") != 1 {
+		t.Fatalf("gutter recipients should share the canvas box model, not change full-bleed or other blocks:\n%s", css)
+	}
+}

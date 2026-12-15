@@ -36,6 +36,17 @@ separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
   and not proof of what caused the unrelated uppercase timeout. Make the
   probe a permanent regression with DATA-03 and UX-08 in Phase 1.
 
+- At `615ec3e`, [the fidelity gate](https://github.com/elcomware/studiora/actions/runs/49607647691/job/152770752402)
+  caught a phone/tablet width difference on Blank and Simple. The canvas uses
+  border-box sizing; WordPress prose was measured as content-box, reporting
+  32 px / 48 px less than the same padded box. The shared gutter rule now uses
+  border-box only on its existing recipients. The exact-scope CSS regression
+  fails before the fix; the affected adapter packages pass under `-race`.
+  A Chromium box-model fixture reproduced the 358/672 px widths and then
+  measured 390/720 px with the same 16/24 px padding and outer bounds.
+  The full installed-WordPress comparison stays unchanged and must run
+  against the fixed commit.
+
 **Read older evidence in context.** Architecture and handoff summaries describe
 older canvas reloads, planned adapters and region-led tabs. The active draft
 patches the current iframe without reloading it on ordinary edits; Drupal and
