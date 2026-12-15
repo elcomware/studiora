@@ -204,6 +204,10 @@ test("offers styling appropriate to the selected kind", async ({ page }) => {
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-image"]').click();
+  const imagePicker = page.getByRole("dialog", { name: "Add image" });
+  await imagePicker.getByRole("combobox", { name: "Image source" }).selectOption("__url");
+  await imagePicker.getByRole("textbox", { name: "Image web address" }).fill("https://example.com/example.png");
+  await imagePicker.getByRole("button", { name: "Insert image", exact: true }).click();
   await expect(inspector.getByRole("heading", { name: "Image", exact: true })).toBeVisible();
   await appearance.click();
   await expect(inspector.locator("#st-fontSize")).toHaveCount(0);

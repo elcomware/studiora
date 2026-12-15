@@ -40,6 +40,7 @@ export function NodeInspector(props: {
   doc: Doc;
   path: string;
   issues: { path: string; message: string }[];
+  onInsertImage: (into: string, index: number | undefined, type: "image" | "site-logo") => void;
   rendered?: RenderedElement;
   previewDevice: PreviewDevice;
   view: InspectorView;
@@ -63,6 +64,11 @@ export function NodeInspector(props: {
   const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
 
   const add = (type: string) => {
+    if (type === "image" || type === "site-logo") {
+      props.onInsertImage(adding === "inside" ? path : parentPath, adding === "inside" ? undefined : index + 1, type);
+      setAdding("");
+      return;
+    }
     const made = spec(type)!.make(doc);
     const r = adding === "inside" ? insert(doc, path, made) : insert(doc, parentPath, made, index + 1);
     setAdding("");
@@ -400,7 +406,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
       );
       break;
     case "image":
-      control = <ImageField id={id} value={value} onChange={props.onChange} />;
+      control = <ImageField id={id} value={value} onChange={props.onChange} required={f.required} />;
       break;
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;

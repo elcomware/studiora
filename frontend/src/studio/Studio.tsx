@@ -9,6 +9,7 @@ import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
+import { ImageSourceDialog } from "./ImageSourceDialog";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import { sameMeasurement, type RenderedElement } from "./measurements";
@@ -101,6 +102,7 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  const [imageInsert, setImageInsert] = useState<{ anchor: string; fallback: string; type?: "image" | "site-logo"; exact?: boolean; index?: number } | null>(null);
   const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
   const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
@@ -538,6 +540,7 @@ export function Studio(props: StudioProps) {
       viewGroups,
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
+      openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
       openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
@@ -562,6 +565,10 @@ export function Studio(props: StudioProps) {
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
       insertElement: (type) => {
+        if (type === "image" || type === "site-logo") {
+          if (insertionScope || selected) setImageInsert({ anchor: selected, fallback: insertionScope, type });
+          return;
+        }
         const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, spec(type)!.make(doc)) : null;
         if (r) {
           edit(r.doc, r.path);
@@ -598,6 +605,10 @@ export function Studio(props: StudioProps) {
   const activeTab = tabs.some((t) => t.id === tab && !(t.contextRelevant === false && t.empty)) ? tab : "general";
 
   const addNode = (scope: string, type: string) => {
+    if (type === "image" || type === "site-logo") {
+      setImageInsert({ anchor: "", fallback: scope, type });
+      return;
+    }
     const r = insertNear(doc, "", scope, spec(type)!.make(doc));
     if (r) edit(r.doc, r.path);
   };
@@ -945,6 +956,7 @@ export function Studio(props: StudioProps) {
                 doc={doc}
                 path={selected}
                 issues={selectedIssues}
+                onInsertImage={(fallback, index, type) => setImageInsert({ fallback, anchor: "", exact: true, index, type })}
                 rendered={rendered?.path === selected ? rendered : undefined}
                 previewDevice={previewStyleDevice(device)}
                 view={inspectorView}
@@ -971,6 +983,22 @@ export function Studio(props: StudioProps) {
                 if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
               }} /> : <p role="alert">{text("move.invalid")}</p>}
           </ToolDialog>
+        )}
+
+        {imageInsert && (
+          <ImageSourceDialog onClose={() => setImageInsert(null)} onInsert={(src) => {
+            const current = docRef.current;
+            const node = { type: imageInsert.type ?? "image", props: { src } };
+            const added = current && (imageInsert.exact ? insert(current, imageInsert.fallback, node, imageInsert.index) :
+              insertNear(current, imageInsert.anchor, imageInsert.fallback, node));
+            if (!added) return false;
+            edit(added.doc, added.path);
+            setCanvasFocus(false);
+            showProperties();
+            updateInspectorView({ tab: "content" });
+            setImageInsert(null);
+            return true;
+          }} />
         )}
 
         {source && (

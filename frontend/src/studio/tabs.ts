@@ -69,6 +69,7 @@ export type TabContext = {
   deletePage: () => void;
   insertElement: (type: string) => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
+  openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
   clipboard: DNode | null;
   copy: () => void;
@@ -428,6 +429,10 @@ function addCmd(
     keywords,
     disabled: spot.why,
     run: () => {
+      if ((type === "image" || type === "site-logo") && ctx.openImageSource) {
+        ctx.openImageSource(spot.anchor, spot.into, type);
+        return;
+      }
       const node = make ? make() : spec(type)?.make(ctx.doc);
       if (!node) return;
       const r = insertNear(ctx.doc, spot.anchor, spot.into, node);
