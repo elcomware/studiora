@@ -5,6 +5,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { isNode } from "./clipboard";
 import { spec, type DNode } from "./doc";
 import { Icon } from "./icons";
+import { ToolDialog } from "./ToolDialog";
 
 // LibraryDialog: sections saved for every project (R23, atlas screen 43).
 // Insert puts one after the selection, with the images and videos it uses
@@ -27,13 +28,6 @@ export function LibraryDialog(props: {
   useEffect(() => {
     refresh();
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) =>
-      e.key === "Escape" && !(e.target as Element | null)?.closest?.(".app-dialog") && props.onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [props]);
-
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
@@ -66,66 +60,51 @@ export function LibraryDialog(props: {
     });
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={props.onClose}>
-      <div
-        className="modal library"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="library-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="library-title">{text("library.title")}</h2>
-        <p className="muted small">{text("library.intro")}</p>
-        {error && (
-          <p className="banner error small" role="alert">
-            {error}
-          </p>
-        )}
-        {items === null ? (
-          <p className="muted small">{text("project.loading")}</p>
-        ) : items.length === 0 ? (
-          <p className="muted">{text("library.empty")}</p>
-        ) : (
-          <ul className="library-list" aria-label={text("library.savedSections")}>
-            {items.map((it) => (
-              <li key={it.id}>
-                <Icon name="library" size={20} />
-                <span>
-                  <strong>{it.name}</strong>
-                  <span className="muted small">
-                    {" "}
-                    {caption(spec(it.type)?.label ?? it.type)} · {date.format(new Date(it.savedAt))}
-                    {it.assets?.length
-                      ? ` · ${text(it.assets.length === 1 ? "library.assetOne" : "library.assetMany", { count: number.format(it.assets.length) })}`
-                      : ""}
-                  </span>
+    <ToolDialog title={text("library.title")} hint={text("library.intro")} icon="library" onClose={props.onClose}>
+      {error && (
+        <p className="banner error small" role="alert">
+          {error}
+        </p>
+      )}
+      {items === null ? (
+        <p className="muted small">{text("project.loading")}</p>
+      ) : items.length === 0 ? (
+        <p className="muted">{text("library.empty")}</p>
+      ) : (
+        <ul className="library-list" aria-label={text("library.savedSections")}>
+          {items.map((it) => (
+            <li key={it.id}>
+              <Icon name="library" size={20} />
+              <span>
+                <strong>{it.name}</strong>
+                <span className="muted small">
+                  {" "}
+                  {caption(spec(it.type)?.label ?? it.type)} · {date.format(new Date(it.savedAt))}
+                  {it.assets?.length
+                    ? ` · ${text(it.assets.length === 1 ? "library.assetOne" : "library.assetMany", { count: number.format(it.assets.length) })}`
+                    : ""}
                 </span>
-                <button
-                  className="btn small"
-                  onClick={() => insert(it)}
-                  disabled={busy || !!props.canInsert}
-                  title={props.canInsert}
-                >
-                  {text("library.insert")}
-                </button>
-                <button
-                  className="icon-btn"
-                  aria-label={text("history.deleteNamed", { name: it.name })}
-                  onClick={() => remove(it)}
-                  disabled={busy}
-                >
-                  <Icon name="trash" size={16} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="actions">
-          <button className="btn" onClick={props.onClose}>
-            {text("common.close")}
-          </button>
-        </div>
-      </div>
-    </div>
+              </span>
+              <button
+                className="btn small"
+                onClick={() => insert(it)}
+                disabled={busy || !!props.canInsert}
+                title={props.canInsert}
+              >
+                {text("library.insert")}
+              </button>
+              <button
+                className="icon-btn"
+                aria-label={text("history.deleteNamed", { name: it.name })}
+                onClick={() => remove(it)}
+                disabled={busy}
+              >
+                <Icon name="trash" size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ToolDialog>
   );
 }

@@ -1,19 +1,11 @@
+import { clickRibbonCommand } from "./fixtures/ribbon";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("builds nested header and footer layouts and a video hero without a slideshow", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Flexible regions");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Flexible regions");
 
   const frame = page.locator("iframe.canvas");
   const canvas = frame.contentFrame();
@@ -21,9 +13,8 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await expect(canvas.getByRole("banner")).toHaveCount(1);
   await frame.evaluate((iframe: HTMLIFrameElement) => Object.assign(iframe, { beforeLayout: iframe.contentDocument }));
 
-  await ribbon.getByRole("tab", { name: "Header", exact: true }).click();
-  const headerAdd = page.locator('[data-command="header-add-container"]');
-  await headerAdd.click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
+  await clickRibbonCommand(page, "header-add-container", "Site parts");
   const picker = page.getByRole("dialog", { name: "Add container" });
   await picker.getByText("Custom columns", { exact: true }).click();
   await picker.getByLabel("Column sizing").selectOption("weighted");
@@ -39,7 +30,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await expect(cells.nth(0)).not.toContainText("Cell");
   await expect(cells.nth(0)).toBeVisible();
   await cells.nth(0).click();
-  await headerAdd.click();
+  await clickRibbonCommand(page, "header-add-container", "Site parts");
   await picker.getByRole("button", { name: "Add stacked group" }).click();
   const identity = cells.nth(0).locator(".group.is-stack");
   await expect(identity).toHaveAttribute("data-studiora-selected", "");
@@ -50,9 +41,9 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await expect(identity.locator(":scope > .icon")).toHaveCount(1);
   await expect(identity.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
   await expect(identity.locator(":scope > p")).toHaveCount(1);
-  await ribbon.getByRole("tab", { name: "Header", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await cells.nth(1).click();
-  await headerAdd.click();
+  await clickRibbonCommand(page, "header-add-container", "Site parts");
   await picker.locator('[data-container-choice="4"]').click();
   await expect(cells.nth(1).locator(":scope > .columns > .column")).toHaveCount(4);
   await expect(canvas.getByRole("banner")).toHaveCount(1);
@@ -69,13 +60,13 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await submenu.hover();
   await expect(submenu.getByRole("link", { name: "New link", exact: true })).toBeVisible();
 
-  await ribbon.getByRole("tab", { name: "Footer", exact: true }).click();
-  await page.locator('[data-command="footer-add-container"]').click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
+  await clickRibbonCommand(page, "footer-add-container", "Site parts");
   await picker.locator('[data-container-choice="group-row"]').click();
   await expect(canvas.locator('.group.is-row[data-studiora-selected][data-studiora^="part:footer/"]')).toHaveCount(1);
 
-  await ribbon.getByRole("tab", { name: "Slideshow", exact: true }).click();
-  await page.locator('[data-command="add-hero"]').click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
+  await clickRibbonCommand(page, "add-hero", "Ready-made sections");
   const hero = canvas.locator('section[data-studiora="page:home/0"]');
   await expect(hero).toHaveAttribute("data-studiora-selected", "");
   const inspector = page.locator("aside.inspector");

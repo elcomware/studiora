@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 // Captures Studio's ribbon, tab by tab, for side-by-side review against the
 // TemplateToaster reference atlas. Run it with
@@ -7,17 +8,7 @@ import { expect, test } from "@playwright/test";
 test("capture the ribbon for look-and-feel review", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Project name").fill("Look Review");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.screenshot({ path: "test-results/look/00-gallery.png" });
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Look Review");
   await expect(page.getByText("All changes saved")).toBeVisible();
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   const tabs = ribbon.getByRole("tab");
@@ -35,7 +26,7 @@ test("capture the ribbon for look-and-feel review", async ({ page }) => {
   await page
     .getByRole("menu", { name: "File" })
     .getByRole("menuitem", { name: /^Project info/ })
-    .hover();
+    .click();
   await page.waitForTimeout(200);
   await page.screenshot({ path: "test-results/look/99-file-info.png" });
   await page.keyboard.press("Escape");

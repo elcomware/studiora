@@ -121,11 +121,161 @@ func TestListAndQuoteMatchTheCanvas(t *testing.T) {
 		design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "q"}})
 	css := customCSS(d)
 	for _, want := range []string{
-		":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-left: 1.5em; }",
+		":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }",
 		":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("missing %q", want)
 		}
+	}
+}
+
+func TestAlignmentCSSAppliesToThePortableBlockWrappers(t *testing.T) {
+	d := loadStarter(t, "simple")
+	button := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Learn more", "url": "/about", "alignSelf": "end", "alignSelf@mobile": "auto",
+	}}
+	image := design.Node{Type: design.NodeImage, Props: map[string]string{
+		"src": "https://example.com/photo.png", "alt": "Building", "alignSelf": "end",
+	}}
+	group := design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"layout": "row", "alignItems": "start", "alignItems@mobile": "center",
+	}, Children: []design.Node{button, image}}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, group)
+	b := compileStarterTheme(t, d)
+	part := string(b.Files["my-site/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "alignment", part)
+	css := customCSS(d)
+	for _, want := range []string{
+		":root ." + stylecss.Class(group) + " { align-items: flex-start; }",
+		":root .wp-block-buttons:has(> ." + stylecss.Class(button) + ") { align-self: flex-end; }",
+		":root ." + stylecss.Class(image) + " { align-self: flex-end; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %s from compiled theme CSS", want)
+		}
+	}
+	for _, want := range []string{"wp-block-group " + stylecss.Class(group), "wp-block-image " + stylecss.Class(image), "wp-block-button " + stylecss.Class(button)} {
+		if !strings.Contains(part, want) {
+			t.Errorf("missing %s from compiled block markup", want)
+		}
+	}
+}
+
+func TestDirectionalButtonSpacingUsesTheOuterBlockForMargins(t *testing.T) {
+	d := loadStarter(t, "simple")
+	button := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Learn more", "url": "/about", "paddingX": "12px", "paddingRight": "10px",
+		"margin": "0 auto", "marginLeft@mobile": "8px",
+	}}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, button)
+	css := customCSS(d)
+	class := stylecss.Class(button)
+	wrapper := ":root .wp-block-buttons:has(> ." + class + ")"
+	link := ":root ." + class + " .wp-block-button__link"
+	for _, want := range []string{
+		link + " { padding-left: 12px; padding-right: 12px; padding-right: 10px; }",
+		wrapper + " { margin: 0 auto; }",
+		"@media (width < 600px) {\n  " + wrapper + " { margin-left: 8px; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in theme CSS", want)
+		}
+	}
+	if strings.Contains(css, link+" { margin") {
+		t.Errorf("margin should move the button block, not the styled link")
+	}
+}
+
+func TestShortPageFooterUsesNativeTemplatePart(t *testing.T) {
+	d := loadStarter(t, "simple")
+	b := compileStarterTheme(t, d)
+	tpl := string(b.Files["my-site/templates/page.html"])
+	checkBlocks(t, "page", tpl)
+	if !strings.Contains(tpl, `"area":"footer","className":"studiora-footer-region","slug":"footer"`) {
+		t.Fatalf("the native footer template part is not marked for page flow:\n%s", tpl)
+	}
+	if !strings.Contains(customCSS(d), ".wp-site-blocks:has(> :is(main, .wp-block-post-content, .with-sidebar) ~ :is(footer, .studiora-footer-region))") {
+		t.Fatal("the exported shell should expand only when content precedes a site footer")
+	}
+}
+
+func TestContainerWidthPresetsUseNativeBlockAlignment(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{"containerWidth": "full"}, Children: []design.Node{
+		{Type: design.NodeGroup, Props: map[string]string{"containerWidth": "content"}},
+		{Type: design.NodeColumns, Props: map[string]string{"containerWidth": "wide"}, Children: []design.Node{{Type: design.NodeColumn}}},
+	}})
+	b := compileStarterTheme(t, d)
+	part := string(b.Files["my-site/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "container widths", part)
+	for _, want := range []string{`"align":"full"`, `"align":"wide"`, "wp-block-group alignfull", "wp-block-columns alignwide", `"className":"studiora-width-content"`} {
+		if !strings.Contains(part, want) {
+			t.Errorf("missing %q from native blocks", want)
+		}
+	}
+}
+
+func TestResponsiveContentGuttersLeaveNativeFullWidthBlocksAlone(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	css := customCSS(doc)
+	for _, fragment := range []string{
+		".wp-block-post-content) > :where(h1",
+		":not(main, .alignfull, .alignwide",
+		"padding-right: var(--studiora-gutter-right)",
+		"--studiora-gutter-right: 1.5rem",
+	} {
+		if !strings.Contains(css, fragment) {
+			t.Errorf("missing responsive gutter contract: %s", fragment)
+		}
+	}
+}
+
+func TestOptionalOuterRegionsCompileToNativePartsInTemplateOrder(t *testing.T) {
+	d := loadStarter(t, "simple")
+	for _, region := range []struct {
+		area design.PartArea
+		text string
+	}{
+		{design.AreaBeforeHeader, "Today’s opening hours"},
+		{design.AreaAfterFooter, "Legal and copyright"},
+	} {
+		d.Parts = append(d.Parts, design.Part{
+			ID: string(region.area), Area: region.area, Name: region.text,
+			Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": region.text}}},
+		})
+	}
+	for i := range d.Templates {
+		tpl := &d.Templates[i]
+		if tpl.ID == "page" {
+			tpl.Nodes = append([]design.Node{{Type: design.NodePart, Props: map[string]string{"ref": "before-header"}}}, tpl.Nodes...)
+			tpl.Nodes = append(tpl.Nodes, design.Node{Type: design.NodePart, Props: map[string]string{"ref": "after-footer"}})
+		}
+	}
+	b := compileStarterTheme(t, d)
+	tpl := string(b.Files["my-site/templates/page.html"])
+	checkBlocks(t, "page", tpl)
+	last := -1
+	for _, value := range []string{
+		`"className":"studiora-before-header","slug":"before-header"`,
+		`"area":"header","slug":"header"`, `<!-- wp:post-content`,
+		`"className":"studiora-footer-region","slug":"footer"`,
+		`"className":"studiora-after-footer","slug":"after-footer"`,
+	} {
+		i := strings.Index(tpl, value)
+		if i <= last {
+			t.Fatalf("template region %q missing or not in order:\n%s", value, tpl)
+		}
+		last = i
+	}
+	for _, part := range d.Parts[len(d.Parts)-2:] {
+		content := string(b.Files["my-site/parts/"+part.ID+".html"])
+		checkBlocks(t, part.ID, content)
+		if !strings.Contains(content, part.Name) {
+			t.Fatalf("missing authored content for %s", part.ID)
+		}
+	}
+	if tpl := string(b.Files["my-site/templates/index.html"]); strings.Contains(tpl, "before-header") || strings.Contains(tpl, "after-footer") {
+		t.Fatal("unused outer parts must not render in templates")
 	}
 }

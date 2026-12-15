@@ -13,7 +13,9 @@ const english: Pick<ReturnType<typeof useText>, "caption" | "text" | "number"> =
 
 describe("Structure tool", () => {
   it("describes nested groups, known and custom rows, and individual column widths", () => {
-    expect(describeStructureNode({ type: "group", children: [makeRow("2")] }, english)).toBe("studio.structureElementOne");
+    expect(describeStructureNode({ type: "group", children: [makeRow("2")] }, english)).toBe("inspector.kindStack · studio.structureElementOne");
+    expect(describeStructureNode({ type: "group", props: { tag: "header", layout: "row" } }, english))
+      .toBe("<header> · inspector.kindRow · studio.structureElementCount:0");
     expect(describeStructureNode(makeRow("2"), english)).toBe("Two equal cells");
     expect(describeStructureNode(makeRow("33-67"), english)).toBe("Narrow and wide · studio.structureCellCount:2");
     expect(describeStructureNode({ type: "columns", children: [{ type: "column", props: { width: "15%" } }] }, english))

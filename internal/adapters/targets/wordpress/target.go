@@ -127,6 +127,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out = append(out, seoIssues(src)...)
 	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
 	out = append(out, anchorCollisions(src)...)
+	out = append(out, menuArtworkIssues(src.Design)...)
 	out = append(out, postIssues(src.Design)...)
 	return append(out, tableIssues(src.Design)...)
 }

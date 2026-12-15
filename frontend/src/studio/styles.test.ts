@@ -1,6 +1,6 @@
 import styleGo from "../../../internal/domain/design/style.go?raw";
 import { describe, expect, it } from "vitest";
-import { inheritedStyle, matchesRenderedStyle, previewStyleDevice, styleCount, styleKey, styleProps, wholeProps } from "./styles";
+import { inspectorStyleTab, inheritedStyle, matchesRenderedStyle, previewStyleDevice, styleCount, styleKey, styleProps, wholeProps } from "./styles";
 
 // The Go table is the authority: same keys, kinds and allowed values.
 describe("style properties", () => {
@@ -18,6 +18,33 @@ describe("style properties", () => {
       expect(ts[g.key].kind, g.key).toBe(g.kind);
       expect(ts[g.key].values, g.key).toEqual(g.values);
     }
+  });
+
+  it("gives every authored style one Inspector lens", () => {
+    const tabs = (keys: string[]) => keys.map(inspectorStyleTab);
+    expect(tabs(["boxWidth", "boxHeight", "minWidth", "maxHeight", "padding", "margin", "hidden"]))
+      .toEqual(Array(7).fill("layout"));
+    expect(tabs(["background", "backgroundVideo", "fontFamily", "gradientAngle", "shadow", "borderRadius"]))
+      .toEqual(Array(6).fill("appearance"));
+    expect(tabs(["rotate", "animation", "animationDelay"])).toEqual(Array(3).fill("motion"));
+    expect(styleProps.every(({ key }) => ["layout", "appearance", "motion"].includes(inspectorStyleTab(key)))).toBe(true);
+  });
+
+  it("inherits spacing from side, axis and shorthand without taking mobile into desktop", () => {
+    const node = { type: "button", props: {
+      padding: "2px 4px 8px 12px", paddingX: "16px", "paddingLeft@mobile": "6px",
+      "padding@tablet": "18px 24px", "marginTop@desktop": "-6px",
+    } };
+    expect(inheritedStyle(node, "paddingLeft", "mobile")).toBe("16px");
+    expect(inheritedStyle(node, "paddingX", "mobile")).toBe("16px");
+    expect(inheritedStyle(node, "paddingTop", "mobile")).toBe("2px");
+    expect(inheritedStyle(node, "paddingBottom", "mobile")).toBe("8px");
+    expect(inheritedStyle(node, "paddingLeft", "desktop")).toBe("24px");
+    expect(inheritedStyle(node, "paddingY", "desktop")).toBe("18px");
+    expect(matchesRenderedStyle(node, "paddingX", "", "mobile")).toBe(false);
+    expect(matchesRenderedStyle(node, "paddingRight", "", "mobile")).toBe(true);
+    expect(matchesRenderedStyle(node, "paddingRight", "", "desktop")).toBe(false);
+    expect(matchesRenderedStyle(node, "margin", "", "desktop")).toBe(false);
   });
 
   it("mirror design.WholeProps", () => {

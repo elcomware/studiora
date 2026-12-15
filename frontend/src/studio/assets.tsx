@@ -24,6 +24,16 @@ export const useAssetsContext = () => useContext(AssetsContext);
 export const assetRef = (name: string) => `assets/${name}`;
 export const assetOf = (value: string) => (value.startsWith("assets/") ? value.slice("assets/".length) : "");
 
+export function isMediaWebAddress(value: string): boolean {
+  if (!/^https?:\/\/[^/\s]/i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export type MediaKind = "image" | "video";
 type UploadKind = MediaKind | "sharing-image" | "font" | "any";
 const accepts: Record<UploadKind, string> = {
@@ -123,7 +133,7 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
   if (!assets) return null;
   return (
     <>
-      <button onClick={() => input.current?.click()} disabled={busy}>
+      <button type="button" onClick={() => input.current?.click()} disabled={busy}>
         <Icon name="upload" size={16} />{" "}
         {busy
           ? text("asset.uploading")
@@ -237,11 +247,33 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
 
 // MediaField: pick an image or video from the project, upload one, or
 // type a web address.
-function MediaField(props: { id: string; value: string; onChange: (v: string) => void; kind: Exclude<UploadKind, "any"> }) {
+function MediaField(props: { id: string; value: string; onChange: (v: string) => void; kind: Exclude<UploadKind, "any">; required?: boolean; showUploadError?: boolean }) {
   const assets = useAssetsContext();
   const { text } = useText();
   const current = assetOf(props.value);
-  const choice = current || (props.value ? "__url" : "");
+  const [editingWeb, setEditingWeb] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  // Undo or another command can restore a file while this field is mounted.
+  useEffect(() => {
+    if (current) {
+      setEditingWeb(false);
+      setDraft(null);
+    }
+  }, [current]);
+  const choice = editingWeb ? "__url" : current || (props.value ? "__url" : "");
+  const webValue = draft ?? (current ? "" : props.value);
+  const webInvalid = !!props.required && draft !== null && !isMediaWebAddress(webValue.trim());
+  const choose = (value: string) => {
+    setDraft(null);
+    setEditingWeb(value === "__url");
+    if (value === "__url") {
+      // A required media element keeps the last valid file while the
+      // user replaces its address. The picker can start an empty draft.
+      if (!props.required) props.onChange("");
+    } else {
+      props.onChange(value ? assetRef(value) : "");
+    }
+  };
   const video = props.kind === "video";
   const sharing = props.kind === "sharing-image";
   return (
@@ -256,9 +288,9 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
       <select
         id={props.id}
         value={choice}
-        onChange={(e) => props.onChange(e.target.value === "__url" ? "https://" : e.target.value ? assetRef(e.target.value) : "")}
+        onChange={(e) => choose(e.currentTarget.value)}
       >
-        <option value="">{text("asset.none")}</option>
+        <option value="" disabled={props.required}>{text(props.required ? "asset.chooseSource" : "asset.none")}</option>
         {assets?.list
           .filter((a) => a.kind !== "font" && isVideo(a) === video && (!sharing || sharingImage(a.name)))
           .map((a) => (
@@ -271,18 +303,29 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
       {!sharing && choice === "__url" && (
         <input
           aria-label={text(video ? "asset.videoURL" : "asset.imageURL")}
-          value={props.value}
+          value={webValue}
           placeholder="https://…"
-          onChange={(e) => props.onChange(e.target.value)}
+          aria-invalid={webInvalid || undefined}
+          aria-describedby={webInvalid ? `${props.id}-address-hint` : undefined}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            const clean = value.trim();
+            const commit = !props.required || isMediaWebAddress(clean);
+            setDraft(commit && clean === value ? null : value);
+            setEditingWeb(true);
+            if (commit) props.onChange(clean);
+          }}
         />
       )}
-      <UploadButton kind={props.kind} label={text("asset.uploadEllipsis")} onUploaded={(a) => props.onChange(assetRef(a.name))} />
+      <UploadButton kind={props.kind} label={text("asset.uploadEllipsis")} onUploaded={(a) => choose(a.name)} />
+      {webInvalid && <small id={`${props.id}-address-hint`} className="muted">{text("asset.addressHint")}</small>}
+      {(props.showUploadError || props.required) && assets?.error && <p className="banner error small" role="alert">{assets.error}</p>}
     </div>
   );
 }
 
 // ImageField: pick an image from the project, upload one, or type a URL.
-export const ImageField = (props: { id: string; value: string; onChange: (v: string) => void }) => (
+export const ImageField = (props: { id: string; value: string; onChange: (v: string) => void; required?: boolean; showUploadError?: boolean }) => (
   <MediaField {...props} kind="image" />
 );
 

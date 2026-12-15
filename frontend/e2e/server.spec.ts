@@ -12,27 +12,23 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
 
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).first().click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Project name").fill("Corner Bakery");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Project name", { exact: true }).fill("Corner Bakery");
+  await page.getByText("Platform and starter", { exact: true }).click();
+  await page.getByLabel("Starting point", { exact: true }).selectOption("simple");
 
-  // No folder dialog in a browser: the path is typed, and bad paths are refused.
-  const location = page.getByRole("textbox", { name: /^Location/ });
+  // Server paths refer to a folder on the server, not the browser device.
+  const location = page.getByLabel("Server project folder", { exact: true });
+  const create = page.getByRole("button", { name: "Create and open editor", exact: true });
   await location.fill("Sites");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await create.click();
   await expect(page.getByRole("alert")).toContainText("must be a full path");
   await location.fill(parent + "/typo");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await create.click();
   await expect(page.getByRole("alert")).toContainText("does not exist");
   await location.fill(parent);
-  await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("heading", { name: "Corner Bakery" })).toBeVisible();
+  await create.click();
+  await expect(page).toHaveURL(/\/\?studio=/);
 
-  // Studio opens in the same tab, in place of the list (ADR 0010).
-  await page.getByRole("button", { name: "Open Studio" }).click();
   const studio = page;
   await expect(studio.getByText("All changes saved")).toBeVisible({ timeout: 15_000 });
   expect(context.pages()).toHaveLength(1);

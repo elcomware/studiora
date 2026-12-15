@@ -107,3 +107,86 @@ func TestMobileOverridesDoNotCascadeToLargerScreens(t *testing.T) {
 		}
 	}
 }
+
+func TestAlignItemsAreStyledAndSurviveResponsiveLayoutChanges(t *testing.T) {
+	n := design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"layout": "row", "alignItems": "end", "layout@tablet": "stack",
+		"alignItems@mobile": "start", "alignItems@desktop": "stretch",
+	}}
+	if Props(n)["alignItems"] != "end" || Class(n) == "" {
+		t.Fatal("container alignment must be emitted as a node style")
+	}
+	var b strings.Builder
+	opts.Rules(&b, tokens, n.Type, ".x", Props(n))
+	for _, want := range []string{
+		".x { align-items: flex-end; }",
+		"@media (width < 600px) {\n  .x { align-items: flex-start; }",
+		"@media (min-width: 600px) {\n  .x { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; }",
+		"@media (min-width: 1024px) {\n  .x { align-items: stretch; }",
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, b.String())
+		}
+	}
+}
+
+func TestIndividualAlignmentTargetsTheLayoutItem(t *testing.T) {
+	n := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"alignSelf": "end", "alignSelf@mobile": "auto", "padding": "1rem",
+	}}
+	var b strings.Builder
+	opts.NodeRules(&b, tokens, n, ".button", ".button-wrapper")
+	for _, want := range []string{
+		".button { padding: 1rem; }", ".button-wrapper { align-self: flex-end; }",
+		"@media (width < 600px) {\n  .button-wrapper { align-self: auto; }",
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, b.String())
+		}
+	}
+}
+
+func TestDirectionalSpacingUsesTheCorrectBoxAndCascades(t *testing.T) {
+	n := design.Node{Type: design.NodeButton, Props: map[string]string{
+		"padding": "1px", "paddingX": "md", "paddingLeft": "8px", "paddingBottom": "2px", "paddingY@mobile": "3px",
+		"margin": "0", "marginY": "5px", "marginTop": "-6px", "marginX@tablet": "auto", "marginRight@desktop": "0",
+	}}
+	var b strings.Builder
+	opts.NodeRules(&b, tokens, n, ".button", ".item")
+	css := b.String()
+	for _, want := range []string{
+		".button { padding: 1px; padding-left: P(md); padding-right: P(md); padding-bottom: 2px; padding-left: 8px; }",
+		"@media (width < 600px) {\n  .button { padding-top: 3px; padding-bottom: 3px; }",
+		".item { margin: 0; margin-top: 5px; margin-bottom: 5px; margin-top: -6px; }",
+		"@media (min-width: 600px) {\n  .item { margin-left: auto; margin-right: auto; }",
+		"@media (min-width: 1024px) {\n  .item { margin-right: 0; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing %q in:\n%s", want, css)
+		}
+	}
+	if strings.Contains(css, ".button { margin") {
+		t.Errorf("margin is applied to the inner button as well:\n%s", css)
+	}
+	b.Reset()
+	n.Props = map[string]string{"margin": "1rem"}
+	opts.NodeRules(&b, tokens, n, ".button", ".item")
+	if got, want := b.String(), ".button { margin: 1rem; }\n"; got != want {
+		t.Errorf("legacy margin output changed: got %q, want %q", got, want)
+	}
+}
+
+func TestDirectionalSpacingHigherScopeWinsOverEarlierSide(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeButton, ".x", map[string]string{
+		"paddingTop": "4px", "paddingLeft": "5px", "paddingX@mobile": "6px",
+		"padding@tablet": "7px", "paddingRight@tablet": "9px", "paddingY@desktop": "10px",
+	})
+	want := ".x { padding-left: 5px; padding-top: 4px; }\n" +
+		"@media (width < 600px) {\n  .x { padding-left: 6px; padding-right: 6px; }\n}\n" +
+		"@media (min-width: 600px) {\n  .x { padding: 7px; padding-right: 9px; }\n}\n" +
+		"@media (min-width: 1024px) {\n  .x { padding-top: 10px; padding-bottom: 10px; }\n}\n"
+	if got := b.String(); got != want {
+		t.Errorf("earlier scopes must not be copied into higher scopes:\n%s\nwant:\n%s", got, want)
+	}
+}

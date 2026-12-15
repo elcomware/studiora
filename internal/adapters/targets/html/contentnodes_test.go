@@ -76,3 +76,56 @@ func TestRichTextNeverCopiesRaw(t *testing.T) {
 		t.Errorf("invalid rich text must fall back to the plain text, got %q", got)
 	}
 }
+
+func TestListMarkersSharePreviewAndStaticStyles(t *testing.T) {
+	d := contentDoc(t)
+	for _, ordered := range []bool{false, true} {
+		props := map[string]string{"marker": "arrow"}
+		if ordered {
+			props["ordered"], props["start"] = "true", "7"
+		}
+		d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeList, Props: props, Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "One"}},
+		}})
+	}
+	for _, preview := range []bool{true, false} {
+		files := compile(t, ports.Source{Design: d, Preview: preview}).Files
+		home := string(files["site/index.html"])
+		css := string(files["site/"+Stylesheet])
+		for _, want := range []string{
+			`<ul class="list studiora-marker-arrow"`, `<ol class="list" start="7"`,
+		} {
+			if !strings.Contains(home, want) {
+				t.Errorf("preview=%v: markup lacks %q", preview, want)
+			}
+		}
+		for _, want := range []string{`ul.studiora-marker-arrow > li`, `ul.studiora-marker-arrow:dir(rtl) > li`, `list-style-type: "→  "`, `list-style-type: "←  "`} {
+			if !strings.Contains(css, want) {
+				t.Errorf("preview=%v: stylesheet lacks %q", preview, want)
+			}
+		}
+	}
+}
+
+func TestWaveDividerExport(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{"style": "wave", "boxHeight": "36px"}})
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	files := compile(t, ports.Source{Design: d}).Files
+	if !strings.Contains(string(files["site/index.html"]), `class="separator is-style-wave st-`) {
+		t.Fatal("wave is not a styled semantic rule")
+	}
+	var css string
+	for path, b := range files {
+		if strings.HasSuffix(path, ".css") {
+			css += string(b)
+		}
+	}
+	for _, want := range []string{".separator:where(.is-style-wave)", "clip-path: polygon(", "height: 36px"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("styles lack %s", want)
+		}
+	}
+}

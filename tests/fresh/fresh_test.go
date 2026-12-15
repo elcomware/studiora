@@ -193,7 +193,13 @@ func portableContent(d *design.Document) []string {
 	d.Pages[1].SEO = &design.PageSEO{NoIndex: true}
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
-		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset"}},
+		design.Node{Type: design.NodeList, Props: map[string]string{"marker": "check"}, Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked list item"}},
+		}},
+		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset", "caption": "Harbour at sunrise"}},
+		design.Node{Type: design.NodeDetails, Props: map[string]string{"summary": "Delivery information"}, Children: []design.Node{
+			{Type: design.NodeParagraph, Props: map[string]string{"text": "Ships in two days."}},
+		}},
 		design.Node{Type: design.NodeContactForm, Props: map[string]string{
 			"nameLabel": "Your full name", "submitLabel": "Send test enquiry", "privacyPage": d.Pages[1].ID,
 		}},
@@ -201,7 +207,10 @@ func portableContent(d *design.Document) []string {
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft
 	d.Menus[0].Name = "Imported Studiora Navigation"
-	d.Menus[0].Items[0].Items = []design.MenuItem{{Label: "Imported nested link", Page: d.Pages[1].ID}}
+	d.Pages[1].Nodes = append(d.Pages[1].Nodes, design.Node{
+		Type: design.NodeHeading, Props: map[string]string{"text": "Imported Company Story", "anchor": "company-story"},
+	})
+	d.Menus[0].Items[0].Items = []design.MenuItem{{Label: "Imported nested link", Page: d.Pages[1].ID, Anchor: "company-story"}}
 	return nil
 }
 
@@ -216,6 +225,10 @@ func styleHeader(d *design.Document) []string {
 	}
 	n.Props["padding"] = "roomy"
 	n.Props["padding@tablet"] = "3rem"
+	n.Props["alignItems"] = "start"
+	n.Children = append(n.Children, design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Read our story", "url": "/about/", "alignSelf": "end",
+	}})
 	cls := stylecss.Class(*n)
 	// S2: a sticky header with tagline, social links and a copyright line.
 	d.Meta.Description = "Fresh from the oven"
@@ -244,7 +257,8 @@ func styleHeader(d *design.Document) []string {
 		`aria-label="Organic"`, "<th>Loaf</th>",
 		cls,
 		"--wp--preset--spacing--roomy: 2.5rem",
-		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); }",
+		":root ." + cls + " { padding: var(--wp--preset--spacing--roomy); align-items: flex-start; }",
+		"Read our story", "align-self: flex-end",
 		":root ." + cls + " { padding: 3rem; }",
 	}
 }

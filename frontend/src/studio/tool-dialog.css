@@ -1,0 +1,216 @@
+.modal.studio-tool-dialog {
+  --tool-width: 680px;
+  --tool-gutter: clamp(12px, 2.5vw, 22px);
+  --tool-chrome: #f4f5f7;
+  inline-size: min(var(--tool-width), calc(100vw - 24px));
+  max-inline-size: none;
+  max-block-size: min(820px, calc(100vh - 28px));
+  max-block-size: min(820px, calc(100dvh - 28px));
+  padding: 0;
+  overflow: hidden;
+  margin: auto;
+  background: var(--surface);
+  box-shadow: 0 14px 40px rgb(18 24 31 / 23%);
+}
+.modal.studio-tool-compact { --tool-width: 460px; }
+.modal.studio-tool-gallery { --tool-width: 860px; }
+.modal.studio-tool-dialog[open] { display: flex; flex-direction: column; }
+/* A tabbed form is one workspace; the chosen pane must not resize it. */
+.modal.studio-tool-stable {
+  block-size: min(560px, calc(100vh - 28px));
+  block-size: min(560px, calc(100dvh - 28px));
+}
+.studio-tool-stable .studio-tool-body { flex: 1 1 auto; scrollbar-gutter: stable; }
+
+.studio-tool-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: none;
+  min-inline-size: 0;
+  padding: 13px var(--tool-gutter);
+  background: var(--tool-chrome);
+  border-block-end: 1px solid var(--line);
+}
+.studio-tool-heading { flex: 1; min-inline-size: 0; }
+.studio-tool-header h2 { margin: 1px 0 0; font-size: 17px; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.studio-tool-header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.studio-tool-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 31px;
+  block-size: 31px;
+  flex: none;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.studio-tool-icon .icon { color: currentColor; }
+.studio-tool-icon .icon-fill { display: none; }
+.studio-tool-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.studio-tool-close:hover:not(:disabled) { color: var(--text); background: var(--hover); border-color: var(--line); }
+.studio-tool-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 15px var(--tool-gutter) 18px;
+}
+.studio-tool-body > :first-child { margin-block-start: 0; }
+.studio-tool-body > :last-child { margin-block-end: 0; }
+.studio-tool-body .field.compact > :is(input:not([type="checkbox"], [type="radio"], [type="color"]), select) { min-height: 30px; min-inline-size: 0; }
+.studio-tool-body .field.compact > label { color: var(--text); }
+.studio-tool-body :is(select, textarea, code) { max-inline-size: 100%; }
+.studio-tool-body :is(p, small, code) { overflow-wrap: anywhere; }
+.studio-tool-body > :is(.choices, .export-how) { min-inline-size: 0; }
+.studio-tool-body .export-where { flex-wrap: wrap; }
+.studio-tool-body .export-where > .grow { min-inline-size: min(100%, 150px); }
+.studio-tool-body .export-where > button { flex: none; }
+.studio-tool-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  gap: 8px;
+  min-block-size: 43px;
+  padding: 7px var(--tool-gutter);
+  background: var(--tool-chrome);
+  border-block-start: 1px solid var(--line);
+}
+.studio-tool-status { min-inline-size: 0; flex: 1; font-size: 12px; }
+.studio-tool-status .save { white-space: normal; }
+.studio-tool-status .save::before {
+  content: "";
+  display: inline-block;
+  inline-size: 6px;
+  block-size: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  vertical-align: .12em;
+  background: currentColor;
+}
+.studio-tool-status .save.saved { color: #356751; }
+.studio-tool-status .save.dirty, .studio-tool-status .save.saving { color: var(--accent); }
+.studio-tool-status .save.invalid, .studio-tool-status .save.error, .studio-tool-status .save.conflict { color: #9e2424; }
+.studio-tool-status .save button { margin-inline-start: 6px; }
+.studio-tool-status .studio-tool-issues { max-block-size: min(22vh, 104px); overflow: auto; }
+.studio-tool-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.studio-tool-dialog .library-list { max-height: none; overflow: visible; }
+.studio-tool-dialog .library-list li { padding-block: 8px; }
+.studio-tool-dialog .library-list li > span { white-space: normal; overflow-wrap: anywhere; }
+
+.page-settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-inline: var(--tool-gutter);
+  background: var(--surface);
+  border-block-end: 1px solid var(--line);
+  position: sticky;
+  z-index: 1;
+  inset-block-start: -15px;
+  margin: -15px calc(-1 * var(--tool-gutter)) 3px;
+}
+.page-settings-tabs button {
+  min-inline-size: 0;
+  min-block-size: 38px;
+  padding: 5px 4px;
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.page-settings-tabs button > span { overflow-wrap: anywhere; }
+.page-settings-tabs button[aria-selected="true"] { border-block-end-color: var(--accent); color: var(--accent); font-weight: 600; }
+.page-settings-tabs button:hover:not(:disabled) { background: var(--hover); }
+.page-settings-pane:not([hidden]) { display: grid; gap: 11px; min-inline-size: 0; }
+.page-settings-pane > .property-section {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+}
+.page-settings-pane .property-section-fields { padding: 12px; }
+.page-settings-pane > :is(p, h3) { margin: 0; }
+.page-settings-pane > h3 { font-size: 13px; }
+.page-settings-form {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-inline-size: 0;
+  max-inline-size: 530px;
+}
+.studio-tool-body .page-settings-form textarea { min-block-size: 84px; }
+.page-settings-form > .field { min-inline-size: 0; }
+.page-settings-form input[type="checkbox"] { width: auto; }
+.page-settings-pane .tool-row { justify-content: flex-start; }
+@media (min-width: 620px) {
+  .page-settings-pane .property-section:first-child .property-section-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.preferences-form { display: grid; gap: 14px; }
+.preferences-form .pref-row { display: grid; gap: 4px; margin: 0; }
+.preferences-form .pref-row select { min-height: 30px; }
+.preferences-form fieldset {
+  display: grid;
+  gap: 7px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.preferences-form legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
+.page-settings-tabs button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+.page-settings-tabs button .icon { flex: none; color: currentColor; }
+.page-settings-tabs button .icon-fill { display: none; }
+.page-settings-pane .page-settings-form > .field > ul { margin: 0; padding-inline-start: 19px; }
+.page-settings-pane .page-settings-form .tool-row > button:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--pressed-line);
+}
+
+.website-settings-tabs {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.website-settings-pane { padding-block-start: 12px; }
+.website-settings-group { display: grid; gap: 9px; min-inline-size: 0; }
+.website-settings-group > :is(h3, p) { margin: 0; }
+.website-settings-group > h3 { font-size: 13px; }
+.website-settings-group .field > button { align-self: flex-start; }
+.website-settings-pane .image-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+}
+.website-settings-pane .image-field > select { grid-area: 1 / 1; min-inline-size: 0; }
+.website-settings-pane .image-field > button {
+  grid-area: 1 / 2;
+  justify-self: end;
+  min-block-size: 30px;
+  padding: 4px 9px;
+}
+.website-settings-pane .image-field > :is(img, input:not([hidden]), small, p) { grid-column: 1 / -1; min-inline-size: 0; }
+@media (max-width: 540px) {
+  .website-settings-tabs button .icon { display: none; }
+}

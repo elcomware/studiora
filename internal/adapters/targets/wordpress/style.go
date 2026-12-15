@@ -118,6 +118,9 @@ func customCSS(d *design.Document) string {
 	var b strings.Builder
 	t := d.Tokens
 	b.WriteString(layoutCSS(d))
+	b.WriteString(stylecss.FooterFlowCSS(".wp-site-blocks", ":is(main, .wp-block-post-content, .with-sidebar)", "var(--wp-admin--admin-bar--height, 0px)"))
+	// WordPress's global root block gap should not detach an optional site strip from its immediate neighbor.
+	b.WriteString(stylecss.OuterStripFlowCSS(":root .wp-site-blocks"))
 	b.WriteString(depthLayoutCSS(d))
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
@@ -137,6 +140,19 @@ func customCSS(d *design.Document) string {
 	if t.ScrollToTop {
 		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")"))
 	}
+	b.WriteString(`:root .is-layout-constrained > .wp-block-post-content:where(:has(> :is(.wp-block-group, .wp-block-columns):is(.alignwide, .alignfull))) { max-width: none; }
+`)
+	b.WriteString(stylecss.ContentGutterCSS(
+		".wp-site-blocks > main, .wp-block-post-content",
+		"h1, h2, h3, h4, h5, h6, p, .studiora-contact, :is(.studiora-width-content, .wp-block-group.is-layout-constrained):not(main, .alignfull, .alignwide, :has(> .wp-block-post-content, > .with-sidebar))",
+	))
+	b.WriteString(stylecss.ContainerWidthCSS(
+		":root .studiora-width-content:where(:not(.alignwide, .alignfull))",
+		":root :where(.wp-block-group, .wp-block-columns).alignwide",
+		":root :where(.wp-block-group, .wp-block-columns).alignfull",
+		"--wp--style--global--content-size", "--wp--style--global--wide-size",
+	))
+	b.WriteString(stylecss.WaveDividerCSS(":root .wp-block-separator:where(.is-style-wave)"))
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
 	}
@@ -147,7 +163,15 @@ func customCSS(d *design.Document) string {
 	}
 	linkReach(&b, t)
 	for _, r := range stylecss.Collect(d) {
-		styleOpts.Rules(&b, t, r.Node.Type, nodeSelector(r.Node, r.Class), withoutAssets(stylecss.Props(r.Node)))
+		sel := nodeSelector(r.Node, r.Class)
+		item := sel
+		if r.Node.Type == design.NodeButton {
+			item = ":root .wp-block-buttons:has(> ." + r.Class + ")"
+		}
+		n := r.Node
+		n.Props = withoutAssets(stylecss.Props(n))
+		styleOpts.NodeRules(&b, t, n, sel, item)
+		stylecss.AuthoredGutterRules(&b, sel, n)
 	}
 	stylecss.WriteEntranceKeyframes(&b, d)
 	if consent.Uses(d) || consent.UsesRatio(d) {

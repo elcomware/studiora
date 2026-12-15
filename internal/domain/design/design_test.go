@@ -97,6 +97,21 @@ func TestValidateCatchesBrokenReferencesAndUnsafeValues(t *testing.T) {
 	}
 }
 
+func TestMenuSectionValidation(t *testing.T) {
+	d := load(t, "simple")
+	item := &d.Menus[0].Items[0]
+	item.Anchor = "no-longer-present"
+	if err := d.Validate(); err != nil {
+		t.Fatalf("moving or removing a section must not make the site uneditable: %v", err)
+	}
+	item.Anchor = "#bad"
+	expectIssue(t, d, "section anchor must be a slug")
+	item.Anchor, item.Page, item.URL = "present", "", "#present"
+	expectIssue(t, d, "a section anchor requires a page destination")
+	item.Page = "home"
+	expectIssue(t, d, "not both")
+}
+
 func TestSafeURL(t *testing.T) {
 	for _, u := range []string{"https://a.example", "/about/", "#top", "mailto:a@b.c", "tel:+1"} {
 		if !SafeURL(u) {

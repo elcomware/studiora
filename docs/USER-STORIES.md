@@ -2,7 +2,7 @@
 
 **1,114 stories · one design, any CMS**
 
-Version 2 · 15 December 2026 · checked against the active branch, draft PR #19, at `f93b8e0`
+Version 2 · 15 December 2026 · implementation snapshot audited at `f93b8e0`; see [STATUS](STATUS.md) for later evidence and the merged PR #19.
 
 Studiora is a visual builder. People design a site once, in a form that belongs to no CMS. An **adapter** then turns that design into native parts for one CMS. Today there are adapters for WordPress, WooCommerce, Drupal and static HTML. Joomla is planned, and more will follow.
 
@@ -88,7 +88,7 @@ Part 2 holds the stories for the adapters themselves. Start there when you add a
 
 | Wish | Stories | Today |
 |---|---|---|
-| A clear ribbon, like InDesign | DEV-RIB-01 to DEV-RIB-28, DEV-TAB-01 to DEV-TAB-12 | The active branch has one led by tools, as decided in [ADR 0016](adr/0016-tool-led-ribbon.md). It fits from 1,024 px. |
+| A clear ribbon, like InDesign | DEV-RIB-01 to DEV-RIB-28, DEV-TAB-01 to DEV-TAB-12 | The tool-led ribbon baseline landed in PR #19. [ADR 0016](adr/0016-tool-led-ribbon.md) records the separate Container, Elements and Components groups to verify in the ribbon phase. |
 | Sections and containers, horizontal and vertical | DEV-CON-01 to DEV-CON-06 | Stacked, horizontal and centred groups |
 | Number of columns and rows | DEV-CON-02, DEV-CON-03, DEV-ROW-04 | Eight column layouts and custom ones. No rows or grid. |
 | Rows and columns inside a horizontal stack | DEV-ROW-01, DEV-ROW-02 | Through the Add window only |
@@ -296,11 +296,11 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 **Look and feel:** Calm, dense and quiet, like InDesign: 32 px controls, one accent colour, thin outline icons, no gradients, panels that remember where I left them.
 
 - [ ] **DEV-RIB-01** · Must · Studio · **Partly built**  
-  As a developer, when I open any page, I want a ribbon across the top with tabs for Home, Insert, Layout, Design, Content, Data, Review and View, so that I always know where a tool lives.  
+  As a developer, when I open any page, I want a ribbon across the top with task-specific tabs, so that I always know where a tool lives.  
   *How it works:* Each tab shows named groups separated by thin rules, and switching tabs takes under 100 ms with no layout jump.
 - [ ] **DEV-RIB-02** · Must · Studio · **Partly built**  
-  As a developer, when I open the Insert tab, I want containers, text, media, lists, dividers, forms and prefab sections each in their own labelled group, so that I can see everything I can add without digging through menus.  
-  *How it works:* Every group shows its 4 to 6 most used items as icons with labels and a small arrow that opens the full gallery.
+  As a developer, when I add something, I want separate tabs for Container, Elements and Components, so I can find the right tool without opening an oversized general Insert tab.  
+  *How it works:* Container offers layout boxes and nesting; Elements offers individual text, media, lists and dividers; Components offers ready-made sections, reusable parts and structured items such as tables and forms. Each command has one home in a labelled group. Visible tools and labelled group menus remain reachable with a keyboard at 1,024, 1,366 and 1,920 px in English and French.
 - [ ] **DEV-RIB-03** · Must · Studio · **Partly built**  
   As a developer, when I select something on the canvas, I want a contextual tab to appear for that kind of element, such as Container, Image, List or Divider, so that the right tools come to me.  
   *How it works:* The tab appears at the right end in the accent colour and goes away when I deselect; it never steals focus while I type.

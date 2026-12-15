@@ -1,6 +1,7 @@
 import { AssetsPanel, FontFileField, ImageField, ShareImageField } from "./assets";
 import { MenuEditor } from "./MenuEditor";
-import { useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
 import {
   applyPartPreset,
   alternateLanguage,
@@ -95,6 +96,7 @@ export function SitePanel(
     panel: Exclude<Panel, "page-settings" | "structure">;
     menuId?: string;
     partId?: string;
+    focusId?: string;
     onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
   },
 ) {
@@ -125,7 +127,7 @@ export function SitePanel(
         }[props.panel];
   return (
     <div className="tool-fields">
-      {Body ? <Body doc={props.doc} onChange={props.onChange} initialMenuId={props.menuId} partId={props.partId} /> : <AssetsPanel onInsert={props.onInsertImage} />}
+      {Body ? <Body key={props.panel === "site" ? props.focusId : undefined} doc={props.doc} onChange={props.onChange} initialMenuId={props.menuId} partId={props.partId} focusId={props.focusId} /> : <AssetsPanel onInsert={props.onInsertImage} />}
     </div>
   );
 }
@@ -601,8 +603,8 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
   const canAdd = languageTag.test(candidate) && label.trim().length > 0 && !duplicate && !reserved;
   const change = (next: NonNullable<Doc["site"]>["locales"]) => onChange(updateSite(doc, { locales: next }));
   return (
-    <details>
-      <summary>{text("panel.contentLanguages")}</summary>
+    <section className="website-settings-group">
+      <h3>{text("panel.contentLanguages")}</h3>
       <p className="muted">{text("panel.contentLanguagesHelp")}</p>
       {locales.map((locale) => {
         const used = (doc.pages ?? []).some((p) => alternateLanguage(doc, p) === locale.tag);
@@ -641,56 +643,113 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
           setDirection("ltr");
         }}>{text("panel.addContentLanguage")}</button>
       </div>
-    </details>
+    </section>
   );
 }
 
-function SiteSettingsPanel({ doc, onChange }: PanelProps) {
-  const { text } = useText();
+type WebsiteTab = "language" | "branding" | "search" | "storefront" | "code";
+
+function websiteTabForField(field?: string): WebsiteTab {
+  if (field === "site-icon" || field === "site-thumbnail") return "branding";
+  if (field?.startsWith("site-seo-")) return "search";
+  if (field?.startsWith("site-store-") && ready.storefront) return "storefront";
+  if (field === "site-css" || field === "site-js") return "code";
+  return "language";
+}
+
+function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: string }) {
+  const { caption, text } = useText();
   const site = doc.site ?? {};
   const set = (patch: Parameters<typeof updateSite>[1]) => onChange(updateSite(doc, patch));
+  const tabId = useId();
+  const tabList = useRef<HTMLDivElement>(null);
+  const [activeTab, setActiveTab] = useState(() => websiteTabForField(focusId));
+  // Reset the previous pane’s scroll when switching tabs, not when a
+  // shortcut first opens the modal at an explicitly focused control.
+  const previousTab = useRef(activeTab);
+  useLayoutEffect(() => {
+    if (previousTab.current !== activeTab) {
+      tabList.current?.closest(".studio-tool-body")?.scrollTo({ top: 0 });
+      previousTab.current = activeTab;
+    }
+  }, [activeTab]);
+  const tabs: { id: WebsiteTab; label: string; icon: IconName }[] = [
+    { id: "language", label: text("panel.language"), icon: "defaults" },
+    { id: "branding", label: text("websiteSettings.branding"), icon: "logo" },
+    { id: "search", label: text("panel.seo"), icon: "search" },
+    ...(ready.storefront ? [{ id: "storefront", label: text("websiteSettings.storefront"), icon: "template" } as const] : []),
+    { id: "code", label: text("websiteSettings.code"), icon: "code" },
+  ];
+  const pane = (id: WebsiteTab, children: ReactNode) => (
+    <section className="website-settings-pane page-settings-pane" role="tabpanel" id={`${tabId}-${id}-panel`}
+      aria-labelledby={`${tabId}-${id}`} hidden={activeTab !== id}>
+      <div className="page-settings-form">{children}</div>
+    </section>
+  );
   return (
-    <>
-      <div className="field compact">
-        <label htmlFor="site-language">{text("panel.language")}</label>
-        <input
-          id="site-language"
-          disabled={!!site.locales?.length}
-          list="site-languages"
-          placeholder="en"
-          value={site.language ?? ""}
-          onChange={(e) => set({ language: e.target.value.trim() })}
-        />
-        <datalist id="site-languages">
-          {languages.map((l) => (
-            <option key={l} value={l} />
-          ))}
-        </datalist>
+    <div className="website-settings-fields">
+      <div ref={tabList} className="page-settings-tabs website-settings-tabs" role="tablist" aria-label={caption(panelTitles.site)}
+        onKeyDown={(event) => {
+          const index = tabs.findIndex((tab) => event.target === document.getElementById(`${tabId}-${tab.id}`));
+          if (index < 0) return;
+          const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+          const arrow = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+            arrow ? (index + arrow + tabs.length) % tabs.length : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          setActiveTab(tabs[next].id);
+          document.getElementById(`${tabId}-${tabs[next].id}`)?.focus();
+        }}>
+        {tabs.map(({ id, label, icon }) => <button key={id} type="button" role="tab" id={`${tabId}-${id}`}
+          aria-controls={`${tabId}-${id}-panel`} aria-selected={activeTab === id}
+          tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)}>
+          <Icon name={icon} size={14} /><span>{label}</span>
+        </button>)}
       </div>
-      <div className="field compact">
-        <label htmlFor="site-direction">{text("panel.direction")}</label>
-        <select
-          id="site-direction"
-          value={site.direction ?? ""}
-          onChange={(e) => set({ direction: e.target.value as "" | "ltr" | "rtl" })}
-        >
-          <option value="">{text("panel.leftToRight")}</option>
-          <option value="rtl">{text("panel.rightToLeft")}</option>
-        </select>
-      </div>
-      <ContentLanguages doc={doc} onChange={onChange} />
-      <div className="field compact">
-        <label htmlFor="site-icon">{text("panel.favicon")}</label>
-        <ImageField id="site-icon" value={site.icon ?? ""} onChange={(v) => set({ icon: v })} />
-        <small className="muted">{text("panel.faviconAdvice")}</small>
-      </div>
-      <div className="field compact">
-        <label htmlFor="site-thumbnail">{text("panel.themeThumbnail")}</label>
-        <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
-        <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
-      </div>
-      <details>
-        <summary>{text("panel.seo")}</summary>
+      {pane("language", <>
+        <div className="field compact">
+          <label htmlFor="site-language">{text("panel.language")}</label>
+          <input
+            id="site-language"
+            disabled={!!site.locales?.length}
+            list="site-languages"
+            placeholder="en"
+            value={site.language ?? ""}
+            onChange={(e) => set({ language: e.target.value.trim() })}
+          />
+          <datalist id="site-languages">
+            {languages.map((l) => (
+              <option key={l} value={l} />
+            ))}
+          </datalist>
+        </div>
+        <div className="field compact">
+          <label htmlFor="site-direction">{text("panel.direction")}</label>
+          <select
+            id="site-direction"
+            value={site.direction ?? ""}
+            onChange={(e) => set({ direction: e.target.value as "" | "ltr" | "rtl" })}
+          >
+            <option value="">{text("panel.leftToRight")}</option>
+            <option value="rtl">{text("panel.rightToLeft")}</option>
+          </select>
+        </div>
+        <ContentLanguages doc={doc} onChange={onChange} />
+      </>)}
+      {pane("branding", <>
+        <div className="field compact">
+          <label htmlFor="site-icon">{text("panel.favicon")}</label>
+          <ImageField id="site-icon" value={site.icon ?? ""} onChange={(v) => set({ icon: v })} />
+          <small className="muted">{text("panel.faviconAdvice")}</small>
+        </div>
+        <div className="field compact">
+          <label htmlFor="site-thumbnail">{text("panel.themeThumbnail")}</label>
+          <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
+          <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
+        </div>
+      </>)}
+      {pane("search", <>
         <div className="field compact">
           <label htmlFor="site-seo-address">{text("panel.seoAddress")}</label>
           <input
@@ -710,33 +769,35 @@ function SiteSettingsPanel({ doc, onChange }: PanelProps) {
             onChange={(shareImage) => set({ seo: { ...site.seo, shareImage } })}
           />
         </div>
-      </details>
-      {ready.storefront && <StorefrontLayoutFields doc={doc} onChange={onChange} />}
-      <div className="field compact">
-        <label htmlFor="site-css">{text("panel.css")}</label>
-        <textarea
-          id="site-css"
-          className="code"
-          rows={6}
-          spellCheck={false}
-          value={site.customCss ?? ""}
-          onChange={(e) => set({ customCss: e.target.value })}
-        />
-        <small className="muted">{text("panel.cssAdvice")}</small>
-      </div>
-      <div className="field compact">
-        <label htmlFor="site-js">JavaScript</label>
-        <textarea
-          id="site-js"
-          className="code"
-          rows={6}
-          spellCheck={false}
-          value={site.customJs ?? ""}
-          onChange={(e) => set({ customJs: e.target.value })}
-        />
-        <small className="muted">{text("panel.jsAdvice")}</small>
-      </div>
-    </>
+      </>)}
+      {ready.storefront && pane("storefront", <StorefrontLayoutFields doc={doc} onChange={onChange} />)}
+      {pane("code", <>
+        <div className="field compact">
+          <label htmlFor="site-css">{text("panel.css")}</label>
+          <textarea
+            id="site-css"
+            className="code"
+            rows={6}
+            spellCheck={false}
+            value={site.customCss ?? ""}
+            onChange={(e) => set({ customCss: e.target.value })}
+          />
+          <small className="muted">{text("panel.cssAdvice")}</small>
+        </div>
+        <div className="field compact">
+          <label htmlFor="site-js">JavaScript</label>
+          <textarea
+            id="site-js"
+            className="code"
+            rows={6}
+            spellCheck={false}
+            value={site.customJs ?? ""}
+            onChange={(e) => set({ customJs: e.target.value })}
+          />
+          <small className="muted">{text("panel.jsAdvice")}</small>
+        </div>
+      </>)}
+    </div>
   );
 }
 
@@ -746,8 +807,8 @@ function StorefrontLayoutFields({ doc, onChange }: PanelProps) {
   const { text } = useText();
   const layouts = (doc.templates ?? []).filter((tpl) => findFirst(doc, `template:${tpl.id}`, "content"));
   return (
-    <details>
-      <summary>{text("panel.storefront")}</summary>
+    <section className="website-settings-group">
+      <h3>{text("panel.storefront")}</h3>
       <p className="muted small">{text("panel.storefrontHelp")}</p>
       {storeRoles.map((role) => (
         <div className="field compact" key={role}>
@@ -767,7 +828,7 @@ function StorefrontLayoutFields({ doc, onChange }: PanelProps) {
         </div>
       ))}
       <ProductFields doc={doc} onChange={onChange} />
-    </details>
+    </section>
   );
 }
 

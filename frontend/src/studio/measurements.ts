@@ -1,4 +1,4 @@
-export type MeasurementKind = "length" | "box" | "fontSize" | "number" | "angle";
+export type MeasurementKind = "length" | "box" | "fontSize" | "number" | "angle" | "integer";
 
 type StepOptions = {
   kind: MeasurementKind;
@@ -12,7 +12,7 @@ const plain = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 export function normalizeMeasurement(value: string, kind: MeasurementKind): string {
   const trimmed = value.trim();
-  if (kind === "number" || kind === "angle" || !trimmed) return trimmed;
+  if (kind === "number" || kind === "angle" || kind === "integer" || !trimmed) return trimmed;
   return trimmed.split(/\s+/).map((part) => {
     if (!plain.test(part)) return part;
     const n = Number(part);
@@ -23,18 +23,18 @@ export function normalizeMeasurement(value: string, kind: MeasurementKind): stri
 // Nudge numeric values in their current units. A step on a design token is
 // explicit: use its numeric value; typing a token still keeps its link.
 export function stepMeasurement(value: string, direction: 1 | -1, options: StepOptions): string | null {
-  const unitless = options.kind === "number" || options.kind === "angle";
+  const unitless = options.kind === "number" || options.kind === "angle" || options.kind === "integer";
   const step = (input: string): string | null => {
     const resolved = options.resolve?.(input) ?? input;
     const m = scalar.exec(resolved);
     if (!m) return null;
     const n = Number(m[1]);
-    if (!Number.isFinite(n) || (unitless && m[2])) return null;
+    if (!Number.isFinite(n) || (unitless && m[2]) || (options.kind === "integer" && !Number.isInteger(n))) return null;
     const unit = unitless ? "" : m[2] ?? "px";
     const increment = options.kind === "angle" ? 5
       : options.kind === "number" || ["rem", "em", "ch"].includes(unit) ? 0.1 : 1;
-    const lower = options.kind === "angle" ? -180 : options.allowNegative ? -Infinity : 0;
-    const upper = options.kind === "angle" ? 180 : options.kind === "number" ? 9.9 : Infinity;
+    const lower = options.kind === "angle" ? -180 : options.kind === "integer" ? -9999 : options.allowNegative ? -Infinity : 0;
+    const upper = options.kind === "angle" ? 180 : options.kind === "integer" ? 9999 : options.kind === "number" ? 9.9 : Infinity;
     const next = Math.max(lower, Math.min(upper, n + direction * increment));
     const rounded = Math.round(next * 1000) / 1000;
     if ((rounded - n) * direction < 0) return null;
@@ -56,9 +56,12 @@ export type RenderedElement = {
   hasBackgroundImage: boolean;
 };
 
-export function measureElement(element: Element, path: string): RenderedElement | null {
+export function measureElement(element: Element, path: string, marginOnItem = false): RenderedElement | null {
   const css = element.ownerDocument.defaultView?.getComputedStyle(element);
   if (!css || !element.getClientRects().length) return null;
+  const margin = marginOnItem && element.parentElement
+    ? element.ownerDocument.defaultView?.getComputedStyle(element.parentElement) ?? css : css;
+  const equal = (a: string, b: string) => a === b ? a : "";
   const bound = element.getBoundingClientRect();
   // offset sizes describe the unrotated CSS border box. The scaled iframe is
   // presentation chrome, not a change to the authored size.
@@ -72,12 +75,21 @@ export function measureElement(element: Element, path: string): RenderedElement 
     values: {
       boxWidth: css.width,
       boxHeight: css.height,
+      position: css.position,
+      offsetTop: css.top, offsetRight: css.right, offsetBottom: css.bottom, offsetLeft: css.left,
+      zIndex: css.zIndex,
       minWidth: css.minWidth,
       maxWidth: css.maxWidth,
       minHeight: css.minHeight,
       maxHeight: css.maxHeight,
       padding: css.padding,
-      margin: css.margin,
+      margin: margin.margin,
+      paddingTop: css.paddingTop, paddingRight: css.paddingRight,
+      paddingBottom: css.paddingBottom, paddingLeft: css.paddingLeft,
+      paddingX: equal(css.paddingLeft, css.paddingRight), paddingY: equal(css.paddingTop, css.paddingBottom),
+      marginTop: margin.marginTop, marginRight: margin.marginRight,
+      marginBottom: margin.marginBottom, marginLeft: margin.marginLeft,
+      marginX: equal(margin.marginLeft, margin.marginRight), marginY: equal(margin.marginTop, margin.marginBottom),
       borderWidth: css.borderTopWidth,
       borderRadius: css.borderRadius,
       background: css.backgroundColor,

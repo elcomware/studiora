@@ -1,9 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, type Doc, type PostView } from "./doc";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { measureElement, type RenderedElement } from "./measurements";
+import { usesItemMargin } from "./spacingModel";
+import type { DragMove } from "./dragMove";
+import "./canvas-view.css";
+import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
+import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
 
 // The iframe is a persistent, scriptless canvas. Go renders the current
@@ -16,6 +21,8 @@ const GRID_STEP = 24;
 const overlayCSS = `
 @media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
 [data-studiora] { cursor: pointer; }
+[data-studiora][data-canvas-writing], [data-studiora][data-canvas-writing] * { cursor: text; }
+p[data-studiora]:empty { min-block-size: 1lh; }
 :where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
   min-block-size: 34px; min-inline-size: min(100%, 28px); outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
 }
@@ -24,24 +31,42 @@ const overlayCSS = `
 }
 [data-studiora]:hover { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
+[data-move-target="inside"] { outline: 3px solid #3858e9 !important; outline-offset: -2px; }
+[data-move-target="before"] { box-shadow: 0 -3px 0 #3858e9 !important; }
+[data-move-target="after"] { box-shadow: 0 3px 0 #3858e9 !important; }
+[data-move-axis="inline"][data-move-target="before"], [data-move-axis="inline-reverse"][data-move-target="after"] {
+  box-shadow: -3px 0 0 #3858e9 !important;
+}
+[data-move-axis="inline"][data-move-target="after"], [data-move-axis="inline-reverse"][data-move-target="before"] {
+  box-shadow: 3px 0 0 #3858e9 !important;
+}
 [data-studiora-issue] { outline: 2px solid #dc2626 !important; outline-offset: 2px; }
 `;
 
 export function Canvas(props: {
   projectID: string;
+  previewOnly?: boolean;
   design: Doc;
   pageId: string;
   view: PostView;
   selected: string;
   issuePaths: string[];
   // width is the device width the page is laid out at; when the stage is
-  // narrower the page is scaled down to fit, so desktop styles (1024px and
+  // narrower Fit scales the page down, so desktop styles (1024px and
   // up) show as they will on a desktop.
   width: number;
+  zoom?: number | null;
+  onScale?: (scale: number) => void;
+  placeGuide?: MutableRefObject<((axis: keyof Guides) => void) | undefined>;
   onSelect: (path: string) => void;
+  onCommitText?: (path: string, value: WritingValue) => void;
+  textCommand?: CanvasTextCommand;
+  finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string) => void;
   onDeleteAt?: (path: string) => void;
+  onMoveAt?: (path: string, displayed?: Doc) => void;
+  dragMove?: DragMove;
   onKeyDown?: (event: KeyboardEvent) => void;
   // Rulers along the top and left, in the page's own pixels; guides are
   // lines at page positions (x from the left, y from the top of the page),
@@ -72,6 +97,47 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
+  const writingRef = useRef(writing);
+  writingRef.current = writing;
+  const startWriting = (path: string, at?: { x: number; y: number }) => {
+    const live = current.current;
+    const shown = appliedView.current;
+    if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view) return;
+    const node = getNode(live.design, path), rendered = getNode(shown.design, path);
+    const el = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
+    if (!el || !node || node.type !== rendered?.type || node.props?.text !== rendered.props?.text ||
+      node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6")) return;
+    setContext(null);
+    writingRef.current.begin(el, path, node.type, text("writing.text"), at);
+  };
+  const startRef = useRef(startWriting);
+  startRef.current = startWriting;
+  useLayoutEffect(() => {
+    const command = props.textCommand;
+    if (!command || !document) return;
+    command.current = path => startRef.current(path);
+    return () => { command.current = undefined; };
+  }, [props.textCommand, document]);
+
+  useLayoutEffect(() => {
+    const finish = props.finishWriting;
+    if (!finish) return;
+    finish.current = () => writingRef.current.finish();
+    return () => { finish.current = undefined; };
+  }, [props.finishWriting]);
+  useLayoutEffect(() => {
+    const active = writingRef.current.session.current;
+    if (active && active.path !== props.selected) writingRef.current.finish(false);
+  }, [props.selected, props.pageId, props.view]);
+  const displayedDesign = () => {
+    const shown = appliedView.current, wanted = current.current;
+    return shown?.design === wanted.design && shown.pageId === wanted.pageId && shown.view === wanted.view ? shown.design : undefined;
+  };
+  const moveAt = (path: string) => {
+    const design = displayedDesign();
+    current.current.onMoveAt?.(design ? path : "", design);
+  };
   const revealNext = useRef(false);
   const selectWithoutReveal = useRef(false);
   const requestMeasure = useRef<() => void>();
@@ -122,7 +188,9 @@ export function Canvas(props: {
           if (node) observer.observe(node);
           target = node;
         }
-        onMeasure?.(node ? measureElement(node, selected) : null);
+        const authored = appliedView.current && getNode(appliedView.current.design, selected);
+        const itemMargin = authored?.type === "button" && usesItemMargin(authored.props);
+        onMeasure?.(node ? measureElement(node, selected, itemMargin) : null);
       });
     }
     requestMeasure.current = queue;
@@ -147,22 +215,35 @@ export function Canvas(props: {
     const overlay = doc.createElement("style");
     overlay.setAttribute("data-canvas-overlay", "");
     overlay.textContent = overlayCSS;
-    doc.head.appendChild(overlay);
+    if (!props.previewOnly) doc.head.appendChild(overlay);
     const track = () => {
       setScrollY(win.scrollY);
       setPageHeight(doc.documentElement.scrollHeight);
     };
     const select = (event: MouseEvent) => {
       if (event.button !== 0) return;
+      if (current.current.previewOnly && (event.target as Element | null)?.closest?.("details > summary")) return;
+      const active = writingRef.current.session.current;
+      if (active?.element.contains(event.target as Node)) {
+        if ((event.target as Element | null)?.closest?.("a")) event.preventDefault();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
+      if (!writingRef.current.finish()) return;
+      if (current.current.previewOnly) return;
       const el = (event.target as Element | null)?.closest?.("[data-studiora]");
       setContext(null);
       onSelect.current(el?.getAttribute("data-studiora") ?? "");
     };
+    const doubleClick = (event: MouseEvent) => {
+      if (event.button !== 0 || current.current.previewOnly) return;
+      const path = (event.target as Element | null)?.closest?.("[data-studiora]")?.getAttribute("data-studiora");
+      if (path) startRef.current(path, { x: event.clientX, y: event.clientY });
+    };
     const blockSubmit = (event: SubmitEvent) => event.preventDefault();
     const openContext = (path: string, x: number, y: number) => {
-      if (!current.current.onAddAt && !current.current.onDeleteAt) return;
+      if (!current.current.onAddAt && !current.current.onDeleteAt && !current.current.onMoveAt) return;
       if (path !== current.current.selected) {
         selectWithoutReveal.current = true;
         onSelect.current(path);
@@ -170,12 +251,26 @@ export function Canvas(props: {
       setContext({ path, x, y });
     };
     const rightClick = (event: MouseEvent) => {
+      if (writingRef.current.session.current?.element.contains(event.target as Node)) return;
+      if (!writingRef.current.finish()) { event.preventDefault(); return; }
       const path = (event.target as Element | null)?.closest?.("[data-studiora]")?.getAttribute("data-studiora");
       if (!path) { setContext(null); return; }
       event.preventDefault();
       openContext(path, event.clientX, event.clientY);
     };
     const shortcut = (event: KeyboardEvent) => {
+      if (writingRef.current.session.current) {
+        if (event.key === "Escape" && !event.isComposing && !writingRef.current.session.current.composing) {
+          event.preventDefault();
+          event.stopPropagation();
+          writingRef.current.finish(true, true);
+        }
+        return; // composition and local typing undo stay in the editor
+      }
+      if (event.key === "F2" && current.current.selected && !current.current.previewOnly) {
+        startRef.current(current.current.selected);
+        if (writingRef.current.session.current) { event.preventDefault(); return; }
+      }
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
         const path = current.current.selected;
         const el = path && doc.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
@@ -188,7 +283,31 @@ export function Canvas(props: {
       }
       current.current.onKeyDown?.(event);
     };
+    const blockNativeDrag = (event: DragEvent) => event.preventDefault();
+    const targetAt = (event: DragEvent) => displayedDesign()
+      ? (event.target as Element | null)?.closest?.("[data-studiora]") : null;
+    const dragOver = (event: DragEvent) => {
+      // Do not let dropped links, files or text navigate the iframe.
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+      const target = targetAt(event);
+      if (target) current.current.dragMove?.hover(event, target.getAttribute("data-studiora")!, target);
+      else current.current.dragMove?.clearTarget();
+    };
+    const drop = (event: DragEvent) => {
+      event.preventDefault();
+      const target = targetAt(event);
+      if (current.current.dragMove) current.current.dragMove.drop(event, target?.getAttribute("data-studiora") ?? "", target ?? doc.documentElement);
+    };
+    const dragLeave = (event: DragEvent) => {
+      if (!event.relatedTarget) current.current.dragMove?.clearTarget();
+    };
+    doc.addEventListener("dragstart", blockNativeDrag, true);
+    doc.addEventListener("dragover", dragOver, true);
+    doc.addEventListener("dragleave", dragLeave, true);
+    doc.addEventListener("drop", drop, true);
     doc.addEventListener("click", select, true);
+    doc.addEventListener("dblclick", doubleClick, true);
     doc.addEventListener("contextmenu", rightClick, true);
     doc.addEventListener("submit", blockSubmit, true);
     doc.addEventListener("keydown", shortcut, true);
@@ -210,7 +329,9 @@ export function Canvas(props: {
         const next = current.current;
         if (draft.design !== next.design || draft.pageId !== next.pageId || draft.view !== next.view) return;
         const previous = appliedView.current;
-        updateCanvas(doc, result);
+        if (writingRef.current.session.current && (previous?.pageId !== draft.pageId || previous?.view !== draft.view))
+          writingRef.current.finish(false);
+        updateCanvas(doc, result, !next.previewOnly);
         originalDirection.current = result.direction;
         applyDirection(doc);
         if (previous && (previous.pageId !== draft.pageId || previous.view !== draft.view)) win.scrollTo(0, 0);
@@ -233,13 +354,18 @@ export function Canvas(props: {
       worker.current = undefined;
       observer.disconnect();
       overlay.remove();
+      doc.removeEventListener("dragstart", blockNativeDrag, true);
+      doc.removeEventListener("dragover", dragOver, true);
+      doc.removeEventListener("dragleave", dragLeave, true);
+      doc.removeEventListener("drop", drop, true);
       doc.removeEventListener("click", select, true);
+      doc.removeEventListener("dblclick", doubleClick, true);
       doc.removeEventListener("contextmenu", rightClick, true);
       doc.removeEventListener("submit", blockSubmit, true);
       doc.removeEventListener("keydown", shortcut, true);
       win.removeEventListener("scroll", track);
     };
-  }, [document, endpoint]);
+  }, [document, endpoint, props.previewOnly]);
 
   const { design, pageId, view } = props;
   useEffect(() => { setContext(null); }, [pageId, view]);
@@ -248,7 +374,7 @@ export function Canvas(props: {
     const previous = lastEdit.current;
     const path = props.selected;
     lastEdit.current = { design, pageId, view, selected: path };
-    if (!document || !path || path !== previous.selected || previous.design === design ||
+    if (writingRef.current.session.current?.path === path || !document || !path || path !== previous.selected || previous.design === design ||
       previous.pageId !== pageId || previous.view !== view ||
       appliedView.current?.pageId !== pageId || appliedView.current.view !== view) return;
     const before = getNode(previous.design, path), after = getNode(design, path);
@@ -267,10 +393,10 @@ export function Canvas(props: {
     return () => cancelAnimationFrame(id);
   }, [document, design, pageId, view, retry]);
 
-  const stage = useRef<HTMLDivElement>(null);
+  const pan = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const el = stage.current;
+    const el = pan.current;
     if (!el) return;
     const measure = () => {
       const cs = getComputedStyle(el);
@@ -282,17 +408,55 @@ export function Canvas(props: {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const scale = room.w > 0 ? Math.min(1, room.w / props.width) : 1;
+  }, [props.rulers]);
+  const scale = props.zoom != null ? props.zoom / 100 : room.w > 0 ? Math.min(1, room.w / props.width) : 1;
+  useEffect(() => { props.onScale?.(scale); }, [props.onScale, scale]);
+  useLayoutEffect(() => {
+    if (!props.placeGuide) return;
+    const target = props.placeGuide;
+    target.current = (axis) => {
+      const view = pan.current;
+      if (!view || room.w <= 0 || room.h <= 0) return;
+      const position = axis === "x"
+        ? Math.min(props.width, (view.scrollLeft + Math.min(room.w, props.width * scale) / 2) / scale)
+        : scrollY + room.h / scale / 2;
+      const values = guides[axis];
+      const point = Math.round(position);
+      if (values.includes(point)) {
+        props.onGuides?.(guides);
+        return;
+      }
+      props.onGuides?.({ ...guides, [axis]: [...values, point] });
+    };
+    return () => { target.current = undefined; };
+  });
   const viewH = room.h > 0 ? room.h / scale : 0;
   const gridStep = GRID_STEP * scale;
   const guides = props.guides ?? { x: [], y: [] };
   const setGuides = (g: Guides) => props.onGuides?.(g);
+  const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
+  // Table cells are shorter than the floating controls. Keep those controls
+  // off the grid so they cannot catch a click meant for the adjacent row.
+  // Table ribbon commands, the Outline and the context menu still work.
+  const hasFloatingActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
   return (
-    <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"} ref={stage}>
-      <div className="canvas-fit" style={{ width: props.width * scale }}>
-        {props.rulers && (
-          <>
+    <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"}>
+      {props.rulers && (
+        <>
+          <Ruler
+            axis="y"
+            length={room.h}
+            scale={scale}
+            start={scrollY}
+            onPick={(y) => setGuides({ ...guides, y: [...guides.y, y] })}
+          />
+          <span className="ruler-corner" title={text("canvas.pixels")}>px</span>
+        </>
+      )}
+      <div className="canvas-pan" ref={pan} dir="ltr"
+        role="region" aria-label={text("canvas.pan")} tabIndex={room.w > 0 && props.width * scale > room.w + 1 ? 0 : undefined}>
+        <div className="canvas-fit" style={{ width: props.width * scale }}>
+          {props.rulers && (
             <Ruler
               axis="x"
               length={props.width * scale}
@@ -300,86 +464,89 @@ export function Canvas(props: {
               start={0}
               onPick={(x) => setGuides({ ...guides, x: [...guides.x, x] })}
             />
-            <Ruler
-              axis="y"
-              length={room.h}
-              scale={scale}
-              start={scrollY}
-              onPick={(y) => setGuides({ ...guides, y: [...guides.y, y] })}
-            />
-            <span className="ruler-corner" title={text("canvas.pixels")}>
-              px
-            </span>
-          </>
-        )}
-        {ready && props.showGrid && (
-          <div
-            className="canvas-grid"
-            aria-hidden="true"
-            style={{
-              backgroundSize: `${gridStep}px ${gridStep}px`,
-              backgroundPosition: `0 ${-(scrollY % GRID_STEP) * scale}px`,
-            }}
-          />
-        )}
-        {props.showGuides && (
-          <div className="guides" data-page-height={pageHeight}>
-            {guides.x.map((x, i) => (
-              <Guide
-                key={`x${i}`}
-                axis="x"
-                at={x}
-                pos={x * scale}
-                scale={scale}
-                onMove={(v) => setGuides({ ...guides, x: guides.x.map((g, j) => (j === i ? v : g)) })}
-                onRemove={() => setGuides({ ...guides, x: guides.x.filter((_, j) => j !== i) })}
+          )}
+          <div className="canvas-surface">
+            {ready && props.showGrid && (
+              <div
+                className="canvas-grid"
+                aria-hidden="true"
+                style={{
+                  backgroundSize: `${gridStep}px ${gridStep}px`,
+                  backgroundPosition: `0 ${-(scrollY % GRID_STEP) * scale}px`,
+                }}
               />
-            ))}
-            {guides.y.map((y, i) =>
-              y < scrollY || y > scrollY + viewH ? null : (
-                <Guide
-                  key={`y${i}`}
-                  axis="y"
-                  at={y}
-                  pos={(y - scrollY) * scale}
-                  scale={scale}
-                  onMove={(v) => setGuides({ ...guides, y: guides.y.map((g, j) => (j === i ? v : g)) })}
-                  onRemove={() => setGuides({ ...guides, y: guides.y.filter((_, j) => j !== i) })}
-                />
-              ),
+            )}
+            {props.showGuides && (
+              <div className="guides" data-page-height={pageHeight}>
+                {guides.x.map((x, i) => (
+                  <Guide
+                    key={`x${i}`}
+                    axis="x"
+                    at={x}
+                    pos={x * scale}
+                    scale={scale}
+                    limit={Math.max(x, props.width)}
+                    onMove={(v) => setGuides({ ...guides, x: guides.x.map((g, j) => (j === i ? v : g)) })}
+                    onRemove={() => setGuides({ ...guides, x: guides.x.filter((_, j) => j !== i) })}
+                  />
+                ))}
+                {guides.y.map((y, i) =>
+                  y < scrollY || y > scrollY + viewH ? null : (
+                    <Guide
+                      key={`y${i}`}
+                      axis="y"
+                      at={y}
+                      pos={(y - scrollY) * scale}
+                      scale={scale}
+                      limit={Math.max(y, pageHeight)}
+                      onMove={(v) => setGuides({ ...guides, y: guides.y.map((g, j) => (j === i ? v : g)) })}
+                      onRemove={() => setGuides({ ...guides, y: guides.y.filter((_, j) => j !== i) })}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+            <iframe
+              ref={frame}
+              className={props.previewOnly ? "canvas template-preview-frame" : "canvas"}
+              title={text(props.previewOnly ? "templateGallery.actualCanvas" : "canvas.label")}
+              src={endpoint}
+              sandbox="allow-same-origin"
+              onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
+              data-scale={scale.toFixed(3)}
+              style={{
+                width: props.width,
+                height: room.h > 0 ? room.h / scale : "100%",
+                transform: scale !== 1 ? `scale(${scale})` : undefined,
+              }}
+            />
+            {ready && document && !writing.active && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
+              <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
+                onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+                onMove={props.onMoveAt && moveAt}
+                onDragStart={props.dragMove && ((event) => {
+                  const design = displayedDesign();
+                  if (design) props.dragMove?.begin(event, props.selected, design);
+                  else { event.preventDefault(); props.onMoveAt?.(""); }
+                })}
+                onDragEnd={props.dragMove?.end} />
+            )}
+            {ready && document && context && context.path === props.selected && (
+              <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+                onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+                onMove={props.onMoveAt && moveAt} />
+            )}
+            {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
+            {failed && (
+              <div className="canvas-status" role="status">
+                <span>{text("canvas.unavailable")}</span>
+                <button className="link" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
+              </div>
             )}
           </div>
-        )}
-        <iframe
-          ref={frame}
-          className="canvas"
-          title={text("canvas.label")}
-          src={endpoint}
-          sandbox="allow-same-origin"
-          onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
-          data-scale={scale.toFixed(3)}
-          style={{
-            width: props.width,
-            height: room.h > 0 ? room.h / scale : "100%",
-            transform: scale < 1 ? `scale(${scale})` : undefined,
-          }}
-        />
-        {ready && document && props.selected && (props.onAddAt || props.onDeleteAt) && (
-          <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
-            onAdd={props.onAddAt} onDelete={props.onDeleteAt} />
-        )}
-        {ready && document && context && context.path === props.selected && (
-          <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
-            onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt} />
-        )}
-        {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
-        {failed && (
-          <div className="canvas-status" role="status">
-            <span>{text("canvas.unavailable")}</span>
-            <button className="link" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
-          </div>
-        )}
+        </div>
       </div>
+      <CanvasWritingTools editor={writing} />
     </div>
   );
 }
@@ -438,17 +605,38 @@ function Guide(props: {
   at: number;
   pos: number;
   scale: number;
+  limit: number;
   onMove: (v: number) => void;
   onRemove: () => void;
 }) {
   const { text, number } = useText();
   const x = props.axis === "x";
+  const bound = (value: number) => Math.max(0, Math.min(value, props.limit));
   return (
     <div
       className={`guide guide-${props.axis}`}
       style={x ? { left: props.pos - 2 } : { top: props.pos - 2 }}
       title={text("canvas.guide", { axis: props.axis, position: number.format(props.at) })}
       data-guide={`${props.axis}:${props.at}`}
+      tabIndex={0}
+      role="slider"
+      aria-orientation={x ? "horizontal" : "vertical"}
+      aria-valuemin={0}
+      aria-valuenow={props.at}
+      aria-valuemax={props.limit}
+      aria-label={text("canvas.guide", { axis: props.axis, position: number.format(props.at) })}
+      onKeyDown={(event) => {
+        const delta = x ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
+        const step = delta[event.key as keyof typeof delta];
+        if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onRemove();
+        } else if (step) {
+          event.preventDefault();
+          props.onMove(bound(props.at + step * (event.shiftKey ? 10 : 1)));
+        }
+      }}
       onDoubleClick={props.onRemove}
       onPointerDown={(e) => {
         const el = e.currentTarget;
@@ -456,13 +644,15 @@ function Guide(props: {
         const from = x ? e.clientX : e.clientY;
         const at = props.at;
         const move = (m: PointerEvent) =>
-          props.onMove(Math.max(0, Math.round(at + ((x ? m.clientX : m.clientY) - from) / props.scale)));
+          props.onMove(bound(Math.round(at + ((x ? m.clientX : m.clientY) - from) / props.scale)));
         const up = () => {
           el.removeEventListener("pointermove", move);
           el.removeEventListener("pointerup", up);
+          el.removeEventListener("pointercancel", up);
         };
         el.addEventListener("pointermove", move);
         el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
       }}
     />
   );

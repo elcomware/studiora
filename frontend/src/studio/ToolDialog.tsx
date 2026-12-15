@@ -1,36 +1,55 @@
 import { useId, type ReactNode } from "react";
 import { ModalSurface } from "../ModalSurface";
 import { useText } from "../i18n/InterfaceLanguage";
+import { Icon, type IconName } from "./icons";
+import "./tool-dialog.css";
 
-// One shell for ribbon tools. A tool edits the same document as the
-// inspector; closing the dialog does not roll back an already applied edit.
+// The shell distinguishes a quick question from a settings form or a gallery.
+// Only the body scrolls: the title, dismissal and any status or actions remain available.
 export function ToolDialog(props: {
   title: string;
+  hint?: string;
+  size?: "compact" | "standard" | "gallery";
+  icon?: IconName;
+  stable?: boolean;
   focusId?: string;
   onClose: () => void;
-  status: ReactNode;
+  status?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
   const { text } = useText();
+  const hint = props.hint ?? (props.status ? text("tool.autosave") : undefined);
+  const label = text("common.close");
   return (
     <ModalSurface
-      className="studio-tool-dialog"
+      className={`studio-tool-dialog studio-tool-${props.size ?? "standard"}${props.stable ? " studio-tool-stable" : ""}`}
       labelledBy={`${id}-title`}
-      describedBy={`${id}-hint`}
+      describedBy={hint ? `${id}-hint` : undefined}
       focusId={props.focusId ?? `${id}-close`}
       onDismiss={props.onClose}
       fallbackFocus={() => document.querySelector<HTMLElement>('.ribbon [role="tab"][aria-selected="true"]')}
     >
       <header className="studio-tool-header">
-        <div>
+        {props.icon && <span className="studio-tool-icon"><Icon name={props.icon} size={20} /></span>}
+        <div className="studio-tool-heading">
           <h2 id={`${id}-title`}>{props.title}</h2>
-          <p id={`${id}-hint`} className="muted small">{text("tool.autosave")}</p>
+          {hint && <p id={`${id}-hint`}>{hint}</p>}
         </div>
-        <button id={`${id}-close`} type="button" onClick={props.onClose}>{text("common.close")}</button>
+        <button id={`${id}-close`} className="studio-tool-close" type="button" aria-label={label} title={label} onClick={props.onClose}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="m4 4 8 8m0-8-8 8" />
+          </svg>
+        </button>
       </header>
       <div className="studio-tool-body">{props.children}</div>
-      <footer className="studio-tool-status">{props.status}</footer>
+      {(props.status || props.actions) && (
+        <footer className="studio-tool-footer">
+          {props.status && <div className="studio-tool-status">{props.status}</div>}
+          {props.actions && <div className="studio-tool-actions">{props.actions}</div>}
+        </footer>
+      )}
     </ModalSurface>
   );
 }

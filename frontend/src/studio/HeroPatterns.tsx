@@ -1,0 +1,116 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
+import { assetRef, useAssetsContext } from "./assets";
+import type { DNode, Doc } from "./doc";
+import { heroDestination, heroPatternIds, makeHeroPattern, type HeroPatternId } from "./heroPatternModel";
+import { Icon } from "./icons";
+import "./hero-patterns.css";
+
+const still = new URL("./hero-media/cinematic-still.webp", import.meta.url).href;
+const artwork = new URL("./hero-media/split-architectural-study.webp", import.meta.url).href;
+const motion = new URL("./hero-media/cinematic-motion.webm", import.meta.url).href;
+const media = {
+  still: { url: still, name: "studiora-hero-cinematic-still.webp", type: "image/webp" },
+  artwork: { url: artwork, name: "studiora-hero-split-study.webp", type: "image/webp" },
+  motion: { url: motion, name: "studiora-hero-cinematic-motion.webm", type: "video/webm" },
+} as const;
+type Media = keyof typeof media;
+const previews = {
+  cinematic: { title: "heroes.cinematic", description: "heroes.cinematicHint", artwork: still, icon: "video" },
+  split: { title: "heroes.split", description: "heroes.splitHint", artwork, icon: "columns" },
+  editorial: { title: "heroes.editorial", description: "heroes.editorialHint", artwork: "", icon: "paragraph" },
+} as const;
+
+export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: string; onChoose: (node: DNode) => void }) {
+  const { text } = useText();
+  const assets = useAssetsContext();
+  const [current, setCurrent] = useState<HeroPatternId | null>(null);
+  const [failed, setFailed] = useState(false);
+  const waiting = useRef(false);
+  const alive = useRef(false);
+  const savedMedia = useRef<Partial<Record<Media, string>>>({});
+  const controller = useRef<AbortController>();
+  const latest = useRef({ doc, pageId, onChoose });
+  useLayoutEffect(() => {
+    latest.current = { doc, pageId, onChoose };
+  });
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; controller.current?.abort(); };
+  }, []);
+
+  async function choose(id: HeroPatternId) {
+    if (waiting.current) return;
+    waiting.current = true;
+    setCurrent(id);
+    setFailed(false);
+    const request = new AbortController();
+    controller.current = request;
+    const intendedPage = pageId;
+    const add = async (key: Media) => {
+      const existing = savedMedia.current[key];
+      if (existing) return existing;
+      const { url, name, type } = media[key];
+      const response = await fetch(url, { signal: request.signal });
+      if (!response.ok) throw new Error("Unavailable pattern media");
+      const blob = await response.blob();
+      if (request.signal.aborted) throw new Error("Pattern closed");
+      const stored = await assets?.upload(new File([blob], name, { type }));
+      if (!stored) throw new Error("Unavailable project media");
+      const ref = assetRef(stored.name);
+      savedMedia.current[key] = ref;
+      return ref;
+    };
+    try {
+      // Writes to the project asset store are sequential. The design itself
+      // is committed once, only after the complete pattern is ready.
+      const poster = id === "editorial" ? undefined : await add(id === "cinematic" ? "still" : "artwork");
+      if (!alive.current) return;
+      const video = id === "cinematic" ? await add("motion") : undefined;
+      const target = latest.current;
+      if (!alive.current || target.pageId !== intendedPage) return;
+      target.onChoose(makeHeroPattern(id, target.doc, intendedPage, { poster, video }));
+    } catch {
+      if (alive.current) setFailed(true);
+    } finally {
+      waiting.current = false;
+      if (alive.current) setCurrent(null);
+    }
+  }
+
+  return <div className="hero-pattern-picker">
+    <p className="hero-pattern-intro">{text("heroes.intro")}</p>
+    {!heroDestination(doc, pageId) && <p className="hero-pattern-link-note">{text("heroes.linkHint")}</p>}
+    <ul className="hero-pattern-list" aria-busy={current !== null}>
+      {heroPatternIds.map((id) => {
+        const item = previews[id];
+        return <li key={id}>
+          <button
+            type="button"
+            className="hero-pattern-choice"
+            data-hero-pattern={id}
+            disabled={(current !== null && current !== id) || (id !== "editorial" && !assets)}
+            aria-disabled={current === id || undefined}
+            onClick={() => { void choose(id); }}
+          >
+            <span className={`hero-pattern-art is-${id}`} aria-hidden="true">
+              {item.artwork && <img src={item.artwork} alt="" />}
+              <span className="hero-pattern-wire">
+                <span className="hero-pattern-wire-overline" />
+                <span className="hero-pattern-wire-heading" />
+                <span className="hero-pattern-wire-body" />
+                <span className="hero-pattern-wire-action" />
+              </span>
+            </span>
+            <span className="hero-pattern-caption">
+              <strong><Icon name={item.icon} size={16} />{text(item.title)}</strong>
+              <span>{text(item.description)}</span>
+            </span>
+          </button>
+        </li>;
+      })}
+    </ul>
+    {current && <p className="hero-pattern-feedback" role="status">{text("heroes.preparing")}</p>}
+    {failed && <p className="banner error small hero-pattern-feedback" role="alert">{text("heroes.mediaError")}</p>}
+  </div>;
+}

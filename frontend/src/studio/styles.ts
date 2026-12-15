@@ -1,13 +1,23 @@
+import type { Message } from "../i18n/messages";
+import type { IconName } from "./icons";
 import type { Doc, DNode } from "./doc";
 import { ready } from "./ready";
+import { inheritedSpacing, spacingFacets, spacingOverrides } from "./spacingModel";
 
 // Style properties (schema batch S1), mirroring design.StyleProps in
 // internal/domain/design/style.go. Every node accepts them; "<prop>@tablet"
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
 // "<prop>@mobile" applies only below 600px.
 
-export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent" | "spacing" | "offset" | "stack" | "declarations";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
+
+const spacingLabels = {
+  X: "horizontal", Y: "vertical", Top: "top", Right: "right", Bottom: "bottom", Left: "left",
+} as const;
+const directedSpacing: StyleProp[] = (["padding", "margin"] as const).flatMap(box => spacingFacets.map(facet => ({
+  key: box + facet, label: `${box === "padding" ? "Padding" : "Margin"} ${spacingLabels[facet]}`, kind: "spacing",
+})));
 
 export const devices = [
   { id: "", label: "All sizes", message: "style.allDevices" },
@@ -17,6 +27,10 @@ export const devices = [
 ] as const;
 export type Device = (typeof devices)[number]["id"];
 export type PreviewDevice = Exclude<Device, "">;
+export const inspectorTabs = ["content", "layout", "appearance", "motion"] as const;
+export type InspectorTab = (typeof inspectorTabs)[number];
+export type StyleTab = Exclude<InspectorTab, "content">;
+export type InspectorView = { tab: InspectorTab; device: Device; folds: Record<string, boolean> };
 
 export function previewStyleDevice(width: number): PreviewDevice {
   return width >= 1024 ? "desktop" : width >= 600 ? "tablet" : "mobile";
@@ -24,12 +38,24 @@ export function previewStyleDevice(width: number): PreviewDevice {
 
 // A section with pending set is in the schema but not offered yet: the
 // targets do not compile it (ready.ts).
-export const styleSections: { label: string; props: StyleProp[]; pending?: boolean }[] = [
+export const styleSections: {
+  label: string;
+  message?: Message;
+  icon: IconName;
+  tab: StyleTab;
+  props: StyleProp[];
+  pending?: boolean;
+}[] = [
   {
-    label: "Dimensions",
+    label: "Dimensions", icon: "width", tab: "layout",
     props: [
       { key: "boxWidth", label: "Width", kind: "length" },
       { key: "boxHeight", label: "Height", kind: "length" },
+    ],
+  },
+  {
+    label: "Size limits", message: "inspector.limits", icon: "height", tab: "layout",
+    props: [
       { key: "minWidth", label: "Min width", kind: "length" },
       { key: "maxWidth", label: "Max width", kind: "length" },
       { key: "minHeight", label: "Min height", kind: "length" },
@@ -37,7 +63,7 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Background",
+    label: "Background", icon: "background", tab: "appearance",
     props: [
       { key: "background", label: "Colour", kind: "color" },
       { key: "backgroundImage", label: "Image", kind: "image" },
@@ -46,7 +72,7 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Text",
+    label: "Text", icon: "font", tab: "appearance",
     props: [
       { key: "color", label: "Colour", kind: "color" },
       { key: "fontFamily", label: "Font", kind: "font" },
@@ -64,14 +90,15 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Spacing",
+    label: "Spacing", icon: "spacing", tab: "layout",
     props: [
       { key: "padding", label: "Padding", kind: "box" },
       { key: "margin", label: "Margin", kind: "box" },
+      ...directedSpacing,
     ],
   },
   {
-    label: "Border",
+    label: "Border", icon: "border", tab: "appearance",
     props: [
       { key: "borderWidth", label: "Width", kind: "length" },
       { key: "borderStyle", label: "Style", kind: "enum", values: ["none", "solid", "dashed", "dotted"] },
@@ -80,15 +107,27 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
     ],
   },
   {
-    label: "Visibility and shadow",
+    label: "Positioning", message: "style.positioning", icon: "pin", tab: "layout",
     props: [
-      { key: "shadow", label: "Shadow", kind: "enum", values: ["none", "small", "medium", "large"] },
-      { key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] },
+      { key: "position", label: "Position", kind: "enum", values: ["static", "relative", "absolute", "sticky", "fixed"] },
+      { key: "offsetTop", label: "Top offset", kind: "offset" },
+      { key: "offsetRight", label: "Right offset", kind: "offset" },
+      { key: "offsetBottom", label: "Bottom offset", kind: "offset" },
+      { key: "offsetLeft", label: "Left offset", kind: "offset" },
+      { key: "zIndex", label: "Stacking order", kind: "stack" },
     ],
   },
   {
+    label: "Visibility", message: "inspector.visibility", icon: "hidden", tab: "layout",
+    props: [{ key: "hidden", label: "Hidden", kind: "enum", values: ["true", "false"] }],
+  },
+  {
+    label: "Shadow", icon: "shadow", tab: "appearance",
+    props: [{ key: "shadow", label: "Shadow", kind: "enum", values: ["none", "small", "medium", "large"] }],
+  },
+  {
     // S5 (R16): the atlas's Effects, Texture, Fixed/Scroll and Video.
-    label: "Gradient and texture",
+    label: "Gradient and texture", icon: "gradient", tab: "appearance",
     pending: !ready.regionDepth,
     props: [
       { key: "backgroundOverlay", label: "Overlay colour", kind: "color" },
@@ -110,7 +149,7 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
   {
     // S6b (R18): the atlas's Angle and Entrance effects. An animation
     // plays once as the page opens, never with reduced motion.
-    label: "Motion",
+    label: "Motion", icon: "history", tab: "motion",
     pending: !ready.s6b,
     props: [
       { key: "rotate", label: "Rotate (degrees)", kind: "angle" },
@@ -120,7 +159,12 @@ export const styleSections: { label: string; props: StyleProp[]; pending?: boole
   },
 ];
 
-export const styleProps: StyleProp[] = styleSections.flatMap((s) => s.props);
+export const styleProps: StyleProp[] = [
+  ...styleSections.flatMap((s) => s.props),
+  { key: "advancedCss", label: "Advanced CSS", kind: "declarations" },
+];
+const styleTabByKey = new Map(styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)));
+export const inspectorStyleTab = (key: string): StyleTab => styleTabByKey.get(key) ?? "appearance";
 
 // wholeProps cannot differ per device and apply only to containers and the
 // page body (design.WholeProps): targets add markup for them, not CSS.
@@ -133,6 +177,8 @@ export const styleKey = (key: string, device: Device) => (device ? `${key}@${dev
 // inherits the base, but never passes its overrides to larger sizes.
 export function inheritedStyle(node: DNode, key: string, device: Device): string {
   const p = node.props ?? {};
+  const edge = inheritedSpacing(p, key, device);
+  if (edge !== undefined) return edge;
   if (device === "desktop") return p[`${key}@tablet`] ?? p[key] ?? "";
   if (device === "tablet" || device === "mobile") return p[key] ?? "";
   return "";
@@ -144,8 +190,9 @@ export function matchesRenderedStyle(node: DNode, key: string, editing: Device, 
   if (!preview) return false;
   if (editing === preview) return true;
   if (editing !== "") return false;
-  return !node.props?.[styleKey(key, preview)] &&
-    (preview !== "desktop" || !node.props?.[styleKey(key, "tablet")]);
+  const p = node.props ?? {};
+  const overridden = (device: Device) => !!p[styleKey(key, device)] || spacingOverrides(p, key, device);
+  return !overridden(preview) && (preview !== "desktop" || !overridden("tablet"));
 }
 
 // styledProps counts the style values a node sets, per device.

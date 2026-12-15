@@ -28,13 +28,18 @@ how Studiora answers it, so work from the audit.
 - Schema batches S1–S7 are on main, compiled by both targets (static HTML
   for the canvas and export, WordPress block themes), and switched on in
   Studio. X7 and S7 authoring passed all five hosted jobs before merging.
-- Studio: all region tabs (General, Body, Container, Header, Menu,
-  Slideshow, Content, Sidebar, Footer, Widget areas, Elements) plus the
-  contextual Format, Editor and Table tabs; File drop-down with Recent,
-  Live preview, History (keep, compare, restore, delete versions), Project
-  info, Preferences, Help, About; the "?" at the end of the tab row opens
-  Help; Library of saved sections; copy and paste; rulers and guides;
-  foldable outline and inspector; device widths.
+- Studio: PR #19 is on main (see [STATUS](STATUS.md)). It adds the compact
+  tool-led ribbon, one-screen setup, direct canvas writing, the searchable
+  Outline, the Inspector and menu hierarchy changes, and responsive layout
+  fixes. Regions is a ribbon tab; Add page remains beside Outline search.
+  The later **Container**, **Elements**, **Components** vocabulary is the
+  owner’s direction for the ribbon phase, not a claim of current labels.
+  The canvas patches the live iframe for ordinary edits. Drupal and
+  WooCommerce export with adapter-specific limits.
+- Fix data safety before new authoring features. The
+  [implementation log](https://github.com/elcomware/studiora/blob/docs/implementation-log/docs/IMPLEMENTATION-LOG.md)
+  tracks red tests, decisions, and reviewer answers; the preview stays off
+  during this work.
 - Brand: used quietly (owner's instruction: do not force it). Cobalt
   Indigo `#1a237e` for the FILE tab, primary buttons and focus; slate
   neutrals for hover and pressed; the monochrome mark

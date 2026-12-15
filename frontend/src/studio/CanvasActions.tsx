@@ -5,13 +5,16 @@ import "./canvas-actions.css";
 
 // Authoring chrome lives outside the sandboxed iframe. Its buttons keep
 // their screen size even while the page itself is scaled.
-export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete }: {
+export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete, onMove, onDragStart, onDragEnd }: {
   doc: Document;
   frame: RefObject<HTMLIFrameElement>;
   path: string;
   scale: number;
   onAdd?: (path: string) => void;
   onDelete?: (path: string) => void;
+  onMove?: (path: string) => void;
+  onDragStart?: (event: DragEvent) => void;
+  onDragEnd?: () => void;
 }) {
   const { text } = useText();
   const actions = useRef<HTMLDivElement>(null);
@@ -68,12 +71,17 @@ export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete }: {
       changes.disconnect();
       resize.disconnect();
     };
-  }, [doc, frame, path, scale, onAdd !== undefined, onDelete !== undefined]);
+  }, [doc, frame, path, scale, onAdd !== undefined, onDelete !== undefined, onMove !== undefined]);
 
   return (
     <div ref={actions} className="canvas-actions" role="group" aria-label={text("canvas.actions")}>
       {onAdd && <button type="button" aria-label={text("canvas.addAt")} title={text("canvas.addAt")} onClick={() => onAdd(path)}>
         <Icon name="new" size={16} />
+      </button>}
+      {onMove && <button type="button" className="canvas-move-handle" aria-label={text("move.title")} title={text("move.handle")}
+        draggable={!!onDragStart} onDragStart={onDragStart && ((event) => onDragStart(event.nativeEvent))}
+        onDragEnd={onDragEnd} onClick={() => onMove(path)}>
+        <span aria-hidden="true">↕</span>
       </button>}
       {onDelete && <button type="button" aria-label={text("canvas.deleteSelected")} title={text("canvas.deleteSelected")}
         onClick={() => onDelete(path)}>
@@ -86,7 +94,7 @@ export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete }: {
 
 export type CanvasContext = { path: string; x: number; y: number };
 
-export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete }: {
+export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove }: {
   doc: Document;
   frame: RefObject<HTMLIFrameElement>;
   point: CanvasContext;
@@ -94,6 +102,7 @@ export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, 
   onDismiss: () => void;
   onAdd?: (path: string) => void;
   onDelete?: (path: string) => void;
+  onMove?: (path: string) => void;
 }) {
   const { text } = useText();
   const menu = useRef<HTMLDivElement>(null);
@@ -140,6 +149,9 @@ export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, 
       </button>}
       {onDelete && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(true); onDelete(point.path); }}>
         <Icon name="trash" size={16} /><span>{text("canvas.deleteSelected")}</span><kbd aria-hidden="true">{text("canvas.deleteKey")}</kbd>
+      </button>}
+      {onMove && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(false); onMove(point.path); }}>
+        <span aria-hidden="true">↕</span><span>{text("move.title")}</span>
       </button>}
     </div>
   );

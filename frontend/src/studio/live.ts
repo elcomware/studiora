@@ -58,6 +58,7 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
     let live = true;
     let pending: Call<Site> | undefined;
     let lastError = "";
+    let lastVersion = actionVersion.current;
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => { timer = setTimeout(poll, 750); };
     async function poll() {
@@ -66,6 +67,12 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
         return;
       }
       const version = actionVersion.current;
+      // An empty poll may clear its own prior status error, but it must
+      // not erase feedback from a newer explicit action (for example Stop).
+      if (lastVersion !== version) {
+        lastVersion = version;
+        lastError = "";
+      }
       try {
         pending = Desktop.LiveStatus(dir);
         const snapshot = await pending;

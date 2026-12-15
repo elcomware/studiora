@@ -3,6 +3,7 @@ package design
 import (
 	_ "embed"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -23,6 +24,11 @@ func loadIcons(raw []byte) map[string]string {
 	}
 	return glyphs
 }
+
+var localIconRef = regexp.MustCompile(`^assets/icon-[a-z0-9][a-z0-9._-]*[.]svg$`)
+
+// LocalIcon recognises the reserved project asset namespace for imported icons.
+func LocalIcon(name string) bool { return localIconRef.MatchString(name) }
 
 // IconNames lists the icons in order, for pickers and validation messages.
 func IconNames() []string {

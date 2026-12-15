@@ -213,7 +213,7 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
       }
     }
   ") || fail "native navigation cannot be parsed"
-  [ "$nav_link" = "http://127.0.0.1:$port/about/" ] || fail "native navigation missing nested or remapped link: $nav_link"
+  [ "$nav_link" = "http://127.0.0.1:$port/about/#company-story" ] || fail "native navigation missing nested, remapped section link: $nav_link"
   wp option update page_on_front "$imported_id" >/dev/null
   wp option update show_on_front page >/dev/null
   imported=$(curl -fsSL "http://127.0.0.1:$port/")
@@ -221,10 +221,34 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [[ $imported == *'Portable Studiora content'* && $imported == *"$asset"* && $imported != *'studiora.invalid'* ]] ||
     fail "imported homepage does not render its own attachment"
   curl -fsS -o /dev/null "$asset" || fail "imported Media Library attachment does not load"
+  caption=$(wp eval "
+    \$blocks = parse_blocks(get_post_field('post_content', (int) '$imported_id'));
+    foreach (\$blocks as \$block) {
+      if (\$block['blockName'] === 'core/image' && str_contains(\$block['innerHTML'], 'alt=\"Imported test asset\"')) {
+        echo str_contains(\$block['innerHTML'], '<figcaption class=\"wp-element-caption\">Harbour at sunrise</figcaption>') ? 'native' : 'missing';
+      }
+    }
+  ") || fail "native caption cannot be parsed"
+  [[ $caption == native && $imported == *'<figcaption class="wp-element-caption">Harbour at sunrise</figcaption>'* ]] ||
+    fail "imported native image lost its editable caption (HTML: $(save content-caption "$imported"))"
+  [[ $imported == *'<summary>Delivery information</summary>'* && $imported == *'Ships in two days.'* ]] ||
+    fail "imported native disclosure lost its title or child content"
+  if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
+    node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
+      fail "native Image and Details blocks did not round-trip through the block editor"
+    edited=$(curl -fsSL "http://127.0.0.1:$port/")
+    [[ $edited == *'Harbour after sunset'* && $edited == *'Ships in three days.'* ]] ||
+      fail "block editor changes are missing from the published site"
+    pass "native Image caption and Details content edit, save and reopen in WordPress"
+  fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"
   wp plugin deactivate wordpress-importer >/dev/null
-  pass "portable content imports natively; existing pages, draft state and bundled media are preserved"
+  if ! grep -Eq '<ul[^>]+class="[^"]*studiora-marker-check[^"]*"' <<<"$imported" ||
+    [[ $imported != *'Native marked list item'* || $imported != *'ul.studiora-marker-check > li'* ]]; then
+    fail "imported native list lost its chosen marker or theme CSS (HTML: $(save content-marker "$imported"))"
+  fi
+  pass "portable content imports natively; existing pages, draft state, bundled media and native list markers are preserved"
 
   [[ $imported == *'<title>Fresh launch search title</title>'* &&
      $imported == *'property="og:description" content="Native discovery description"'* &&
@@ -232,6 +256,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported != *'static.example.test'* ]] || fail "imported page SEO did not use native site configuration"
   about_id=$(wp eval 'echo get_page_by_path("about")->ID;')
   about=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$about_id")
+  [[ $about == *'id="company-story"'* && $about == *'Imported Company Story'* ]] ||
+    fail "the imported page lost the section targeted by the menu"
   # WordPress emits its native robots tag with single-quoted attributes.
   # Check the actual directive, not the renderer's choice of quote style.
   [ "$(wp post meta get "$about_id" _studiora_seo_noindex)" = "1" ] || fail "the imported page lost its noindex setting"
@@ -291,7 +317,25 @@ fi
 
 cp_out=$(dc run --rm -T --user 0 cli sh -c 'cp -r /exports/studiora /var/www/html/wp-content/plugins/studiora && chown -R 33:33 /var/www/html/wp-content/plugins/studiora' 2>&1) || fail "copy plugin: $cp_out"
 wp plugin activate studiora >/dev/null || fail "companion plugin did not activate"
-status=$(wp eval 'wp_set_current_user(1); echo wp_json_encode(rest_do_request("/studiora/v1/status")->get_data());')
+# Emit hook and route state from the same process if the contract probe fails.
+# A second wp eval may bootstrap differently and hide intermittent failures.
+status=$(wp eval '
+wp_set_current_user(1);
+$route = "/studiora/v1/status";
+$response = rest_do_request($route);
+$payload = $response->get_data();
+if (200 !== $response->get_status() || 2 !== ($payload["contract"] ?? null)) {
+    fwrite(STDERR, "Studiora REST diagnostics: " . wp_json_encode([
+        "status" => $response->get_status(),
+        "companion_active" => in_array("studiora/studiora.php", (array) get_option("active_plugins"), true),
+        "companion_loaded" => class_exists("Studiora_Rest", false),
+        "plugins_loaded" => did_action("plugins_loaded"),
+        "rest_api_init" => did_action("rest_api_init"),
+        "route_registered" => isset(rest_get_server()->get_routes()[$route]),
+    ]) . PHP_EOL);
+}
+echo wp_json_encode($payload);
+')
 grep -q '"contract":2' <<<"$status" || fail "studiora/v1/status contract mismatch: $status"
 pass "companion plugin activates and serves studiora/v1/status ($status)"
 code=$(wp eval 'wp_set_current_user(0); echo rest_do_request("/studiora/v1/status")->get_status();')

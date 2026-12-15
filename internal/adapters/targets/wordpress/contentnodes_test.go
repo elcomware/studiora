@@ -1,6 +1,7 @@
 package wordpress
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -77,5 +78,68 @@ func TestStyledTableCellsAreReported(t *testing.T) {
 	}
 	if !found {
 		t.Error("a styled table cell must be reported, not dropped silently")
+	}
+}
+
+func TestCustomListMarkerIsAPortableCoreBlockClass(t *testing.T) {
+	d := loadStarter(t, "simple")
+	for _, ordered := range []bool{false, true} {
+		props := map[string]string{"marker": "check"}
+		if ordered {
+			props["ordered"], props["start"] = "true", "7"
+		}
+		d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeList, Props: props, Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "One"}},
+		}})
+	}
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := bundles[0].Files
+	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "list", part)
+	for _, want := range []string{
+		`<!-- wp:list {"className":"studiora-marker-check"} --><ul class="wp-block-list studiora-marker-check">`,
+		`<!-- wp:list {"ordered":true,"start":7} --><ol start="7" class="wp-block-list">`,
+	} {
+		if !strings.Contains(part, want) {
+			t.Errorf("marked list lacks %q", want)
+		}
+	}
+	var theme struct {
+		Styles struct{ CSS string }
+	}
+	if err := json.Unmarshal(f["bake/theme.json"], &theme); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(theme.Styles.CSS, `ul.studiora-marker-check > li { list-style-type: "✓  "; }`) {
+		t.Error("theme.json lacks the core block marker's CSS")
+	}
+}
+
+func TestWaveDividerExportsNativeBlock(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{"style": "wave", "boxHeight": "36px"}})
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := bundles[0].Files
+	part := string(files["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "wave divider", part)
+	for _, want := range []string{`<!-- wp:separator {"className":"is-style-wave st-`, `<hr class="wp-block-separator has-alpha-channel-opacity is-style-wave st-`} {
+		if !strings.Contains(part, want) {
+			t.Errorf("part lacks %q", want)
+		}
+	}
+	theme := string(files["bake/theme.json"])
+	for _, want := range []string{":root .wp-block-separator:where(.is-style-wave)", "clip-path: polygon(", "height: 36px"} {
+		if !strings.Contains(theme, want) {
+			t.Errorf("theme lacks %q", want)
+		}
 	}
 }

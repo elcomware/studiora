@@ -1,25 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
 
 test("ribbon opens responsive styles in French and inserts rows into the visible post template", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Ribbon Controls");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Ribbon Controls");
 
   const canvas = page.frameLocator("iframe.canvas");
   await canvas.getByRole("heading", { name: "What we do" }).click();
   await page.keyboard.press("Control+c");
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("studiora.clipboard"))).toContain("What we do");
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   // Page tools are separate and leave the folded Inspector alone.
   await page.locator('[data-command="fold-inspector"]').click();
   await expect(page.locator("#pg-template")).toHaveCount(0);
@@ -32,6 +23,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(pageSettings.locator("#pg-template")).toBeFocused();
   await page.keyboard.press("Escape");
 
+  await ribbon.getByRole("tab", { name: "Posts", exact: true }).click();
   await page.locator('[data-command="post-templates"]').click();
   await page.locator('[data-command="post-view-single"]').click();
   await expect(canvas.getByRole("heading", { name: "A new season starts here", level: 1 })).toBeVisible();
@@ -39,8 +31,9 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   const singleRows = canvas.locator('.columns[data-studiora^="template:single/"]');
   const prior = await singleRows.count();
-  await page.locator('[data-command="rows"]').click();
-  await page.getByRole("dialog", { name: "Add columns" }).locator('[data-container-choice="2"]').click();
+  await ribbon.getByRole("tab", { name: "Container", exact: true }).click();
+  await page.locator('[data-command="container-add"]').click();
+  await page.getByRole("dialog", { name: "Add container" }).locator('[data-container-choice="2"]').click();
   await expect(page.locator(".inspector #row-layout")).toBeFocused();
   await expect(singleRows).toHaveCount(prior + 1);
 
@@ -49,6 +42,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await page.getByLabel("Interface language").selectOption("fr");
   await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
   await page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Mise en forme" }).click();
+  await page.locator('.inspector [data-inspector-tab="content"]').click();
   const tablet = page.locator('.inspector [data-breakpoint="tablet"]');
   await expect(tablet).toBeHidden();
   await expect(tablet).toHaveAttribute("aria-pressed", "false");
@@ -57,7 +51,8 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(allSizes).toBeFocused();
   await expect(allSizes).toHaveAttribute("aria-pressed", "true");
   const mobile = page.locator('.inspector [data-breakpoint="mobile"]');
-  await expect(mobile).toHaveAttribute("title", "Mobile uniquement (moins de 600 px)");
+  await expect(mobile).toHaveAttribute("title", /Mobile uniquement \(moins de 600 px\).*Les valeurs héritées ne sont pas comptées/);
+  await expect(mobile).toHaveAccessibleDescription(/Réglages propres à cet appareil/);
   await tablet.click();
   await expect(tablet).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-command="box-devices"]').click();
@@ -72,17 +67,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
 
 test("ribbon dialogs keep the selected element and the inspector's fold state", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Studio Dialogs");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Studio Dialogs");
 
   const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" });
   await heading.click();
@@ -92,7 +77,7 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
   await page.locator('[data-command="fold-inspector"]').click();
   await expect(inspector).toBeHidden();
 
-  await page.getByRole("tab", { name: "Content", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Pages", exact: true }).click();
   const templateCommand = page.locator('[data-command="page-template"]');
   await templateCommand.click();
   const settings = page.getByRole("dialog", { name: "Page settings" });
@@ -118,7 +103,7 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
   await title.fill(originalTitle);
   await expect(settings.getByRole("status")).toContainText("All changes saved");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true })).toBeFocused();
+  await expect(page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Pages", exact: true })).toBeFocused();
 
   await inspector.getByRole("tab", { name: "Appearance" }).click();
   await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Editor" }).click();
@@ -142,25 +127,14 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
 
 test("container picker stays open until dismissal or choice and adds an undoable layout", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Container Picker");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Container Picker");
 
   const canvas = page.frameLocator("iframe.canvas");
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   const rows = canvas.locator(".columns");
   const initial = await rows.count();
   const format = page.getByRole("tab", { name: "Format", exact: true });
-  await format.click();
-  await expect(page.getByText("Select an element to use formatting controls.")).toBeVisible();
+  await expect(format).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Container", exact: true }).click();
   const opener = page.getByRole("button", { name: "Add container…", exact: true });
@@ -193,32 +167,24 @@ test("container picker stays open until dismissal or choice and adds an undoable
   await page.reload();
   await expect(rows).toHaveCount(initial + 1);
 
-  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Elements", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Format", exact: true })).toBeVisible();
+  await expect(format).toHaveCount(0);
+  await canvas.getByRole("heading", { name: "What we do" }).click();
+  await expect(format).toBeVisible();
 });
 
 
 test("adds a single icon and chooses the visual variant in the Inspector", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Icon variants");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Icon variants");
 
   const frame = page.locator("iframe.canvas");
   const canvas = frame.contentFrame();
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeIcon: el.contentDocument }));
   await page.locator('[data-command="fold-inspector"]').click();
-  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Elements", exact: true }).click();
   const command = page.locator('[data-command="insert-icon"]');
   await expect(command).toHaveCount(1);
   await command.click();
@@ -230,9 +196,17 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   const star = await glyph.innerHTML();
   await inspector.getByText("Choose icon", { exact: true }).click();
   await expect(inspector.getByRole("radio", { name: "Star", exact: true })).toBeChecked();
+  await inspector.getByRole("searchbox", { name: "Search icons" }).fill("hear");
+  await expect(inspector.getByRole("radio")).toHaveCount(1);
   await inspector.getByText("Heart", { exact: true }).click();
   await expect(inspector.getByRole("radio", { name: "Heart", exact: true })).toBeChecked();
   await expect.poll(() => glyph.innerHTML()).not.toBe(star);
+  await inspector.getByRole("button", { name: "Browse icon library" }).click();
+  const library = page.getByRole("dialog", { name: "Icon library" });
+  await library.getByLabel("Category").selectOption("shapes");
+  await expect(library.getByRole("radio")).toHaveCount(4);
+  await library.getByText("Wave", { exact: true }).click();
+  await expect(library).toHaveCount(0);
   await expect(inspector.getByRole("textbox", { name: "Size", exact: true })).toBeVisible();
   await expect(inspector.getByLabel("Label (empty: decorative)", { exact: true })).toBeVisible();
   expect(await frame.evaluate((el: HTMLIFrameElement & { beforeIcon?: Document }) =>
@@ -241,53 +215,51 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
 
 test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "New project" }).first().click();
-  const next = page.getByRole("button", { name: "Next" });
-  await next.click();
-  await page.getByLabel("Project name").fill("Folded Ribbon");
-  await next.click();
-  await next.click();
-  await page.getByRole("radio", { name: /^Simple business/ }).check();
-  await next.click();
-  await page.getByRole("button", { name: "Choose folder…" }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByRole("button", { name: "Open Studio" }).click();
+  await createProject(page, "Folded Ribbon");
 
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  const elements = ribbon.getByRole("tab", { name: "Elements", exact: true });
+  const containers = ribbon.getByRole("tab", { name: "Container", exact: true });
   const panel = page.locator("#ribbon-panel");
   const collapse = page.getByRole("button", { name: "Collapse ribbon", exact: true });
   const expand = page.getByRole("button", { name: "Expand ribbon", exact: true });
   await expect(collapse).toHaveAttribute("aria-keyshortcuts", "Control+F1");
   await collapse.click();
   await expect(panel).toBeHidden();
-  await expect(elements).toBeVisible();
+  await expect(containers).toBeVisible();
   await expect(expand).toHaveAttribute("aria-expanded", "false");
+  const tabs = (await page.locator(".ribbon-tabs").boundingBox())!;
+  const workspace = (await page.locator(".workspace").boundingBox())!;
+  const toggle = (await expand.boundingBox())!;
+  const help = (await page.getByRole("button", { name: "Help", exact: true }).boundingBox())!;
+  expect(workspace.y - (tabs.y + tabs.height)).toBeLessThanOrEqual(1);
+  expect(toggle.y + toggle.height).toBeLessThanOrEqual(tabs.y + tabs.height);
+  expect(help.x + help.width).toBeLessThanOrEqual(toggle.x);
   const canvas = page.locator("iframe.canvas");
   const canvasHeight = await canvas.boundingBox();
 
-  await elements.click();
+  await containers.click();
   await expect(panel.getByRole("button", { name: "Add container…" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Keep ribbon open", exact: true })).toHaveAttribute("aria-expanded", "true");
   expect((await canvas.boundingBox())?.height).toBeCloseTo(canvasHeight!.height, 0);
+  expect((await page.locator(".workspace").boundingBox())?.y).toBe(workspace.y);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await expect(elements).toBeFocused();
+  await expect(containers).toBeFocused();
 
-  await elements.click();
+  await containers.click();
   await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" }).click();
   await expect(panel).toBeHidden();
   await page.keyboard.press("Control+F1");
   await expect(panel).toBeVisible();
   await expect(collapse).toBeVisible();
 
-  await elements.dblclick();
+  await containers.dblclick();
   await expect(panel).toBeHidden();
   await page.reload();
   await expect(expand).toBeVisible();
   await expect(panel).toBeHidden();
 
-  await elements.click();
+  await containers.click();
   await panel.getByRole("button", { name: "Add container…" }).click();
   const picker = page.getByRole("dialog", { name: "Add container" });
   await expect(picker).toBeVisible();
@@ -295,5 +267,33 @@ test("ribbon folds like Office, with a temporary command overlay and Ctrl+F1", a
   await expect(picker).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await expect(elements).toBeFocused();
+  await expect(containers).toBeFocused();
+});
+
+test("imports an SVG icon pack without inserting SVG markup", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Imported icons");
+  const canvas = page.frameLocator("iframe.canvas");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="insert-icon"]').click();
+  const inspector = page.locator("aside.inspector");
+  await inspector.getByText("Choose icon", { exact: true }).click();
+  await inspector.getByRole("button", { name: "Browse icon library" }).click();
+  const library = page.getByRole("dialog", { name: "Icon library" });
+  await library.locator('input[type="file"]').setInputFiles([
+    { name: "ring-test.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="purple"/></svg>') },
+    { name: "square-test.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20"/></svg>') },
+    { name: "not-static.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><image href="external.png"/></svg>') },
+  ]);
+  await expect(library.getByRole("alert")).toContainText("not-static.svg");
+  await expect(library.getByLabel("Category")).toHaveValue("imported");
+  await expect(library.getByRole("radio")).toHaveCount(2);
+  await library.getByText("ring test", { exact: true }).click();
+  const icon = canvas.locator(".icon[data-studiora-selected]");
+  await expect(icon.locator("svg")).toHaveCount(0);
+  await expect(icon.locator("img")).toHaveAttribute("src", /icon-ring-test[.]svg/);
+  await expect.poll(() => icon.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(canvas.locator('.icon img[src*="icon-ring-test.svg"]')).toHaveCount(1);
 });

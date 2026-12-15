@@ -1,129 +1,204 @@
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { copyPageLayout, findFirst, templateFor, type Template } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
+import { PropertySection } from "./PropertySection";
+import { Icon, type IconName } from "./icons";
+import { PageMenuPlacement } from "./PageMenuPlacement";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
 
 export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, select?: string) => void }) {
   const { doc } = props;
   const { text } = useText();
+  const tabId = useId();
+  const [activeTab, setActiveTab] = useState("page");
+  const tabList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    tabList.current?.closest(".studio-tool-body")?.scrollTo({ top: 0 });
+  }, [activeTab]);
+  const tabs: { id: string; label: string; icon: IconName }[] = [
+    { id: "page", label: text("studio.page"), icon: "page" },
+    { id: "navigation", label: text("studio.pageMenuSection"), icon: "menu" },
+    { id: "search", label: text("studio.seo"), icon: "search" },
+  ];
   const page = doc.pages?.find((p) => p.id === props.pageId);
   if (!page) return null;
   const locale = alternateLanguage(doc, page);
   const translations = (doc.pages ?? []).filter((p) => p.translationOf === page.id);
   const primary = doc.pages?.find((p) => p.id === page.translationOf);
   const requiredToPublish = translations.some((p) => p.status === "publish");
+  const currentLayout = templateFor(doc, page);
+  const automaticLayout = templateFor(doc, { ...page, template: undefined });
+  const defaultLayouts = new Map([
+    ["front-page", text("studio.layoutHome")],
+    ["page", text("studio.layoutStandard")],
+    ["index", text("studio.layoutFallback")],
+  ]);
+  const layoutLabel = ({ id, name }: Template) => defaultLayouts.get(id) ?? name;
+  const choices = (doc.templates ?? []).filter((layout) => defaultLayouts.has(layout.id)
+    || page.template === layout.id || !!findFirst(doc, `template:${layout.id}`, "content"));
+  const builtIn = choices.filter((layout) => defaultLayouts.has(layout.id));
+  const savedLayouts = choices.filter((layout) => !defaultLayouts.has(layout.id));
   const seo = page.seo ?? {};
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
-    <div className="tool-fields">
-      <div className="field compact">
-        <label htmlFor="pg-title">{text("studio.title")}</label>
-        <input
-          id="pg-title"
-          value={page.title}
-          onChange={(e) => props.onChange(updatePage(doc, page.id, { title: e.target.value }))}
-        />
+    <div className="page-settings-fields">
+      <div ref={tabList} className="page-settings-tabs" role="tablist" aria-label={text("tool.pageSettings")}
+        onKeyDown={(event) => {
+          const index = tabs.findIndex((tab) => event.target === document.getElementById(`${tabId}-${tab.id}`));
+          if (index < 0) return;
+          const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+          const arrow = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+            arrow ? (index + arrow + tabs.length) % tabs.length : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          setActiveTab(tabs[next].id);
+          document.getElementById(`${tabId}-${tabs[next].id}`)?.focus();
+        }}>
+        {tabs.map(({ id, label, icon }) => <button key={id} type="button" role="tab" id={`${tabId}-${id}`}
+          aria-controls={`${tabId}-${id}-panel`} aria-selected={activeTab === id}
+          tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)}><Icon name={icon} size={14} /><span>{label}</span></button>)}
       </div>
-      {!page.home && (
-        <div className="field compact">
-          <label htmlFor="pg-slug">{text("studio.address")}</label>
-          <input
-            id="pg-slug"
-            value={page.slug}
-            onChange={(e) => props.onChange(updatePage(doc, page.id, { slug: e.target.value }))}
-          />
-        </div>
-      )}
-      <div className="field compact">
-        <label htmlFor="pg-status">{text("studio.status")}</label>
-        <select
-          id="pg-status"
-          value={page.status}
-          onChange={(e) =>
-            props.onChange(
-              updatePage(doc, page.id, {
-                status: e.target.value as "draft" | "publish",
-              }),
-            )
-          }
-        >
-          <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
-          <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
-        </select>
-      </div>
-      <div className="field compact">
-        <label htmlFor="pg-template">{text("studio.template")}</label>
-        <select
-          id="pg-template"
-          value={page.template ?? ""}
-          onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
-        >
-          <option value="">{text(page.home ? "studio.autoHomeTemplate" : "studio.autoPageTemplate")}</option>
-          {doc.templates?.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      {!page.home && !!doc.site?.locales?.length && (
-        <>
+      <section className="page-settings-pane" role="tabpanel" id={`${tabId}-page-panel`}
+        aria-labelledby={`${tabId}-page`} hidden={activeTab !== "page"}>
+        <PropertySection title={text("studio.pageDetails")} icon="page" open>
           <div className="field compact">
-            <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
-            <select id="pg-language" value={locale} disabled={translations.length > 0}
-              onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
-              <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
-              {doc.site.locales.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
-            </select>
-            {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
+            <label htmlFor="pg-title">{text("studio.title")}</label>
+            <input
+              id="pg-title"
+              value={page.title}
+              onChange={(e) => props.onChange(updatePage(doc, page.id, { title: e.target.value }))}
+            />
           </div>
-          {!!locale && (
+          {!page.home && (
             <div className="field compact">
-              <label htmlFor="pg-translation-of">{text("studio.translationOf")}</label>
-              <select id="pg-translation-of" value={page.translationOf ?? ""}
-                onChange={(e) => props.onChange(updatePage(doc, page.id, { translationOf: e.target.value }))}>
-                <option value="">{text("studio.noTranslationLink")}</option>
-                {translationParents(doc, page).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-              </select>
-              <small className="muted">{text("studio.translationHelp")}</small>
+              <label htmlFor="pg-slug">{text("studio.address")}</label>
+              <input
+                id="pg-slug"
+                value={page.slug}
+                onChange={(e) => props.onChange(updatePage(doc, page.id, { slug: e.target.value }))}
+              />
             </div>
           )}
-        </>
-      )}
-      <details>
-        <summary>{text("studio.seo")}</summary>
-        <div className="field compact">
-          <label htmlFor="pg-seo-title">{text("studio.seoTitle")}</label>
-          <input
-            id="pg-seo-title"
-            maxLength={200}
-            value={seo.title ?? ""}
-            placeholder={page.title}
-            onChange={(e) => setSEO({ title: e.target.value })}
-          />
+          <div className="field compact">
+            <label htmlFor="pg-status">{text("studio.status")}</label>
+            <select
+              id="pg-status"
+              value={page.status}
+              onChange={(e) =>
+                props.onChange(
+                  updatePage(doc, page.id, {
+                    status: e.target.value as "draft" | "publish",
+                  }),
+                )
+              }
+            >
+              <option value="draft" disabled={requiredToPublish}>{text("studio.draft")}</option>
+              <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
+            </select>
+          </div>
+        </PropertySection>
+        <PropertySection title={text("studio.pageLayoutSettings")} icon="template" open>
+          <div className="field compact">
+            <label htmlFor="pg-template">{text("studio.layoutUse")}</label>
+            <select
+              id="pg-template"
+              aria-describedby={`${tabId}-layout-help`}
+              value={page.template ?? ""}
+              onChange={(e) => props.onChange(updatePage(doc, page.id, { template: e.target.value }))}
+            >
+              <option value="">{automaticLayout
+                ? text("studio.layoutUseDefault", { layout: layoutLabel(automaticLayout) })
+                : text("studio.layoutUseDefaultOnly")}</option>
+              {!!builtIn.length && <optgroup label={text("studio.layoutBuiltIns")}>
+                {builtIn.map((layout) => <option key={layout.id} value={layout.id}>{layoutLabel(layout)}</option>)}
+              </optgroup>}
+              {!!savedLayouts.length && <optgroup label={text("studio.layoutSaved")}>
+                {savedLayouts.map((layout) => <option key={layout.id} value={layout.id}>{layoutLabel(layout)}</option>)}
+              </optgroup>}
+            </select>
+            <small id={`${tabId}-layout-help`}>{text("studio.layoutWhatItControls")}</small>
+            {currentLayout && <small aria-live="polite">
+              {text("studio.layoutCurrent", { layout: layoutLabel(currentLayout) })}
+            </small>}
+            <div className="tool-row">
+              <button type="button" disabled={!currentLayout} onClick={() => {
+                const copy = copyPageLayout(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
+                if (copy) props.onChange(copy.doc);
+              }}>{text("studio.copyPageLayout")}</button>
+            </div>
+            <small className="muted">{text("studio.copyPageLayoutHelp")}</small>
+          </div>
+        </PropertySection>
+        {!page.home && !!doc.site?.locales?.length && (
+          <PropertySection title={text("studio.contentLanguage")} icon="defaults" open>
+            <div className="field compact">
+              <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
+              <select id="pg-language" value={locale} disabled={translations.length > 0}
+                onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
+                <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
+                {doc.site.locales.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
+              </select>
+              {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
+            </div>
+            {!!locale && (
+              <div className="field compact">
+                <label htmlFor="pg-translation-of">{text("studio.translationOf")}</label>
+                <select id="pg-translation-of" value={page.translationOf ?? ""}
+                  onChange={(e) => props.onChange(updatePage(doc, page.id, { translationOf: e.target.value }))}>
+                  <option value="">{text("studio.noTranslationLink")}</option>
+                  {translationParents(doc, page).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+                <small className="muted">{text("studio.translationHelp")}</small>
+              </div>
+            )}
+          </PropertySection>
+        )}
+        <p className="muted small">{text("studio.pageHelp")}</p>
+      </section>
+      <section className="page-settings-pane" role="tabpanel" id={`${tabId}-navigation-panel`}
+        aria-labelledby={`${tabId}-navigation`} hidden={activeTab !== "navigation"}>
+        <div className="page-settings-form">
+          <PageMenuPlacement key={page.id} doc={doc} page={page} onChange={props.onChange} />
         </div>
-        <div className="field compact">
-          <label htmlFor="pg-seo-description">{text("studio.seoDescription")}</label>
-          <input
-            id="pg-seo-description"
-            maxLength={500}
-            value={seo.description ?? ""}
-            onChange={(e) => setSEO({ description: e.target.value })}
-          />
+      </section>
+      <section className="page-settings-pane" role="tabpanel" id={`${tabId}-search-panel`}
+        aria-labelledby={`${tabId}-search`} hidden={activeTab !== "search"}>
+        <div className="page-settings-form">
+          <div className="field compact">
+            <label htmlFor="pg-seo-title">{text("studio.seoTitle")}</label>
+            <input
+              id="pg-seo-title"
+              maxLength={200}
+              value={seo.title ?? ""}
+              placeholder={page.title}
+              onChange={(e) => setSEO({ title: e.target.value })}
+            />
+          </div>
+          <div className="field compact">
+            <label htmlFor="pg-seo-description">{text("studio.seoDescription")}</label>
+            <input
+              id="pg-seo-description"
+              maxLength={500}
+              value={seo.description ?? ""}
+              onChange={(e) => setSEO({ description: e.target.value })}
+            />
+          </div>
+          <div className="field compact">
+            <label htmlFor="pg-seo-image">{text("studio.seoImage")}</label>
+            <ShareImageField id="pg-seo-image" value={seo.shareImage ?? ""} onChange={(shareImage) => setSEO({ shareImage })} />
+            <small className="muted">{text("studio.seoImageHelp")}</small>
+          </div>
+          <div className="field compact">
+            <label>
+              <input type="checkbox" checked={!!seo.noIndex} onChange={(e) => setSEO({ noIndex: e.target.checked })} />{" "}
+              {text("studio.hideSearch")}
+            </label>
+            <small className="muted">{text("studio.hideSearchHelp")}</small>
+          </div>
         </div>
-        <div className="field compact">
-          <label htmlFor="pg-seo-image">{text("studio.seoImage")}</label>
-          <ShareImageField id="pg-seo-image" value={seo.shareImage ?? ""} onChange={(shareImage) => setSEO({ shareImage })} />
-          <small className="muted">{text("studio.seoImageHelp")}</small>
-        </div>
-        <div className="field compact">
-          <label>
-            <input type="checkbox" checked={!!seo.noIndex} onChange={(e) => setSEO({ noIndex: e.target.checked })} />{" "}
-            {text("studio.hideSearch")}
-          </label>
-          <small className="muted">{text("studio.hideSearchHelp")}</small>
-        </div>
-      </details>
-      <p className="muted small">{text("studio.pageHelp")}</p>
+      </section>
     </div>
   );
 }

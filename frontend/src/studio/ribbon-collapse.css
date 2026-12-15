@@ -1,11 +1,14 @@
+.ribbon-dock { position: relative; min-block-size: 22px; }
+.ribbon .ribbon-panel { padding-inline-end: 30px; }
 .ribbon .ribbon-collapse-toggle {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-end: 3px;
   display: grid;
   place-items: center;
-  flex: 0 0 24px;
-  align-self: center;
-  height: 23px;
+  inline-size: 22px;
+  block-size: 20px;
   padding: 0;
-  margin-inline: 3px;
   border-radius: 2px;
   color: var(--text);
 }
@@ -13,11 +16,30 @@
 .ribbon[data-collapsed="true"] .ribbon-collapse-toggle .icon { transform: rotate(90deg); }
 .ribbon[data-collapsed="true"] .ribbon-collapse-toggle[aria-expanded="true"] .icon { transform: none; }
 .ribbon .ribbon-panel[hidden] { display: none; }
-.ribbon .ribbon-panel-peek {
+/* Folded commands take no vertical space; the expand control shares the tab row. */
+.ribbon[data-collapsed="true"] .ribbon-tabs { padding-inline-end: 30px; }
+.ribbon[data-collapsed="true"] .ribbon-dock {
   position: absolute;
-  inset: 100% 0 auto;
+  inset-inline: 0;
+  min-block-size: 24px;
+}
+.ribbon[data-collapsed="true"] .ribbon-dock:not(.ribbon-dock-peek) {
+  inset-block-end: 0;
+  z-index: 31;
+  pointer-events: none;
+}
+.ribbon[data-collapsed="true"] .ribbon-dock:not(.ribbon-dock-peek) .ribbon-collapse-toggle { pointer-events: auto; }
+.ribbon[data-collapsed="true"] .ribbon-dock-peek { inset-block-start: 100%; }
+.ribbon-dock-peek {
   z-index: 25;
   background: var(--surface);
   border-block-end: 1px solid var(--line);
   box-shadow: 0 4px 9px rgb(0 0 0 / 0.14);
+}
+
+/* Region tools use the same restrained accent as the active editor. */
+.ribbon .ribbon-tabs [role="tab"].contextual { color: var(--brand-cobalt); }
+.ribbon .ribbon-tabs [role="tab"].contextual[aria-selected="true"] {
+  color: var(--brand-cobalt);
+  box-shadow: inset 0 2px 0 var(--brand-cobalt);
 }

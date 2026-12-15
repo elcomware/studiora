@@ -6,6 +6,7 @@ import (
 
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
 
@@ -32,7 +33,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 			start = ` start="` + esc(s) + `"`
 		}
 	}
-	r.w("<%s%s%s%s>", tag, classAttr("list", sc), start, m)
+	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n)), start, m)
 	for i, c := range n.Children {
 		r.w("<li%s%s>%s</li>", classAttr(styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), richText(c))
 	}
@@ -94,7 +95,12 @@ func (r *renderer) icon(n design.Node, m, sc string) {
 	if s := n.Prop("size"); s != "" {
 		style = styleAttr([]string{"font-size:" + s})
 	}
-	r.w("<span%s%s%s>%s</span>", classAttr("icon", sc), style, m, design.IconSVG(n.Prop("name"), n.Prop("label")))
+	name, label := n.Prop("name"), n.Prop("label")
+	body := design.IconSVG(name, label)
+	if design.LocalIcon(name) {
+		body = fmt.Sprintf(`<img src="%s" alt="%s" style="width:1em;height:1em;object-fit:contain">`, esc(r.assetSrc(name)), esc(label))
+	}
+	r.w("<span%s%s%s>%s</span>", classAttr("icon", sc), style, m, body)
 }
 
 func (r *renderer) table(np string, n design.Node, m, sc, video string) {

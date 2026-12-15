@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { ToolDialog } from "./studio/ToolDialog";
 import { interfaceLanguageReady, useText } from "./i18n/InterfaceLanguage";
 import { interfaceLocales, isInterfaceLocale } from "./i18n/messages";
 import { autosaveChoices, setPrefs, usePrefs } from "./prefs";
@@ -9,26 +9,14 @@ import { autosaveChoices, setPrefs, usePrefs } from "./prefs";
 export function PrefsDialog(props: { onClose: () => void }) {
   const p = usePrefs();
   const { text, number } = useText();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [props]);
   const check = (key: "rulers" | "guides" | "reopenLast" | "confirmDelete", label: string) => (
     <label className="pref-check">
       <input type="checkbox" checked={p[key]} onChange={(e) => setPrefs({ [key]: e.target.checked })} /> {label}
     </label>
   );
   return (
-    <div className="modal-backdrop" role="presentation" onClick={props.onClose}>
-      <div
-        className="modal prefs"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="prefs-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="prefs-title">{text("prefs.title")}</h2>
+    <ToolDialog title={text("prefs.title")} icon="settings" size="compact" focusId="pref-autosave" onClose={props.onClose}>
+      <div className="preferences-form">
         <div className="pref-row">
           <label htmlFor="pref-autosave">{text("prefs.saveDelay")}</label>
           <select id="pref-autosave" value={p.autosaveMs} onChange={(e) => setPrefs({ autosaveMs: Number(e.target.value) })}>
@@ -71,12 +59,7 @@ export function PrefsDialog(props: { onClose: () => void }) {
         ) : (
           <p className="muted small">{text("prefs.localePending")}</p>
         )}
-        <div className="actions">
-          <button className="primary" onClick={props.onClose}>
-            {text("common.close")}
-          </button>
-        </div>
       </div>
-    </div>
+    </ToolDialog>
   );
 }

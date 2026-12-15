@@ -14,7 +14,7 @@ const (
 	NodeHeading   NodeType = "heading"   // props: text, level (1-6), align
 	NodeParagraph NodeType = "paragraph" // props: text, align
 	NodeButton    NodeType = "button"    // props: text, page | url, style (fill|outline)
-	NodeImage     NodeType = "image"     // props: src, alt, width
+	NodeImage     NodeType = "image"     // props: src, alt, width, caption
 	// Site
 	NodeSiteTitle        NodeType = "site-title"        // the site's name, linked home; props: level
 	NodeLanguageSwitcher NodeType = "language-switcher" // reciprocal visitor links; optional label
@@ -26,8 +26,9 @@ const (
 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
 	// Content, batch S3
-	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start
+	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start, marker
 	NodeListItem  NodeType = "list-item"  // props: text, rich
+	NodeDetails   NodeType = "details"    // native disclosure; props: summary, open; children: content
 	NodeQuote     NodeType = "quote"      // props: text, rich, cite, align
 	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
 	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
@@ -82,20 +83,36 @@ type Spec struct {
 	Parent NodeType
 }
 
+// ListMarkers are portable, cosmetic alternatives for unordered lists.
+var ListMarkers = []string{"disc", "circle", "square", "arrow", "check", "star", "diamond"}
+
+var alignItemsValues = []string{"", "start", "center", "end", "stretch"}
+
+// ItemAlignmentTypes are rendered as a single identifiable layout item by
+// the portable targets. Buttons receive the property on their outer group.
+var ItemAlignmentTypes = []NodeType{
+	NodeGroup, NodeColumns, NodeColumn, NodeHeading, NodeParagraph, NodeButton,
+	NodeImage, NodeVideo, NodeList, NodeQuote, NodeTable, NodeIcon, NodeSeparator, NodeSpacer,
+}
+
+var containerWidthValues = []string{"", "content", "wide", "full"}
+
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap"}, Allowed: map[string][]string{
-		"tag":     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
-		"layout":  {"", "stack", "row", "constrained"},
-		"justify": {"", "start", "center", "end", "space-between"},
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{
+		"tag":            {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+		"layout":         {"", "stack", "row", "constrained"},
+		"justify":        {"", "start", "center", "end", "space-between"},
+		"alignItems":     alignItemsValues,
+		"containerWidth": containerWidthValues,
 	}},
-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap"}},
+	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues}},
 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height"}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:            {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
+	NodeImage:            {Required: []string{"src"}, Props: []string{"src", "alt", "width", "caption"}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
@@ -115,11 +132,14 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSocialLink: {Required: []string{"service", "url"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
 		Allowed: map[string][]string{"service": SocialServices}},
 	NodeCopyright: {Props: []string{"holder", "from"}},
-	NodeList: {Container: true, Props: []string{"ordered", "start"}, Allowed: map[string][]string{"ordered": {"", "true"}},
+	NodeList: {Container: true, Props: []string{"ordered", "start", "marker"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...)},
 		Children: NodeListItem},
-	NodeListItem:  {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
+	NodeListItem: {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
+	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"summary", "open"},
+		Allowed: map[string][]string{"open": {"", "true"}}},
+
 	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
-	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots"}}},
+	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}}},
 	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},

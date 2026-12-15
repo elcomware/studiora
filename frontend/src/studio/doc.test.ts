@@ -1,6 +1,7 @@
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
+import { copyPageLayout } from "./doc";
 import { describe, expect, it } from "vitest";
 import { ready } from "./ready";
 import {
@@ -628,4 +629,28 @@ describe("precise slideshow placement", () => {
     expect(result.path).toMatch(new RegExp(`^part:${header.id}/`));
     expect(result.doc.parts!.find((p) => p.id === footer.id)!.nodes).toHaveLength(0);
   });
+});
+
+
+it("creates an independent layout for one page while keeping the shared original", () => {
+  const original = simple();
+  const shared = original.templates!.find((template) => template.id === "page")!;
+  const work = original.pages!.find((page) => page.id === "about")!;
+  const result = copyPageLayout(original, work.id)!;
+  expect(result.id).not.toBe(shared.id);
+  expect(result.doc.pages!.find((page) => page.id === work.id)?.template).toBe(result.id);
+  expect(result.doc.templates!.find((template) => template.id === result.id)?.nodes).toEqual(shared.nodes);
+  expect(result.doc.templates!.find((template) => template.id === shared.id)).toEqual(shared);
+  expect(result.doc.parts).toEqual(original.parts);
+  expect(work.template).toBeUndefined();
+});
+
+it("switches a button between a native page and a URL without leaving both targets", () => {
+  const added = insert(simple(), "page:home", spec("button")!.make(simple()))!;
+  const native = setProp(added.doc, added.path, "page", "about");
+  expect(getNode(native, added.path)?.props).toMatchObject({ page: "about" });
+  expect(getNode(native, added.path)?.props?.url).toBeUndefined();
+  const external = setProp(native, added.path, "url", "https://example.test/");
+  expect(getNode(external, added.path)?.props).toMatchObject({ url: "https://example.test/" });
+  expect(getNode(external, added.path)?.props?.page).toBeUndefined();
 });

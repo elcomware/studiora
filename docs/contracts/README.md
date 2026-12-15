@@ -11,6 +11,26 @@ Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 `internal/domain/design`. The node vocabulary is part of the contract. The
 frontend mirror (`frontend/src/studio/doc.ts`) is tested against the Go list.
+The existing `image` node accepts an optional plain-text `caption`, separate
+from `alt`. A nonblank caption adds a selectable HTML figure and
+`figcaption`, or the native WordPress Image block caption. An empty caption
+keeps the existing image output. The `details` container stores a required
+plain-text `summary`, optional `open: "true"` and ordinary nested content.
+It uses HTML details/summary and the native WordPress Details block; the
+authoring canvas opens it for editing without changing the site default.
+Drupal theme export does not import content.
+A menu item can store a page ID with an optional slug-form `anchor` to link
+to a section on that exact page. The page route is resolved at render or
+export time, so a page slug rename keeps the link valid. Old `url: "#name"`
+entries stay relative to the page that displays them. A missing section does
+not block other design edits; the menu editor flags it and allows retargeting.
+Per-element `position`, `offsetTop`/`offsetRight`/`offsetBottom`/`offsetLeft`,
+and `zIndex` are additive responsive style keys. `advancedCss` stores declarations
+only on a node, under the same optional breakpoint suffixes; the compiler
+binds it to that node's generated selector. No script, stylesheet, selectors,
+or fetchable resource references go into this field. Global custom CSS/JS remain
+separate. Icons may reference a checked SVG project asset and render it as an
+image, never as embedded project SVG markup.
 
 ### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
 Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).
@@ -43,6 +63,15 @@ up and `<prop>@desktop` from 1024px up. A `@tablet` value applies on
 desktop too unless `@desktop` overrides it; mobile never cascades upward.
 Device suffixes are allowed on responsive style properties and on the
 content props `gap`, `width`, `align`, `layout`, `justify`.
+
+**List markers (additive).** A `list` node may store `marker`: unset
+(theme default), `disc`, `circle`, `square`, `arrow`, `check`, `star` or
+`diamond`. This is a whole-list visual choice at all sizes, not list content.
+Unordered lists keep native `<ul>/<li>` semantics and show the chosen
+marker. Ordered lists always keep native `<ol>` numbering and `start`;
+a stored marker stays dormant until the list is unordered again. Canvas,
+HTML and WordPress/WooCommerce use the same fixed styles (no external
+icons or scripts). Drupal exports a theme, not authored page/list content.
 
 **Strict properties.** Each node type lists the content properties it
 accepts (`Spec.Props`). Any other property is refused by validation, so no
@@ -440,3 +469,23 @@ travels with the export. Existing system-only stacks are unchanged.
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
 | 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |
+
+### Box alignment (schema 1, optional)
+
+Rows and stacks can distribute their children with `justify` and align the
+cross axis with `alignItems`. Columns support cross-axis alignment. Values
+are logical `start`, `center`, `end`, or `stretch`; absent keys leave the
+layout's default. A supported direct child can opt out with `alignSelf`;
+`auto` follows the parent, including when it replaces a smaller-screen
+override. These properties support the existing breakpoint suffixes. The
+editor can update a checked set of siblings in one undo step. Targets style
+the layout wrapper where it differs from the drawn element (e.g. a button).
+
+### Optional outer site regions (schema 1, optional)
+
+Reusable parts may use `before-header` or `after-footer`. Studio places
+their references at the corresponding end of each template. They stay in
+normal flow, outside the main landmark, and are not a replacement for a
+semantic header or footer. Hiding a strip removes its template references
+while keeping the editable part. Documents without either region are
+unchanged.

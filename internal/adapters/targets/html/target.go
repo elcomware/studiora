@@ -106,6 +106,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			continue
 		}
 		files[path.Join(root, r.pageFile(p))] = []byte(r.page(p))
+		if r.megaDisclosure {
+			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
+		}
 	}
 	if src.Preview {
 		r.previewPosts(files, root)
@@ -130,19 +133,20 @@ func safeRel(p string) bool {
 }
 
 type renderer struct {
-	src          ports.Source
-	doc          *design.Document
-	pageCur      design.Page     // the page being rendered
-	tplCur       design.Template // its template
-	locales      map[string][]design.Page
-	rootPrefix   string // from the current output directory to the site root
-	postView     postView
-	currentPost  *design.SamplePost
-	repeatedPost bool
-	shows        int // slideshows on the page so far, for ids
-	fragmentIDs  map[string]string
-	hasConsent   bool
-	b            strings.Builder
+	src            ports.Source
+	doc            *design.Document
+	pageCur        design.Page     // the page being rendered
+	tplCur         design.Template // its template
+	locales        map[string][]design.Page
+	rootPrefix     string // from the current output directory to the site root
+	postView       postView
+	currentPost    *design.SamplePost
+	repeatedPost   bool
+	shows          int // slideshows on the page so far, for ids
+	fragmentIDs    map[string]string
+	hasConsent     bool
+	megaDisclosure bool
+	b              strings.Builder
 }
 
 func (r *renderer) included(p design.Page) bool {
@@ -188,6 +192,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.shows = 0
 	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
 	r.hasConsent = false
+	r.megaDisclosure = false
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
@@ -245,6 +250,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 		// Motion for slideshows; the canvas forbids script and shows them
 		// without it.
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), slideshow.Script)
+	}
+	if r.megaDisclosure {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)
 	}
 	if r.hasConsent {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), consent.Script)
@@ -313,6 +321,13 @@ func (r *renderer) boundaryLandmark(n design.Node) string {
 	switch n.Type {
 	case design.NodePart:
 		part, _ := r.doc.Part(n.Prop("ref"))
+		// Outer strips are not landmarks themselves, but they stay outside main.
+		switch part.Area {
+		case design.AreaBeforeHeader:
+			return "header"
+		case design.AreaAfterFooter:
+			return "footer"
+		}
 		if tag := partLandmark(part.Area); tag != "div" {
 			return tag
 		}
@@ -399,7 +414,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if tag == "" || tag == "main" {
 			tag = "div"
 		}
-		classes := []string{"group", sc, backgroundVideoClass(video)}
+		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}
@@ -421,7 +436,7 @@ func (r *renderer) node(np string, n design.Node) {
 		r.writeBackgroundVideo(video)
 		r.w("</%s>", tag)
 	case design.NodeColumns:
-		r.w("<div%s%s>\n", classAttr("columns", sc, backgroundVideoClass(video)), m)
+		r.w("<div%s%s>\n", classAttr("columns", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
@@ -465,7 +480,13 @@ func (r *renderer) node(np string, n design.Node) {
 		if w := n.Prop("width"); w != "" {
 			width = styleAttr([]string{"width:" + w})
 		}
-		r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
+		if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
+			r.w("<figure%s%s>", classAttr("studiora-image-figure", sc), m)
+			r.w("<img src=\"%s\" alt=\"%s\"%s>", esc(src), esc(n.Prop("alt")), width)
+			r.w("<figcaption>%s</figcaption></figure>", esc(caption))
+		} else {
+			r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
+		}
 	case design.NodeLanguageSwitcher:
 		r.languageSwitcher(n, m, sc)
 	case design.NodeSiteTitle:
@@ -488,6 +509,14 @@ func (r *renderer) node(np string, n design.Node) {
 		r.copyright(n, m, sc)
 	case design.NodeList:
 		r.list(np, n, m, sc)
+	case design.NodeDetails:
+		state := ""
+		if n.Prop("open") == "true" {
+			state = " open"
+		}
+		r.w("<details%s%s%s><summary>%s</summary>", classAttr("studiora-details", sc), m, state, esc(n.Prop("summary")))
+		r.nodes(np, n.Children)
+		r.w("</details>")
 	case design.NodeQuote:
 		r.quote(n, m, sc)
 	case design.NodeSeparator:
@@ -514,7 +543,16 @@ func (r *renderer) node(np string, n design.Node) {
 			r.w("<div%s>\n", classAttr("studiora-header-overlay", sticky))
 			sticky = ""
 		}
-		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, sticky, sc), m)
+		region := ""
+		switch part.Area {
+		case design.AreaFooter:
+			region = stylecss.FooterRegionClass
+		case design.AreaBeforeHeader:
+			region = stylecss.BeforeHeaderClass
+		case design.AreaAfterFooter:
+			region = stylecss.AfterFooterClass
+		}
+		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, region, sticky, sc), m)
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
 		if part.Overlay {
@@ -560,11 +598,14 @@ func (r *renderer) node(np string, n design.Node) {
 	}
 }
 
-func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, mega bool) {
+func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, mega bool, panelImage string) {
 	if len(items) == 0 {
 		return
 	}
 	r.w("<ul%s>", classAttr(class))
+	if design.MenuPanelImage(panelImage) && r.hasMenuAsset(panelImage) {
+		r.w(`<li class="studiora-mega-art" aria-hidden="true"><img src="%s" alt="" decoding="async" loading="lazy"></li>`, esc(r.assetSrc(panelImage)))
+	}
 	for _, it := range items {
 		r.menuItem(it, click, mega)
 	}
@@ -575,28 +616,68 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 	href := it.URL
 	current := ""
 	if it.Page != "" {
-		href = r.pageHref(it.Page)
-		if it.Page == r.pageCur.ID {
-			current = ` aria-current="page"`
+		if it.Anchor != "" {
+			// Match the explicitly chosen page: translations can have different sections.
+			href = "#"
+			if p, ok := r.doc.Page(it.Page); ok && r.included(p) {
+				href = r.exactPageHref(p) + "#" + it.Anchor
+			}
+		} else {
+			href = r.pageHref(it.Page)
+			if it.Page == r.pageCur.ID {
+				current = ` aria-current="page"`
+			}
 		}
 	}
+	label := esc(it.Label)
+	link := r.menuLinkLabel(it.Icon, label)
 	if click && len(it.Items) > 0 {
 		// The label opens the submenu; the link itself is its first entry.
-		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", esc(it.Label))
-		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, esc(it.Label))
+		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", label)
+		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, link)
 		for _, sub := range it.Items {
 			r.menuItem(sub, click, false)
 		}
 		r.w("</ul></details></li>")
 		return
 	}
-	itemClass, listClass := "", ""
+	itemClass, listClass, panelImage := "", "", ""
 	if mega && len(it.Items) > 0 {
-		itemClass, listClass = "has-studiora-mega", "studiora-mega-panel"
+		itemClass, listClass, panelImage = "has-studiora-mega", "studiora-mega-panel", it.PanelImage
 	}
-	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, esc(it.Label))
-	r.menuItems(it.Items, click, listClass, false)
+	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, link)
+	if itemClass != "" && !r.src.Preview {
+		// The parent link keeps its destination. An adjacent native disclosure
+		// opens the panel without depending on hover or intercepting navigation.
+		r.megaDisclosure = true
+		name := it.Label + " submenu"
+		if strings.HasPrefix(strings.ToLower(r.doc.PageLanguage(r.pageCur)), "fr") {
+			name = "Sous-menu : " + it.Label
+		}
+		r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true">▾</span></summary>`, esc(name))
+		r.menuItems(it.Items, click, listClass, false, panelImage)
+		r.w("</details></li>")
+		return
+	}
+	r.menuItems(it.Items, click, listClass, false, panelImage)
 	r.w("</li>")
+}
+
+func (r *renderer) hasMenuAsset(ref string) bool {
+	name, ok := strings.CutPrefix(ref, design.AssetPrefix)
+	_, available := r.src.Assets[name]
+	return ok && available
+}
+
+func (r *renderer) menuLinkLabel(icon, escapedLabel string) string {
+	body := design.IconSVG(icon, "")
+	if design.LocalIcon(icon) && !strings.Contains(icon, "..") && r.hasMenuAsset(icon) {
+		body = fmt.Sprintf(`<img src="%s" alt="">`, esc(r.assetSrc(icon)))
+	}
+	if body == "" {
+		return escapedLabel
+	}
+	return `<span class="menu-item-icon" aria-hidden="true">` + body + "</span>" + escapedLabel
 }
 
 func alignClass(n design.Node) string {

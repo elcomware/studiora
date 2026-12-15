@@ -28,11 +28,14 @@ ribbon like InDesign's. Draft PR #19 already moves in this direction.
 9. What a command offers depends on the capabilities of the project's
    targets and never on the name of a CMS.
 
-**Direction for the tabs.** Keep the tabs of PR #19 while it is being
-finished. After that, move towards Design, Layout, Insert, Pages, Content,
-Review and View. Elements joins Insert, and Posts and Menu join Content.
-Review is new and holds checks, comparison, history and export readiness.
-Names may still change after watching real people. The rules above stay.
+**Direction for the tabs.** Keep the ribbon structure that landed in
+PR #19 while data safety is being fixed. For the ribbon phase, the owner
+clarified that adding tools should not share one catch-all Insert tab.
+**Container** owns layout boxes and nesting. **Elements** owns individual
+content such as text, media, lists and dividers. **Components** owns prefab
+sections, reusable parts and structured items such as tables and forms.
+Use labelled groups and give each command just one home. Review can hold
+checks, comparison, history and export readiness. The rules above stay.
 
 **Consequences.** The reference atlas no longer decides the order or names
 of the tabs. Its audit stays useful as a list of features. The look stays:
