@@ -1,3 +1,4 @@
+import type { CapabilityAdvisory } from "./capabilities";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { BackArrow } from "./BackArrow";
@@ -31,6 +32,7 @@ export type Command = {
   small?: boolean;
   keywords?: string;
   action?: "add" | "select";
+  capability?: CapabilityAdvisory;
   opensDialog?: boolean;
   // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
   navigatesRibbon?: boolean;
@@ -404,11 +406,20 @@ function commandLabel(c: Command, { text, caption }: ReturnType<typeof useText>)
   return c.action ? text(c.action === "add" ? "ribbon.actionAdd" : "ribbon.actionSelect", { name }) : name;
 }
 
+function capabilityDescription(c: Command, { text }: ReturnType<typeof useText>): string | undefined {
+  const advisory = c.capability;
+  if (!advisory) return;
+  const status = advisory.support === "none" ? "export.capabilityMissing" :
+    advisory.support === "companion" ? "export.capabilityCompanion" : "export.capabilityEmulated";
+  return [`${advisory.target}: ${text(status)}`, advisory.companion, advisory.note].filter(Boolean).join(" · ");
+}
+
 export function CommandButton(props: { c: Command; compact?: boolean; measuring?: boolean }) {
   const { c } = props;
   const labels = useText();
   const { text, caption } = labels;
   const label = commandLabel(c, labels);
+  const advisory = capabilityDescription(c, labels);
   const off = !!c.unavailable || !!c.disabled;
   const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
   return (
@@ -427,13 +438,15 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       disabled={off}
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
-      title={why ? `${label}: ${why}` : label}
+      aria-description={advisory}
+      title={[label, why, advisory].filter(Boolean).join(" · ")}
       data-command={props.measuring ? undefined : c.id}
       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >
       <Icon name={c.icon} />
       <span>{label}</span>
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
+      {advisory && !c.unavailable && <small className="cmd-capability" aria-hidden="true" data-capability={c.capability?.support}>!</small>}
     </button>
   );
 }
@@ -501,6 +514,8 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
                 key={tab.id + c.id}
                 role="option"
                 aria-selected={i === cursor}
+                aria-description={capabilityDescription(c, labels)}
+                title={capabilityDescription(c, labels)}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   choose(i);
@@ -513,6 +528,7 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
                     · {caption(tab.label)} › {caption(group)}
                   </small>
                 </span>
+                {c.capability && !c.unavailable && <small className="muted" aria-hidden="true">!</small>}
                 {c.unavailable && <small className="soon">{caption(c.unavailable)}</small>}
                 {c.disabled && !c.unavailable && <small className="muted">{caption(c.disabled)}</small>}
               </li>

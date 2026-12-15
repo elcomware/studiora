@@ -48,3 +48,17 @@ export function capabilityRows(doc: Doc, choices: readonly CapabilityTarget[], u
   }));
   return { targets, rows };
 }
+
+export type CapabilityAdvisory = {
+  target: string;
+  support: "emulated" | "companion" | "none";
+  note?: string;
+  companion?: string;
+};
+
+export function advisoryFor(home: Pick<CapabilityTarget, "name" | "capabilities"> | undefined,
+  feature: string): CapabilityAdvisory | undefined {
+  const cap = home?.capabilities?.find((entry) => entry.feature === feature);
+  if (!home || !cap || (cap.support !== "emulated" && cap.support !== "companion" && cap.support !== "none")) return;
+  return { target: home.name, support: cap.support, note: cap.note, companion: cap.companion };
+}

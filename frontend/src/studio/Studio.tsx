@@ -747,6 +747,7 @@ export function Studio(props: StudioProps) {
     if (!doc) return [];
     return studioTabs({
       doc,
+      homeCapabilities: home,
       page,
       selected,
       select: (path) => {
@@ -801,7 +802,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
 
   if (loadError)
     return (
