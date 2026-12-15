@@ -73,7 +73,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     await row.evaluate((element) => element.removeAttribute("dir"));
   }
   const outlinePageTitle = (await pageRow.locator(".outline-clip").boundingBox())!;
-  const pageMeta = (await pageRow.locator(".outline-page-meta").boundingBox())!;
+  const pageMeta = (await pageRow.locator("..").locator(".outline-page-meta").boundingBox())!;
   expect(pageMeta.y).toBeGreaterThanOrEqual(outlinePageTitle.y + outlinePageTitle.height);
   expect(Math.abs(pageMeta.x - outlinePageTitle.x)).toBeLessThanOrEqual(0.5);
   const text = page.getByRole("textbox", { name: "Text", exact: true });
