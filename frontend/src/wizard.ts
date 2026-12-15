@@ -12,12 +12,12 @@ export interface WizardState {
   parentDir: string;
 }
 
-export const defaultStarter: Record<Kind, string> = { site: "blank", theme: "blank", plugin: "wp-block-plugin" };
+export const defaultStarter: Record<Kind, string> = { site: "blank", theme: "blank", plugin: "" };
 
 export const initialWizard: WizardState = {
   kind: "site",
   name: "",
-  target: "wordpress",
+  target: "",
   starterId: "blank",
   parentDir: "",
 };
@@ -26,8 +26,7 @@ export function projectChoices<T extends TargetChoice, S extends StarterChoice>(
   targets: readonly T[], starters: readonly S[]) {
   const forKind = targets.filter((target) => target.kinds?.includes(draft.kind));
   const available = forKind.filter((target) => target.status === "available");
-  const target = available.find((item) => item.id === draft.target) ??
-    available.find((item) => item.id === "wordpress") ?? available[0];
+  const target = available.find((item) => item.id === draft.target) ?? available[0];
   const fitting = target ? starters.filter((starter) => starter.kinds?.includes(draft.kind) &&
     (!starter.targets?.length || starter.targets.includes(target.id))) : [];
   const starter = fitting.find((item) => item.id === draft.starterId) ??

@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { english, french, formatSize, isInterfaceLocale, translate } from "./messages";
 
 describe("interface catalog", () => {
+  it("leaves adapter names and instructions to the target, not shared copy", () => {
+    const names = /\b(WordPress|WooCommerce|Drupal|Joomla)\b/i;
+    for (const catalog of [english, french]) {
+      for (const [key, message] of Object.entries(catalog)) {
+        expect(message, key).not.toMatch(names);
+      }
+    }
+  });
   it("covers the same keys and retains every parameter in French", () => {
     expect(Object.keys(french).sort()).toEqual(Object.keys(english).sort());
     const params = (text: string) => [...text.matchAll(/\{([a-z][a-zA-Z]*)\}/g)].map((entry) => entry[1]).sort();
