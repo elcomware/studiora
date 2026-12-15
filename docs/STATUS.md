@@ -63,6 +63,15 @@ GTK/WebKit development libraries. Docker-based fresh CMS and native window
 checks must be verified separately; the local Chromium probe does not
 substitute for them.
 
+## Phase 1 autosave recovery (in progress)
+
+- The save coordinator lives in `frontend/src/studio/useAutosave.ts`.
+  Its browser checks force a rejected older snapshot with a newer edit and
+  drop the acknowledgement after a real completed write. Both failed on
+  main before extraction and passed locally with the real Go API afterward.
+- Desktop normal close and safe conflict resolution are not yet verified.
+  Do not consider DATA-03/04/05 or UX-08 closed.
+
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
 
 - Media uploads and library insertions create named files without replacing

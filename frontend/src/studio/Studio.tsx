@@ -6,7 +6,7 @@ import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
-import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
+import { Desktop, errorMessage, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { ImageSourceDialog } from "./ImageSourceDialog";
@@ -40,6 +40,7 @@ import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive } from "./live";
+import { useAutosave, type SaveState } from "./useAutosave";
 import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
@@ -62,8 +63,6 @@ const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns })
 // the canvas with device tabs, and an inspector for the selection. Edits
 // are local and autosaved. The same renderer updates the canvas independently
 // of the disk save and the home CMS live preview.
-
-type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error";
 
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
@@ -101,7 +100,6 @@ export function Studio(props: StudioProps) {
   const [canvasDesign, setCanvasDesign] = useState<Doc | null>(null);
   const [past, setPast] = useState<Doc[]>([]);
   const [future, setFuture] = useState<Doc[]>([]);
-  const [status, setStatus] = useState<SaveState>("saved");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
@@ -195,18 +193,15 @@ export function Studio(props: StudioProps) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   const prefs = usePrefs();
-  // urgent makes the next save start at once (File › Save).
-  const urgent = useRef(false);
-  const [saveTick, setSaveTick] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [liveError, setLiveError] = useState("");
   const [browser, setBrowser] = useState<boolean | null>(null);
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
-  const inFlight = useRef(false);
-  const statusRef = useRef<SaveState>("saved");
-  statusRef.current = status;
+  const { status, statusRef, edit: scheduleSave, reset: resetSave, requestSave } = useAutosave({
+    dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
+  });
   const home = ws?.targets?.find((t) => t.home);
   const live = useLive(props.dir, setLiveError, !!home?.live);
   const cancelLiveCheck = useRef(live.cancel);
@@ -259,28 +254,27 @@ export function Studio(props: StudioProps) {
       setCanvasDesign(d);
       setPast([]);
       setFuture([]);
-      setStatus("saved");
+      resetSave();
       setIssues([]);
       setPageId((cur) => cur || d?.pages?.find((p) => p.home)?.id || d?.pages?.[0]?.id || "");
       document.title = `${w.manifest.name} — Studiora`;
     } catch (e) {
       setLoadError(errorMessage(e));
     }
-  }, [props.dir]);
+  }, [props.dir, resetSave]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   // show puts a document on screen and schedules its save.
-  const show = (next: Doc) => {
+  const show = useCallback((next: Doc) => {
     docRef.current = next;
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);
-    statusRef.current = "dirty";
-    setStatus("dirty");
-  };
+    scheduleSave();
+  }, [scheduleSave]);
 
   // edit records an undo step and schedules a save.
   const edit = useCallback(
@@ -291,7 +285,7 @@ export function Studio(props: StudioProps) {
       show(next);
       if (select !== undefined) setSelected(select);
     },
-    [setSelected],
+    [setSelected, show],
   );
 
   const applyText = (path: string, value: WritingValue, original?: DNode) => {
@@ -310,7 +304,7 @@ export function Studio(props: StudioProps) {
     setFuture((f) => [cur, ...f].slice(0, HISTORY));
     setPast(past.slice(0, -1));
     show({ ...past[past.length - 1], revision: cur.revision });
-  }, [past]);
+  }, [past, show]);
 
   const redo = useCallback(() => {
     const cur = docRef.current;
@@ -318,7 +312,7 @@ export function Studio(props: StudioProps) {
     setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
     setFuture(future.slice(1));
     show({ ...future[0], revision: cur.revision });
-  }, [future]);
+  }, [future, show]);
 
   const deletingNode = useRef(false);
   const deleteNode = useCallback(async (path: string) => {
@@ -364,6 +358,11 @@ export function Studio(props: StudioProps) {
       }
       return;
     }
+    if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (!e.repeat && finishCanvasWriting.current?.() !== false) requestSave();
+      return;
+    }
     if (e.defaultPrevented || e.isComposing || target?.isContentEditable || target?.closest?.('dialog[open], [role="dialog"], [role="alertdialog"], [role="textbox"]') ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
     if (e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -390,55 +389,11 @@ export function Studio(props: StudioProps) {
     else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
     else return;
     e.preventDefault();
-  }, [toggleRibbon]);
+  }, [toggleRibbon, requestSave]);
   useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onKey]);
-
-  // Autosave: one save at a time; edits made during a save are kept and
-  // saved next, on top of the new revision.
-  useEffect(() => {
-    if (status !== "dirty" || inFlight.current) return;
-    const t = setTimeout(
-      async () => {
-        const snapshot = docRef.current;
-        if (!snapshot) return;
-        inFlight.current = true;
-        setStatus("saving");
-        try {
-          const out = await Desktop.SaveDesign(props.dir, fromDoc(snapshot));
-          if (out.saved && out.design) {
-            const saved = toDoc(out.design)!;
-            const changed = docRef.current !== snapshot;
-            // The server validates the submitted document and stamps its
-            // schema and revision. Keep the draft's node identities so a
-            // save does not clear local selections (such as alignment picks).
-            const next = { ...docRef.current!, schema: saved.schema, revision: saved.revision };
-            docRef.current = next;
-            setDocState(next);
-            setIssues([]);
-            setMessage(out.liveError ? `Saved, but the live site could not be updated: ${out.liveError}` : "");
-            setStatus(changed ? "dirty" : "saved");
-          } else if (out.conflict) {
-            setStatus("conflict");
-          } else {
-            setIssues(out.issues ?? []);
-            // An edit made during the save may fix the problems: save it.
-            setStatus(docRef.current !== snapshot ? "dirty" : "invalid");
-          }
-        } catch (e) {
-          setMessage(errorMessage(e));
-          setStatus("error");
-        } finally {
-          inFlight.current = false;
-        }
-      },
-      urgent.current ? 0 : prefs.autosaveMs,
-    );
-    urgent.current = false;
-    return () => clearTimeout(t);
-  }, [status, doc, props.dir, saveTick, prefs.autosaveMs]);
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
@@ -731,10 +686,7 @@ export function Studio(props: StudioProps) {
               saved={status === "saved"}
               live={home?.live ? live : null}
               onClose={() => setFileOpen(false)}
-              onSave={() => {
-                urgent.current = true;
-                setSaveTick((n) => n + 1);
-              }}
+              onSave={requestSave}
               onExport={() => setExporting(true)}
               onFind={() => setPalette(true)}
               onPrefs={() => setPrefsOpen(true)}
