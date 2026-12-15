@@ -54,7 +54,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	out := (Target{}).Info().UnsupportedSettings(src.Design)
+	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
 	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
@@ -95,7 +95,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					}
 					out = append(out, design.Issue{Path: np, Message: message})
 				}
-				if n.Type == design.NodeMap || n.Type == design.NodeEmbed {
+				if code, _ := design.MediaPlaceholder(n); code == "" && (n.Type == design.NodeMap || n.Type == design.NodeEmbed) {
 					if _, field := consent.ForNode(n); field != "" {
 						out = append(out, design.Issue{Path: np, Message: fmt.Sprintf(
 							"%s %q cannot produce a destination for this %s block.", field, n.Prop(field), n.Type)})

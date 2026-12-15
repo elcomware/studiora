@@ -121,6 +121,8 @@ export interface Font {
 export interface Issue {
     "path": string;
     "message": string;
+    "code"?: string;
+    "blocking"?: boolean;
 }
 
 /**

@@ -112,7 +112,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:            {Required: []string{"src"}, Props: []string{"src", "alt", "width", "caption"}},
+	NodeImage:            {Props: []string{"src", "alt", "width", "caption"}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
@@ -123,13 +123,13 @@ var Vocabulary = map[NodeType]Spec{
 		// item's submenu as a wide panel of columns.
 		"submenu": {"", "hover", "click", "mega"},
 	}},
-	NodeSiteLogo:    {Required: []string{"src"}, Props: []string{"src", "alt", "width"}},
+	NodeSiteLogo:    {Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeSocialLinks: {Container: true, Children: NodeSocialLink, Props: []string{"justify", "size"}, Allowed: map[string][]string{
 		"justify": {"", "start", "center", "end"},
 		"size":    {"", "small", "normal", "large"},
 	}},
-	NodeSocialLink: {Required: []string{"service", "url"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
 		Allowed: map[string][]string{"service": SocialServices}},
 	NodeCopyright: {Props: []string{"holder", "from"}},
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...)},
@@ -140,7 +140,7 @@ var Vocabulary = map[NodeType]Spec{
 
 	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}}},
-	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
+	NodeVideo: {Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
 	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
@@ -157,7 +157,7 @@ var Vocabulary = map[NodeType]Spec{
 	// An area's children are its default content, shown until the CMS fills it.
 	NodeArea: {Container: true, Required: []string{"name"}, Props: []string{"name", "label"}},
 	NodeMap:  {Required: []string{"lat", "lng", "label"}, Props: []string{"lat", "lng", "zoom", "label", "height"}},
-	NodeEmbed: {Required: []string{"provider", "video", "title"}, Props: []string{"provider", "video", "title", "ratio", "start"},
+	NodeEmbed: {Required: []string{"provider", "title"}, Props: []string{"provider", "video", "title", "ratio", "start"},
 		Allowed: map[string][]string{"provider": {"youtube", "vimeo"}, "ratio": Ratios}},
 	NodePostList: {Container: true, TemplateOnly: true, Props: []string{"count", "layout", "columns", "source"},
 		Allowed: map[string][]string{"layout": {"", "list", "grid"}, "columns": {"", "2", "3", "4"}, "source": {"", "current", "latest"}}},

@@ -35,7 +35,7 @@ Phase 1 rows record #21 and #22 verification. Other rows preserve the last audit
 | DATA-05 | **Verified in #22 for normal close.** Real desktop close flushes the pending edit or protects unapplied writing. Confirmed browser close can preserve a recoverable copy if save cannot finish. | `tests/native/close_smoke.py`, `frontend/e2e/browser-close-recovery.spec.ts` |
 | DATA-06 | **Fixed in #21.** All six concurrent keeps survive, and named versions are outside the rebuildable cache. | Application history regressions and `docs/PROJECT-FORMAT.md` |
 | DATA-07 | **Draft, locally verified.** The guard uses all four available adapters, and Drupal names site settings that require setup or are left out. | `tests/targetcoverage` uses the application registry and checks every Site and Tokens field; a temporary added field failed on all targets. Hosted fresh verification is pending. |
-| DATA-08 | **Partly fixed.** Adding an image now asks for its source first | defaults in `doc.ts:1510`, `:1567`, `:1603`, `:1680`; `SafeURL` is unchanged |
+| DATA-08 | **Draft, locally verified.** Incomplete media saves with selectable placeholders; actual export reports exact paths and never emits broken sources. | Go domain/application/all-target tests and Chromium image/video export workflow |
 | PERF-01 | **Open.** 11 MB before, 1,449 MB after opening the media project | unchanged |
 | PERF-02 | **Open.** 2.6 MB per keystroke at 300 pages | `Canvas.tsx:321`, `:392` |
 | PERF-03 | **Open.** Blank canvas at 1,000 pages | `internal/presentation/desktop/preview.go:98` |

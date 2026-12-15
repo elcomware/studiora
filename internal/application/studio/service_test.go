@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -427,4 +429,42 @@ func TestExportReportAndStudioChoiceUseTheStoredHomeVersion(t *testing.T) {
 		}
 	}
 	t.Fatalf("export did not report the same contact form limit as Studio: %+v", issues)
+}
+
+func TestUnfinishedMediaSavesPreviewsAndBlocksPublicExport(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	workspace, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := *workspace.Design
+	page := &d.Pages[0]
+	page.Nodes = append(page.Nodes, design.Node{Type: design.NodeImage})
+	owner := fmt.Sprintf("page:%s/%d", page.ID, len(page.Nodes)-1)
+	if _, err := e.studio.SaveDesign(ctx, dir, d); err != nil {
+		t.Fatalf("save of unfinished image: %v", err)
+	}
+	preview, err := e.studio.PreviewFile(ctx, workspace.Manifest.ID, "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(preview), `data-studiora="`+owner+`"`) ||
+		!strings.Contains(string(preview), "Choose a picture.") || strings.Contains(string(preview), `<img src=""`) {
+		t.Fatalf("incomplete image did not yield a usable, selectable canvas placeholder: %s", preview)
+	}
+	for _, target := range []string{html.ID, wordpress.ID} {
+		issues, err := e.studio.Compatibility(ctx, dir, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(issues, func(i design.Issue) bool {
+			return i.Path == owner && i.Code == "missing-picture" && i.Blocking
+		}) {
+			t.Fatalf("%s did not explain the unfinished image before export: %v", target, issues)
+		}
+		if result, err := e.studio.ExportAs(ctx, dir, target); err == nil || len(result.Artifacts) != 0 {
+			t.Fatalf("%s exported with an unfinished published image: %+v, %v", target, result, err)
+		}
+	}
 }

@@ -320,13 +320,18 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	if err != nil {
 		return ExportResult{}, err
 	}
-	bundles, err := target.Compile(src)
-	if err != nil {
-		return ExportResult{}, err
-	}
 	res := ExportResult{Artifacts: []export.Artifact{}, Issues: target.Compatibility(src)}
 	if res.Issues == nil {
 		res.Issues = []design.Issue{}
+	}
+	for _, issue := range res.Issues {
+		if issue.Blocking {
+			return res, fmt.Errorf("finish or remove unfinished media before exporting: %s", issue.Error())
+		}
+	}
+	bundles, err := target.Compile(src)
+	if err != nil {
+		return res, err
 	}
 	inExports := out == project.Layout{Root: dir}.Exports()
 	for _, b := range bundles {

@@ -63,6 +63,13 @@ func (r *renderer) socialLinks(np string, n design.Node, m, sc string) {
 	}
 	r.w("<ul%s%s>", classAttr(classes...), m)
 	for i, c := range n.Children {
+		if code, message := design.MediaPlaceholder(c); code != "" {
+			if r.src.Preview {
+				r.w(`<li%s%s data-studiora-placeholder="%s"><span>%s</span></li>`,
+					classAttr("studiora-media-placeholder", styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), esc(code), esc(message))
+			}
+			continue
+		}
 		service := c.Prop("service")
 		rel := ` rel="me noopener"`
 		if service == "mail" {

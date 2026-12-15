@@ -1,3 +1,4 @@
+import { EmbedSourceField } from "./EmbedSourceField";
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
@@ -97,7 +98,10 @@ export function NodeInspector(props: {
   const kind = node.type === "group" && node.props?.tag && node.props.tag !== "div"
     ? `<${node.props.tag}> · ${layoutKind}` : layoutKind;
   const structure = describeStructureNode(node, { text, caption, number });
-  const renderField = (f: Field) => f.key === "text" && richTypes.has(node.type) ? (
+  const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
+    <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
+      onCommit={(video, provider) => props.onChange(setProp(setProp(doc, path, "provider", provider), path, "video", video))} />
+  ) : f.key === "text" && richTypes.has(node.type) ? (
     <div key={f.key} className="inspector-writing">
       <RichText
         key={`${path}:text`}

@@ -2,6 +2,7 @@ package design
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,8 +14,10 @@ import (
 // Issue is one problem found in a document, with a path users can follow
 // ("part:header/0/1" for nodes, as on preview output; "tokens.colors[2]").
 type Issue struct {
-	Path    string `json:"path"`
-	Message string `json:"message"`
+	Path     string `json:"path"`
+	Message  string `json:"message"`
+	Code     string `json:"code,omitempty"`
+	Blocking bool   `json:"blocking,omitempty"`
 }
 
 func (i Issue) Error() string { return i.Path + ": " + i.Message }
@@ -41,7 +44,7 @@ var (
 	intervalRe = regexp.MustCompile(`^([2-9]|[12][0-9]|30)$`)
 	startRe    = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
 	videoRe    = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
-	schemes    = []string{"http://", "https://", "mailto:", "tel:", "/", "#"}
+	schemes    = []string{"mailto:", "tel:", "/", "#"}
 )
 
 // SafeURL reports whether u is a link every target may emit: http(s),
@@ -50,7 +53,12 @@ func SafeURL(u string) bool {
 	if u == "" {
 		return false
 	}
-	lu := strings.ToLower(strings.TrimSpace(u))
+	raw := strings.TrimSpace(u)
+	lu := strings.ToLower(raw)
+	if strings.HasPrefix(lu, "http://") || strings.HasPrefix(lu, "https://") {
+		parsed, err := url.Parse(raw)
+		return err == nil && parsed.Hostname() != ""
+	}
 	for _, s := range schemes {
 		if strings.HasPrefix(lu, s) {
 			return !strings.HasPrefix(lu, "//")
@@ -359,7 +367,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 	case NodeButton:
 		v.link(path, n.Prop("page"), n.Prop("url"))
 	case NodeImage:
-		if src := n.Prop("src"); src != "" && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
+		if src := n.Prop("src"); !MissingMedia(src) && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
 			v.add(path, "image src must be a safe URL or a file under assets/")
 		}
 	case NodeList:
@@ -367,7 +375,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "start must be a whole number from 1, got %q", st)
 		}
 	case NodeSiteLogo:
-		if src := n.Prop("src"); src != "" && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
+		if src := n.Prop("src"); !MissingMedia(src) && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
 			v.add(path, "logo src must be a safe URL or a file under assets/")
 		}
 	case NodeSiteTagline:
@@ -375,7 +383,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "the site has no tagline: set meta.description")
 		}
 	case NodeSocialLink:
-		if u := n.Prop("url"); u != "" {
+		if u := n.Prop("url"); !MissingMedia(u) {
 			if !SafeURL(u) {
 				v.add(path, "unsafe URL %q", u)
 			} else if (n.Prop("service") == "mail") != strings.HasPrefix(u, "mailto:") {
@@ -384,11 +392,11 @@ func (v *validator) node(path string, n Node, sc scope) {
 		}
 	case NodeVideo:
 		for _, k := range []string{"src", "poster"} {
-			if u := n.Prop(k); u != "" && !SafeURL(u) && !strings.HasPrefix(u, AssetPrefix) {
+			if u := n.Prop(k); u != "" && !(k == "src" && MissingMedia(u)) && !SafeURL(u) && !strings.HasPrefix(u, AssetPrefix) {
 				v.add(path, "video %s must be a safe URL or a file under assets/", k)
 			}
 		}
-		if src := strings.ToLower(n.Prop("src")); src != "" && !videoRe.MatchString(src) {
+		if src := strings.ToLower(n.Prop("src")); !MissingMedia(src) && !videoRe.MatchString(src) {
 			v.add(path, "video src must be an .mp4, .webm or .ogv file; use a link for YouTube and similar")
 		}
 	case NodeIcon:

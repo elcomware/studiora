@@ -95,6 +95,17 @@ substitute for them.
 - New Project chooses the first compatible available adapter in registry order
   and uses the starter catalogue without requiring a specific CMS or plugin id.
   Shared English and French help no longer embeds adapter names.
+- The ribbon uses the home adapter's capability hints on insert commands;
+  a visible, keyboard-readable notice does not prevent designing the element.
+  The Go-backed browser test covers both direct and narrow popup commands.
+- Media placeholders can be saved and reopened. Published unfinished media
+  is named before export and blocks targets that would carry that content;
+  draft content and a theme that does not install page content can still
+  export without broken media. Exact paths are reported, and all available
+  adapters are tested for absence of invalid public markup. A browser test
+  adds an image placeholder and a Vimeo link, checks the blocked report,
+  completes both and verifies export is available again.
+
 - Each adapter declares support for every current Site field, with named
   companions where applicable. Unsupported-setting issues reuse the notes from
   that list. The export dialog can compare declared features side by side and

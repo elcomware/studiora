@@ -17,7 +17,10 @@ export function ImageSourceDialog({ onClose, onInsert }: {
 
   return <ToolDialog title={text("asset.addImage")} hint={text("asset.imageSourceHint")}
     icon="image" size="compact" focusId={field} onClose={onClose} actions={
-      <button type="submit" form={`${field}-form`} disabled={!valid}>{text("asset.confirmImage")}</button>
+      <>
+        <button type="button" onClick={() => setInsertFailed(!onInsert(""))}>{text("asset.addPlaceholder")}</button>
+        <button type="submit" form={`${field}-form`} disabled={!valid}>{text("asset.confirmImage")}</button>
+      </>
     }>
     <form className="field compact" id={`${field}-form`} onSubmit={(event) => {
       event.preventDefault();

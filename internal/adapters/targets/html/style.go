@@ -213,6 +213,9 @@ body > :not(.skip-link) + *,
 	}
 	if preview {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, postCSS)
+		b.WriteString(`.studiora-media-placeholder { display: grid; place-items: center; min-block-size: 7rem; min-inline-size: 0; padding: .75rem; border: 1px dashed #8b99ab; border-radius: 4px; background: #f2f5f9; color: #263747; text-align: center; }
+.social-links .studiora-media-placeholder { min-block-size: 2.25rem; }
+`)
 	}
 	b.WriteString(`@layer ` + layerBase + ` {
 .with-sidebar { display: flex; flex-direction: column; gap: 2rem; }

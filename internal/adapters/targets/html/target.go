@@ -49,7 +49,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	out := (Target{}).Info().UnsupportedSettings(src.Design)
+	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
 	for _, p := range src.Design.Pages {
 		if p.Status != design.PagePublished {
 			out = append(out, design.Issue{Path: "page:" + p.ID,
@@ -402,6 +402,13 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 func (r *renderer) node(np string, n design.Node) {
 	m := r.nodeAttrs(np, n)
 	sc := styleClass(n)
+	if code, message := design.MediaPlaceholder(n); code != "" {
+		if r.src.Preview {
+			r.w(`<div%s%s data-studiora-placeholder="%s" role="group"><span>%s</span></div>`,
+				classAttr("studiora-media-placeholder", sc), m, esc(code), esc(message))
+		}
+		return
+	}
 	var video string
 	if stylecss.SupportsBackgroundVideo(n.Type) {
 		video = r.backgroundVideoSource(n.Prop("backgroundVideo"))

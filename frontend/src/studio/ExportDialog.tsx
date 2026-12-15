@@ -1,3 +1,4 @@
+import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { useEffect, useState } from "react";
 import { Desktop, errorMessage, type ExportResult, type Issue, type TargetChoice } from "../api";
 import { askText } from "../dialogs";
@@ -23,18 +24,22 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
   const [error, setError] = useState("");
   const [folder, setFolder] = useState(false);
   const [dest, setDest] = useState("");
+  const blocked = issues?.some((issue) => issue.blocking) ?? false;
 
   useEffect(() => {
     setIssues(null);
     setResult(null);
     setError("");
     if (!target) return;
+    let active = true;
     Desktop.Compatibility(props.dir, target)
-      .then((i) => setIssues(i ?? []))
-      .catch((e) => setError(errorMessage(e)));
+      .then((i) => { if (active) setIssues(i ?? []); })
+      .catch((e) => { if (active) setError(errorMessage(e)); });
+    return () => { active = false; };
   }, [props.dir, target]);
 
   async function run() {
+    if (blocked) return;
     setBusy(true);
     setError("");
     try {
@@ -60,7 +65,7 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
 
   return (
     <ToolDialog title={text("export.title")} icon="export" onClose={props.onClose} actions={
-      <button className="primary" disabled={!target || busy || issues === null} onClick={run}>
+      <button className="primary" disabled={!target || busy || issues === null || blocked} onClick={run}>
       {text(busy ? "export.working" : "export.go")}
     </button>
   }>
@@ -107,11 +112,14 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
 
       {issues && issues.length > 0 && (
         <div className="banner warn">
-          <strong>{text("export.excluded")}</strong>
+          <strong>{text(blocked ? "export.finishMedia" : "export.excluded")}</strong>
           <ul>
-            {issues.map((i) => (
-              <li key={i.path + i.message}>{i.message}</li>
-            ))}
+            {issues.map((i) => {
+              const key = i.code && unfinishedMediaMessage[i.code];
+              return <li key={i.path + i.message}>
+                {key && <code>{i.path}</code>}{key ? " " + text(key) : i.message}
+              </li>;
+            })}
           </ul>
         </div>
       )}

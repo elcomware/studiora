@@ -76,11 +76,11 @@ func TestS2Refusals(t *testing.T) {
 				}
 			}
 		}, "only a header part can be sticky"},
-		{"logo without src", func(d *Document) { delete(header(d).Nodes[1].Props, "src") }, `site-logo needs "src"`},
+		{"logo with hostless address", func(d *Document) { header(d).Nodes[1].Props["src"] = "https:///logo.png" }, "logo src must be a safe URL"},
 		{"unsafe logo", func(d *Document) { header(d).Nodes[1].Props["src"] = "javascript:alert(1)" }, "logo src must be a safe URL"},
 		{"tagline without description", func(d *Document) { d.Meta.Description = " " }, "the site has no tagline"},
 		{"unknown service", func(d *Document) { social(d).Children[0].Props["service"] = "myspace" }, `"myspace" is not a valid service`},
-		{"social link without url", func(d *Document) { delete(social(d).Children[0].Props, "url") }, `social-link needs "url"`},
+		{"social link with hostless address", func(d *Document) { social(d).Children[0].Props["url"] = "https:///profile" }, "unsafe URL"},
 		{"mail without mailto", func(d *Document) { social(d).Children[1].Props["url"] = "https://acme.test" }, `takes a "mailto:" address`},
 		{"mailto on another service", func(d *Document) { social(d).Children[0].Props["url"] = "mailto:a@b.c" }, `takes a "mailto:" address`},
 		{"paragraph in social links", func(d *Document) {
