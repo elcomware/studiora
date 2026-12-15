@@ -77,7 +77,7 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   const dialog = studio.getByRole("dialog", { name: "Export as…" });
   await dialog.getByRole("radio", { name: /^WordPress/ }).check();
   await expect(dialog.getByText("No compatibility issues were reported for this export.")).toBeVisible();
-  await expect(dialog.getByRole("group", { name: "Works in this destination", exact: true })).toBeVisible();
+  await expect(dialog.getByText("Works in this destination", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "corner-bakery-wordpress-theme-0.1.0.zip" })).toBeVisible();
   await dialog.getByRole("radio", { name: /^Static HTML/ }).check();
