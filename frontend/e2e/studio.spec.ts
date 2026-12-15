@@ -154,8 +154,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Permanent task tabs and deliberate entry into contextual region tools.
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await expect(page.getByRole("button", { name: "File", exact: true })).toHaveAttribute("aria-haspopup", "menu");
-  const permanent = ["General", "Container", "Content", "Menu", "Regions"] as const;
+  await expect(page.getByRole("button", { name: "File", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
+  const permanent = ["General", "Container", "Insert", "Pages", "Posts", "Menu", "Regions"] as const;
   const regions = ["Body", "Header", "Slideshow", "Sidebar", "Footer"] as const;
   for (const name of permanent) await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
   for (const name of regions) await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
@@ -245,12 +245,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.locator("aside.pages")).toBeVisible();
 
   // The outline holds pages only, with a search; templates and parts are
-  // in Content › Templates and parts.
+  // in Pages › Templates and parts.
   await expect(page.locator("aside.pages summary")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Find a page" }).fill("abo");
   await expect(page.locator("aside.pages .tree .row")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Find a page" }).fill("");
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="templates-parts"]').click();
   const structure = page.getByRole("dialog", { name: "Templates and parts" });
   await expect(structure.getByRole("heading", { name: "Templates and parts" })).toBeVisible();
@@ -290,12 +290,13 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(page.locator(".guide-x")).toHaveCount(1);
   await expect(page.locator(".ruler")).toHaveCount(0);
-  await page.locator('[data-command="clear-guides"]').click();
+  await ribbon.getByRole("tab", { name: "View", exact: true }).click();
+  await page.locator('[data-command="view-clear-guides"]').click();
   // Preview right to left (R24): the canvas only; the design is unchanged.
-  await page.locator('[data-command="toggle-rtl"]').click();
+  await page.locator('[data-command="view-rtl"]').click();
   await expect(canvas.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.locator('[data-command="toggle-rtl"]')).toHaveAttribute("aria-pressed", "true");
-  await page.locator('[data-command="toggle-rtl"]').click();
+  await expect(page.locator('[data-command="view-rtl"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[data-command="view-rtl"]').click();
   await expect(canvas.locator("html")).not.toHaveAttribute("dir", "rtl");
   await expect(page.locator(".guide")).toHaveCount(0);
   await page.locator('[data-command="toggle-rulers"]').click();
@@ -319,7 +320,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Elements › Heading inserts after the selection; Format then edits it.
   const added = canvas.getByRole("heading", { name: "Heading", exact: true });
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-heading"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(added).toHaveCount(1);
@@ -513,7 +514,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=",
     "base64",
   );
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="images"]').click();
   await expect(page.getByRole("dialog", { name: "Images and videos" })).toBeVisible();
   await tool
@@ -542,7 +543,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-image", "none");
   await closeTool();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="images"]').click();
   await expect(tile).toContainText("unused");
   await tile.getByRole("button", { name: "Delete shop-front.png" }).click();
@@ -718,7 +719,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("footer .social-links")).toHaveCount(1);
   await openRegion(page, "Header");
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="header-add-text"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header").getByText("Write something…")).toBeVisible();
@@ -730,7 +731,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-list"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("ul.list li")).toHaveText(["First point", "Second point"]);
@@ -815,7 +816,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // Content (R6): the home page's template shows the page title, then
   // hides it; Rows and cells adds a row whose cells are re-laid.
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   const pageTitle = page.locator('[data-command="page-title"]');
   await expect(pageTitle).toHaveAttribute("aria-pressed", "false");
   await pageTitle.click();
@@ -882,7 +883,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator("#f-transition").selectOption("fade");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow")).toHaveClass(/has-fade/);
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="slideshow-add-text"]').click();
   await openRegion(page, "Slideshow");
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -918,7 +919,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   await closeTool();
   // Widget area (R12): an area for widgets in the new sidebar.
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="widget-area"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
@@ -941,16 +942,15 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("aside.sidebar nav.menu")).toHaveCount(0);
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
 
-  // File drops down a menu (atlas screen 18): commands on the left, recent
-  // projects or the pointed item's detail on the right. Only the region
-  // tabs' commands are in the ribbon itself.
+  // File covers the workspace: commands on the left, recent projects
+  // or the selected item's details on the right.
   const panel = page.locator("#ribbon-panel");
   for (const name of ["Export as…", "Live preview", "Export…"]) await expect(panel.getByRole("button", { name })).toHaveCount(0);
   const fileButton = page.getByRole("button", { name: "File", exact: true });
   await fileButton.click();
-  await expect(fileButton).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".ribbon-file")).toHaveAttribute("aria-expanded", "true");
   const file = page.getByRole("menu", { name: "File" });
   for (const name of [
     "New project",
@@ -968,12 +968,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     await expect(file.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
   await expect(file.getByRole("region", { name: "Recent projects" })).toBeVisible();
   await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
-  await file.getByRole("menuitem", { name: /^Project info/ }).hover();
+  await file.getByRole("menuitem", { name: /^Project info/ }).click();
   await expect(file.getByRole("region", { name: "Project info" }).getByText("design/site.json")).toBeVisible();
   await expect(file.getByRole("region", { name: "Project info" }).getByText("E2E Bakery")).toBeVisible();
-  await file.getByRole("menuitem", { name: /^Help/ }).hover();
+  await file.getByRole("menuitem", { name: /^Help/ }).click();
   await expect(file.getByRole("region", { name: "Help" }).getByText("Find a command")).toBeVisible();
-  await file.getByRole("menuitem", { name: /^About Studiora/ }).hover();
+  await file.getByRole("menuitem", { name: /^About Studiora/ }).click();
   await expect(file.getByRole("region", { name: "About Studiora" })).toContainText(/Studiora \d+\.\d+\.\d+/);
   // The atlas "?" at the end of the tab row opens File on Help; File itself opens on Recent.
   await page.keyboard.press("Escape");
@@ -1009,15 +1009,16 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await fileButton.click();
   await page.keyboard.press("Escape");
   await expect(file).toHaveCount(0);
-  // A click outside closes it; a second click on File does too.
+  // File is a modal workspace. Back returns to the canvas and restores focus.
   await fileButton.click();
-  await page.locator(".canvas-size").click();
+  await page.getByRole("dialog", { name: "File", exact: true }).getByRole("button", { name: "Back", exact: true }).click();
   await expect(file).toHaveCount(0);
+  await expect(fileButton).toBeFocused();
 
   // History (R22, atlas screen 36): keep a version, change the design,
   // restore the version; the design it replaced is kept, and can be deleted.
   await fileButton.click();
-  await file.getByRole("menuitem", { name: /^History/ }).hover();
+  await file.getByRole("menuitem", { name: /^History/ }).click();
   const history = file.getByRole("region", { name: "History" });
   await expect(history.getByText("No versions kept yet.")).toBeVisible();
   await history.getByRole("button", { name: "Keep this version…" }).click();
@@ -1033,7 +1034,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(0);
   await expect(page.getByText("All changes saved")).toBeVisible();
   await fileButton.click();
-  await file.getByRole("menuitem", { name: /^History/ }).hover();
+  await file.getByRole("menuitem", { name: /^History/ }).click();
   // Compare: since the version, the sidebar part lost its widget area.
   await versions
     .getByRole("listitem")
@@ -1054,7 +1055,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
   await expect(page.getByText("All changes saved")).toBeVisible();
   await fileButton.click();
-  await file.getByRole("menuitem", { name: /^History/ }).hover();
+  await file.getByRole("menuitem", { name: /^History/ }).click();
   await expect(versions.getByRole("listitem")).toHaveCount(2);
   await expect(versions.getByRole("listitem").first()).toContainText("Before restoring “With the widget area”");
   await versions.getByRole("button", { name: /^Delete Before restoring/ }).click();
@@ -1069,7 +1070,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="copy"]').click();
   const outline = page.getByRole("complementary", { name: "Outline" });
   await outline.getByRole("button", { name: "About", exact: true }).click();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await expect(page.locator('[data-command="paste"]')).toContainText("Paste heading");
   await page.locator('[data-command="paste"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -1089,7 +1090,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await sectionName.getByRole("button", { name: "Save to library" }).click();
   await expect(page.getByText("“Bread heading” is in the library.")).toBeVisible();
   await outline.getByRole("button", { name: "About", exact: true }).click();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="library"]').click();
   const library = page.getByRole("dialog", { name: "Library" });
   const saved = library.getByRole("list", { name: "Saved sections" }).getByRole("listitem");
@@ -1117,7 +1118,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // S6b (R21, atlas screens 33 and 39): a map and a YouTube video show as
   // consent placeholders; nothing loads from another site on the canvas.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-map"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-consent[aria-label='Our place']")).toBeVisible();
@@ -1178,7 +1179,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(freshHeading).toHaveCSS("animation-name", "none");
 
   // S6b (R18, atlas screen 13): default looks for quotes, lines, lists and tables.
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "General", exact: true }).click();
   await page.locator('[data-command="content-defaults"]').click();
   await expect(page.locator("#el-which option")).toHaveText([
     "Paragraphs",
@@ -1192,7 +1193,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   // S7: create both post templates and see changes on sample content
   // without writing any actual posts into the project or the CMS.
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Posts", exact: true }).click();
   await page.locator('[data-command="post-templates"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(page.locator(".post-view-bar")).toContainText("Designing the Posts template");
@@ -1212,7 +1213,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator(".post-view-bar").getByRole("button", { name: "Back to Home" }).click();
   await expect(canvas.getByRole("heading", { name: "Fresh bread, every morning" })).toBeVisible();
 
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Posts", exact: true }).click();
   await page.locator('[data-command="post-defaults"]').click();
   await expect(tool.locator("#el-which option")).toHaveText([
     "Post titles",
@@ -1250,7 +1251,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(tool.getByLabel("Language", { exact: true })).not.toHaveValue(/https:/);
   await closeTool();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
   await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
   await tool.getByLabel("Search title").fill("Fresh bakery in town");
@@ -1261,7 +1262,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await closeTool();
 
   // M6: place and label a contact form without allowing the canvas to send.
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-contact-form"]').click();
   await expect(inspector.getByRole("heading", { name: "Contact form" })).toBeVisible();
   await inspector.getByLabel("Name field label").fill("Your full name");
@@ -1288,7 +1289,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator(".editor-outline-pages").getByRole("button", { name: "Add page", exact: true }).click();
   await ask.getByRole("textbox").fill("Accueil");
   await ask.getByRole("button", { name: "Add page" }).click();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
   await tool.getByLabel("Page language").selectOption("fr");
   await tool.getByLabel("Translation of").selectOption("home");

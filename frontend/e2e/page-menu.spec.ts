@@ -10,7 +10,7 @@ test("connects a published page to a submenu from Page settings", async ({ page 
   await newPage.getByRole("button", { name: "Add page", exact: true }).click();
 
   const openSettings = async () => {
-    await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
+    await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Pages", exact: true }).click();
     await page.locator('[data-command="page-settings"]').click();
     return page.getByRole("dialog", { name: "Page settings" });
   };

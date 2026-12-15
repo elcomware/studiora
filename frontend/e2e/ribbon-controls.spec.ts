@@ -10,7 +10,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await page.keyboard.press("Control+c");
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("studiora.clipboard"))).toContain("What we do");
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   // Page tools are separate and leave the folded Inspector alone.
   await page.locator('[data-command="fold-inspector"]').click();
   await expect(page.locator("#pg-template")).toHaveCount(0);
@@ -23,6 +23,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(pageSettings.locator("#pg-template")).toBeFocused();
   await page.keyboard.press("Escape");
 
+  await ribbon.getByRole("tab", { name: "Posts", exact: true }).click();
   await page.locator('[data-command="post-templates"]').click();
   await page.locator('[data-command="post-view-single"]').click();
   await expect(canvas.getByRole("heading", { name: "A new season starts here", level: 1 })).toBeVisible();
@@ -75,7 +76,7 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
   await page.locator('[data-command="fold-inspector"]').click();
   await expect(inspector).toBeHidden();
 
-  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Pages", exact: true }).click();
   const templateCommand = page.locator('[data-command="page-template"]');
   await templateCommand.click();
   const settings = page.getByRole("dialog", { name: "Page settings" });
@@ -101,7 +102,7 @@ test("ribbon dialogs keep the selected element and the inspector's fold state", 
   await title.fill(originalTitle);
   await expect(settings.getByRole("status")).toContainText("All changes saved");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true })).toBeFocused();
+  await expect(page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Pages", exact: true })).toBeFocused();
 
   await inspector.getByRole("tab", { name: "Appearance" }).click();
   await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Editor" }).click();
@@ -165,7 +166,7 @@ test("container picker stays open until dismissal or choice and adds an undoable
   await page.reload();
   await expect(rows).toHaveCount(initial + 1);
 
-  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Insert", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
   await expect(format).toHaveCount(0);
   await canvas.getByRole("heading", { name: "What we do" }).click();
@@ -182,7 +183,7 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeIcon: el.contentDocument }));
   await page.locator('[data-command="fold-inspector"]').click();
-  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Insert", exact: true }).click();
   const command = page.locator('[data-command="insert-icon"]');
   await expect(command).toHaveCount(1);
   await command.click();

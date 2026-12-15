@@ -1,0 +1,143 @@
+/* File is a workspace, not another ribbon flyout. Its native dialog keeps
+   keyboard focus inside but allows nested confirmations on the top layer. */
+dialog.file-menu.file-backstage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  text-transform: none;
+}
+.file-menu.file-backstage:not([open]) { display: none; }
+.file-backstage .file-menu-body {
+  display: grid;
+  grid-template-columns: clamp(158px, 20vw, 232px) minmax(0, 1fr);
+  border: 0;
+}
+.file-backstage .file-backstage-sidebar {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.file-backstage .file-backstage-top { padding: 16px 12px 12px; }
+.file-backstage .file-backstage-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 9px;
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+}
+.file-backstage:dir(rtl) .file-backstage-back svg { transform: scaleX(-1); }
+.file-backstage .file-menu-items {
+  width: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+  padding: 0 8px;
+  gap: 2px;
+}
+.file-backstage .file-menu-items [role="menuitem"],
+.file-backstage .file-menu-foot [role="menuitem"] {
+  flex: none;
+  min-height: 38px;
+  border-radius: var(--radius);
+  text-align: start;
+  gap: 9px;
+}
+.file-backstage [role="menuitem"] svg { flex: none; }
+.file-backstage [role="menuitem"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.file-backstage .file-menu-items button[aria-current="page"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  font-weight: 600;
+}
+.file-backstage .file-menu-items button:first-child,
+.file-backstage .file-backstage-heading h2 { text-transform: capitalize; }
+.file-backstage [role="menuitem"] small { color: var(--muted); }
+.file-backstage .file-menu-foot {
+  flex: none;
+  justify-content: start;
+  padding: 6px 8px;
+  background: transparent;
+  border-color: var(--line);
+}
+.file-backstage .file-menu-foot [role="menuitem"] { width: 100%; }
+.file-backstage .file-menu-pane {
+  min-width: 0;
+  max-width: 1180px;
+  overflow: auto;
+  padding: clamp(18px, 4vw, 56px);
+  overflow-wrap: anywhere;
+}
+.file-backstage .file-backstage-heading p {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.file-backstage .file-backstage-heading h2 {
+  margin: 0 0 22px;
+  font-size: clamp(20px, 2.8vw, 29px);
+  font-weight: 600;
+}
+.file-backstage .file-backstage-launch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-end: 26px;
+}
+.file-backstage .file-backstage-launch button {
+  flex: 0 1 170px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 12px;
+  text-align: start;
+}
+.file-backstage .file-backstage-launch svg { flex: none; color: var(--accent); }
+.file-backstage .file-menu-pane h3 {
+  margin: 0;
+  padding: 0 0 8px;
+  background: transparent;
+  color: var(--text);
+  border-color: var(--line);
+  font-size: 15px;
+}
+.file-backstage .file-menu-pane > p,
+.file-backstage .file-menu-pane > .live,
+.file-backstage .file-menu-pane > .facts { margin-inline: 0; }
+.file-backstage .file-menu-recent li { border-block-end: 1px solid var(--line); }
+.file-backstage .file-menu-recent [role="menuitem"] { min-height: 44px; text-align: start; }
+.file-backstage .file-menu-recent small { max-width: none; }
+
+@media (max-width: 570px) {
+  .file-backstage .file-menu-body { grid-template-columns: minmax(110px, 32%) minmax(0, 1fr); }
+  .file-backstage .file-menu-items,
+  .file-backstage .file-menu-foot { padding-inline: 4px; }
+  .file-backstage .file-menu-items [role="menuitem"],
+  .file-backstage .file-menu-foot [role="menuitem"] { gap: 5px; padding-inline: 4px; }
+  .file-backstage .file-menu-items [role="menuitem"] small { display: none; }
+  .file-backstage .file-menu-pane { padding: 15px 12px; }
+  .file-backstage .file-backstage-heading h2 { margin-block-end: 14px; }
+  .file-backstage .file-backstage-launch { margin-block-end: 18px; }
+  .file-backstage .file-backstage-launch button { min-height: 43px; }
+  .file-backstage .file-menu-pane .facts { grid-template-columns: minmax(0, 1fr); }
+  .file-backstage .file-menu-pane .facts dd { margin-block-end: 7px; }
+}

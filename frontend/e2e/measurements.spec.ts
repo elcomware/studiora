@@ -195,7 +195,7 @@ test("offers styling appropriate to the selected kind", async ({ page }) => {
   await expect(inspector.locator("#st-fontSize")).toHaveCount(1);
   await expect(inspector.locator("#st-backgroundImage")).toHaveCount(0);
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-image"]').click();
   await expect(inspector.getByRole("heading", { name: "Image", exact: true })).toBeVisible();
   await appearance.click();

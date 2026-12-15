@@ -76,7 +76,9 @@ describe("ribbon", () => {
           "Header",
           "Menu",
           "Slideshow",
-          "Content",
+          "Insert",
+          "Pages",
+          "Posts",
           "Sidebar",
           "Footer",
           "Regions",
@@ -100,8 +102,8 @@ describe("ribbon", () => {
   it("starts with task tabs and shows named regions only when applicable", () => {
     const doc = simple();
     const tabs = studioTabs(context(doc));
-    expect(visibleRibbonTabs(tabs, "general").slice(0, 5).map((t) => t.label)).toEqual([
-      "General", "Container", "Content", "Menu", "Regions",
+    expect(visibleRibbonTabs(tabs, "general").slice(0, 7).map((t) => t.label)).toEqual([
+      "General", "Container", "Insert", "Pages", "Posts", "Menu", "Regions",
     ]);
     for (const id of ["body", "header", "footer", "slideshow", "sidebar"])
       expect(visibleRibbonTabs(tabs, "general").find((tab) => tab.id === id)).toBeUndefined();
@@ -173,7 +175,7 @@ describe("posts (S7)", () => {
   it("asks for a post view, then puts post fields in the archive's post list", () =>
     on(() => {
       const d = addPostTemplates(simple())!;
-      expect(run(d, "post-add-post-date").c.disabled).toMatch(/Show the posts page/);
+      expect(run(d, "post-add-post-date").c.disabled).toMatch(/from the Posts tab/);
       const r = run(d, "post-add-post-date", "", "archive").run()!;
       expect(r.path).toMatch(/^template:archive\//);
       expect(getNode(r.doc, parentOf(r.path!))?.type).toBe("post-list");

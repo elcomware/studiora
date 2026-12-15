@@ -1,0 +1,58 @@
+.ribbon .ribbon-groups { overflow: visible; flex-wrap: wrap; }
+.ribbon .ribbon-tabs { flex-wrap: wrap; }
+.ribbon[data-density="compact"] .ribbon-panel,
+.ribbon[data-density="narrow"] .ribbon-panel { min-height: 61px; }
+.ribbon-compact-group {
+  display: flex;
+  padding: 1px 3px 3px;
+  border-inline-end: 1px solid var(--line);
+}
+.ribbon .ribbon-group-trigger {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  padding: 3px 5px 2px;
+  min-inline-size: 55px;
+  max-inline-size: 94px;
+  border-color: transparent;
+  background: transparent;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.ribbon .ribbon-group-trigger > .icon:last-child { transform: rotate(90deg); }
+.ribbon .ribbon-group-trigger[aria-expanded="true"] { background: var(--pressed); border-color: var(--pressed-line); }
+.ribbon-group-popup {
+  position: fixed;
+  z-index: 52;
+  width: min(320px, calc(100vw - 16px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--pressed-line);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(26 34 50 / 20%);
+}
+.ribbon-popup-heading {
+  display: flex; align-items: center; gap: 5px; min-height: 26px;
+  padding: 2px 4px; margin-block-end: 4px; border-block-end: 1px solid var(--line);
+}
+.ribbon-popup-heading button { padding: 2px 4px; }
+.ribbon-popup-commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.ribbon .ribbon-popup-commands .cmd {
+  max-width: none; min-width: 0; min-height: 32px; padding: 4px; text-align: start;
+  align-items: center; justify-content: flex-start; white-space: normal;
+}
+.ribbon-popup-groups { display: grid; gap: 2px; }
+.ribbon .ribbon-popup-groups button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 8px; min-height: 30px; padding: 4px 6px; text-align: start; border-color: transparent;
+}
+@media (max-width: 640px) {
+  .ribbon .ribbon-tabs [role="tab"] { padding-inline: 6px; }
+  .ribbon .ribbon-tablist > :not(.contextual) + .contextual { margin-inline-start: 0; }
+}
+
+@media (max-width: 760px) {
+  .workspace { --workspace-outline: min(220px, 44vw); --workspace-inspector: min(280px, 46vw); }
+}

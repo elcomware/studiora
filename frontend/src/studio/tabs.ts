@@ -130,7 +130,7 @@ function postInsert(ctx: TabContext, type: string, label: string, icon: IconName
   let into = tpl ? `template:${tpl.id}` : "";
   let anchor = into && ctx.selected.startsWith(into + "/") ? ctx.selected : "";
   let why: string | undefined = !view
-    ? "Show the posts page or a post first (Content › Posts)"
+    ? "Open a posts page or post from the Posts tab first"
     : !tpl
       ? "Add the post templates first"
       : undefined;
@@ -174,7 +174,7 @@ function megaCmd(ctx: TabContext): Command {
   });
 }
 
-// postGroups: Content › Posts, Post list and Post fields.
+// postGroups: templates, lists and individual post fields.
 function postGroups(ctx: TabContext): Group[] {
   const canAdd = canAddPostTemplates(ctx.doc);
   const both = ["single", "archive"].every((id) => ctx.doc.templates?.some((t) => t.id === id));
@@ -896,14 +896,12 @@ function elementGroups(ctx: TabContext): Group[] {
       ],
     },
     {
-      label: "More",
-      commands: [
-        insertCmd(ctx, "list", "list"),
-        insertCmd(ctx, "quote", "quote"),
-        insertCmd(ctx, "separator", "separator"),
-        insertCmd(ctx, "icon", "star"),
-        insertCmd(ctx, "table", "table"),
-      ],
+      label: "Lists and tables",
+      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "table", "table")],
+    },
+    {
+      label: "Details",
+      commands: [insertCmd(ctx, "quote", "quote"), insertCmd(ctx, "separator", "separator"), insertCmd(ctx, "icon", "star")],
     },
     {
       label: "Contact",
@@ -1293,7 +1291,7 @@ function baseTabs(ctx: TabContext): Tab[] {
     },
     {
       id: "content",
-      label: "Content",
+      label: "Insert",
       groups: [
         {
           label: "Pages",
@@ -1351,7 +1349,6 @@ function baseTabs(ctx: TabContext): Tab[] {
             },
           ],
         },
-        ...postGroups(ctx),
       ],
     },
     {
@@ -2051,14 +2048,19 @@ export function studioTabs(ctx: TabContext): Tab[] {
       });
     }
   }
-  // Page creation, frequently inserted blocks, and widgets go before
-  // specialised template, post, and default-style commands.
-  const [pages, ...pageTools] = content.groups;
+  // Keep everyday insertion independent of page management and post design.
+  const pageTab: Tab = { id: "pages", label: "Pages", groups: content.groups };
   const elements = elementGroups(ctx);
-  const insertion = elements.filter((g) => g.label !== "Styles" && g.label !== "Clipboard");
-  content.groups = [pages, ...insertion, ...regionGroups, ...areaGroups, ...pageTools,
-    ...elements.filter((g) => !insertion.includes(g))];
-  return [get("general"), containerTab, content, get("menu"), regionsTab(ctx, selected),
+  const defaults = elements.find((group) => group.label === "Styles")!;
+  const general = get("general");
+  const elementDefaults = general.groups.find((group) => group.label === "Element defaults")!;
+  elementDefaults.commands.push(...defaults.commands.filter((command) => command.id === "content-defaults"));
+  const postTab: Tab = { id: "posts", label: "Posts", groups: [
+    ...postGroups(ctx),
+    { label: "Styles", commands: defaults.commands.filter((command) => command.id === "post-defaults") },
+  ] };
+  content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups, ...areaGroups];
+  return [general, containerTab, content, pageTab, postTab, get("menu"), regionsTab(ctx, selected),
     ...(ctx.viewGroups ? [{ id: "view", label: "View", groups: ctx.viewGroups }] : []),
     ...regionEntries.map(([id]) => get(id)), ...["format", "editor", "table-design", "table"].map(get)];
 }

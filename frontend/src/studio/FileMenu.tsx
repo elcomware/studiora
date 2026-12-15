@@ -7,12 +7,10 @@ import { askConfirm, askText } from "../dialogs";
 import { Icon, type IconName } from "./icons";
 import type { Live } from "./live";
 import { version } from "../../package.json";
+import "./file-menu.css";
 
-// FileMenu: the File tab's drop-down, for what concerns the project as a
-// whole rather than the design. Commands on the left with large icons; the
-// right pane shows recent projects, or the detail of the item pointed at
-// (the atlas File menu, screen 18).
-
+// File replaces the workspace while project-level commands are open. The
+// modal keeps editor controls and shortcuts out of the way until Back.
 export type Pane = "recent" | "live" | "history" | "info" | "help" | "about";
 
 export function FileMenu(props: {
@@ -37,7 +35,8 @@ export function FileMenu(props: {
   const { dateTime, number, text } = useText();
   const [pane, setPane] = useState<Pane>(props.initialPane ?? "recent");
   const [recent, setRecent] = useState<RecentEntry[] | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const { ws } = props;
   const home = ws.targets?.find((t) => t.home);
   const close = useRef(props.onClose);
@@ -49,21 +48,17 @@ export function FileMenu(props: {
       .catch(() => setRecent([]));
   }, [ws.dir]);
 
-  // Escape or a click outside the menu (the File tab aside) closes it.
   useEffect(() => {
-    // A dialog the menu opened (naming a version, say) is not outside it.
-    const inDialog = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".modal-backdrop, dialog[open]");
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !inDialog(e.target) && close.current();
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Element;
-      if (!box.current?.contains(t) && !t.closest?.(".ribbon-file") && !inDialog(t)) close.current();
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("mousedown", onDown);
-    box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    const dialog = box.current;
+    if (!dialog) return;
+    const opener = document.activeElement;
+    dialog.showModal();
+    back.current?.focus();
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("mousedown", onDown);
+      dialog.close();
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus();
+      }
     };
   }, []);
 
@@ -74,6 +69,7 @@ export function FileMenu(props: {
   };
   type Item = { label: string; icon: IconName; hint?: string; run?: () => void; pane?: Pane };
   const items: Item[] = [
+    { label: text("studio.home"), icon: "file", pane: "recent" },
     { label: text("project.new"), icon: "new", run: props.onNew },
     { label: text("file.openProject"), icon: "open", run: props.onOpen },
     { label: text("file.save"), icon: "save", hint: text(props.saved ? "file.saved" : "file.saveNow"), run: props.onSave },
@@ -87,44 +83,76 @@ export function FileMenu(props: {
     { label: text("file.about"), icon: "info", pane: "about" },
   ];
 
-  // Arrow keys move between the commands, as in any menu.
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const all = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+  // Arrow keys navigate the rail without changing the active pane. The
+  // detail surface uses ordinary Tab order for forms and recent projects.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+    if (!keys.includes(e.key)) return;
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)")];
     const i = all.indexOf(document.activeElement as HTMLElement);
-    all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
+    if (i < 0) return;
+    const next = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 :
+      (i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length;
+    all[next]?.focus();
     e.preventDefault();
   };
 
   return (
-    <div className="file-menu" ref={box} role="menu" aria-label={text("ribbon.file")} onKeyDown={onKeyDown}>
-      <div className="file-menu-body">
-        <div className="file-menu-items">
-          {items.map((it) => (
-            <button
-              key={it.label}
-              role="menuitem"
-              aria-haspopup={it.pane ? "true" : undefined}
-              aria-expanded={it.pane ? pane === it.pane : undefined}
-              onMouseEnter={() => it.pane && setPane(it.pane)}
-              onFocus={() => it.pane && setPane(it.pane)}
-              onClick={() => (it.pane ? setPane(it.pane) : it.run?.())}
-            >
-              <Icon name={it.icon} size={32} />
-              <span className="grow">
-                {it.label}
-                {it.hint && <small>{it.hint}</small>}
-              </span>
-              {it.pane && (
-                <span className="file-menu-more" aria-hidden="true">
-                  ▸
-                </span>
-              )}
+    <dialog
+      className="file-menu file-backstage"
+      ref={box}
+      aria-label={text("ribbon.file")}
+      onCancel={(event) => {
+        event.preventDefault();
+        close.current();
+      }}
+    >
+      <div className="file-menu-body" role="menu" aria-label={text("ribbon.file")}>
+        <div className="file-backstage-sidebar">
+          <header className="file-backstage-top">
+            <button ref={back} type="button" className="file-backstage-back" onClick={() => close.current()}>
+              <Icon name="back" size={17} />
+              {text("common.back")}
             </button>
-          ))}
+          </header>
+          <nav className="file-menu-items" aria-label={text("ribbon.file")} onKeyDown={onKeyDown}>
+            {items.map((it) => (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                aria-controls={it.pane ? "file-backstage-pane" : undefined}
+                aria-current={it.pane && pane === it.pane ? "page" : undefined}
+                onClick={() => (it.pane ? setPane(it.pane) : it.run?.())}
+              >
+                <Icon name={it.icon} size={18} />
+                <span className="grow">
+                  {it.label}
+                  {it.hint && <small>{it.hint}</small>}
+                </span>
+              </button>
+            ))}
+          </nav>
+          <footer className="file-menu-foot">
+            <button type="button" role="menuitem" onClick={props.onBack}>
+              <Icon name="close" size={18} /> {text("file.closeProject")}
+            </button>
+          </footer>
         </div>
-        <section className="file-menu-pane" aria-label={text(paneTitle[pane])}>
-          <h3>{text(paneTitle[pane])}</h3>
+        <section className="file-menu-pane" id="file-backstage-pane" key={pane} aria-label={text(paneTitle[pane])}>
+          <header className="file-backstage-heading">
+            <p>{ws.manifest.name}</p>
+            <h2>{text(pane === "recent" ? "studio.home" : paneTitle[pane])}</h2>
+          </header>
+          {pane === "recent" && (
+            <>
+              <div className="file-backstage-launch">
+                <button type="button" onClick={props.onNew}><Icon name="new" size={27} />{text("project.new")}</button>
+                <button type="button" onClick={props.onOpen}><Icon name="open" size={27} />{text("file.openProject")}</button>
+              </div>
+              <h3>{text("file.recentProjects")}</h3>
+            </>
+          )}
           {pane === "recent" &&
             (recent === null ? (
               <p className="muted">{text("project.loading")}</p>
@@ -222,12 +250,7 @@ export function FileMenu(props: {
           )}
         </section>
       </div>
-      <footer className="file-menu-foot">
-        <button role="menuitem" onClick={props.onBack}>
-          <Icon name="close" /> {text("file.closeProject")}
-        </button>
-      </footer>
-    </div>
+    </dialog>
   );
 }
 

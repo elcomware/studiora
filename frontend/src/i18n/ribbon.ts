@@ -3,6 +3,10 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
+  "Insert": "Insertion",
+  "Lists and tables": "Listes et tableaux",
+  "Details": "Détails",
+  "Open a posts page or post from the Posts tab first": "Ouvrez d’abord une page d’articles ou un article depuis l’onglet Articles.",
   "View": "Affichage",
   "Preview sizes": "Tailles d’aperçu",
   "Workspace": "Espace de travail",
@@ -12,6 +16,8 @@ const captions: Record<string, string> = {
   "Inspector": "Inspecteur",
   "Rulers": "Règles",
   "Guides": "Repères",
+  "Add vertical guide": "Ajouter un repère vertical",
+  "Add horizontal guide": "Ajouter un repère horizontal",
   "Clear guides": "Supprimer les repères",
   "Right to left": "De droite à gauche",
   "Table Design": "Style du tableau",

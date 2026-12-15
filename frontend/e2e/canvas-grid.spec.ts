@@ -86,3 +86,52 @@ test("focus view gives the canvas both side panels without resetting the selecti
   await expect(inspector).toBeVisible();
   await expect(heading).toHaveAttribute("data-studiora-selected", "");
 });
+
+test("zoom preserves the desktop document and keeps guides, grid, and ruler aligned while panning", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/");
+  await createProject(page, "Canvas Zoom");
+  const iframe = page.locator("iframe.canvas");
+  const canvas = page.frameLocator("iframe.canvas");
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
+  await iframe.evaluate((frame: HTMLIFrameElement) =>
+    Object.assign(frame, { beforeZoom: frame.contentDocument, beforeWidth: frame.contentWindow?.innerWidth }));
+  const zoom = page.getByRole("combobox", { name: "Zoom level" });
+  await expect(zoom).toHaveValue("fit");
+  await zoom.selectOption("150");
+  await expect(iframe).toHaveAttribute("data-scale", "1.500");
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await expect(zoom).toHaveValue("125");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await expect(zoom).toHaveValue("150");
+  const pan = page.locator(".canvas-pan");
+  await pan.evaluate((el) => { el.scrollLeft = 250; });
+  await expect.poll(() => pan.evaluate((el) => el.scrollLeft)).toBe(250);
+  const rulers = page.locator('[data-command="toggle-rulers"]');
+  if (await rulers.getAttribute("aria-pressed") === "false") await rulers.click();
+  const ruler = page.getByRole("slider", { name: /^Horizontal ruler/ });
+  const grid = page.locator(".canvas-grid");
+  await page.locator('[data-command="toggle-grid"]').click();
+  await expect(grid).toHaveCSS("background-size", /^36px 36px(?:, 36px 36px)?$/);
+  expect((await ruler.boundingBox())!.x).toBeCloseTo((await iframe.boundingBox())!.x, 0);
+
+  // Add via the ribbon without requiring a click on ruler coordinates.
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  const addHorizontal = page.getByRole("button", { name: "Add horizontal guide", exact: true });
+  if (!await addHorizontal.isVisible()) await page.getByRole("button", { name: "Canvas aids", exact: true }).click();
+  await addHorizontal.click();
+  const guide = page.locator('[data-guide^="y:"]');
+  await expect(guide).toBeVisible();
+  const position = await guide.getAttribute("data-guide");
+  const guides = page.locator('[data-command="toggle-guides"]');
+  await guides.click();
+  await expect(guide).toHaveCount(0);
+  await guides.click();
+  await expect(guide).toHaveAttribute("data-guide", position!);
+
+  await zoom.selectOption("fit");
+  await expect.poll(() => pan.evaluate((el) => el.scrollLeft)).toBe(0);
+  expect(await iframe.evaluate((frame: HTMLIFrameElement & { beforeZoom?: Document; beforeWidth?: number }) =>
+    frame.beforeZoom === frame.contentDocument && frame.beforeWidth === frame.contentWindow?.innerWidth
+  )).toBe(true);
+});

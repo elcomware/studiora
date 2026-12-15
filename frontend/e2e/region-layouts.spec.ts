@@ -34,7 +34,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await picker.getByRole("button", { name: "Add stacked group" }).click();
   const identity = cells.nth(0).locator(".group.is-stack");
   await expect(identity).toHaveAttribute("data-studiora-selected", "");
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-icon"]').click();
   await page.locator('[data-command="insert-heading"]').click();
   await page.locator('[data-command="insert-paragraph"]').click();
@@ -107,7 +107,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await inspector.getByLabel("Gradient to", { exact: true }).selectOption("accent", { timeout: 5_000 });
   await expect.poll(background).not.toBe(solid);
   await expect.poll(background).toMatch(/linear-gradient.*(?:0\.35|35%)/);
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-heading"]').click();
   const heading = hero.getByRole("heading", { name: "Heading", exact: true });
   await expect(heading).toBeVisible();

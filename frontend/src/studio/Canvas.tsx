@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, type Doc, type PostView } from "./doc";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { measureElement, type RenderedElement } from "./measurements";
 import type { DragMove } from "./dragMove";
+import "./canvas-view.css";
 import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
 
 // The iframe is a persistent, scriptless canvas. Go renders the current
@@ -46,9 +47,12 @@ export function Canvas(props: {
   selected: string;
   issuePaths: string[];
   // width is the device width the page is laid out at; when the stage is
-  // narrower the page is scaled down to fit, so desktop styles (1024px and
+  // narrower Fit scales the page down, so desktop styles (1024px and
   // up) show as they will on a desktop.
   width: number;
+  zoom?: number | null;
+  onScale?: (scale: number) => void;
+  placeGuide?: MutableRefObject<((axis: keyof Guides) => void) | undefined>;
   onSelect: (path: string) => void;
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string) => void;
@@ -316,10 +320,10 @@ export function Canvas(props: {
     return () => cancelAnimationFrame(id);
   }, [document, design, pageId, view, retry]);
 
-  const stage = useRef<HTMLDivElement>(null);
+  const pan = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const el = stage.current;
+    const el = pan.current;
     if (!el) return;
     const measure = () => {
       const cs = getComputedStyle(el);
@@ -331,8 +335,28 @@ export function Canvas(props: {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const scale = room.w > 0 ? Math.min(1, room.w / props.width) : 1;
+  }, [props.rulers]);
+  const scale = props.zoom != null ? props.zoom / 100 : room.w > 0 ? Math.min(1, room.w / props.width) : 1;
+  useEffect(() => { props.onScale?.(scale); }, [props.onScale, scale]);
+  useLayoutEffect(() => {
+    if (!props.placeGuide) return;
+    const target = props.placeGuide;
+    target.current = (axis) => {
+      const view = pan.current;
+      if (!view || room.w <= 0 || room.h <= 0) return;
+      const position = axis === "x"
+        ? Math.min(props.width, (view.scrollLeft + Math.min(room.w, props.width * scale) / 2) / scale)
+        : scrollY + room.h / scale / 2;
+      const values = guides[axis];
+      const point = Math.round(position);
+      if (values.includes(point)) {
+        props.onGuides?.(guides);
+        return;
+      }
+      props.onGuides?.({ ...guides, [axis]: [...values, point] });
+    };
+    return () => { target.current = undefined; };
+  });
   const viewH = room.h > 0 ? room.h / scale : 0;
   const gridStep = GRID_STEP * scale;
   const guides = props.guides ?? { x: [], y: [] };
@@ -343,7 +367,7 @@ export function Canvas(props: {
   // Table ribbon commands, the Outline and the context menu still work.
   const hasFloatingActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
   return (
-    <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"} ref={stage}>
+    <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"}>
       {props.rulers && (
         <>
           <Ruler
@@ -356,91 +380,98 @@ export function Canvas(props: {
           <span className="ruler-corner" title={text("canvas.pixels")}>px</span>
         </>
       )}
-      <div className="canvas-fit" style={{ width: props.width * scale }}>
-        {props.rulers && (
-          <Ruler
-            axis="x"
-            length={props.width * scale}
-            scale={scale}
-            start={0}
-            onPick={(x) => setGuides({ ...guides, x: [...guides.x, x] })}
-          />
-        )}
-        {ready && props.showGrid && (
-          <div
-            className="canvas-grid"
-            aria-hidden="true"
-            style={{
-              backgroundSize: `${gridStep}px ${gridStep}px`,
-              backgroundPosition: `0 ${-(scrollY % GRID_STEP) * scale}px`,
-            }}
-          />
-        )}
-        {props.showGuides && (
-          <div className="guides" data-page-height={pageHeight}>
-            {guides.x.map((x, i) => (
-              <Guide
-                key={`x${i}`}
-                axis="x"
-                at={x}
-                pos={x * scale}
-                scale={scale}
-                onMove={(v) => setGuides({ ...guides, x: guides.x.map((g, j) => (j === i ? v : g)) })}
-                onRemove={() => setGuides({ ...guides, x: guides.x.filter((_, j) => j !== i) })}
+      <div className="canvas-pan" ref={pan} dir="ltr"
+        role="region" aria-label={text("canvas.pan")} tabIndex={room.w > 0 && props.width * scale > room.w + 1 ? 0 : undefined}>
+        <div className="canvas-fit" style={{ width: props.width * scale }}>
+          {props.rulers && (
+            <Ruler
+              axis="x"
+              length={props.width * scale}
+              scale={scale}
+              start={0}
+              onPick={(x) => setGuides({ ...guides, x: [...guides.x, x] })}
+            />
+          )}
+          <div className="canvas-surface">
+            {ready && props.showGrid && (
+              <div
+                className="canvas-grid"
+                aria-hidden="true"
+                style={{
+                  backgroundSize: `${gridStep}px ${gridStep}px`,
+                  backgroundPosition: `0 ${-(scrollY % GRID_STEP) * scale}px`,
+                }}
               />
-            ))}
-            {guides.y.map((y, i) =>
-              y < scrollY || y > scrollY + viewH ? null : (
-                <Guide
-                  key={`y${i}`}
-                  axis="y"
-                  at={y}
-                  pos={(y - scrollY) * scale}
-                  scale={scale}
-                  onMove={(v) => setGuides({ ...guides, y: guides.y.map((g, j) => (j === i ? v : g)) })}
-                  onRemove={() => setGuides({ ...guides, y: guides.y.filter((_, j) => j !== i) })}
-                />
-              ),
+            )}
+            {props.showGuides && (
+              <div className="guides" data-page-height={pageHeight}>
+                {guides.x.map((x, i) => (
+                  <Guide
+                    key={`x${i}`}
+                    axis="x"
+                    at={x}
+                    pos={x * scale}
+                    scale={scale}
+                    limit={Math.max(x, props.width)}
+                    onMove={(v) => setGuides({ ...guides, x: guides.x.map((g, j) => (j === i ? v : g)) })}
+                    onRemove={() => setGuides({ ...guides, x: guides.x.filter((_, j) => j !== i) })}
+                  />
+                ))}
+                {guides.y.map((y, i) =>
+                  y < scrollY || y > scrollY + viewH ? null : (
+                    <Guide
+                      key={`y${i}`}
+                      axis="y"
+                      at={y}
+                      pos={(y - scrollY) * scale}
+                      scale={scale}
+                      limit={Math.max(y, pageHeight)}
+                      onMove={(v) => setGuides({ ...guides, y: guides.y.map((g, j) => (j === i ? v : g)) })}
+                      onRemove={() => setGuides({ ...guides, y: guides.y.filter((_, j) => j !== i) })}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+            <iframe
+              ref={frame}
+              className={props.previewOnly ? "canvas template-preview-frame" : "canvas"}
+              title={text(props.previewOnly ? "templateGallery.actualCanvas" : "canvas.label")}
+              src={endpoint}
+              sandbox="allow-same-origin"
+              onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
+              data-scale={scale.toFixed(3)}
+              style={{
+                width: props.width,
+                height: room.h > 0 ? room.h / scale : "100%",
+                transform: scale !== 1 ? `scale(${scale})` : undefined,
+              }}
+            />
+            {ready && document && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
+              <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
+                onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+                onMove={props.onMoveAt && moveAt}
+                onDragStart={props.dragMove && ((event) => {
+                  const design = displayedDesign();
+                  if (design) props.dragMove?.begin(event, props.selected, design);
+                  else { event.preventDefault(); props.onMoveAt?.(""); }
+                })}
+                onDragEnd={props.dragMove?.end} />
+            )}
+            {ready && document && context && context.path === props.selected && (
+              <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+                onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+                onMove={props.onMoveAt && moveAt} />
+            )}
+            {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
+            {failed && (
+              <div className="canvas-status" role="status">
+                <span>{text("canvas.unavailable")}</span>
+                <button className="link" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
+              </div>
             )}
           </div>
-        )}
-        <iframe
-          ref={frame}
-          className={props.previewOnly ? "canvas template-preview-frame" : "canvas"}
-          title={text(props.previewOnly ? "templateGallery.actualCanvas" : "canvas.label")}
-          src={endpoint}
-          sandbox="allow-same-origin"
-          onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
-          data-scale={scale.toFixed(3)}
-          style={{
-            width: props.width,
-            height: room.h > 0 ? room.h / scale : "100%",
-            transform: scale < 1 ? `scale(${scale})` : undefined,
-          }}
-        />
-        {ready && document && hasFloatingActions && props.selected && (props.onAddAt || props.onDeleteAt || props.onMoveAt) && (
-          <CanvasActions doc={document} frame={frame} path={props.selected} scale={scale}
-            onAdd={props.onAddAt} onDelete={props.onDeleteAt}
-            onMove={props.onMoveAt && moveAt}
-            onDragStart={props.dragMove && ((event) => {
-              const design = displayedDesign();
-              if (design) props.dragMove?.begin(event, props.selected, design);
-              else { event.preventDefault(); props.onMoveAt?.(""); }
-            })}
-            onDragEnd={props.dragMove?.end} />
-        )}
-        {ready && document && context && context.path === props.selected && (
-          <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
-            onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
-            onMove={props.onMoveAt && moveAt} />
-        )}
-        {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
-        {failed && (
-          <div className="canvas-status" role="status">
-            <span>{text("canvas.unavailable")}</span>
-            <button className="link" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );
@@ -500,17 +531,38 @@ function Guide(props: {
   at: number;
   pos: number;
   scale: number;
+  limit: number;
   onMove: (v: number) => void;
   onRemove: () => void;
 }) {
   const { text, number } = useText();
   const x = props.axis === "x";
+  const bound = (value: number) => Math.max(0, Math.min(value, props.limit));
   return (
     <div
       className={`guide guide-${props.axis}`}
       style={x ? { left: props.pos - 2 } : { top: props.pos - 2 }}
       title={text("canvas.guide", { axis: props.axis, position: number.format(props.at) })}
       data-guide={`${props.axis}:${props.at}`}
+      tabIndex={0}
+      role="slider"
+      aria-orientation={x ? "horizontal" : "vertical"}
+      aria-valuemin={0}
+      aria-valuenow={props.at}
+      aria-valuemax={props.limit}
+      aria-label={text("canvas.guide", { axis: props.axis, position: number.format(props.at) })}
+      onKeyDown={(event) => {
+        const delta = x ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
+        const step = delta[event.key as keyof typeof delta];
+        if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onRemove();
+        } else if (step) {
+          event.preventDefault();
+          props.onMove(bound(props.at + step * (event.shiftKey ? 10 : 1)));
+        }
+      }}
       onDoubleClick={props.onRemove}
       onPointerDown={(e) => {
         const el = e.currentTarget;
@@ -518,13 +570,15 @@ function Guide(props: {
         const from = x ? e.clientX : e.clientY;
         const at = props.at;
         const move = (m: PointerEvent) =>
-          props.onMove(Math.max(0, Math.round(at + ((x ? m.clientX : m.clientY) - from) / props.scale)));
+          props.onMove(bound(Math.round(at + ((x ? m.clientX : m.clientY) - from) / props.scale)));
         const up = () => {
           el.removeEventListener("pointermove", move);
           el.removeEventListener("pointerup", up);
+          el.removeEventListener("pointercancel", up);
         };
         el.addEventListener("pointermove", move);
         el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
       }}
     />
   );

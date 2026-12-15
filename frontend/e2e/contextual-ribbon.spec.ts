@@ -31,7 +31,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   const picker = page.getByRole("dialog", { name: "Add container" });
   await picker.getByRole("button", { name: "Add stacked group" }).click();
   await expect(banner.locator('[data-studiora-selected].group')).toHaveCount(1);
-  await tab("Content").click();
+  await tab("Insert").click();
   await page.locator('[data-command="insert-heading"]').click();
   await expect(banner.getByRole("heading")).toHaveCount(headingCount + 1);
 
@@ -92,7 +92,7 @@ test("View controls the canvas directly and table design stays separate from str
   await command("view-device-desktop").click();
   await expect(tab("Table Design")).toHaveCount(0);
   await canvas.getByRole("heading", { name: "What we do" }).click();
-  await tab("Content").click();
+  await tab("Insert").click();
   await command("insert-table").click();
   await canvas.getByRole("cell", { name: "Monday", exact: true }).click();
   await expect(tab("Table Design")).toBeVisible();

@@ -48,7 +48,7 @@ test("creates a blank project directly and never shows an outdated destination",
   await ribbon.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.locator('[data-command="add-header-menu"]').click();
   await expect(page.frameLocator("iframe.canvas").getByRole("banner").getByRole("link", { name: "Home", exact: true })).toBeVisible();
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
   const settings = page.getByRole("dialog", { name: "Page settings" });
   await settings.getByRole("button", { name: "Copy layout for this page" }).click();

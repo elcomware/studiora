@@ -13,7 +13,7 @@ test("previews real content in optional layouts and copies one only to the curre
   await live.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeGallery: el.contentDocument }));
 
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="template-gallery"]').click();
   const gallery = page.getByRole("dialog", { name: "Template gallery" });
   await expect(gallery.getByText("Previewing does not change the page.", { exact: false })).toBeVisible();

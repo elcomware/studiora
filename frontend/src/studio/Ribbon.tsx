@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { useText } from "../i18n/InterfaceLanguage";
 import { commandMatcher } from "../i18n/ribbon";
 import "./ribbon-collapse.css";
+import "./ribbon-responsive.css";
 
 // The ribbon: tabs for the site's regions, each with groups of commands
 // (docs/STUDIO-RIBBON.md). It is data driven: Studio passes the commands,
@@ -72,8 +73,19 @@ export function Ribbon(props: {
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(false);
+  const [density, setDensity] = useState<"full" | "compact" | "narrow">("full");
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const measure = () => setDensity(box.clientWidth <= 640 ? "narrow" : box.clientWidth < 1130 ? "compact" : "full");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
   const tabs = visibleRibbonTabs(props.tabs, props.active);
   const tab = tabs.find((t) => t.id === props.active) ?? tabs[0];
+  const groups = tab.groups.filter((group) => !group.hidden);
   const showingPeek = props.collapsed && peek && !props.fileOpen && !props.palette;
   const showingPanel = !props.collapsed || showingPeek;
   const collapseLabel = text(showingPeek ? "ribbon.pin" : props.collapsed ? "ribbon.expand" : "ribbon.collapse");
@@ -120,9 +132,9 @@ export function Ribbon(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="ribbon" ref={root} data-collapsed={props.collapsed}>
+    <div className="ribbon" ref={root} data-collapsed={props.collapsed} data-density={density}>
       <div className="ribbon-tabs">
-        <button className="ribbon-file" aria-haspopup="menu" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
+        <button className="ribbon-file" aria-haspopup="dialog" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
           {text("ribbon.file")}
         </button>
         <div
@@ -208,30 +220,129 @@ export function Ribbon(props: {
           }}
         >
           {tab.empty && <p className="muted small ribbon-empty">{caption(tab.empty)}</p>}
-          <div className="ribbon-groups">
-            {tab.groups.filter((g) => !g.hidden).map((g) => (
+          <div className="ribbon-groups" key={tab.id}>
+            {density === "full" ? groups.map((g) => (
               <section key={g.label} className="ribbon-group" aria-label={caption(g.label)}>
                 <div className="ribbon-commands">
                   {layout(g.commands).map((item) =>
                     Array.isArray(item) ? (
                       <div key={item[0].id} className="cmd-stack">
-                        {item.map((c) => (
-                          <CommandButton key={c.id} c={c} />
-                        ))}
+                        {item.map((c) => <CommandButton key={c.id} c={c} />)}
                       </div>
-                    ) : (
-                      <CommandButton key={item.id} c={item} />
-                    ),
-                  )}
+                    ) : <CommandButton key={item.id} c={item} />)}
                 </div>
                 <h4>{caption(g.label)}</h4>
               </section>
-            ))}
+            )) : (
+              <>
+                {(density === "narrow" ? groups.slice(0, 2) : groups).map((g) =>
+                  <GroupPopup key={g.label} group={g} />)}
+                {density === "narrow" && groups.length > 2 && <GroupPopup more={groups.slice(2)} />}
+              </>
+            )}
           </div>
         </div>
       }
     </div>
   );
+}
+
+// A narrow ribbon swaps full groups for named flyouts. The narrowest
+// view adds one level, More groups → group → command, with no x-scroll.
+function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
+  const { text, caption } = useText();
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const chosen = group ?? more?.find((g) => g.label === active);
+  const name = group ? caption(group.label) : text("ribbon.moreGroups");
+  const panelName = chosen ? caption(chosen.label) : name;
+  const reset = () => { setOpen(false); setActive(null); };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = trigger.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(320, window.innerWidth - 16);
+      const anchor = getComputedStyle(trigger.current!).direction === "rtl" ? rect.right - width : rect.left;
+      setPosition({ top: rect.bottom + 4, left: Math.max(8, Math.min(anchor, window.innerWidth - width - 8)) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
+  const returnGroup = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const buttons = [...(popup.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const first = buttons.find((b) => b.dataset.popupGroup === returnGroup.current) ?? buttons[0];
+    returnGroup.current = null;
+    first?.focus({ preventScroll: true });
+  }, [open, active]);
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: Event) => {
+      const node = event.target as Node | null;
+      if (!popup.current?.contains(node) && !trigger.current?.contains(node)) {
+        setOpen(false);
+        setActive(null);
+      }
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  const back = () => {
+    if (more && active) { returnGroup.current = active; setActive(null); }
+    else { reset(); trigger.current?.focus(); }
+  };
+
+  return <div className="ribbon-compact-group">
+    <button ref={trigger} className="ribbon-group-trigger" type="button"
+      aria-expanded={open} aria-controls={open ? id : undefined}
+      onClick={() => open ? reset() : setOpen(true)}>
+      <Icon name={group?.commands[0]?.icon ?? "forward"} size={24} />
+      <span>{name}</span><Icon name="forward" size={10} />
+    </button>
+    {open && <section id={id} ref={popup} className="ribbon-group-popup" aria-label={panelName}
+      style={{ ...position, maxHeight: `calc(100dvh - ${position.top + 8}px)` }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          back();
+        }
+      }}
+      onClickCapture={(event) => {
+        if ((event.target as Element).closest("button.cmd:not(:disabled)")) trigger.current?.focus({ preventScroll: true });
+      }}
+      onClick={(event) => {
+        if ((event.target as Element).closest("button.cmd:not(:disabled)")) reset();
+      }}>
+      <div className="ribbon-popup-heading">
+        {more && active && <button type="button" onClick={back} aria-label={text("common.back")}><Icon name="back" size={14} /></button>}
+        <strong>{panelName}</strong>
+      </div>
+      {chosen ? <div className="ribbon-popup-commands">
+        {chosen.commands.map((command) => <CommandButton key={command.id} c={{ ...command, small: true }} />)}
+      </div> : <div className="ribbon-popup-groups">
+        {more?.map((g) => <button key={g.label} type="button" data-popup-group={g.label} onClick={() => setActive(g.label)}>
+          <Icon name={g.commands[0]?.icon ?? "forward"} size={17} />
+          <span>{caption(g.label)}</span><Icon name="forward" size={12} />
+        </button>)}
+      </div>}
+    </section>}
+  </div>;
 }
 
 // layout groups runs of small commands into stacks of up to three.

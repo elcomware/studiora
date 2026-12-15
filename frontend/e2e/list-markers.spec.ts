@@ -9,7 +9,7 @@ test("cosmetic markers stay editable without changing ordered list numbering", a
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
   await iframe.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeMarkers: el.contentDocument }));
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Content", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
   await page.locator('[data-command="insert-list"]').click();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const tabs = inspector.getByRole("tablist", { name: "Element properties" });

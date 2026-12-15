@@ -84,6 +84,8 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
   { label: "studio.device.mobile", width: 390, icon: "phone" },
 ];
 
+const zoomLevels = [25, 50, 75, 100, 125, 150, 200];
+
 export function Studio(props: StudioProps) {
   const { number, text, caption } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
@@ -110,11 +112,44 @@ export function Studio(props: StudioProps) {
   useEffect(() => setPostViewState(""), [pageId]);
   const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [scale, setScale] = useState(1);
+  const placeGuide = useRef<((axis: keyof Guides) => void)>();
+
+  const stepZoom = (direction: -1 | 1) => {
+    const percent = zoom ?? Math.round(scale * 100);
+    const next = direction < 0 ? [...zoomLevels].reverse().find((level) => level < percent) : zoomLevels.find((level) => level > percent);
+    if (next !== undefined) setZoom(next);
+  };
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
   const [canvasFocus, setCanvasFocus] = useState(false);
   const [showPages, setShowPages] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
+  const narrowWorkspace = useRef(false);
+  useEffect(() => {
+    const windowWidth = window.matchMedia("(max-width: 760px)");
+    const adjust = () => {
+      const wasNarrow = narrowWorkspace.current;
+      narrowWorkspace.current = windowWidth.matches;
+      if (windowWidth.matches && !wasNarrow) {
+        setShowPages(false);
+        setShowInspector(false);
+      }
+    };
+    adjust();
+    windowWidth.addEventListener("change", adjust);
+    return () => windowWidth.removeEventListener("change", adjust);
+  }, []);
+  const showOutline = useCallback(() => {
+    if (narrowWorkspace.current) setShowInspector(false);
+    setShowPages(true);
+  }, []);
+  const showProperties = useCallback(() => {
+    if (narrowWorkspace.current) setShowPages(false);
+    setShowInspector(true);
+  }, []);
+
   const [pageFilter, setPageFilter] = useState("");
   // Rulers, guides and grid: switched on and off from the bottom bar, kept per
   // project on this computer (they are a working aid, not part of the design).
@@ -172,8 +207,8 @@ export function Studio(props: StudioProps) {
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
-    if (path && !canvasFocus) setShowInspector(true);
-  }, [canvasFocus]);
+    if (path && !canvasFocus) showProperties();
+  }, [canvasFocus, showProperties]);
 
   // Before Studio closes: wait for autosave (it runs within a second of the
   // last edit), then ask only if something cannot be saved.
@@ -468,19 +503,23 @@ export function Studio(props: StudioProps) {
     { label: "Workspace", commands: [
       { id: "view-focus", label: "Focus canvas", icon: "width", pressed: canvasFocus, run: toggleCanvasFocus },
       { id: "view-outline", label: "Page outline", icon: "page", small: true, pressed: !canvasFocus && showPages,
-        run: () => { if (canvasFocus) { setCanvasFocus(false); setShowPages(true); } else setShowPages((show) => !show); } },
+        run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
-        run: () => { if (canvasFocus) { setCanvasFocus(false); setShowInspector(true); } else setShowInspector((show) => !show); } },
+        run: () => { if (canvasFocus) { setCanvasFocus(false); showProperties(); } else if (showInspector) setShowInspector(false); else showProperties(); } },
     ] },
     { label: "Canvas aids", commands: [
       { id: "view-rulers", label: "Rulers", icon: "width", small: true, pressed: view.rulers, run: () => toggleCanvasView("rulers") },
       { id: "view-guides", label: "Guides", icon: "columns", small: true, pressed: view.guidesOn, run: () => toggleCanvasView("guidesOn") },
+      { id: "view-add-vertical-guide", label: "Add vertical guide", icon: "columns", small: true,
+        disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("x") },
+      { id: "view-add-horizontal-guide", label: "Add horizontal guide", icon: "width", small: true,
+        disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("y") },
       { id: "view-grid", label: "Grid", icon: "table", small: true, pressed: view.gridOn, run: () => toggleCanvasView("gridOn") },
       { id: "view-clear-guides", label: "Clear guides", icon: "trash", small: true,
         disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
       { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
     ] },
-  ], [canvasFocus, device, showPages, showInspector, view, rtlPreview, text, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
+  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
 
   const tabs = useMemo(() => {
     if (!doc) return [];
@@ -489,7 +528,7 @@ export function Studio(props: StudioProps) {
       page,
       selected,
       select: (path) => {
-        if (path) { setCanvasFocus(false); setShowInspector(true); }
+        if (path) { setCanvasFocus(false); showProperties(); }
         setSelected(path);
       },
       activateTab: setTab,
@@ -538,7 +577,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties]);
 
   if (loadError)
     return (
@@ -686,7 +725,7 @@ export function Studio(props: StudioProps) {
 
         <div
           className="workspace"
-          style={{ gridTemplateColumns: canvasFocus ? "minmax(0, 1fr)" : `${showPages ? "230px" : "26px"} minmax(0, 1fr) ${showInspector ? "300px" : "26px"}` }}
+          style={{ gridTemplateColumns: canvasFocus ? "minmax(0, 1fr)" : `${showPages ? "var(--workspace-outline, 230px)" : "26px"} minmax(0, 1fr) ${showInspector ? "var(--workspace-inspector, 300px)" : "26px"}` }}
         >
           {!canvasFocus && !showPages && (
             <aside className="rail" aria-label={text("studio.outlineFolded")}>
@@ -694,7 +733,7 @@ export function Studio(props: StudioProps) {
                 className="rail-toggle"
                 data-command="unfold-pages"
                 title={text("studio.unfoldOutline")}
-                onClick={() => setShowPages(true)}
+                onClick={showOutline}
               >
                 <Icon name="forward" size={14} />
               </button>
@@ -774,6 +813,9 @@ export function Studio(props: StudioProps) {
                 selected={selected}
                 issuePaths={issuePaths}
                 width={device}
+                zoom={zoom}
+                onScale={setScale}
+                placeGuide={placeGuide}
                 onSelect={setSelected}
                 onMeasure={onMeasure}
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
@@ -835,24 +877,6 @@ export function Studio(props: StudioProps) {
               </button>
               <button
                 className="view-toggle"
-                aria-pressed={rtlPreview}
-                data-command="toggle-rtl"
-                onClick={toggleCanvasRTL}
-                title={text("studio.rtlTip")}
-              >
-                <Icon name="alignRight" size={13} /> {text("studio.rtl")}
-              </button>
-              <button
-                className="view-toggle"
-                data-command="clear-guides"
-                disabled={!view.guides.x.length && !view.guides.y.length}
-                onClick={clearCanvasGuides}
-                title={text(view.guides.x.length || view.guides.y.length ? "studio.clearAllGuides" : "studio.noGuides")}
-              >
-                {text("studio.clearGuides")}
-              </button>
-              <button
-                className="view-toggle"
                 type="button"
                 aria-pressed={canvasFocus}
                 onClick={toggleCanvasFocus}
@@ -861,6 +885,17 @@ export function Studio(props: StudioProps) {
                 <Icon name="width" size={13} /> {text("studio.focusCanvas")}
               </button>
               <span className="canvas-size">{text("studio.width", { width: number.format(device) })}</span>
+              <div className="canvas-zoom" role="group" aria-label={text("studio.zoom")}>
+                <button type="button" aria-label={text("studio.zoomOut")} title={text("studio.zoomOut")}
+                  disabled={!page || (zoom ?? Math.round(scale * 100)) <= zoomLevels[0]} onClick={() => stepZoom(-1)}>−</button>
+                <select aria-label={text("studio.zoomLevel")} value={zoom ?? "fit"} disabled={!page}
+                  onChange={(event) => setZoom(event.target.value === "fit" ? null : Number(event.target.value))}>
+                  <option value="fit">{text("studio.zoomFit", { level: number.format(Math.round(scale * 100)) })}</option>
+                  {zoomLevels.map((level) => <option key={level} value={level}>{number.format(level)}%</option>)}
+                </select>
+                <button type="button" aria-label={text("studio.zoomIn")} title={text("studio.zoomIn")}
+                  disabled={!page || (zoom ?? Math.round(scale * 100)) >= zoomLevels[zoomLevels.length - 1]} onClick={() => stepZoom(1)}>+</button>
+              </div>
             </div>
           </main>
 
@@ -870,7 +905,7 @@ export function Studio(props: StudioProps) {
                 className="rail-toggle"
                 data-command="unfold-inspector"
                 title={text("studio.unfoldInspector")}
-                onClick={() => setShowInspector(true)}
+                onClick={showProperties}
               >
                 <Icon name="back" size={14} />
               </button>

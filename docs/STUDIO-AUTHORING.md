@@ -1,9 +1,15 @@
 # Build a page in Studiora
 
-The permanent ribbon tabs are **General** (site defaults), **Container**
-(layouts and sections), **Content** (pages, fields, elements and widgets),
-**Menu** (navigation), **Regions** and **View** (devices, panels and canvas aids). **File** holds project, save, preview,
-export and preference tools.
+The permanent ribbon tabs are **General** (site design), **Container**
+(layouts and sections), **Insert** (text, media, tables and widgets),
+**Pages** (page settings, templates and parts), **Posts** (post views and
+fields), **Menu** (navigation), **Regions**, and **View**. **File** opens a
+full workspace with recent projects, New, Open, save, preview and export.
+
+On a narrower window, commands live in named group menus instead of a
+sideways scrollbar. At the narrowest width, **More groups** opens further
+named groups. Escape returns from the command list to its group, or closes
+the group menu. Use **Ctrl+F1** to fold the whole ribbon.
 
 - Use **Container** for stacked, horizontal or constrained groups, and for
   equal or custom-weight columns. Ordinary boxes can nest inside the
@@ -36,6 +42,12 @@ export and preference tools.
 Use **Focus canvas** in the bottom bar to temporarily hide both side panels. It preserves the selection, guide positions and the panels’ prior open or folded state. With rulers on, the vertical ruler stays at the workspace edge and the horizontal ruler tracks the centered preview. Their units, grid and guides still correspond to pixels in the page.
 
 
+**Canvas zoom** changes magnification without changing the Desktop, Tablet,
+or Mobile layout width. Use **Fit** to see the whole width. To add a visible
+guide, choose **View → Add vertical guide** or **Add horizontal guide**, or
+click the matching ruler. **Guides** hides or shows existing guides without
+deleting them. Drag a guide to move it or select it and use the arrow keys.
+
 ## Insert a hero
 
 On an ordinary page, choose **Container → Hero patterns…**. Cinematic,
@@ -59,7 +71,7 @@ does not add a schema version, a separate renderer or a media service.
 
 ## Preview a page layout without changing the site
 
-Open **Content → Template gallery…**, or choose **Template gallery** in
+Open **Pages → Template gallery…**, or choose **Template gallery** in
 **Templates and parts**. Compare the layouts already in the project with
 three adjustable suggestions: Landing canvas, Editorial page, and Page
 with sidebar. The first view is a labelled structure sketch. Choose
@@ -75,7 +87,7 @@ heading of its own when using it.
 
 ## Add a page to navigation or style a list
 
-In **Content → Page settings → Navigation menus**, publish the page, choose
+In **Pages → Page settings → Navigation menus**, publish the page, choose
 a menu, pick **Top level** or a published parent item, and confirm **Add to
 menu**. The pane shows existing placements and avoids duplicate links in
 the same menu. Add the menu itself to the site separately if it isn't

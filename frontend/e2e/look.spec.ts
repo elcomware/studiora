@@ -26,7 +26,7 @@ test("capture the ribbon for look-and-feel review", async ({ page }) => {
   await page
     .getByRole("menu", { name: "File" })
     .getByRole("menuitem", { name: /^Project info/ })
-    .hover();
+    .click();
   await page.waitForTimeout(200);
   await page.screenshot({ path: "test-results/look/99-file-info.png" });
   await page.keyboard.press("Escape");
