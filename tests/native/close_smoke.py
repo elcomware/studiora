@@ -10,9 +10,11 @@ from time import monotonic
 import pyatspi
 from Xlib import X, display, protocol
 
-from smoke import PROJECT, click, visible, wait
+from smoke import PROJECT, click, info, visible, wait
 
 TEXT = "Pending native edit saved on window close"
+EXPANDED = "Unapplied expanded writing survives a native close attempt"
+BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
 
 
 def close_target(pid):
@@ -77,6 +79,37 @@ def main():
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
             rect = editor.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            if "--expanded-writer" in sys.argv[3:]:
+                click("Expand editor")
+                # The modal focuses its rich-text box on mount. Check the
+                # focused editor rather than accidentally typing in Inspector.
+                wait(lambda n: n.name == "Text" and visible(n)
+                                and n.getState().contains(pyatspi.STATE_EDITABLE)
+                                and n.getState().contains(pyatspi.STATE_FOCUSED), "focused expanded writer")
+                send("key", "--clearmodifiers", "ctrl+a")
+                send("type", "--clearmodifiers", "--delay", "0", EXPANDED)
+                wait(lambda n: n.name == "Text" and visible(n) and EXPANDED in info(n), "unapplied expanded writing")
+                d, window, event = close_target(app.pid)
+                try:
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                    wait(lambda n: visible(n) and BLOCKED in info(n), "expanded writer close warning", timeout=15)
+                    before_apply = json.loads(project.read_text())
+                    if app.poll() is not None or before_apply["revision"] != baseline["revision"] or EXPANDED in json.dumps(before_apply):
+                        raise AssertionError("Native close exited or wrote unapplied text instead of protecting the writer")
+                    click("Apply text")
+                    wait(lambda n: visible(n) and n.name == EXPANDED and n.getRoleName() == "heading", "applied heading")
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                finally:
+                    d.close()
+                if app.wait(timeout=25):
+                    raise AssertionError("App did not exit normally after applying expanded writing")
+                final = json.loads(project.read_text())
+                if EXPANDED not in json.dumps(final) or final["revision"] <= baseline["revision"]:
+                    raise AssertionError("Applied expanded writing did not reach disk")
+                print("Native close protected unapplied expanded text, then saved it after Apply.")
+                return
             d, window, event = close_target(app.pid)
             try:
                 send("mousemove", str(rect.x + rect.width // 2), str(rect.y + rect.height // 2), "click", "1")

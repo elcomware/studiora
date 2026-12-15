@@ -52,6 +52,17 @@ jobs:
             find "$root/projects" -name "*.log" -type f -exec tail -n 100 {} \;
             exit 1
           fi
+          mkdir -p "$root/writer/projects"
+          if ! (
+            export XDG_CONFIG_HOME="$root/writer/config" XDG_CACHE_HOME="$root/writer/cache"
+            export STUDIORA_NATIVE_PROJECT_PARENT="$root/writer/projects"
+            go test -tags native_smoke -count=1 ./tests/native &&
+            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+              /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/writer.log" --expanded-writer
+          ); then
+            if [ -f "$root/writer.log" ]; then cat "$root/writer.log"; fi
+            exit 1
+          fi
           if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
             /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/close.log"; then
             cat "$root/close.log"

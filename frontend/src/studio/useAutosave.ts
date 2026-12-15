@@ -59,7 +59,7 @@ export function useAutosave(options: SaveOptions) {
   }, [setStatus]);
 
   const edit = useCallback(() => {
-    if (statusRef.current === "conflict") return;
+    if (statusRef.current === "conflict" || statusRef.current === "recovered") return;
     failures.current = 0;
     if (nextDelay.current !== 0) nextDelay.current = undefined;
     setStatus("dirty");

@@ -27,6 +27,8 @@ export function TextWritingDialog(props: {
   value: WritingValue;
   colours: RichColour[];
   required: boolean;
+  closeBlocked?: boolean;
+  onDraftChange?: (value: WritingValue) => void;
   onApply: (value: WritingValue) => void;
   onClose: () => void;
 }) {
@@ -37,7 +39,8 @@ export function TextWritingDialog(props: {
   return (
     <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="gallery" stable
       focusId={id} onClose={props.onClose}
-      status={invalid ? <span role="status">{text("writing.textRequired")}</span> : undefined}
+      status={props.closeBlocked ? <span role="alert">{text("writing.applyBeforeClosing")}</span> :
+        invalid ? <span role="status">{text("writing.textRequired")}</span> : undefined}
       actions={<>
         <button type="button" onClick={props.onClose}>{text("common.cancel")}</button>
         <button type="button" className="primary" disabled={invalid} onClick={() => props.onApply(draft)}>{text("writing.apply")}</button>
@@ -45,7 +48,11 @@ export function TextWritingDialog(props: {
       <div className="writing-expanded">
         <WritingTools onCommand={richCommand} />
         <RichText id={id} label={text("writing.text")} text={draft.text} rich={draft.rich}
-          colours={props.colours} hideHelp onChange={(text, rich) => setDraft({ text, rich })} />
+          colours={props.colours} hideHelp onChange={(text, rich) => {
+            const next = { text, rich };
+            setDraft(next);
+            props.onDraftChange?.(next);
+          }} />
       </div>
     </ToolDialog>
   );

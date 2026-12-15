@@ -109,6 +109,9 @@ export function Studio(props: StudioProps) {
   const finishCanvasWriting = useRef<() => boolean>();
   const canvasText = useRef<((path: string) => void)>();
   const [textDraft, setTextDraft] = useState<{ path: string; node: DNode } | null>(null);
+  const expandedWriting = useRef<{ path: string; node: DNode; value: WritingValue; base: Doc }>();
+  const [writingExitBlocked, setWritingExitBlocked] = useState(false);
+  const recoveredOriginal = useRef<Doc>();
   const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
   const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
@@ -204,6 +207,7 @@ export function Studio(props: StudioProps) {
   const openedBrowserDraft = useRef<BrowserDraft>();
   const journalWarned = useRef(false);
   const lastJournalDoc = useRef<Doc>();
+  const journalIncludesExpanded = useRef(false);
   const projectID = ws?.manifest.id;
   const journalPrefix = projectID ? draftPrefix(props.dir, projectID) : "";
   const docRef = useRef<Doc | null>(null);
@@ -221,27 +225,54 @@ export function Studio(props: StudioProps) {
     shell().then((s) => setBrowser(s.browser));
   }, []);
 
-  const keepBrowserDraft = useCallback(() => {
-    const draft = docRef.current;
+  const pendingClose = useCallback(() => {
     const state = statusRef.current;
-    if (!browser || !journalPrefix || !draft || lastJournalDoc.current === draft || state === "saved" || state === "recovered") return;
+    return !!expandedWriting.current || (state === "recovered"
+      ? recoveredOriginal.current !== docRef.current : state !== "saved");
+  }, [statusRef]);
+  const keepBrowserDraft = useCallback((includeExpanded = true) => {
+    let draft = docRef.current;
+    const staged = includeExpanded ? expandedWriting.current : undefined;
+    const state = statusRef.current;
+    if (!browser || !journalPrefix || !draft) return;
+    if (!staged && (state === "saved" || (state === "recovered" && recoveredOriginal.current === draft))) return;
+    if (staged) {
+      const node = getNode(draft, staged.path);
+      const base = node && sameNode(node, staged.node) ? draft : staged.base;
+      draft = setProp(setProp(base, staged.path, "text", staged.value.text), staged.path, "rich", staged.value.rich);
+    }
+    if (lastJournalDoc.current === draft) return;
     try {
       journalID.current ??= window.crypto.getRandomValues(new Uint32Array(4)).join("-");
       writeBrowserDraft(localStorage, journalPrefix + journalID.current, draft);
       lastJournalDoc.current = draft;
+      journalIncludesExpanded.current = !!staged;
     } catch {
       if (!journalWarned.current) setMessage(text("studio.browserDraftFailed"));
       journalWarned.current = true;
     }
   }, [browser, journalPrefix, statusRef, text]);
+  const closeExpandedWriter = () => {
+    expandedWriting.current = undefined;
+    setWritingExitBlocked(false);
+    setTextDraft(null);
+    if (!journalIncludesExpanded.current || !journalID.current) return;
+    try {
+      localStorage.removeItem(journalPrefix + journalID.current);
+      lastJournalDoc.current = undefined;
+      journalIncludesExpanded.current = false;
+      keepBrowserDraft(false);
+    } catch {
+      // Do not make a failed cleanup block closing an editor.
+    }
+  };
 
   useEffect(() => {
     if (!browser || !journalPrefix || !doc) return;
     if (status !== "saved") {
-      if (status === "recovered") return;
-      // Coalesce updates off the typing path, with a synchronous checkpoint
-      // in the tab lifecycle handlers for a normal exit.
-      const timer = setTimeout(keepBrowserDraft, 450);
+      // Coalesce applied edits off the typing path; the expanded editor
+      // also gets a synchronous checkpoint when its tab is leaving.
+      const timer = setTimeout(() => keepBrowserDraft(false), 450);
       return () => clearTimeout(timer);
     }
     try {
@@ -249,11 +280,19 @@ export function Studio(props: StudioProps) {
       if (!entries.length) { setBrowserDrafts([]); return; }
       const disk = snapshotKey(doc);
       const own = journalPrefix + journalID.current;
+      const opened = openedBrowserDraft.current;
+      const settled = new Set<string>();
       for (const entry of entries) {
-        if ((entry.key === own || entry.key === openedBrowserDraft.current?.key) &&
-          snapshotKey(entry.doc) === disk) localStorage.removeItem(entry.key);
+        const superseded = opened && entry.key === opened.key && entry.at === opened.at &&
+          entry.doc.revision === opened.doc.revision && snapshotKey(entry.doc) === snapshotKey(opened.doc);
+        const writerCopy = entry.key === own && journalIncludesExpanded.current && !!expandedWriting.current;
+        if (superseded || (entry.key === own && !writerCopy && snapshotKey(entry.doc) === disk)) {
+          localStorage.removeItem(entry.key);
+          settled.add(entry.key);
+        }
       }
-      setBrowserDrafts(entries.filter((entry) => entry.key !== own && snapshotKey(entry.doc) !== disk));
+      openedBrowserDraft.current = undefined;
+      setBrowserDrafts(entries.filter((entry) => !settled.has(entry.key) && entry.key !== own && snapshotKey(entry.doc) !== disk));
     } catch {
       // Lack of browser storage should not block opening a saved project.
     }
@@ -264,26 +303,27 @@ export function Studio(props: StudioProps) {
   useEffect(() => {
     if (!browser) return;
     const leaving = (event: BeforeUnloadEvent) => {
-      if (statusRef.current === "saved" || statusRef.current === "recovered") return;
+      if (!pendingClose()) return;
       keepBrowserDraft();
-      requestSave();
+      if (!expandedWriting.current && statusRef.current !== "recovered") requestSave();
       event.preventDefault();
       event.returnValue = true;
     };
     const hide = () => {
-      if (document.visibilityState !== "hidden" || statusRef.current === "recovered") return;
-      keepBrowserDraft();
-      requestSave();
+      if (document.visibilityState !== "hidden") return;
+      keepBrowserDraft(false);
+      if (!expandedWriting.current && statusRef.current !== "recovered") requestSave();
     };
     window.addEventListener("beforeunload", leaving);
-    window.addEventListener("pagehide", keepBrowserDraft);
+    const checkpoint = () => keepBrowserDraft();
+    window.addEventListener("pagehide", checkpoint);
     document.addEventListener("visibilitychange", hide);
     return () => {
       window.removeEventListener("beforeunload", leaving);
-      window.removeEventListener("pagehide", keepBrowserDraft);
+      window.removeEventListener("pagehide", checkpoint);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [browser, keepBrowserDraft, requestSave, statusRef]);
+  }, [browser, keepBrowserDraft, pendingClose, requestSave, statusRef]);
 
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
@@ -296,11 +336,15 @@ export function Studio(props: StudioProps) {
   useEffect(() => {
     let pending: Promise<boolean> | null = null;
     const check = async () => {
+      if (expandedWriting.current) {
+        setWritingExitBlocked(true);
+        return false;
+      }
       if (finishCanvasWriting.current?.() === false) return false;
       if (statusRef.current !== "recovered") requestSave();
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
-        if (s === "saved" || s === "recovered") {
+        if (s === "saved" || (s === "recovered" && recoveredOriginal.current === docRef.current)) {
           cancelLiveCheck.current();
           return true;
         }
@@ -364,6 +408,7 @@ export function Studio(props: StudioProps) {
     const disk = docRef.current;
     if (!disk || statusRef.current !== "saved") return;
     openedBrowserDraft.current = draft;
+    recoveredOriginal.current = draft.doc;
     showRecovered(draft.doc, disk);
     holdDraft(draft.doc.revision !== disk.revision);
     setBrowserDraftsOpen(false);
@@ -375,7 +420,9 @@ export function Studio(props: StudioProps) {
     try {
       const recovered = toDoc(await Desktop.ReadVersion(props.dir, id));
       if (!recovered || docRef.current !== current || statusRef.current !== "saved") return;
-      showRecovered({ ...recovered, revision: current.revision }, current);
+      const held = { ...recovered, revision: current.revision };
+      recoveredOriginal.current = held;
+      showRecovered(held, current);
       holdDraft();
     } catch (cause) {
       setMessage(errorMessage(cause));
@@ -436,6 +483,7 @@ export function Studio(props: StudioProps) {
         if (newest.revision !== current.revision) { diskChanged(newest); return; }
         if (docRef.current !== draft) return;
         setWs(workspace);
+        openedBrowserDraft.current = undefined;
         showRecovered(newest, draft);
         resetSave();
       }
@@ -544,7 +592,8 @@ export function Studio(props: StudioProps) {
     }
     if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      if (!e.repeat && finishCanvasWriting.current?.() !== false) requestSave();
+      if (!e.repeat && expandedWriting.current) setWritingExitBlocked(true);
+      else if (!e.repeat && finishCanvasWriting.current?.() !== false) requestSave();
       return;
     }
     if (e.defaultPrevented || e.isComposing || target?.isContentEditable || target?.closest?.('dialog[open], [role="dialog"], [role="alertdialog"], [role="textbox"]') ||
@@ -1153,10 +1202,20 @@ export function Studio(props: StudioProps) {
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
           colours={doc.tokens.colors ?? []}
-          onClose={() => setTextDraft(null)}
+          closeBlocked={writingExitBlocked}
+          onDraftChange={(value) => {
+            const base = docRef.current;
+            if (!base || (value.text === (textDraft.node.props?.text ?? "") && value.rich === (textDraft.node.props?.rich ?? ""))) {
+              expandedWriting.current = undefined;
+              setWritingExitBlocked(false);
+            } else {
+              expandedWriting.current = { ...textDraft, value, base };
+            }
+          }}
+          onClose={closeExpandedWriter}
           onApply={value => {
             applyText(textDraft.path, value, textDraft.node);
-            setTextDraft(null);
+            closeExpandedWriter();
           }} />}
         {moveRequest && (
           <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
