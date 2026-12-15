@@ -593,9 +593,17 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 	href := it.URL
 	current := ""
 	if it.Page != "" {
-		href = r.pageHref(it.Page)
-		if it.Page == r.pageCur.ID {
-			current = ` aria-current="page"`
+		if it.Anchor != "" {
+			// Match the explicitly chosen page: translations can have different sections.
+			href = "#"
+			if p, ok := r.doc.Page(it.Page); ok && r.included(p) {
+				href = r.exactPageHref(p) + "#" + it.Anchor
+			}
+		} else {
+			href = r.pageHref(it.Page)
+			if it.Page == r.pageCur.ID {
+				current = ` aria-current="page"`
+			}
 		}
 	}
 	if click && len(it.Items) > 0 {

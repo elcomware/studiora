@@ -32,6 +32,18 @@ describe("menu editing", () => {
     expect(main(removeItem(toURL, "main", [3])).items).toHaveLength(3);
   });
 
+  it("changes between section, page and legacy same-page URL without retaining conflicting fields", () => {
+    const legacy = addItem(simple(), "main", [], { label: "Story", url: "#story" });
+    const section = updateItem(legacy, "main", [3], { page: "about", anchor: "story" });
+    expect(itemAt(main(section), [3])).toEqual({ label: "Story", page: "about", anchor: "story" });
+    expect(itemAt(main(updateItem(section, "main", [3], { label: "Founder" })), [3]))
+      .toEqual({ label: "Founder", page: "about", anchor: "story" });
+    expect(itemAt(main(updateItem(section, "main", [3], { page: "about" })), [3]))
+      .toEqual({ label: "Story", page: "about" });
+    expect(itemAt(main(updateItem(section, "main", [3], { url: "#story" })), [3]))
+      .toEqual({ label: "Story", url: "#story" });
+  });
+
   it("moves within siblings only", () => {
     const d = simple();
     expect(labels(moveItem(d, "main", [0], 1))).toContain('"About"},{"label":"Home"');

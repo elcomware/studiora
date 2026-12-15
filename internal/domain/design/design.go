@@ -188,12 +188,13 @@ type Menu struct {
 	Items []MenuItem `json:"items"`
 }
 
-// MenuItem links to a page (by ID) or a URL.
+// MenuItem links to a page (by ID), optionally to one of its anchors, or a URL.
 type MenuItem struct {
-	Label string     `json:"label"`
-	Page  string     `json:"page,omitempty"`
-	URL   string     `json:"url,omitempty"`
-	Items []MenuItem `json:"items,omitempty"`
+	Label  string     `json:"label"`
+	Page   string     `json:"page,omitempty"`
+	Anchor string     `json:"anchor,omitempty"`
+	URL    string     `json:"url,omitempty"`
+	Items  []MenuItem `json:"items,omitempty"`
 }
 
 // Node is one element of a layout. Props are strings so the document stays

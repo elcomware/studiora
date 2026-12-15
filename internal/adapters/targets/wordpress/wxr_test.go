@@ -101,3 +101,24 @@ func TestPortableContentIsSeparateAndNative(t *testing.T) {
 		t.Fatal("portable content must be reproducible")
 	}
 }
+
+func TestSectionLinksInNativeNavigationExport(t *testing.T) {
+	src := liveSource(t, project.KindSite, false)
+	p := &src.Design.Pages[1]
+	p.Nodes = append(p.Nodes, design.Node{Type: design.NodeHeading, Props: map[string]string{"text": "Founder", "anchor": "founder"}})
+	p.Slug = "our-company"
+	src.Design.Menus[0].Items = append(src.Design.Menus[0].Items,
+		design.MenuItem{Label: "Founder", Page: p.ID, Anchor: "founder"},
+		design.MenuItem{Label: "Local link", URL: "#founder"},
+	)
+	bundles, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := string(bundles[1].Files["acme-content/content.xml"])
+	for _, want := range []string{`wp:navigation-link`, `https://studiora.invalid/our-company/#founder`, `id="founder"`, `"url":"#founder"`} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("WordPress content lacks %q", want)
+		}
+	}
+}

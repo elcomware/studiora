@@ -367,6 +367,9 @@ func (w *blockWriter) menuItems(items []design.MenuItem) {
 		url := it.URL
 		if it.Page != "" {
 			url = w.pageURL(it.Page)
+			if it.Anchor != "" {
+				url += "#" + it.Anchor
+			}
 		}
 		attrs := map[string]any{"label": it.Label, "url": url, "kind": "custom"}
 		if len(it.Items) > 0 {

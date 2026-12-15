@@ -29,6 +29,10 @@ func TestLocalizedHTMLPathsAndReciprocalLinks(t *testing.T) {
 		design.Page{ID: "arabic-home", Slug: "arabic-home", Title: "أهلا", Status: design.PagePublished, Language: "ar", TranslationOf: "home", SEO: &design.PageSEO{NoIndex: true}},
 		design.Page{ID: "inicio", Slug: "inicio", Title: "Inicio", Status: design.PageDraft, Language: "es", TranslationOf: "home"},
 	)
+	d.Pages[1].Nodes = append(d.Pages[1].Nodes,
+		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Our team", "anchor": "team"}},
+	)
+	d.Menus[0].Items = append(d.Menus[0].Items, design.MenuItem{Label: "Our team", Page: "about", Anchor: "team"})
 	src := ports.Source{Design: d}
 	out := compile(t, src)
 	home := string(out.Files["site/index.html"])
@@ -42,6 +46,7 @@ func TestLocalizedHTMLPathsAndReciprocalLinks(t *testing.T) {
 		{fr, `rel="canonical" href="https://example.test/sub/site/fr-ca/"`},
 		{fr, `<html lang="fr-CA" dir="ltr">`},
 		{fr, `href="../fr-ca/a-propos/"`},
+		{fr, `href="../about/#team">Our team`},
 		{fr, `href="../studiora.css"`},
 		{fr, `aria-label="Site languages"`},
 		{fr, `lang="fr-CA" aria-current="page"`},

@@ -213,7 +213,7 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
       }
     }
   ") || fail "native navigation cannot be parsed"
-  [ "$nav_link" = "http://127.0.0.1:$port/about/" ] || fail "native navigation missing nested or remapped link: $nav_link"
+  [ "$nav_link" = "http://127.0.0.1:$port/about/#company-story" ] || fail "native navigation missing nested, remapped section link: $nav_link"
   wp option update page_on_front "$imported_id" >/dev/null
   wp option update show_on_front page >/dev/null
   imported=$(curl -fsSL "http://127.0.0.1:$port/")
@@ -256,6 +256,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported != *'static.example.test'* ]] || fail "imported page SEO did not use native site configuration"
   about_id=$(wp eval 'echo get_page_by_path("about")->ID;')
   about=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$about_id")
+  [[ $about == *'id="company-story"'* && $about == *'Imported Company Story'* ]] ||
+    fail "the imported page lost the section targeted by the menu"
   # WordPress emits its native robots tag with single-quoted attributes.
   # Check the actual directive, not the renderer's choice of quote style.
   [ "$(wp post meta get "$about_id" _studiora_seo_noindex)" = "1" ] || fail "the imported page lost its noindex setting"

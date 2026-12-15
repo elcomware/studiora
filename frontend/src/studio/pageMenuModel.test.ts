@@ -45,6 +45,13 @@ describe("place a page in navigation", () => {
     expect(appendPageToMenu(doc, "home", "main", [1])).toBe(doc);
   });
 
+  it("does not mistake a link to one section for a link to the page itself", () => {
+    const doc = fixture();
+    doc.menus![0].items!.push({ label: "A section", page: "projects", anchor: "projects-list" });
+    expect(pageMenuPlacements(doc, "projects")).toEqual([]);
+    expect(pageMenuPlacements(appendPageToMenu(doc, "projects", "main", []), "projects")).toHaveLength(1);
+  });
+
   it("refuses a stale parent, an absent menu, too much nesting, and draft links", () => {
     const doc = fixture();
     expect(appendPageToMenu(doc, "projects", "deleted", [])).toBe(doc);

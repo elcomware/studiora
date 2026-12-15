@@ -207,7 +207,10 @@ func portableContent(d *design.Document) []string {
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft
 	d.Menus[0].Name = "Imported Studiora Navigation"
-	d.Menus[0].Items[0].Items = []design.MenuItem{{Label: "Imported nested link", Page: d.Pages[1].ID}}
+	d.Pages[1].Nodes = append(d.Pages[1].Nodes, design.Node{
+		Type: design.NodeHeading, Props: map[string]string{"text": "Imported Company Story", "anchor": "company-story"},
+	})
+	d.Menus[0].Items[0].Items = []design.MenuItem{{Label: "Imported nested link", Page: d.Pages[1].ID, Anchor: "company-story"}}
 	return nil
 }
 

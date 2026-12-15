@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { askConfirm, askText } from "../dialogs";
 import { anchorsOf, type Doc, type MenuItem } from "./doc";
@@ -23,6 +23,8 @@ import {
 // links of a menu. Menu elements on the canvas show the menu they name.
 
 const URL_CHOICE = "__url";
+// Page IDs and anchor slugs cannot contain a hash.
+const sectionChoice = (page: string, anchor: string) => `${page}#${anchor}`;
 
 export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initialMenuId?: string }) {
   const { doc, onChange } = props;
@@ -32,6 +34,8 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
   const [menuId, setMenuId] = useState(() => menus.find((m) => m.id === props.initialMenuId)?.id ??
     menus.find((m) => menuUses(doc, m.id) > 0)?.id ?? menus[0]?.id ?? "");
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
+  const anchors = useMemo(() => new Map((ready.s6b ? anchorsOf(doc.pages) : [])
+    .map((a) => [sectionChoice(a.pageId, a.anchor), a])), [doc.pages]);
 
   const newMenu = async () => {
     const name = await askText(text("menu.name"), "Footer links", text("menu.add"));
@@ -54,7 +58,7 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
   const linked = new Set<string>();
   const collect = (items: MenuItem[] | null | undefined) =>
     (items ?? []).forEach((i) => {
-      if (i.page) linked.add(i.page);
+      if (i.page && !i.anchor) linked.add(i.page);
       collect(i.items);
     });
   collect(menu.items);
@@ -85,7 +89,7 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
       </p>
 
       <ol className="menu-items" aria-label={text("menu.items")}>
-        <Items doc={doc} menuId={menu.id} items={menu.items ?? []} at={[]} onChange={onChange} />
+        <Items anchors={anchors} doc={doc} menuId={menu.id} items={menu.items ?? []} at={[]} onChange={onChange} />
       </ol>
 
       <div className="tool-row">
@@ -131,18 +135,23 @@ const editMenuName = (doc: Doc, id: string, name: string): Doc => {
   return next;
 };
 
-function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[]; onChange: (d: Doc) => void }) {
-  const { doc, menuId, onChange } = props;
+function Items(props: {
+  doc: Doc; menuId: string; items: MenuItem[]; at: number[]; onChange: (d: Doc) => void;
+  anchors: ReadonlyMap<string, ReturnType<typeof anchorsOf>[number]>;
+}) {
+  const { anchors, doc, menuId, onChange } = props;
   const { text } = useText();
   const menu = doc.menus!.find((m) => m.id === menuId)!;
-  // S6b: sections with an anchor are link choices too (one-page sites).
-  const anchors = ready.s6b ? anchorsOf(doc) : [];
   return (
     <>
       {props.items.map((it, i) => {
         const path = [...props.at, i];
         const key = path.join("-");
         const name = it.label || text("menu.untitled");
+        const savedSection = it.page && it.anchor ? sectionChoice(it.page, it.anchor) : "";
+        // Keep a saved target visible if its section was removed. Do not
+        // silently retarget it; the user can choose a replacement here.
+        const missing = savedSection && !anchors.has(savedSection);
         return (
           <li key={key} className="menu-item">
             <div className="token-row">
@@ -162,32 +171,26 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
             </div>
             <select
               aria-label={text("menu.itemLink", { name })}
-              value={it.page || (it.url && anchors.some((a) => `#${a.anchor}` === it.url) ? it.url : URL_CHOICE)}
-              onChange={(e) =>
-                onChange(
-                  updateItem(
-                    doc,
-                    menuId,
-                    path,
-                    e.target.value === URL_CHOICE
-                      ? { url: it.url || "#" }
-                      : e.target.value.startsWith("#")
-                        ? { url: e.target.value }
-                        : { page: e.target.value },
-                  ),
-                )
-              }
+              value={savedSection || it.page || URL_CHOICE}
+              onChange={(e) => {
+                const value = e.target.value;
+                const [page, anchor] = value.split("#");
+                onChange(updateItem(doc, menuId, path, value === URL_CHOICE ? { url: it.url || "#" } : { page, anchor }));
+              }}
             >
               {doc.pages?.map((p) => (
                 <option key={p.id} value={p.id}>
                   {text("menu.pageOption", { page: p.title })}
                 </option>
               ))}
-              {anchors.map((a) => (
-                <option key={a.anchor + a.page} value={`#${a.anchor}`}>
+              {Array.from(anchors, ([key, a]) => (
+                <option key={key} value={key}>
                   {text("menu.sectionOption", { anchor: a.anchor, page: a.page })}
                 </option>
               ))}
+              {missing && <option value={savedSection} disabled>
+                {text("menu.sectionMissing", { anchor: it.anchor ?? "", page: doc.pages?.find((p) => p.id === it.page)?.title ?? it.page ?? "" })}
+              </option>}
               <option value={URL_CHOICE}>{text("menu.web")}</option>
             </select>
             {!it.page && (
@@ -249,7 +252,7 @@ function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[
             </div>
             {it.items && it.items.length > 0 && (
               <ol className="menu-items nested" aria-label={text("menu.subLinks", { name })}>
-                <Items doc={doc} menuId={menuId} items={it.items} at={path} onChange={onChange} />
+                <Items anchors={anchors} doc={doc} menuId={menuId} items={it.items} at={path} onChange={onChange} />
               </ol>
             )}
           </li>

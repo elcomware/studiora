@@ -19,6 +19,11 @@ plain-text `summary`, optional `open: "true"` and ordinary nested content.
 It uses HTML details/summary and the native WordPress Details block; the
 authoring canvas opens it for editing without changing the site default.
 Drupal theme export does not import content.
+A menu item can store a page ID with an optional slug-form `anchor` to link
+to a section on that exact page. The page route is resolved at render or
+export time, so a page slug rename keeps the link valid. Old `url: "#name"`
+entries stay relative to the page that displays them. A missing section does
+not block other design edits; the menu editor flags it and allows retargeting.
 Per-element `position`, `offsetTop`/`offsetRight`/`offsetBottom`/`offsetLeft`,
 and `zIndex` are additive responsive style keys. `advancedCss` stores declarations
 only on a node, under the same optional breakpoint suffixes; the compiler

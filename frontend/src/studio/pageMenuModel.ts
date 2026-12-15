@@ -36,7 +36,7 @@ export function pageMenuPlacements(doc: Doc, pageId: string) {
   const placements: (MenuLocation & { menuId: string; menuName: string })[] = [];
   for (const menu of doc.menus ?? []) {
     visitMenu(menu.items, (item, location) => {
-      if (item.page === pageId) placements.push({ ...location, menuId: menu.id, menuName: menu.name });
+      if (item.page === pageId && !item.anchor) placements.push({ ...location, menuId: menu.id, menuName: menu.name });
     });
   }
   return placements;

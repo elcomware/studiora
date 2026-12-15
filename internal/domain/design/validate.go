@@ -650,6 +650,14 @@ func (v *validator) menuItems(path string, items []MenuItem, depth int) {
 			v.add(p, "link to a page or a URL")
 		}
 		v.link(p, it.Page, it.URL)
+		if it.Anchor != "" {
+			if it.Page == "" || it.URL != "" {
+				v.add(p, "a section anchor requires a page destination")
+			}
+			if !slugRe.MatchString(it.Anchor) {
+				v.add(p, "section anchor must be a slug like opening-hours")
+			}
+		}
 		v.menuItems(p, it.Items, depth+1)
 	}
 }

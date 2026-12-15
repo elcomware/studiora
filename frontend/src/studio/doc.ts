@@ -62,6 +62,7 @@ export interface Template {
 export interface MenuItem {
   label: string;
   page?: string;
+  anchor?: string;
   url?: string;
   items?: MenuItem[] | null;
 }
@@ -1007,17 +1008,17 @@ export function areaRow(doc: Doc, cells: number): DNode {
   };
 }
 
-// anchorsOf lists the anchors on the design's pages (S6b), with the page
-// each is on, for "#anchor" links: a one-page site's menu.
-export function anchorsOf(doc: Doc): { anchor: string; page: string }[] {
-  const out: { anchor: string; page: string }[] = [];
-  const walk = (nodes: DNode[] | null | undefined, page: string) => {
+// anchorsOf includes the stable page ID so identical anchors on different
+// pages, and page title or route changes, cannot change the chosen target.
+export function anchorsOf(pages: Doc["pages"]): { anchor: string; pageId: string; page: string }[] {
+  const out: { anchor: string; pageId: string; page: string }[] = [];
+  const walk = (nodes: DNode[] | null | undefined, page: Page) => {
     for (const n of nodes ?? []) {
-      if (n.props?.anchor) out.push({ anchor: n.props.anchor, page });
+      if (n.props?.anchor) out.push({ anchor: n.props.anchor, pageId: page.id, page: page.title });
       walk(n.children, page);
     }
   };
-  for (const p of doc.pages ?? []) walk(p.nodes, p.title);
+  for (const p of pages ?? []) walk(p.nodes, p);
   return out;
 }
 

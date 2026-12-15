@@ -64,8 +64,14 @@ export function updateItem(doc: Doc, menuId: string, path: number[], patch: Part
     const item = at[0][at[1]];
     Object.assign(item, patch);
     // An item links to a page or to a URL, never both.
-    if (patch.page) delete item.url;
-    if (patch.url !== undefined) delete item.page;
+    if (patch.page !== undefined) {
+      delete item.url;
+      if (!patch.anchor) delete item.anchor;
+    }
+    if (patch.url !== undefined) {
+      delete item.page;
+      delete item.anchor;
+    }
   });
 }
 
