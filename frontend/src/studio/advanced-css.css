@@ -1,0 +1,6 @@
+.element-css-open { margin-block: 8px 4px; padding: 4px 8px; }
+.studio-tool-body .element-css-field, .element-css-inherited {
+  font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.studio-tool-body .element-css-field { min-height: min(200px, 37vh); resize: vertical; tab-size: 2; }
+.element-css-inherited { white-space: pre-wrap; overflow-wrap: anywhere; }

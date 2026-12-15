@@ -64,3 +64,15 @@
 .canvas-context button:hover, .canvas-context button:focus-visible { background: var(--hover); }
 .canvas-context button:focus-visible { outline-offset: -2px; }
 .canvas-context kbd { font: inherit; margin-inline-start: 12px; color: var(--muted); }
+
+.canvas-move-handle, .outline-move-handle { cursor: grab; }
+.canvas-move-handle:active, .outline-move-handle:active { cursor: grabbing; }
+.outline-move-handle {
+  align-self: center; flex: 0 0 26px; min-height: 26px; padding: 0; color: var(--brand-cobalt);
+}
+.outline-node-line[data-move-target="before"] { box-shadow: inset 0 3px var(--brand-cobalt); }
+.outline-node-line[data-move-target="after"] { box-shadow: inset 0 -3px var(--brand-cobalt); }
+.outline-node-line[data-move-target="inside"] { outline: 2px solid var(--brand-cobalt); outline-offset: -2px; }
+.move-dialog-form { display: grid; gap: .75rem; max-inline-size: 30rem; }
+.move-dialog-form select { inline-size: 100%; }
+.move-dialog-form button { justify-self: start; }

@@ -202,6 +202,11 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 	if err != nil {
 		return Asset{}, err
 	}
+	if strings.HasPrefix(clean, "icon-") && path.Ext(clean) == ".svg" {
+		if err := checkIconSVG(data); err != nil {
+			return Asset{}, err
+		}
+	}
 	if err := checkAsset(path.Ext(clean), data); err != nil {
 		return Asset{}, err
 	}

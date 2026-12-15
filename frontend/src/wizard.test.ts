@@ -1,51 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { canAdvance, initialWizard, wizardReducer, type WizardState } from "./wizard";
+import { canCreateProject, initialWizard, projectChoices } from "./wizard";
 
-const run = (s: WizardState, ...actions: Parameters<typeof wizardReducer>[1][]) =>
-  actions.reduce(wizardReducer, s);
+const choices = [
+  { id: "wordpress", status: "available", kinds: ["site", "theme", "plugin"] },
+  { id: "html", status: "available", kinds: ["site"] },
+  { id: "drupal", status: "available", kinds: ["theme"] },
+  { id: "joomla", status: "planned", kinds: ["site"] },
+];
+const starters = [
+  { id: "blank", kinds: ["site", "theme"] },
+  { id: "simple", kinds: ["site", "theme"] },
+  { id: "wp-block-plugin", kinds: ["plugin"], targets: ["wordpress"] },
+];
 
-describe("new project wizard", () => {
-  const atName = run(initialWizard, { type: "next" });
-
-  it("starts by asking what you are building", () => {
-    expect(initialWizard.step).toBe("kind");
-    expect(atName.step).toBe("name");
+describe("new project choices", () => {
+  it("starts a blank website with WordPress as the preview platform", () => {
+    const pick = projectChoices(initialWizard, choices, starters);
+    expect(pick.target?.id).toBe("wordpress");
+    expect(pick.starter?.id).toBe("blank");
+    expect(pick.forKind.map((target) => target.id)).toEqual(["wordpress", "html", "joomla"]);
   });
 
-  it("does not advance past an empty name", () => {
-    expect(run(atName, { type: "next" }).step).toBe("name");
-    expect(run(atName, { type: "setName", name: "   " }, { type: "next" }).step).toBe("name");
+  it("requires both a meaningful name and destination", () => {
+    expect(canCreateProject(initialWizard)).toBe(false);
+    expect(canCreateProject({ ...initialWizard, name: "   ", parentDir: "/sites" })).toBe(false);
+    expect(canCreateProject({ ...initialWizard, name: "Northline", parentDir: "  " })).toBe(false);
+    expect(canCreateProject({ ...initialWizard, name: "Northline", parentDir: "/sites" })).toBe(true);
+    expect(canCreateProject({ ...initialWizard, name: "a".repeat(81), parentDir: "/sites" })).toBe(false);
   });
 
-  it("switching to a plugin picks the plugin starter, and back again", () => {
-    const plugin = run(initialWizard, { type: "setKind", kind: "plugin" });
-    expect(plugin.starterId).toBe("wp-block-plugin");
-    expect(run(plugin, { type: "setKind", kind: "theme" }).starterId).toBe("blank");
-    const custom = run(initialWizard, { type: "setStarter", starterId: "simple" }, { type: "setKind", kind: "site" });
-    expect(custom.starterId).toBe("simple");
+  it("resolves the target and starter together when switching to a plugin", () => {
+    const pick = projectChoices({ ...initialWizard, kind: "plugin", target: "html", starterId: "simple" }, choices, starters);
+    expect(pick.target?.id).toBe("wordpress");
+    expect(pick.starter?.id).toBe("wp-block-plugin");
+    expect(pick.fitting.map((item) => item.id)).toEqual(["wp-block-plugin"]);
   });
 
-  it("walks kind -> name -> target -> starter -> folder and back", () => {
-    const s = run(
-      atName,
-      { type: "setName", name: "Acme" },
-      { type: "next" },
-      { type: "next" },
-      { type: "setStarter", starterId: "simple" },
-      { type: "next" },
-    );
-    expect(s.step).toBe("folder");
-    expect(canAdvance(s)).toBe(false);
-    expect(canAdvance(run(s, { type: "setFolder", parentDir: "/sites" }))).toBe(true);
-    expect(run(s, { type: "next" }).step).toBe("folder");
-    expect(run(s, { type: "back" }).step).toBe("starter");
-    expect(run(s, { type: "reset" })).toEqual(initialWizard);
+  it("never selects a planned target and keeps supported choices", () => {
+    const planned = projectChoices({ ...initialWizard, target: "joomla" }, choices, starters);
+    expect(planned.target?.id).toBe("wordpress");
+    const portable = projectChoices({ ...initialWizard, target: "html", starterId: "simple" }, choices, starters);
+    expect(portable.target?.id).toBe("html");
+    expect(portable.starter?.id).toBe("simple");
   });
 
-  it("needs a target to continue", () => {
-    const s = run(atName, { type: "setName", name: "Acme" }, { type: "next" }, { type: "setTarget", target: "" });
-    expect(s.step).toBe("target");
-    expect(canAdvance(s)).toBe(false);
-    expect(canAdvance(run(s, { type: "setTarget", target: "html" }))).toBe(true);
+  it("has no valid defaults when the requested kind is unavailable", () => {
+    const pick = projectChoices({ ...initialWizard, kind: "plugin" }, choices.filter((item) => item.id !== "wordpress"), starters);
+    expect(pick.target).toBeUndefined();
+    expect(pick.starter).toBeUndefined();
   });
 });

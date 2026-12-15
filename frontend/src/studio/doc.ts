@@ -44,10 +44,12 @@ export interface Page {
   translationOf?: string;
   nodes: DNode[] | null;
 }
+export type OuterRegion = "before-header" | "after-footer";
+
 export interface Part {
   id: string;
   name: string;
-  area: "header" | "footer" | "general" | "sidebar";
+  area: "header" | "footer" | "general" | "sidebar" | OuterRegion;
   nodes: DNode[] | null;
   sticky?: boolean; // header parts only (S2)
   overlay?: boolean; // header parts only: lies over what follows (S5)
@@ -62,7 +64,11 @@ export interface Template {
 export interface MenuItem {
   label: string;
   page?: string;
+  anchor?: string;
   url?: string;
+  icon?: string;
+  // Decorative local raster art shown only on an open top-level mega panel.
+  panelImage?: string;
   items?: MenuItem[] | null;
 }
 export interface Menu {
@@ -140,6 +146,11 @@ export function scopeLabel(doc: Doc, p: Path): string {
   return doc.templates?.find((x) => x.id === p.id)?.name ?? p.id;
 }
 
+function nodesInScope(doc: Doc, { scope, id }: Path): DNode[] {
+  const list = scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates;
+  return list?.find((owner) => owner.id === id)?.nodes ?? [];
+}
+
 // rootOf returns the node list a scope owns (mutable: use on a clone).
 function rootOf(doc: Doc, scope: Scope, id: string): DNode[] | null {
   const list = scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates;
@@ -152,7 +163,7 @@ function rootOf(doc: Doc, scope: Scope, id: string): DNode[] | null {
 export function getNode(doc: Doc, path: string): DNode | undefined {
   const p = parsePath(path);
   if (!p || p.indexes.length === 0) return undefined;
-  let list = rootOf(doc, p.scope, p.id);
+  let list: DNode[] | null = nodesInScope(doc, p);
   let node: DNode | undefined;
   for (const i of p.indexes) {
     node = list?.[i];
@@ -181,7 +192,13 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
   if (!n) return doc;
   const props: Props = { ...(n.props ?? {}) };
   if (value === "") delete props[key];
-  else props[key] = value;
+  else {
+    props[key] = value;
+    // The button always links to one destination. Picking a page replaces
+    // the default URL (and typing a URL replaces the selected page).
+    if (n.type === "button" && key === "page") delete props.url;
+    if (n.type === "button" && key === "url") delete props.page;
+  }
   n.props = props;
   return next;
 }
@@ -221,18 +238,110 @@ export function remove(doc: Doc, path: string): Doc {
   return next;
 }
 
-// move shifts a node among its siblings; returns the doc and its new path.
-export function move(doc: Doc, path: string, delta: number): { doc: Doc; path: string } {
-  const p = parsePath(path);
-  if (!p || p.indexes.length === 0) return { doc, path };
+export type MovePosition = "before" | "inside" | "after";
+export type MoveDestination = { path: string; position: MovePosition };
+
+function movePath(raw: string): Path | null {
+  const p = parsePath(raw);
+  return p && formatPath(p) === raw ? p : null;
+}
+
+const movePostFields = new Set(["post-title", "post-date", "post-author", "post-categories", "post-excerpt", "post-image", "post-read-more"]);
+
+function movePlan(doc: Doc, source: string, target: string, position: MovePosition) {
+  const from = movePath(source), to = movePath(target);
+  if (!from?.indexes.length || !to || from.scope !== to.scope || from.id !== to.id) return null;
+  if (target === source || target.startsWith(source + "/")) return null;
+  const node = getNode(doc, source);
+  const anchor = to.indexes.length ? getNode(doc, target) : undefined;
+  if (!node || (to.indexes.length && !anchor) || (!anchor && position !== "inside")) return null;
+  const fromParent = parentOf(source);
+  const into = position === "inside" ? target : parentOf(target);
+  const parent = getNode(doc, into);
+  if (parent && !spec(parent.type)?.container) return null;
+  if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
+  const sourceParent = getNode(doc, fromParent);
+  if (into !== fromParent && sourceParent?.type === "slideshow" && sourceParent.children?.length === 1) return null;
+  // Keep a rectangular table intact. Moving rows preserves their cells;
+  // individual cells can be reordered within their own row.
+  if (into !== fromParent && node.type === "table-cell") return null;
+  if (into !== fromParent && node.type === "table-row" &&
+    parent?.children?.some((row) => (row.children?.length ?? 0) !== (node.children?.length ?? 0))) return null;
+
+  let inPostList = false;
+  for (let path = into; path.includes("/"); path = parentOf(path)) {
+    if (getNode(doc, path)?.type === "post-list") inPostList = true;
+  }
+  const isSingle = from.scope === "template" && from.id === "single";
+  function compatible(n: DNode, inside: boolean): boolean {
+    if (inside && n.type === "post-list") return false;
+    if (!inside && !isSingle && movePostFields.has(n.type)) return false;
+    return (n.children ?? []).every((c) => compatible(c, inside || n.type === "post-list"));
+  }
+  if (!compatible(node, inPostList)) return null;
+
+  const parentPath = movePath(into)!;
+  const list = parent?.children ?? (parent ? [] : nodesInScope(doc, from));
+  const index = position === "inside" ? list.length : to.indexes[to.indexes.length - 1] + (position === "after" ? 1 : 0);
+  const fromIndex = from.indexes[from.indexes.length - 1];
+  const adjusted = index - (fromParent === into && fromIndex < index ? 1 : 0);
+  if (fromParent === into && adjusted === fromIndex) return null;
+  return { from, fromIndex, into, parentPath, adjusted };
+}
+
+// Plan against the same structural rules used for the final command.
+export const canMoveTo = (doc: Doc, source: string, target: string, position: MovePosition) =>
+  movePlan(doc, source, target, position) !== null;
+
+// Move within one explicit owner. Retain child subtrees and input identity on
+// rejection, and return the moved node's path in the new document.
+export function moveTo(doc: Doc, source: string, target: string, position: MovePosition): { doc: Doc; path: string } | null {
+  const plan = movePlan(doc, source, target, position);
+  if (!plan) return null;
+  const { from, fromIndex, into, parentPath, adjusted } = plan;
   const next = clone(doc);
-  const list = siblingsOf(next, p);
-  const i = p.indexes[p.indexes.length - 1];
-  const j = i + delta;
-  if (!list || j < 0 || j >= list.length) return { doc, path };
-  const [n] = list.splice(i, 1);
-  list.splice(j, 0, n);
-  return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes.slice(0, -1), j] }) };
+  const fromList = siblingsOf(next, from)!;
+  const parent = getNode(next, into);
+  const toList = parent ? (parent.children ??= []) : rootOf(next, parentPath.scope, parentPath.id)!;
+  const [node] = fromList.splice(fromIndex, 1);
+  toList.splice(adjusted, 0, node);
+  const parentIndexes = [...parentPath.indexes];
+  const level = from.indexes.length - 1;
+  // The destination branch may have been a later sibling of the source.
+  if (parentIndexes.length > level && from.indexes.slice(0, level).every((i, d) => parentIndexes[d] === i) &&
+    parentIndexes[level] > fromIndex) parentIndexes[level]--;
+  return { doc: next, path: formatPath({ ...parentPath, indexes: [...parentIndexes, adjusted] }) };
+}
+
+export function move(doc: Doc, path: string, delta: number): { doc: Doc; path: string } {
+  const p = movePath(path);
+  if (!p?.indexes.length || !delta) return { doc, path };
+  const indexes = [...p.indexes];
+  indexes[indexes.length - 1] += delta;
+  return moveTo(doc, path, formatPath({ ...p, indexes }), delta < 0 ? "before" : "after") ?? { doc, path };
+}
+
+export function moveDestinations(doc: Doc, source: string): MoveDestination[] {
+  const p = movePath(source);
+  if (!p?.indexes.length || !getNode(doc, source)) return [];
+  const root = formatPath({ ...p, indexes: [] });
+  const out: MoveDestination[] = [];
+  function offer(path: string, position: MovePosition) {
+    if (canMoveTo(doc, source, path, position)) out.push({ path, position });
+  }
+  function walk(list: DNode[], parent: string) {
+    list.forEach((node, i) => {
+      const path = `${parent}/${i}`;
+      if (path === source) return;
+      offer(path, "before");
+      offer(path, "inside");
+      walk(node.children ?? [], path);
+      offer(path, "after");
+    });
+  }
+  walk(nodesInScope(doc, p), root);
+  offer(root, "inside");
+  return out;
 }
 
 // parentOf returns the path of a node's container: the parent node, or
@@ -436,6 +545,33 @@ export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
 }
 
 // templateFor is the template a page renders with (design.TemplateFor).
+// Retain the reusable part when hidden so it can be restored without losing its content.
+export function showOuterRegion(doc: Doc, area: OuterRegion, show: boolean): { doc: Doc; path: string } {
+  const next = clone(doc);
+  const parts = next.parts ??= [];
+  let part = parts.find((part) => part.area === area);
+  if (show && !part) {
+    let id: string = area;
+    for (let n = 2; parts.some((candidate) => candidate.id === id); n++) id = `${area}-${n}`;
+    const fr = primaryLanguage(doc).toLowerCase().startsWith("fr");
+    const name = area === "before-header" ? (fr ? "Avant l’en-tête" : "Before header") :
+      (fr ? "Après le pied de page" : "After footer");
+    part = { id, name, area, nodes: [{ type: "group", props: { layout: "row", padding: "0.5rem 1rem" } }] };
+    parts.push(part);
+  }
+  if (!part) return { doc, path: "" };
+  if (show && !part.nodes?.length) {
+    part.nodes = [{ type: "group", props: { layout: "row", padding: "0.5rem 1rem" } }];
+  }
+  const wanted = part.id;
+  for (const template of next.templates ?? []) {
+    const nodes = (template.nodes ?? []).filter((node) => node.type !== "part" || node.props?.ref !== wanted);
+    const reference: DNode = { type: "part", props: { ref: wanted } };
+    template.nodes = !show ? nodes : area === "before-header" ? [reference, ...nodes] : [...nodes, reference];
+  }
+  return { doc: next, path: show ? `part:${wanted}/0` : "" };
+}
+
 export function templateFor(doc: Doc, page: Page | undefined): Template | undefined {
   const front = page?.home || (!!page?.translationOf && doc.pages?.some((p) => p.id === page.translationOf && p.home));
   const tries = [page?.template ?? "", ...(front ? ["front-page"] : []), "page", "index"];
@@ -444,6 +580,21 @@ export function templateFor(doc: Doc, page: Page | undefined): Template | undefi
     if (t) return t;
   }
   return undefined;
+}
+
+// Copy a shared template before editing one page's layout. Template
+// parts remain shared; the page's content and other page assignments do not change.
+export function copyPageLayout(doc: Doc, pageId: string, name?: string): { doc: Doc; id: string } | null {
+  const next = clone(doc);
+  const page = next.pages?.find((item) => item.id === pageId);
+  if (!page) return null;
+  const source = templateFor(next, page);
+  if (!source) return null;
+  const templates = next.templates ??= [];
+  const id = unique(`layout-${page.id.slice(0, 42)}`, new Set(templates.map((item) => item.id)));
+  templates.push({ ...clone(source), id, name: name ?? `${page.title} layout` });
+  page.template = id;
+  return { doc: next, id };
 }
 
 const hasType = (nodes: DNode[] | null | undefined, type: string): boolean =>
@@ -889,17 +1040,17 @@ export function areaRow(doc: Doc, cells: number): DNode {
   };
 }
 
-// anchorsOf lists the anchors on the design's pages (S6b), with the page
-// each is on, for "#anchor" links: a one-page site's menu.
-export function anchorsOf(doc: Doc): { anchor: string; page: string }[] {
-  const out: { anchor: string; page: string }[] = [];
-  const walk = (nodes: DNode[] | null | undefined, page: string) => {
+// anchorsOf includes the stable page ID so identical anchors on different
+// pages, and page title or route changes, cannot change the chosen target.
+export function anchorsOf(pages: Doc["pages"]): { anchor: string; pageId: string; page: string }[] {
+  const out: { anchor: string; pageId: string; page: string }[] = [];
+  const walk = (nodes: DNode[] | null | undefined, page: Page) => {
     for (const n of nodes ?? []) {
-      if (n.props?.anchor) out.push({ anchor: n.props.anchor, page });
+      if (n.props?.anchor) out.push({ anchor: n.props.anchor, pageId: page.id, page: page.title });
       walk(n.children, page);
     }
   };
-  for (const p of doc.pages ?? []) walk(p.nodes, p.title);
+  for (const p of pages ?? []) walk(p.nodes, p);
   return out;
 }
 
@@ -1386,6 +1537,7 @@ export const specs: Spec[] = [
     fields: [
       { key: "src", label: "Image", kind: "image", required: true },
       { key: "alt", label: "Alternative text", kind: "text" },
+      { key: "caption", label: "Caption", kind: "text" },
       length("width", "Width"),
     ],
     make: () => ({ type: "image", props: { src: "https://", alt: "" } }), // pick or upload one in the inspector
@@ -1524,6 +1676,19 @@ export const specs: Spec[] = [
     make: () => ({ type: "list-item", props: { text: "New point" } }),
   },
   {
+    type: "details",
+    label: "Expandable section",
+    container: true,
+    fields: [
+      { key: "summary", label: "Toggle label", kind: "text", required: true },
+      { key: "open", label: "Default state on the site", kind: "select", options: [
+        { value: "", label: "Collapsed" }, { value: "true", label: "Expanded" },
+      ] },
+    ],
+    make: () => ({ type: "details", props: { summary: "More information" },
+      children: [{ type: "paragraph", props: { text: "Add your expanded content here." } }] }),
+  },
+  {
     type: "quote",
     label: "Quote",
     fields: [
@@ -1536,7 +1701,7 @@ export const specs: Spec[] = [
   {
     type: "separator",
     label: "Separator",
-    fields: [{ key: "style", label: "Style", kind: "select", options: opts("", "wide", "dots") }],
+    fields: [{ key: "style", label: "Style", kind: "select", options: opts("", "wide", "dots", "wave") }],
     make: () => ({ type: "separator" }),
   },
   {

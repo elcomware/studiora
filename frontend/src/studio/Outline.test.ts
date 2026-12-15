@@ -36,3 +36,23 @@ it("renders optional node details on nested rows and leaves other rows unclutter
   expect(markup.match(/class="outline-node-meta"/g)).toHaveLength(1);
   expect(markup).toMatch(/data-outline-path="page:home\/0\/0"[^>]*>.*?<small id="[^"]+" class="outline-node-meta">Heading detail<\/small>/);
 });
+
+it("finds pages by a URL slug", () => {
+  const p = { ...home, slug: "our-work" };
+  const markup = renderToStaticMarkup(h(PageOutline, {
+    pages: [p], activeId: p.id, filter: "our-work", onFind: noop, onPage: noop, onAdd: noop,
+  }));
+  expect(markup).toContain('aria-current="page"');
+});
+
+it("reveals only matching branches and preserves the original canvas path", () => {
+  const nodes = [{ type: "group", children: [
+    { type: "paragraph", props: { text: "Unrelated copy" } },
+    { type: "heading", props: { text: "Bienvenue", anchor: "welcome" } },
+  ] }];
+  const markup = renderToStaticMarkup(h(NodeOutline, {
+    nodes, scope: "page:home", selected: "", onSelect: noop, filter: "#welcome",
+  }));
+  expect(markup).toContain('data-outline-path="page:home/0/1"');
+  expect(markup).not.toContain("Unrelated copy");
+});

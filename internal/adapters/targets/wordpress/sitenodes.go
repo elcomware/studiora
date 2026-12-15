@@ -3,6 +3,7 @@ package wordpress
 import (
 	"fmt"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/ports"
 )
@@ -94,7 +95,15 @@ func (w *blockWriter) socialLinks(n design.Node) {
 func (w *blockWriter) templatePart(n design.Node) {
 	part, _ := w.doc.Part(n.Prop("ref"))
 	attrs := map[string]any{"slug": part.ID, "area": wpArea(part.Area)}
-	classed(n, attrs)
+	nodeClass := classed(n, attrs)
+	switch part.Area {
+	case design.AreaFooter:
+		attrs["className"] = join(stylecss.FooterRegionClass, nodeClass)
+	case design.AreaBeforeHeader:
+		attrs["className"] = join(stylecss.BeforeHeaderClass, nodeClass)
+	case design.AreaAfterFooter:
+		attrs["className"] = join(stylecss.AfterFooterClass, nodeClass)
+	}
 	dynamicAnchor(n, attrs)
 	if !part.Sticky && !part.Overlay {
 		w.void("template-part", attrs)

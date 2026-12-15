@@ -115,13 +115,15 @@ type Base struct {
 type PartArea string
 
 const (
-	AreaHeader  PartArea = "header"
-	AreaFooter  PartArea = "footer"
-	AreaGeneral PartArea = "general"
-	AreaSidebar PartArea = "sidebar" // S4: shown beside a template's content
+	AreaHeader       PartArea = "header"
+	AreaFooter       PartArea = "footer"
+	AreaGeneral      PartArea = "general"
+	AreaSidebar      PartArea = "sidebar" // S4: shown beside a template's content
+	AreaBeforeHeader PartArea = "before-header"
+	AreaAfterFooter  PartArea = "after-footer"
 )
 
-// Part is a reusable region (header, footer, sidebar).
+// Part is a reusable region, such as a header, sidebar, or site strip.
 type Part struct {
 	ID    string   `json:"id"`
 	Name  string   `json:"name"`
@@ -188,12 +190,16 @@ type Menu struct {
 	Items []MenuItem `json:"items"`
 }
 
-// MenuItem links to a page (by ID) or a URL.
+// MenuItem links to a page (by ID), optionally to one of its anchors, or a URL.
 type MenuItem struct {
-	Label string     `json:"label"`
-	Page  string     `json:"page,omitempty"`
-	URL   string     `json:"url,omitempty"`
-	Items []MenuItem `json:"items,omitempty"`
+	Label  string `json:"label"`
+	Page   string `json:"page,omitempty"`
+	Anchor string `json:"anchor,omitempty"`
+	URL    string `json:"url,omitempty"`
+	// Visual enhancements are optional and never replace the link label.
+	Icon       string     `json:"icon,omitempty"`
+	PanelImage string     `json:"panelImage,omitempty"`
+	Items      []MenuItem `json:"items,omitempty"`
 }
 
 // Node is one element of a layout. Props are strings so the document stays

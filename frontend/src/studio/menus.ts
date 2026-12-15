@@ -64,8 +64,14 @@ export function updateItem(doc: Doc, menuId: string, path: number[], patch: Part
     const item = at[0][at[1]];
     Object.assign(item, patch);
     // An item links to a page or to a URL, never both.
-    if (patch.page) delete item.url;
-    if (patch.url !== undefined) delete item.page;
+    if (patch.page !== undefined) {
+      delete item.url;
+      if (!patch.anchor) delete item.anchor;
+    }
+    if (patch.url !== undefined) {
+      delete item.page;
+      delete item.anchor;
+    }
   });
 }
 
@@ -169,4 +175,40 @@ export function removeMenu(doc: Doc, menuId: string): Doc {
   const next = clone(doc);
   next.menus = (next.menus ?? []).filter((m) => m.id !== menuId);
   return next;
+}
+
+// canPlaceUnder checks the whole branch depth and prevents cycles.
+export function canPlaceUnder(menu: Menu, source: number[], parent: number[]): boolean {
+  const item = itemAt(menu, source);
+  return !!item && (!parent.length || !!itemAt(menu, parent)) &&
+    parent.length + height(item) <= MAX_DEPTH &&
+    !(parent.length >= source.length && source.every((index, level) => parent[level] === index));
+}
+
+export function placeUnder(doc: Doc, menu: Menu, source: number[], parent: number[]): { doc: Doc; path: number[] } {
+  if (!canPlaceUnder(menu, source, parent) ||
+    (source.length === parent.length + 1 && parent.every((index, level) => source[level] === index))) {
+    return { doc, path: source };
+  }
+  let path = source;
+  const next = editMenu(doc, menu.id, (root) => {
+    const from = listAt(root, source);
+    // Resolve the destination first: removing a sibling can shift its path.
+    const dest = parent.length ? listAt(root, parent) : null;
+    if (!from || (parent.length && !dest)) return;
+    const destItem = dest?.[0][dest[1]];
+    const [item] = from[0].splice(from[1], 1);
+    const items = destItem ? (destItem.items ??= []) : root;
+    items.push(item);
+    const locate = (list: MenuItem[], at: number[]): number[] | undefined => {
+      for (const [index, child] of list.entries()) {
+        const childPath = [...at, index];
+        if (child === item) return childPath;
+        const inside = locate(child.items ?? [], childPath);
+        if (inside) return inside;
+      }
+    };
+    path = locate(root, []) ?? source;
+  });
+  return { doc: next, path };
 }

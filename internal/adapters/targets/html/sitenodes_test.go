@@ -145,3 +145,30 @@ func TestMegaMenuGroupsNestedItemsInBothMenuLayouts(t *testing.T) {
 		}
 	}
 }
+
+func TestMenuSectionHrefKeepsDestinationOnEveryPage(t *testing.T) {
+	d := loadStarter(t, "simple")
+	for i := range d.Pages {
+		d.Pages[i].Nodes = append(d.Pages[i].Nodes, design.Node{Type: design.NodeHeading, Props: map[string]string{"text": "Story", "anchor": "story"}})
+	}
+	about := &d.Pages[1]
+	about.Slug = "our-company"
+	d.Menus[0].Items[0].Items = []design.MenuItem{
+		{Label: "Company Story", Page: about.ID, Anchor: "story"},
+		{Label: "Home Story", Page: d.Pages[0].ID, Anchor: "story"},
+		{Label: "Local Story", URL: "#story"},
+	}
+	for _, preview := range []bool{false, true} {
+		b := compile(t, ports.Source{Design: d, Preview: preview})
+		for path, want := range map[string][]string{
+			"site/index.html":             {`href="our-company/#story">Company Story`, `href="./#story">Home Story`, `href="#story">Local Story`},
+			"site/our-company/index.html": {`href="../our-company/#story">Company Story`, `href="../#story">Home Story`, `href="#story">Local Story`, `id="story"`},
+		} {
+			for _, marker := range want {
+				if !strings.Contains(string(b.Files[path]), marker) {
+					t.Errorf("preview=%t %s lacks %s", preview, path, marker)
+				}
+			}
+		}
+	}
+}

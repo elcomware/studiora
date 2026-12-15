@@ -20,6 +20,13 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
     <p>{text(target.relation === "inside" ? "containers.inside" :
       target.relation === "after" ? "containers.after" : "containers.end", { name: name ?? "" })}</p>
     {!columnsOnly && <section>
+      <h3>{text("containers.structure")}</h3>
+      <button type="button" className="container-picker-group" data-container-choice="section" onClick={() => onChoose("section")}>
+        <Icon name="part" size={18} />
+        <span><strong>{text("containers.section")}</strong><small>{text("containers.sectionHint")}</small></span>
+      </button>
+    </section>}
+    {!columnsOnly && <section>
       <h3>{text("containers.group")}</h3>
       <div className="container-picker-layouts">
         {([

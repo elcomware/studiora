@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 
 // Rich text (R9, schema batch S3): heading, paragraph, list item, quote and
@@ -109,7 +109,7 @@ export function serialize(root: Node): {
 }
 
 type Active = { exec: (cmd: RichCommand) => void };
-let active: Active | null = null;
+const active: Active[] = [];
 
 export type RichCommand =
   | "bold"
@@ -147,8 +147,9 @@ function wrapSelection(make: () => HTMLElement) {
 // richCommand applies an Editor tab command to the open rich text field.
 // It returns false when no field is open.
 export function richCommand(cmd: RichCommand): boolean {
-  if (!active) return false;
-  active.exec(cmd);
+  const editor = active[active.length - 1];
+  if (!editor) return false;
+  editor.exec(cmd);
   return true;
 }
 
@@ -158,6 +159,7 @@ export function RichText(props: {
   text: string;
   rich: string;
   colours?: RichColour[];
+  hideHelp?: boolean;
   onChange: (text: string, rich: string) => void;
 }) {
   const { text } = useText();
@@ -179,9 +181,11 @@ export function RichText(props: {
   // Show the stored value unless the user is typing in the field. React
   // never writes the field's content itself, so typing keeps the cursor.
   const shown = props.rich || esc(props.text);
-  useEffect(() => {
+  const initialized = useRef(false);
+  useLayoutEffect(() => {
     const e = el.current;
-    if (!e || document.activeElement === e) return;
+    if (!e || (initialized.current && document.activeElement === e)) return;
+    initialized.current = true;
     if (serialize(e).rich !== serialize(fromHTML(shown)).rich) e.innerHTML = shown;
     paint(e, coloursRef.current);
   }, [shown]);
@@ -251,10 +255,11 @@ export function RichText(props: {
         emitRef.current();
       },
     };
-    active = me;
+    active.push(me);
     return () => {
       document.removeEventListener("selectionchange", save);
-      if (active === me) active = null;
+      const index = active.indexOf(me);
+      if (index !== -1) active.splice(index, 1);
     };
   }, []);
 
@@ -292,6 +297,11 @@ export function RichText(props: {
         contentEditable
         suppressContentEditableWarning
         onInput={emit}
+        onPaste={(event) => {
+          event.preventDefault();
+          insertPlainText(event.currentTarget, event.clipboardData.getData("text/plain"));
+        }}
+        onDrop={(event) => event.preventDefault()}
       />
       {linking !== null && (
         <div className="rich-link">
@@ -301,8 +311,16 @@ export function RichText(props: {
             autoFocus
             onChange={(e) => setLinking(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && safeURL(linking)) applyLink(linking);
-              if (e.key === "Escape") setLinking(null);
+              if (e.key === "Enter" && safeURL(linking)) {
+                e.preventDefault();
+                applyLink(linking);
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setLinking(null);
+                restore();
+              }
             }}
           />
           <button
@@ -330,7 +348,7 @@ export function RichText(props: {
           <button onClick={() => setColouring(false)}>{text("common.cancel")}</button>
         </div>
       )}
-      <p className="muted small">{text("rich.help")}</p>
+      {!props.hideHelp && <p className="muted small">{text("rich.help")}</p>}
     </div>
   );
 }
@@ -339,4 +357,11 @@ function fromHTML(html: string): Node {
   const d = document.createElement("div");
   d.innerHTML = html;
   return d;
+}
+
+// Let the browser record pasted text in the local editing undo stack.
+export function insertPlainText(editor: HTMLElement, value: string) {
+  const selection = editor.ownerDocument.getSelection();
+  if (selection && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode))
+    editor.ownerDocument.execCommand("insertText", false, value);
 }

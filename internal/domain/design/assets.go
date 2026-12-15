@@ -9,6 +9,13 @@ import (
 // AssetPrefix starts every reference to a file in design/assets.
 const AssetPrefix = "assets/"
 
+var panelImageRef = regexp.MustCompile(`^assets/[a-z0-9][a-z0-9._-]*\.(png|jpg|jpeg|webp|gif|avif)$`)
+
+// MenuPanelImage recognises only named local raster assets, no URLs or SVGs.
+func MenuPanelImage(ref string) bool {
+	return panelImageRef.MatchString(ref) && !strings.Contains(ref, "..")
+}
+
 var fontSourceName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*\.woff2$`)
 
 // FontSourceName recognises a local font asset without a path component.
@@ -18,7 +25,7 @@ func FontSourceName(ref string) (string, bool) {
 }
 
 // AssetUses counts the references to a design asset ("logo.png") in node
-// props (any device), style tokens and the website settings (favicon and
+// props (any device), navigation artwork, style tokens and the website settings (favicon and
 // theme thumbnail and sharing images), so a file in use is never deleted.
 func (d Document) AssetUses(name string) int {
 	n := 0
@@ -72,6 +79,19 @@ func (d Document) visitAssetReferences(visit func(string)) {
 		if d.Site.SEO != nil {
 			visit(d.Site.SEO.ShareImage)
 		}
+	}
+	var walkMenu func([]MenuItem)
+	walkMenu = func(items []MenuItem) {
+		for _, item := range items {
+			if LocalIcon(item.Icon) {
+				visit(item.Icon)
+			}
+			visit(item.PanelImage)
+			walkMenu(item.Items)
+		}
+	}
+	for _, menu := range d.Menus {
+		walkMenu(menu.Items)
 	}
 	for _, font := range d.Tokens.Fonts {
 		visit(font.Source)

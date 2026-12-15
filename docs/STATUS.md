@@ -6,6 +6,75 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## Step 0: draft authoring checkpoint (15 December 2026)
+
+- [Draft PR #19](https://github.com/elcomware/studiora/pull/19)
+  already includes `main` at `ed8de89`. This pass changes no authoring
+  behavior. [PR #20](https://github.com/elcomware/studiora/pull/20) holds the
+  stories, audits and ribbon ADR and is still separate.
+- At `197ce9b`, [GitHub's check job](https://github.com/elcomware/studiora/actions/runs/49605363077/job/152759670798)
+  stopped at `gofmt` in the HTML renderer, before the browser, live CMS
+  language and render-contract jobs could run. This pass formats that file.
+- At `f93b8e0`, the [push language job](https://github.com/elcomware/studiora/actions/runs/49567433847/job/152626446602)
+  verified translated pages and links, then received `rest_no_route` (404)
+  on the optional companion's status route. The [PR language job](https://github.com/elcomware/studiora/actions/runs/49567448338/job/152626060028)
+  passed on an identical source tree; these were separate first attempts.
+  The logs do not establish why the route was missing. A failing probe now
+  emits companion loading, hook and route state from the same PHP process.
+  The contract and anonymous 401 checks are unchanged.
+- At `bc4ea0d`, the [push browser job](https://github.com/elcomware/studiora/actions/runs/49591963639/job/152714204942)
+  passed; the [PR browser job](https://github.com/elcomware/studiora/actions/runs/49591979942/job/152714247419)
+  timed out waiting for **All changes saved** after selecting uppercase.
+  The failed run has no browser trace or save response. A separate race is
+  reproduced on `197ce9b` in Chromium against the real Go save API.
+  In Simple business, select **What we do**, clear its text, and hold the
+  returned validation response before delivery. Enter valid text while
+  the save remains in flight, wait for **Unsaved changes**, and release
+  the response. The probe saw one save request, the **Unsaved changes**
+  badge, and the new text still missing from a fresh workspace read after
+  2.8 seconds (autosave is 600 ms). This is a newer-edit scheduling failure
+  and not proof of what caused the unrelated uppercase timeout. Make the
+  probe a permanent regression with DATA-03 and UX-08 in Phase 1.
+
+- At `615ec3e`, [the fidelity gate](https://github.com/elcomware/studiora/actions/runs/49607647691/job/152770752402)
+  caught a phone/tablet width difference on Blank and Simple. The canvas uses
+  border-box sizing; WordPress prose was measured as content-box, reporting
+  32 px / 48 px less than the same padded box. The shared gutter rule now uses
+  border-box only on its existing recipients. The exact-scope CSS regression
+  fails before the fix; the affected adapter packages pass under `-race`.
+  A Chromium box-model fixture reproduced the 358/672 px widths and then
+  measured 390/720 px with the same 16/24 px padding and outer bounds.
+  The full installed-WordPress comparison stays unchanged and must run
+  against the fixed commit.
+
+**Read older evidence in context.** Architecture and handoff summaries describe
+older canvas reloads, planned adapters and region-led tabs. The active draft
+patches the current iframe without reloading it on ordinary edits; Drupal and
+WooCommerce already export, with target-specific limits. The active ribbon
+uses **Regions**; the Outline keeps **Add page** by search and has no Regions
+button. Audit line references and the active-branch tables stop at
+`f93b8e0`; that is not the current draft head. Nothing in this pass closes a
+data-safety finding or ticks a user story.
+
+Local Step 0 evidence: production frontend build, 165 frontend tests, Go vet
+and the complete Go suite in server mode, format and shell syntax checks.
+The native `wails3 task check` reached Go vet but this computer lacks the Linux
+GTK/WebKit development libraries. Docker-based fresh CMS and native window
+checks must be verified separately; the local Chromium probe does not
+substitute for them.
+
+## Canvas writing in the authoring draft
+
+Double-click a heading or paragraph, or choose **Inspector → Content → Edit on canvas**.
+Esc or Done finishes the edit; Cancel restores the previous text. For longer passages,
+**Expand editor** opens a writing dialog with Apply and Cancel. Labels stay plain.
+Both paths use the existing rich-text format and saved design; they do not change
+the preview iframe sandbox or export formats. The Go-backed
+`e2e/canvas-writing.spec.ts` covers selection vs. editing, a delayed render on the
+mobile canvas, caret retention, local and project undo, links, plain-text paste,
+heading validation, and save/reopen. This is browser evidence, not a native
+Windows installer test.
+
 ## Evidence
 
 | December 14 checkpoint | Verified evidence |

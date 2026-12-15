@@ -1,0 +1,133 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+test("writes on the canvas, then undoes the completed edit as one action", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Canvas Writing");
+  const frame = page.locator("iframe.canvas").contentFrame();
+  const heading = frame.locator("h1[data-studiora]").first();
+  await expect(heading).toBeVisible();
+  const previous = await heading.innerText();
+  await heading.click();
+  await expect(heading).not.toHaveAttribute("contenteditable", "true");
+  await heading.dblclick();
+  await expect(heading).toHaveAttribute("contenteditable", "true");
+  await heading.fill("Écrire dans la page");
+  await expect(heading).toHaveText("Écrire dans la page");
+  await heading.press("Escape");
+  await expect(heading).not.toHaveAttribute("contenteditable", "true");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(heading).toHaveText("Écrire dans la page");
+  await heading.dblclick();
+  await heading.fill("Undo this whole edit");
+  await heading.press("Escape");
+  await expect(heading).toHaveText("Undo this whole edit");
+  await page.keyboard.press("Control+z");
+  await expect(heading).toHaveText("Écrire dans la page");
+  expect(previous).not.toBe("Écrire dans la page");
+});
+
+test("opens a larger paragraph editor and applies or discards a formatted draft", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Expanded Writing");
+  const frame = page.locator("iframe.canvas").contentFrame();
+  const paragraph = frame.locator("p[data-studiora]").filter({ hasText: /Describe your main service|A paragraph worth keeping/ });
+  await paragraph.click();
+  const launch = page.getByRole("button", { name: "Expand editor", exact: true });
+  await launch.click();
+  const dialog = page.getByRole("dialog", { name: "Write and format text" });
+  const writing = dialog.getByRole("textbox", { name: "Text", exact: true });
+  await writing.fill("A paragraph worth keeping.");
+  await writing.press("Control+a");
+  await dialog.getByRole("button", { name: "Bold", exact: true }).click();
+  await dialog.getByRole("button", { name: "Apply text" }).click();
+  await expect(paragraph.locator("strong")).toHaveText("A paragraph worth keeping.");
+  await launch.click();
+  await writing.fill("This draft is discarded");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(paragraph).toHaveText("A paragraph worth keeping.");
+});
+
+test("keeps the mobile canvas, caret and local undo while a render arrives", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Caret Rendering");
+  await page.locator(".device-tabs").getByRole("button", { name: "Mobile", exact: true }).click();
+  const iframe = page.locator("iframe.canvas");
+  const heading = iframe.contentFrame().locator("h2[data-studiora]").filter({ hasText: /What we do|Écrivons ici/ }).first();
+  await heading.click();
+  await iframe.evaluate((frame: HTMLIFrameElement) => Object.assign(frame, { writingDocument: frame.contentDocument }));
+  let sent = false;
+  let unhold!: () => void;
+  const held = new Promise<void>(resolve => { unhold = resolve; });
+  await page.route("**/.studiora-canvas.html", async route => {
+    if (route.request().method() !== "POST" || sent) return route.fallback();
+    sent = true;
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await inspector.getByRole("tab", { name: "Layout" }).click();
+    await inspector.locator("#st-boxWidth").fill("220px");
+    await expect.poll(() => sent).toBe(true);
+    await inspector.getByRole("tab", { name: "Content" }).click();
+    await inspector.getByRole("button", { name: "Edit on canvas" }).click();
+    const editing = iframe.contentFrame().getByRole("textbox", { name: "Text" });
+    await expect(editing).toBeFocused();
+    await editing.fill("Écrivons ici");
+    await editing.press("End");
+    unhold();
+    // Proof the held response actually reconciled while the draft was open.
+    await expect.poll(() => iframe.contentFrame().locator("style[data-canvas-style]").textContent()).toContain("220px");
+    await expect(editing).toHaveText("Écrivons ici");
+    expect(await editing.evaluate(el => el.ownerDocument.getSelection()?.anchorOffset)).toBe(12);
+    await editing.press("Space");
+    await editing.press("x");
+    await editing.press("Control+z");
+    await expect(editing).not.toContainText("x");
+    await editing.press("Control+a");
+    await page.getByRole("button", { name: "Link", exact: true }).click();
+    await page.getByRole("textbox", { name: "Link address", exact: true }).fill("/about/");
+    await page.locator(".canvas-writing").getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(editing.locator("a")).toHaveAttribute("href", "/about/");
+    await page.locator(".canvas-writing").getByRole("button", { name: "Done", exact: true }).click();
+    await expect(heading.locator("a")).toHaveAttribute("href", "/about/");
+    expect(await iframe.evaluate((frame: HTMLIFrameElement & { writingDocument?: Document }) =>
+      frame.writingDocument === frame.contentDocument,
+    )).toBe(true);
+  } finally { unhold(); }
+});
+
+test("keeps an unfinished heading recoverable and treats pasted markup as text", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Writing Recovery");
+  const iframe = page.locator("iframe.canvas").contentFrame();
+  const heading = iframe.locator("h1[data-studiora]").first();
+  const original = await heading.innerText();
+  await heading.dblclick();
+  await heading.fill("");
+  await heading.press("Escape");
+  await expect(page.getByRole("alert")).toHaveText("Enter a heading before finishing.");
+  await expect(heading).toBeFocused();
+  await page.locator(".canvas-writing").getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(heading).toHaveText(original);
+  await heading.press("F2");
+  await expect(heading).toHaveAttribute("contenteditable", "true");
+  await heading.press("Control+a");
+  await heading.evaluate(el => {
+    const win = el.ownerDocument.defaultView!;
+    const data = new DataTransfer();
+    data.setData("text/plain", "Un titre & des mots");
+    data.setData("text/html", "<b>Un titre &amp; des mots</b>");
+    el.dispatchEvent(new win.ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  });
+  await expect(heading).toHaveText("Un titre & des mots");
+  await expect(heading.locator("b, strong")).toHaveCount(0);
+  await iframe.getByText("Describe your main service.", { exact: true }).click();
+  await expect(heading).not.toHaveAttribute("contenteditable", "true");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(heading).toHaveText("Un titre & des mots");
+});

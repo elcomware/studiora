@@ -8,7 +8,14 @@ import { MeasurementInput } from "./MeasurementInput";
 import { ColumnRatioField } from "./ColumnRatioField";
 import { IconField } from "./IconField";
 import type { RenderedElement } from "./measurements";
-import type { PreviewDevice } from "./styles";
+import { inheritedStyle, inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
+import { structureIcon } from "./Outline";
+import { Icon } from "./icons";
+import { describeStructureNode } from "./StructureTool";
+import { PropertySection } from "./PropertySection";
+import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
+import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
+import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
 import {
   columnLayouts,
   getNode,
@@ -29,12 +36,20 @@ import {
 // The inspector edits whatever is selected. Its controls come from the
 // vocabulary specs, so a new node type needs no new inspector code.
 
+import { AdvancedCSS } from "./AdvancedCSS";
+import { inlineTextTypes } from "./TextWriting";
+
 export function NodeInspector(props: {
   doc: Doc;
   path: string;
+  onCanvasText: () => void;
+  onExpandText: () => void;
   issues: { path: string; message: string }[];
+  onInsertImage: (into: string, index: number | undefined, type: "image" | "site-logo") => void;
   rendered?: RenderedElement;
   previewDevice: PreviewDevice;
+  view: InspectorView;
+  onView: (patch: Partial<InspectorView>) => void;
   onChange: (doc: Doc, select?: string) => void;
 }) {
   const { doc, path } = props;
@@ -42,7 +57,9 @@ export function NodeInspector(props: {
   const node = getNode(doc, path);
   const p = parsePath(path);
   const id = useId();
-  const [tab, setTab] = useState<"content" | "appearance">("content");
+  const { tab } = props.view;
+  const setTab = (tab: InspectorTab) => props.onView({ tab });
+  const [advancedCSS, setAdvancedCSS] = useState(false);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
@@ -53,6 +70,11 @@ export function NodeInspector(props: {
   const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
 
   const add = (type: string) => {
+    if (type === "image" || type === "site-logo") {
+      props.onInsertImage(adding === "inside" ? path : parentPath, adding === "inside" ? undefined : index + 1, type);
+      setAdding("");
+      return;
+    }
     const made = spec(type)!.make(doc);
     const r = adding === "inside" ? insert(doc, path, made) : insert(doc, parentPath, made, index + 1);
     setAdding("");
@@ -61,9 +83,108 @@ export function NodeInspector(props: {
 
   const choices = adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type);
 
+  const arrangement = arrangementOf(node, props.view.device);
+  const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
+  const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
+    (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
+    !(ready.boxStyles && node.type === "group" && field.key === "justify")) ?? [];
+  const contentFields = fieldsFor("content");
+  const layoutFields = fieldsFor("layout");
+  const appearanceFields = fieldsFor("appearance");
+  const motionFields = fieldsFor("motion");
+  const layoutKind = node.type === "group" ? text(node.props?.layout === "row" ? "inspector.kindRow" :
+    node.props?.layout === "constrained" ? "inspector.kindConstrained" : "inspector.kindStack") : "";
+  const kind = node.type === "group" && node.props?.tag && node.props.tag !== "div"
+    ? `<${node.props.tag}> · ${layoutKind}` : layoutKind;
+  const structure = describeStructureNode(node, { text, caption, number });
+  const renderField = (f: Field) => f.key === "text" && richTypes.has(node.type) ? (
+    <div key={f.key} className="inspector-writing">
+      <RichText
+        key={`${path}:text`}
+        id="f-text"
+        label={caption(f.label)}
+        text={node.props?.text ?? ""}
+        rich={node.props?.rich ?? ""}
+        colours={doc.tokens.colors ?? []}
+        onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
+      />
+      <div className="writing-launch">
+        {inlineTextTypes.has(node.type) && <button type="button" onClick={props.onCanvasText}>{text("writing.canvas")}</button>}
+        <button type="button" onClick={props.onExpandText}>{text("writing.expand")}</button>
+      </div>
+    </div>
+  ) : (
+    <FieldControl
+      key={f.key}
+      field={f}
+      doc={doc}
+      value={node.props?.[f.key] ?? ""}
+      onChange={(v) => {
+        // Plain edits replace formatted text, which must hold the same words.
+        const next = setProp(doc, path, f.key, v);
+        props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
+      }}
+    />
+  );
+  const widthPresets = (node.type === "group" || node.type === "columns") && (
+    <div className="field">
+      <label htmlFor={`${id}-container-width`}>{text("inspector.containerWidth")}</label>
+      <select id={`${id}-container-width`} value={node.props?.containerWidth ?? ""}
+        aria-describedby={`${id}-container-width-help`}
+        onChange={(e) => props.onChange(setProp(doc, path, "containerWidth", e.target.value))}>
+        <option value="">{text("inspector.widthDefault")}</option>
+        <option value="content">{text("inspector.widthContent")}</option>
+        <option value="wide">{text("inspector.widthWide")}</option>
+        <option value="full">{text("inspector.widthFull")}</option>
+      </select>
+      <p id={`${id}-container-width-help`} className="muted small">{text(
+        node.props?.containerWidth === "full" ? "inspector.widthFullHelp" : "inspector.widthPresetHelp"
+      )}</p>
+    </div>
+  );
+  const columnControls = node.type === "columns" && (
+    <div className="field">
+      <span id="row-layout-label">{text("inspector.cells")}</span>
+      <div id="row-layout" className="layout-picker" role="radiogroup" aria-labelledby="row-layout-label" tabIndex={-1}>
+        {columnLayouts.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            role="radio"
+            aria-checked={layoutOf(node) === l.id}
+            aria-label={caption(l.label)}
+            title={caption(l.label)}
+            data-layout={l.id}
+            onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
+          >
+            {l.widths.map((w, i) => <span key={i} style={w ? { flex: `0 0 ${w}` } : undefined} />)}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">{text("inspector.cellsHelp")}</p>
+      <ColumnRatioField adding={false} onApply={(layout) => props.onChange(setRowLayout(doc, path, layout))} />
+    </div>
+  );
+  const labels = {
+    content: "inspector.contentTab", layout: "inspector.layoutTab",
+    appearance: "inspector.appearanceTab", motion: "inspector.motionTab",
+  } as const;
+
   return (
     <div className="inspector-body">
-      <header className="editor-inspector-context">
+      <details className="editor-inspector-context">
+        <summary className="inspector-selection">
+          <Icon name={structureIcon(node)} size={16} />
+          <h3>{caption(s?.label ?? node.type)}</h3>
+          {props.rendered && (
+            <span className="inspector-canvas-size" title={text("inspector.canvasSize")}>
+              <strong aria-label={text("inspector.canvasSize")} data-canvas-size>{text("inspector.canvasDimensions", {
+                width: number.format(props.rendered.width), height: number.format(props.rendered.height),
+              })}</strong>
+            </span>
+          )}
+          <Icon name="forward" size={11} />
+        </summary>
         <div className="editor-inspector-path muted" aria-label={text("inspector.selectionPath")}>
           <span>{text("inspector.scope", {
             scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
@@ -75,16 +196,10 @@ export function NodeInspector(props: {
             return ancestor && <span key={ancestorPath}>{caption(spec(ancestor.type)?.label ?? ancestor.type)}</span>;
           })}
         </div>
-        <h3>{caption(s?.label ?? node.type)}</h3>
-      </header>
-      {props.rendered && (
-        <p className="inspector-canvas-size">
-          <span>{text("inspector.canvasSize")}</span>
-          <strong data-canvas-size>{text("inspector.canvasDimensions", {
-            width: number.format(props.rendered.width), height: number.format(props.rendered.height),
-          })}</strong>
-        </p>
-      )}
+        {(kind || structure || node.props?.tag) && <p className="muted inspector-selection-detail">
+          {[node.props?.tag, kind, structure].filter(Boolean).join(" · ")}
+        </p>}
+      </details>
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}
@@ -92,7 +207,7 @@ export function NodeInspector(props: {
       ))}
       {ready.boxStyles && (
         <div className="inspector-tabs" role="tablist" aria-label={text("inspector.propertyTabs")}>
-          {(["content", "appearance"] as const).map((item) => (
+          {inspectorTabs.map((item, index) => (
             <button
               key={item}
               id={`${id}-${item}-tab`}
@@ -100,19 +215,22 @@ export function NodeInspector(props: {
               role="tab"
               data-inspector-tab={item}
               aria-selected={tab === item}
+              title={text(labels[item])}
               aria-controls={`${id}-${item}`}
               tabIndex={tab === item ? 0 : -1}
               onClick={() => setTab(item)}
               onKeyDown={(e) => {
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
                 e.preventDefault();
-                const next = e.key === "Home" ? "content" : e.key === "End" ? "appearance" :
-                  item === "content" ? "appearance" : "content";
+                const forward = (e.key === "ArrowRight") !== (getComputedStyle(e.currentTarget).direction === "rtl");
+                const last = inspectorTabs.length - 1;
+                const next = e.key === "Home" ? inspectorTabs[0] : e.key === "End" ? inspectorTabs[last] :
+                  inspectorTabs[(index + (forward ? 1 : last)) % inspectorTabs.length];
                 setTab(next);
                 document.getElementById(`${id}-${next}-tab`)?.focus();
               }}
             >
-              {text(item === "content" ? "inspector.contentTab" : "inspector.appearanceTab")}
+              {text(labels[item])}
             </button>
           ))}
         </div>
@@ -124,55 +242,8 @@ export function NodeInspector(props: {
         aria-labelledby={ready.boxStyles ? `${id}-content-tab` : undefined}
         hidden={ready.boxStyles && tab !== "content"}
       >
-        {s?.fields.map((f) =>
-          f.key === "text" && richTypes.has(node.type) ? (
-            <RichText
-              key={`${path}:text`}
-              id="f-text"
-              label={caption(f.label)}
-              text={node.props?.text ?? ""}
-              rich={node.props?.rich ?? ""}
-              colours={doc.tokens.colors ?? []}
-              onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
-            />
-          ) : (
-            <FieldControl
-              key={f.key}
-              field={f}
-              doc={doc}
-              value={node.props?.[f.key] ?? ""}
-              onChange={(v) => {
-                // Plain edits replace formatted text (rich), which must hold the same words.
-                const next = setProp(doc, path, f.key, v);
-                props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
-              }}
-            />
-          ),
-        )}
-        {node.type === "columns" && (
-          <div className="field">
-            <span id="row-layout-label">{text("inspector.cells")}</span>
-            <div id="row-layout" className="layout-picker" role="radiogroup" aria-labelledby="row-layout-label" tabIndex={-1}>
-              {columnLayouts.map((l) => (
-                <button
-                  key={l.id}
-                  role="radio"
-                  aria-checked={layoutOf(node) === l.id}
-                  aria-label={caption(l.label)}
-                  title={caption(l.label)}
-                  data-layout={l.id}
-                  onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
-                >
-                  {l.widths.map((w, i) => (
-                    <span key={i} style={w ? { flex: `0 0 ${w}` } : undefined} />
-                  ))}
-                </button>
-              ))}
-            </div>
-            <p className="muted small">{text("inspector.cellsHelp")}</p>
-            <ColumnRatioField adding={false} onApply={(layout) => props.onChange(setRowLayout(doc, path, layout))} />
-          </div>
-        )}
+        {contentFields.map(renderField)}
+        {!ready.boxStyles && columnControls}
         {ready.s6b && (
           <>
             <FieldControl
@@ -189,10 +260,62 @@ export function NodeInspector(props: {
         {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
       {ready.boxStyles && (
-        <div className="inspector-pane" id={`${id}-appearance`} role="tabpanel" aria-labelledby={`${id}-appearance-tab`} hidden={tab !== "appearance"}>
-          <StyleEditor key={path} doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice} onChange={(d) => props.onChange(d)} />
-          <RenderedAppearance rendered={props.rendered} />
-        </div>
+        <StyleEditor doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice}
+          onChange={(d) => props.onChange(d)}
+          inspector={{ id, view: props.view, onView: props.onView,
+            sectionsBefore: {
+              layout: <>
+                {(layoutFields.length > 0 || columnControls || widthPresets) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                  open={props.view.folds.structure ?? true}
+                  onOpen={(open) => props.onView({ folds: { structure: open } })}>
+                  {widthPresets}
+                  {layoutFields.map(renderField)}
+                  {columnControls}
+                  {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
+                    onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
+                    onSetItems={(picked, v) => {
+                      const next = setSelectedAlignment(doc, path, picked, props.view.device, v);
+                      if (next !== doc) props.onChange(next);
+                    }} />}
+                </PropertySection>}
+                {parentArrangement && <PropertySection title={text("inspector.itemPosition")} icon="columns"
+                  open={props.view.folds.itemAlignment ?? true}
+                  onOpen={open => props.onView({ folds: { itemAlignment: open } })}>
+                  <ItemAlignmentControls node={node} arrangement={parentArrangement} device={props.view.device}
+                    onSet={value => props.onChange(setProp(doc, path, styleKey("alignSelf", props.view.device), value))} />
+                </PropertySection>}
+              </>,
+              appearance: appearanceFields.length > 0 && (
+                <PropertySection title={text("inspector.elementAppearance")} icon="background" summary={text("style.allDevices")}
+                  open={props.view.folds.elementAppearance ?? true}
+                  onOpen={(open) => props.onView({ folds: { elementAppearance: open } })}>
+                  {appearanceFields.map(renderField)}
+                </PropertySection>
+              ),
+              motion: motionFields.length > 0 && (
+                <PropertySection title={text("inspector.playback")} icon="history" summary={text("style.allDevices")}
+                  open={props.view.folds.playback ?? true}
+                  onOpen={(open) => props.onView({ folds: { playback: open } })}>
+                  {motionFields.map(renderField)}
+                </PropertySection>
+              ),
+            },
+            appearanceEnd: <>
+              <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />
+              {!["table-row", "table-cell", "social-link"].includes(node.type) &&
+                <button type="button" className="element-css-open" aria-haspopup="dialog"
+                  onClick={() => setAdvancedCSS(true)}>{text("advancedCss.open")}</button>}
+              {advancedCSS && <AdvancedCSS
+                value={node.props?.[styleKey("advancedCss", props.view.device)] ?? ""}
+                inherited={inheritedStyle(node, "advancedCss", props.view.device)}
+                scope={text(props.view.device === "mobile" ? "studio.device.mobile" : props.view.device === "tablet"
+                  ? "studio.device.tablet" : props.view.device === "desktop" ? "studio.device.desktop" : "style.allDevices")}
+                onClose={() => setAdvancedCSS(false)} onApply={value => {
+                  props.onChange(setProp(doc, path, styleKey("advancedCss", props.view.device), value));
+                  setAdvancedCSS(false);
+                }} />}
+            </>,
+          }} />
       )}
 
       <div className="tool-row inspector-actions">
@@ -231,7 +354,7 @@ export function NodeInspector(props: {
   );
 }
 
-function RenderedAppearance({ rendered }: { rendered?: RenderedElement }) {
+function RenderedAppearance({ rendered, typography }: { rendered?: RenderedElement; typography: boolean }) {
   const { text } = useText();
   if (!rendered) return <p className="muted small">{text("inspector.notRendered")}</p>;
   const p = rendered.values;
@@ -242,11 +365,13 @@ function RenderedAppearance({ rendered }: { rendered?: RenderedElement }) {
         <dt>{text("inspector.canvasFill")}</dt>
         <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.background }} aria-hidden="true" /> {p.background}
           {rendered.hasBackgroundImage && <small>{text("inspector.canvasFillImage")}</small>}</dd>
+        {typography && <>
         <dt>{text("inspector.canvasInk")}</dt>
         <dd><span className="inspector-colour-chip" style={{ backgroundColor: p.color }} aria-hidden="true" /> {p.color}</dd>
         <dt>{text("inspector.canvasFont")}</dt><dd>{p.fontFamily}</dd>
         <dt>{text("inspector.canvasFontMetrics")}</dt><dd>{p.fontSize} / {p.fontWeight}</dd>
         <dt>{text("inspector.canvasLineHeight")}</dt><dd>{p.lineHeight}</dd>
+        </>}
         <dt>{text("inspector.canvasRadius")}</dt><dd>{p.borderRadius}</dd>
         <dt>{text("inspector.canvasPadding")}</dt><dd>{p.padding}</dd>
         <dt>{text("inspector.canvasMargin")}</dt><dd>{p.margin}</dd>
@@ -326,7 +451,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
       );
       break;
     case "image":
-      control = <ImageField id={id} value={value} onChange={props.onChange} />;
+      control = <ImageField id={id} value={value} onChange={props.onChange} required={f.required} />;
       break;
     case "video":
       control = <VideoField id={id} value={value} onChange={props.onChange} />;

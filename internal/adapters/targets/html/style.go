@@ -70,6 +70,7 @@ a { color: inherit; text-decoration: underline; }
 		fmt.Fprintf(&b, ".has-%[1]s-color { color: var(--color-%[1]s); }\n.has-%[1]s-background-color { background-color: var(--color-%[1]s); }\n", c.Slug)
 	}
 
+	b.WriteString(stylecss.FooterFlowCSS("body", ".page-main", "0px"))
 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
 .studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
@@ -88,7 +89,7 @@ body > :not(.skip-link) + *,
 .area > * + * { margin-block-start: var(--block-gap); }
 .group:not(.is-row, .is-stack) > * + *,
 .slide > * + * { margin-block-start: var(--gap); }
-:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
+` + stylecss.OuterStripFlowCSS("body") + `:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
 .is-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
@@ -134,14 +135,32 @@ body > :not(.skip-link) + *,
 .menu .has-submenu > details > summary::after { content: " ▾"; }
 .menu .has-submenu > details[open] > ul { display: flex; }
 .menu.studiora-mega-menu .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel,
+.menu.studiora-mega-menu .menu-bar .studiora-mega-disclosure > .studiora-mega-panel,
 .menu.studiora-mega-menu .menu-overlay > ul {
   position: fixed; inset: auto max(1rem, calc((100vw - var(--wide-width)) / 2)) auto; z-index: 30;
   min-inline-size: 0; max-block-size: 65dvh; overflow: auto; padding: 1rem;
 }
 .menu.studiora-mega-menu .menu-bar .has-studiora-mega:is(:hover, :focus-within) > .studiora-mega-panel,
-.menu.studiora-mega-menu .menu-overlay .has-studiora-mega > .studiora-mega-panel {
+.menu.studiora-mega-menu .menu-overlay .has-studiora-mega > .studiora-mega-panel,
+.menu.studiora-mega-menu .studiora-mega-disclosure[open] > .studiora-mega-panel {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .75rem;
 }
+/* Visitor Mega menus use a native disclosure alongside the parent link.
+   The editor keeps passive hover/focus preview so clicks select elements. */
+.menu .studiora-mega-disclosure { display: inline-block; vertical-align: middle; }
+.menu .studiora-mega-disclosure > summary {
+  display: inline-grid; place-items: center; min-inline-size: 32px; min-block-size: 32px;
+  margin-inline-start: 2px; border: 1px solid transparent; border-radius: 2px;
+  list-style: none; cursor: pointer;
+}
+.menu .studiora-mega-disclosure > summary::-webkit-details-marker { display: none; }
+.menu .studiora-mega-disclosure > summary:is(:hover, :focus-visible) { border-color: currentColor; }
+.menu .studiora-mega-disclosure[open] > summary > span { transform: rotate(180deg); }
+.menu .menu-overlay .studiora-mega-disclosure:not([open]) > ul { display: none; }
+.menu .menu-overlay .studiora-mega-disclosure[open] { display: contents; }
+.menu .menu-item-icon { display: inline-flex; vertical-align: -.15em; margin-inline-end: .4em; }
+.menu .menu-item-icon img { width: 1em; height: 1em; object-fit: contain; }
+.menu .studiora-mega-art img { display: block; inline-size: 100%; max-block-size: 12rem; aspect-ratio: 4 / 3; object-fit: cover; }
 .menu.studiora-mega-menu .studiora-mega-panel li ul {
   display: flex; position: static; min-inline-size: 0; padding: .5rem 0 0; box-shadow: none; background: none;
 }
@@ -157,7 +176,7 @@ body > :not(.skip-link) + *,
    still separates a list, quote or video from what comes before it, as
    WordPress's block gap does. */
 :where(.list, .quote, .video) { margin: 0; }
-.list { padding-left: 1.5em; }
+.list { padding-inline-start: 1.5em; }
 .quote { padding-left: 1.25em; border-left: 4px solid currentColor; }
 .quote p { font-size: var(--studiora-quote-font-size, var(--title-size)); }
 .quote cite { display: block; margin-top: .5rem; font-size: var(--size-small, .875rem); font-style: normal; }
@@ -166,6 +185,12 @@ body > :not(.skip-link) + *,
 .separator.is-style-dots { border: 0; width: auto; text-align: center; opacity: 1; line-height: 1; }
 .separator.is-style-dots::before { content: "···"; font-size: 1.5em; letter-spacing: 2em; padding-left: 2em; }
 .video video { display: block; width: 100%; height: auto; }
+:where(.studiora-image-figure) { margin: 0; min-inline-size: 0; }
+.studiora-image-figure > img { display: block; border-radius: inherit; }
+.studiora-details > summary { cursor: pointer; }
+.studiora-details > summary + * { margin-block-start: .75rem; }
+.studiora-details > :not(summary) + * { margin-block-start: var(--block-gap); }
+.studiora-image-figure > figcaption { font-size: var(--size-small, .875rem); margin-block-start: .5em; overflow-wrap: anywhere; }
 .icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }
 .table { margin: 0; overflow-x: auto; }
 .table table { width: 100%; border-collapse: collapse; }
@@ -200,8 +225,16 @@ body > :not(.skip-link) + *,
 }
 }
 `)
+	fmt.Fprintf(&b, "@layer %s {\n%s%s%s}\n", layerBase, pageContentWidths, stylecss.ContentGutterCSS(
+		".page-main, .page-main > .group.is-constrained, .page-main .content",
+		"h1, h2, h3, h4, h5, h6, p, .studiora-contact, :is(.studiora-width-content, .group.is-constrained):not(.studiora-width-full, .studiora-width-wide, :has(> .content, > .with-sidebar))",
+	), stylecss.ContainerWidthCSS(
+		".studiora-width-content", ".studiora-width-wide", ".studiora-width-full", "--content-width", "--wide-width",
+	))
 	elementRules(&b, t, preview)
+	b.WriteString(stylecss.WaveDividerCSS(".separator:where(.is-style-wave)"))
 	nodeRules(&b, d, preview)
+	b.WriteString(stylecss.ListMarkerCSS())
 	b.WriteString(stylecss.BackgroundVideoCSS)
 	if consent.Uses(d) || consent.UsesRatio(d) {
 		b.WriteString(consent.CSS)
@@ -214,3 +247,9 @@ body > :not(.skip-link) + *,
 	}
 	return b.String()
 }
+
+// The generated page content slot may sit inside a constrained template group.
+// When a direct page block opts into Wide or Full, expand just that slot;
+// its default-width children stay constrained by the slot’s own layout.
+const pageContentWidths = `.is-constrained > .content:where(:has(> :is(.studiora-width-wide, .studiora-width-full))) { max-width: none; }
+`

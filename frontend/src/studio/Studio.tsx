@@ -1,26 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
-import { previewStyleDevice } from "./styles";
+import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, readClipboard } from "./clipboard";
 import { PrefsDialog } from "../PrefsDialog";
 import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
+import { ImageSourceDialog } from "./ImageSourceDialog";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
   getNode,
+  insert,
   insertNear,
   issuesAt,
+  moveTo,
+  type MovePosition,
   postTemplate,
   remove,
   removePage,
   sameNode,
+  setProp,
   spec,
   type Doc,
   type DNode,
@@ -31,16 +36,26 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
 import { NodeInspector } from "./Inspector";
-import { NodeOutline, PageOutline } from "./Outline";
+import { ElementSource } from "./ElementSource";
+import { ready } from "./ready";
+import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive } from "./live";
-import { Ribbon } from "./Ribbon";
+import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
+import { TextWritingDialog, type WritingValue } from "./TextWriting";
+import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
+import { MoveDialog } from "./MoveDialog";
+import { createDragMove } from "./dragMove";
+import { ShapePicker } from "./ShapePicker";
 import { ContainerPicker } from "./ContainerPicker";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { PageSettings } from "./PageSettings";
 import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
+
+const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
+const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
 // a ribbon of site-region tabs over an outline (pages, templates, parts),
@@ -76,6 +91,8 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
   { label: "studio.device.mobile", width: 390, icon: "phone" },
 ];
 
+const zoomLevels = [25, 50, 75, 100, 125, 150, 200];
+
 export function Studio(props: StudioProps) {
   const { number, text, caption } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
@@ -89,6 +106,15 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  const [imageInsert, setImageInsert] = useState<{ anchor: string; fallback: string; type?: "image" | "site-logo"; exact?: boolean; index?: number } | null>(null);
+  const finishCanvasWriting = useRef<() => boolean>();
+  const canvasText = useRef<((path: string) => void)>();
+  const [textDraft, setTextDraft] = useState<{ path: string; node: DNode } | null>(null);
+  const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
+  const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
+  const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
+    ...previous, ...patch, folds: patch.folds ? { ...previous.folds, ...patch.folds } : previous.folds,
+  }));
   const [rendered, setRendered] = useState<RenderedElement | null>(null);
   const onMeasure = useCallback((next: RenderedElement | null) => {
     setRendered((previous) => sameMeasurement(previous, next) ? previous : next);
@@ -96,13 +122,48 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "shapes"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [scale, setScale] = useState(1);
+  const placeGuide = useRef<((axis: keyof Guides) => void)>();
+
+  const stepZoom = (direction: -1 | 1) => {
+    const percent = zoom ?? Math.round(scale * 100);
+    const next = direction < 0 ? [...zoomLevels].reverse().find((level) => level < percent) : zoomLevels.find((level) => level > percent);
+    if (next !== undefined) setZoom(next);
+  };
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
+  const [canvasFocus, setCanvasFocus] = useState(false);
   const [showPages, setShowPages] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
+  const narrowWorkspace = useRef(false);
+  useEffect(() => {
+    const windowWidth = window.matchMedia("(max-width: 760px)");
+    const adjust = () => {
+      const wasNarrow = narrowWorkspace.current;
+      narrowWorkspace.current = windowWidth.matches;
+      if (windowWidth.matches && !wasNarrow) {
+        setShowPages(false);
+        setShowInspector(false);
+      }
+    };
+    adjust();
+    windowWidth.addEventListener("change", adjust);
+    return () => windowWidth.removeEventListener("change", adjust);
+  }, []);
+  const showOutline = useCallback(() => {
+    if (narrowWorkspace.current) setShowInspector(false);
+    setShowPages(true);
+  }, []);
+  const showProperties = useCallback(() => {
+    if (narrowWorkspace.current) setShowPages(false);
+    setShowInspector(true);
+  }, []);
+
   const [pageFilter, setPageFilter] = useState("");
+  const [elementSearch, setElementSearch] = useState({ pageId: "", value: "" });
   // Rulers, guides and grid: switched on and off from the bottom bar, kept per
   // project on this computer (they are a working aid, not part of the design).
   const viewKey = `studiora.view.${props.dir}`;
@@ -142,6 +203,7 @@ export function Studio(props: StudioProps) {
   const [liveError, setLiveError] = useState("");
   const [browser, setBrowser] = useState<boolean | null>(null);
   const docRef = useRef<Doc | null>(null);
+  const designRef = useRef<Doc | null>(null);
   const inFlight = useRef(false);
   const statusRef = useRef<SaveState>("saved");
   statusRef.current = status;
@@ -158,14 +220,15 @@ export function Studio(props: StudioProps) {
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
-    if (path) setShowInspector(true);
-  }, []);
+    if (path && !canvasFocus) showProperties();
+  }, [canvasFocus, showProperties]);
 
   // Before Studio closes: wait for autosave (it runs within a second of the
   // last edit), then ask only if something cannot be saved.
   const { guard } = props;
   useEffect(() => {
     guard.current = async () => {
+      if (finishCanvasWriting.current?.() === false) return false;
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
         if (s === "saved") {
@@ -192,6 +255,7 @@ export function Studio(props: StudioProps) {
       setWs(w);
       docRef.current = d;
       setDocState(d);
+      designRef.current = d;
       setCanvasDesign(d);
       setPast([]);
       setFuture([]);
@@ -212,7 +276,9 @@ export function Studio(props: StudioProps) {
   const show = (next: Doc) => {
     docRef.current = next;
     setDocState(next);
+    designRef.current = next;
     setCanvasDesign(next);
+    statusRef.current = "dirty";
     setStatus("dirty");
   };
 
@@ -227,6 +293,14 @@ export function Studio(props: StudioProps) {
     },
     [setSelected],
   );
+
+  const applyText = (path: string, value: WritingValue, original?: DNode) => {
+    const latest = docRef.current;
+    const node = latest && getNode(latest, path);
+    if (!latest || !node || !richTypes.has(node.type) || (original && !sameNode(node, original)) ||
+      ((node.props?.text ?? "") === value.text && (node.props?.rich ?? "") === value.rich)) return;
+    edit(setProp(setProp(latest, path, "text", value.text), path, "rich", value.rich));
+  };
 
   // Undo and redo keep the revision of the latest save, so the restored
   // document saves on top of it rather than conflicting with it.
@@ -337,7 +411,10 @@ export function Studio(props: StudioProps) {
           if (out.saved && out.design) {
             const saved = toDoc(out.design)!;
             const changed = docRef.current !== snapshot;
-            const next = changed ? { ...docRef.current!, revision: saved.revision } : saved;
+            // The server validates the submitted document and stamps its
+            // schema and revision. Keep the draft's node identities so a
+            // save does not clear local selections (such as alignment picks).
+            const next = { ...docRef.current!, schema: saved.schema, revision: saved.revision };
             docRef.current = next;
             setDocState(next);
             setIssues([]);
@@ -366,6 +443,32 @@ export function Studio(props: StudioProps) {
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
   const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
+
+  // An autosave may advance the revision without changing paths. Actual
+  // canvas edits and view switches invalidate positional move requests.
+  type MoveRevision = { design: Doc; view: string };
+  const moveRevision = useRef<MoveRevision>();
+  moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
+  const [moveRequest, setMoveRequest] = useState<(MoveRevision & { source: string }) | null>(null);
+  const reportBadMove = useCallback(() => setMessage(text("move.invalid")), [text]);
+  const applyMove = useCallback((source: string, target: string, position: MovePosition, expected: MoveRevision) => {
+    const latest = docRef.current;
+    const view = moveRevision.current;
+    const result = latest && designRef.current === expected.design && view?.design === expected.design && view.view === expected.view ?
+      moveTo(latest, source, target, position) : null;
+    if (!result) { reportBadMove(); return false; }
+    edit(result.doc, result.path);
+    return true;
+  }, [edit, reportBadMove]);
+  const dragMove = useMemo(() => createDragMove(() => moveRevision.current, applyMove, reportBadMove), [applyMove, reportBadMove]);
+  useEffect(() => () => dragMove.end(), [dragMove]);
+  function openMove(source: string, shown?: Doc) {
+    const revision = moveRevision.current;
+    if (revision && (!shown || shown === revision.design) && getNode(revision.design, source)) {
+      setMoveRequest({ ...revision, source });
+    } else reportBadMove();
+  }
+
 
   const copySelection = useCallback(() => {
     const n = doc && selected ? getNode(doc, selected) : undefined;
@@ -410,23 +513,68 @@ export function Studio(props: StudioProps) {
     [doc, insertionScope, selected, edit, text],
   );
 
+  const toggleCanvasView = useCallback((key: "rulers" | "guidesOn" | "gridOn") =>
+    setView((previous) => ({ ...previous, [key]: !previous[key] })), []);
+  const clearCanvasGuides = useCallback(() => setView((previous) => ({ ...previous, guides: { x: [], y: [] } })), []);
+  const toggleCanvasFocus = useCallback(() => setCanvasFocus((focus) => !focus), []);
+  const toggleCanvasRTL = useCallback(() => setRtlPreview((on) => !on), []);
+  const viewGroups = useMemo<Group[]>(() => [
+    { label: "Preview sizes", commands: devices.map(({ label, width, icon }) => ({
+      id: width === 1280 ? "view-device-desktop" : width === 820 ? "view-device-tablet" : "view-device-mobile",
+      label: text(label), icon, pressed: device === width, run: () => setDevice(width),
+    })) },
+    { label: "Workspace", commands: [
+      { id: "view-focus", label: "Focus canvas", icon: "width", pressed: canvasFocus, run: toggleCanvasFocus },
+      { id: "view-outline", label: "Page outline", icon: "page", small: true, pressed: !canvasFocus && showPages,
+        run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
+      { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
+        run: () => { if (canvasFocus) { setCanvasFocus(false); showProperties(); } else if (showInspector) setShowInspector(false); else showProperties(); } },
+    ] },
+    { label: "Canvas aids", commands: [
+      { id: "view-rulers", label: "Rulers", icon: "width", small: true, pressed: view.rulers, run: () => toggleCanvasView("rulers") },
+      { id: "view-guides", label: "Guides", icon: "columns", small: true, pressed: view.guidesOn, run: () => toggleCanvasView("guidesOn") },
+      { id: "view-add-vertical-guide", label: "Add vertical guide", icon: "columns", small: true,
+        disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("x") },
+      { id: "view-add-horizontal-guide", label: "Add horizontal guide", icon: "width", small: true,
+        disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("y") },
+      { id: "view-grid", label: "Grid", icon: "table", small: true, pressed: view.gridOn, run: () => toggleCanvasView("gridOn") },
+      { id: "view-clear-guides", label: "Clear guides", icon: "trash", small: true,
+        disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
+      { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
+    ] },
+  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
+
+  const createPage = useCallback(async () => {
+    if (!doc) return;
+    const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
+    if (!title) return;
+    const result = addPage(doc, title);
+    edit(result.doc, "");
+    setPageFilter("");
+    setPageId(result.id);
+    setPostViewState("");
+  }, [doc, edit, text]);
+
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
       doc,
       page,
       selected,
-      select: setSelected,
+      select: (path) => {
+        if (path) { setCanvasFocus(false); showProperties(); }
+        setSelected(path);
+      },
+      activateTab: setTab,
+      viewGroups,
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
+      openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
+      openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
+      openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
+      openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
-      addPage: async () => {
-        const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-        if (!title) return;
-        const r = addPage(doc, title);
-        edit(r.doc, "");
-        setPageId(r.id);
-      },
+      addPage: createPage,
       deletePage: async () => {
         if (!page || page.home) return;
         if (
@@ -440,11 +588,18 @@ export function Studio(props: StudioProps) {
         edit(removePage(doc, page.id), "");
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
-      insertElement: (type) => {
-        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, spec(type)!.make(doc)) : null;
+      insertElement: (type, overrides) => {
+        if (type === "image" || type === "site-logo") {
+          if (insertionScope || selected) setImageInsert({ anchor: selected, fallback: insertionScope, type });
+          return;
+        }
+        const node = spec(type)!.make(doc);
+        if (overrides) node.props = { ...node.props, ...overrides };
+        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
         if (r) {
           edit(r.doc, r.path);
           setShowInspector(true);
+          updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
         }
       },
       clipboard: clip,
@@ -455,10 +610,10 @@ export function Studio(props: StudioProps) {
       postView,
       setPostView: (v) => {
         setPostViewState(v);
-        setSelectedState("");
-          },
+        setSelected("");
+      },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
 
   if (loadError)
     return (
@@ -473,9 +628,13 @@ export function Studio(props: StudioProps) {
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
   const containerTarget = tool?.panel === "containers" ? containerPlacement(doc, tool.anchor ?? selected, insertionScope, !!tool.anchor) : null;
-  const activeTab = tabs.some((t) => t.id === tab) ? tab : "general";
+  const activeTab = tabs.some((t) => t.id === tab && !(t.contextRelevant === false && t.empty)) ? tab : "general";
 
   const addNode = (scope: string, type: string) => {
+    if (type === "image" || type === "site-logo") {
+      setImageInsert({ anchor: "", fallback: scope, type });
+      return;
+    }
     const r = insertNear(doc, "", scope, spec(type)!.make(doc));
     if (r) edit(r.doc, r.path);
   };
@@ -512,6 +671,8 @@ export function Studio(props: StudioProps) {
     const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
     if (r) {
       edit(r.doc, r.path);
+      setShowInspector(true);
+      updateInspectorView({ tab: "content" });
       setTool(null);
     }
   };
@@ -604,22 +765,22 @@ export function Studio(props: StudioProps) {
 
         <div
           className="workspace"
-          style={{ gridTemplateColumns: `${showPages ? "230px" : "26px"} 1fr ${showInspector ? "300px" : "26px"}` }}
+          style={{ gridTemplateColumns: canvasFocus ? "minmax(0, 1fr)" : `${showPages ? "var(--workspace-outline, 230px)" : "26px"} minmax(0, 1fr) ${showInspector ? "var(--workspace-inspector, 300px)" : "26px"}` }}
         >
-          {!showPages && (
+          {!canvasFocus && !showPages && (
             <aside className="rail" aria-label={text("studio.outlineFolded")}>
               <button
                 className="rail-toggle"
                 data-command="unfold-pages"
                 title={text("studio.unfoldOutline")}
-                onClick={() => setShowPages(true)}
+                onClick={showOutline}
               >
                 <Icon name="forward" size={14} />
               </button>
               <span className="rail-label">{text("studio.outline")}</span>
             </aside>
           )}
-          <aside className="pages" aria-label={text("studio.outlineLabel")} hidden={!showPages}>
+          <aside className="pages" aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
             <div className="panel-head">
               <h2>{text("studio.outline")}</h2>
               <button
@@ -641,27 +802,28 @@ export function Studio(props: StudioProps) {
                 setPostViewState("");
                 setSelected("");
               }}
-              onAdd={async () => {
-                const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-                if (!title) return;
-                const r = addPage(doc, title);
-                edit(r.doc, "");
-                setPageId(r.id);
-                setPostViewState("");
-              }}
+              onAdd={createPage}
             />
-            {page && !postView && !pageFilter.trim() && (
+            {page && !postView && (
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
+                {page.nodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
+                  value={elementSearch.pageId === page.id ? elementSearch.value : ""}
+                  onChange={(value) => setElementSearch({ pageId: page.id, value })} />}
+                <div className="outline-scroll">
                 {page.nodes?.length ? (
                   <NodeOutline
+                    filter={elementSearch.pageId === page.id ? elementSearch.value : ""}
                     nodes={page.nodes}
                     scope={`page:${page.id}`}
                     selected={selected}
                     onSelect={setSelected}
+                    onMove={openMove}
+                    dragMove={dragMove}
                     renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
                   />
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
+                </div>
               </section>
             )}
           </aside>
@@ -685,10 +847,18 @@ export function Studio(props: StudioProps) {
                 selected={selected}
                 issuePaths={issuePaths}
                 width={device}
+                zoom={zoom}
+                onScale={setScale}
+                placeGuide={placeGuide}
                 onSelect={setSelected}
+                onCommitText={applyText}
+                textCommand={canvasText}
+                finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
                 onDeleteAt={deleteNode}
+                onMoveAt={openMove}
+                dragMove={dragMove}
                 onKeyDown={onKey}
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
@@ -716,7 +886,7 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={view.rulers}
                 data-command="toggle-rulers"
-                onClick={() => setView((v) => ({ ...v, rulers: !v.rulers }))}
+                onClick={() => toggleCanvasView("rulers")}
                 title={text("studio.rulersTip")}
               >
                 <Icon name="width" size={13} /> {text("prefs.rulers")}
@@ -725,7 +895,7 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={view.guidesOn}
                 data-command="toggle-guides"
-                onClick={() => setView((v) => ({ ...v, guidesOn: !v.guidesOn }))}
+                onClick={() => toggleCanvasView("guidesOn")}
                 title={text("studio.guidesTip")}
               >
                 <Icon name="columns" size={13} /> {text("prefs.guides")}
@@ -737,52 +907,61 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={view.gridOn}
                 data-command="toggle-grid"
-                onClick={() => setView((v) => ({ ...v, gridOn: !v.gridOn }))}
+                onClick={() => toggleCanvasView("gridOn")}
                 title={text("studio.gridTip")}
               >
                 {text("studio.grid")}
               </button>
               <button
                 className="view-toggle"
-                aria-pressed={rtlPreview}
-                data-command="toggle-rtl"
-                onClick={() => setRtlPreview((on) => !on)}
-                title={text("studio.rtlTip")}
+                type="button"
+                aria-pressed={canvasFocus}
+                onClick={toggleCanvasFocus}
+                title={text("studio.focusCanvasTip")}
               >
-                <Icon name="alignRight" size={13} /> {text("studio.rtl")}
-              </button>
-              <button
-                className="view-toggle"
-                data-command="clear-guides"
-                disabled={!view.guides.x.length && !view.guides.y.length}
-                onClick={() => setView((v) => ({ ...v, guides: { x: [], y: [] } }))}
-                title={text(view.guides.x.length || view.guides.y.length ? "studio.clearAllGuides" : "studio.noGuides")}
-              >
-                {text("studio.clearGuides")}
+                <Icon name="width" size={13} /> {text("studio.focusCanvas")}
               </button>
               <span className="canvas-size">{text("studio.width", { width: number.format(device) })}</span>
+              <div className="canvas-zoom" role="group" aria-label={text("studio.zoom")}>
+                <button type="button" aria-label={text("studio.zoomOut")} title={text("studio.zoomOut")}
+                  disabled={!page || (zoom ?? Math.round(scale * 100)) <= zoomLevels[0]} onClick={() => stepZoom(-1)}>−</button>
+                <select aria-label={text("studio.zoomLevel")} value={zoom ?? "fit"} disabled={!page}
+                  onChange={(event) => setZoom(event.target.value === "fit" ? null : Number(event.target.value))}>
+                  <option value="fit">{text("studio.zoomFit", { level: number.format(Math.round(scale * 100)) })}</option>
+                  {zoomLevels.map((level) => <option key={level} value={level}>{number.format(level)}%</option>)}
+                </select>
+                <button type="button" aria-label={text("studio.zoomIn")} title={text("studio.zoomIn")}
+                  disabled={!page || (zoom ?? Math.round(scale * 100)) >= zoomLevels[zoomLevels.length - 1]} onClick={() => stepZoom(1)}>+</button>
+              </div>
             </div>
           </main>
 
-          {!showInspector && (
+          {!canvasFocus && !showInspector && (
             <aside className="rail" aria-label={text("studio.inspectorFolded")}>
               <button
                 className="rail-toggle"
                 data-command="unfold-inspector"
                 title={text("studio.unfoldInspector")}
-                onClick={() => setShowInspector(true)}
+                onClick={showProperties}
               >
                 <Icon name="back" size={14} />
               </button>
               <span className="rail-label">{text("studio.inspector")}</span>
             </aside>
           )}
-          <aside className="inspector" aria-label={text("studio.inspector")} hidden={!showInspector}>
+          <aside className="inspector" aria-label={text("studio.inspector")} hidden={canvasFocus || !showInspector}>
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
               <div className="inspector-panel-actions">
+                {page && selected && getNode(canvasDesign ?? doc, selected) && (
+                  <button type="button" className="rail-toggle" data-command="view-element-source"
+                    title={text("source.open")} aria-label={text("source.open")}
+                    onClick={() => setSource({ design: canvasDesign ?? doc, pageId: page.id, view: postView, path: selected })}>
+                    <Icon name="code" size={16} />
+                  </button>
+                )}
                 {selected && getNode(doc, selected) && (
-                  <button type="button" className="link small" onClick={() => setSelected("")}>{text("inspector.clearSelection")}</button>
+                  <button type="button" className="link small" onClick={() => { setSelected(""); if (["format", "editor", "table-design", "table"].includes(tab)) setTab("general"); }}>{text("inspector.clearSelection")}</button>
                 )}
                 <button
                   className="rail-toggle"
@@ -799,9 +978,17 @@ export function Studio(props: StudioProps) {
                 key={selected}
                 doc={doc}
                 path={selected}
+                onCanvasText={() => canvasText.current?.(selected)}
+                onExpandText={() => {
+                  const node = getNode(doc, selected);
+                  if (node && richTypes.has(node.type)) setTextDraft({ path: selected, node });
+                }}
                 issues={selectedIssues}
+                onInsertImage={(fallback, index, type) => setImageInsert({ fallback, anchor: "", exact: true, index, type })}
                 rendered={rendered?.path === selected ? rendered : undefined}
                 previewDevice={previewStyleDevice(device)}
+                view={inspectorView}
+                onView={updateInspectorView}
                 onChange={edit}
               />
             ) : (
@@ -816,11 +1003,60 @@ export function Studio(props: StudioProps) {
           </aside>
         </div>
 
+        {textDraft && <TextWritingDialog
+          value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
+          required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
+          colours={doc.tokens.colors ?? []}
+          onClose={() => setTextDraft(null)}
+          onApply={value => {
+            applyText(textDraft.path, value, textDraft.node);
+            setTextDraft(null);
+          }} />}
+        {moveRequest && (
+          <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
+            onClose={() => setMoveRequest(null)} status={null}>
+            {moveRevision.current?.design === moveRequest.design && moveRevision.current.view === moveRequest.view ?
+              <MoveDialog design={moveRequest.design} source={moveRequest.source} onMove={({ path, position }) => {
+                if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
+              }} /> : <p role="alert">{text("move.invalid")}</p>}
+          </ToolDialog>
+        )}
+
+        {imageInsert && (
+          <ImageSourceDialog onClose={() => setImageInsert(null)} onInsert={(src) => {
+            const current = docRef.current;
+            const node = { type: imageInsert.type ?? "image", props: { src } };
+            const added = current && (imageInsert.exact ? insert(current, imageInsert.fallback, node, imageInsert.index) :
+              insertNear(current, imageInsert.anchor, imageInsert.fallback, node));
+            if (!added) return false;
+            edit(added.doc, added.path);
+            setCanvasFocus(false);
+            showProperties();
+            updateInspectorView({ tab: "content" });
+            setImageInsert(null);
+            return true;
+          }} />
+        )}
+
+        {source && (
+          <ElementSource projectId={ws.manifest.id} {...source} onClose={() => setSource(null)}
+            onEditCode={ready.siteSettings ? (focusId) => { setSource(null); setTool({ panel: "site", focusId }); } : undefined} />
+        )}
+
         {tool && (
           <ToolDialog
             key={tool.panel}
+            stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
+            size={["containers", "hero-patterns", "template-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
+              ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
+            icon={tool.panel === "page-settings" ? "page" : tool.panel === "template-gallery" ? "template" :
+              tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
+              tool.panel === "hero-patterns" ? text("heroes.title") :
+              tool.panel === "template-gallery" ? text("templateGallery.title") :
+              tool.panel === "shapes" ? text("shapes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
+            hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : tool.panel === "shapes" ? text("shapes.hint") : undefined}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
             status={
@@ -841,24 +1077,61 @@ export function Studio(props: StudioProps) {
                 edit(added.doc, added.path);
                 setShowInspector(true);
                 setTool(null);
-                if (getNode(added.doc, added.path)?.type === "columns") requestAnimationFrame(() => requestAnimationFrame(() => {
-                  const tab = document.querySelector<HTMLButtonElement>('.inspector [data-inspector-tab="content"]');
-                  if (tab?.getAttribute("aria-selected") === "false") tab.click();
-                  document.getElementById("row-layout")?.focus();
-                }));
+                if (getNode(added.doc, added.path)?.type === "columns") {
+                  updateInspectorView({ tab: "layout", folds: { structure: true } });
+                  requestAnimationFrame(() => document.getElementById("row-layout")?.focus());
+                }
               }} />
+            ) : tool.panel === "shapes" ? (
+              <ShapePicker onChoose={name => {
+                const current = docRef.current;
+                const added = current && insertNear(current, selected, insertionScope, { type: "icon", props: { name, size: "4rem" } });
+                if (!added) return false;
+                edit(added.doc, added.path);
+                setShowInspector(true);
+                updateInspectorView({ tab: "content" });
+                setTool(null);
+                return true;
+              }} />
+            ) : tool.panel === "hero-patterns" ? (
+              tool.pageId && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+              <HeroPatterns doc={doc} pageId={tool.pageId} onChoose={(node) => {
+                // Media preparation can outlive a save response. Build on the
+                // current draft and the page bound when the dialog opened.
+                const latest = docRef.current;
+                const added = latest && insert(latest, `page:${tool.pageId}`, node, 0);
+                if (!added) return;
+                edit(added.doc, added.path);
+                setShowInspector(true);
+                updateInspectorView({ tab: "layout" });
+                setTool(null);
+              }} />
+              </Suspense>
+            ) : tool.panel === "template-gallery" ? (
+              <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+                <TemplateLibraryTool doc={doc} latestDoc={() => docRef.current} projectId={ws.manifest.id}
+                  pageId={tool.pageId ?? ""}
+                  onBack={() => setTool({ panel: "structure" })}
+                  onApply={(next) => { edit(next, ""); setTool(null); }} />
+              </Suspense>
             ) : tool.panel === "page-settings" ? (
               page && <PageSettings doc={doc} pageId={page.id} onChange={edit} />
             ) : tool.panel === "structure" ? (
+              <>
+              <button type="button" onClick={() => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined })}>
+                {text("templateGallery.title")}
+              </button>
               <StructureTool
                 doc={doc}
                 selected={selected}
                 onSelect={(path) => { setSelected(path); setTool(null); }}
                 onAdd={(scope, type) => { addNode(scope, type); setTool(null); }}
               />
+              </>
             ) : (
               <SitePanel
                 panel={tool.panel}
+                focusId={tool.focusId}
                 menuId={tool.menuId}
                 partId={tool.partId}
                 doc={doc}

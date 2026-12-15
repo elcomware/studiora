@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
 
@@ -87,10 +88,11 @@ func (w *blockWriter) node(n design.Node) {
 		w.group(n)
 	case design.NodeColumns:
 		attrs := map[string]any{}
+		width := blockContainerWidth(n, attrs)
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
-		w.raw(`<div class="` + join("wp-block-columns", c) + `"` + id + `>`)
+		w.raw(`<div class="` + join(join("wp-block-columns", width), c) + `"` + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")
@@ -182,7 +184,11 @@ func (w *blockWriter) node(n design.Node) {
 			c := classed(n, attrs)
 			id := blockAnchor(n.Prop("anchor"), attrs)
 			w.open("image", attrs)
-			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/></figure>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))
+			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))
+			if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
+				w.raw(`<figcaption class="wp-element-caption">` + esc(caption) + `</figcaption>`)
+			}
+			w.raw("</figure>")
 			w.close("image")
 		}
 		if name := themeAsset(n.Prop("src")); name != "" {
@@ -211,6 +217,19 @@ func (w *blockWriter) node(n design.Node) {
 		w.socialLinks(n)
 	case design.NodeList:
 		w.list(n)
+	case design.NodeDetails:
+		attrs := map[string]any{}
+		state := ""
+		if n.Prop("open") == "true" {
+			attrs["showContent"], state = true, " open"
+		}
+		c := classed(n, attrs)
+		id := blockAnchor(n.Prop("anchor"), attrs)
+		w.open("details", attrs)
+		w.raw(`<details class="` + join("wp-block-details", c) + `"` + id + state + `><summary>` + esc(n.Prop("summary")) + `</summary>`)
+		w.nodes(n.Children)
+		w.raw("</details>")
+		w.close("details")
 	case design.NodeQuote:
 		w.quote(n)
 	case design.NodeSeparator:
@@ -240,6 +259,23 @@ func (w *blockWriter) node(n design.Node) {
 		w.postField(n)
 	case design.NodeBreadcrumbs:
 		w.breadcrumbs(n)
+	}
+}
+
+// blockContainerWidth preserves WordPress's own Wide and Full toolbar attributes.
+func blockContainerWidth(n design.Node, attrs map[string]any) string {
+	class := stylecss.ContainerWidthClass(n)
+	if class == "" {
+		return ""
+	}
+	switch width := n.Prop("containerWidth"); width {
+	case "wide", "full":
+		// Let the native alignment control remain authoritative after export.
+		attrs["align"] = width
+		return "align" + width
+	default:
+		attrs["className"] = class
+		return class
 	}
 }
 
@@ -278,7 +314,7 @@ func (w *blockWriter) group(n design.Node) {
 	default:
 		attrs["layout"] = map[string]any{"type": "default"}
 	}
-	classes := []string{"wp-block-group"}
+	classes := []string{join("wp-block-group", blockContainerWidth(n, attrs))}
 	if c := classed(n, attrs); c != "" {
 		classes = append(classes, c)
 	}
@@ -350,6 +386,9 @@ func (w *blockWriter) menuItems(items []design.MenuItem) {
 		url := it.URL
 		if it.Page != "" {
 			url = w.pageURL(it.Page)
+			if it.Anchor != "" {
+				url += "#" + it.Anchor
+			}
 		}
 		attrs := map[string]any{"label": it.Label, "url": url, "kind": "custom"}
 		if len(it.Items) > 0 {

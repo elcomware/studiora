@@ -156,3 +156,26 @@ func TestBoxDimensionsAcceptResponsiveLengths(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectionalSpacing(t *testing.T) {
+	d := withProps(s1(t), map[string]string{
+		"paddingTop": "s", "paddingRight": "0", "paddingBottom": "1em", "paddingLeft": "1%",
+		"paddingX@mobile": "l", "paddingY@tablet": "2rem",
+		"marginTop": "-2px", "marginRight": "auto", "marginBottom": "l", "marginLeft": "-1em",
+		"marginX": "0", "marginY@desktop": "-1vh",
+	})
+	if got := issues(t, d); len(got) != 0 {
+		t.Fatalf("valid directional spacing refused: %v", got)
+	}
+	for key, value := range map[string]string{
+		"paddingTop": "-1px", "paddingX@mobile": "auto", "paddingLeft": "1px 2px", "marginY": "2rem auto",
+		"marginRight@desktop": "url(a)", "marginLeft": "missing",
+	} {
+		t.Run(key, func(t *testing.T) {
+			got := strings.Join(issues(t, withProps(s1(t), map[string]string{key: value})), "\n")
+			if !strings.Contains(got, "not a length or a spacing size") {
+				t.Errorf("invalid %s = %q was not recognized as invalid spacing: %s", key, value, got)
+			}
+		})
+	}
+}

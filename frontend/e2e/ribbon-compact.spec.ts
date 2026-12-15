@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+test("narrow ribbon groups stay reachable without sideways scrolling", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Compact ribbon");
+  const canvas = page.frameLocator("iframe.canvas");
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
+  await page.setViewportSize({ width: 580, height: 800 });
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  const tab = (name: string) => ribbon.getByRole("tab", { name, exact: true });
+  await tab("Elements").click();
+  const panel = page.locator("#ribbon-panel");
+  const toggle = page.getByRole("button", { name: "Collapse ribbon", exact: true });
+  const tileRow = panel.locator(".ribbon-groups");
+  const tabRow = (await page.locator(".ribbon-tabs").boundingBox())!;
+  const toggleBox = (await toggle.boundingBox())!;
+  const controls = (await tileRow.boundingBox())!;
+  expect(toggleBox.y).toBeGreaterThan(tabRow.y + tabRow.height);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(controls.y + controls.height + 2);
+  expect(toggleBox.x).toBeGreaterThan(controls.x + controls.width - 4);
+  const scrollX = (el: HTMLElement) => el.scrollWidth - el.clientWidth;
+  expect(await panel.evaluate(scrollX)).toBeLessThanOrEqual(1);
+  expect(await panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
+  // A mid-width ribbon should use both presentation levels in the same row.
+  await page.setViewportSize({ width: 990, height: 800 });
+  await tab("Insert").click();
+  await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
+  await expect(panel.locator(".ribbon-group-trigger").first()).toBeVisible();
+  const rowTops = () => panel.locator(".ribbon-groups > *").evaluateAll((groups) =>
+    groups.map((group) => group.getBoundingClientRect().top));
+  const tops = await rowTops();
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(5);
+
+  await page.setViewportSize({ width: 340, height: 800 });
+  await expect.poll(() => panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
+  const overflow = panel.getByRole("button", { name: "More groups", exact: true });
+  await overflow.click();
+  const popup = page.getByRole("region", { name: "More groups", exact: true });
+  await popup.getByRole("button", { name: "Place widget area", exact: true }).click();
+  const list = page.getByRole("region", { name: "Place widget area", exact: true });
+  await expect(list.getByRole("button", { name: "In the header", exact: true })).toBeVisible();
+  const compactMenu = (await list.boundingBox())!;
+  expect(compactMenu.width).toBeLessThan(235);
+  expect(compactMenu.x + compactMenu.width).toBeLessThanOrEqual(340 - 4);
+  await page.keyboard.press("Escape");
+  await expect(popup).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Place widget area", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(overflow).toBeFocused();
+  await overflow.click();
+  await expect(popup).toBeVisible();
+  await tab("Insert").focus();
+  await expect(popup).toBeHidden();
+
+  await page.setViewportSize({ width: 990, height: 800 });
+  await tab("Elements").click();
+  await panel.getByRole("button", { name: "Add Heading", exact: true }).click();
+  await expect(canvas.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
+
+  await tab("Pages").click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(panel.locator('[data-command="page-settings"]')).toBeVisible();
+  await tab("Posts").click();
+  await expect(panel.locator('[data-command="post-templates"]')).toBeVisible();
+});

@@ -31,9 +31,9 @@ export function containerPlacement(doc: Doc, selected: string, fallback: string,
 }
 
 export function insertContainer(doc: Doc, target: ContainerPlacement, choice: string) {
-  const layout = choice === "group" ? "stack" : choice === "group-row" ? "row" :
+  const layout = choice === "group" || choice === "section" ? "stack" : choice === "group-row" ? "row" :
     choice === "group-constrained" ? "constrained" : "";
-  const node = layout ? { ...spec("group")!.make(doc), props: { layout } } :
+  const node = layout ? { ...spec("group")!.make(doc), props: { layout, ...(choice === "section" ? { tag: "section" } : {}) } } :
     columnWidths(choice) ? makeRow(choice, true) : null;
   return node ? insert(doc, target.into, node, target.index) : null;
 }

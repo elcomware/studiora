@@ -9,7 +9,10 @@ export type Shell = { browser: boolean };
 let cached: Promise<Shell> | null = null;
 
 export function shell(): Promise<Shell> {
-  cached ??= Desktop.Shell().then((s) => ({ browser: !!s?.browser }));
+  cached ??= Desktop.Shell().then((s) => ({ browser: !!s?.browser }), (error) => {
+    cached = null;
+    throw error;
+  });
   return cached;
 }
 

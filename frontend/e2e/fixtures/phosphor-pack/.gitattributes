@@ -1,0 +1,3 @@
+# Keep fixture bytes identical to the version-pinned upstream archive.
+LICENSE -text whitespace=cr-at-eol
+*.svg -text

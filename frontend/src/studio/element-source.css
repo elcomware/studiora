@@ -1,0 +1,25 @@
+.element-source {
+  display: grid;
+  justify-items: start;
+  gap: .55rem;
+  min-width: 0;
+}
+.element-source-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
+.element-source-switch button[aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 600;
+}
+.element-source p { margin: 0; }
+.element-source textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 7rem;
+  max-height: 48vh;
+  resize: vertical;
+  text-align: left;
+}

@@ -84,6 +84,11 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			[]string{`class="button is-fill"`, `href="https://example.com/vocabulary-action"`, "Vocabulary action</a>"},
 			[]string{"<!-- wp:button ", `href="https://example.com/vocabulary-action"`, "Vocabulary action</a>"},
 		},
+		design.NodeType("details"): {
+			design.Node{Type: "details", Props: map[string]string{"summary": "Vocabulary <disclosure>", "open": "true"}, Children: []design.Node{paragraph("Vocabulary nested answer")}},
+			[]string{`<details class="studiora-details" open>`, `<summary>Vocabulary &lt;disclosure&gt;</summary>`, "Vocabulary nested answer"},
+			[]string{"<!-- wp:details ", `"showContent":true`, `<details class="wp-block-details" open>`, `<summary>Vocabulary &lt;disclosure&gt;</summary>`, "Vocabulary nested answer"},
+		},
 		design.NodeImage: {
 			design.Node{Type: design.NodeImage, Props: map[string]string{"src": "https://example.com/vocabulary-image.png", "alt": "Vocabulary image"}},
 			[]string{`<img src="https://example.com/vocabulary-image.png" alt="Vocabulary image"`},

@@ -42,7 +42,7 @@ func Styled(key string) bool {
 	if _, ok := design.StyleProps[base]; ok {
 		return true
 	}
-	return dev != "" && slices.Contains(design.ResponsiveContentProps, base)
+	return base == "alignItems" || base == "alignSelf" || dev != "" && slices.Contains(design.ResponsiveContentProps, base)
 }
 
 // Class is the class carrying n's style, or "" when it has none.
@@ -84,6 +84,10 @@ func (o Options) value(t design.Tokens, name, val string) string {
 		if _, ok := t.Size(val); ok {
 			return o.Vars.Size(val)
 		}
+	case design.KindSpacing:
+		if _, ok := t.Spacer(val); ok {
+			return o.Vars.Spacing(val)
+		}
 	case design.KindBox:
 		parts := strings.Fields(val)
 		for i, part := range parts {
@@ -105,19 +109,43 @@ var cssName = map[string]string{
 	"fontSize": "font-size", "fontFamily": "font-family", "fontWeight": "font-weight",
 	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform",
 	"textAlign": "text-align",
+	"position":  "position", "offsetTop": "top", "offsetRight": "right",
+	"offsetBottom": "bottom", "offsetLeft": "left", "zIndex": "z-index",
+}
+
+var spacingSides = map[string]string{
+	"paddingTop": "padding-top", "paddingRight": "padding-right", "paddingBottom": "padding-bottom", "paddingLeft": "padding-left",
+	"marginTop": "margin-top", "marginRight": "margin-right", "marginBottom": "margin-bottom", "marginLeft": "margin-left",
+}
+
+var spacingAxes = map[string][2]string{
+	"paddingX": {"padding-left", "padding-right"}, "paddingY": {"padding-top", "padding-bottom"},
+	"marginX": {"margin-left", "margin-right"}, "marginY": {"margin-top", "margin-bottom"},
 }
 
 // Declarations turns props without device suffixes into CSS declarations,
 // in a stable order. hidden is left to Rules.
 func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[string]string) []string {
-	var out []string
+	var out, axes, sides []string
 	for _, k := range design.SortedKeys(props) {
 		v := props[k]
 		if v == "" {
 			continue
 		}
+		if properties, ok := spacingAxes[k]; ok {
+			value := o.value(t, k, v)
+			axes = append(axes, properties[0]+": "+value, properties[1]+": "+value)
+			continue
+		}
+		if property, ok := spacingSides[k]; ok {
+			sides = append(sides, property+": "+o.value(t, k, v))
+			continue
+		}
 		switch k {
-		case "hidden":
+		case "hidden", "alignItems":
+			// Cross alignment is applied after any layout defaults below.
+		case "alignSelf":
+			out = append(out, "align-self: "+justifyValue(v))
 		case "backgroundImage":
 			out = append(out, "background-image: "+o.imageURL(v))
 		case "shadow":
@@ -139,9 +167,15 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 		case "layout":
 			switch v {
 			case "row":
-				out = append(out, "display: flex", "flex-direction: row", "flex-wrap: wrap", "align-items: center")
+				out = append(out, "display: flex", "flex-direction: row", "flex-wrap: wrap")
+				if props["alignItems"] == "" {
+					out = append(out, "align-items: center")
+				}
 			case "stack":
-				out = append(out, "display: flex", "flex-direction: column", "flex-wrap: nowrap", "align-items: stretch")
+				out = append(out, "display: flex", "flex-direction: column", "flex-wrap: nowrap")
+				if props["alignItems"] == "" {
+					out = append(out, "align-items: stretch")
+				}
 			default:
 				out = append(out, "display: block")
 			}
@@ -155,7 +189,60 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			}
 		}
 	}
+	if a := props["alignItems"]; a != "" {
+		out = append(out, "align-items: "+justifyValue(a))
+	}
+	// Resolve a scope's shorthand first, axes next, and sides last. A
+	// later device rule still overrides the whole earlier scope.
+	out = append(out, axes...)
+	out = append(out, sides...)
+	if declarations, err := design.ElementDeclarations(props["advancedCss"]); err == nil {
+		out = append(out, declarations...)
+	}
 	return out
+}
+
+// NodeRules separates item layout from appearance when a target wraps the
+// node (for example, a button link inside a Buttons block).
+func (o Options) NodeRules(b *strings.Builder, t design.Tokens, n design.Node, sel, item string) {
+	p := Props(n)
+	if item != sel {
+		directionalMargin := func(key string) bool {
+			prop := design.StyleProps[key]
+			return prop.Kind == design.KindSpacing && prop.Auto
+		}
+		moveMargin := false
+		for key := range p {
+			base, _ := design.SplitProp(key)
+			if directionalMargin(base) {
+				moveMargin = true
+				break
+			}
+		}
+		itemLayout := map[string]string{}
+		for k, v := range p {
+			base, _ := design.SplitProp(k)
+			// A directional margin moves the layout item, not the styled
+			// inner link. Move accompanying shorthands too, so margins
+			// cascade on a single box. Leave legacy-only margins unchanged.
+			if base == "alignSelf" || positionProp(base) || moveMargin && (base == "margin" || directionalMargin(base)) {
+				itemLayout[k] = v
+				delete(p, k)
+			}
+		}
+		if len(itemLayout) != 0 {
+			o.Rules(b, t, n.Type, item, itemLayout)
+		}
+	}
+	o.Rules(b, t, n.Type, sel, p)
+}
+
+func positionProp(prop string) bool {
+	switch prop {
+	case "position", "offsetTop", "offsetRight", "offsetBottom", "offsetLeft", "zIndex":
+		return true
+	}
+	return false
 }
 
 func justifyValue(v string) string {
@@ -254,15 +341,29 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 		}
 		b.WriteString("}\n")
 	}
+	withAlignment := func(over map[string]string, inherited string) map[string]string {
+		if over["layout"] == "" || over["alignItems"] != "" || inherited == "" {
+			return over
+		}
+		over = maps.Clone(over)
+		over["alignItems"] = inherited
+		return over
+	}
+	baseAlignment := byDev[""]["alignItems"]
 	mobileQuery := "(width < " + design.Breakpoints[0].MinWidth + ")"
 	mobile := byDev[design.DeviceMobile]
 	if len(mobile) != 0 {
 		// A phone backdrop branches off the base, not into the layers
 		// inherited by the cumulative tablet and desktop breakpoints.
-		writeOverride(mobileQuery, mobile, maps.Clone(background))
+		writeOverride(mobileQuery, withAlignment(mobile, baseAlignment), maps.Clone(background))
 	}
+	inheritedAlignment := baseAlignment
 	for _, bp := range design.Breakpoints {
-		writeOverride("(min-width: "+bp.MinWidth+")", byDev[bp.Device], background)
+		over := byDev[bp.Device]
+		writeOverride("(min-width: "+bp.MinWidth+")", withAlignment(over, inheritedAlignment), background)
+		if a := over["alignItems"]; a != "" {
+			inheritedAlignment = a
+		}
 	}
 
 	hidden := "false"

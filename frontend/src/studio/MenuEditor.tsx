@@ -1,28 +1,36 @@
-import { useState } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { askConfirm, askText } from "../dialogs";
-import { anchorsOf, type Doc, type MenuItem } from "./doc";
+import { anchorsOf, type Doc, type Menu, type MenuItem } from "./doc";
 import { ready } from "./ready";
 import { Icon } from "./icons";
+import { IconField } from "./IconField";
+import { assetOf, assetRef, useAssetsContext } from "./assets";
 import {
   addItem,
   addMenu,
   canIndent,
+  canPlaceUnder,
   editMenu,
   indentItem,
+  itemAt,
   MAX_DEPTH,
   menuUses,
   moveItem,
   outdentItem,
+  placeUnder,
   removeItem,
   removeMenu,
   updateItem,
 } from "./menus";
+import "./menu-workspace.css";
 
 // MenuEditor (Menu › Menu items): add, rename, link, reorder and nest the
 // links of a menu. Menu elements on the canvas show the menu they name.
 
 const URL_CHOICE = "__url";
+// Page IDs and anchor slugs cannot contain a hash.
+const sectionChoice = (page: string, anchor: string) => `${page}#${anchor}`;
 
 export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initialMenuId?: string }) {
   const { doc, onChange } = props;
@@ -32,6 +40,8 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
   const [menuId, setMenuId] = useState(() => menus.find((m) => m.id === props.initialMenuId)?.id ??
     menus.find((m) => menuUses(doc, m.id) > 0)?.id ?? menus[0]?.id ?? "");
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
+  const anchors = useMemo(() => new Map((ready.s6b ? anchorsOf(doc.pages) : [])
+    .map((a) => [sectionChoice(a.pageId, a.anchor), a])), [doc.pages]);
 
   const newMenu = async () => {
     const name = await askText(text("menu.name"), "Footer links", text("menu.add"));
@@ -54,7 +64,7 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
   const linked = new Set<string>();
   const collect = (items: MenuItem[] | null | undefined) =>
     (items ?? []).forEach((i) => {
-      if (i.page) linked.add(i.page);
+      if (i.page && !i.anchor) linked.add(i.page);
       collect(i.items);
     });
   collect(menu.items);
@@ -62,52 +72,31 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
 
   return (
     <div className="menu-editor">
-      <div className="field compact">
-        <label htmlFor="menu-pick">{text("menu.label")}</label>
-        <div className="token-row">
-          <select id="menu-pick" value={menu.id} onChange={(e) => setMenuId(e.target.value)}>
-            {menus.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          <button onClick={newMenu}>{text("menu.newShort")}</button>
+      <div className="menu-settings">
+        <div className="field compact">
+          <label htmlFor="menu-pick">{text("menu.label")}</label>
+          <div className="token-row">
+            <select id="menu-pick" value={menu.id} onChange={(e) => setMenuId(e.target.value)}>
+              {menus.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <button onClick={newMenu}>{text("menu.newShort")}</button>
+          </div>
         </div>
-      </div>
-      <div className="field compact">
-        <label htmlFor="menu-name">{text("file.name")}</label>
-        <input id="menu-name" value={menu.name} onChange={(e) => onChange(editMenuName(doc, menu.id, e.target.value))} />
+        <div className="field compact">
+          <label htmlFor="menu-name">{text("file.name")}</label>
+          <input id="menu-name" value={menu.name} onChange={(e) => onChange(editMenuName(doc, menu.id, e.target.value))} />
+        </div>
       </div>
       <p className="muted small">
         {uses ? text(uses === 1 ? "menu.oneUse" : "menu.manyUses", { count: number.format(uses) }) : text("menu.notUsed")}{" "}
         {text("menu.levels", { count: number.format(MAX_DEPTH) })}
       </p>
 
-      <ol className="menu-items" aria-label={text("menu.items")}>
-        <Items doc={doc} menuId={menu.id} items={menu.items ?? []} at={[]} onChange={onChange} />
-      </ol>
-
-      <div className="tool-row">
-        <button
-          onClick={() => home && onChange(addItem(doc, menu.id, [], { label: "New link", page: home.id }))}
-          disabled={!home}
-        >
-          {text("menu.addLink")}
-        </button>
-        {unlinked.length > 0 && (
-          <button
-            onClick={() => {
-              let next = doc;
-              for (const p of unlinked) next = addItem(next, menu.id, [], { label: p.title, page: p.id });
-              onChange(next);
-            }}
-            title={unlinked.map((p) => p.title).join(", ")}
-          >
-            {text("menu.addMissing", { count: number.format(unlinked.length) })}
-          </button>
-        )}
-      </div>
+      <MenuWorkspace key={menu.id} {...{ menu, anchors, doc, onChange, home, unlinked }} />
       <button
         className="danger"
         disabled={uses > 0}
@@ -131,130 +120,256 @@ const editMenuName = (doc: Doc, id: string, name: string): Doc => {
   return next;
 };
 
-function Items(props: { doc: Doc; menuId: string; items: MenuItem[]; at: number[]; onChange: (d: Doc) => void }) {
-  const { doc, menuId, onChange } = props;
-  const { text } = useText();
-  const menu = doc.menus!.find((m) => m.id === menuId)!;
-  // S6b: sections with an anchor are link choices too (one-page sites).
-  const anchors = ready.s6b ? anchorsOf(doc) : [];
-  return (
-    <>
-      {props.items.map((it, i) => {
-        const path = [...props.at, i];
-        const key = path.join("-");
-        const name = it.label || text("menu.untitled");
-        return (
-          <li key={key} className="menu-item">
-            <div className="token-row">
-              <input
-                aria-label={text("menu.itemLabel", { name })}
-                value={it.label}
-                onChange={(e) => onChange(updateItem(doc, menuId, path, { label: e.target.value }))}
-              />
-              <button
-                className="icon-button danger"
-                aria-label={text("menu.removeLink", { name })}
-                title={text("menu.removeLink", { name })}
-                onClick={() => onChange(removeItem(doc, menuId, path))}
-              >
-                ×
-              </button>
-            </div>
-            <select
-              aria-label={text("menu.itemLink", { name })}
-              value={it.page || (it.url && anchors.some((a) => `#${a.anchor}` === it.url) ? it.url : URL_CHOICE)}
-              onChange={(e) =>
-                onChange(
-                  updateItem(
-                    doc,
-                    menuId,
-                    path,
-                    e.target.value === URL_CHOICE
-                      ? { url: it.url || "#" }
-                      : e.target.value.startsWith("#")
-                        ? { url: e.target.value }
-                        : { page: e.target.value },
-                  ),
-                )
-              }
-            >
-              {doc.pages?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {text("menu.pageOption", { page: p.title })}
-                </option>
-              ))}
-              {anchors.map((a) => (
-                <option key={a.anchor + a.page} value={`#${a.anchor}`}>
-                  {text("menu.sectionOption", { anchor: a.anchor, page: a.page })}
-                </option>
-              ))}
+const pathKey = (path: number[]) => path.join(".");
+type Anchors = ReadonlyMap<string, ReturnType<typeof anchorsOf>[number]>;
+type MenuBranch = {
+  item: MenuItem;
+  path: number[];
+  key: string;
+  label: string;
+  trail: string[];
+  children: MenuBranch[];
+};
+
+function hierarchy(items: MenuItem[], labelFor: (item: MenuItem) => string, path: number[] = [], trail: string[] = []): MenuBranch[] {
+  return items.map((item, index) => {
+    const target = [...path, index], label = labelFor(item), labels = [...trail, label];
+    return { item, path: target, key: pathKey(target), label, trail: labels,
+      children: hierarchy(item.items ?? [], labelFor, target, labels) };
+  });
+}
+
+const flatten = (items: MenuBranch[]): MenuBranch[] => items.flatMap((item) => [item, ...flatten(item.children)]);
+const ancestors = (path: number[]) => path.slice(1).map((_, i) => pathKey(path.slice(0, i + 1)));
+
+function MenuWorkspace({ menu, anchors, doc, onChange, home, unlinked }: {
+  menu: Menu; anchors: Anchors; doc: Doc; onChange: (draft: Doc) => void;
+  home: NonNullable<Doc["pages"]>[number] | undefined; unlinked: NonNullable<Doc["pages"]>;
+}) {
+  const { text, number } = useText();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [selection, setSelection] = useState([0]);
+  const treeRef = useRef<HTMLElement>(null);
+  const title = useId();
+  const choices = useMemo(() => hierarchy(menu.items ?? [], (item) => item.label || text("menu.untitled")), [menu.items, text]);
+  const flat = useMemo(() => flatten(choices), [choices]);
+  const selected = flat.find((branch) => branch.key === pathKey(selection)) ?? flat[0];
+  const pageNames = useMemo(() => new Map(doc.pages?.map((page) => [page.id, page.title])), [doc.pages]);
+  const search = (value: string) => value.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const term = search(query.trim());
+  const filterTree = (branches: MenuBranch[]): MenuBranch[] => branches.flatMap((branch) => {
+    const children = filterTree(branch.children);
+    const { item } = branch;
+    const target = item.page ? pageNames.get(item.page) : item.url;
+    return children.length || search(`${branch.label} ${target ?? ""} ${item.anchor ?? ""}`).includes(term) ?
+      [{ ...branch, children }] : [];
+  });
+  const visible = term ? filterTree(choices) : choices;
+
+  const activate = (path: number[]) => {
+    setSelection(path);
+    setOpen((prev) => new Set([...prev, ...ancestors(path)]));
+  };
+  const apply = (next: Doc, path: number[], focus: "item" | "label" | "search" = "item") => {
+    if (next === doc) return;
+    onChange(next);
+    // Position keys can move when a branch is reordered. Keep the changed
+    // branch visible without applying old expansion to an unrelated row.
+    setOpen(new Set(ancestors(path)));
+    setSelection(path);
+    setQuery("");
+    requestAnimationFrame(() => {
+      const layout = treeRef.current?.parentElement;
+      const node = focus === "label" ? layout?.querySelector<HTMLElement>("[data-menu-label]") :
+        focus === "search" ? layout?.querySelector<HTMLElement>(".menu-find") :
+          treeRef.current?.querySelector<HTMLElement>(`[data-menu-row="${pathKey(path)}"]`);
+      node?.focus();
+    });
+  };
+  const add = (parent: number[]) => {
+    const owner = parent.length ? itemAt(menu, parent) : undefined;
+    const page = owner?.page || home?.id;
+    if (!page) return;
+    const nextIndex = (parent.length ? owner?.items : menu.items)?.length ?? 0;
+    apply(addItem(doc, menu.id, parent, { label: text("menu.newLink"), page }), [...parent, nextIndex], "label");
+  };
+
+  const navigateRows = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+    const rows = Array.from(treeRef.current?.querySelectorAll<HTMLButtonElement>("[data-menu-row]") ?? []);
+    const current = rows.indexOf(event.currentTarget);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1 :
+      current + (event.key === "ArrowUp" ? -1 : 1);
+    if (rows[next]) rows[next].focus();
+    event.preventDefault();
+  };
+
+  const renderTree = (items: MenuBranch[], listLabel: string) => <ol className="menu-hierarchy" aria-label={listLabel}>
+    {items.map((branch) => {
+      const expanded = branch.children.length > 0 && (!!term || open.has(branch.key));
+      return <li key={branch.key}>
+        <div className="menu-tree-line">
+          {branch.children.length > 0 && !term ? <button className="menu-disclosure" type="button"
+            aria-label={text(expanded ? "menu.collapse" : "menu.expand", { name: branch.label })}
+            title={text(expanded ? "menu.collapse" : "menu.expand", { name: branch.label })}
+            aria-expanded={expanded} onClick={() => setOpen((prev) => {
+              const next = new Set(prev);
+              if (next.has(branch.key)) next.delete(branch.key); else next.add(branch.key);
+              return next;
+            })}><Icon name="forward" size={12} /></button> : <span className="menu-disclosure-space" />}
+          <button className="menu-tree-row" type="button" data-menu-row={branch.key}
+            aria-current={selected?.key === branch.key ? "true" : undefined} title={branch.trail.join(" › ")}
+            onKeyDown={navigateRows} onClick={() => activate(branch.path)}>
+            <Icon name={branch.item.anchor ? "library" : branch.item.page ? "page" : "link"} size={15} />
+            <span><bdi>{branch.label}</bdi></span>
+            {branch.children.length > 0 && <small aria-hidden="true">{number.format(branch.item.items?.length ?? 0)}</small>}
+          </button>
+        </div>
+        {expanded && renderTree(branch.children, text("menu.subLinks", { name: branch.label }))}
+      </li>;
+    })}
+  </ol>;
+
+  const current = selected?.item;
+  const path = selected?.path ?? [];
+  const position = path[path.length - 1];
+  const parent = path.slice(0, -1);
+  const siblings = (parent.length ? itemAt(menu, parent)?.items : menu.items) ?? [];
+  const savedSection = current?.page && current.anchor ? sectionChoice(current.page, current.anchor) : "";
+  const missing = savedSection && !anchors.has(savedSection);
+  const id = useId();
+  return <>
+    <div className="menu-workspace">
+      <label htmlFor={id} className="menu-find-label">{text("menu.find")}</label>
+      <input id={id} type="search" className="menu-find" placeholder={text("menu.find")}
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+      <nav className="menu-tree-pane" ref={treeRef} aria-label={text("menu.hierarchy")}>
+        {visible.length ? renderTree(visible, text("menu.items")) :
+          <p role="status" className="menu-workspace-note">{text(term ? "menu.noMatches" : "menu.emptyLinks")}</p>}
+      </nav>
+      <section className="menu-detail" aria-labelledby={title}>
+        <h3 id={title}><Icon name="link" size={16} />{text("menu.details")}</h3>
+        {selected && current ? <>
+          <nav className="menu-trail" aria-label={text("menu.currentPlacement")}>
+            {selected.trail.map((label, level) => level === path.length - 1 ? <bdi key={level} aria-current="location">{label}</bdi> :
+              <button type="button" key={level} className="link" onClick={() => activate(path.slice(0, level + 1))} title={label}><bdi>{label}</bdi></button>)}
+          </nav>
+          <div className="field compact menu-detail-field">
+            <label htmlFor={`${id}-label`}>{text("menu.labelField")}</label>
+            <input id={`${id}-label`} data-menu-label aria-label={text("menu.itemLabel", { name: selected.label })}
+              value={current.label} onChange={(e) => onChange(updateItem(doc, menu.id, path, { label: e.target.value }))} />
+          </div>
+          <div className="field compact menu-detail-field">
+            <label htmlFor={`${id}-target`}>{text("menu.destination")}</label>
+            <select id={`${id}-target`} aria-label={text("menu.itemLink", { name: selected.label })}
+              value={savedSection || current.page || URL_CHOICE} onChange={(event) => {
+                const value = event.target.value;
+                const [page, anchor] = value.split("#");
+                onChange(updateItem(doc, menu.id, path, value === URL_CHOICE ? { url: current.url || "#" } : { page, anchor }));
+              }}>
+              {doc.pages?.map((p) => <option key={p.id} value={p.id}>{text("menu.pageOption", { page: p.title })}</option>)}
+              {Array.from(anchors, ([key, a]) => <option key={key} value={key}>
+                {text("menu.sectionOption", { anchor: a.anchor, page: a.page })}</option>)}
+              {missing && <option value={savedSection} disabled>{text("menu.sectionMissing", {
+                anchor: current.anchor ?? "", page: pageNames.get(current.page ?? "") ?? current.page ?? "",
+              })}</option>}
               <option value={URL_CHOICE}>{text("menu.web")}</option>
             </select>
-            {!it.page && (
-              <input
-                aria-label={text("menu.address", { name })}
-                placeholder={text("menu.addressPlaceholder")}
-                value={it.url ?? ""}
-                onChange={(e) => onChange(updateItem(doc, menuId, path, { url: e.target.value }))}
-              />
-            )}
-            <div className="menu-item-tools">
-              <button
-                className="icon-button"
-                aria-label={text("menu.moveUp", { name })}
-                title={text("menu.moveUpTitle")}
-                disabled={i === 0}
-                onClick={() => onChange(moveItem(doc, menuId, path, -1))}
-              >
-                <Icon name="up" size={16} />
-              </button>
-              <button
-                className="icon-button"
-                aria-label={text("menu.moveDown", { name })}
-                title={text("menu.moveDownTitle")}
-                disabled={i === props.items.length - 1}
-                onClick={() => onChange(moveItem(doc, menuId, path, 1))}
-              >
-                <Icon name="down" size={16} />
-              </button>
-              <button
-                className="icon-button"
-                aria-label={text("menu.nestNamed", { name })}
-                title={text("menu.nestTitle")}
-                disabled={!canIndent(menu, path)}
-                onClick={() => onChange(indentItem(doc, menuId, path))}
-              >
-                <Icon name="submenu" size={16} /> {text("menu.nest")}
-              </button>
-              <button
-                className="icon-button"
-                aria-label={text("menu.unnestNamed", { name })}
-                title={text("menu.unnestTitle")}
-                disabled={path.length < 2}
-                onClick={() => onChange(outdentItem(doc, menuId, path))}
-              >
-                <Icon name="back" size={16} /> {text("menu.unnest")}
-              </button>
-              <button
-                className="icon-button"
-                aria-label={text("menu.addSubLink", { name })}
-                title={text("menu.addSubLinkTitle")}
-                disabled={path.length >= MAX_DEPTH}
-                onClick={() =>
-                  onChange(addItem(doc, menuId, path, { label: "New link", page: it.page || doc.pages?.[0]?.id || "" }))
-                }
-              >
-                <Icon name="new" size={16} />
-              </button>
-            </div>
-            {it.items && it.items.length > 0 && (
-              <ol className="menu-items nested" aria-label={text("menu.subLinks", { name })}>
-                <Items doc={doc} menuId={menuId} items={it.items} at={path} onChange={onChange} />
-              </ol>
-            )}
-          </li>
-        );
-      })}
-    </>
-  );
+            {!current.page && <input aria-label={text("menu.address", { name: selected.label })}
+              placeholder={text("menu.addressPlaceholder")} value={current.url ?? ""}
+              onChange={(event) => onChange(updateItem(doc, menu.id, path, { url: event.target.value }))} />}
+          </div>
+          <div className="field compact menu-detail-field">
+            <label htmlFor={`${id}-under`}>{text("menu.placeUnder")}</label>
+            <select id={`${id}-under`} value={pathKey(parent)} onChange={(event) => {
+              const destination = event.target.value ? event.target.value.split(".").map(Number) : [];
+              const result = placeUnder(doc, menu, path, destination);
+              apply(result.doc, result.path);
+            }}>
+              <option value="">{text("menu.topLevel")}</option>
+              {flat.filter((branch) => canPlaceUnder(menu, path, branch.path)).map((branch) =>
+                <option key={branch.key} value={branch.key}>{branch.trail.join(" › ")}</option>)}
+            </select>
+          </div>
+          <MenuArtwork key={selected.key} id={id} item={current}
+            canUsePanelImage={path.length === 1 && selected.children.length > 0}
+            onChange={(patch) => onChange(updateItem(doc, menu.id, path, patch))} />
+          <div className="menu-item-tools">
+            <button type="button" aria-label={text("menu.moveUp", { name: selected.label })} title={text("menu.moveUpTitle")}
+              disabled={position === 0} onClick={() => apply(moveItem(doc, menu.id, path, -1), [...parent, position - 1])}>
+              <Icon name="up" size={15} />{text("menu.moveUpTitle")}</button>
+            <button type="button" aria-label={text("menu.moveDown", { name: selected.label })} title={text("menu.moveDownTitle")}
+              disabled={position === siblings.length - 1} onClick={() => apply(moveItem(doc, menu.id, path, 1), [...parent, position + 1])}>
+              <Icon name="down" size={15} />{text("menu.moveDownTitle")}</button>
+            <button type="button" aria-label={text("menu.nestNamed", { name: selected.label })} title={text("menu.nestTitle")}
+              disabled={!canIndent(menu, path)} onClick={() =>
+                apply(indentItem(doc, menu.id, path), [...parent, position - 1, siblings[position - 1].items?.length ?? 0])}>
+              <Icon name="submenu" size={15} />{text("menu.nest")}</button>
+            <button type="button" aria-label={text("menu.unnestNamed", { name: selected.label })} title={text("menu.unnestTitle")}
+              disabled={path.length < 2} onClick={() =>
+                apply(outdentItem(doc, menu.id, path), [...path.slice(0, -2), parent[parent.length - 1] + 1])}>
+              <Icon name="back" size={15} />{text("menu.unnest")}</button>
+          </div>
+          <div className="menu-item-tools menu-item-secondary">
+            <button type="button" aria-label={text("menu.addSubLink", { name: selected.label })} title={text("menu.addSubLinkTitle")}
+              disabled={path.length >= MAX_DEPTH || !home} onClick={() => add(path)}>
+              <Icon name="new" size={15} />{text("menu.addSubLinkShort")}</button>
+            <button type="button" className="danger" aria-label={text("menu.removeLink", { name: selected.label })}
+              onClick={async () => {
+                if (selected.children.length && !(await askConfirm(text("menu.removeBranchAsk", { name: selected.label }), {
+                  ok: text("menu.removeLinkShort"), danger: true,
+                }))) return;
+                const select = siblings.length > 1 ? [...parent, Math.min(position, siblings.length - 2)] : parent;
+                apply(removeItem(doc, menu.id, path), select, select.length ? "item" : "search");
+              }}><Icon name="trash" size={15} />{text("menu.removeLinkShort")}</button>
+          </div>
+        </> : <p className="menu-workspace-note">{text("menu.selectOrAdd")}</p>}
+      </section>
+    </div>
+    <div className="tool-row">
+      <button type="button" onClick={() => add([])} disabled={!home}>{text("menu.addLink")}</button>
+      {unlinked.length > 0 && <button type="button" onClick={() => {
+        // One edit keeps adding many pages just as cheap as adding one.
+        const next = editMenu(doc, menu.id, (items) => {
+          for (const p of unlinked) items.push({ label: p.title, page: p.id });
+        });
+        apply(next, [menu.items?.length ?? 0]);
+      }} title={unlinked.map((p) => p.title).join(", ")}>
+        {text("menu.addMissing", { count: number.format(unlinked.length) })}</button>}
+    </div>
+  </>;
+}
+
+const rasterFile = (name: string) => /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp|gif|avif)$/.test(name) && !name.includes("..");
+
+function MenuArtwork({ id, item, canUsePanelImage, onChange }: {
+  id: string; item: MenuItem; canUsePanelImage: boolean;
+  onChange: (patch: Pick<MenuItem, "icon" | "panelImage">) => void;
+}) {
+  const { text } = useText();
+  const assets = useAssetsContext();
+  const images = assets?.list.filter((asset) => asset.kind === "image" && rasterFile(asset.name)) ?? [];
+  const imageName = assetOf(item.panelImage ?? "");
+  const exists = images.some(({ name }) => name === imageName);
+
+  return <details className="menu-artwork">
+    <summary>{text("menu.artwork")}</summary>
+    <p className="muted small">{text("menu.artworkHint")}</p>
+    <IconField value={item.icon ?? ""} onChange={(icon) => onChange({ icon })} />
+    {!!item.icon && <button type="button" onClick={() => onChange({ icon: "" })}>{text("menu.removeIcon")}</button>}
+    {canUsePanelImage && <div className="field compact menu-detail-field">
+      <label htmlFor={`${id}-panel-image`}>{text("menu.panelImage")}</label>
+      <select id={`${id}-panel-image`} aria-describedby={`${id}-panel-image-hint`} value={imageName}
+        onChange={(event) => onChange({ panelImage: event.target.value ? assetRef(event.target.value) : "" })}>
+        <option value="">{text("asset.none")}</option>
+        {!!imageName && !exists && <option disabled value={imageName}>{text("menu.panelImageMissing", { name: imageName })}</option>}
+        {images.map(({ name }) => <option value={name} key={name}>{name}</option>)}
+      </select>
+      {exists && <img className="menu-artwork-preview" src={assets?.url(imageName)} alt="" />}
+      <small id={`${id}-panel-image-hint`} className="muted">{text("menu.panelImageHint")}</small>
+    </div>}
+    {!canUsePanelImage && !!item.panelImage && <button type="button"
+      onClick={() => onChange({ panelImage: "" })}>{text("menu.removePanelImage")}</button>}
+  </details>;
 }

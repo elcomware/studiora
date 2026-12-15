@@ -9,6 +9,12 @@ or a [Drupal 11 theme](docs/DRUPAL-EXPORT.md). These are export targets, not
 separate live environments inside Studiora. Joomla remains on the
 [roadmap](docs/ROADMAP.md).
 
+**Start a site.** Open **New Project**, name the website and choose where
+its folder will go. The default is a blank website with WordPress for preview.
+Open **Platform and starter** to change either one, then choose **Create and open
+editor**. In server mode, the path is a folder on the computer running Studiora,
+not necessarily the one showing the browser.
+
 Each project builds one of three things, for a home CMS chosen in New Project:
 
 | Kind | You build | Export |
