@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
 
@@ -87,10 +88,11 @@ func (w *blockWriter) node(n design.Node) {
 		w.group(n)
 	case design.NodeColumns:
 		attrs := map[string]any{}
+		width := blockContainerWidth(n, attrs)
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
-		w.raw(`<div class="` + join("wp-block-columns", c) + `"` + id + `>`)
+		w.raw(`<div class="` + join(join("wp-block-columns", width), c) + `"` + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")
@@ -260,6 +262,23 @@ func (w *blockWriter) node(n design.Node) {
 	}
 }
 
+// blockContainerWidth preserves WordPress's own Wide and Full toolbar attributes.
+func blockContainerWidth(n design.Node, attrs map[string]any) string {
+	class := stylecss.ContainerWidthClass(n)
+	if class == "" {
+		return ""
+	}
+	switch width := n.Prop("containerWidth"); width {
+	case "wide", "full":
+		// Let the native alignment control remain authoritative after export.
+		attrs["align"] = width
+		return "align" + width
+	default:
+		attrs["className"] = class
+		return class
+	}
+}
+
 func (w *blockWriter) group(n design.Node) {
 	attrs := map[string]any{}
 	tag := n.Prop("tag")
@@ -295,7 +314,7 @@ func (w *blockWriter) group(n design.Node) {
 	default:
 		attrs["layout"] = map[string]any{"type": "default"}
 	}
-	classes := []string{"wp-block-group"}
+	classes := []string{join("wp-block-group", blockContainerWidth(n, attrs))}
 	if c := classed(n, attrs); c != "" {
 		classes = append(classes, c)
 	}

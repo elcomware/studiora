@@ -126,6 +126,22 @@ export function NodeInspector(props: {
       }}
     />
   );
+  const widthPresets = (node.type === "group" || node.type === "columns") && (
+    <div className="field">
+      <label htmlFor={`${id}-container-width`}>{text("inspector.containerWidth")}</label>
+      <select id={`${id}-container-width`} value={node.props?.containerWidth ?? ""}
+        aria-describedby={`${id}-container-width-help`}
+        onChange={(e) => props.onChange(setProp(doc, path, "containerWidth", e.target.value))}>
+        <option value="">{text("inspector.widthDefault")}</option>
+        <option value="content">{text("inspector.widthContent")}</option>
+        <option value="wide">{text("inspector.widthWide")}</option>
+        <option value="full">{text("inspector.widthFull")}</option>
+      </select>
+      <p id={`${id}-container-width-help`} className="muted small">{text(
+        node.props?.containerWidth === "full" ? "inspector.widthFullHelp" : "inspector.widthPresetHelp"
+      )}</p>
+    </div>
+  );
   const columnControls = node.type === "columns" && (
     <div className="field">
       <span id="row-layout-label">{text("inspector.cells")}</span>
@@ -249,9 +265,10 @@ export function NodeInspector(props: {
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
               layout: <>
-                {(layoutFields.length > 0 || columnControls) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                {(layoutFields.length > 0 || columnControls || widthPresets) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
+                  {widthPresets}
                   {layoutFields.map(renderField)}
                   {columnControls}
                   {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}

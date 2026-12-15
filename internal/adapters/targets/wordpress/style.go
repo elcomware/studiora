@@ -138,6 +138,14 @@ func customCSS(d *design.Document) string {
 	if t.ScrollToTop {
 		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")"))
 	}
+	b.WriteString(`:root .is-layout-constrained > .wp-block-post-content:where(:has(> :is(.wp-block-group, .wp-block-columns):is(.alignwide, .alignfull))) { max-width: none; }
+`)
+	b.WriteString(stylecss.ContainerWidthCSS(
+		":root .studiora-width-content:where(:not(.alignwide, .alignfull))",
+		":root :where(.wp-block-group, .wp-block-columns).alignwide",
+		":root :where(.wp-block-group, .wp-block-columns).alignfull",
+		"--wp--style--global--content-size", "--wp--style--global--wide-size",
+	))
 	b.WriteString(stylecss.WaveDividerCSS(":root .wp-block-separator:where(.is-style-wave)"))
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))

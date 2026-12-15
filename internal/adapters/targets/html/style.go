@@ -207,6 +207,9 @@ body > :not(.skip-link) + *,
 }
 }
 `)
+	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, pageContentWidths, stylecss.ContainerWidthCSS(
+		".studiora-width-content", ".studiora-width-wide", ".studiora-width-full", "--content-width", "--wide-width",
+	))
 	elementRules(&b, t, preview)
 	b.WriteString(stylecss.WaveDividerCSS(".separator:where(.is-style-wave)"))
 	nodeRules(&b, d, preview)
@@ -223,3 +226,9 @@ body > :not(.skip-link) + *,
 	}
 	return b.String()
 }
+
+// The generated page content slot may sit inside a constrained template group.
+// When a direct page block opts into Wide or Full, expand just that slot;
+// its default-width children stay constrained by the slot’s own layout.
+const pageContentWidths = `.is-constrained > .content:where(:has(> :is(.studiora-width-wide, .studiora-width-full))) { max-width: none; }
+`

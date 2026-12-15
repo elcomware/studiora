@@ -399,7 +399,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if tag == "" || tag == "main" {
 			tag = "div"
 		}
-		classes := []string{"group", sc, backgroundVideoClass(video)}
+		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}
@@ -421,7 +421,7 @@ func (r *renderer) node(np string, n design.Node) {
 		r.writeBackgroundVideo(video)
 		r.w("</%s>", tag)
 	case design.NodeColumns:
-		r.w("<div%s%s>\n", classAttr("columns", sc, backgroundVideoClass(video)), m)
+		r.w("<div%s%s>\n", classAttr("columns", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")

@@ -134,3 +134,21 @@ func TestStyleClassIsStable(t *testing.T) {
 		t.Error("a node without style must get no class")
 	}
 }
+
+func TestContainerWidthPresets(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{"containerWidth": "full"}, Children: []design.Node{
+		{Type: design.NodeGroup, Props: map[string]string{"containerWidth": "content"}},
+		{Type: design.NodeColumns, Props: map[string]string{"containerWidth": "wide"}, Children: []design.Node{{Type: design.NodeColumn}}},
+	}})
+	b := compile(t, ports.Source{Design: d})
+	page, css := string(b.Files["site/index.html"]), string(b.Files["site/"+Stylesheet])
+	for _, want := range []string{"group studiora-width-full", "group studiora-width-content", "columns studiora-width-wide"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %q from page", want)
+		}
+	}
+	if !strings.Contains(css, "--studiora-container-limit: min(100%, var(--content-width))") || !strings.Contains(css, "--studiora-container-limit: min(100%, var(--wide-width))") || !strings.Contains(css, "--studiora-container-limit: 100%") {
+		t.Error("presets must use theme widths and never add viewport units")
+	}
+}

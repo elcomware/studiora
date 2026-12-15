@@ -199,3 +199,19 @@ func TestShortPageFooterUsesNativeTemplatePart(t *testing.T) {
 		t.Fatal("the exported shell should expand only when content precedes a site footer")
 	}
 }
+
+func TestContainerWidthPresetsUseNativeBlockAlignment(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{"containerWidth": "full"}, Children: []design.Node{
+		{Type: design.NodeGroup, Props: map[string]string{"containerWidth": "content"}},
+		{Type: design.NodeColumns, Props: map[string]string{"containerWidth": "wide"}, Children: []design.Node{{Type: design.NodeColumn}}},
+	}})
+	b := compileStarterTheme(t, d)
+	part := string(b.Files["my-site/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "container widths", part)
+	for _, want := range []string{`"align":"full"`, `"align":"wide"`, "wp-block-group alignfull", "wp-block-columns alignwide", `"className":"studiora-width-content"`} {
+		if !strings.Contains(part, want) {
+			t.Errorf("missing %q from native blocks", want)
+		}
+	}
+}

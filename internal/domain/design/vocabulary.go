@@ -95,15 +95,18 @@ var ItemAlignmentTypes = []NodeType{
 	NodeImage, NodeVideo, NodeList, NodeQuote, NodeTable, NodeIcon, NodeSeparator, NodeSpacer,
 }
 
+var containerWidthValues = []string{"", "content", "wide", "full"}
+
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems"}, Allowed: map[string][]string{
-		"tag":        {"", "div", "header", "footer", "main", "section", "aside", "nav"},
-		"layout":     {"", "stack", "row", "constrained"},
-		"justify":    {"", "start", "center", "end", "space-between"},
-		"alignItems": alignItemsValues,
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{
+		"tag":            {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+		"layout":         {"", "stack", "row", "constrained"},
+		"justify":        {"", "start", "center", "end", "space-between"},
+		"alignItems":     alignItemsValues,
+		"containerWidth": containerWidthValues,
 	}},
-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems"}, Allowed: map[string][]string{"alignItems": alignItemsValues}},
+	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues}},
 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height"}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
