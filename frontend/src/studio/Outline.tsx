@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { spec, type DNode, type Page } from "./doc";
 import { Icon, type IconName } from "./icons";
@@ -24,52 +24,107 @@ function OutlineLabel({ icon, label }: { icon: IconName; label: string }) {
   </span>;
 }
 
-export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd, onRegions }: {
+function OutlineShortcut({ name, help, onClick }: {
+  name: string; help: string; onClick: () => void;
+}) {
+  const id = useId();
+  const [dismissed, dismiss] = useState(false);
+  return <span className="outline-shortcut" data-dismissed={dismissed || undefined}
+    onPointerEnter={() => dismiss(false)}>
+    <button type="button" aria-label={name} aria-describedby={id} onClick={onClick}
+      onFocus={() => dismiss(false)} onKeyDown={(e) => { if (e.key === "Escape") dismiss(true); }}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 3v10M3 8h10" /></svg>
+    </button>
+    <span id={id} className="outline-tooltip" role="tooltip">{help}</span>
+  </span>;
+}
+
+export function OutlineSearch({ label, value, onChange, className = "page-find" }: {
+  label: string; value: string; onChange: (value: string) => void; className?: string;
+}) {
+  return <input className={className} type="search" placeholder={label} aria-label={label}
+    value={value} onChange={(e) => onChange(e.target.value)}
+    onKeyDown={(e) => { if (e.key === "Escape" && value && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onChange(""); } }} />;
+}
+
+export const normalizeOutlineSearch = (value: string) =>
+  value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").trim();
+
+export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: {
   pages: Page[] | null | undefined;
   activeId: string | undefined;
   filter: string;
   onFind: (filter: string) => void;
   onPage: (id: string) => void;
   onAdd: () => void;
-  onRegions?: () => void;
 }) {
   const { text } = useText();
   const metaPrefix = useId();
-  const query = filter.trim().toLowerCase();
-  const matches = (pages ?? []).filter((p) => p.title.toLowerCase().includes(query));
+  const query = normalizeOutlineSearch(filter);
+  const matches = useMemo(() => (pages ?? []).filter((p) =>
+    !query || normalizeOutlineSearch(`${p.title} / ${p.slug}`).includes(query)), [pages, query]);
   return (
     <section className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
-      <input className="page-find" type="search" placeholder={text("studio.findPage")} aria-label={text("studio.findPage")}
-        value={filter} onChange={(e) => onFind(e.target.value)} />
-      <div className="outline-page-actions">
-        <button className="outline-add" type="button" onClick={onAdd}>
-          <OutlineLabel icon="pageAdd" label={text("studio.addPage")} />
-        </button>
-        {!query && onRegions && <button type="button" className="outline-regions" onClick={onRegions}>
-          <OutlineLabel icon="part" label={text("studio.outlineRegions")} />
-        </button>}
+      <div className="outline-page-toolbar">
+        <OutlineSearch label={text("studio.findPage")} value={filter} onChange={onFind} />
+        <div className="outline-page-actions">
+          <OutlineShortcut name={text("studio.addPage")} help={text("studio.outlineAddHelp")} onClick={onAdd} />
+        </div>
       </div>
-      <ul className="tree">
-        {matches.map((p, index) => (
-          <li key={p.id}>
-            <button className={p.id === activeId ? "row active outline-page" : "row outline-page"}
-              aria-current={p.id === activeId ? "page" : undefined} aria-label={p.title}
-              aria-describedby={`${metaPrefix}-${index}`} title={p.title} onClick={() => onPage(p.id)}>
-              <OutlineLabel icon="page" label={p.title} />
-              <small className="outline-page-meta" id={`${metaPrefix}-${index}`}>
-                {p.home && <span>{text("studio.home")}</span>}
-                <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
-              </small>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {!matches.length && <div className="outline-empty">
-        <p role="status">{text(query ? "studio.outlineNoMatches" : "studio.outlineNoPages")}</p>
-        {query && <button className="link" onClick={() => onFind("")}>{text("studio.outlineClear")}</button>}
-      </div>}
+      <div className="outline-scroll">
+        <ul className="tree">
+          {matches.map((p, index) => (
+            <li key={p.id}>
+              <button className={p.id === activeId ? "row active outline-page" : "row outline-page"}
+                aria-current={p.id === activeId ? "page" : undefined} aria-label={p.title}
+                aria-describedby={`${metaPrefix}-${index}`} title={p.title} onClick={() => onPage(p.id)}>
+                <OutlineLabel icon="page" label={p.title} />
+                {p.id === activeId && <svg className="outline-current-check" width="14" height="14" viewBox="0 0 16 16"
+                  aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m3.5 8 3 3 6-6" />
+                </svg>}
+                <small className="outline-page-meta" id={`${metaPrefix}-${index}`}>
+                  {p.home && <span>{text("studio.home")}</span>}
+                  <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!matches.length && <div className="outline-empty">
+          <p role="status">{text(query ? "studio.outlineNoMatches" : "studio.outlineNoPages")}</p>
+          {query && <button className="link" onClick={() => onFind("")}>{text("studio.outlineClear")}</button>}
+        </div>}
+      </div>
     </section>
   );
+}
+
+function nodeContent(node: DNode): string {
+  return (node.type === "details" ? node.props?.summary : node.props?.text)?.trim().replace(/\s+/g, " ") ?? "";
+}
+
+export function matchingOutlinePaths(nodes: DNode[] | null, scope: string, query: string,
+  caption: (text: string) => string, details?: (node: DNode) => ReactNode): Set<string> {
+  const paths = new Set<string>();
+  const visit = (entries: DNode[] | null | undefined, parent: string) => {
+    let matched = false;
+    entries?.forEach((node, index) => {
+      const path = `${parent}/${index}`;
+      const childMatches = visit(node.children, path);
+      const description = details?.(node);
+      const words = [node.type, caption(spec(node.type)?.label ?? node.type), nodeContent(node),
+        node.props?.anchor ? `#${node.props.anchor}` : "", node.props?.alt,
+        typeof description === "string" ? description : ""];
+      if (childMatches || normalizeOutlineSearch(words.join(" ")).includes(query)) {
+        paths.add(path);
+        matched = true;
+      }
+    });
+    return matched;
+  };
+  visit(nodes, scope);
+  return paths;
 }
 
 type NodeOutlineProps = {
@@ -82,24 +137,37 @@ type NodeOutlineProps = {
   onMove?: (path: string) => void;
 };
 
-export function NodeOutline({ nodes, scope, selected, onSelect, renderNodeDetails, dragMove, onMove }: NodeOutlineProps) {
+export function NodeOutline({ filter = "", ...props }: NodeOutlineProps & { filter?: string }) {
+  const { caption, text } = useText();
+  const query = normalizeOutlineSearch(filter);
+  const paths = useMemo(() => query
+    ? matchingOutlinePaths(props.nodes, props.scope, query, caption, props.renderNodeDetails)
+    : undefined, [query, props.nodes, props.scope, caption, props.renderNodeDetails]);
+  return paths?.size === 0
+    ? <p className="outline-empty" role="status">{text("studio.outlineNoElementsMatch")}</p>
+    : <OutlineBranch {...props} paths={paths} />;
+}
+
+type BranchProps = NodeOutlineProps & { paths?: ReadonlySet<string> };
+
+function OutlineBranch({ nodes, scope, paths, ...props }: BranchProps) {
   if (!nodes?.length) return null;
   return <ul className="tree outline-nodes">{nodes.map((node, index) => {
     const path = `${scope}/${index}`;
-    return <OutlineNode key={path} node={node} path={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />;
+    return !paths || paths.has(path) ? <OutlineNode key={path} {...props} node={node} path={path} paths={paths} /> : null;
   })}</ul>;
 }
 
-function OutlineNode({ node, path, selected, onSelect, renderNodeDetails, dragMove, onMove }: Omit<NodeOutlineProps, "nodes" | "scope"> & {
+function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove }: Omit<BranchProps, "nodes" | "scope"> & {
   node: DNode; path: string;
 }) {
   const { text, caption } = useText();
   const [choice, setChoice] = useState<{ selection: string; open: boolean }>();
-  const hasChildren = Boolean(node.children?.length);
+  const hasChildren = Boolean(node.children?.some((_, index) => !paths || paths.has(`${path}/${index}`)));
   const activeDescendant = selected.startsWith(`${path}/`);
-  const open = choice?.selection === selected ? choice.open : activeDescendant;
+  const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
   const kind = caption(spec(node.type)?.label ?? node.type);
-  const content = (node.type === "details" ? node.props?.summary : node.props?.text)?.trim().replace(/\s+/g, " ");
+  const content = nodeContent(node);
   const label = content ? `${kind}: ${content.slice(0, 100)}` : kind;
   const details = renderNodeDetails?.(node);
   const detailsId = useId();
@@ -110,7 +178,7 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails, dragMo
       onDrop={dragMove && ((event) => dragMove.drop(event.nativeEvent, path, event.currentTarget))}>
       {hasChildren ? <button className="outline-disclosure" type="button" aria-expanded={open}
         aria-label={text(open ? "studio.outlineCollapse" : "studio.outlineExpand", { name: label })}
-        onClick={() => setChoice({ selection: selected, open: !open })}>
+        disabled={!!paths} onClick={() => setChoice({ selection: selected, open: !open })}>
         <Icon name="forward" size={12} />
       </button> : <span className="outline-disclosure-spacer" aria-hidden="true" />}
       <button className={selected === path ? "row active" : "row"} type="button"
@@ -127,6 +195,6 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails, dragMo
         <span aria-hidden="true">↕</span>
       </button>}
     </div>
-    {hasChildren && open && <NodeOutline nodes={node.children ?? null} scope={path} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
+    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
   </li>;
 }

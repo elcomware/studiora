@@ -57,7 +57,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   const pageRow = page.locator('.editor-outline-pages [aria-current="page"]');
   const selectedNode = page.locator('.editor-page-structure .outline-nodes .outline-nodes [aria-current="true"]');
   for (const row of [pageRow, selectedNode]) {
-    const icon = row.locator("svg");
+    const icon = row.locator(".outline-label svg");
     const label = row.locator(".outline-clip");
     await expect(icon).toBeVisible({ timeout: 3000 });
     await expect(icon).toHaveAttribute("aria-hidden", "true");
@@ -84,10 +84,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(tabsTop - panelTop, "selection context leaves room for actual properties").toBeLessThan(95);
   await expect(selectedNode.locator(".outline-clip")).toHaveText("What we do");
   await expect(selectedNode).toHaveAccessibleName("Heading: What we do");
-  const pageActions = page.locator(".outline-page-actions");
-  const addPageAction = await pageActions.getByRole("button", { name: "Add page", exact: true }).boundingBox();
-  const regionsAction = await pageActions.getByRole("button", { name: "Page regions", exact: true }).boundingBox();
-  expect(addPageAction && regionsAction && Math.abs(addPageAction.y - regionsAction.y)).toBe(0);
+  const toolbar = page.locator(".outline-page-toolbar");
+  await expect(toolbar.getByRole("button", { name: "Add page", exact: true })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Page regions", exact: true })).toHaveCount(0);
+  await expect(pageRow.locator(".outline-current-check")).toBeVisible();
+  await expect(pageRow).toHaveCSS("border-inline-start-width", "0px");
 
   // Found in the native window: the rich-text field looked like plain text.
   await expect(text).toHaveCSS("border-top-style", "solid");
@@ -249,7 +250,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // in Pages › Templates and parts.
   await expect(page.locator("aside.pages summary")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Find a page" }).fill("abo");
-  await expect(page.locator("aside.pages .tree .row")).toHaveCount(1);
+  await expect(page.locator("aside.pages .editor-outline-pages .tree .row")).toHaveCount(1);
+  await expect(page.getByRole("searchbox", { name: "Find an element" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Find a page" }).fill("");
   await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="templates-parts"]').click();

@@ -24,7 +24,6 @@
   color: var(--muted);
 }
 .outline-label .icon-fill { display: none; }
-.outline-page.active .outline-label > .icon,
 .outline-node-line > .active .outline-label > .icon { color: var(--accent); }
 .outline-page.active .outline-label { font-weight: 600; }
 .outline-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -40,19 +39,38 @@
 }
 .outline-page-meta span + span { border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
 .outline-page-meta [data-state="draft"] { font-weight: 600; }
-.outline-page-actions {
-  display: grid;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
-  gap: 4px;
-  margin-block-end: 6px;
+/* Keep the page list from pushing the active tree below the fold. */
+.studio .pages:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+.pages > .panel-head { flex: none; }
+.editor-outline-pages, .editor-page-structure { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; }
+.editor-outline-pages { flex: 0 1 auto; max-block-size: 42%; }
+.editor-page-structure { flex: 1 1 auto; }
+.outline-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; min-block-size: 0; min-inline-size: 0; }
+.outline-page-toolbar { display: flex; align-items: center; gap: 4px; margin-block-end: 4px; flex: none; }
+.editor-outline-pages .page-find, .editor-page-structure .page-find { min-inline-size: 0; margin: 0; }
+.editor-page-structure > .page-find { margin-block: 3px 6px; flex: none; }
+.outline-page-actions { display: flex; gap: 2px; flex: none; }
+.outline-shortcut { display: flex; position: relative; }
+.outline-shortcut button {
+  display: grid; place-items: center; inline-size: 26px; block-size: 26px; padding: 0; border-radius: 2px;
+  background: transparent; border-color: transparent; color: var(--muted);
 }
-.outline-page-actions button { width: 100%; padding: 3px 4px; min-height: 27px; margin: 0; text-align: start; }
-.outline-page-actions .outline-label { white-space: nowrap; column-gap: 3px; }
-.outline-page-actions .outline-clip { white-space: normal; line-height: 1.2; }
+.outline-shortcut button:is(:hover, :focus-visible) { background: var(--hover); border-color: var(--line); color: var(--accent); }
+.outline-shortcut .outline-tooltip {
+  position: absolute; inset-block-start: calc(100% + 3px); inset-inline-end: 0; z-index: 3;
+  width: 142px; padding: 6px 8px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 3px 9px #0002;
+  font-size: 11px; line-height: 1.35; visibility: hidden;
+}
+.outline-shortcut:not([data-dismissed]):is(:hover, :has(button:focus-visible)) .outline-tooltip { visibility: visible; }
+.outline-shortcut .outline-tooltip::before {
+  content: ""; position: absolute; inset-block-end: 100%; inset-inline: 0; block-size: 4px;
+}
 .editor-outline-pages .tree { margin-block-end: 0; }
-.editor-outline-pages .tree .outline-page.active,
+.editor-outline-pages .tree .outline-page { position: relative; border-inline-start: 0; padding-inline-end: 21px; }
+.editor-outline-pages .tree .outline-page.active { background: var(--hover); color: var(--text); }
+.outline-current-check { position: absolute; inset-inline-end: 4px; inset-block-start: 5px; color: var(--muted); }
 .outline-node-line > .row.active { border-inline-start: 2px solid var(--accent); }
-.editor-outline-pages .tree .outline-page:not(.active),
 .outline-node-line > .row:not(.active) { border-inline-start: 2px solid transparent; }
 .outline-empty { padding: 0 6px 8px; color: var(--muted); font-size: 12px; }
 .outline-empty p { margin: 2px 0 4px; }
@@ -207,18 +225,6 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   }
 }
-
-.outline-regions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  inline-size: 100%;
-  margin-block-start: 5px;
-  text-align: start;
-  padding: 5px 6px;
-  color: var(--ink);
-}
-.outline-regions > .icon { color: var(--muted); }
 
 .box-alignment-buttons { display: flex; flex-wrap: wrap; gap: 3px; }
 .box-alignment-buttons button { min-width: 27px; min-height: 27px; padding: 3px; display: grid; place-items: center; }

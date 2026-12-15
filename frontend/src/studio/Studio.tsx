@@ -38,7 +38,7 @@ import { Icon, type IconName } from "./icons";
 import { NodeInspector } from "./Inspector";
 import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
-import { NodeOutline, PageOutline } from "./Outline";
+import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive } from "./live";
 import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
@@ -163,6 +163,7 @@ export function Studio(props: StudioProps) {
   }, []);
 
   const [pageFilter, setPageFilter] = useState("");
+  const [elementSearch, setElementSearch] = useState({ pageId: "", value: "" });
   // Rulers, guides and grid: switched on and off from the bottom bar, kept per
   // project on this computer (they are a working aid, not part of the design).
   const viewKey = `studiora.view.${props.dir}`;
@@ -543,6 +544,17 @@ export function Studio(props: StudioProps) {
     ] },
   ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
 
+  const createPage = useCallback(async () => {
+    if (!doc) return;
+    const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
+    if (!title) return;
+    const result = addPage(doc, title);
+    edit(result.doc, "");
+    setPageFilter("");
+    setPageId(result.id);
+    setPostViewState("");
+  }, [doc, edit, text]);
+
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
@@ -562,13 +574,7 @@ export function Studio(props: StudioProps) {
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
       openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
-      addPage: async () => {
-        const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-        if (!title) return;
-        const r = addPage(doc, title);
-        edit(r.doc, "");
-        setPageId(r.id);
-      },
+      addPage: createPage,
       deletePage: async () => {
         if (!page || page.home) return;
         if (
@@ -607,7 +613,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
 
   if (loadError)
     return (
@@ -790,31 +796,24 @@ export function Studio(props: StudioProps) {
               pages={doc.pages}
               activeId={page?.id}
               filter={pageFilter}
-              onRegions={() => {
-                const regions = document.getElementById("tab-regions");
-                regions?.focus();
-                regions?.click();
-              }}
               onFind={setPageFilter}
               onPage={(id) => {
                 setPageId(id);
                 setPostViewState("");
                 setSelected("");
               }}
-              onAdd={async () => {
-                const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-                if (!title) return;
-                const r = addPage(doc, title);
-                edit(r.doc, "");
-                setPageId(r.id);
-                setPostViewState("");
-              }}
+              onAdd={createPage}
             />
-            {page && !postView && !pageFilter.trim() && (
+            {page && !postView && (
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
+                {page.nodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
+                  value={elementSearch.pageId === page.id ? elementSearch.value : ""}
+                  onChange={(value) => setElementSearch({ pageId: page.id, value })} />}
+                <div className="outline-scroll">
                 {page.nodes?.length ? (
                   <NodeOutline
+                    filter={elementSearch.pageId === page.id ? elementSearch.value : ""}
                     nodes={page.nodes}
                     scope={`page:${page.id}`}
                     selected={selected}
@@ -824,6 +823,7 @@ export function Studio(props: StudioProps) {
                     renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
                   />
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
+                </div>
               </section>
             )}
           </aside>
