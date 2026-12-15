@@ -42,7 +42,9 @@ export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetCh
         <table className="export-capability-table">
           <thead><tr>
             <th scope="col">{text("export.capabilityFeature")}</th>
-            {result.targets.map((target) => <th key={target.id} scope="col">{target.name}</th>)}
+            {result.targets.map((target) => <th key={target.id} scope="col">
+              {target.name}{target.targetVersion && <small className="muted">{target.targetVersion}</small>}
+            </th>)}
           </tr></thead>
           <tbody>{result.rows.map((row) => <tr key={row.feature}>
             <th scope="row">{features[row.feature] ? text(features[row.feature]) : row.feature}</th>

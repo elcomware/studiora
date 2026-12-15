@@ -31,3 +31,46 @@ func TestUnsupportedSettingsUsesConfiguredFieldsAndAdapterNotes(t *testing.T) {
 		t.Fatalf("configured unsupported fields: got %v, want %v", got, want)
 	}
 }
+
+func TestCapabilityRangesUseThePinnedHomeVersion(t *testing.T) {
+	info := TargetInfo{
+		CapabilityVersionPin: "sample",
+		Pins:                 map[string]string{"sample": "12.0"},
+		Capabilities: []Capability{
+			{Feature: "always", Support: CapabilityNative},
+			{Feature: "bounded", Support: CapabilityCompanion, Companion: "Example", Note: "Install Example.",
+				Since: "11.2", Before: "13"},
+		},
+	}
+	if version := info.EffectiveCapabilityVersion(map[string]string{"sample": "11.10.2"}, true); version != "11.10.2" {
+		t.Fatalf("project version not preferred: %q", version)
+	}
+	if version := info.EffectiveCapabilityVersion(map[string]string{"sample": "9.7"}, false); version != "12.0" {
+		t.Fatalf("non-home destination borrowed the home pin: %q", version)
+	}
+	for _, check := range []struct {
+		version string
+		want    CapabilitySupport
+		length  int
+	}{
+		{"11.1.9", CapabilityNone, 2},
+		{"11.2", CapabilityCompanion, 2},
+		{"11.10.2", CapabilityCompanion, 2},
+		{"13.0", CapabilityNone, 2},
+		{"", "", 1},
+		{"12.0-beta", "", 1},
+	} {
+		t.Run(check.version, func(t *testing.T) {
+			got := info.CapabilitiesAt(check.version)
+			if len(got) != check.length || got[0].Feature != "always" {
+				t.Fatalf("wrong verified ranges for %q: %#v", check.version, got)
+			}
+			if check.length > 1 && (got[1].Support != check.want || (got[1].Support == CapabilityNone && got[1].Companion != "")) {
+				t.Fatalf("incorrect range state for %q: %#v", check.version, got[1])
+			}
+		})
+	}
+	if info.Capabilities[1].Support != CapabilityCompanion {
+		t.Fatal("choosing a project version modified the adapter's original catalogue")
+	}
+}

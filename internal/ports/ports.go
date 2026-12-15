@@ -54,7 +54,8 @@ type TargetInfo struct {
 	Status      TargetStatus   `json:"status"`
 	Kinds       []project.Kind `json:"kinds"`
 	// Capabilities are the destination features declared by its adapter.
-	Capabilities []Capability `json:"capabilities,omitempty"`
+	Capabilities         []Capability `json:"capabilities,omitempty"`
+	CapabilityVersionPin string       `json:"-"`
 	// Live reports whether the target has a runtime for previewing on the
 	// real CMS (WordPress via Playground); the canvas preview always works.
 	Live bool `json:"live"`
@@ -96,6 +97,9 @@ type Source struct {
 	// the menu and front page work there). Exports never set it; content
 	// export is its own feature.
 	Live bool
+	// TargetVersion is the known destination version used for compatibility.
+	// It is not the version number of the exported design package.
+	TargetVersion string
 	// Year is the current year, for copyright lines. The application reads
 	// the clock so that Compile stays pure.
 	Year int

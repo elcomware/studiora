@@ -51,6 +51,7 @@ test("website settings panes keep one dialog size and deep links focus compact a
   await exports.getByText("Compare export features", { exact: true }).click();
   const table = exports.getByRole("table");
   await expect(table.getByRole("columnheader", { name: "Drupal", exact: true })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: /^WordPress 7\.2/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /^Search and sharing/ }).getByRole("cell", { name: "Not included", exact: true })).toBeVisible();
   await expect(table.getByRole("row", { name: /^Storefront layouts/ })).toHaveCount(0);
   await exports.getByRole("checkbox", { name: "Only features used in this project" }).uncheck();

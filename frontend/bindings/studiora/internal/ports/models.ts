@@ -14,6 +14,8 @@ export interface Capability {
     "support": CapabilitySupport;
     "note"?: string;
     "companion"?: string;
+    "since"?: string;
+    "before"?: string;
 }
 
 /**

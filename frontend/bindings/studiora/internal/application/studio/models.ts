@@ -112,6 +112,7 @@ export interface TargetChoice {
     "usable": boolean;
     "reason"?: string;
     "home": boolean;
+    "targetVersion"?: string;
 }
 
 /**

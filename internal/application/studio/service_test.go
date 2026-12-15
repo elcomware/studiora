@@ -3,6 +3,7 @@ package studio
 import (
 	"archive/zip"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -372,4 +373,58 @@ func TestExportToAChosenFolder(t *testing.T) {
 			t.Errorf("dest %q accepted", bad)
 		}
 	}
+}
+
+func TestExportReportAndStudioChoiceUseTheStoredHomeVersion(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	m, err := e.studio.Store.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Pins[wordpress.ID] = "6.5.9"
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(project.Layout{Root: dir}.Manifest(), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var note string
+	for _, choice := range workspace.Targets {
+		if !choice.Home {
+			continue
+		}
+		if choice.TargetVersion != "6.5.9" {
+			t.Fatalf("picked destination version %q", choice.TargetVersion)
+		}
+		for _, cap := range choice.Capabilities {
+			if cap.Feature == "node.contact-form" && cap.Support == ports.CapabilityNone {
+				note = cap.Note
+			}
+		}
+	}
+	if !strings.Contains(note, "6.5.9") {
+		t.Fatalf("contact companion support did not reflect the pinned version: %q", note)
+	}
+
+	page := &workspace.Design.Pages[0]
+	page.Nodes = append(page.Nodes, design.Node{Type: design.NodeContactForm})
+	if _, err := e.studio.SaveDesign(ctx, dir, *workspace.Design); err != nil {
+		t.Fatal(err)
+	}
+	issues, err := e.studio.Compatibility(ctx, dir, wordpress.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, issue := range issues {
+		if strings.HasPrefix(issue.Path, "page:"+page.ID+"/") && issue.Message == note {
+			return
+		}
+	}
+	t.Fatalf("export did not report the same contact form limit as Studio: %+v", issues)
 }

@@ -100,7 +100,10 @@ substitute for them.
   that list. The export dialog can compare declared features side by side and
   defaults to the ones used in the open design. A missing entry never indicates
   support. The Go-backed browser test exercises the comparison at desktop and
-  narrow widths. Full feature and version coverage is still in progress.
+  narrow widths. Bounded capabilities read the stored home adapter version.
+  The optional contact companion's minimum version is checked by Studio and the
+  export report; an unknown version is not assumed to qualify. Full feature
+  coverage remains in progress.
 
 - The all-target guard builds the application's real registry with temporary
   project paths. Export-only adapters are tested in export mode; the portable

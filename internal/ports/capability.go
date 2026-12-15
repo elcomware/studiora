@@ -1,6 +1,12 @@
 package ports
 
-import "studiora/internal/domain/design"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
 
 // CapabilitySupport describes what reaches the destination. Editing a design
 // in Studio does not depend on these export capabilities.
@@ -20,6 +26,8 @@ type Capability struct {
 	Support   CapabilitySupport `json:"support"`
 	Note      string            `json:"note,omitempty"`
 	Companion string            `json:"companion,omitempty"`
+	Since     string            `json:"since,omitempty"`
+	Before    string            `json:"before,omitempty"`
 }
 
 // UnsupportedSettings reports configured settings the destination cannot
@@ -49,4 +57,84 @@ func (i TargetInfo) UnsupportedSettings(doc *design.Document) []design.Issue {
 		}
 	}
 	return issues
+}
+
+// EffectiveCapabilityVersion prefers a stored project pin only for its home
+// adapter. A cross-target export uses the destination adapter's own baseline.
+func (i TargetInfo) EffectiveCapabilityVersion(pins map[string]string, home bool) string {
+	if i.CapabilityVersionPin == "" {
+		return ""
+	}
+	if home {
+		if pin := strings.TrimSpace(pins[i.CapabilityVersionPin]); pin != "" {
+			return pin
+		}
+	}
+	return strings.TrimSpace(i.Pins[i.CapabilityVersionPin])
+}
+
+// CapabilitiesAt resolves optional numeric version ranges. Unknown versions
+// don't make a bounded capability unsupported or supported: omit that row.
+func (i TargetInfo) CapabilitiesAt(version string) []Capability {
+	out := make([]Capability, 0, len(i.Capabilities))
+	current, currentOK := releaseParts(version)
+	for _, capability := range i.Capabilities {
+		if capability.Since == "" && capability.Before == "" {
+			out = append(out, capability)
+			continue
+		}
+		if !currentOK {
+			continue
+		}
+		lower, hasLower := releaseParts(capability.Since)
+		upper, hasUpper := releaseParts(capability.Before)
+		if capability.Since != "" && !hasLower || capability.Before != "" && !hasUpper {
+			continue
+		}
+		if hasLower && compareRelease(current, lower) < 0 || hasUpper && compareRelease(current, upper) >= 0 {
+			capability.Support = CapabilityNone
+			capability.Companion = ""
+			capability.Note = fmt.Sprintf("This feature is not available for destination version %s. Choose a version within the supported range.", version)
+		}
+		out = append(out, capability)
+	}
+	return out
+}
+
+func releaseParts(version string) ([]int, bool) {
+	if version == "" {
+		return nil, false
+	}
+	parts := strings.Split(version, ".")
+	out := make([]int, 0, len(parts))
+	for _, part := range parts {
+		if part == "" || strings.IndexFunc(part, func(c rune) bool { return c < '0' || c > '9' }) >= 0 {
+			return nil, false
+		}
+		num, err := strconv.Atoi(part)
+		if err != nil {
+			return nil, false
+		}
+		out = append(out, num)
+	}
+	return out, true
+}
+
+func compareRelease(a, b []int) int {
+	for i := range max(len(a), len(b)) {
+		var x, y int
+		if i < len(a) {
+			x = a[i]
+		}
+		if i < len(b) {
+			y = b[i]
+		}
+		if x < y {
+			return -1
+		}
+		if x > y {
+			return 1
+		}
+	}
+	return 0
 }

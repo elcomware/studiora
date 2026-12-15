@@ -38,9 +38,10 @@ var _ ports.PluginTarget = Target{}
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "WordPress", Status: ports.TargetAvailable, Live: true, Pins: DefaultPins,
-		Capabilities: capabilities(),
-		Description:  "Block theme (Site Editor ready) and plugins with blocks.",
-		Kinds:        []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
+		Capabilities:         capabilities(),
+		CapabilityVersionPin: ID,
+		Description:          "Block theme (Site Editor ready) and plugins with blocks.",
+		Kinds:                []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
 	}
 }
 
@@ -71,6 +72,12 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			}
 		}
 	}
+	var contactVersionNote string
+	for _, cap := range (Target{}).Info().CapabilitiesAt(src.TargetVersion) {
+		if cap.Feature == "node.contact-form" && cap.Support == ports.CapabilityNone {
+			contactVersionNote = cap.Note
+		}
+	}
 	walk := func(scope string, nodes []design.Node) {
 		var visit func(string, []design.Node)
 		visit = func(p string, ns []design.Node) {
@@ -83,6 +90,8 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					message := "Install the optional Studiora Contact plugin and enable delivery in WordPress Settings."
 					if src.Live {
 						message = "Live preview does not send contact messages."
+					} else if contactVersionNote != "" {
+						message = contactVersionNote
 					}
 					out = append(out, design.Issue{Path: np, Message: message})
 				}

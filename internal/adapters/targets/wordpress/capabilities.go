@@ -14,6 +14,6 @@ func capabilities() []ports.Capability {
 		{Feature: "site.seo", Support: ports.CapabilityEmulated, Note: "The export carries the search and sharing defaults but uses the destination site's URL. Check that address before publishing."},
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The export uses ordinary page layouts, not the authored store layouts. Choose a target with storefront layout support."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
-		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
+		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
 	}
 }

@@ -1,7 +1,7 @@
 import type { DNode, Doc } from "./doc";
 
 export type CapabilityEntry = { feature: string; support: string; note?: string; companion?: string };
-type CapabilityTarget = { id: string; name: string; usable: boolean; capabilities?: readonly CapabilityEntry[] | null };
+type CapabilityTarget = { id: string; name: string; usable: boolean; targetVersion?: string; capabilities?: readonly CapabilityEntry[] | null };
 
 function configured(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(configured);

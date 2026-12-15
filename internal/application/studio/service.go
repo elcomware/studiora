@@ -73,9 +73,10 @@ type TargetChoice struct {
 	ports.TargetInfo
 	// Usable is false for planned targets and targets that cannot build
 	// this kind of project; Reason says why.
-	Usable bool   `json:"usable"`
-	Reason string `json:"reason,omitempty"`
-	Home   bool   `json:"home"`
+	Usable        bool   `json:"usable"`
+	Reason        string `json:"reason,omitempty"`
+	Home          bool   `json:"home"`
+	TargetVersion string `json:"targetVersion,omitempty"`
 }
 
 // Load opens a project for editing.
@@ -100,6 +101,8 @@ func (s *Service) choices(m project.Manifest) []TargetChoice {
 	var out []TargetChoice
 	for _, info := range s.Targets.List() {
 		c := TargetChoice{TargetInfo: info, Usable: true, Home: info.ID == m.Target}
+		c.TargetVersion = info.EffectiveCapabilityVersion(m.Pins, c.Home)
+		c.Capabilities = info.CapabilitiesAt(c.TargetVersion)
 		switch {
 		case info.Status != ports.TargetAvailable:
 			c.Usable, c.Reason = false, "Planned for "+info.Milestone
@@ -277,6 +280,7 @@ func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Ma
 		return m, nil, ports.Source{}, err
 	}
 	src, err := s.source(ctx, m, dir, false)
+	src.TargetVersion = target.Info().EffectiveCapabilityVersion(m.Pins, m.Target == targetID)
 	return m, target, src, err
 }
 
