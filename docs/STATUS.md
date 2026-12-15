@@ -78,6 +78,8 @@ substitute for them.
   writers under the race detector. A kept-version regression exercises six
   concurrent saves, removal of rebuildable state in a disposable project,
   damaged markers, a partial import and a stale copy after deletion.
+  The rollback regression found that the first-import marker hid later legacy
+  keeps. Both versions now appear and survive clearing the generated cache.
 - See [project format](PROJECT-FORMAT.md) for hard-link filesystem
   requirements and the durability boundary. No claim is made that an
   arbitrary external writer is serialized with Studio, or that a hard

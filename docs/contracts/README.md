@@ -10,8 +10,8 @@ Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 **History location (additive).** Named snapshots now live in `design/history/`.
 Older projects can still read the same design and manifest independently.
 The current app imports readable legacy snapshots from `.studiora/history/`
-without changing them, and records explicit removals in the durable
-history. The app retains conflicting or corrupt files for review rather
+without changing them, including keeps made on an older build after the first
+import. It records explicit removals in the durable history. The app retains conflicting or corrupt files for review rather
 than deleting them during migration.
 
 

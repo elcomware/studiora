@@ -1,7 +1,6 @@
 package studio
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,12 +82,12 @@ func (s *Service) history(ctx context.Context, dir string) (map[string][]byte, e
 	if err != nil {
 		return nil, err
 	}
-	if marker, ok := files[historyMigrated]; ok {
-		if string(marker) != historyMarker {
-			return nil, fmt.Errorf("invalid design history migration marker")
-		}
-		return files, nil
+	marker, imported := files[historyMigrated]
+	if imported && string(marker) != historyMarker {
+		return nil, fmt.Errorf("invalid design history migration marker")
 	}
+	// Older builds may have kept more versions after the first import.
+	// A marker verifies the migration format, not that the source is frozen.
 	legacy, err := s.Store.ReadTree(ctx, l.LegacyHistory())
 	if err != nil {
 		return nil, err
@@ -120,12 +119,15 @@ func (s *Service) history(ctx context.Context, dir string) (map[string][]byte, e
 			}
 			old = current[name]
 		}
-		if !bytes.Equal(old, data) {
+		// A valid durable copy wins; never replace bytes in either location.
+		if _, valid := decodeVersion(name, old); !valid {
 			return nil, fmt.Errorf("design history migration conflict for %q; neither snapshot changed", name)
 		}
 	}
-	if err := s.Store.WriteFile(ctx, dir, historyPath(historyMigrated), []byte(historyMarker)); err != nil && !errors.Is(err, fs.ErrExist) {
-		return nil, fmt.Errorf("complete design history migration: %w", err)
+	if !imported {
+		if err := s.Store.WriteFile(ctx, dir, historyPath(historyMigrated), []byte(historyMarker)); err != nil && !errors.Is(err, fs.ErrExist) {
+			return nil, fmt.Errorf("complete design history migration: %w", err)
+		}
 	}
 	// Read markers again so an independently completed migration or deletion
 	// cannot be mistaken for a successful merge of stale snapshots.

@@ -139,7 +139,7 @@ func TestConcurrentDesignHistory(t *testing.T) {
 	}
 }
 
-func TestHistoryMigratesLegacyOnceAndNeverResurrects(t *testing.T) {
+func TestHistoryImportsLegacyAndNeverResurrects(t *testing.T) {
 	e := newEnv()
 	dir := e.create(t, project.KindSite, "simple")
 	l := project.Layout{Root: dir}
@@ -195,5 +195,44 @@ func TestHistoryMigratesLegacyOnceAndNeverResurrects(t *testing.T) {
 	}
 	if _, err := e.studio.RestoreVersion(ctx, dir, kept.ID); err == nil {
 		t.Fatal("restored tombstoned version")
+	}
+}
+
+func TestHistoryImportsVersionKeptAfterRollback(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	l := project.Layout{Root: dir}
+	if err := os.MkdirAll(l.LegacyHistory(), 0755); err != nil {
+		t.Fatal(err)
+	}
+	keepInLegacy := func(name string) Version {
+		t.Helper()
+		v, err := e.studio.SaveVersion(ctx, dir, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := v.ID + ".json"
+		if err := os.Rename(filepath.Join(l.History(), f), filepath.Join(l.LegacyHistory(), f)); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	first := keepInLegacy("Before update")
+	if vs, err := e.studio.Versions(ctx, dir); err != nil || len(vs) != 1 || vs[0].ID != first.ID {
+		t.Fatalf("first import: %+v, %v", vs, err)
+	}
+	late := keepInLegacy("After rollback")
+	vs, err := e.studio.Versions(ctx, dir)
+	if err != nil || len(vs) != 2 || vs[0].ID != late.ID {
+		t.Fatalf("second import: %+v, %v; want both versions", vs, err)
+	}
+	if _, err := os.Stat(filepath.Join(l.LegacyHistory(), late.ID+".json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, ".studiora")); err != nil {
+		t.Fatal(err)
+	}
+	if vs, err := e.studio.Versions(ctx, dir); err != nil || len(vs) != 2 {
+		t.Fatalf("after cache reset: %+v, %v", vs, err)
 	}
 }

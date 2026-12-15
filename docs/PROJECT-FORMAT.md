@@ -86,8 +86,9 @@ All rules live in `internal/domain/design/validate.go`; tests cover each one.
 Named design versions are kept in `design/history/`, so clearing generated
 state in `.studiora/` will not delete them. On opening history, Studiora
 imports readable legacy versions from `.studiora/history/` without deleting
-or changing the original files. It resumes a partial import without replacing
-a different snapshot at the same name. An explicit version deletion records a
+or changing the original files. It also looks for versions kept after a
+rollback to an older build. A valid durable copy wins when both directories
+contain the same ID; neither file is overwritten. An explicit deletion records a
 tombstone before unlinking the new snapshot so a retained or re-imported legacy
 file cannot make that version visible again. Older versions of Studio do not
 read the new version directory or these deletion records.
