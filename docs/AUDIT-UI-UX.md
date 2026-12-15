@@ -1,12 +1,44 @@
 # UI and UX audit
 
-Audited on 15 December 2026 at commit `ed8de89` (Studiora 0.1.1). Nothing in the app was changed.
+Audited on 15 December 2026. Nothing in the app was changed. Every finding was checked twice:
+
+- on `main` at `ed8de89` (Studiora 0.1.1), where the descriptions and line numbers below come from;
+- on the active branch of draft PR #19, `dot/studio-wizard-dogfood` at `f93b8e0`. [Its state is listed first](#state-on-the-active-branch). Several findings are already solved there. **Do not build those again.**
 
 This file is for the agent that will fix the issues. Each finding says what a person experiences, the evidence, what to change, and how to know that it is done. The companion files are [AUDIT-PERFORMANCE-MAINTENANCE.md](AUDIT-PERFORMANCE-MAINTENANCE.md) and [USER-STORIES.md](USER-STORIES.md).
 
+## State on the active branch
+
+Checked at `f93b8e0` with the same steps.
+
+| ID | State | What is left |
+|---|---|---|
+| UX-01 | **Mostly fixed.** Headings and paragraphs are edited on the canvas; elements move by a handle or by "Move to…" | List items, quotes, buttons and table cells; dragging by the element itself; Alt+arrow |
+| UX-02 | **Mostly fixed** for images | The same for video and logo, a visible placeholder, and DATA-08 |
+| UX-03 | **Fixed.** Nothing is out of reach at 1,024, 1,366 and 1,440 px in English | Add the test, and run it in French too |
+| UX-04 | **Open** | All of it |
+| UX-05 | **Open.** The Add window opened by accident again | All of it (`CanvasActions.tsx:51`) |
+| UX-06 | **Partly fixed.** Three good hero patterns, and the label is right | The empty hero still shows 34 px. The helper styles still beat the design (`Canvas.tsx:21`–`:27`) |
+| UX-07 | **Partly fixed.** Arrow keys move between tabs | Still 38 presses from File to the canvas, and no F6 |
+| UX-08 | **Open** | All of it |
+| UX-09 | **Mostly fixed.** Selection tabs appear only when they apply | Tabs for Image, List and Divider. See ADR 0016 |
+| UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
+| UX-11 | **Partly fixed** | Container and Insert are 101 px high, all others 92 px |
+| UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
+| UX-13 | **Open.** The same contrast values (`styles.css:322`, `:330`, `:358`) | All of it |
+| UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
+| UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
+| UX-16 | **Open** | All of it |
+| UX-17 | **Partly fixed.** Seven list markers, a wave divider, hero patterns, expandable sections, a template gallery | Image with text in all positions, ready-made sections, a divider gallery, grid and rows, nested lists |
+| UX-18 | **Mostly fixed.** One setup screen that opens the editor | Start with a designed starter, remember the folder, offer a folder chooser in server mode |
+| UX-19 | **Open** | All of it |
+| UX-20 | **Fixed** | |
+| UX-21 to UX-23 | **Open** | All of it |
+| UX-24, UX-25 | Not checked again | |
+
 ## Summary
 
-The base is good: a calm look, honest "planned" labels, a real canvas, undo, a command finder, and a design that stays neutral. Three things keep it from feeling premium:
+This describes `main`. The base is good: a calm look, honest "planned" labels, a real canvas, undo, a command finder, and a design that stays neutral. Three things keep it from feeling premium:
 
 1. **The canvas is for looking, not for working.** Text cannot be typed there and nothing can be dragged.
 2. **The ribbon does not fit.** It needs 1,474 px in the browser, so on a common 1,366 px laptop the way back, Help and the live preview are off the screen.
@@ -181,7 +213,7 @@ For Drupal the same sentence appears three times for pages, twice for parts and 
 - **Lists:** bullets or numbers. No other indicators and no second level.
 - **Sections:** no ready-made sections, and no image-with-text.
 
-These are the owner's main wishes. **Fix.** Draw each container as a small picture first, which is quick. Then build in this order: image with text, sections, list indicators, dividers, grid. Stories: DEV-CON, DEV-ROW, DEV-DIV, DEV-LST and DEV-SEC. Each needs a neutral schema and an answer from every adapter.
+These are the owner's main wishes. The list describes `main`. **Fix.** Draw each container as a small picture first, which is quick. Then build in this order: image with text, sections, list indicators, dividers, grid. Stories: DEV-CON, DEV-ROW, DEV-DIV, DEV-LST and DEV-SEC. Each needs a neutral schema and an answer from every adapter.
 
 ### UX-18 · Starting takes too many steps
 
@@ -215,20 +247,21 @@ Keep these as they are:
 - The command finder, the version history with compare, and the shared library.
 - Embeds that ask the visitor first.
 
-## A decision for the owner
+## The ribbon: decided
 
-HANDOFF.md says that Studio should look and work like the TemplateToaster reference, with eleven tabs by page region. The owner has since asked for a ribbon like InDesign, led by tools and by what is selected. Both cannot lead.
-
-My suggestion is to keep the ribbon and its look, and let the selection choose the region: click the header and its tools appear. That leaves seven steady tabs (Home, Insert, Layout, Design, Content, Review, View) plus the tab of the selected element. It also solves UX-03, UX-09 and UX-11. Record the choice as an ADR before any work on the ribbon.
+On 15 December 2026 the owner chose a ribbon led by **tools**, where the selected element brings its own tab. The earlier goal was to copy the region tabs of the TemplateToaster reference. The decision and its rules are in [ADR 0016](adr/0016-tool-led-ribbon.md). PR #19 already goes this way, so build on it.
 
 ## Order of work
 
-1. UX-06, UX-05 and UX-04. Small changes that remove the worst surprises.
-2. UX-02 and UX-08, together with DATA-03, DATA-04 and DATA-08.
-3. The owner's decision, then UX-03, UX-09 and UX-11 in one pass.
-4. UX-01. The largest change and the largest gain.
-5. UX-07, UX-13 and UX-14, each with its test.
-6. UX-17, in the order given there.
-7. The rest.
+This order starts from the active branch.
+
+1. UX-08 with DATA-03, DATA-04 and DATA-05.
+2. UX-04, UX-05 and the rest of UX-06. Small changes that remove the worst surprises.
+3. The rest of UX-02, with DATA-08.
+4. UX-07, UX-11, UX-13 and UX-14, each with its test.
+5. UX-15 and UX-16.
+6. UX-10 and the rest of UX-09, following ADR 0016.
+7. UX-17: image with text, ready-made sections, divider gallery, grid and rows, nested lists.
+8. The rest.
 
 After each step, run `verify:e2e`, take the look captures (`e2e/look.spec.ts`) at 1,024, 1,366 and 1,920 px, and record the evidence in STATUS.md.

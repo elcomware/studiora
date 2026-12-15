@@ -1,6 +1,9 @@
 # Performance and maintenance audit
 
-Audited on 15 December 2026 at commit `ed8de89` (Studiora 0.1.1). Nothing in the app was changed.
+Audited on 15 December 2026. Nothing in the app was changed. Every finding was checked twice:
+
+- on `main` at `ed8de89` (Studiora 0.1.1), where the evidence and line numbers below come from;
+- on the active branch of draft PR #19, `dot/studio-wizard-dogfood` at `f93b8e0`. [Its state is listed first](#state-on-the-active-branch), because that is where work continues.
 
 This file is for the agent that will fix the issues. Each finding says what happens, how it was proven, where the cause is, what to change, and how to know that it is done. The companion files are [AUDIT-UI-UX.md](AUDIT-UI-UX.md) and [USER-STORIES.md](USER-STORIES.md).
 
@@ -17,7 +20,39 @@ Studiora is fast and well built for small sites: it opens in under a second and 
 | Critical | User work is lost or destroyed | DATA-01, DATA-02, DATA-03, DATA-04 |
 | High | Wrong results, or the app becomes unusable for a likely project | DATA-05, DATA-06, DATA-07, PERF-01, PERF-02, PERF-03 |
 | Medium | Slow, fragile or misleading | DATA-08, PERF-04 to PERF-08, MNT-01 to MNT-04 |
-| Low | Tidy up when nearby | PERF-09, PERF-10, MNT-05 to MNT-08 |
+| Low | Tidy up when nearby | PERF-09, PERF-10, MNT-05 to MNT-09 |
+
+## State on the active branch
+
+Checked at `f93b8e0`. "Open" means that the same test failed again, or that the code behind it is unchanged.
+
+| ID | State | Where it is on the active branch |
+|---|---|---|
+| DATA-01 | **Open.** 31 of 60 uploads reported as saved were missing | `internal/application/studio/assets.go:192`, `:222`; `internal/adapters/fsstore/store.go:141` |
+| DATA-02 | **Open.** The link and the empty folder were deleted again | same |
+| DATA-03 | **Open.** File › Save and Ctrl+S left "Save failed" | `frontend/src/studio/Studio.tsx:401`, `:431`, `:729` |
+| DATA-04 | **Open.** Text and Undo were lost again | `Studio.tsx:640`, `:1064`, `:250` |
+| DATA-05 | **Open.** The last edit was lost again | no close handler in the frontend or in `internal/bootstrap` |
+| DATA-06 | **Open.** One of six versions was left | `internal/application/studio/history.go` |
+| DATA-07 | **Open.** The Drupal target is unchanged | `tests/targetcoverage/coverage_test.go:26` still covers two targets |
+| DATA-08 | **Partly fixed.** Adding an image now asks for its source first | defaults in `doc.ts:1510`, `:1567`, `:1603`, `:1680`; `SafeURL` is unchanged |
+| PERF-01 | **Open.** 11 MB before, 1,449 MB after opening the media project | unchanged |
+| PERF-02 | **Open.** 2.6 MB per keystroke at 300 pages | `Canvas.tsx:321`, `:392` |
+| PERF-03 | **Open.** Blank canvas at 1,000 pages | `internal/presentation/desktop/preview.go:98` |
+| PERF-04 | **Better, still open.** Longest block 141 ms, was 176 ms | `Studio.tsx` is now 1,247 lines |
+| PERF-05 to PERF-07, PERF-09, PERF-10 | **Open** by reading the code; not measured again | images in `internal/adapters/targets/html/target.go:473` |
+| PERF-08 | **Open, and more urgent.** App code grew from 143 to 176 KB compressed, in one piece, and the build warns about it | |
+| MNT-01 to MNT-08 | **Open.** `tabs.ts` now has 2,075 lines and `doc.ts` 1,953 | `wizard.ts:20`, `:30` still prefer one CMS by name |
+| MNT-09 | **New** | see below |
+
+| Project, on the active branch | Keystroke to screen, typical / worst | Canvas update | Browser memory |
+|---|---:|---:|---:|
+| 5 pages | 16 / 24 ms | 23–46 ms | 14 MB |
+| 60 pages | 40 / 56 ms | 66–100 ms | 51 MB |
+| 300 pages | 104 / 184 ms | 237–291 ms | 82 MB |
+| 1 page, 250 sections | 56 / 72 ms | 114–164 ms | 37 MB |
+
+Typing became faster and memory at 300 pages fell by more than half. The main causes are still there.
 
 ## How it was tested
 
@@ -28,7 +63,7 @@ Studiora is fast and well built for small sites: it opens in under a second and 
 
 **Not tested:** WordPress live preview, `verify:fresh`, `verify:e2e`, `verify:live`, `verify:static`, `verify:fidelity` (all need Docker or Node 24.18+), and Windows and macOS.
 
-## Measurements
+## Measurements on main
 
 | Project | Design file | Open | Keystroke to screen, typical / worst | Canvas update | Sent per keystroke | Browser memory |
 |---|---:|---:|---:|---:|---:|---:|
@@ -233,7 +268,7 @@ One upload button sends its files one by one, so this needs two upload places, t
 | Keystroke to screen at 300 pages | 50 ms |
 | Canvas update at 300 pages | 60 ms |
 | App memory with 500 MB of media | 150 MB |
-| App code, compressed | 180 KB |
+| App code loaded at start, compressed | 180 KB. Load windows such as the template gallery and icon library when they are opened |
 | Open 1,000 pages | 2 s |
 
 ### PERF-09 · Low · Uploads travel as text
@@ -289,6 +324,10 @@ They are downloaded with every copy of the repository. Keep the few files the ap
 ### MNT-08 · Low · Errors from Go are always English
 
 French users see messages such as `embed needs "video"` (`internal/domain/design/validate.go:317`). Send a code and its values, and write the sentence in the interface. See UX-04 and UX-14.
+
+### MNT-09 · Low · One check gives different answers
+
+On `f93b8e0`, `fresh-wordpress-languages` failed in the run started by the push and passed in the run started by the pull request. Find out why before trusting or ignoring it. Never retry it until it is green without knowing the cause.
 
 ## What is already good
 

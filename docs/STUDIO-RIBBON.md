@@ -1,5 +1,9 @@
 # Studio ribbon plan
 
+> **Earlier plan.** The order and names of the tabs are superseded by
+> [ADR 0016](adr/0016-tool-led-ribbon.md). The schema batches and the
+> definition of done below still apply.
+
 What Studio's workspace must become, tab by tab, and how each tab gets
 built. The visual reference is the TemplateToaster workspace (ribbon of
 site-region tabs, page outline on the left, canvas with device tabs, File

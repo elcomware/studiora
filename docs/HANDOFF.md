@@ -7,7 +7,14 @@ _2026-12-14. Updated for the agent that continues this work online. Read
 
 ## The goal
 
-The owner's standing goal: Studio must look, feel and work like the
+> **Changed on 15 December 2026.** The ribbon now follows tools and the
+> selection, not page regions ([ADR 0016](adr/0016-tool-led-ribbon.md)). The
+> reference below is still a list of features, and no longer the layout to
+> copy. Before building, read [USER-STORIES](USER-STORIES.md),
+> [AUDIT-PERFORMANCE-MAINTENANCE](AUDIT-PERFORMANCE-MAINTENANCE.md) and
+> [AUDIT-UI-UX](AUDIT-UI-UX.md).
+
+The owner's earlier goal: Studio must look, feel and work like the
 TemplateToaster reference atlas (a desktop ribbon of region tabs; FILE is a
 drop-down), with every button working, or something better. A remaining
 gap or deliberate difference should stay visible in the

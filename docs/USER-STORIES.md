@@ -2,7 +2,7 @@
 
 **1,114 stories · one design, any CMS**
 
-Version 2 · 15 December 2026 · checked against commit `ed8de89` (Studiora 0.1.1)
+Version 2 · 15 December 2026 · checked against the active branch, draft PR #19, at `f93b8e0`
 
 Studiora is a visual builder. People design a site once, in a form that belongs to no CMS. An **adapter** then turns that design into native parts for one CMS. Today there are adapters for WordPress, WooCommerce, Drupal and static HTML. Joomla is planned, and more will follow.
 
@@ -47,7 +47,7 @@ Each story names who wants something, when, what and why. *How it works* is the 
 
 ## For the agent that verifies
 
-The status is a first reading from the code, STATUS.md and a day of using the app. Treat it as a claim to test.
+The status is a first reading from the code, the docs and using the app, on the active branch. `main` is behind it. Treat it as a claim to test.
 
 1. Work through one group at a time. Test the *How it works* line in the running app.
 2. Tick a box only when the whole line is true for every registered adapter. Put the evidence in STATUS.md with the story ID: unit test, browser, real CMS or native window.
@@ -60,12 +60,12 @@ The status is a first reading from the code, STATUS.md and a day of using the ap
 
 | Where it belongs | Built | Partly built | Missing | Planned | Not checked | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| Studio | 10 | 81 | 197 | 0 | 3 | 291 |
-| Every adapter | 29 | 112 | 243 | 14 | 9 | 407 |
+| Studio | 13 | 85 | 190 | 0 | 3 | 291 |
+| Every adapter | 30 | 124 | 230 | 14 | 9 | 407 |
 | CMS runs it | 0 | 18 | 173 | 28 | 0 | 219 |
 | App | 8 | 12 | 34 | 10 | 0 | 64 |
 | Later service | 1 | 6 | 126 | 0 | 0 | 133 |
-| **All** | **48** | **229** | **773** | **52** | **12** | **1,114** |
+| **All** | **52** | **245** | **753** | **52** | **12** | **1,114** |
 
 ### What the adapters do today
 
@@ -88,15 +88,15 @@ Part 2 holds the stories for the adapters themselves. Start there when you add a
 
 | Wish | Stories | Today |
 |---|---|---|
-| A clear ribbon, like InDesign | DEV-RIB-01 to DEV-RIB-28, DEV-TAB-01 to DEV-TAB-12 | A ribbon exists, by page region. It does not fit small screens (UX-03). |
+| A clear ribbon, like InDesign | DEV-RIB-01 to DEV-RIB-28, DEV-TAB-01 to DEV-TAB-12 | The active branch has one led by tools, as decided in [ADR 0016](adr/0016-tool-led-ribbon.md). It fits from 1,024 px. |
 | Sections and containers, horizontal and vertical | DEV-CON-01 to DEV-CON-06 | Stacked, horizontal and centred groups |
 | Number of columns and rows | DEV-CON-02, DEV-CON-03, DEV-ROW-04 | Eight column layouts and custom ones. No rows or grid. |
 | Rows and columns inside a horizontal stack | DEV-ROW-01, DEV-ROW-02 | Through the Add window only |
-| Prefab dividers | DEV-DIV-01 to DEV-DIV-16 | One separator with three styles |
-| Prefab sections, image with text | DEV-SEC-01 to DEV-SEC-08 | None yet |
-| Lists and list indicators | DEV-LST-01 to DEV-LST-22 | Bullets and numbers, one level |
+| Prefab dividers | DEV-DIV-01 to DEV-DIV-16 | One separator with three styles, and a wave |
+| Prefab sections, image with text | DEV-SEC-01 to DEV-SEC-08 | Three hero patterns, one of them image beside text |
+| Lists and list indicators | DEV-LST-01 to DEV-LST-22 | Bullets with seven markers, and numbers. One level. |
 | Any CMS | Part 2, DEV-EXP-01 to DEV-EXP-08 | Four adapters at different levels |
-| A site that just works for the average Joe | Part 4, MIX-E2E-01 | Editing needs the side panel (UX-01) |
+| A site that just works for the average Joe | Part 4, MIX-E2E-01 | Headings and paragraphs can be typed on the canvas. Saving is not safe yet (DATA-03 to DATA-05). |
 
 ## The quality bar
 
@@ -310,7 +310,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-RIB-05** · Must · Studio · **Built**  
   As a developer, when I need more canvas space, I want to collapse the ribbon to tab names only, so that I can work on a small laptop.  
   *How it works:* Double-clicking a tab or pressing Ctrl+F1 toggles it, and a single click on a tab then opens it as a temporary overlay.
-- [ ] **DEV-RIB-06** · Should · Studio · **Missing**  
+- [ ] **DEV-RIB-06** · Should · Studio · **Built**  
   As a developer, when my window gets narrow, I want ribbon groups to shrink in steps from large icons to small icons to a single group button, so that the app still works at 1024 px wide.  
   *How it works:* Groups collapse from the least used first and nothing is ever cut off or hidden without a way to reach it.
 - [ ] **DEV-RIB-07** · Must · Studio · **Partly built**  
@@ -370,7 +370,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-RIB-25** · Must · Studio · **Partly built**  
   As a developer, when something goes wrong, I want an error message that says what failed, why, and what I can do now, so that I can fix it or report it properly.  
   *How it works:* It has a Copy details button and never shows only a code.
-- [ ] **DEV-RIB-26** · Should · Studio · **Missing**  
+- [ ] **DEV-RIB-26** · Should · Studio · **Partly built**  
   As a developer, when I work late on one page, I want a focus mode that hides every panel and leaves the canvas and a floating toolbar, so that I can concentrate on the result.  
   *How it works:* F11 toggles it and Esc leaves it.
 - [ ] **DEV-RIB-27** · Must · Studio · **Partly built**  
@@ -402,7 +402,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-TAB-06** · Must · Studio · **Missing**  
   As a developer, when I am on the Review tab, I want comments, checks, versions, compare, access and speed, so that I finish the page in one place.  
   *How it works:* A number shows open points.
-- [ ] **DEV-TAB-07** · Must · Studio · **Partly built**  
+- [ ] **DEV-TAB-07** · Must · Studio · **Built**  
   As a developer, when I am on the View tab, I want zoom, breakpoints, outlines, grid, rulers, guides, panels and preview, so that I set up my view quickly.  
   *How it works:* Each switch shows clearly whether it is on.
 - [ ] **DEV-TAB-08** · Must · Studio · **Missing**  
@@ -425,7 +425,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 
 **Look and feel:** A new project takes one screen and never asks what it can work out itself.
 
-- [ ] **DEV-PRJ-01** · Must · Studio · **Partly built**  
+- [ ] **DEV-PRJ-01** · Must · Studio · **Built**  
   As a developer, when I create a project, I want to choose blank, starter, import or copy of another, so that I am on the canvas in 20 seconds.  
   *How it works:* Name, folder and language are the only required fields.
 - [ ] **DEV-PRJ-02** · Must · Studio · **Partly built**  
@@ -466,7 +466,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CAN-04** · Must · Studio · **Missing**  
   As a developer, when elements are nested tightly, I want Alt+click to cycle through everything beneath the pointer, so that I can always reach the parent or child I want.  
   *How it works:* A small list shows the stack with icons and names and I can pick from it.
-- [ ] **DEV-CAN-05** · Must · Studio · **Missing**  
+- [ ] **DEV-CAN-05** · Must · Studio · **Partly built**  
   As a developer, when I drag an element, I want clear insertion lines that show exactly where it will land, so that nothing drops where I did not expect.  
   *How it works:* A solid blue line means beside and a filled outline means inside; text on the helper names the target container.
 - [ ] **DEV-CAN-06** · Must · Studio · **Missing**  
@@ -478,7 +478,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CAN-08** · Must · Studio · **Partly built**  
   As a developer, when I make any change, I want unlimited undo and redo for the session with a readable history list, so that I can experiment without fear.  
   *How it works:* Entries read like 'Padding on Hero changed to 48' and clicking one goes to that state.
-- [ ] **DEV-CAN-09** · Must · Studio · **Missing**  
+- [ ] **DEV-CAN-09** · Must · Studio · **Partly built**  
   As a developer, when I zoom, I want Ctrl+wheel, pinch, fit page, fit selection and 100%, so that I can check details and the whole page.  
   *How it works:* Zoom runs from 10% to 800% toward the pointer and stays smooth on a page with 2,000 elements.
 - [ ] **DEV-CAN-10** · Should · Studio · **Missing**  
@@ -493,7 +493,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CAN-13** · Must · Studio · **Partly built**  
   As a developer, when I open the Layers panel, I want the whole page as a tree with icons, names, visibility and lock, so that I can manage complex pages.  
   *How it works:* It opens to the selected element, handles 5,000 nodes without lag, and search filters it.
-- [ ] **DEV-CAN-14** · Must · Studio · **Missing**  
+- [ ] **DEV-CAN-14** · Must · Studio · **Partly built**  
   As a developer, when I drag inside the Layers panel, I want to reorder and re-parent elements with the same rules as the canvas, so that I can fix structure where the canvas is crowded.  
   *How it works:* Invalid targets are greyed out with a reason in the tooltip.
 - [ ] **DEV-CAN-15** · Must · Studio · **Missing**  
@@ -676,7 +676,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-ROW-06** · Should · Every adapter · **Partly built**  
   As a developer, when I want columns of different kinds, I want each column set to a fixed width, a share of the space, fit to content or fill, so that a side menu stays at 280 px while the rest flexes.  
   *How it works:* Icons on the column header show which mode is on.
-- [ ] **DEV-ROW-07** · Must · Every adapter · **Missing**  
+- [ ] **DEV-ROW-07** · Must · Every adapter · **Partly built**  
   As a developer, when I drag a column, I want to move it to another place or to another row, so that rearranging does not mean rebuilding.  
   *How it works:* The gap opens where it will land and the widths rebalance.
 - [ ] **DEV-ROW-08** · Should · Every adapter · **Built**  
@@ -697,7 +697,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-ROW-13** · Should · Every adapter · **Missing**  
   As a developer, when I need photos of mixed heights, I want a masonry grid option, so that galleries look natural.  
   *How it works:* Items keep their reading order and gaps stay even.
-- [ ] **DEV-ROW-14** · Must · Every adapter · **Missing**  
+- [ ] **DEV-ROW-14** · Must · Every adapter · **Built**  
   As a developer, when I align items in one column, I want to align that column differently from the rest of the row, so that one exception does not need a new container.  
   *How it works:* A per-item override shows in the Inspector with a reset.
 - [ ] **DEV-ROW-15** · Should · Every adapter · **Missing**  
@@ -779,7 +779,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-LAY-06** · Should · Every adapter · **Missing**  
   As a developer, when I need overlapping blocks, I want patterns with controlled overlap between neighbours, so that depth comes without fragile offsets.  
   *How it works:* Overlap is set in one field and goes away on phones if I want.
-- [ ] **DEV-LAY-07** · Should · Every adapter · **Missing**  
+- [ ] **DEV-LAY-07** · Should · Every adapter · **Partly built**  
   As a developer, when I apply a pattern to existing content, I want my blocks to flow into the new places, so that I can try structures late in a project.  
   *How it works:* A preview shows where each goes, and I can swap them.
 - [ ] **DEV-LAY-08** · Should · Every adapter · **Missing**  
@@ -793,7 +793,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 
 **Look and feel:** Dividers are a small craft of their own. The gallery should feel like a type specimen: generous space, each one shown on a light and a dark band.
 
-- [ ] **DEV-DIV-01** · Must · Every adapter · **Missing**  
+- [ ] **DEV-DIV-01** · Must · Every adapter · **Partly built**  
   As a developer, when I open the Dividers gallery, I want prefab dividers sorted into Lines, Icons, Text, Shapes, Space and Decorative, so that I pick one that already fits.  
   *How it works:* At least 60 are ready on day one, each previewed in my site's own colours.
 - [ ] **DEV-DIV-02** · Must · Every adapter · **Partly built**  
@@ -802,7 +802,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-DIV-03** · Must · Every adapter · **Missing**  
   As a developer, when I want something in the middle of a line, I want a divider with an icon, a word or a small image between two lines, so that I can mark a change of topic with style.  
   *How it works:* I can move it left, centre or right and set the gap.
-- [ ] **DEV-DIV-04** · Must · Every adapter · **Missing**  
+- [ ] **DEV-DIV-04** · Must · Every adapter · **Partly built**  
   As a developer, when I need an edge between two sections, I want shape dividers such as wave, slant, curve, steps, zigzag, cloud and torn edge, so that the join is never a mismatched colour.  
   *How it works:* Colours are taken from the two sections and update when those change.
 - [ ] **DEV-DIV-05** · Must · Every adapter · **Partly built**  
@@ -846,13 +846,13 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 
 **Look and feel:** Every prefab looks designed for my site from the first second because it takes on my colours, fonts and spacing as it lands.
 
-- [ ] **DEV-SEC-01** · Must · Every adapter · **Missing**  
+- [ ] **DEV-SEC-01** · Must · Every adapter · **Partly built**  
   As a developer, when I open the Sections library, I want categories for Hero, Image with text, Features, Cards, Gallery, Testimonials, Pricing, Team, Logos, Steps, FAQ, Contact, Call to action, Blog, Events and Footer, so that I can assemble a page in minutes.  
   *How it works:* Each has at least 8 options with large previews and phone previews on hover.
 - [ ] **DEV-SEC-02** · Must · Every adapter · **Missing**  
   As a developer, when I preview a section, I want it shown with my own colours, fonts and logo, so that I judge it as it will really look.  
   *How it works:* A switch shows the original style for comparison.
-- [ ] **DEV-SEC-03** · Must · Every adapter · **Missing**  
+- [ ] **DEV-SEC-03** · Must · Every adapter · **Partly built**  
   As a developer, when I choose Image with text, I want image left, right, top, bottom, behind, overlapping and wrapped by text, so that I can explore positions freely.  
   *How it works:* These are small drawings in one row and I can change between them later without losing content.
 - [ ] **DEV-SEC-04** · Must · Every adapter · **Missing**  
@@ -891,7 +891,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-15** · Should · Every adapter · **Missing**  
   As a developer, when I add a steps section, I want numbers, icons, a connecting line, vertical or horizontal, so that processes are clear.  
   *How it works:* Adding a step renumbers the rest.
-- [ ] **DEV-SEC-16** · Must · Every adapter · **Missing**  
+- [ ] **DEV-SEC-16** · Must · Every adapter · **Partly built**  
   As a developer, when I add an FAQ section, I want an accordion with open-one or open-many behaviour, so that the answers are useful to people and to search engines.  
   *How it works:* The search engine FAQ data is added by itself.
 - [ ] **DEV-SEC-17** · Should · Every adapter · **Missing**  
@@ -921,7 +921,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-25** · Could · Every adapter · **Missing**  
   As a developer, when I start from an empty page, I want to describe the page in a sentence and get a draft made of library sections, so that I skip the blank page.  
   *How it works:* It uses only real sections, lists what it chose, and everything stays editable.
-- [ ] **DEV-SEC-26** · Should · Every adapter · **Missing**  
+- [ ] **DEV-SEC-26** · Should · Every adapter · **Partly built**  
   As a developer, when I build a full page, I want page templates such as Home, About, Services, Contact, Landing, Article and Event, so that I take what I need.  
   *How it works:* Adding a template shows each section as a tick box so I can leave some out.
 - [ ] **DEV-SEC-27** · Should · Every adapter · **Missing**  
@@ -935,10 +935,10 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 
 **Look and feel:** A list is designed like typography: indicators line up optically with the first line of text, and nesting reads clearly at a glance.
 
-- [ ] **DEV-LST-01** · Must · Every adapter · **Missing**  
+- [ ] **DEV-LST-01** · Must · Every adapter · **Partly built**  
   As a developer, when I open the Lists group, I want a gallery of Bullets, Numbers, Checks, Icons, Images, Descriptions, Steps and Cards, so that I choose a way to present a list by seeing it.  
   *How it works:* Each tile shows three real lines in my site's font.
-- [ ] **DEV-LST-02** · Must · Every adapter · **Missing**  
+- [ ] **DEV-LST-02** · Must · Every adapter · **Partly built**  
   As a developer, when I pick a list indicator, I want disc, circle, square, dash, arrow, chevron, tick, cross, star, diamond, emoji, icon or my own image, so that the indicator suits the content.  
   *How it works:* The choice sits in a small grid beside the list and previews on hover.
 - [ ] **DEV-LST-03** · Must · Every adapter · **Partly built**  
@@ -1115,7 +1115,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-MED-05** · Must · Every adapter · **Partly built**  
   As a developer, when I place an icon, I want a searchable set of at least 1,500 icons with weight, size and colour, so that I do not need a separate icon tool.  
   *How it works:* Only the icons used are shipped.
-- [ ] **DEV-MED-06** · Should · Every adapter · **Missing**  
+- [ ] **DEV-MED-06** · Should · Every adapter · **Partly built**  
   As a developer, when I place an SVG, I want to recolour its parts with site tokens, so that brand drawings stay sharp and safe.  
   *How it works:* Scripts inside the file are removed on upload.
 - [ ] **DEV-MED-07** · Must · Every adapter · **Partly built**  
@@ -1153,7 +1153,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-INT-01** · Must · Every adapter · **Missing**  
   As a developer, when I add tabs, I want horizontal, vertical, pills and underline styles with any content inside, so that dense content is easy to browse.  
   *How it works:* Tabs become an accordion on phones if I choose, and each has a shareable link.
-- [ ] **DEV-INT-02** · Must · Every adapter · **Missing**  
+- [ ] **DEV-INT-02** · Must · Every adapter · **Partly built**  
   As a developer, when I add an accordion, I want icons, position, open-one or open-many, and first-open settings, so that hidden text is still findable.  
   *How it works:* Content is in the page source and can be found by browser search.
 - [ ] **DEV-INT-03** · Must · Every adapter · **Missing**  
@@ -1450,7 +1450,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 
 **Look and feel:** Code is welcome everywhere and required nowhere. The output reads as if a careful person wrote it.
 
-- [ ] **DEV-COD-01** · Must · Studio · **Missing**  
+- [ ] **DEV-COD-01** · Must · Studio · **Partly built**  
   As a developer, when I select an element, I want to see and edit its HTML and CSS in a side drawer, so that I switch between both worlds.  
   *How it works:* Edits update the canvas at once, and what the visual tools cannot show is kept and marked.
 - [ ] **DEV-COD-02** · Must · Studio · **Partly built**  
@@ -2155,7 +2155,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 
 **Look and feel:** It should feel like editing a document, where what I see is what people get.
 
-- [ ] **JOE-EDS-01** · Must · Studio · **Missing**  
+- [ ] **JOE-EDS-01** · Must · Studio · **Partly built**  
   As an average Joe who owns a site, when I want to change a text, I want to click it and type, so that it is as easy as writing an email.  
   *How it works:* The text keeps its style and saving happens by itself.
 - [ ] **JOE-EDS-02** · Must · Studio · **Partly built**  
