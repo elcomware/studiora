@@ -843,7 +843,7 @@ export function Studio(props: StudioProps) {
   // browser is the title bar, so they move to the end of the tab row.
   const quick = (
     <>
-      {!tool && <SaveBadge status={status} onReview={openConflict} />}
+      <SaveSlot status={status} onReview={openConflict} show={!tool} />
       {status === "saved" && browserDrafts.length > 0 && (
         <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
           {text("studio.reviewBrowserDrafts")}
@@ -1409,20 +1409,33 @@ export function Studio(props: StudioProps) {
   );
 }
 
+const saveBadges: Record<SaveState, Message> = {
+  saved: "file.saved",
+  dirty: "studio.unsaved",
+  saving: "studio.saving",
+  invalid: "studio.invalid",
+  conflict: "studio.conflict",
+  error: "studio.saveError",
+  recovered: "studio.recovered",
+};
+
+function SaveSlot(props: { status: SaveState; onReview: () => void; show: boolean }) {
+  const { text } = useText();
+  return <div className="save-slot">
+    {Object.entries(saveBadges).map(([id, key]) => (
+      <span key={id} className={id === "conflict" ? "save-probe with-review" : "save-probe"}
+        aria-hidden="true" data-sample={id === "conflict" ? `${text(key)} ${text("studio.reviewConflict")}` : text(key)} />
+    ))}
+    {props.show && <SaveBadge status={props.status} onReview={props.onReview} />}
+  </div>;
+}
+
 function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   const { text } = useText();
-  const badges: Record<SaveState, Message> = {
-    saved: "file.saved",
-    dirty: "studio.unsaved",
-    saving: "studio.saving",
-    invalid: "studio.invalid",
-    conflict: "studio.conflict",
-    error: "studio.saveError",
-    recovered: "studio.recovered",
-  };
+  const label = text(saveBadges[props.status]);
   return (
     <span className={`save ${props.status}`} role="status">
-      {text(badges[props.status])}
+      <span className="save-caption" title={label}>{label}</span>
       {props.status === "conflict" && (
         <button className="link" onClick={props.onReview}>
           {text("studio.reviewConflict")}

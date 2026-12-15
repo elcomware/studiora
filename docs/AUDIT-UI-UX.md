@@ -23,7 +23,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-08 | **Verified for Phase 1 save and conflict flows** | Retry, explicit Save and conflict review preserve the draft and give a next step. |
 | UX-09 | **Mostly fixed.** Selection tabs appear only when they apply | Tabs for Image, List and Divider. See ADR 0016 |
 | UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
-| UX-11 | **Partly fixed** | Container and Insert are 101 px high, all others 92 px |
+| UX-11 | **Verified in the Phase 3 draft (Chromium).** The canvas remains fixed across tab changes. | Browser geometry at 1024/1366/1920 px, and the save-slot geometry with the settings dialog open. Hosted gate pending. |
 | UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
 | UX-13 | **Open.** The same contrast values (`styles.css:322`, `:330`, `:358`) | All of it |
 | UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
@@ -190,6 +190,13 @@ The structure shows only what belongs to the page, here one "Columns". The heade
 **Fix.** Show the whole visible page: Header, the template's parts, Page content, Footer. Mark shared parts with a colour and a label such as "Used on 3 pages". Say it once when such a part is first edited. Stories: DEV-CAN-13, DEV-CMP-02.
 
 ### UX-11 · The layout jumps
+
+**Phase 3 evidence.** Insert and Page regions shifted the canvas by
+10.39 px at all three measured widths. Moving state to the settings dialog
+also shifted Undo by 108 px in desktop chrome. A fixed 92 px command row
+with two-line labels and a reserved localized save slot address the causes.
+The regression checks the canvas offset and command bounds, plus Undo and
+canvas positions while the settings dialog owns the save message.
 
 The ribbon is 92 px high on some tabs and 101 px on others, so the canvas moves when the tab changes. The save text disappears while a window is open, which shifts the tab row by 42 px.
 

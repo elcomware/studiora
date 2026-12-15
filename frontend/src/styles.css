@@ -82,6 +82,27 @@ button.danger { color: #b91c1c; }
 .strip { margin: 0; border-radius: 0; }
 .banner.strip .link { margin-left: 8px; color: inherit; }
 .save { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* A dialog can own the live message without moving the quick actions. */
+.save-slot {
+  display: inline-grid;
+  grid-template-columns: minmax(0, max-content);
+  min-inline-size: 0;
+  max-inline-size: min(36vw, 28rem);
+  align-items: center;
+}
+.save-slot > * { grid-area: 1 / 1; min-inline-size: 0; }
+.save-slot .save { display: flex; align-items: center; gap: 4px; }
+.save-slot .save-caption { overflow: hidden; text-overflow: ellipsis; }
+.save-slot button { flex: none; }
+.save-probe {
+  font-size: 12px;
+  white-space: nowrap;
+  visibility: hidden;
+  overflow: hidden;
+}
+.save-probe::before { content: attr(data-sample); }
+.save-probe.with-review { padding-inline-end: 1rem; }
+
 .save.invalid, .save.error, .save.conflict { color: #b91c1c; }
 .live { display: inline-flex; align-items: center; gap: 6px; }
 .icon { flex: none; vertical-align: middle; }

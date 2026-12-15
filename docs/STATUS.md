@@ -120,6 +120,13 @@ substitute for them.
   these flows; real native keyboard delivery still needs evidence. This
   does not finish the broader ACC-EDIT-01/02 stories.
 
+- **UX-11:** Insert and Page regions shifted the canvas by 10.39 px
+  at 1024, 1366 and 1920 px; opening Website settings also shifted Undo
+  by 108 px when the save label moved to the dialog. The fixed compact
+  command row and localized save-space reservation keep both positions
+  stable. Browser geometry checks cover the tabs and both toolbar shells;
+  hosted gate pending.
+
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order

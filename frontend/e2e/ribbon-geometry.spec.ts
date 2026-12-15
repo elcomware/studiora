@@ -1,0 +1,70 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+const settle = (page: import("@playwright/test").Page) => page.evaluate(() =>
+  new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+);
+
+test("switching ribbon tabs never moves the editable canvas", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Stable ribbon geometry");
+  const canvas = page.locator("iframe.canvas");
+  const header = page.getByRole("tablist", { name: "Ribbon" });
+  for (const width of [1366, 1024, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tabs = header.getByRole("tab");
+    const ids = await tabs.evaluateAll(elements => elements.map(element => element.id));
+    expect(ids.length).toBeGreaterThan(4);
+    const general = header.getByRole("tab", { name: "General", exact: true });
+    await general.click();
+    await expect(general).toHaveAttribute("aria-selected", "true");
+    await settle(page);
+    const baseline = (await canvas.boundingBox())!.y;
+    for (const id of ids) {
+      const tab = page.locator(`#${id}`);
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await settle(page);
+      expect.soft((await canvas.boundingBox())!.y, `${id} at ${width}px`).toBe(baseline);
+      const hiddenCommands = await page.locator("#ribbon-panel").evaluate(panel => {
+        const boundary = panel.getBoundingClientRect().bottom;
+        return [...panel.querySelectorAll(".ribbon-group .cmd, .ribbon-group h4, .ribbon-group-trigger")]
+          .filter(item => item.getBoundingClientRect().bottom > boundary + 1)
+          .map(item => item.textContent?.trim());
+      });
+      expect.soft(hiddenCommands, `clipped commands at ${id} and ${width}px`).toEqual([]);
+
+    }
+  }
+});
+
+test("opening a settings dialog keeps the save slot and canvas in the same place", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Save slot geometry");
+  const ribbon = page.locator(".ribbon");
+  const canvas = page.locator("iframe.canvas");
+  for (const browser of [false, true]) {
+    if (browser) {
+      const id = [..."studiora/internal/presentation/desktop.API.Shell"]
+        .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+      await page.route(`**/call/${id}`, route => route.fulfill({ json: { browser: true } }));
+      await page.reload();
+    }
+    const quick = page.locator(browser ? ".quick-inline" : ".quickbar");
+    const undo = quick.getByRole("button", { name: "Undo", exact: true });
+    await page.getByRole("tab", { name: "General", exact: true }).click();
+    await expect(quick.getByText("All changes saved")).toBeVisible();
+    await settle(page);
+    const original = (await undo.boundingBox())!;
+    const y = (await canvas.boundingBox())!.y;
+    await ribbon.locator('[data-command="site-settings"]').click();
+    const dialog = page.getByRole("dialog", { name: "Website settings", exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("All changes saved")).toBeVisible();
+    await settle(page);
+    expect.soft((await undo.boundingBox())!.x, `Undo position, browser=${browser}`).toBe(original.x);
+    expect.soft((await canvas.boundingBox())!.y, `Canvas position, browser=${browser}`).toBe(y);
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  }
+});

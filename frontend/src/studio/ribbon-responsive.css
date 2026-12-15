@@ -1,3 +1,14 @@
+/* Reserve one compact command row. Only popup commands may use more lines. */
+.ribbon .ribbon-panel { box-sizing: border-box; block-size: 92px; min-block-size: 92px; }
+.ribbon .ribbon-group .cmd:not(.small) > span,
+.ribbon .ribbon-group-trigger > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .ribbon .ribbon-groups { overflow: visible; flex-wrap: nowrap; }
 .ribbon .ribbon-tabs { flex-wrap: wrap; }
 .ribbon .ribbon-group { flex: none; }
