@@ -43,6 +43,22 @@ def send(*args):
     subprocess.run(["xdotool", *args], check=True, timeout=8)
 
 
+def focus_x_window(pid):
+    # No window manager is installed on the Xvfb runner. Focus the actual
+    # Wails window before delivering synthetic keyboard events to its controls.
+    d, window, _ = close_target(pid)
+    try:
+        send("windowfocus", "--sync", str(window.id))
+    finally:
+        d.close()
+
+
+def focus_editor(node, description):
+    if not node.queryComponent().grabFocus():
+        raise AssertionError(f"Could not focus the {description}")
+    wait(lambda n: n == node and n.getState().contains(pyatspi.STATE_FOCUSED), description + " focus", timeout=5)
+
+
 def main():
     project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery" / "design/site.json"
     baseline = json.loads(project.read_text())
@@ -51,6 +67,8 @@ def main():
         try:
             click(PROJECT, prefix=True)
             click("Open Studio")
+            wait(lambda n: n.name == "What we do" and visible(n), "canvas")
+            focus_x_window(app.pid)
             if "--canvas-pointer" in sys.argv[3:]:
                 # Separate from the close proof. The physical X click must
                 # select a node in a preview whose sandbox still forbids scripts.
@@ -67,18 +85,16 @@ def main():
                 wait(selected, "Inspector text matching the pointer-selected heading")
                 print("Physical X click in the scriptless WebKit canvas selected the matching Inspector node.")
                 return
-            wait(lambda n: n.name == "What we do" and visible(n), "canvas")
             # The section is selected through Structure so this close case
             # does not depend on the separate WebKit canvas-pointer bug.
             find = wait(lambda n: n.name == "Find an element" and visible(n), "Structure search")
-            rect = find.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-            send("mousemove", str(rect.x + rect.width // 2), str(rect.y + rect.height // 2), "click", "1")
+            focus_editor(find, "Structure search")
             send("type", "--clearmodifiers", "--delay", "0", "What we do")
+            wait(lambda n: n == find and "What we do" in info(n), "text entered into Structure search", timeout=5)
             # Search exposes matches even in collapsed layout groups.
             click("Heading: What we do")
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
-            rect = editor.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
             if "--expanded-writer" in sys.argv[3:]:
                 click("Expand editor")
                 # The modal focuses its rich-text box on mount. Check the
@@ -112,7 +128,7 @@ def main():
                 return
             d, window, event = close_target(app.pid)
             try:
-                send("mousemove", str(rect.x + rect.width // 2), str(rect.y + rect.height // 2), "click", "1")
+                focus_editor(editor, "Inspector heading editor")
                 send("key", "--clearmodifiers", "ctrl+a")
                 started = monotonic()
                 send("type", "--clearmodifiers", "--delay", "0", TEXT)
