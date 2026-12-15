@@ -5,12 +5,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from time import monotonic
+from time import monotonic, sleep
 
 import pyatspi
 from Xlib import X, display, protocol
 
-from smoke import PROJECT, click, info, visible, wait
+from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
 
 TEXT = "Pending native edit saved on window close"
 EXPANDED = "Unapplied expanded writing survives a native close attempt"
@@ -59,6 +59,32 @@ def focus_editor(node, description):
     wait(lambda n: n == node and n.getState().contains(pyatspi.STATE_FOCUSED), description + " focus", timeout=5)
 
 
+def editor_value(node):
+    try:
+        return node.queryText().getText(0, -1).strip()
+    except (AttributeError, NotImplementedError, RuntimeError):
+        return ""
+
+
+def prepare_x_clipboard(text):
+    # One input event, rather than a burst of keys while React redraws.
+    subprocess.run(["xclip", "-selection", "clipboard"], input=text, text=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=4)
+
+
+def receipt(project, message, expected):
+    current = json.loads(project.read_text())
+    relevant = []
+    for node in tree():
+        try:
+            if visible(node) and (node.getRoleName() in {"alert", "status", "dialog"} or node.name == "Text"):
+                relevant.append((node.getRoleName(), node.name, editor_value(node)))
+        except (AttributeError, RuntimeError, TypeError):
+            continue
+    print(f"{message}: revision={current['revision']} exact_text_on_disk={expected in json.dumps(current)} "
+          f"visible_controls={relevant[:20]}", flush=True)
+
+
 def main():
     project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery" / "design/site.json"
     baseline = json.loads(project.read_text())
@@ -68,24 +94,31 @@ def main():
             click(PROJECT, prefix=True)
             click("Open Studio")
             pointer_only = "--canvas-pointer" in sys.argv[3:]
-            initial_heading = "Why us" if pointer_only else "What we do"
+            initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
             if pointer_only:
                 # Separate from the close proof. The physical X click must
                 # select a node in a preview whose sandbox still forbids scripts.
-                heading = wait(lambda n: n.name == "Why us" and n.getRoleName() == "heading" and visible(n), "the canvas heading")
+                heading = wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n),
+                               "the canvas heading")
                 rect = heading.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-                send("mousemove", str(rect.x + rect.width // 2), str(rect.y + rect.height // 2), "click", "1")
+                x, y = rect.x + rect.width // 2, rect.y + rect.height // 2
+                canvas = wait(lambda n: n.name == "Design canvas" and n.getRoleName() == "document web"
+                              and visible(n), "native canvas document", timeout=8)
+                frame_rect = canvas.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                print(f"Pointer target {initial_heading!r} rect={rect} canvas={frame_rect} click=({x},{y})", flush=True)
+                send("mousemove", str(x), str(y), "click", "1")
                 def selected(n):
                     if n.name != "Text" or not visible(n):
                         return False
-                    try:
-                        return n.queryText().getText(0, -1).strip() == "Why us"
-                    except (AttributeError, NotImplementedError, RuntimeError):
-                        return False
-                wait(selected, "Inspector text matching the pointer-selected heading")
-                print("Physical X click in the scriptless WebKit canvas selected the matching Inspector node.")
+                    return editor_value(n) == initial_heading
+                try:
+                    wait(selected, "Inspector text matching the pointer-selected heading", timeout=10)
+                except AssertionError:
+                    receipt(project, "Pointer selection mismatch", initial_heading)
+                    raise
+                print(f"Physical X click selected {initial_heading!r} in the scriptless WebKit canvas and Inspector.")
                 return
             # The section is selected through Structure so this close case
             # does not depend on the separate WebKit canvas-pointer bug.
@@ -132,8 +165,14 @@ def main():
             try:
                 focus_editor(editor, "Inspector heading editor")
                 send("key", "--clearmodifiers", "ctrl+a")
+                prepare_x_clipboard(TEXT)
                 started = monotonic()
-                send("type", "--clearmodifiers", "--delay", "0", TEXT)
+                send("key", "--clearmodifiers", "ctrl+v")
+                while monotonic() - started < 0.45 and editor_value(editor) != TEXT:
+                    sleep(0.01)
+                if editor_value(editor) != TEXT:
+                    receipt(project, "Plain close did not get the complete text", TEXT)
+                    raise AssertionError("Expected the complete edit in the Inspector before requesting close")
                 # The default debounce is 600 ms. Fail instead of claiming
                 # a close-save if this runner let ordinary autosave finish.
                 before_close = json.loads(project.read_text())
@@ -143,8 +182,12 @@ def main():
                 d.sync()
             finally:
                 d.close()
-            if app.wait(timeout=25):
-                raise AssertionError("App did not exit normally after the native close request")
+            try:
+                if app.wait(timeout=25):
+                    raise AssertionError("App did not exit normally after the native close request")
+            except subprocess.TimeoutExpired:
+                receipt(project, "Native close request did not finish", TEXT)
+                raise
             final = json.loads(project.read_text())
             if TEXT not in json.dumps(final) or final["revision"] <= baseline["revision"]:
                 raise AssertionError("The pending native edit did not reach disk")
