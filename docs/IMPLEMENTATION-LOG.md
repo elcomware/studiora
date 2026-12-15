@@ -20,3 +20,13 @@ For each reply, fill **Reviewer response / evidence** with an answer and a commi
 3. **DATA-03 / UX-08 — job state.** Put the known rejected-snapshot probe into the permanent browser suite. Test one save in flight, rescheduling newer drafts, manual File Save / Ctrl+S (including from editable controls), waiting for actual acknowledgement, and bounded retry on a transient failure. An ambiguous network failure can happen after the disk committed; compare the saved revision and payload before escalating to a conflict rather than stamping a guessed revision.
 4. **DATA-04 — decisions.** Exercise independent disk and editor edits. Compare both revisions; each conflict action preserves a recoverable copy of the editor draft and keeps Undo useful. A recovery write failure must not silently clear the draft.
 5. **DATA-05 — close.** Tie Studio navigation and desktop close to the same save coordinator. Test actual native close separately from compile. For browser tabs, test visibility-triggered flush and beforeunload protection/retained recovery; a late asynchronous request alone is not proof the final edit is on disk, and a browser cannot promise completion after forced process termination.
+
+### Baseline evidence from the safety test pass
+
+On `615ec3e`, scratch tests using real Go filesystem services with `-race -tags server` reproduced the following:
+
+- **DATA-01:** Parallel uploads reported the same name; one successful call’s returned name pointed to another writer’s bytes.
+- **DATA-02:** Uploading an asset deleted an unrelated symlink and empty folder. A directly invoked tree sync outside the managed build area pruned an unrelated notes file.
+- **DATA-06:** Six parallel keeps left one entry, and removing the disposable rebuildable cache left zero. The saved site document was unchanged. A separate legacy-history read passed before changes, so the migration must preserve that behavior.
+
+Portability constraint: verify atomic no-replace behavior when creating a file on Windows and filesystems without hard links before claiming cross-platform guarantees. Phase 1 remains staged behind Step 0; these are red baseline tests, not fixes or completed stories.
