@@ -24,13 +24,14 @@ function OutlineLabel({ icon, label }: { icon: IconName; label: string }) {
   </span>;
 }
 
-export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: {
+export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd, onRegions }: {
   pages: Page[] | null | undefined;
   activeId: string | undefined;
   filter: string;
   onFind: (filter: string) => void;
   onPage: (id: string) => void;
   onAdd: () => void;
+  onRegions?: () => void;
 }) {
   const { text } = useText();
   const metaPrefix = useId();
@@ -40,6 +41,14 @@ export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: 
     <section className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
       <input className="page-find" type="search" placeholder={text("studio.findPage")} aria-label={text("studio.findPage")}
         value={filter} onChange={(e) => onFind(e.target.value)} />
+      <div className="outline-page-actions">
+        <button className="outline-add" type="button" onClick={onAdd}>
+          <OutlineLabel icon="pageAdd" label={text("studio.addPage")} />
+        </button>
+        {!query && onRegions && <button type="button" className="outline-regions" onClick={onRegions}>
+          <OutlineLabel icon="part" label={text("studio.outlineRegions")} />
+        </button>}
+      </div>
       <ul className="tree">
         {matches.map((p, index) => (
           <li key={p.id}>
@@ -59,9 +68,6 @@ export function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: 
         <p role="status">{text(query ? "studio.outlineNoMatches" : "studio.outlineNoPages")}</p>
         {query && <button className="link" onClick={() => onFind("")}>{text("studio.outlineClear")}</button>}
       </div>}
-      <button className="outline-add" type="button" onClick={onAdd}>
-        <OutlineLabel icon="pageAdd" label={text("studio.addPage")} />
-      </button>
     </section>
   );
 }
@@ -111,7 +117,7 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails, dragMo
         aria-current={selected === path ? "true" : undefined} data-outline-path={path}
         aria-label={label} aria-describedby={details != null ? detailsId : undefined}
         title={label} onClick={() => onSelect(path)}>
-        <OutlineLabel icon={structureIcon(node)} label={label} />
+        <OutlineLabel icon={structureIcon(node)} label={content || kind} />
         {details != null && <small id={detailsId} className="outline-node-meta">{details}</small>}
       </button>
       {selected === path && onMove && <button type="button" className="outline-move-handle"

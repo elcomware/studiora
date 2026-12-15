@@ -11,10 +11,13 @@ test("live controls report checking, cancel safely, and surface runtime errors",
   const heldStart = new Promise<void>((resolve) => { releaseStart = resolve; });
   let calls = 0;
   let starts = 0;
+  let pollsAfterStop = 0;
+  let stopFailed = false;
   let refresh: "idle" | "running" | "failed" = "idle";
   const mockSite = { state: "running", url: "http://127.0.0.1:9999/" };
   await page.route("**/call/1221045260", (route) => {
     if (!starts) return route.fallback();
+    if (stopFailed) pollsAfterStop++;
     return route.fulfill({ json: { ...mockSite, refreshing: refresh === "running", refreshError: refresh === "failed" ? "Background compile failed" : "" } });
   });
   await page.route("**/call/1838017786", async (route) => {
@@ -26,9 +29,10 @@ test("live controls report checking, cancel safely, and surface runtime errors",
     await heldStart;
     await route.fulfill({ json: mockSite });
   });
-  await page.route("**/call/1879749914", (route) =>
-    route.fulfill({ status: 422, json: { message: "Test runtime refused to stop" } }),
-  );
+  await page.route("**/call/1879749914", (route) => {
+    stopFailed = true;
+    return route.fulfill({ status: 422, json: { message: "Test runtime refused to stop" } });
+  });
 
   const quick = page.locator(".quickbar");
   const status = quick.locator(".live").getByRole("status");
@@ -59,6 +63,7 @@ test("live controls report checking, cancel safely, and surface runtime errors",
   await expect(page.getByRole("alert")).toContainText("Background compile failed");
   refresh = "idle";
   await quick.getByRole("button", { name: "Stop live site" }).click();
+  await expect.poll(() => pollsAfterStop).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole("alert")).toContainText("Test runtime refused to stop");
   await expect(quick.getByRole("button", { name: "Open live site" })).toBeEnabled();
 });

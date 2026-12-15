@@ -76,6 +76,17 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(Math.abs(pageMeta.x - outlinePageTitle.x)).toBeLessThanOrEqual(0.5);
   const text = page.getByRole("textbox", { name: "Text", exact: true });
   await expect(text).toHaveText("What we do");
+  const compactInspector = page.getByRole("complementary", { name: "Inspector" });
+  const panelTop = (await compactInspector.boundingBox())!.y;
+  const tabsTop = (await compactInspector.getByRole("tablist").boundingBox())!.y;
+  expect(tabsTop - panelTop, "selection context leaves room for actual properties").toBeLessThan(95);
+  await expect(selectedNode.locator(".outline-clip")).toHaveText("What we do");
+  await expect(selectedNode).toHaveAccessibleName("Heading: What we do");
+  const pageActions = page.locator(".outline-page-actions");
+  const addPageAction = await pageActions.getByRole("button", { name: "Add page", exact: true }).boundingBox();
+  const regionsAction = await pageActions.getByRole("button", { name: "Page regions", exact: true }).boundingBox();
+  expect(addPageAction && regionsAction && Math.abs(addPageAction.y - regionsAction.y)).toBe(0);
+
   // Found in the native window: the rich-text field looked like plain text.
   await expect(text).toHaveCSS("border-top-style", "solid");
   await expect(text).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -150,8 +161,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   for (const name of regions) await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
   for (const name of ["Elements", "Widget areas"])
     await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
-  await ribbon.getByRole("tab", { name: "Format", exact: true }).click();
-  await expect(page.locator("#ribbon-panel")).toContainText("Select an element to use formatting controls.");
+  for (const name of ["Format", "Editor", "Table Design", "Table Layout"])
+    await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
 
   for (const name of permanent) {
     await ribbon.getByRole("tab", { name, exact: true }).click();
@@ -299,7 +310,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await openRegion(page, "Header");
   await page.locator('[data-command="select-header"]').click();
   await expect(page.locator(".inspector h3", { hasText: "Group" })).toBeVisible();
-  await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
+  const selectionDetails = page.locator(".inspector .editor-inspector-context");
+  await expect(selectionDetails.locator(".editor-inspector-path")).toBeHidden();
+  await selectionDetails.locator("summary").click();
+  await expect(selectionDetails.locator(".editor-inspector-path")).toBeVisible();
+  await expect(selectionDetails.locator(".editor-inspector-path")).toContainText("Part: Header");
 
   // Elements › Heading inserts after the selection; Format then edits it.
   const added = canvas.getByRole("heading", { name: "Heading", exact: true });
@@ -707,7 +722,11 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="header-add-text"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("header").getByText("Write something…")).toBeVisible();
-  await expect(page.locator(".inspector .editor-inspector-path")).toContainText("Part: Header");
+  const headerSelectionDetails = page.locator(".inspector .editor-inspector-context");
+  await expect(headerSelectionDetails.locator(".editor-inspector-path")).toBeHidden();
+  await headerSelectionDetails.locator("summary").click();
+  await expect(headerSelectionDetails.locator(".editor-inspector-path")).toBeVisible();
+  await expect(headerSelectionDetails.locator(".editor-inspector-path")).toContainText("Part: Header");
 
   // Elements › More (R8): a list and a table, inserted after the heading.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
@@ -720,7 +739,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("figure.table th").first()).toHaveText("Day");
   // Table (R18): rows and columns around the selected cell.
   await canvas.locator("figure.table td", { hasText: "Monday" }).click();
-  await ribbon.getByRole("tab", { name: "Table" }).click();
+  await ribbon.getByRole("tab", { name: "Table Layout", exact: true }).click();
   await page.locator('[data-command="row-below"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("figure.table tr")).toHaveCount(3);

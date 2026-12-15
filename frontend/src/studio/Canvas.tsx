@@ -344,27 +344,27 @@ export function Canvas(props: {
   const hasFloatingActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
   return (
     <div className={props.rulers ? "canvas-stage with-rulers" : "canvas-stage"} ref={stage}>
+      {props.rulers && (
+        <>
+          <Ruler
+            axis="y"
+            length={room.h}
+            scale={scale}
+            start={scrollY}
+            onPick={(y) => setGuides({ ...guides, y: [...guides.y, y] })}
+          />
+          <span className="ruler-corner" title={text("canvas.pixels")}>px</span>
+        </>
+      )}
       <div className="canvas-fit" style={{ width: props.width * scale }}>
         {props.rulers && (
-          <>
-            <Ruler
-              axis="x"
-              length={props.width * scale}
-              scale={scale}
-              start={0}
-              onPick={(x) => setGuides({ ...guides, x: [...guides.x, x] })}
-            />
-            <Ruler
-              axis="y"
-              length={room.h}
-              scale={scale}
-              start={scrollY}
-              onPick={(y) => setGuides({ ...guides, y: [...guides.y, y] })}
-            />
-            <span className="ruler-corner" title={text("canvas.pixels")}>
-              px
-            </span>
-          </>
+          <Ruler
+            axis="x"
+            length={props.width * scale}
+            scale={scale}
+            start={0}
+            onPick={(x) => setGuides({ ...guides, x: [...guides.x, x] })}
+          />
         )}
         {ready && props.showGrid && (
           <div

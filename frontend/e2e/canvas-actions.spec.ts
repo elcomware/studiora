@@ -86,7 +86,7 @@ test("table rows and cells stay fully clickable beside one another", async ({ pa
   const monday = canvas.locator("figure.table td", { hasText: "Monday" });
   await monday.click();
   await expect(monday).toHaveAttribute("data-studiora-selected", "");
-  await ribbon.getByRole("tab", { name: "Table", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Table Layout", exact: true }).click();
   await page.locator('[data-command="row-below"]').click();
   // Row and column edits remain in the Table ribbon. A floating toolbar
   // above a 17px cell must never steal clicks from the cell above it.

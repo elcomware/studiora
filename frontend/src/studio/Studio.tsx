@@ -36,7 +36,7 @@ import { Icon, type IconName } from "./icons";
 import { NodeInspector } from "./Inspector";
 import { NodeOutline, PageOutline } from "./Outline";
 import { useLive } from "./live";
-import { Ribbon } from "./Ribbon";
+import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { ToolDialog } from "./ToolDialog";
 import { MoveDialog } from "./MoveDialog";
@@ -112,6 +112,7 @@ export function Studio(props: StudioProps) {
   const [device, setDevice] = useState(1280);
   // Side panels fold away so the canvas can take the whole width, as in
   // the reference. Ribbon tool dialogs leave this view preference alone.
+  const [canvasFocus, setCanvasFocus] = useState(false);
   const [showPages, setShowPages] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
   const [pageFilter, setPageFilter] = useState("");
@@ -171,8 +172,8 @@ export function Studio(props: StudioProps) {
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
-    if (path) setShowInspector(true);
-  }, []);
+    if (path && !canvasFocus) setShowInspector(true);
+  }, [canvasFocus]);
 
   // Before Studio closes: wait for autosave (it runs within a second of the
   // last edit), then ask only if something cannot be saved.
@@ -352,7 +353,10 @@ export function Studio(props: StudioProps) {
           if (out.saved && out.design) {
             const saved = toDoc(out.design)!;
             const changed = docRef.current !== snapshot;
-            const next = changed ? { ...docRef.current!, revision: saved.revision } : saved;
+            // The server validates the submitted document and stamps its
+            // schema and revision. Keep the draft's node identities so a
+            // save does not clear local selections (such as alignment picks).
+            const next = { ...docRef.current!, schema: saved.schema, revision: saved.revision };
             docRef.current = next;
             setDocState(next);
             setIssues([]);
@@ -451,14 +455,45 @@ export function Studio(props: StudioProps) {
     [doc, insertionScope, selected, edit, text],
   );
 
+  const toggleCanvasView = useCallback((key: "rulers" | "guidesOn" | "gridOn") =>
+    setView((previous) => ({ ...previous, [key]: !previous[key] })), []);
+  const clearCanvasGuides = useCallback(() => setView((previous) => ({ ...previous, guides: { x: [], y: [] } })), []);
+  const toggleCanvasFocus = useCallback(() => setCanvasFocus((focus) => !focus), []);
+  const toggleCanvasRTL = useCallback(() => setRtlPreview((on) => !on), []);
+  const viewGroups = useMemo<Group[]>(() => [
+    { label: "Preview sizes", commands: devices.map(({ label, width, icon }) => ({
+      id: width === 1280 ? "view-device-desktop" : width === 820 ? "view-device-tablet" : "view-device-mobile",
+      label: text(label), icon, pressed: device === width, run: () => setDevice(width),
+    })) },
+    { label: "Workspace", commands: [
+      { id: "view-focus", label: "Focus canvas", icon: "width", pressed: canvasFocus, run: toggleCanvasFocus },
+      { id: "view-outline", label: "Page outline", icon: "page", small: true, pressed: !canvasFocus && showPages,
+        run: () => { if (canvasFocus) { setCanvasFocus(false); setShowPages(true); } else setShowPages((show) => !show); } },
+      { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
+        run: () => { if (canvasFocus) { setCanvasFocus(false); setShowInspector(true); } else setShowInspector((show) => !show); } },
+    ] },
+    { label: "Canvas aids", commands: [
+      { id: "view-rulers", label: "Rulers", icon: "width", small: true, pressed: view.rulers, run: () => toggleCanvasView("rulers") },
+      { id: "view-guides", label: "Guides", icon: "columns", small: true, pressed: view.guidesOn, run: () => toggleCanvasView("guidesOn") },
+      { id: "view-grid", label: "Grid", icon: "table", small: true, pressed: view.gridOn, run: () => toggleCanvasView("gridOn") },
+      { id: "view-clear-guides", label: "Clear guides", icon: "trash", small: true,
+        disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
+      { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
+    ] },
+  ], [canvasFocus, device, showPages, showInspector, view, rtlPreview, text, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
+
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
       doc,
       page,
       selected,
-      select: setSelected,
+      select: (path) => {
+        if (path) { setCanvasFocus(false); setShowInspector(true); }
+        setSelected(path);
+      },
       activateTab: setTab,
+      viewGroups,
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
@@ -500,10 +535,10 @@ export function Studio(props: StudioProps) {
       postView,
       setPostView: (v) => {
         setPostViewState(v);
-        setSelectedState("");
-          },
+        setSelected("");
+      },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text]);
+  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups]);
 
   if (loadError)
     return (
@@ -518,7 +553,7 @@ export function Studio(props: StudioProps) {
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
   const containerTarget = tool?.panel === "containers" ? containerPlacement(doc, tool.anchor ?? selected, insertionScope, !!tool.anchor) : null;
-  const activeTab = tabs.some((t) => t.id === tab) ? tab : "general";
+  const activeTab = tabs.some((t) => t.id === tab && !(t.contextRelevant === false && t.empty)) ? tab : "general";
 
   const addNode = (scope: string, type: string) => {
     const r = insertNear(doc, "", scope, spec(type)!.make(doc));
@@ -651,9 +686,9 @@ export function Studio(props: StudioProps) {
 
         <div
           className="workspace"
-          style={{ gridTemplateColumns: `${showPages ? "230px" : "26px"} 1fr ${showInspector ? "300px" : "26px"}` }}
+          style={{ gridTemplateColumns: canvasFocus ? "minmax(0, 1fr)" : `${showPages ? "230px" : "26px"} minmax(0, 1fr) ${showInspector ? "300px" : "26px"}` }}
         >
-          {!showPages && (
+          {!canvasFocus && !showPages && (
             <aside className="rail" aria-label={text("studio.outlineFolded")}>
               <button
                 className="rail-toggle"
@@ -666,7 +701,7 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.outline")}</span>
             </aside>
           )}
-          <aside className="pages" aria-label={text("studio.outlineLabel")} hidden={!showPages}>
+          <aside className="pages" aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
             <div className="panel-head">
               <h2>{text("studio.outline")}</h2>
               <button
@@ -682,6 +717,11 @@ export function Studio(props: StudioProps) {
               pages={doc.pages}
               activeId={page?.id}
               filter={pageFilter}
+              onRegions={() => {
+                const regions = document.getElementById("tab-regions");
+                regions?.focus();
+                regions?.click();
+              }}
               onFind={setPageFilter}
               onPage={(id) => {
                 setPageId(id);
@@ -697,16 +737,6 @@ export function Studio(props: StudioProps) {
                 setPostViewState("");
               }}
             />
-            {!pageFilter.trim() && (
-              <button type="button" className="outline-regions"
-                onClick={() => {
-                  const regions = document.getElementById("tab-regions");
-                  regions?.focus();
-                  regions?.click();
-                }}>
-                <Icon name="part" size={15} /> {text("studio.outlineRegions")}
-              </button>
-            )}
             {page && !postView && !pageFilter.trim() && (
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
@@ -777,7 +807,7 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={view.rulers}
                 data-command="toggle-rulers"
-                onClick={() => setView((v) => ({ ...v, rulers: !v.rulers }))}
+                onClick={() => toggleCanvasView("rulers")}
                 title={text("studio.rulersTip")}
               >
                 <Icon name="width" size={13} /> {text("prefs.rulers")}
@@ -786,7 +816,7 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={view.guidesOn}
                 data-command="toggle-guides"
-                onClick={() => setView((v) => ({ ...v, guidesOn: !v.guidesOn }))}
+                onClick={() => toggleCanvasView("guidesOn")}
                 title={text("studio.guidesTip")}
               >
                 <Icon name="columns" size={13} /> {text("prefs.guides")}
@@ -798,7 +828,7 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={view.gridOn}
                 data-command="toggle-grid"
-                onClick={() => setView((v) => ({ ...v, gridOn: !v.gridOn }))}
+                onClick={() => toggleCanvasView("gridOn")}
                 title={text("studio.gridTip")}
               >
                 {text("studio.grid")}
@@ -807,7 +837,7 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 aria-pressed={rtlPreview}
                 data-command="toggle-rtl"
-                onClick={() => setRtlPreview((on) => !on)}
+                onClick={toggleCanvasRTL}
                 title={text("studio.rtlTip")}
               >
                 <Icon name="alignRight" size={13} /> {text("studio.rtl")}
@@ -816,16 +846,25 @@ export function Studio(props: StudioProps) {
                 className="view-toggle"
                 data-command="clear-guides"
                 disabled={!view.guides.x.length && !view.guides.y.length}
-                onClick={() => setView((v) => ({ ...v, guides: { x: [], y: [] } }))}
+                onClick={clearCanvasGuides}
                 title={text(view.guides.x.length || view.guides.y.length ? "studio.clearAllGuides" : "studio.noGuides")}
               >
                 {text("studio.clearGuides")}
+              </button>
+              <button
+                className="view-toggle"
+                type="button"
+                aria-pressed={canvasFocus}
+                onClick={toggleCanvasFocus}
+                title={text("studio.focusCanvasTip")}
+              >
+                <Icon name="width" size={13} /> {text("studio.focusCanvas")}
               </button>
               <span className="canvas-size">{text("studio.width", { width: number.format(device) })}</span>
             </div>
           </main>
 
-          {!showInspector && (
+          {!canvasFocus && !showInspector && (
             <aside className="rail" aria-label={text("studio.inspectorFolded")}>
               <button
                 className="rail-toggle"
@@ -838,12 +877,12 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.inspector")}</span>
             </aside>
           )}
-          <aside className="inspector" aria-label={text("studio.inspector")} hidden={!showInspector}>
+          <aside className="inspector" aria-label={text("studio.inspector")} hidden={canvasFocus || !showInspector}>
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
               <div className="inspector-panel-actions">
                 {selected && getNode(doc, selected) && (
-                  <button type="button" className="link small" onClick={() => setSelected("")}>{text("inspector.clearSelection")}</button>
+                  <button type="button" className="link small" onClick={() => { setSelected(""); if (["format", "editor", "table-design", "table"].includes(tab)) setTab("general"); }}>{text("inspector.clearSelection")}</button>
                 )}
                 <button
                   className="rail-toggle"

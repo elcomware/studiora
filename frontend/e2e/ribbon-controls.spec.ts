@@ -132,8 +132,7 @@ test("container picker stays open until dismissal or choice and adds an undoable
   const rows = canvas.locator(".columns");
   const initial = await rows.count();
   const format = page.getByRole("tab", { name: "Format", exact: true });
-  await format.click();
-  await expect(page.getByText("Select an element to use formatting controls.")).toBeVisible();
+  await expect(format).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Container", exact: true }).click();
   const opener = page.getByRole("button", { name: "Add container…", exact: true });
@@ -168,7 +167,9 @@ test("container picker stays open until dismissal or choice and adds an undoable
 
   await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Content", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Format", exact: true })).toBeVisible();
+  await expect(format).toHaveCount(0);
+  await canvas.getByRole("heading", { name: "What we do" }).click();
+  await expect(format).toBeVisible();
 });
 
 

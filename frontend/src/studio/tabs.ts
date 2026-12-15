@@ -60,6 +60,7 @@ export type TabContext = {
   selected: string;
   select: (path: string) => void;
   activateTab?: (id: string) => void;
+  viewGroups?: Group[];
   openHeroPatterns?: () => void;
   openTemplateGallery?: () => void;
   showPanel: (p: Panel, focusId?: string, target?: { menuId?: string; partId?: string }) => void;
@@ -974,8 +975,6 @@ function baseTabs(ctx: TabContext): Tab[] {
             siteCmd(ctx, "site-settings", "Website settings", "settings", "site-language", "language direction rtl preferences"),
             siteCmd(ctx, "favicon", "Favicon", "logo", "site-icon", "site icon browser tab"),
             siteCmd(ctx, "theme-thumbnail", "Theme thumbnail", "image", "site-thumbnail", "screenshot preview picture"),
-            siteCmd(ctx, "custom-css", "CSS", "code", "site-css", "custom stylesheet code"),
-            siteCmd(ctx, "custom-js", "JavaScript", "code", "site-js", "custom script code"),
           ],
         },
         {
@@ -1034,6 +1033,13 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: () => ctx.showPanel("el-heading"),
               keywords: "defaults h1 h2 site title",
             },
+          ],
+        },
+        {
+          label: "Advanced code",
+          commands: [
+            siteCmd(ctx, "custom-css", "CSS", "code", "site-css", "custom stylesheet code"),
+            siteCmd(ctx, "custom-js", "JavaScript", "code", "site-js", "custom script code"),
           ],
         },
       ],
@@ -1449,6 +1455,18 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "trash",
               run: () => ctx.edit(remove(doc, selected), ""),
             },
+            {
+              id: "select-parent",
+              label: "Select parent",
+              icon: "select",
+              run: () => ctx.select(parent),
+              disabled: parent ? undefined : "Top level",
+            },
+          ],
+        },
+        {
+          label: "Clipboard",
+          commands: [
             { id: "copy", label: "Copy", icon: "duplicate", small: true, keywords: "clipboard ctrl+c", run: ctx.copy },
             pasteCmd(ctx),
             {
@@ -1458,13 +1476,6 @@ function baseTabs(ctx: TabContext): Tab[] {
               small: true,
               keywords: "bookmark reuse section",
               run: ctx.saveToLibrary,
-            },
-            {
-              id: "select-parent",
-              label: "Select parent",
-              icon: "select",
-              run: () => ctx.select(parent),
-              disabled: parent ? undefined : "Top level",
             },
           ],
         },
@@ -1599,18 +1610,19 @@ function baseTabs(ctx: TabContext): Tab[] {
       });
     }
     const t = tableAt(doc, selected);
-    if (t) tabs.push(tableTab(ctx, t));
+    if (t) tabs.push(tableDesignTab(ctx, t.table), tableTab(ctx, t));
   }
-  // Keep contextual tab positions predictable. When nothing applies, say
-  // which selection makes the controls available instead of switching tabs.
+  // Keep stable contextual tab IDs for the command finder. The ribbon
+  // displays them only when the current element supports their controls.
   const contextual = [
     ["format", "Format", "Select an element to use formatting controls."],
     ["editor", "Editor", "Select a text element to use text editing controls."],
-    ["table", "Table", "Select a table or a cell to use table controls."],
+    ["table-design", "Table Design", "Select a table or a cell to use table controls."],
+    ["table", "Table Layout", "Select a table or a cell to use table controls."],
   ] as const;
   const available = new Map(tabs.filter((tab) => tab.contextual).map((tab) => [tab.id, tab]));
   return [...tabs.filter((tab) => !tab.contextual), ...contextual.map(([id, label, empty]) =>
-    available.get(id) ?? { id, label, contextual: true, empty, groups: [] })];
+    available.get(id) ?? { id, label, contextual: true, contextRelevant: false, empty, groups: [] })];
 }
 
 // alignCmd sets the selected text's alignment; pressing it again clears it.
@@ -1628,6 +1640,31 @@ function alignCmd(ctx: TabContext, current: string, a: "left" | "center" | "righ
   };
 }
 
+// Formatting and table semantics act on the whole table without losing
+// a selected cell. Detailed fields open only when explicitly requested.
+function tableDesignTab(ctx: TabContext, path: string): Tab {
+  const header = getNode(ctx.doc, path)?.props?.header === "true";
+  const style = (prop: string) => {
+    ctx.select(path);
+    requestAnimationFrame(() => focusStyle(prop));
+  };
+  return {
+    id: "table-design", label: "Table Design", contextual: true,
+    groups: [
+      { label: "Table options", commands: [
+        { id: "table-header-row", label: "Header row", icon: "header", pressed: header,
+          run: () => ctx.edit(setProp(ctx.doc, path, "header", header ? "" : "true"), ctx.selected) },
+        { id: "table-caption", label: "Caption", icon: "paragraph",
+          run: () => { ctx.select(path); requestAnimationFrame(() => focusInspectorField("f-caption")); } },
+      ] },
+      { label: "Table appearance", commands: [
+        { id: "table-background", label: "Background", icon: "background", run: () => style("background") },
+        { id: "table-border", label: "Borders", icon: "border", run: () => style("borderWidth") },
+      ] },
+    ],
+  };
+}
+
 // tableTab: rows and columns of the selected table (atlas Editor › Insert).
 function tableTab(ctx: TabContext, t: { table: string; row: number; col: number }): Tab {
   const inRow = t.row >= 0;
@@ -1639,7 +1676,7 @@ function tableTab(ctx: TabContext, t: { table: string; row: number; col: number 
   const noCell = "Select a cell first";
   return {
     id: "table",
-    label: "Table",
+    label: "Table Layout",
     contextual: true,
     groups: [
       {
@@ -2022,5 +2059,6 @@ export function studioTabs(ctx: TabContext): Tab[] {
   content.groups = [pages, ...insertion, ...regionGroups, ...areaGroups, ...pageTools,
     ...elements.filter((g) => !insertion.includes(g))];
   return [get("general"), containerTab, content, get("menu"), regionsTab(ctx, selected),
-    ...regionEntries.map(([id]) => get(id)), ...["format", "editor", "table"].map(get)];
+    ...(ctx.viewGroups ? [{ id: "view", label: "View", groups: ctx.viewGroups }] : []),
+    ...regionEntries.map(([id]) => get(id)), ...["format", "editor", "table-design", "table"].map(get)];
 }

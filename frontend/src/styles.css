@@ -313,8 +313,12 @@ select, textarea, .field input { padding: 4px 6px; border-color: #c8c8c8; }
 .ribbon-tabs [role="tab"][aria-selected="true"] { background: #f8f8f8; border-color: var(--line); color: var(--file); }
 .ribbon-tabs .ribbon-file, .ribbon-tabs .ribbon-file:hover { background: var(--file); color: #fff; padding: 4px 16px 5px; margin-right: 4px; }
 .ribbon-tabs .ribbon-file[aria-selected="true"] { background: #121858; color: #fff; border-color: #121858; }
-.ribbon-tabs [role="tab"].contextual { color: #a4262c; }
-.ribbon-tabs [role="tab"].contextual[aria-selected="true"] { color: #a4262c; background: #f8f8f8; box-shadow: inset 0 3px 0 #e8a33d; }
+.ribbon-tabs [role="tab"].contextual { color: var(--accent); background: #eef1f9; }
+.ribbon-tabs [role="tab"].contextual:hover { background: var(--pressed); }
+.ribbon-tabs [role="tab"].contextual[aria-selected="true"] {
+  color: var(--accent); background: #f8f8f8; box-shadow: inset 0 2px 0 var(--accent);
+}
+.ribbon-tablist > :not(.contextual) + .contextual { margin-inline-start: 6px; }
 .quick-inline .save { color: #777; }
 .quick-inline .save.invalid, .quick-inline .save.error, .quick-inline .save.conflict { color: #c42b1c; }
 .quick-inline button { background: none; color: #444; padding: 2px 6px; }
@@ -407,13 +411,26 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .page-find { font: inherit; width: 100%; padding: 4px 6px; margin-bottom: 8px; border: 1px solid #c8c8c8; border-radius: 2px; }
 
 /* Rulers, manual guides and the page-pixel grid over the canvas. */
-.canvas-stage.with-rulers { padding: 28px 10px 10px 28px; }
+.canvas-stage.with-rulers {
+  --ruler-band: 25px;
+  position: relative;
+  padding: var(--ruler-band) 10px 10px 19px;
+}
+.canvas-stage.with-rulers::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18px;
+  background: #efefef;
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
 .ruler { position: absolute; background: #fbfbfb; cursor: copy; overflow: hidden; }
 .ruler line { stroke: #8a8a8a; stroke-width: 1; shape-rendering: crispEdges; }
 .ruler text { font-size: 9px; fill: #6e6e6e; font-family: inherit; }
-.ruler-x { left: 0; top: -19px; border-bottom: 1px solid #cfcfcf; }
-.ruler-y { top: 0; left: -19px; border-right: 1px solid #cfcfcf; }
-.ruler-corner { position: absolute; left: -19px; top: -19px; width: 18px; height: 18px; font-size: 8px; color: #8a8a8a; display: grid; place-items: center; background: #f0f0f0; }
+.ruler-x { left: 0; top: calc(-1 * var(--ruler-band)); border-bottom: 1px solid #cfcfcf; }
+.ruler-y { top: var(--ruler-band); left: 0; border-right: 1px solid #cfcfcf; }
+.ruler-corner { position: absolute; left: 0; top: 0; width: 18px; height: 18px; font-size: 8px; color: #8a8a8a; display: grid; place-items: center; background: #f0f0f0; }
 .canvas-grid {
   position: absolute;
   inset: 0;

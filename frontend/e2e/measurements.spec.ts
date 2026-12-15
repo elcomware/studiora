@@ -144,8 +144,24 @@ test("aligns a row or selected mixed siblings independently at each size without
   const distribute = inspector.getByRole("group", { name: "Distribute across row", exact: true });
   await distribute.getByRole("button", { name: "Space between" }).click();
   await expect(group).toHaveCSS("justify-content", "space-between");
+  let releaseSave!: () => void;
+  const heldSave = new Promise<void>((resolve) => { releaseSave = resolve; });
+  await page.route("**/call/2022586983", async (route) => {
+    await heldSave;
+    await route.continue();
+  }, { times: 1 });
+  await distribute.getByRole("button", { name: "Centre", exact: true }).click();
+  await expect(group).toHaveCSS("justify-content", "center");
   await inspector.locator(".box-alignment-subset > summary").click();
-  await inspector.getByRole("checkbox", { name: /heading/i }).check();
+  const headingPick = inspector.getByRole("checkbox", { name: /heading/i });
+  try {
+    await headingPick.check();
+    await expect(headingPick).toBeChecked();
+  } finally {
+    releaseSave();
+  }
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await expect(headingPick).toBeChecked();
   await inspector.getByRole("checkbox", { name: /button/i }).check();
   await inspector.getByLabel("Item alignment", { exact: true }).selectOption("end");
   await inspector.getByRole("button", { name: "Apply to 2 selected" }).click();

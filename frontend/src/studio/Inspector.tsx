@@ -135,7 +135,19 @@ export function NodeInspector(props: {
 
   return (
     <div className="inspector-body">
-      <header className="editor-inspector-context">
+      <details className="editor-inspector-context">
+        <summary className="inspector-selection">
+          <Icon name={structureIcon(node)} size={16} />
+          <h3>{caption(s?.label ?? node.type)}</h3>
+          {props.rendered && (
+            <span className="inspector-canvas-size" title={text("inspector.canvasSize")}>
+              <strong aria-label={text("inspector.canvasSize")} data-canvas-size>{text("inspector.canvasDimensions", {
+                width: number.format(props.rendered.width), height: number.format(props.rendered.height),
+              })}</strong>
+            </span>
+          )}
+          <Icon name="forward" size={11} />
+        </summary>
         <div className="editor-inspector-path muted" aria-label={text("inspector.selectionPath")}>
           <span>{text("inspector.scope", {
             scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
@@ -147,24 +159,10 @@ export function NodeInspector(props: {
             return ancestor && <span key={ancestorPath}>{caption(spec(ancestor.type)?.label ?? ancestor.type)}</span>;
           })}
         </div>
-        <div className="inspector-selection">
-          <Icon name={structureIcon(node)} size={20} />
-          <div>
-            <h3>{caption(s?.label ?? node.type)}</h3>
-            {(kind || structure || node.props?.tag) && <p className="muted inspector-selection-detail">
-              {[node.props?.tag, kind, structure].filter(Boolean).join(" · ")}
-            </p>}
-          </div>
-        </div>
-      </header>
-      {props.rendered && (
-        <p className="inspector-canvas-size">
-          <span>{text("inspector.canvasSize")}</span>
-          <strong data-canvas-size>{text("inspector.canvasDimensions", {
-            width: number.format(props.rendered.width), height: number.format(props.rendered.height),
-          })}</strong>
-        </p>
-      )}
+        {(kind || structure || node.props?.tag) && <p className="muted inspector-selection-detail">
+          {[node.props?.tag, kind, structure].filter(Boolean).join(" · ")}
+        </p>}
+      </details>
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}

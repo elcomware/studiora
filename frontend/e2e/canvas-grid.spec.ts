@@ -39,6 +39,15 @@ test("the Grid toggle shows page-aligned lines without reloading or blocking can
 
   await page.getByRole("button", { name: "Mobile", exact: true }).click();
   await expect.poll(step).toBe(24);
+  const stage = (await page.locator(".canvas-stage").boundingBox())!;
+  const verticalRuler = (await page.getByRole("slider", {name: /^Vertical ruler/}).boundingBox())!;
+  const horizontalRuler = (await page.getByRole("slider", {name: /^Horizontal ruler/}).boundingBox())!;
+  const mobileCanvas = (await iframe.boundingBox())!;
+  expect(verticalRuler.x).toBeCloseTo(stage.x, 0);
+  expect(horizontalRuler.y).toBeCloseTo(stage.y, 0);
+  expect(horizontalRuler.x).toBeCloseTo(mobileCanvas.x, 0);
+  expect(verticalRuler.y).toBeCloseTo(mobileCanvas.y, 0);
+
   await iframe.evaluate((frame: HTMLIFrameElement) => frame.contentWindow?.scrollTo(0, 113));
   // Chromium versions may serialize identical layers once or as a list.
   // Verify the offset of every serialized layer, not its CSSOM spelling.
@@ -53,4 +62,27 @@ test("the Grid toggle shows page-aligned lines without reloading or blocking can
   expect(await iframe.evaluate((frame: HTMLIFrameElement & { beforeGrid?: Document }) =>
     frame.beforeGrid === frame.contentDocument,
   )).toBe(true);
+});
+
+test("focus view gives the canvas both side panels without resetting the selection", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Focus canvas");
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" });
+  await heading.click();
+  const outline = page.getByRole("complementary", { name: "Outline", exact: true });
+  const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
+  const stage = page.locator(".canvas-stage");
+  const beforeWidth = (await stage.boundingBox())!.width;
+  const focus = page.getByRole("button", { name: "Focus canvas" });
+  await expect(focus).toBeVisible();
+  await focus.click();
+  await expect(focus).toHaveAttribute("aria-pressed", "true");
+  await expect(outline).toBeHidden();
+  await expect(inspector).toBeHidden();
+  expect((await stage.boundingBox())!.width).toBeGreaterThan(beforeWidth + 450);
+  await expect(heading).toHaveAttribute("data-studiora-selected", "");
+  await focus.click();
+  await expect(outline).toBeVisible();
+  await expect(inspector).toBeVisible();
+  await expect(heading).toHaveAttribute("data-studiora-selected", "");
 });

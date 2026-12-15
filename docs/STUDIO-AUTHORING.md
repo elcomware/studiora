@@ -2,7 +2,7 @@
 
 The permanent ribbon tabs are **General** (site defaults), **Container**
 (layouts and sections), **Content** (pages, fields, elements and widgets),
-**Menu** (navigation) and **Regions**. **File** holds project, save, preview,
+**Menu** (navigation), **Regions** and **View** (devices, panels and canvas aids). **File** holds project, save, preview,
 export and preference tools.
 
 - Use **Container** for stacked, horizontal or constrained groups, and for
@@ -13,11 +13,14 @@ export and preference tools.
   Tools also become available when the selection is inside the matching
   region. Editing a shared template part affects every page using that
   part; adding content to one page does not change its siblings.
-- The **Format**, **Editor** and **Table** groups describe the selection
-  they work on. Use **Ctrl+K** to find commands and **Ctrl+F1** to fold or
-  expand the ribbon.
-- Read the selected type, layout kind, selection path and measured canvas
-  size from the Inspector. **Content** edits text, media sources and links.
+- **Format** handles arrangement and block styling; **Editor** handles rich text.
+  Selecting a table or cell adds **Table Design** for headers, caption and appearance,
+  and **Table Layout** for rows and columns. Use **Ctrl+K** to find commands and
+  **Ctrl+F1** to fold or expand the ribbon. General’s **Advanced code** group keeps
+  custom CSS and JavaScript separate from everyday site design.
+- The Inspector’s compact selection indicator shows the element and rendered size;
+  expand it for the page or region, layout kind and parent containers.
+  **Content** edits text, media sources and links.
   **Layout** handles geometry, proportions, spacing and visibility.
   **Appearance** handles colours, typography, borders, list markers and
   controls such as slideshow arrows and dots. **Motion** handles rotation,
@@ -28,6 +31,10 @@ export and preference tools.
   groups stay open while comparing elements, but values still belong to the
   selected element. **Page settings** groups page details, layout,
   language and search settings in its own dialog.
+
+
+Use **Focus canvas** in the bottom bar to temporarily hide both side panels. It preserves the selection, guide positions and the panels’ prior open or folded state. With rulers on, the vertical ruler stays at the workspace edge and the horizontal ruler tracks the centered preview. Their units, grid and guides still correspond to pixels in the page.
+
 
 ## Insert a hero
 

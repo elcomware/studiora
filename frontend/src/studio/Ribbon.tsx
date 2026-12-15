@@ -44,10 +44,10 @@ export type Tab = {
   empty?: string;
 };
 
-// Keep an explicitly opened region available. Other regions are exposed
-// only when the selection pertains to them, but stay in command search.
+// Keep explicitly opened regions available. Selection-only placeholders
+// stay in the command finder but do not take space in the ribbon.
 export function visibleRibbonTabs(tabs: Tab[], active: string): Tab[] {
-  return tabs.filter((tab) => tab.contextRelevant !== false || tab.id === active);
+  return tabs.filter((tab) => tab.contextRelevant !== false || (tab.id === active && !tab.empty));
 }
 
 export function Ribbon(props: {
