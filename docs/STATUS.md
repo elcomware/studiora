@@ -101,6 +101,16 @@ substitute for them.
   separately checked in `frontend/e2e/canvas-actions.spec.ts`. This does not
   complete the broader DEV-CAN-03 command list. Exact hosted gates are pending.
 
+- **UX-06 / DEV-SEC-09 / DEV-CON-11:** Go-backed Chromium first saw
+  three hero choices and three 34 px placeholders that should have been
+  420, 18 and 22 px. It now checks five editable choices (including the
+  centered photograph and split statement), real CTA links, a populated
+  hero's height and all three empty heights against the actual static ZIP.
+  Canvas defaults are in a lower-priority layer; dimensions remain those
+  authored on the site. The helper marker does not ship in visitor CSS.
+  Frontend build/tests and server Go checks pass; hosted gates are pending.
+  Form/slideshow options and other broader story details are not claimed.
+
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order

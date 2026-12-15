@@ -1,6 +1,6 @@
 import { alternateLanguage, primaryLanguage, type DNode, type Doc, type Props } from "./doc";
 
-export const heroPatternIds = ["cinematic", "split", "editorial"] as const;
+export const heroPatternIds = ["cinematic", "split", "editorial", "centered", "statement"] as const;
 export type HeroPatternId = (typeof heroPatternIds)[number];
 type HeroMedia = { poster?: string; video?: string };
 
@@ -21,6 +21,16 @@ const examples = {
       title: "An idea worth sharing",
       body: "Start with a clear message. Tell visitors what you do, who it’s for, and where to go next.",
     },
+    centered: {
+      overline: "Welcome",
+      title: "A place for better work",
+      body: "Give people an inviting first look at what you make and why it matters.",
+    },
+    statement: {
+      overline: "What we believe",
+      title: "Start with a clear idea",
+      body: "Put the big idea first. Then give visitors a simple next step.",
+    },
     imageAlt: "Abstract architectural study in warm stone and charcoal",
     cta: "Explore",
   },
@@ -39,6 +49,16 @@ const examples = {
       overline: "Notre histoire",
       title: "Une idée qui mérite d’être partagée",
       body: "Expliquez ce que vous faites, à qui vous vous adressez et ce que vos visiteurs peuvent faire ensuite.",
+    },
+    centered: {
+      overline: "Bienvenue",
+      title: "Un lieu pour mieux travailler",
+      body: "Présentez ce que vous créez et pourquoi votre travail compte.",
+    },
+    statement: {
+      overline: "Notre conviction",
+      title: "Commencer par une idée claire",
+      body: "Présentez votre idée, puis proposez une action simple à vos visiteurs.",
     },
     imageAlt: "Étude architecturale abstraite, en pierre chaude et anthracite",
     cta: "Découvrir",
@@ -115,6 +135,30 @@ export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, med
       children: [
         { type: "column", children: [group({ layout: "stack", justify: "center", minHeight: "100%", padding: "0.25rem 0" }, content)] },
         { type: "column", children: [{ type: "image", props: { src: media.poster, alt: copy.imageAlt, borderRadius: "2px", boxWidth: "100%" } }] },
+      ],
+    });
+  }
+  if (id === "centered") {
+    if (!media.poster) throw new Error("Missing centered pattern image");
+    return group({
+      ...section, alignItems: "center", justify: "center", minHeight: "22rem", "minHeight@desktop": "29rem",
+      backgroundImage: media.poster, backgroundSize: "cover", backgroundPosition: "center",
+      color: foreground, gradientFrom: shadow, gradientTo: secondary, gradientAngle: "180",
+      backgroundOverlayOpacity: suitableTint ? "80" : undefined,
+    }, group({
+      layout: "stack", gap: "1.05rem", alignItems: "center", textAlign: "center", maxWidth: "41rem",
+      ...(suitableTint ? {} : { background: doc.tokens.base.background, color: doc.tokens.base.text, padding: "1.5rem" }),
+    }, ...content.children!));
+  }
+  if (id === "statement") {
+    return group({
+      ...section, "padding@desktop": "5.25rem 3rem",
+      background: shadow ?? doc.tokens.base.background, color: foreground ?? doc.tokens.base.text,
+    }, {
+      type: "columns",
+      children: [
+        { type: "column", children: [group({ layout: "stack", gap: "0.75rem" }, ...content.children!.slice(0, 2))] },
+        { type: "column", children: [group({ layout: "stack", justify: "center", gap: "1.05rem", minHeight: "100%" }, ...content.children!.slice(2))] },
       ],
     });
   }

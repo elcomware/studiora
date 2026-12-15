@@ -588,6 +588,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CON-11** · Must · Every adapter · **Partly built**  
   As a developer, when a container is empty in the editor, I want it to show a placeholder with a plus button and suggested content, so that I can always find and fill empty areas.  
   *How it works:* The placeholder never appears in the published page.
+  *Evidence:* UX-06 proves the editor fallback yields to authored heights and actual static output does not inherit the hint. The complete prompt and suggestions are not yet built.
 - [ ] **DEV-CON-12** · Must · Every adapter · **Missing**  
   As a developer, when I hover between two sections, I want a plus button on the line between them, so that I can insert at the exact spot.  
   *How it works:* It opens a chooser with recent, saved and prefab sections.
@@ -874,6 +875,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-09** · Must · Every adapter · **Partly built**  
   As a developer, when I drop a hero section, I want choices such as centred, split, background video, with form, with slider and text only, so that the top of the page is strong at once.  
   *How it works:* Each has a headline, text, up to two buttons and optional badge slots.
+  *Evidence:* UX-06 now offers five layouts with editable copy and an action. The form and slider variants, badge slots and the full cross-adapter story are not counted as complete.
 - [ ] **DEV-SEC-10** · Must · Every adapter · **Missing**  
   As a developer, when I replace one section with another of the same category, I want my text, images and links to be carried over, so that I can change the design late.  
   *How it works:* Slots are matched by role, and anything left over waits in a tray so nothing is lost.

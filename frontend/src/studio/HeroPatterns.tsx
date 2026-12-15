@@ -16,9 +16,11 @@ const media = {
 } as const;
 type Media = keyof typeof media;
 const previews = {
-  cinematic: { title: "heroes.cinematic", description: "heroes.cinematicHint", artwork: still, icon: "video" },
-  split: { title: "heroes.split", description: "heroes.splitHint", artwork, icon: "columns" },
-  editorial: { title: "heroes.editorial", description: "heroes.editorialHint", artwork: "", icon: "paragraph" },
+  cinematic: { title: "heroes.cinematic", description: "heroes.cinematicHint", artwork: still, icon: "video", poster: "still" },
+  split: { title: "heroes.split", description: "heroes.splitHint", artwork, icon: "columns", poster: "artwork" },
+  editorial: { title: "heroes.editorial", description: "heroes.editorialHint", artwork: "", icon: "paragraph", poster: null },
+  centered: { title: "heroes.centered", description: "heroes.centeredHint", artwork: still, icon: "image", poster: "still" },
+  statement: { title: "heroes.statement", description: "heroes.statementHint", artwork: "", icon: "columns", poster: null },
 } as const;
 
 export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: string; onChoose: (node: DNode) => void }) {
@@ -64,7 +66,8 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
     try {
       // Writes to the project asset store are sequential. The design itself
       // is committed once, only after the complete pattern is ready.
-      const poster = id === "editorial" ? undefined : await add(id === "cinematic" ? "still" : "artwork");
+      const key = previews[id].poster;
+      const poster = key ? await add(key) : undefined;
       if (!alive.current) return;
       const video = id === "cinematic" ? await add("motion") : undefined;
       const target = latest.current;
@@ -89,7 +92,7 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
             type="button"
             className="hero-pattern-choice"
             data-hero-pattern={id}
-            disabled={(current !== null && current !== id) || (id !== "editorial" && !assets)}
+            disabled={(current !== null && current !== id) || (item.poster !== null && !assets)}
             aria-disabled={current === id || undefined}
             onClick={() => { void choose(id); }}
           >

@@ -13,14 +13,18 @@ import (
 // The browser may run in Docker and cannot read the Go test's temp directory.
 // Neither the project nor the entry comes from the request.
 func serveGutterExport(parent string) http.HandlerFunc {
-	filename := filepath.Join(parent, "readable-gutters", "exports", "readable-gutters-html-site-0.1.0.zip")
+	return serveStaticFixtureExport(parent, "readable-gutters", "/__e2e__/gutters", "about")
+}
+
+func serveStaticFixtureExport(parent, project, prefix, page string) http.HandlerFunc {
+	filename := filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip")
 	return func(w http.ResponseWriter, r *http.Request) {
 		var entry, contentType string
 		switch r.URL.Path {
-		case "/__e2e__/gutters/about/":
-			entry, contentType = "readable-gutters/about/index.html", "text/html; charset=utf-8"
-		case "/__e2e__/gutters/studiora.css":
-			entry, contentType = "readable-gutters/studiora.css", "text/css; charset=utf-8"
+		case prefix + "/" + page + "/":
+			entry, contentType = project+"/"+page+"/index.html", "text/html; charset=utf-8"
+		case prefix + "/studiora.css":
+			entry, contentType = project+"/studiora.css", "text/css; charset=utf-8"
 		default:
 			http.NotFound(w, r)
 			return

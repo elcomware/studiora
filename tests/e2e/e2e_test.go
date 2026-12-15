@@ -76,6 +76,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/save-gate", gated.control(parent))
 	mux.Handle(httpbridge.Prefix, httpbridge.New(svc.API))
 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

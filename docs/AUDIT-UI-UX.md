@@ -18,7 +18,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-03 | **Fixed.** Nothing is out of reach at 1,024, 1,366 and 1,440 px in English | Add the test, and run it in French too |
 | UX-04 | **Open** | All of it |
 | UX-05 | **Fixed in the Phase 3 draft.** The action strip is separate from the editable page. | Physical center clicks on four dense blocks at 1024/1366/1920 px; hosted gate pending. |
-| UX-06 | **Partly fixed.** Three good hero patterns, and the label is right | The empty hero still shows 34 px. The helper styles still beat the design (`Canvas.tsx:21`–`:27`) |
+| UX-06 | **Fixed in the Phase 3 draft.** Five editable hero patterns and layout parity for authored section heights. | Go-backed Chromium compares a populated hero and 420/18/22 px empty sections against actual static export; hosted gate pending. |
 | UX-07 | **Partly fixed.** Arrow keys move between tabs | Still 38 presses from File to the canvas, and no F6 |
 | UX-08 | **Verified for Phase 1 save and conflict flows** | Retry, explicit Save and conflict review preserve the draft and give a next step. |
 | UX-09 | **Mostly fixed.** Selection tabs appear only when they apply | Tabs for Image, List and Divider. See ADR 0016 |
@@ -127,6 +127,14 @@ opening a dialog or moving the viewport. Explicit Add still works.
 **Done when** a test selects each element of a dense page in turn by clicking its middle and never opens a window. Story: DEV-CAN-03.
 
 ### UX-06 · "Add hero section" adds an empty strip
+
+**Phase 3 evidence.** The real static export established heights of 420, 18
+and 22 px for three authored empty containers. The old editor showed 34 px
+for all three. Its empty hints now sit below authored styles; an explicit box
+height also disables the unrelated editor minimum. A separate browser check
+found three hero choices before the fix and tests all five entries and both
+new layouts after it. Static export and the editor agree for a populated
+Statement hero as well. The existing single Add label stays intact.
 
 **Experience.** The button is called "Add Add hero section". It inserts an empty box that looks 34 px high, with no heading, text or button. On the published site the same box is 60% of the screen height, so the canvas and the site disagree.
 

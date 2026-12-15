@@ -24,13 +24,6 @@ const overlayCSS = `
 @media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
 [data-studiora] { cursor: pointer; }
 [data-studiora][data-canvas-writing], [data-studiora][data-canvas-writing] * { cursor: text; }
-p[data-studiora]:empty { min-block-size: 1lh; }
-:where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
-  min-block-size: 34px; min-inline-size: min(100%, 28px); outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
-}
-.columns[data-studiora]:not(:has(> .column > :not(.studiora-background-video))) {
-  min-inline-size: min(100%, 9rem);
-}
 [data-studiora]:hover, [data-studiora-host-hovered] { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
 [data-move-target="inside"] { outline: 3px solid #3858e9 !important; outline-offset: -2px; }
@@ -43,6 +36,23 @@ p[data-studiora]:empty { min-block-size: 1lh; }
   box-shadow: 3px 0 0 #3858e9 !important;
 }
 [data-studiora-issue] { outline: 2px solid #dc2626 !important; outline-offset: 2px; }
+`;
+
+// Only empty insertion targets use these fallbacks. Declare this layer
+// before compiled styles so author dimensions win even on an empty target.
+const editorDefaultsCSS = `
+@layer studiora-editor-defaults {
+  [data-studiora] { --studiora-editor-empty-min-block: 34px; }
+  p[data-studiora]:empty { min-block-size: 1lh; }
+  :where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
+    min-block-size: var(--studiora-editor-empty-min-block);
+    min-inline-size: min(100%, 28px);
+    outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
+  }
+  .columns[data-studiora]:not(:has(> .column > :not(.studiora-background-video))) {
+    min-inline-size: min(100%, 9rem);
+  }
+}
 `;
 
 export function Canvas(props: {
@@ -229,7 +239,12 @@ export function Canvas(props: {
     const overlay = doc.createElement("style");
     overlay.setAttribute("data-canvas-overlay", "");
     overlay.textContent = overlayCSS;
-    if (!props.previewOnly) doc.head.appendChild(overlay);
+    const defaults = doc.createElement("style");
+    defaults.textContent = editorDefaultsCSS;
+    if (!props.previewOnly) {
+      doc.head.prepend(defaults);
+      doc.head.appendChild(overlay);
+    }
     const track = () => {
       setScrollY(win.scrollY);
       setPageHeight(doc.documentElement.scrollHeight);
@@ -367,6 +382,7 @@ export function Canvas(props: {
       worker.current?.close();
       worker.current = undefined;
       observer.disconnect();
+      defaults.remove();
       overlay.remove();
       doc.removeEventListener("dragstart", blockNativeDrag, true);
       doc.removeEventListener("dragover", dragOver, true);
