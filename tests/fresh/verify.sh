@@ -231,6 +231,16 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   ") || fail "native caption cannot be parsed"
   [[ $caption == native && $imported == *'<figcaption class="wp-element-caption">Harbour at sunrise</figcaption>'* ]] ||
     fail "imported native image lost its editable caption (HTML: $(save content-caption "$imported"))"
+  [[ $imported == *'<summary>Delivery information</summary>'* && $imported == *'Ships in two days.'* ]] ||
+    fail "imported native disclosure lost its title or child content"
+  if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
+    node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
+      fail "native Image and Details blocks did not round-trip through the block editor"
+    edited=$(curl -fsSL "http://127.0.0.1:$port/")
+    [[ $edited == *'Harbour after sunset'* && $edited == *'Ships in three days.'* ]] ||
+      fail "block editor changes are missing from the published site"
+    pass "native Image caption and Details content edit, save and reopen in WordPress"
+  fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"
   wp plugin deactivate wordpress-importer >/dev/null

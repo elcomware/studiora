@@ -215,6 +215,19 @@ func (w *blockWriter) node(n design.Node) {
 		w.socialLinks(n)
 	case design.NodeList:
 		w.list(n)
+	case design.NodeDetails:
+		attrs := map[string]any{}
+		state := ""
+		if n.Prop("open") == "true" {
+			attrs["showContent"], state = true, " open"
+		}
+		c := classed(n, attrs)
+		id := blockAnchor(n.Prop("anchor"), attrs)
+		w.open("details", attrs)
+		w.raw(`<details class="` + join("wp-block-details", c) + `"` + id + state + `><summary>` + esc(n.Prop("summary")) + `</summary>`)
+		w.nodes(n.Children)
+		w.raw("</details>")
+		w.close("details")
 	case design.NodeQuote:
 		w.quote(n)
 	case design.NodeSeparator:

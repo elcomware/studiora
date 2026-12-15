@@ -113,3 +113,18 @@ func TestImageCaptionIsSelectableAndExportsAsFigure(t *testing.T) {
 		t.Error("the figure should own the canvas selection only")
 	}
 }
+
+func TestCollapsedDisclosureSourceRetainsNativeStructure(t *testing.T) {
+	src := canvasFixture(t, 1)
+	p := &src.Design.Pages[0]
+	p.Nodes = append(p.Nodes, design.Node{Type: "details", Props: map[string]string{"summary": "Delivery <details>"},
+		Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Ships in two days"}}}})
+	frame, err := (Target{}).RenderCanvas(src, p.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(frame.Body, `<summary>Delivery &lt;details&gt;</summary>`) ||
+		!strings.Contains(frame.Body, "Ships in two days") || strings.Contains(frame.Body, " open>") {
+		t.Fatal("canvas source lost the native collapsed disclosure or its editable children")
+	}
+}

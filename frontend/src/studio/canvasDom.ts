@@ -9,9 +9,12 @@ export type CanvasMarkup = {
 
 // Reconcile compiler output within the restricted iframe. A template parses
 // it inertly; the iframe's independent CSP and sandbox remain in force.
-export function updateCanvas(doc: Document, markup: CanvasMarkup) {
+export function updateCanvas(doc: Document, markup: CanvasMarkup, editing = false) {
   const template = doc.createElement("template");
   template.innerHTML = markup.body;
+  // Keep children selectable while authoring. The saved markup and
+  // read-only canvas still honor the disclosure’s authored default.
+  if (editing) template.content.querySelectorAll("details[data-studiora]").forEach(el => el.setAttribute("open", ""));
   const retainMedia = !!doc.body.querySelector(mediaSelector) && !!template.content.querySelector(mediaSelector);
   syncChildren(doc.body, template.content, retainMedia);
   if (doc.body.className !== markup.class) doc.body.className = markup.class;

@@ -494,6 +494,14 @@ func (r *renderer) node(np string, n design.Node) {
 		r.copyright(n, m, sc)
 	case design.NodeList:
 		r.list(np, n, m, sc)
+	case design.NodeDetails:
+		state := ""
+		if n.Prop("open") == "true" {
+			state = " open"
+		}
+		r.w("<details%s%s%s><summary>%s</summary>", classAttr("studiora-details", sc), m, state, esc(n.Prop("summary")))
+		r.nodes(np, n.Children)
+		r.w("</details>")
 	case design.NodeQuote:
 		r.quote(n, m, sc)
 	case design.NodeSeparator:

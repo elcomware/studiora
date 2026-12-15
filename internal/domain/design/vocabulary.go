@@ -28,6 +28,7 @@ const (
 	// Content, batch S3
 	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start, marker
 	NodeListItem  NodeType = "list-item"  // props: text, rich
+	NodeDetails   NodeType = "details"    // native disclosure; props: summary, open; children: content
 	NodeQuote     NodeType = "quote"      // props: text, rich, cite, align
 	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
 	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
@@ -130,7 +131,10 @@ var Vocabulary = map[NodeType]Spec{
 	NodeCopyright: {Props: []string{"holder", "from"}},
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...)},
 		Children: NodeListItem},
-	NodeListItem:  {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
+	NodeListItem: {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
+	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"summary", "open"},
+		Allowed: map[string][]string{"open": {"", "true"}}},
+
 	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
 	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots"}}},
 	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay", "ratio"},

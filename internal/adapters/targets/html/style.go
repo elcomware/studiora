@@ -168,6 +168,9 @@ body > :not(.skip-link) + *,
 .video video { display: block; width: 100%; height: auto; }
 :where(.studiora-image-figure) { margin: 0; min-inline-size: 0; }
 .studiora-image-figure > img { display: block; border-radius: inherit; }
+.studiora-details > summary { cursor: pointer; }
+.studiora-details > summary + * { margin-block-start: .75rem; }
+.studiora-details > :not(summary) + * { margin-block-start: var(--block-gap); }
 .studiora-image-figure > figcaption { font-size: var(--size-small, .875rem); margin-block-start: .5em; overflow-wrap: anywhere; }
 .icon { display: inline-flex; line-height: 1; font-size: 1.5rem; }
 .table { margin: 0; overflow-x: auto; }

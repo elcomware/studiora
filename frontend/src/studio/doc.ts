@@ -1643,6 +1643,19 @@ export const specs: Spec[] = [
     make: () => ({ type: "list-item", props: { text: "New point" } }),
   },
   {
+    type: "details",
+    label: "Expandable section",
+    container: true,
+    fields: [
+      { key: "summary", label: "Toggle label", kind: "text", required: true },
+      { key: "open", label: "Default state on the site", kind: "select", options: [
+        { value: "", label: "Collapsed" }, { value: "true", label: "Expanded" },
+      ] },
+    ],
+    make: () => ({ type: "details", props: { summary: "More information" },
+      children: [{ type: "paragraph", props: { text: "Add your expanded content here." } }] }),
+  },
+  {
     type: "quote",
     label: "Quote",
     fields: [

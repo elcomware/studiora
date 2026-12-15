@@ -901,7 +901,10 @@ function elementGroups(ctx: TabContext): Group[] {
     },
     {
       label: "Details",
-      commands: [insertCmd(ctx, "quote", "quote"), insertCmd(ctx, "separator", "separator"), insertCmd(ctx, "icon", "star")],
+      commands: [
+        { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
+        insertCmd(ctx, "quote", "quote"), insertCmd(ctx, "separator", "separator"), insertCmd(ctx, "icon", "star"),
+      ],
     },
     {
       label: "Contact",

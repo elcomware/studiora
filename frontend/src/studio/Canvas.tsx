@@ -182,6 +182,7 @@ export function Canvas(props: {
     };
     const select = (event: MouseEvent) => {
       if (event.button !== 0) return;
+      if (current.current.previewOnly && (event.target as Element | null)?.closest?.("details > summary")) return;
       event.preventDefault();
       event.stopPropagation();
       if (current.current.previewOnly) return;
@@ -262,7 +263,7 @@ export function Canvas(props: {
         const next = current.current;
         if (draft.design !== next.design || draft.pageId !== next.pageId || draft.view !== next.view) return;
         const previous = appliedView.current;
-        updateCanvas(doc, result);
+        updateCanvas(doc, result, !next.previewOnly);
         originalDirection.current = result.direction;
         applyDirection(doc);
         if (previous && (previous.pageId !== draft.pageId || previous.view !== draft.view)) win.scrollTo(0, 0);

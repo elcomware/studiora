@@ -566,7 +566,7 @@ export function Studio(props: StudioProps) {
         if (r) {
           edit(r.doc, r.path);
           setShowInspector(true);
-          updateInspectorView({ tab: spec(type)?.container ? "layout" : "content" });
+          updateInspectorView({ tab: spec(type)?.container && type !== "details" ? "layout" : "content" });
         }
       },
       clipboard: clip,

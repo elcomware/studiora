@@ -7,7 +7,7 @@ import type { DragMove } from "./dragMove";
 
 const blockIcons = new Map<string, IconName>([
   ["group", "group"], ["columns", "columns"], ["column", "sidebar"],
-  ["heading", "heading"], ["paragraph", "paragraph"], ["list", "list"],
+  ["heading", "heading"], ["paragraph", "paragraph"], ["list", "list"], ["details", "disclosure"],
   ["image", "image"], ["gallery", "image"], ["video", "video"],
   ["button", "button"], ["spacer", "spacer"], ["menu", "menu"],
   ["site-title", "title"], ["page-title", "title"], ["site-logo", "logo"],
@@ -99,7 +99,7 @@ function OutlineNode({ node, path, selected, onSelect, renderNodeDetails, dragMo
   const activeDescendant = selected.startsWith(`${path}/`);
   const open = choice?.selection === selected ? choice.open : activeDescendant;
   const kind = caption(spec(node.type)?.label ?? node.type);
-  const content = node.props?.text?.trim().replace(/\s+/g, " ");
+  const content = (node.type === "details" ? node.props?.summary : node.props?.text)?.trim().replace(/\s+/g, " ");
   const label = content ? `${kind}: ${content.slice(0, 100)}` : kind;
   const details = renderNodeDetails?.(node);
   const detailsId = useId();
