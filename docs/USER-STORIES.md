@@ -78,7 +78,7 @@ The status is a first reading from the code, the docs and using the app, on the 
 | Posts and lists of posts | yes | yes | no, reported | canvas only, reported | planned |
 | Forms that send | optional plugin | optional plugin | no | no, reported | planned |
 | Shop pages | no, reported | yes | no | no, reported | planned |
-| Language, direction, favicon | used or reported | used or reported | **dropped in silence** (DATA-07) | yes | planned |
+| Language, direction, favicon | used or reported | used or reported | reported where the theme cannot set them (DATA-07, #23) | yes | planned |
 | Live preview | yes | no | no | canvas | planned |
 | Coverage guard in the tests | yes | **no** | **no** | yes | planned |
 
@@ -463,6 +463,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CAN-03** · Must · Studio · **Partly built**  
   As a developer, when I click an element, I want it to be selected with handles, its size and a small floating toolbar, so that the common actions are where my eyes are.  
   *How it works:* The toolbar has move, duplicate, style copy, component and delete, and it never covers the element.
+  *Evidence:* UX-05 keeps the current Add, Move and Delete actions outside the page. Neighbor selection and intentional Add are browser-tested; remaining toolbar commands are not counted as built.
 - [ ] **DEV-CAN-04** · Must · Studio · **Missing**  
   As a developer, when elements are nested tightly, I want Alt+click to cycle through everything beneath the pointer, so that I can always reach the parent or child I want.  
   *How it works:* A small list shows the stack with icons and names and I can pick from it.
@@ -587,6 +588,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-CON-11** · Must · Every adapter · **Partly built**  
   As a developer, when a container is empty in the editor, I want it to show a placeholder with a plus button and suggested content, so that I can always find and fill empty areas.  
   *How it works:* The placeholder never appears in the published page.
+  *Evidence:* UX-06 proves the editor fallback yields to authored heights and actual static output does not inherit the hint. The complete prompt and suggestions are not yet built.
 - [ ] **DEV-CON-12** · Must · Every adapter · **Missing**  
   As a developer, when I hover between two sections, I want a plus button on the line between them, so that I can insert at the exact spot.  
   *How it works:* It opens a chooser with recent, saved and prefab sections.
@@ -873,6 +875,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-09** · Must · Every adapter · **Partly built**  
   As a developer, when I drop a hero section, I want choices such as centred, split, background video, with form, with slider and text only, so that the top of the page is strong at once.  
   *How it works:* Each has a headline, text, up to two buttons and optional badge slots.
+  *Evidence:* UX-06 now offers five layouts with editable copy and an action. The form and slider variants, badge slots and the full cross-adapter story are not counted as complete.
 - [ ] **DEV-SEC-10** · Must · Every adapter · **Missing**  
   As a developer, when I replace one section with another of the same category, I want my text, images and links to be carried over, so that I can change the design late.  
   *How it works:* Slots are matched by role, and anything left over waits in a tray so nothing is lost.
@@ -1824,9 +1827,11 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **ADP-RUN-02** · Must · Every adapter · **Partly built**  
   As an adapter maker, when the runtime is missing, I want one clear sentence and one button that fixes it, so that people are not stopped by a tool they have never heard of.  
   *How it works:* Technical details are folded away and can be copied.
+  *Evidence:* UX-15 separates localized setup guidance from the full, selectable diagnostics and lists eligible tools. Automatic installation is not available.
 - [ ] **ADP-RUN-03** · Should · Every adapter · **Partly built**  
   As an adapter maker, when the first start needs a download, I want the size, the progress and the option to do it later, so that slow connections are respected.  
   *How it works:* Later starts work offline.
+  *Evidence:* UX-15 uses a read-only preflight and explicit Download now/Later. It shows an estimate only when known. Detailed download progress and offline coverage on every platform remain separate.
 - [ ] **ADP-RUN-04** · Must · Every adapter · **Built**  
   As an adapter maker, when Studio closes, I want every local CMS to be stopped, so that the computer stays clean.  
   *How it works:* A test looks for anything left running.
@@ -3002,9 +3007,11 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **ACC-EDIT-01** · Must · Studio · **Partly built**  
   As a person who uses assistive technology or needs adjustments, when I build with a keyboard, I want to add, move, resize and edit elements without a mouse, so that I can do professional work.  
   *How it works:* Each drag action has a command such as Move before or Move into.
+  *Evidence:* The UX-07 browser fixture proves workspace F6, ribbon arrows and keyboard activation in both expanded and compact groups. This is not yet an all-actions keyboard audit.
 - [ ] **ACC-EDIT-02** · Must · Studio · **Partly built**  
   As a person who uses assistive technology or needs adjustments, when I build with a screen reader, I want the page structure as a tree that describes each element, so that I understand the layout.  
   *How it works:* It says, for example, 'Row, 3 columns, item 2 of 5'.
+  *Evidence:* UX-07 proves one Outline row entry and keyboard movement without changing selection until activation. Screen-reader behavior is not counted as verified by that test.
 - [ ] **ACC-EDIT-03** · Must · Studio · **Partly built**  
   As a person who uses assistive technology or needs adjustments, when I look at the app in high contrast, I want every icon, border and state to be visible, so that I can use the app all day.  
   *How it works:* System colours on Windows are respected.

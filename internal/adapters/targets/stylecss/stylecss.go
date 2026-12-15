@@ -127,6 +127,12 @@ var spacingAxes = map[string][2]string{
 // in a stable order. hidden is left to Rules.
 func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[string]string) []string {
 	var out, axes, sides []string
+	// A fixed height and a minimum are separate CSS properties. Turn off the
+	// editor's low-priority empty hint when a box height is authored, without
+	// inventing a min-height that would override an authored earlier tier.
+	if o.Preview && (nt == design.NodeGroup || nt == design.NodeColumn) && props["boxHeight"] != "" {
+		out = append(out, "--studiora-editor-empty-min-block: 0px")
+	}
 	for _, k := range design.SortedKeys(props) {
 		v := props[k]
 		if v == "" {

@@ -16,3 +16,18 @@ describe("localized ribbon search", () => {
     expect(commandMatcher("  ")("Éléments", "Méga menu")).toBe(false);
   });
 });
+
+it("localizes all reported French ribbon gaps without changing English search labels", () => {
+  const phrases: Record<string, string> = {
+    "2 cells": "2 cellules", "3 cells": "3 cellules", "4 cells": "4 cellules",
+    "Footer columns": "Colonnes du pied de page", "Social icons": "Icônes des réseaux sociaux",
+    "Arrows and dots": "Flèches et points", "Fixed": "Fixe", "Overlay on phones": "Superposition sur mobile",
+    "Select header": "Sélectionner l’en-tête", "Select menu": "Sélectionner le menu",
+    "Select footer": "Sélectionner le pied de page", "Submenus": "Sous-menus", "Timing": "Durée des diapositives",
+  };
+  for (const [source, translation] of Object.entries(phrases)) {
+    expect.soft(ribbonCaption("fr", source), source).toBe(translation);
+    expect(ribbonCaption("en", source), source).toBe(source);
+    expect(commandMatcher(source)(ribbonCaption("en", source), translation), source).toBe(true);
+  }
+});

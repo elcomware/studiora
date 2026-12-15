@@ -97,6 +97,13 @@ def main():
             click("Open Studio")
             wait(lambda n: n.name == "What we do" and visible(n), "the real WebKit design canvas")
             click("Live preview")
+            ready_or_download = wait(
+                lambda n: n.name in {"Open live site", "Download now"} and visible(n),
+                "the startup action or explicit permission for a cold runtime",
+                timeout=370,
+            )
+            if ready_or_download.name == "Download now":
+                click("Download now")
             opened = wait(
                 lambda n: n.name == "Open live site" and visible(n),
                 "the native toolbar's running site actions",

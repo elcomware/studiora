@@ -17,18 +17,18 @@ Checked at `f93b8e0` with the same steps.
 | UX-02 | **Mostly fixed** for images | The same for video and logo, a visible placeholder, and DATA-08 |
 | UX-03 | **Fixed.** Nothing is out of reach at 1,024, 1,366 and 1,440 px in English | Add the test, and run it in French too |
 | UX-04 | **Open** | All of it |
-| UX-05 | **Open.** The Add window opened by accident again | All of it (`CanvasActions.tsx:51`) |
-| UX-06 | **Partly fixed.** Three good hero patterns, and the label is right | The empty hero still shows 34 px. The helper styles still beat the design (`Canvas.tsx:21`–`:27`) |
-| UX-07 | **Partly fixed.** Arrow keys move between tabs | Still 38 presses from File to the canvas, and no F6 |
+| UX-05 | **Fixed in the Phase 3 draft.** The action strip is separate from the editable page. | Physical center clicks on four dense blocks at 1024/1366/1920 px; hosted gate pending. |
+| UX-06 | **Fixed in the Phase 3 draft.** Five editable hero patterns and layout parity for authored section heights. | Go-backed Chromium compares a populated hero and 420/18/22 px empty sections against actual static export; hosted gate pending. |
+| UX-07 | **Verified in the Phase 3 draft (Chromium).** Two F6 presses reach the canvas. | Wide/narrow command traversal, one outline entry, arrow keys and Alt tab tips are covered; native key delivery is not asserted by this browser fixture. |
 | UX-08 | **Verified for Phase 1 save and conflict flows** | Retry, explicit Save and conflict review preserve the draft and give a next step. |
 | UX-09 | **Mostly fixed.** Selection tabs appear only when they apply | Tabs for Image, List and Divider. See ADR 0016 |
 | UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
-| UX-11 | **Partly fixed** | Container and Insert are 101 px high, all others 92 px |
+| UX-11 | **Verified in the Phase 3 draft (Chromium).** The canvas remains fixed across tab changes. | Browser geometry at 1024/1366/1920 px, and the save-slot geometry with the settings dialog open. Hosted gate pending. |
 | UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
-| UX-13 | **Open.** The same contrast values (`styles.css:322`, `:330`, `:358`) | All of it |
-| UX-14 | **Mostly open.** Thirteen labels became ten | Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing, and the messages from Go |
-| UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
-| UX-16 | **Draft, locally verified.** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
+| UX-13 | **No axe violations in the Phase 3 Chromium matrix.** | Launcher, wizard, Studio/Inspector, File, project overview and thirteen editor surfaces have automated coverage; not an exhaustive audit of every possible dialog state. |
+| UX-14 | **Ribbon and live-preview feedback fixed and tested.** All 13 reported labels are localized. | Tested French command finder and typed Go-origin preview guidance; remaining interface permutations and other back-end error families are not all audited. |
+| UX-15 | **Fixed in the Phase 3 draft.** Localized guidance, separate diagnostics, and a download choice before starting. | Cold/warm prerequisite checks and English/French Chromium consent/error flows; exact native gate pending. |
+| UX-16 | **Merged in #23 (`e18a828`).** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
 | UX-17 | **Partly fixed.** Seven list markers, a wave divider, hero patterns, expandable sections, a template gallery | Image with text in all positions, ready-made sections, a divider gallery, grid and rows, nested lists |
 | UX-18 | **Mostly fixed.** One setup screen that opens the editor | Start with a designed starter, remember the folder, offer a folder chooser in server mode |
 | UX-19 | **Open** | All of it |
@@ -112,6 +112,12 @@ In French it needs 1,638 px. There is no scroll sign. "Widget areas" breaks into
 
 ### UX-05 · The floating buttons cover the neighbour
 
+**Phase 3 evidence.** The pre-fix browser fixture selected a divider and
+physically clicked the heading's center at (464,305); the host's Move button
+received that click. With a fixed action strip beyond the page viewport,
+the same test selects four adjacent blocks at three window widths, without
+opening a dialog or moving the viewport. Explicit Add still works.
+
 **Experience.** The small "+ and bin" bar sits above the selected element, on top of whatever is there. A click on the heading above a divider hits "+" and opens the Add window. The bin is in the same place.
 
 **Evidence.** `frontend/src/studio/CanvasActions.tsx:48`. It happened during the test: selecting "What we do" after adding a separator below it opened "Add container".
@@ -121,6 +127,14 @@ In French it needs 1,638 px. There is no scroll sign. "Widget areas" breaks into
 **Done when** a test selects each element of a dense page in turn by clicking its middle and never opens a window. Story: DEV-CAN-03.
 
 ### UX-06 · "Add hero section" adds an empty strip
+
+**Phase 3 evidence.** The real static export established heights of 420, 18
+and 22 px for three authored empty containers. The old editor showed 34 px
+for all three. Its empty hints now sit below authored styles; an explicit box
+height also disables the unrelated editor minimum. A separate browser check
+found three hero choices before the fix and tests all five entries and both
+new layouts after it. Static export and the editor agree for a populated
+Statement hero as well. The existing single Add label stays intact.
 
 **Experience.** The button is called "Add Add hero section". It inserts an empty box that looks 34 px high, with no heading, text or button. On the published site the same box is 60% of the screen height, so the canvas and the site disagree.
 
@@ -134,6 +148,14 @@ In French it needs 1,638 px. There is no scroll sign. "Widget areas" breaks into
 **Done when** a hero looks finished after one click and has the same height on the canvas and in the static export. Stories: DEV-SEC-09, DEV-CON-11.
 
 ### UX-07 · Keyboard users need 47 steps to reach the page
+
+**Phase 3 evidence.** Before the fix, Insert exposed 24 sequential command
+stops and the visible outline exposed four row stops; Alt did not reveal any
+letters. Chromium now verifies one sequential entry for each command or row
+collection, arrow/Home/End movement, Enter activation, accessible compact
+groups with Escape, and choosing a tab using its visible Alt cue. Existing
+search and add buttons remain keyboard-accessible. The separate F6 case moves
+from File to Outline to the editable canvas, then back with Shift+F6.
 
 **Experience.** Arrow keys do not move between ribbon tabs, so Tab must pass each one and each command. It takes 47 presses from File to the canvas.
 
@@ -169,6 +191,13 @@ The structure shows only what belongs to the page, here one "Columns". The heade
 
 ### UX-11 · The layout jumps
 
+**Phase 3 evidence.** Insert and Page regions shifted the canvas by
+10.39 px at all three measured widths. Moving state to the settings dialog
+also shifted Undo by 108 px in desktop chrome. A fixed 92 px command row
+with two-line labels and a reserved localized save slot address the causes.
+The regression checks the canvas offset and command bounds, plus Undo and
+canvas positions while the settings dialog owns the save message.
+
 The ribbon is 92 px high on some tabs and 101 px on others, so the canvas moves when the tab changes. The save text disappears while a window is open, which shifts the tab row by 42 px.
 
 **Fix.** Fix the ribbon's height, limit labels to two lines, and reserve room for the longest save text. **Done when** switching through all tabs moves the canvas by 0 px.
@@ -181,6 +210,16 @@ For a heading with no limits, the fields show "344px" and "28.7969px" in grey. T
 
 ### UX-13 · Grey text is too pale
 
+**Phase 3 evidence.** The red browser audit reproduced contrast failures in
+the launcher, wizard, editor, Inspector, File and the project overview. It
+also found the missing Studio heading/landmark, button names that omitted
+visible metadata, and File's menu role wrapping non-menu content. The wizard
+already had an h1. The green axe matrix covers 19 authoring surfaces,
+keeps File's command menu inside its existing dialog, and verifies that
+outline metadata still reaches the accessible description. The scriptless
+visitor iframe is not part of the authoring chrome audit. This is not yet
+a claim about every window configuration, forced colors or screen readers.
+
 | Text | Contrast | Needed |
 |---|---:|---:|
 | Ribbon group names (`styles.css:336`) | 3.25 | 4.5 |
@@ -192,11 +231,32 @@ The wizard and Studio also have no main heading, and the ribbon is outside all p
 
 ### UX-14 · French is not finished
 
+**Phase 3 evidence.** All 13 reported labels failed a French dictionary
+regression on the baseline. The added captions now pass, with English names
+retained for search. The Go-backed Chromium check switches the interface
+in Preferences, opens the command finder, and verifies all 13 French
+labels while the authored site remains English. It also visits every
+visible ribbon tab and the settings, templates, hero, source, File/History
+and export windows in French. The preview fixture proves French guidance
+for a real typed backend contract; other error families and rarely used
+window permutations are not claimed.
+
 These ribbon labels stay in English: 2 cells, 3 cells, 4 cells, Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing. Messages from Go are English too.
 
 **Fix.** Translate them, and add a test that opens every tab, window and error in French and finds no text from the English list. Story: JOE-ONB-11.
 
 ### UX-15 · The live preview error speaks to engineers
+
+**Phase 3 evidence.** The red browser fixture received the cropped summary
+`node` when the diagnostic contained colons, and a cold result went directly
+to startup instead of offering a choice. The author now sees a localized
+problem, supported tools and what to do next, with the raw detail folded away.
+A side-effect-free preflight checks prerequisites and local cache evidence.
+Download now authorizes startup; Later never calls it. A real estimate is
+shown if supplied, otherwise the size is explicitly unknown. The runtime
+test verifies that the preflight does not write/migrate cache files, and the
+browser exercises English and French. Runtime installation and download
+progress are not added here.
 
 A person without the needed tools reads: "the WordPress live preview needs Node.js 24.18 or newer, or Docker (found node "v22.23.5"; docker". The sentence is cut there because the window splits the text at the first ": " (`LiveErrorPanel` in `Studio.tsx`).
 

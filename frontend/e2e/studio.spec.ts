@@ -73,7 +73,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     await row.evaluate((element) => element.removeAttribute("dir"));
   }
   const outlinePageTitle = (await pageRow.locator(".outline-clip").boundingBox())!;
-  const pageMeta = (await pageRow.locator(".outline-page-meta").boundingBox())!;
+  const pageMeta = (await pageRow.locator("..").locator(".outline-page-meta").boundingBox())!;
   expect(pageMeta.y).toBeGreaterThanOrEqual(outlinePageTitle.y + outlinePageTitle.height);
   expect(Math.abs(pageMeta.x - outlinePageTitle.x)).toBeLessThanOrEqual(0.5);
   const text = page.getByRole("textbox", { name: "Text", exact: true });
@@ -213,7 +213,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   expect(await css(".cmd", "border-radius")).toBe("2px");
   expect(await css(".cmd", "font-size")).toBe("12px");
   expect(await css(".ribbon-group h4", "font-size")).toBe("11px");
-  expect(await css(".ribbon-group h4", "color")).toBe("rgb(138, 138, 138)");
+  expect(await css(".ribbon-group h4", "color")).toBe("rgb(86, 100, 118)");
   expect(await css(".ribbon-group", "border-right-color")).toBe("rgb(225, 225, 225)");
   expect(await css(".studio", "font-family")).toMatch(/^"Segoe UI"/);
   await page.locator('[data-command="select-container"]').hover();
@@ -959,7 +959,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   const fileButton = page.getByRole("button", { name: "File", exact: true });
   await fileButton.click();
   await expect(page.locator(".ribbon-file")).toHaveAttribute("aria-expanded", "true");
-  const file = page.getByRole("menu", { name: "File" });
+  const file = page.getByRole("dialog", { name: "File" });
   // A recent project can start with the same word as a File command.
   const fileCommands = file.locator(".file-backstage-sidebar");
   for (const name of [
@@ -973,9 +973,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     "Preferences",
     "Help",
     "About Studiora",
-    "Close project",
   ])
     await expect(fileCommands.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeVisible();
+  await expect(file.getByRole("button", { name: "Close project", exact: true })).toBeVisible();
   await expect(file.getByRole("region", { name: "Recent projects" })).toBeVisible();
   await expect(fileCommands.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
   await file.getByRole("menuitem", { name: /^Project info/ }).click();
@@ -1387,7 +1387,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // File › New project leaves Studio for the wizard.
   await page.getByRole("button", { name: "Open Studio" }).click();
   await page.getByRole("button", { name: "File", exact: true }).click();
-  await page.getByRole("menu", { name: "File" }).getByRole("menuitem", { name: "New project" }).click();
+  await page.getByRole("dialog", { name: "File" }).getByRole("menuitem", { name: "New project" }).click();
   await expect(page.getByText("What are you building?")).toBeVisible();
   await expect(page).not.toHaveURL(/studio=/);
   expect(page.context().pages()).toHaveLength(1);

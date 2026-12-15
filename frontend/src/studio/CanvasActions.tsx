@@ -3,13 +3,9 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
 import "./canvas-actions.css";
 
-// Authoring chrome lives outside the sandboxed iframe. Its buttons keep
-// their screen size even while the page itself is scaled.
-export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete, onMove, onDragStart, onDragEnd }: {
-  doc: Document;
-  frame: RefObject<HTMLIFrameElement>;
+// Selection actions occupy reserved editor chrome, never the page surface.
+export function CanvasActions({ path, onAdd, onDelete, onMove, onDragStart, onDragEnd }: {
   path: string;
-  scale: number;
   onAdd?: (path: string) => void;
   onDelete?: (path: string) => void;
   onMove?: (path: string) => void;
@@ -17,64 +13,8 @@ export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete, onMove
   onDragEnd?: () => void;
 }) {
   const { text } = useText();
-  const actions = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const toolbar = actions.current, iframe = frame.current;
-    const win = doc.defaultView;
-    if (!toolbar || !iframe || !win) return;
-    const selector = `[data-studiora="${CSS.escape(path)}"][data-studiora-selected]`;
-    const inset = 4;
-    let updateFrame = 0;
-    let observed: Element | null = null;
-    const update = () => {
-      updateFrame = 0;
-      // A render can replace the selected element without replacing the
-      // frame or changing the selection path.
-      const element = doc.querySelector(selector);
-      if (observed !== element) {
-        if (observed) resize.unobserve(observed);
-        if (element) resize.observe(element);
-        observed = element;
-      }
-      const rect = element?.getBoundingClientRect();
-      // Use the iframe's client viewport so the actions never cover its
-      // scrollbar. Keep the group visible if a selected edge is clipped.
-      const width = doc.documentElement.clientWidth;
-      const height = doc.documentElement.clientHeight;
-      const availableX = width * scale - toolbar.offsetWidth - inset;
-      const availableY = height * scale - toolbar.offsetHeight - inset;
-      const visible = !!rect && rect.width > 0 && rect.height > 0 &&
-        rect.right > 0 && rect.left < width && rect.bottom > 0 && rect.top < height &&
-        availableX >= inset && availableY >= inset;
-      if (visible && rect) {
-        const x = Math.max(inset, Math.min(availableX, rect.right * scale - toolbar.offsetWidth));
-        const y = Math.max(inset, Math.min(availableY, rect.top * scale - toolbar.offsetHeight - 3));
-        toolbar.style.transform = `translate(${x}px, ${y}px)`;
-      }
-      toolbar.style.visibility = visible ? "visible" : "hidden";
-    };
-    const schedule = () => {
-      if (!updateFrame) updateFrame = requestAnimationFrame(update);
-    };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(iframe);
-    resize.observe(doc.body);
-    const changes = new MutationObserver(schedule);
-    changes.observe(doc.body, { subtree: true, childList: true, attributes: true, characterData: true });
-    // Capture scrolling of independently scrollable page sections as well.
-    win.addEventListener("scroll", schedule, { capture: true, passive: true });
-    update();
-    return () => {
-      cancelAnimationFrame(updateFrame);
-      win.removeEventListener("scroll", schedule, true);
-      changes.disconnect();
-      resize.disconnect();
-    };
-  }, [doc, frame, path, scale, onAdd !== undefined, onDelete !== undefined, onMove !== undefined]);
-
   return (
-    <div ref={actions} className="canvas-actions" role="group" aria-label={text("canvas.actions")}>
+    <div className="canvas-actions" role="group" aria-label={text("canvas.actions")}>
       {onAdd && <button type="button" aria-label={text("canvas.addAt")} title={text("canvas.addAt")} onClick={() => onAdd(path)}>
         <Icon name="new" size={16} />
       </button>}
@@ -83,7 +23,7 @@ export function CanvasActions({ doc, frame, path, scale, onAdd, onDelete, onMove
         onDragEnd={onDragEnd} onClick={() => onMove(path)}>
         <span aria-hidden="true">↕</span>
       </button>}
-      {onDelete && <button type="button" aria-label={text("canvas.deleteSelected")} title={text("canvas.deleteSelected")}
+      {onDelete && <button type="button" className="canvas-delete-action" aria-label={text("canvas.deleteSelected")} title={text("canvas.deleteSelected")}
         onClick={() => onDelete(path)}>
         <Icon name="trash" size={16} />
       </button>}

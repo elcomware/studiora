@@ -27,7 +27,7 @@ async function conflict(page: Page, name: string) {
 
 async function history(page: Page) {
   await page.getByRole("button", { name: "File", exact: true }).click();
-  const file = page.getByRole("menu", { name: "File" });
+  const file = page.getByRole("dialog", { name: "File" });
   await file.locator(".file-backstage-sidebar").getByRole("menuitem", { name: "History", exact: true }).click();
   return file;
 }

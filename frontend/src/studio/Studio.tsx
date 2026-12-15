@@ -12,6 +12,8 @@ import { AssetsContext, useAssets } from "./assets";
 import { ImageSourceDialog } from "./ImageSourceDialog";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
+import { moveWorkspaceFocus } from "./workspaceFocus";
+import { useRovingButtons } from "./rovingButtons";
 import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
@@ -39,7 +41,7 @@ import { NodeInspector } from "./Inspector";
 import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
-import { useLive } from "./live";
+import { useLive, type Live, type LiveProblem } from "./live";
 import { snapshotKey, useAutosave, type SaveState } from "./useAutosave";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
@@ -139,6 +141,7 @@ export function Studio(props: StudioProps) {
   // the reference. Ribbon tool dialogs leave this view preference alone.
   const [canvasFocus, setCanvasFocus] = useState(false);
   const [showPages, setShowPages] = useState(true);
+  const outlineRows = useRef<HTMLElement>(null);
   const [showInspector, setShowInspector] = useState(true);
   const narrowWorkspace = useRef(false);
   useEffect(() => {
@@ -199,7 +202,7 @@ export function Studio(props: StudioProps) {
   const prefs = usePrefs();
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [liveError, setLiveError] = useState("");
+  const [liveError, setLiveError] = useState<LiveProblem | null>(null);
   const [browser, setBrowser] = useState<boolean | null>(null);
   const [browserDrafts, setBrowserDrafts] = useState<BrowserDraft[]>([]);
   const [browserDraftsOpen, setBrowserDraftsOpen] = useState(false);
@@ -590,6 +593,18 @@ export function Studio(props: StudioProps) {
       }
       return;
     }
+    if (e.key === "F6" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && !e.isComposing &&
+      !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]') &&
+      moveWorkspaceFocus(window.document, e.shiftKey)) {
+      e.preventDefault();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.defaultPrevented && !e.isComposing &&
+      e.key.toLowerCase() === "k" && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+      e.preventDefault();
+      if (!e.repeat) setPalette(true);
+      return;
+    }
     if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       if (!e.repeat && expandedWriting.current) setWritingExitBlocked(true);
@@ -628,6 +643,8 @@ export function Studio(props: StudioProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onKey]);
 
+  useRovingButtons(outlineRows, "button.outline-page, button[data-outline-path]", "vertical",
+    `${!!doc}:${showPages}:${canvasFocus}`);
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
   const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
@@ -832,7 +849,7 @@ export function Studio(props: StudioProps) {
   // browser is the title bar, so they move to the end of the tab row.
   const quick = (
     <>
-      {!tool && <SaveBadge status={status} onReview={openConflict} />}
+      <SaveSlot status={status} onReview={openConflict} show={!tool} />
       {status === "saved" && browserDrafts.length > 0 && (
         <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
           {text("studio.reviewBrowserDrafts")}
@@ -938,7 +955,8 @@ export function Studio(props: StudioProps) {
             />
           }
         />
-        {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
+        {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
+        <LivePreparationDialog live={live} />
         {message && (
           <p className="banner warn strip" role="status">
             {message}
@@ -972,7 +990,7 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.outline")}</span>
             </aside>
           )}
-          <aside className="pages" aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
+          <aside className="pages" ref={outlineRows} aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
             <div className="panel-head">
               <h2>{text("studio.outline")}</h2>
               <button
@@ -1021,6 +1039,7 @@ export function Studio(props: StudioProps) {
           </aside>
 
           <main className="stage">
+            <h1 className="studio-screen-title">{text("studio.editorHeading", { name: ws.manifest.name })}</h1>
             {page && postView && (
               <div className="post-view-bar" role="status">
                 {text("studio.postTemplate", { name: postTemplate(doc, postView)?.name ?? postView })}
@@ -1398,20 +1417,33 @@ export function Studio(props: StudioProps) {
   );
 }
 
+const saveBadges: Record<SaveState, Message> = {
+  saved: "file.saved",
+  dirty: "studio.unsaved",
+  saving: "studio.saving",
+  invalid: "studio.invalid",
+  conflict: "studio.conflict",
+  error: "studio.saveError",
+  recovered: "studio.recovered",
+};
+
+function SaveSlot(props: { status: SaveState; onReview: () => void; show: boolean }) {
+  const { text } = useText();
+  return <div className="save-slot">
+    {Object.entries(saveBadges).map(([id, key]) => (
+      <span key={id} className={id === "conflict" ? "save-probe with-review" : "save-probe"}
+        aria-hidden="true" data-sample={id === "conflict" ? `${text(key)} ${text("studio.reviewConflict")}` : text(key)} />
+    ))}
+    {props.show && <SaveBadge status={props.status} onReview={props.onReview} />}
+  </div>;
+}
+
 function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   const { text } = useText();
-  const badges: Record<SaveState, Message> = {
-    saved: "file.saved",
-    dirty: "studio.unsaved",
-    saving: "studio.saving",
-    invalid: "studio.invalid",
-    conflict: "studio.conflict",
-    error: "studio.saveError",
-    recovered: "studio.recovered",
-  };
+  const label = text(saveBadges[props.status]);
   return (
     <span className={`save ${props.status}`} role="status">
-      {text(badges[props.status])}
+      <span className="save-caption" title={label}>{label}</span>
       {props.status === "conflict" && (
         <button className="link" onClick={props.onReview}>
           {text("studio.reviewConflict")}
@@ -1421,22 +1453,48 @@ function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   );
 }
 
-// LiveErrorPanel shows why the live site failed, including the runtime's
-// log tail, so a port clash or an offline first boot can be diagnosed.
-function LiveErrorPanel(props: { message: string; onDismiss: () => void }) {
+function LiveErrorPanel(props: { problem: LiveProblem; onDismiss: () => void }) {
   const { text } = useText();
-  const [summary, ...rest] = props.message.split(": ");
+  const runtime = props.problem.code === "runtime-required";
+  const options = props.problem.tools ?? [];
+  const tools = options.length > 1
+    ? text("live.toolAlternatives", { first: options.slice(0, -1).join(", "), last: options[options.length - 1] })
+    : options[0];
   return (
     <div className="banner error strip live-panel" role="alert">
       <div className="live-panel-head">
-        <strong>{text("live.error")}</strong> <span>{summary}</span>
-        <button className="link" onClick={props.onDismiss}>
-          {text("live.dismiss")}
-        </button>
+        <strong>{text(runtime ? "live.setupTitle" : "live.error")}</strong>
+        <button className="link" onClick={props.onDismiss}>{text("live.dismiss")}</button>
       </div>
-      {rest.length > 0 && <pre>{rest.join(": ")}</pre>}
+      <p>{text(runtime ? "live.setupExplanation" : "live.failedExplanation")}</p>
+      <p>{text(runtime ? "live.setupNext" : "live.failedNext")}</p>
+      {tools && <p>{text("live.supportedTools", { tools })}</p>}
+      {props.problem.details && (
+        <details>
+          <summary>{text("live.technicalDetails")}</summary>
+          <pre>{props.problem.details}</pre>
+        </details>
+      )}
     </div>
   );
+}
+
+function LivePreparationDialog({ live }: { live: Live }) {
+  const { text, number } = useText();
+  if (!live.preparation) return null;
+  const bytes = live.preparation.approximateBytes;
+  return <ToolDialog title={text("live.downloadTitle")} size="compact" onClose={live.dismissPreparation}
+    actions={<>
+      <button type="button" onClick={live.dismissPreparation}>{text("live.later")}</button>
+      <button type="button" className="primary" onClick={() => { void live.confirmPreparation(); }}>
+        {text("live.downloadNow")}
+      </button>
+    </>}>
+    <p>{text("live.downloadExplanation")}</p>
+    <p>{bytes && bytes > 0
+      ? text("live.downloadSize", { size: number.format(Math.max(1, Math.round(bytes / 1_000_000))) })
+      : text("live.downloadUnknown")}</p>
+  </ToolDialog>;
 }
 
 // BackButton returns to the project list in the same window. Leaving saves
@@ -1456,7 +1514,7 @@ function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
   const { text } = useText();
   const { ws } = props;
   const [exporting, setExporting] = useState(false);
-  const [liveError, setLiveError] = useState("");
+  const [liveError, setLiveError] = useState<LiveProblem | null>(null);
   const live = useLive(ws.dir, setLiveError);
   const home = ws.targets?.find((t) => t.home);
   return (
@@ -1471,7 +1529,8 @@ function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
           {text("export.title")}
         </button>
       </header>
-      {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
+      {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
+        <LivePreparationDialog live={live} />
       <main className="plugin-body">
         <h1>{text("studio.plugin")}</h1>
         <p>{text("studio.pluginHelp", { path: ws.dir + "/plugin", cms: home?.name ?? "CMS" })}</p>

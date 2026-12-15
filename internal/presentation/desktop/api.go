@@ -272,17 +272,37 @@ func (a *API) RemoveFromLibrary(ctx context.Context, id string) error {
 	return a.Studio.RemoveFromLibrary(ctx, id)
 }
 
-// LiveCheck tells Studio whether the live site can run on this machine.
+// LiveCheck tells Studio whether the live site can run, or whether it may
+// need a download. Problem details are diagnostics, not user-facing copy.
 type LiveCheck struct {
-	OK      bool   `json:"ok"`
-	Message string `json:"message"`
+	OK          bool                   `json:"ok"`
+	Message     string                 `json:"message,omitempty"`
+	Problem     *LiveCheckProblem      `json:"problem,omitempty"`
+	Preparation *ports.LivePreparation `json:"preparation,omitempty"`
+}
+
+type LiveCheckProblem struct {
+	Code    string   `json:"code"`
+	Details string   `json:"details"`
+	Tools   []string `json:"tools,omitempty"`
 }
 
 func (a *API) CheckLive(ctx context.Context, dir string) LiveCheck {
-	if err := a.Studio.CheckLive(ctx, dir); err != nil {
-		return LiveCheck{Message: err.Error()}
+	preparation, err := a.Studio.PrepareLive(ctx, dir)
+	if err != nil {
+		response := &LiveCheckProblem{Code: "preview-unavailable", Details: err.Error()}
+		var problem *ports.LiveProblem
+		if errors.As(err, &problem) {
+			response.Code = problem.Code
+			response.Tools = problem.Tools
+		}
+		return LiveCheck{Message: response.Details, Problem: response}
 	}
-	return LiveCheck{OK: true}
+	out := LiveCheck{OK: true}
+	if preparation.Kind != "" {
+		out.Preparation = &preparation
+	}
+	return out
 }
 
 func (a *API) StartLive(ctx context.Context, dir string) (ports.Site, error) {

@@ -34,7 +34,9 @@ it("renders optional node details on nested rows and leaves other rows unclutter
     renderNodeDetails: (node) => node.type === "heading" ? "Heading detail" : null,
   }));
   expect(markup.match(/class="outline-node-meta"/g)).toHaveLength(1);
-  expect(markup).toMatch(/data-outline-path="page:home\/0\/0"[^>]*>.*?<small id="[^"]+" class="outline-node-meta">Heading detail<\/small>/);
+  const match = markup.match(/data-outline-path="page:home\/0\/0"[^>]*aria-describedby="([^"]+)"[^>]*>/);
+  expect(match).not.toBeNull();
+  expect(markup).toContain(`</button><small aria-hidden="true" id="${match?.[1]}" class="outline-node-meta">Heading detail</small>`);
 });
 
 it("finds pages by a URL slug", () => {

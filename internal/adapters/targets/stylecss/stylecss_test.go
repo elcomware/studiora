@@ -190,3 +190,23 @@ func TestDirectionalSpacingHigherScopeWinsOverEarlierSide(t *testing.T) {
 		t.Errorf("earlier scopes must not be copied into higher scopes:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestFixedContainerHeightDisablesOnlyTheEditorEmptyHint(t *testing.T) {
+	preview := opts
+	preview.Preview = true
+	const marker = "--studiora-editor-empty-min-block: 0px"
+	group := map[string]string{"boxHeight": "18px", "minHeight": "12px"}
+	got := strings.Join(preview.Declarations(tokens, design.NodeGroup, group), "; ")
+	if !strings.Contains(got, marker) || !strings.Contains(got, "min-height: 12px") {
+		t.Fatalf("the hint should yield without changing authored dimensions: %s", got)
+	}
+	for _, none := range []string{
+		strings.Join(opts.Declarations(tokens, design.NodeGroup, group), "; "),
+		strings.Join(preview.Declarations(tokens, design.NodeGroup, map[string]string{"minHeight": "12px"}), "; "),
+		strings.Join(preview.Declarations(tokens, design.NodeImage, group), "; "),
+	} {
+		if strings.Contains(none, marker) {
+			t.Fatalf("unexpected empty-container marker: %s", none)
+		}
+	}
+}

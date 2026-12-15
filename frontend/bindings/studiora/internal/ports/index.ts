@@ -9,6 +9,7 @@ export {
 
 export type {
     Capability,
+    LivePreparation,
     RecentEntry,
     Site,
     StarterInfo,

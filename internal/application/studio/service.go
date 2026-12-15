@@ -415,6 +415,26 @@ func (s *Service) CheckLive(ctx context.Context, dir string) error {
 	return rt.Check(ctx)
 }
 
+// PrepareLive reads prerequisites and optional cached-runtime evidence.
+func (s *Service) PrepareLive(ctx context.Context, dir string) (ports.LivePreparation, error) {
+	m, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return ports.LivePreparation{}, err
+	}
+	rt, err := s.runtime(m)
+	if err != nil {
+		return ports.LivePreparation{}, err
+	}
+	if inspect, ok := rt.(ports.LivePreflighter); ok {
+		l := project.Layout{Root: dir}
+		return inspect.Preflight(ctx, ports.SiteSpec{
+			ProjectID: m.ID, Name: m.Name, Slug: m.Slug, Kind: m.Kind,
+			Layout: l, BuildDir: l.Build(m.Target), Pins: m.Pins,
+		})
+	}
+	return ports.LivePreparation{}, rt.Check(ctx)
+}
+
 // StartLive builds the project and boots it on its home CMS.
 func (s *Service) StartLive(ctx context.Context, dir string) (ports.Site, error) {
 	m, err := s.Store.Load(ctx, dir)

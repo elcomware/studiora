@@ -4,6 +4,16 @@ import type { InterfaceLocale } from "./messages";
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
   "Insert": "Insertion",
+  "Footer columns": "Colonnes du pied de page",
+  "Social icons": "Icônes des réseaux sociaux",
+  "Arrows and dots": "Flèches et points",
+  "Fixed": "Fixe",
+  "Overlay on phones": "Superposition sur mobile",
+  "Select header": "Sélectionner l’en-tête",
+  "Select menu": "Sélectionner le menu",
+  "Select footer": "Sélectionner le pied de page",
+  "Submenus": "Sous-menus",
+  "Timing": "Durée des diapositives",
   "Layout boxes": "Conteneurs de mise en page",
   "Selection": "Sélection",
   "sticky": "Épinglé au défilement",
@@ -525,7 +535,10 @@ const captions: Record<string, string> = {
 };
 
 export function ribbonCaption(locale: InterfaceLocale, value: string): string {
-  return locale === "fr" && Object.prototype.hasOwnProperty.call(captions, value) ? captions[value] : value;
+  if (locale !== "fr") return value;
+  const cells = /^(\d+) cells$/.exec(value);
+  if (cells) return `${cells[1]} cellules`;
+  return Object.prototype.hasOwnProperty.call(captions, value) ? captions[value] : value;
 }
 
 export const searchable = (text: string) =>

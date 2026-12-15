@@ -1,6 +1,7 @@
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import type { Doc } from "../src/studio/doc";
 
 test("builds three editable hero layouts from a blank project without replacing its content", async ({ page }) => {
   await page.goto("/");
@@ -86,4 +87,79 @@ test("builds three editable hero layouts from a blank project without replacing 
   await page.reload();
   await expect(editorial).toBeVisible();
   await expect(canvas.getByRole("heading", { name: "Architecture for people" })).toBeVisible();
+});
+
+test("offers five complete one-click hero arrangements, with a real heading, copy and action", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Five editable hero patterns");
+  const canvas = page.frameLocator("iframe.canvas");
+  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await clickRibbonCommand(page, "hero-patterns", "Sections");
+  const picker = page.getByRole("dialog", { name: "Hero patterns" });
+  await expect(picker.locator("[data-hero-pattern]")).toHaveCount(5);
+  const expectHero = async (title: string) => {
+    const hero = canvas.locator('section[data-studiora="page:home/0"]');
+    await expect(hero.getByRole("heading", { name: title })).toBeVisible();
+    await expect(hero.locator("p").last()).not.toBeEmpty();
+    await expect(hero.getByRole("link", { name: "Explore" })).toHaveAttribute("href", /about/);
+  };
+  await picker.locator('[data-hero-pattern="centered"]').click();
+  await expect(picker).toBeHidden();
+  await expectHero("A place for better work");
+  await clickRibbonCommand(page, "hero-patterns", "Sections");
+  await picker.locator('[data-hero-pattern="statement"]').click();
+  await expect(picker).toBeHidden();
+  await expectHero("Start with a clear idea");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+});
+
+test("the editor preserves authored heights on empty sections, matching the actual static export", async ({ page, context }) => {
+  await page.goto("/");
+  await createProject(page, "Hero Parity");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", project);
+  const sizing = [
+    ["parity-tall", { minHeight: "420px" }, 420],
+    ["parity-short", { boxHeight: "18px" }, 18],
+    ["parity-minimum", { minHeight: "22px" }, 22],
+  ] as const;
+  design.pages.find(node => node.id === "about")!.nodes = sizing.map(([anchor, height]) => ({
+    type: "group", props: { ...height, tag: "section", layout: "constrained", anchor, margin: "0px", padding: "0px" },
+  }));
+  const saved = await call("SaveDesign", project, design);
+  expect(saved.issues).toEqual([]);
+  expect(saved.saved).toBe(true);
+  await page.reload();
+  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
+  const canvas = page.frameLocator("iframe.canvas");
+  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add Add hero section", exact: true })).toHaveCount(0);
+  await clickRibbonCommand(page, "hero-patterns", "Sections");
+  await page.locator('[data-hero-pattern="statement"]').click();
+  const assembled = 'section:has(h2:text-is("Start with a clear idea"))';
+  await expect(canvas.locator(assembled)).toBeVisible();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  const result = await call("ExportAs", project, "html");
+  expect(result.artifacts).toHaveLength(1);
+  const visitor = await context.newPage();
+  await visitor.setViewportSize({ width: 1280, height: 810 });
+  await visitor.goto("/__e2e__/hero-parity/about/");
+  const height = (element: Element) => element.getBoundingClientRect().height;
+  const authoredHero = await canvas.locator(assembled).evaluate(height);
+  const exportedHero = await visitor.locator(assembled).evaluate(height);
+  expect(exportedHero).toBeGreaterThan(180);
+  expect(authoredHero).toBeCloseTo(exportedHero, 1);
+  for (const [anchor, , size] of sizing) {
+    const tall = await visitor.locator(`#${anchor}`).evaluate(el => el.getBoundingClientRect().height);
+    expect(tall, anchor).toBeCloseTo(size, 1);
+    const authored = await canvas.locator(`#${anchor}`).evaluate(el => el.getBoundingClientRect().height);
+    expect.soft(authored, anchor).toBeCloseTo(tall, 1);
+  }
 });

@@ -1,0 +1,100 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+test("two F6 presses reach the editable canvas and Shift-F6 returns to the outline", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Keyboard workspace");
+  const outline = page.getByRole("complementary", { name: "Outline" });
+  const file = page.getByRole("button", { name: "File", exact: true });
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" })).toBeVisible();
+  await file.focus();
+  await page.keyboard.press("F6");
+  await expect(outline.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("F6");
+  // The host active element is the iframe even when Chromium has focused
+  // the document inside it and does not match the iframe against :focus.
+  await expect.poll(() => page.evaluate(() =>
+    document.activeElement?.matches("iframe.canvas, .canvas-input-plane"),
+  )).toBe(true);
+  await page.keyboard.press("Shift+F6");
+  await expect(outline.locator(":focus")).toHaveCount(1);
+});
+
+test("ribbon commands have one tab stop and move by arrows at wide and narrow widths", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Keyboard ribbon");
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  const insert = ribbon.getByRole("tab", { name: "Insert", exact: true });
+  await insert.click();
+  const panel = page.getByRole("tabpanel", { name: "Insert", exact: true });
+  const command = panel.locator(".ribbon-groups .cmd:enabled, .ribbon-groups .ribbon-group-trigger:enabled");
+  const tabStopCount = () => command.evaluateAll(nodes => nodes.filter(node => (node as HTMLButtonElement).tabIndex === 0).length);
+  await expect.poll(() => command.count()).toBeGreaterThan(2);
+  await expect.poll(tabStopCount).toBe(1);
+  await command.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(command.nth(1)).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(command.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(command.first()).toBeFocused();
+
+  await page.setViewportSize({ width: 420, height: 900 });
+  // Narrow layouts can retain one or more full commands, depending on
+  // measured font widths. Target a collapsed group, not the first command.
+  const trigger = panel.locator(".ribbon-group-trigger").first();
+  await expect(trigger).toBeVisible();
+  await expect.poll(tabStopCount).toBe(1);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const popup = panel.locator(".ribbon-group-popup");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(popup).toBeVisible();
+  await expect(popup.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("one outline row is tabbable, arrows move focus and Enter opens the page", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Keyboard outline");
+  const outline = page.getByRole("complementary", { name: "Outline" });
+  const rows = outline.locator("button.outline-page, button[data-outline-path]");
+  const tabbable = () => rows.evaluateAll(nodes => nodes.filter(node => (node as HTMLButtonElement).tabIndex === 0).length);
+  const home = outline.getByRole("button", { name: "Home", exact: true });
+  const about = outline.getByRole("button", { name: "About", exact: true });
+  await expect.poll(tabbable).toBe(1);
+  await home.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(about).toBeFocused();
+  await expect(home).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Enter");
+  await expect(about).toHaveAttribute("aria-current", "page");
+  await expect(about).toBeFocused();
+  await expect.poll(tabbable).toBe(1);
+  await page.keyboard.press("End");
+  await expect(rows.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(home).toBeFocused();
+});
+
+test("a bare Alt reveals tab letters, and a key tip opens the named tab", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Ribbon letters");
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  const file = page.getByRole("button", { name: "File", exact: true });
+  const insert = ribbon.getByRole("tab", { name: "Insert", exact: true });
+  const keyTip = insert.locator("[data-ribbon-keytip]");
+  await file.focus();
+  await expect(keyTip).toHaveCount(0);
+  await page.keyboard.press("Alt");
+  await expect(keyTip).toBeVisible();
+  const key = await keyTip.textContent();
+  expect(key).toMatch(/^[A-Z]$/);
+  await page.keyboard.press(key!.toLowerCase());
+  await expect(insert).toHaveAttribute("aria-selected", "true");
+  await expect(insert).toBeFocused();
+  await expect(keyTip).toHaveCount(0);
+});

@@ -31,6 +31,16 @@
 .hero-pattern-art.is-split img { inset-inline-start: 53%; inline-size: 47%; }
 .hero-pattern-art.is-editorial { background-color: #f4f0e7; }
 .hero-pattern-art.is-editorial .hero-pattern-wire { align-items: center; }
+.hero-pattern-art.is-centered { color: #fff3dc; background: #41413c; }
+.hero-pattern-art.is-centered img { filter: brightness(.55); }
+.hero-pattern-art.is-centered .hero-pattern-wire { align-items: center; inline-size: 46%; }
+.hero-pattern-art.is-statement { color: #f8f0e4; background: #27363a; }
+.hero-pattern-art.is-statement .hero-pattern-wire { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12%; }
+.hero-pattern-art.is-statement .hero-pattern-wire-overline,
+.hero-pattern-art.is-statement .hero-pattern-wire-heading { grid-column: 1; }
+.hero-pattern-art.is-statement .hero-pattern-wire-body { grid-column: 2; grid-row: 2; }
+.hero-pattern-art.is-statement .hero-pattern-wire-action { grid-column: 2; }
+
 .hero-pattern-wire { position: relative; inline-size: 63%; display: flex; flex-direction: column; align-items: start; gap: 5px; color: inherit; }
 .hero-pattern-art.is-split .hero-pattern-wire { inline-size: 34%; }
 .hero-pattern-wire > span { display: block; max-inline-size: 100%; background: currentColor; }

@@ -90,7 +90,69 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
-## Phase 2 export coverage and capabilities (draft; DATA-07, MNT-01)
+## Phase 3 editor usability (draft)
+
+- **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading
+  immediately above a selected divider opened Move on `e18a828`. Selection
+  commands now sit at the canvas edge, outside the page, in a fixed strip.
+  The Chromium regression selects four adjacent blocks at 1024, 1366 and
+  1920 px with no menu or layout jump, then deliberately opens Add
+  from the strip. Context, table-cell selection and iframe persistence are
+  separately checked in `frontend/e2e/canvas-actions.spec.ts`. This does not
+  complete the broader DEV-CAN-03 command list. Exact hosted gates are pending.
+
+- **UX-06 / DEV-SEC-09 / DEV-CON-11:** Go-backed Chromium first saw
+  three hero choices and three 34 px placeholders that should have been
+  420, 18 and 22 px. It now checks five editable choices (including the
+  centered photograph and split statement), real CTA links, a populated
+  hero's height and all three empty heights against the actual static ZIP.
+  Canvas defaults are in a lower-priority layer; dimensions remain those
+  authored on the site. The helper marker does not ship in visitor CSS.
+  Frontend build/tests and server Go checks pass; hosted gates are pending.
+  Form/slideshow options and other broader story details are not claimed.
+
+- **UX-07:** From File, two F6 presses reach the editable canvas;
+  Shift+F6 returns through Outline. Insert's 24 command tab stops and
+  the outline's four visible row stops now have one sequential entry
+  each, with arrows/Home/End and regular button activation. Compact
+  popups keep their own focus and Escape. Bare Alt reveals distinct
+  letters for visible tabs. The local Go-backed Chromium tests cover
+  these flows; real native keyboard delivery still needs evidence. This
+  does not finish the broader ACC-EDIT-01/02 stories.
+
+- **UX-11:** Insert and Page regions shifted the canvas by 10.39 px
+  at 1024, 1366 and 1920 px; opening Website settings also shifted Undo
+  by 108 px when the save label moved to the dialog. The fixed compact
+  command row and localized save-space reservation keep both positions
+  stable. Browser geometry checks cover the tabs and both toolbar shells;
+  hosted gate pending.
+
+- **UX-13:** Axe exposed low-contrast secondary text, missing Studio
+  landmarks, action names obscured by visible metadata, and a File
+  menu role that covered the whole dialog. Contrast, heading, regions,
+  action names and File semantics were corrected. The Go-backed Chromium
+  axe run found no violations across 19 authoring surfaces, including
+  setup, outline/Inspector, File/history, common dialogs, the command
+  finder’s empty/no-results/selected states, and preview consent. Metadata
+  remains an accessible description. The isolated visitor iframe and
+  unaudited combinations are not covered; ACC-EDIT-03/06 stay partly built.
+
+- **UX-14:** All 13 reported ribbon gaps are translated. Tests cover each
+  exact caption, searching in English for a French command, and the
+  unchanged content language. Chromium visits every visible ribbon tab
+  and the settings, templates, hero, source, File/history and export
+  windows in French. It also checks French guidance for the typed preview
+  error and the download dialog. Other back-end error families and every
+  optional window permutation are not counted as covered.
+- **UX-15:** A second start is not triggered by a cold preflight. The
+  preview checks prerequisites/cache evidence without writing or fetching;
+  its dialog offers Download now or Later and does not guess a size.
+  Missing tools are listed separately from untruncated diagnostic details.
+  Runtime and browser regressions cover cold/warm cache, both choices, a
+  supplied estimate, and the honest unknown case. The hosted native test
+  can accept the explicit cold-start prompt before asserting a real site.
+
+## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 
 - New Project chooses the first compatible available adapter in registry order
   and uses the starter catalogue without requiring a specific CMS or plugin id.
@@ -136,8 +198,13 @@ substitute for them.
   their specific owner is named; a generic target warning is not a shortcut.
 - The Drupal theme names settings that remain in the destination CMS, custom
   code and storefront assignments it does not install, and any missing font.
-  Adapter and target-coverage tests pass locally. Hosted CMS/runtime tests
-  remain separate gates; this is not Phase 2 completion.
+  The exact PR head `fe6e447` passed all eleven hosted jobs, including
+  [all fresh WordPress scenarios, browser, static and fidelity](https://github.com/elcomware/studiora/actions/runs/49660508207),
+  [stock Drupal](https://github.com/elcomware/studiora/actions/runs/49660498442),
+  [five Linux native smoke scenarios](https://github.com/elcomware/studiora/actions/runs/49660498402),
+  and cross-compilation and dependency checks. Verified merge `e18a828`.
+  Windows/macOS desktop use, clean installed packages and native file-manager
+  launch are not established by those jobs.
 
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
 
