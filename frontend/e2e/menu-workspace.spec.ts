@@ -79,7 +79,7 @@ test("finds and manages a third-level link without opening every form", async ({
   await expect(dialog.getByRole("textbox", { name: "Label of A renamed mobile link" })).toBeInViewport();
 });
 
-test("adds decorative art to one menu branch, restores it and exports HTML", async ({ page }) => {
+test("adds decorative art to one menu branch, restores it and exports HTML", async ({ page, context, browser }) => {
   page.setDefaultTimeout(10_000);
   await page.goto("/");
   await createProject(page, "Menu artwork proof");
@@ -93,7 +93,7 @@ test("adds decorative art to one menu branch, restores it and exports HTML", asy
   };
   const { design }: { design: Doc } = await call("LoadWorkspace", project);
   const nav = design.parts!.find((part) => part.id === "header")!.nodes![0].children!.find((node) => node.type === "menu")!;
-  nav.props = { ...nav.props, overlay: "never", submenu: "mega" };
+  nav.props = { ...nav.props, overlay: "mobile", submenu: "mega" };
   design.menus![0].items = [
     { label: "Services", page: "home", items: [{ label: "Design", page: "about" }] },
     { label: "Contact", page: "contact" },
@@ -136,7 +136,7 @@ test("adds decorative art to one menu branch, restores it and exports HTML", asy
   await expect(services.locator(".menu-item-icon svg")).toHaveAttribute("aria-hidden", "true");
   // Trigger CSS through focus without navigating to the selected link.
   await services.focus();
-  const artwork = canvas.locator(".studiora-mega-art img");
+  const artwork = canvas.locator(".menu-bar .studiora-mega-art img");
   await expect(artwork).toBeVisible();
   await expect(artwork).toHaveAttribute("alt", "");
   await expect.poll(() => artwork.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
@@ -154,6 +154,41 @@ test("adds decorative art to one menu branch, restores it and exports HTML", asy
   await exportDialog.getByRole("radio", { name: /^Static HTML/ }).check();
   await exportDialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(exportDialog.locator("code", { hasText: "menu-artwork-proof-html-site-0.1.0.zip" })).toBeVisible();
+  // Actual exported visitor page, not an editor/dialog size test.
+  const visitorURL = new URL("/__e2e__/menu-art/", page.url()).toString();
+  const visitor = await context.newPage();
+  await visitor.goto(visitorURL);
+  const main = visitor.getByRole("navigation", { name: "Main", exact: true });
+  const opener = main.locator('.menu-bar summary[aria-label="Services submenu"]');
+  const child = main.getByRole("link", { name: "Design", exact: true });
+  await main.getByRole("link", { name: "Services", exact: true }).focus();
+  await visitor.keyboard.press("Tab");
+  await expect(opener).toBeFocused();
+  await visitor.keyboard.press("Enter");
+  await expect(child).toBeVisible();
+  await visitor.keyboard.press("Tab");
+  await expect(child).toBeFocused();
+  await visitor.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(child).toBeHidden();
+  await visitor.close();
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  try {
+    const mobile = await phone.newPage();
+    // Open the exported About route first so the parent link's Home
+    // destination can be distinguished from merely opening the disclosure.
+    await mobile.goto(visitorURL + "about/");
+    const nav = mobile.getByRole("navigation", { name: "Main", exact: true });
+    await nav.locator('summary[aria-label="Menu"]').tap();
+    await nav.locator('.menu-overlay summary[aria-label="Services submenu"]').tap();
+    await expect(mobile).toHaveURL(visitorURL + "about/");
+    await expect(nav.getByRole("link", { name: "Design", exact: true })).toBeVisible();
+    await expect.poll(() => mobile.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await nav.getByRole("link", { name: "Services", exact: true }).tap();
+    await expect(mobile).toHaveURL(visitorURL);
+  } finally { await phone.close(); }
+
   await exportDialog.getByRole("button", { name: "Close", exact: true }).click();
 
   await openMenu();

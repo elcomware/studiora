@@ -21,7 +21,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   await expect(tab("Container")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[data-command="add-hero"]')).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Page regions", exact: true }).click();
+  await tab("Regions").click();
   await page.locator('[data-command="region-open-header"]').click();
   await expect(tab("Header")).toHaveAttribute("aria-selected", "true");
   await expect(tab("Header")).toBeFocused();

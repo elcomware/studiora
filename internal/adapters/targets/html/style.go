@@ -135,14 +135,29 @@ body > :not(.skip-link) + *,
 .menu .has-submenu > details > summary::after { content: " ▾"; }
 .menu .has-submenu > details[open] > ul { display: flex; }
 .menu.studiora-mega-menu .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel,
+.menu.studiora-mega-menu .menu-bar .studiora-mega-disclosure > .studiora-mega-panel,
 .menu.studiora-mega-menu .menu-overlay > ul {
   position: fixed; inset: auto max(1rem, calc((100vw - var(--wide-width)) / 2)) auto; z-index: 30;
   min-inline-size: 0; max-block-size: 65dvh; overflow: auto; padding: 1rem;
 }
 .menu.studiora-mega-menu .menu-bar .has-studiora-mega:is(:hover, :focus-within) > .studiora-mega-panel,
-.menu.studiora-mega-menu .menu-overlay .has-studiora-mega > .studiora-mega-panel {
+.menu.studiora-mega-menu .menu-overlay .has-studiora-mega > .studiora-mega-panel,
+.menu.studiora-mega-menu .studiora-mega-disclosure[open] > .studiora-mega-panel {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .75rem;
 }
+/* Visitor Mega menus use a native disclosure alongside the parent link.
+   The editor keeps passive hover/focus preview so clicks select elements. */
+.menu .studiora-mega-disclosure { display: inline-block; vertical-align: middle; }
+.menu .studiora-mega-disclosure > summary {
+  display: inline-grid; place-items: center; min-inline-size: 32px; min-block-size: 32px;
+  margin-inline-start: 2px; border: 1px solid transparent; border-radius: 2px;
+  list-style: none; cursor: pointer;
+}
+.menu .studiora-mega-disclosure > summary::-webkit-details-marker { display: none; }
+.menu .studiora-mega-disclosure > summary:is(:hover, :focus-visible) { border-color: currentColor; }
+.menu .studiora-mega-disclosure[open] > summary > span { transform: rotate(180deg); }
+.menu .menu-overlay .studiora-mega-disclosure:not([open]) > ul { display: none; }
+.menu .menu-overlay .studiora-mega-disclosure[open] { display: contents; }
 .menu .menu-item-icon { display: inline-flex; vertical-align: -.15em; margin-inline-end: .4em; }
 .menu .menu-item-icon img { width: 1em; height: 1em; object-fit: contain; }
 .menu .studiora-mega-art img { display: block; inline-size: 100%; max-block-size: 12rem; aspect-ratio: 4 / 3; object-fit: cover; }

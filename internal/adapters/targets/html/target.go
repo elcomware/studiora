@@ -106,6 +106,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			continue
 		}
 		files[path.Join(root, r.pageFile(p))] = []byte(r.page(p))
+		if r.megaDisclosure {
+			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
+		}
 	}
 	if src.Preview {
 		r.previewPosts(files, root)
@@ -142,6 +145,7 @@ type renderer struct {
 	shows        int // slideshows on the page so far, for ids
 	fragmentIDs  map[string]string
 	hasConsent   bool
+	megaDisclosure bool
 	b            strings.Builder
 }
 
@@ -188,6 +192,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.shows = 0
 	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
 	r.hasConsent = false
+	r.megaDisclosure = false
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
@@ -245,6 +250,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 		// Motion for slideshows; the canvas forbids script and shows them
 		// without it.
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), slideshow.Script)
+	}
+	if r.megaDisclosure {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)
 	}
 	if r.hasConsent {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), consent.Script)
@@ -638,6 +646,19 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 		itemClass, listClass, panelImage = "has-studiora-mega", "studiora-mega-panel", it.PanelImage
 	}
 	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, link)
+	if itemClass != "" && !r.src.Preview {
+		// The parent link keeps its destination. An adjacent native disclosure
+		// opens the panel without depending on hover or intercepting navigation.
+		r.megaDisclosure = true
+		name := it.Label + " submenu"
+		if strings.HasPrefix(strings.ToLower(r.doc.PageLanguage(r.pageCur)), "fr") {
+			name = "Sous-menu : " + it.Label
+		}
+		r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true">▾</span></summary>`, esc(name))
+		r.menuItems(it.Items, click, listClass, false, panelImage)
+		r.w("</details></li>")
+		return
+	}
 	r.menuItems(it.Items, click, listClass, false, panelImage)
 	r.w("</li>")
 }
