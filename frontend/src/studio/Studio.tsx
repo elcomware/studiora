@@ -40,8 +40,9 @@ import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive } from "./live";
-import { useAutosave, type SaveState } from "./useAutosave";
+import { snapshotKey, useAutosave, type SaveState } from "./useAutosave";
 import { ConflictReview } from "./ConflictReview";
+import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
@@ -89,7 +90,7 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
 const zoomLevels = [25, 50, 75, 100, 125, 150, 200];
 
 export function Studio(props: StudioProps) {
-  const { number, text, caption } = useText();
+  const { dateTime, number, text, caption } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
   // Save responses advance the disk revision, but are not a second edit.
@@ -197,6 +198,14 @@ export function Studio(props: StudioProps) {
   const [loadError, setLoadError] = useState("");
   const [liveError, setLiveError] = useState("");
   const [browser, setBrowser] = useState<boolean | null>(null);
+  const [browserDrafts, setBrowserDrafts] = useState<BrowserDraft[]>([]);
+  const [browserDraftsOpen, setBrowserDraftsOpen] = useState(false);
+  const journalID = useRef<string>();
+  const openedBrowserDraft = useRef<BrowserDraft>();
+  const journalWarned = useRef(false);
+  const lastJournalDoc = useRef<Doc>();
+  const projectID = ws?.manifest.id;
+  const journalPrefix = projectID ? draftPrefix(props.dir, projectID) : "";
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
   const { status, statusRef, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
@@ -212,27 +221,69 @@ export function Studio(props: StudioProps) {
     shell().then((s) => setBrowser(s.browser));
   }, []);
 
-  // A browser cannot wait for a Go request once its tab is gone. While
-  // anything is pending, start a save and let the browser ask before leaving.
-  // Normal native window closure is handled separately by the host.
+  const keepBrowserDraft = useCallback(() => {
+    const draft = docRef.current;
+    const state = statusRef.current;
+    if (!browser || !journalPrefix || !draft || lastJournalDoc.current === draft || state === "saved" || state === "recovered") return;
+    try {
+      journalID.current ??= window.crypto.getRandomValues(new Uint32Array(4)).join("-");
+      writeBrowserDraft(localStorage, journalPrefix + journalID.current, draft);
+      lastJournalDoc.current = draft;
+    } catch {
+      if (!journalWarned.current) setMessage(text("studio.browserDraftFailed"));
+      journalWarned.current = true;
+    }
+  }, [browser, journalPrefix, statusRef, text]);
+
+  useEffect(() => {
+    if (!browser || !journalPrefix || !doc) return;
+    if (status !== "saved") {
+      if (status === "recovered") return;
+      // Coalesce updates off the typing path, with a synchronous checkpoint
+      // in the tab lifecycle handlers for a normal exit.
+      const timer = setTimeout(keepBrowserDraft, 450);
+      return () => clearTimeout(timer);
+    }
+    try {
+      const entries = readBrowserDrafts(localStorage, journalPrefix);
+      if (!entries.length) { setBrowserDrafts([]); return; }
+      const disk = snapshotKey(doc);
+      const own = journalPrefix + journalID.current;
+      for (const entry of entries) {
+        if ((entry.key === own || entry.key === openedBrowserDraft.current?.key) &&
+          snapshotKey(entry.doc) === disk) localStorage.removeItem(entry.key);
+      }
+      setBrowserDrafts(entries.filter((entry) => entry.key !== own && snapshotKey(entry.doc) !== disk));
+    } catch {
+      // Lack of browser storage should not block opening a saved project.
+    }
+  }, [browser, doc, journalPrefix, keepBrowserDraft, status]);
+
+  // A browser cannot await a Go request once its tab is gone. Retain the
+  // current draft before prompting, then also try to flush it to the project.
   useEffect(() => {
     if (!browser) return;
     const leaving = (event: BeforeUnloadEvent) => {
       if (statusRef.current === "saved" || statusRef.current === "recovered") return;
+      keepBrowserDraft();
       requestSave();
       event.preventDefault();
       event.returnValue = true;
     };
     const hide = () => {
-      if (document.visibilityState === "hidden" && statusRef.current !== "recovered") requestSave();
+      if (document.visibilityState !== "hidden" || statusRef.current === "recovered") return;
+      keepBrowserDraft();
+      requestSave();
     };
     window.addEventListener("beforeunload", leaving);
+    window.addEventListener("pagehide", keepBrowserDraft);
     document.addEventListener("visibilitychange", hide);
     return () => {
       window.removeEventListener("beforeunload", leaving);
+      window.removeEventListener("pagehide", keepBrowserDraft);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [browser, requestSave, statusRef]);
+  }, [browser, keepBrowserDraft, requestSave, statusRef]);
 
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
@@ -307,6 +358,15 @@ export function Studio(props: StudioProps) {
     setPast((items) => [...items.slice(-(HISTORY - 1)), previous]);
     setFuture([]);
     setIssues([]);
+  };
+
+  const openBrowserDraft = (draft: BrowserDraft) => {
+    const disk = docRef.current;
+    if (!disk || statusRef.current !== "saved") return;
+    openedBrowserDraft.current = draft;
+    showRecovered(draft.doc, disk);
+    holdDraft(draft.doc.revision !== disk.revision);
+    setBrowserDraftsOpen(false);
   };
 
   const openRecoveredVersion = async (id: string) => {
@@ -720,6 +780,11 @@ export function Studio(props: StudioProps) {
   const quick = (
     <>
       {!tool && <SaveBadge status={status} onReview={openConflict} />}
+      {status === "saved" && browserDrafts.length > 0 && (
+        <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
+          {text("studio.reviewBrowserDrafts")}
+        </button>
+      )}
       <button
         className="icon-button"
         onClick={undo}
@@ -1223,6 +1288,19 @@ export function Studio(props: StudioProps) {
             onInsert={insertNode}
             onClose={() => setLibraryOpen(false)}
           />
+        )}
+        {browserDraftsOpen && (
+          <ToolDialog title={text("studio.browserDrafts")} hint={text("studio.browserDraftsHint")} icon="file"
+            onClose={() => setBrowserDraftsOpen(false)}>
+            <ul className="history-list">
+              {browserDrafts.map((draft) => (
+                <li key={draft.key}>
+                  <span>{dateTime.format(new Date(draft.at))}</span>
+                  <button type="button" className="btn" onClick={() => openBrowserDraft(draft)}>{text("history.editDraft")}</button>
+                </li>
+              ))}
+            </ul>
+          </ToolDialog>
         )}
         {conflictReview && doc && (
           <ConflictReview local={doc} remote={conflictReview} busy={resolvingConflict} message={conflictError}

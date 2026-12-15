@@ -17,7 +17,7 @@ type SaveOptions = {
 
 // Compare the submitted design to the authoritative disk response. Revision
 // is the only exception; unrelated edits must never be mistaken for our save.
-function snapshotKey({ revision: _revision, ...doc }: Doc): string {
+export function snapshotKey({ revision: _revision, ...doc }: Doc): string {
   return JSON.stringify(doc, (_key, value: unknown) => {
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const object = value as Record<string, unknown>;
@@ -51,11 +51,11 @@ export function useAutosave(options: SaveOptions) {
     setStatus("saved");
   }, [setStatus]);
 
-  const holdDraft = useCallback(() => {
+  const holdDraft = useCallback((conflict = false) => {
     ++epoch.current;
     nextDelay.current = undefined;
     failures.current = 0;
-    setStatus("recovered");
+    setStatus(conflict ? "conflict" : "recovered");
   }, [setStatus]);
 
   const edit = useCallback(() => {

@@ -70,7 +70,10 @@ func TestStudioInBrowser(t *testing.T) {
 	}
 	defer svc.Shutdown()
 
+	gated := &gatedDesignStore{DesignStore: svc.API.Studio.Designs}
+	svc.API.Studio.Designs = gated
 	mux := http.NewServeMux()
+	mux.HandleFunc("/__e2e__/save-gate", gated.control(parent))
 	mux.Handle(httpbridge.Prefix, httpbridge.New(svc.API))
 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))

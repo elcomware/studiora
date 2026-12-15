@@ -72,14 +72,16 @@ substitute for them.
 - Browser tab close with pending edits now asks before leaving; dismissing
   the native browser prompt gives the editor time to save. The Chromium
   test closes and reopens the project to check that the last edit survived.
-  This does not guarantee a final save when a user confirms immediate exit
-  or the browser process is forced to stop.
+  If the final save is unavailable and the user confirms close, the browser
+  keeps a local copy, which can be opened without publishing the project.
+  This is not a guarantee against losing storage, clearing browser data or
+  force-killing the browser before a checkpoint.
 - Conflict review keeps both copies. Choosing the saved design first keeps
   the local draft in History; opening it does not immediately publish it.
   Choosing the local design first keeps the other revision, and the normal
   write still checks for another revision change. Local Chromium tests cover
   both choices, a newer external revision, and a recovery-write failure.
-- Desktop normal close and recovery after a forced browser exit are open.
+- Native close now waits for a save or an explicit kept-draft decision. The Linux normal-close smoke is in CI; native results remain unverified here.
   Do not consider DATA-03/04/05 or UX-08 closed.
 
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)

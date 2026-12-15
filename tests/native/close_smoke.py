@@ -52,6 +52,11 @@ def main():
             wait(lambda n: n.name == "What we do" and visible(n), "canvas")
             # The section is selected through Structure so this close case
             # does not depend on the separate WebKit canvas-pointer bug.
+            find = wait(lambda n: n.name == "Find an element" and visible(n), "Structure search")
+            rect = find.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            send("mousemove", str(rect.x + rect.width // 2), str(rect.y + rect.height // 2), "click", "1")
+            send("type", "--clearmodifiers", "--delay", "0", "What we do")
+            # Search exposes matches even in collapsed layout groups.
             click("Heading: What we do")
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
