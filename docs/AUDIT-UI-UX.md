@@ -19,7 +19,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-04 | **Open** | All of it |
 | UX-05 | **Fixed in the Phase 3 draft.** The action strip is separate from the editable page. | Physical center clicks on four dense blocks at 1024/1366/1920 px; hosted gate pending. |
 | UX-06 | **Fixed in the Phase 3 draft.** Five editable hero patterns and layout parity for authored section heights. | Go-backed Chromium compares a populated hero and 420/18/22 px empty sections against actual static export; hosted gate pending. |
-| UX-07 | **Partly fixed.** Arrow keys move between tabs | Still 38 presses from File to the canvas, and no F6 |
+| UX-07 | **Verified in the Phase 3 draft (Chromium).** Two F6 presses reach the canvas. | Wide/narrow command traversal, one outline entry, arrow keys and Alt tab tips are covered; native key delivery is not asserted by this browser fixture. |
 | UX-08 | **Verified for Phase 1 save and conflict flows** | Retry, explicit Save and conflict review preserve the draft and give a next step. |
 | UX-09 | **Mostly fixed.** Selection tabs appear only when they apply | Tabs for Image, List and Divider. See ADR 0016 |
 | UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
@@ -148,6 +148,14 @@ Statement hero as well. The existing single Add label stays intact.
 **Done when** a hero looks finished after one click and has the same height on the canvas and in the static export. Stories: DEV-SEC-09, DEV-CON-11.
 
 ### UX-07 · Keyboard users need 47 steps to reach the page
+
+**Phase 3 evidence.** Before the fix, Insert exposed 24 sequential command
+stops and the visible outline exposed four row stops; Alt did not reveal any
+letters. Chromium now verifies one sequential entry for each command or row
+collection, arrow/Home/End movement, Enter activation, accessible compact
+groups with Escape, and choosing a tab using its visible Alt cue. Existing
+search and add buttons remain keyboard-accessible. The separate F6 case moves
+from File to Outline to the editable canvas, then back with Shift+F6.
 
 **Experience.** Arrow keys do not move between ribbon tabs, so Tab must pass each one and each command. It takes 47 presses from File to the canvas.
 

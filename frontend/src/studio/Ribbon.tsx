@@ -4,6 +4,8 @@ import { Icon, type IconName } from "./icons";
 import { BackArrow } from "./BackArrow";
 import { useText } from "../i18n/InterfaceLanguage";
 import { commandMatcher } from "../i18n/ribbon";
+import { useRovingButtons } from "./rovingButtons";
+import { useRibbonKeyTips } from "./ribbonKeyTips";
 import "./ribbon-collapse.css";
 import "./ribbon-responsive.css";
 
@@ -84,6 +86,13 @@ export function Ribbon(props: {
   const groups = tab.groups.filter((group) => !group.hidden);
   const showingPeek = props.collapsed && peek && !props.fileOpen && !props.palette;
   const showingPanel = !props.collapsed || showingPeek;
+  useRovingButtons(row, ":scope > .ribbon-group .cmd, :scope > .ribbon-compact-group > .ribbon-group-trigger",
+    "horizontal", `${tab.id}:${showingPanel}`);
+  const keyTips = useRibbonKeyTips(tabs.map(t => ({ id: t.id, label: caption(t.label) })), props.fileOpen || props.palette, id => {
+    props.onActivate(id);
+    document.getElementById(`tab-${id}`)?.focus();
+    if (props.collapsed) setPeek(true);
+  });
   // Observe actual intrinsic widths (including labels in the active locale).
   // The measuring row never affects the canvas height or receives focus.
   const groupKeys = JSON.stringify(groups.map((group) => group.label));
@@ -188,6 +197,7 @@ export function Ribbon(props: {
               }}
             >
               {caption(t.label)}
+              {keyTips[t.id] && <span aria-hidden="true" data-ribbon-keytip>{keyTips[t.id]}</span>}
             </button>
           ))}
         </div>
@@ -223,7 +233,7 @@ export function Ribbon(props: {
           }}
         >
           {tab.empty && <p className="muted small ribbon-empty">{caption(tab.empty)}</p>}
-          <div className="ribbon-groups" key={tab.id} ref={row}>
+          <div className="ribbon-groups" role="toolbar" aria-label={caption(tab.label)} key={tab.id} ref={row}>
             {groups.map((group, i) => fit[i] === "x" ? null : fit[i] === "c"
               ? <GroupPopup key={group.label} group={group} />
               : <FullGroup key={group.label} group={group} />)}

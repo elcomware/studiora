@@ -80,3 +80,20 @@
 @media (max-width: 760px) {
   .workspace { --workspace-outline: min(220px, 44vw); --workspace-inspector: min(280px, 46vw); }
 }
+
+/* Key tips overlay the current tab row rather than changing its geometry. */
+.ribbon-tablist [role="tab"] { position: relative; }
+.ribbon-tablist [data-ribbon-keytip] {
+  position: absolute;
+  inset-inline-end: 1px;
+  inset-block-start: 0;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  pointer-events: none;
+}

@@ -13,6 +13,7 @@ import { ImageSourceDialog } from "./ImageSourceDialog";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import { moveWorkspaceFocus } from "./workspaceFocus";
+import { useRovingButtons } from "./rovingButtons";
 import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
@@ -140,6 +141,7 @@ export function Studio(props: StudioProps) {
   // the reference. Ribbon tool dialogs leave this view preference alone.
   const [canvasFocus, setCanvasFocus] = useState(false);
   const [showPages, setShowPages] = useState(true);
+  const outlineRows = useRef<HTMLElement>(null);
   const [showInspector, setShowInspector] = useState(true);
   const narrowWorkspace = useRef(false);
   useEffect(() => {
@@ -635,6 +637,8 @@ export function Studio(props: StudioProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onKey]);
 
+  useRovingButtons(outlineRows, "button.outline-page, button[data-outline-path]", "vertical",
+    `${!!doc}:${showPages}:${canvasFocus}`);
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
   const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
@@ -979,7 +983,7 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.outline")}</span>
             </aside>
           )}
-          <aside className="pages" aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
+          <aside className="pages" ref={outlineRows} aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
             <div className="panel-head">
               <h2>{text("studio.outline")}</h2>
               <button

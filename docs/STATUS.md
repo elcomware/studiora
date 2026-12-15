@@ -111,10 +111,14 @@ substitute for them.
   Frontend build/tests and server Go checks pass; hosted gates are pending.
   Form/slideshow options and other broader story details are not claimed.
 
-- **UX-07 first slice:** From File, F6 focuses Outline, then the editable
-  canvas; Shift+F6 returns to the previous region. Chromium exercises
-  focus in and out of the real iframe. Folded regions are skipped. Ribbon
-  commands, outline roving focus and Alt key cues still need work.
+- **UX-07:** From File, two F6 presses reach the editable canvas;
+  Shift+F6 returns through Outline. Insert's 24 command tab stops and
+  the outline's four visible row stops now have one sequential entry
+  each, with arrows/Home/End and regular button activation. Compact
+  popups keep their own focus and Escape. Bare Alt reveals distinct
+  letters for visible tabs. The local Go-backed Chromium tests cover
+  these flows; real native keyboard delivery still needs evidence. This
+  does not finish the broader ACC-EDIT-01/02 stories.
 
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 

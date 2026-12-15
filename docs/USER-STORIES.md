@@ -3005,9 +3005,11 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **ACC-EDIT-01** · Must · Studio · **Partly built**  
   As a person who uses assistive technology or needs adjustments, when I build with a keyboard, I want to add, move, resize and edit elements without a mouse, so that I can do professional work.  
   *How it works:* Each drag action has a command such as Move before or Move into.
+  *Evidence:* The UX-07 browser fixture proves workspace F6, ribbon arrows and keyboard activation in both expanded and compact groups. This is not yet an all-actions keyboard audit.
 - [ ] **ACC-EDIT-02** · Must · Studio · **Partly built**  
   As a person who uses assistive technology or needs adjustments, when I build with a screen reader, I want the page structure as a tree that describes each element, so that I understand the layout.  
   *How it works:* It says, for example, 'Row, 3 columns, item 2 of 5'.
+  *Evidence:* UX-07 proves one Outline row entry and keyboard movement without changing selection until activation. Screen-reader behavior is not counted as verified by that test.
 - [ ] **ACC-EDIT-03** · Must · Studio · **Partly built**  
   As a person who uses assistive technology or needs adjustments, when I look at the app in high contrast, I want every icon, border and state to be visible, so that I can use the app all day.  
   *How it works:* System colours on Windows are respected.
