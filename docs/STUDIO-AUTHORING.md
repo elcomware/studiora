@@ -6,9 +6,9 @@ The permanent ribbon tabs are **General** (site design), **Container**
 fields), **Menu** (navigation), **Regions**, and **View**. **File** opens a
 full workspace with recent projects, New, Open, save, preview and export.
 
-On a narrower window, commands live in named group menus instead of a
-sideways scrollbar. At the narrowest width, **More groups** opens further
-named groups. Escape returns from the command list to its group, or closes
+The ribbon stays one row high. As available space shrinks, individual groups
+collapse to named menus while the remaining groups keep their commands visible.
+At the narrowest widths, **More groups** opens the remaining named menus. Escape returns from the command list to its group, or closes
 the group menu. Use **Ctrl+F1** to fold the whole ribbon.
 
 - Use **Container** for stacked, horizontal or constrained groups, and for

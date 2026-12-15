@@ -73,21 +73,33 @@ export function Ribbon(props: {
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(false);
-  const [density, setDensity] = useState<"full" | "compact" | "narrow">("full");
-  useLayoutEffect(() => {
-    const box = root.current;
-    if (!box) return;
-    const measure = () => setDensity(box.clientWidth <= 640 ? "narrow" : box.clientWidth < 1130 ? "compact" : "full");
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
+  const row = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState("");
   const tabs = visibleRibbonTabs(props.tabs, props.active);
   const tab = tabs.find((t) => t.id === props.active) ?? tabs[0];
   const groups = tab.groups.filter((group) => !group.hidden);
   const showingPeek = props.collapsed && peek && !props.fileOpen && !props.palette;
   const showingPanel = !props.collapsed || showingPeek;
+  // Observe actual intrinsic widths (including labels in the active locale).
+  // The measuring row never affects the canvas height or receives focus.
+  const groupKeys = JSON.stringify(groups.map((group) => group.label));
+  useLayoutEffect(() => {
+    const host = row.current;
+    const rack = ruler.current;
+    if (!showingPanel || !host || !rack) return;
+    const tiles = Array.from(rack.children);
+    const measure = () => {
+      const widths = tiles.map((tile) => Math.ceil(tile.getBoundingClientRect().width));
+      const compact = widths.pop() ?? 0;
+      if (host.clientWidth > 0 && compact > 0) setFit(fitGroups(widths, compact, host.clientWidth));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    tiles.forEach((tile) => observer.observe(tile));
+    return () => observer.disconnect();
+  }, [tab.id, groupKeys, showingPanel]);
   const collapseLabel = text(showingPeek ? "ribbon.pin" : props.collapsed ? "ribbon.expand" : "ribbon.collapse");
   useEffect(() => { setPeek(false); }, [props.collapsed]);
   useEffect(() => {
@@ -132,7 +144,7 @@ export function Ribbon(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="ribbon" ref={root} data-collapsed={props.collapsed} data-density={density}>
+    <div className="ribbon" ref={root} data-collapsed={props.collapsed}>
       <div className="ribbon-tabs">
         <button className="ribbon-file" aria-haspopup="dialog" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
           {text("ribbon.file")}
@@ -220,35 +232,58 @@ export function Ribbon(props: {
           }}
         >
           {tab.empty && <p className="muted small ribbon-empty">{caption(tab.empty)}</p>}
-          <div className="ribbon-groups" key={tab.id}>
-            {density === "full" ? groups.map((g) => (
-              <section key={g.label} className="ribbon-group" aria-label={caption(g.label)}>
-                <div className="ribbon-commands">
-                  {layout(g.commands).map((item) =>
-                    Array.isArray(item) ? (
-                      <div key={item[0].id} className="cmd-stack">
-                        {item.map((c) => <CommandButton key={c.id} c={c} />)}
-                      </div>
-                    ) : <CommandButton key={item.id} c={item} />)}
-                </div>
-                <h4>{caption(g.label)}</h4>
-              </section>
-            )) : (
-              <>
-                {(density === "narrow" ? groups.slice(0, 2) : groups).map((g) =>
-                  <GroupPopup key={g.label} group={g} />)}
-                {density === "narrow" && groups.length > 2 && <GroupPopup more={groups.slice(2)} />}
-              </>
-            )}
+          <div className="ribbon-groups" key={tab.id} ref={row}>
+            {groups.map((group, i) => fit[i] === "x" ? null : fit[i] === "c"
+              ? <GroupPopup key={group.label} group={group} />
+              : <FullGroup key={group.label} group={group} />)}
+            {fit.includes("x") && <GroupPopup more={groups.filter((_, i) => fit[i] === "x")} />}
           </div>
         </div>
       }
+      {showingPanel && <div className="ribbon-measuring" aria-hidden="true">
+        <div className="ribbon-measuring-row" ref={ruler}>
+          {groups.map((group) => <FullGroup key={group.label} group={group} measuring />)}
+          <div className="ribbon-compact-group" />
+        </div>
+      </div>}
     </div>
   );
 }
 
-// A narrow ribbon swaps full groups for named flyouts. The narrowest
-// view adds one level, More groups → group → command, with no x-scroll.
+// Keep all groups expanded if they fit. Compact trailing groups first;
+// hide entire groups behind More only once their individual tiles cannot fit.
+function fitGroups(full: number[], compact: number, available: number): string {
+  const modes = full.map(() => "f");
+  let width = full.reduce((sum, item) => sum + item, 0);
+  for (let i = full.length - 1; i >= 0 && width > available; i--) {
+    if (full[i] <= compact) continue;
+    modes[i] = "c";
+    width -= full[i] - compact;
+  }
+  if (width > available) {
+    width += compact;
+    for (let i = full.length - 1; i >= 0 && width > available; i--) {
+      width -= modes[i] === "c" ? compact : full[i];
+      modes[i] = "x";
+    }
+  }
+  return modes.join("");
+}
+
+function FullGroup({ group, measuring = false }: { group: Group; measuring?: boolean }) {
+  const { caption } = useText();
+  return <section className="ribbon-group" aria-label={measuring ? undefined : caption(group.label)}>
+    <div className="ribbon-commands">
+      {layout(group.commands).map((item) => Array.isArray(item)
+        ? <div key={item[0].id} className="cmd-stack">
+            {item.map((c) => <CommandButton key={c.id} c={c} measuring={measuring} />)}
+          </div>
+        : <CommandButton key={item.id} c={item} measuring={measuring} />)}
+    </div>
+    <h4>{caption(group.label)}</h4>
+  </section>;
+}
+
 function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
   const { text, caption } = useText();
   const id = useId();
@@ -361,7 +396,7 @@ function commandLabel(c: Command, { text, caption }: ReturnType<typeof useText>)
   return c.action ? text(c.action === "add" ? "ribbon.actionAdd" : "ribbon.actionSelect", { name }) : name;
 }
 
-export function CommandButton(props: { c: Command; compact?: boolean }) {
+export function CommandButton(props: { c: Command; compact?: boolean; measuring?: boolean }) {
   const { c } = props;
   const labels = useText();
   const { text, caption } = labels;
@@ -379,13 +414,14 @@ export function CommandButton(props: { c: Command; compact?: boolean }) {
       ]
         .join(" ")
         .trim()}
-      onClick={c.run}
+      onClick={props.measuring ? undefined : c.run}
+      tabIndex={props.measuring ? -1 : undefined}
       disabled={off}
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
       title={why ? `${label}: ${why}` : label}
-      data-command={c.id}
-      data-ribbon-navigation={c.navigatesRibbon ? "" : undefined}
+      data-command={props.measuring ? undefined : c.id}
+      data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >
       <Icon name={c.icon} />
       <span>{label}</span>

@@ -14,15 +14,26 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   const scrollX = (el: HTMLElement) => el.scrollWidth - el.clientWidth;
   expect(await panel.evaluate(scrollX)).toBeLessThanOrEqual(1);
   expect(await panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
+  // A mid-width ribbon should use both presentation levels in the same row.
+  await page.setViewportSize({ width: 990, height: 800 });
+  await expect(panel.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
+  await expect(panel.locator(".ribbon-group-trigger").first()).toBeVisible();
+  const rowTops = () => panel.locator(".ribbon-groups > *").evaluateAll((groups) =>
+    groups.map((group) => group.getBoundingClientRect().top));
+  const tops = await rowTops();
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(5);
+
+  await page.setViewportSize({ width: 340, height: 800 });
+  await expect.poll(() => panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
   const overflow = panel.getByRole("button", { name: "More groups", exact: true });
   await overflow.click();
   const popup = page.getByRole("region", { name: "More groups", exact: true });
-  await popup.getByRole("button", { name: "Lists and tables", exact: true }).click();
-  const list = page.getByRole("region", { name: "Lists and tables", exact: true });
-  await expect(list.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
+  await popup.getByRole("button", { name: "Place widget area", exact: true }).click();
+  const list = page.getByRole("region", { name: "Place widget area", exact: true });
+  await expect(list.getByRole("button", { name: "In the header", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(popup).toBeVisible();
-  await expect(popup.getByRole("button", { name: "Lists and tables", exact: true })).toBeFocused();
+  await expect(popup.getByRole("button", { name: "Place widget area", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(overflow).toBeFocused();
   await overflow.click();
@@ -30,11 +41,9 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   await tab("Insert").focus();
   await expect(popup).toBeHidden();
 
-  await panel.getByRole("button", { name: "Text", exact: true }).click();
-  const text = page.getByRole("region", { name: "Text", exact: true });
-  await text.getByRole("button", { name: "Add Heading", exact: true }).click();
+  await page.setViewportSize({ width: 990, height: 800 });
+  await panel.getByRole("button", { name: "Add Heading", exact: true }).click();
   await expect(canvas.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
-  await expect(text).toBeHidden();
 
   await tab("Pages").click();
   await page.setViewportSize({ width: 1440, height: 900 });

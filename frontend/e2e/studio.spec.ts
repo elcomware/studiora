@@ -970,7 +970,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
   await file.getByRole("menuitem", { name: /^Project info/ }).click();
   await expect(file.getByRole("region", { name: "Project info" }).getByText("design/site.json")).toBeVisible();
-  await expect(file.getByRole("region", { name: "Project info" }).getByText("E2E Bakery")).toBeVisible();
+  await expect(file.getByRole("region", { name: "Project info" }).getByRole("definition").filter({ hasText: "E2E Bakery" })).toBeVisible();
   await file.getByRole("menuitem", { name: /^Help/ }).click();
   await expect(file.getByRole("region", { name: "Help" }).getByText("Find a command")).toBeVisible();
   await file.getByRole("menuitem", { name: /^About Studiora/ }).click();
@@ -1392,10 +1392,10 @@ test("switches the desktop interface to French without translating the site", as
   await expect(prefs.getByLabel("Langue de l’interface")).toHaveValue("fr");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await prefs.getByRole("button", { name: "Fermer" }).click();
-  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Contenu", exact: true })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Insertion", exact: true })).toBeVisible();
 
-  const frenchContent = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Contenu", exact: true });
-  await frenchContent.click();
+  const frenchInsert = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Insertion", exact: true });
+  await frenchInsert.click();
   await expect(page.getByRole("button", { name: "Formulaire de contact" })).toBeVisible();
 
   await page.keyboard.press("Control+k");

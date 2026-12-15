@@ -1,10 +1,23 @@
-.ribbon .ribbon-groups { overflow: visible; flex-wrap: wrap; }
+.ribbon .ribbon-groups { overflow: visible; flex-wrap: nowrap; }
 .ribbon .ribbon-tabs { flex-wrap: wrap; }
-.ribbon[data-density="compact"] .ribbon-panel,
-.ribbon[data-density="narrow"] .ribbon-panel { min-height: 61px; }
+.ribbon .ribbon-group { flex: none; }
+.ribbon-measuring {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.ribbon-measuring-row { display: flex; inline-size: max-content; }
 .ribbon-compact-group {
+  box-sizing: border-box;
   display: flex;
-  padding: 1px 3px 3px;
+  flex: 0 0 72px;
+  inline-size: 72px;
+  padding: 2px 3px 3px;
   border-inline-end: 1px solid var(--line);
 }
 .ribbon .ribbon-group-trigger {
@@ -13,8 +26,9 @@
   align-content: start;
   gap: 2px;
   padding: 3px 5px 2px;
-  min-inline-size: 55px;
-  max-inline-size: 94px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   border-color: transparent;
   background: transparent;
   line-height: 1.15;
