@@ -133,20 +133,20 @@ func safeRel(p string) bool {
 }
 
 type renderer struct {
-	src          ports.Source
-	doc          *design.Document
-	pageCur      design.Page     // the page being rendered
-	tplCur       design.Template // its template
-	locales      map[string][]design.Page
-	rootPrefix   string // from the current output directory to the site root
-	postView     postView
-	currentPost  *design.SamplePost
-	repeatedPost bool
-	shows        int // slideshows on the page so far, for ids
-	fragmentIDs  map[string]string
-	hasConsent   bool
+	src            ports.Source
+	doc            *design.Document
+	pageCur        design.Page     // the page being rendered
+	tplCur         design.Template // its template
+	locales        map[string][]design.Page
+	rootPrefix     string // from the current output directory to the site root
+	postView       postView
+	currentPost    *design.SamplePost
+	repeatedPost   bool
+	shows          int // slideshows on the page so far, for ids
+	fragmentIDs    map[string]string
+	hasConsent     bool
 	megaDisclosure bool
-	b            strings.Builder
+	b              strings.Builder
 }
 
 func (r *renderer) included(p design.Page) bool {

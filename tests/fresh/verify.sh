@@ -317,7 +317,25 @@ fi
 
 cp_out=$(dc run --rm -T --user 0 cli sh -c 'cp -r /exports/studiora /var/www/html/wp-content/plugins/studiora && chown -R 33:33 /var/www/html/wp-content/plugins/studiora' 2>&1) || fail "copy plugin: $cp_out"
 wp plugin activate studiora >/dev/null || fail "companion plugin did not activate"
-status=$(wp eval 'wp_set_current_user(1); echo wp_json_encode(rest_do_request("/studiora/v1/status")->get_data());')
+# Emit hook and route state from the same process if the contract probe fails.
+# A second wp eval may bootstrap differently and hide intermittent failures.
+status=$(wp eval '
+wp_set_current_user(1);
+$route = "/studiora/v1/status";
+$response = rest_do_request($route);
+$payload = $response->get_data();
+if (200 !== $response->get_status() || 2 !== ($payload["contract"] ?? null)) {
+    fwrite(STDERR, "Studiora REST diagnostics: " . wp_json_encode([
+        "status" => $response->get_status(),
+        "companion_active" => in_array("studiora/studiora.php", (array) get_option("active_plugins"), true),
+        "companion_loaded" => class_exists("Studiora_Rest", false),
+        "plugins_loaded" => did_action("plugins_loaded"),
+        "rest_api_init" => did_action("rest_api_init"),
+        "route_registered" => isset(rest_get_server()->get_routes()[$route]),
+    ]) . PHP_EOL);
+}
+echo wp_json_encode($payload);
+')
 grep -q '"contract":2' <<<"$status" || fail "studiora/v1/status contract mismatch: $status"
 pass "companion plugin activates and serves studiora/v1/status ($status)"
 code=$(wp eval 'wp_set_current_user(0); echo rest_do_request("/studiora/v1/status")->get_status();')
