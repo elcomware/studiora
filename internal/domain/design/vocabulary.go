@@ -136,7 +136,7 @@ var Vocabulary = map[NodeType]Spec{
 		Allowed: map[string][]string{"open": {"", "true"}}},
 
 	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
-	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots"}}},
+	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}}},
 	NodeVideo: {Required: []string{"src"}, Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},

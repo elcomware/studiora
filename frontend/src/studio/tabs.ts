@@ -68,7 +68,7 @@ export type TabContext = {
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
   deletePage: () => void;
-  insertElement: (type: string) => void;
+  insertElement: (type: string, overrides?: Record<string, string>) => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
@@ -2042,6 +2042,10 @@ export function studioTabs(ctx: TabContext): Tab[] {
       keywords: "vector wave flag circle diamond shape",
       disabled: ctx.openShapes ? undefined : "Add a page first",
       run: () => ctx.openShapes?.(),
+    }, {
+      ...insertCmd(ctx, "separator", "separator"),
+      id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",
+      run: () => ctx.insertElement("separator", { style: "wave" }),
     }] },
     { label: "Ready-made sections", commands: [
       addHeroCmd(ctx),

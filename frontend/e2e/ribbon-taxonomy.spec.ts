@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickRibbonCommand } from "./fixtures/ribbon";
 import { createProject } from "./fixtures/create-project";
 
 test("finds basic elements, ready-made inserts, and semantic layout boxes in separate tabs", async ({ page }) => {
@@ -35,4 +36,24 @@ test("finds basic elements, ready-made inserts, and semantic layout boxes in sep
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.reload();
   await expect(canvas.locator(`section[data-studiora="${path}"] > .group.is-row`)).toHaveCount(1);
+});
+
+
+test("inserts a native Wave divider distinct from the decorative glyph", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Wave Divider");
+  const shell = page.locator("iframe.canvas");
+  const canvas = shell.contentFrame();
+  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await clickRibbonCommand(page, "wave-divider", "Shapes");
+  const wave = canvas.locator("hr.is-style-wave");
+  await expect(wave).toHaveCSS("clip-path", /^polygon/);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("combobox", { name: "Style", exact: true })).toHaveValue("wave");
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.locator("#st-boxHeight").fill("54px");
+  await expect(wave).toHaveCSS("height", "54px");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(wave).toHaveCSS("height", "54px");
 });

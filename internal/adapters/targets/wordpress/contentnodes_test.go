@@ -117,3 +117,29 @@ func TestCustomListMarkerIsAPortableCoreBlockClass(t *testing.T) {
 		t.Error("theme.json lacks the core block marker's CSS")
 	}
 }
+
+func TestWaveDividerExportsNativeBlock(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{"style": "wave", "boxHeight": "36px"}})
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := bundles[0].Files
+	part := string(files["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "wave divider", part)
+	for _, want := range []string{`<!-- wp:separator {"className":"is-style-wave st-`, `<hr class="wp-block-separator has-alpha-channel-opacity is-style-wave st-`} {
+		if !strings.Contains(part, want) {
+			t.Errorf("part lacks %q", want)
+		}
+	}
+	theme := string(files["bake/theme.json"])
+	for _, want := range []string{":root .wp-block-separator:where(.is-style-wave)", "clip-path: polygon(", "height: 36px"} {
+		if !strings.Contains(theme, want) {
+			t.Errorf("theme lacks %q", want)
+		}
+	}
+}

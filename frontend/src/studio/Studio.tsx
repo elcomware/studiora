@@ -582,16 +582,18 @@ export function Studio(props: StudioProps) {
         edit(removePage(doc, page.id), "");
         setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
       },
-      insertElement: (type) => {
+      insertElement: (type, overrides) => {
         if (type === "image" || type === "site-logo") {
           if (insertionScope || selected) setImageInsert({ anchor: selected, fallback: insertionScope, type });
           return;
         }
-        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, spec(type)!.make(doc)) : null;
+        const node = spec(type)!.make(doc);
+        if (overrides) node.props = { ...node.props, ...overrides };
+        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
         if (r) {
           edit(r.doc, r.path);
           setShowInspector(true);
-          updateInspectorView({ tab: spec(type)?.container && type !== "details" ? "layout" : "content" });
+          updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
         }
       },
       clipboard: clip,

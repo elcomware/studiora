@@ -137,6 +137,7 @@ func customCSS(d *design.Document) string {
 	if t.ScrollToTop {
 		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")"))
 	}
+	b.WriteString(stylecss.WaveDividerCSS(":root .wp-block-separator:where(.is-style-wave)"))
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
 	}

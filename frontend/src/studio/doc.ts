@@ -1668,7 +1668,7 @@ export const specs: Spec[] = [
   {
     type: "separator",
     label: "Separator",
-    fields: [{ key: "style", label: "Style", kind: "select", options: opts("", "wide", "dots") }],
+    fields: [{ key: "style", label: "Style", kind: "select", options: opts("", "wide", "dots", "wave") }],
     make: () => ({ type: "separator" }),
   },
   {

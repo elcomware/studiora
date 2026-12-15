@@ -106,3 +106,26 @@ func TestListMarkersSharePreviewAndStaticStyles(t *testing.T) {
 		}
 	}
 }
+
+func TestWaveDividerExport(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{"style": "wave", "boxHeight": "36px"}})
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	files := compile(t, ports.Source{Design: d}).Files
+	if !strings.Contains(string(files["site/index.html"]), `class="separator is-style-wave st-`) {
+		t.Fatal("wave is not a styled semantic rule")
+	}
+	var css string
+	for path, b := range files {
+		if strings.HasSuffix(path, ".css") {
+			css += string(b)
+		}
+	}
+	for _, want := range []string{".separator:where(.is-style-wave)", "clip-path: polygon(", "height: 36px"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("styles lack %s", want)
+		}
+	}
+}
