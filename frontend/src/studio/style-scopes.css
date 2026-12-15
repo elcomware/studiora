@@ -1,0 +1,39 @@
+/* Fit the property panel, not the viewport or preview device. Keep each
+   label and count together; narrow panels use two deliberate rows. */
+.style-editor { container-type: inline-size; }
+.style-editor .device-switch.style-scopes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  margin-block-end: 5px;
+}
+.style-editor .style-scopes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 3px 5px;
+  min-block-size: 25px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.style-editor .style-scopes button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.style-editor .style-scopes .count {
+  flex: none;
+  min-inline-size: 1.6em;
+  margin: 0;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: #e6eaf0;
+  color: #3f4a59;
+  text-align: center;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+@container (min-width: 320px) {
+  .style-editor .device-switch.style-scopes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

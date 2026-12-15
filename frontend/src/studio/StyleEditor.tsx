@@ -1,3 +1,4 @@
+import "./style-scopes.css";
 import { useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
@@ -166,9 +167,12 @@ export function StyleFields(props: {
     <section className={`style-editor${inspector ? " inspector-style-editor" : ""}`}
       aria-label={caption(props.label)} hidden={inspector?.view.tab === "content"}>
       {!inspector && <h4 className="section-label">{caption(props.label)}</h4>}
-      <div className="device-switch" role="group" aria-label={text("style.devices", { style: caption(props.label) })}>
+      <div className="device-switch style-scopes" role="group" aria-label={text("style.devices", { style: caption(props.label) })}>
         {devices.map((d) => {
           const n = styleCount(holder, d.id);
+          const label = text(d.message);
+          const count = number.format(n);
+          const description = text(d.id ? "style.scopeOverrides" : "style.scopeBase", { count });
           return (
             <button
               key={d.id}
@@ -176,10 +180,12 @@ export function StyleFields(props: {
               data-breakpoint={d.id || "all"}
               aria-pressed={device === d.id}
               onClick={() => inspector ? inspector.onView({ device: d.id }) : setLocalDevice(d.id)}
-              title={caption(d.label)}
+              aria-label={label}
+              aria-description={description}
+              title={`${caption(d.label)}. ${description}`}
             >
-              {text(d.message)}
-              {n > 0 && <small className="count"> {number.format(n)}</small>}
+              <span>{label}</span>
+              {n > 0 && <small className="count" aria-hidden="true">{count}</small>}
             </button>
           );
         })}

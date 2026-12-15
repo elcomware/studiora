@@ -264,3 +264,50 @@ test("sets independent axes and edges on a button without reloading or changing 
   await expect(page.getByText("All changes saved")).toBeVisible();
   expect(await frame.evaluate((el: HTMLIFrameElement & { beforeSpacing?: Document }) => el.beforeSpacing === el.contentDocument)).toBe(true);
 });
+
+test("keeps localized scope names and two-digit counts together in a narrow inspector", async ({ page }) => {
+  const keys = ["boxWidth", "boxHeight", "minWidth", "minHeight", "maxWidth", "maxHeight", "letterSpacing", "borderWidth", "padding", "margin"];
+  await page.route("**/call/1548551897", async route => {
+    const response = await route.fetch();
+    const model = await response.json();
+    const props = Object.fromEntries(keys.flatMap(key => [[key, "2px"], [key + "@mobile", "3px"]]));
+    function seed(node: Record<string, any>): boolean {
+      if (node.type === "heading" && node.props?.text === "What we do") {
+        Object.assign(node.props, props);
+        return true;
+      }
+      return ["pages", "templates", "parts", "nodes", "children"].some(key => node[key]?.some(seed));
+    }
+    expect(seed(model.design)).toBe(true);
+    await route.fulfill({ response, json: model });
+  });
+  await page.goto("/");
+  await createProject(page, "Scope Count Layout");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  await page.setViewportSize({ width: 920, height: 820 });
+  const ruler = page.locator(".inspector");
+  const node = page.locator("iframe.canvas").contentFrame().getByText("What we do", { exact: true });
+  await node.evaluate(el => (el as HTMLElement).click());
+  await ruler.locator('[data-inspector-tab="layout"]').click();
+  const all = ruler.getByRole("button", { name: "Tous", exact: true });
+  const mobile = ruler.getByRole("button", { name: "Mobile", exact: true });
+  await expect(all).toHaveAccessibleDescription(/base.*10/);
+  await expect(mobile).toHaveAccessibleDescription(/appareil.*10.*héritées/);
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(mobile.locator("small")).toHaveText("10");
+  await mobile.focus();
+  await page.keyboard.press("Space");
+  await expect(mobile).toHaveAttribute("aria-pressed", "true");
+  const boxes = await ruler.locator(".style-scopes button").evaluateAll(buttons => buttons.map(button => {
+    const r = button.getBoundingClientRect();
+    const label = button.firstElementChild!.getBoundingClientRect();
+    const badge = button.querySelector("small")?.getBoundingClientRect();
+    return { top: r.top, right: r.right, labelRight: label.right, badgeRight: badge?.right ?? r.right,
+      labelHeight: label.height, badgeHeight: badge?.height ?? 0 };
+  }));
+  expect(new Set(boxes.map(b => b.top)).size).toBe(2);
+  expect(boxes.every(b => b.labelRight <= b.right && b.badgeRight <= b.right && b.labelHeight < 20 && b.badgeHeight < 20)).toBe(true);
+});
