@@ -37,6 +37,11 @@ test("choosing the saved revision keeps a durable editable copy of the local dra
   await expect(heading(page, "My unsaved local heading")).toBeVisible();
   await review.getByRole("button", { name: "Use saved design" }).click();
   await expect(heading(page, "Heading saved by the other editor")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(heading(page, "My unsaved local heading")).toBeVisible();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(heading(page, "Heading saved by the other editor")).toBeVisible();
+  await expect(saved(page)).toBeVisible();
   await page.reload();
   const file = await history(page);
   await expect(file.getByText("Recovered local draft", { exact: true })).toBeVisible();

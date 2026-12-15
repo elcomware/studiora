@@ -112,3 +112,32 @@ test("a transient failed write retries without overwriting a newer local edit", 
   await page.reload();
   await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "The newer edit survived", exact: true })).toBeVisible();
 });
+
+test("File Save recovers the last edit after the automatic retry budget is exhausted", async ({ page }) => {
+  const text = await openHeading(page, "Manual Retry After Write Failure");
+  const draft = "The final edit survives a persistent write failure";
+  await page.clock.install();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  let attempts = 0;
+  await page.route(saveDesign, async (route) => {
+    if (++attempts <= 5) return route.abort("failed");
+    return route.continue();
+  });
+  await text.fill(draft);
+  // Initial debounce, then the four retry delays; no new edits unblock the save.
+  for (const [i, delay] of [600, 2_000, 5_000, 15_000, 30_000].entries()) {
+    await page.clock.fastForward(delay + 60);
+    await expect.poll(() => attempts).toBe(i + 1);
+    await expect(page.getByText(i === 4 ? "Save failed" : "Unsaved changes…", { exact: true }).first()).toBeVisible();
+  }
+  await expect(text).toHaveText(draft);
+  await page.getByRole("button", { name: "File", exact: true }).click({ force: true });
+  const file = page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar");
+  await file.getByRole("menuitem", { name: /^Save/ }).click({ force: true });
+  await page.clock.runFor(50);
+  await expect(file.getByRole("menuitem", { name: /^Save/ })).toContainText("All changes saved");
+  expect(attempts).toBe(6);
+  await page.clock.resume();
+  await page.reload();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: draft, exact: true })).toBeVisible();
+});

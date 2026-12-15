@@ -96,7 +96,7 @@ Part 2 holds the stories for the adapters themselves. Start there when you add a
 | Prefab sections, image with text | DEV-SEC-01 to DEV-SEC-08 | Three hero patterns, one of them image beside text |
 | Lists and list indicators | DEV-LST-01 to DEV-LST-22 | Bullets with seven markers, and numbers. One level. |
 | Any CMS | Part 2, DEV-EXP-01 to DEV-EXP-08 | Four adapters at different levels |
-| A site that just works for the average Joe | Part 4, MIX-E2E-01 | Headings and paragraphs can be typed on the canvas. Saving is not safe yet (DATA-03 to DATA-05). |
+| A site that just works for the average Joe | Part 4, MIX-E2E-01 | Headings and paragraphs can be typed on the canvas. Phase 1 verifies normal save, conflict recovery and normal close. Sudden termination and the full end-to-end story are not marked built. |
 
 ## The quality bar
 
