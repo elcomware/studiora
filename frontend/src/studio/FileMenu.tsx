@@ -30,6 +30,7 @@ export function FileMenu(props: {
   onOpen: () => void;
   onOpenRecent: (dir: string) => void;
   onRestored: () => void;
+  onReadDraft: (id: string) => void;
   // initialPane opens the menu on a pane other than Recent (the "?" button opens Help).
   initialPane?: Pane;
 }) {
@@ -184,7 +185,7 @@ export function FileMenu(props: {
             </>
           )}
           {pane === "history" && (
-            <HistoryPane dir={ws.dir} saved={props.saved} onSave={props.onSave} onRestored={then(props.onRestored)} />
+            <HistoryPane dir={ws.dir} saved={props.saved} onSave={props.onSave} onRestored={then(props.onRestored)} onReadDraft={(id) => then(() => props.onReadDraft(id))()} />
           )}
           {pane === "info" && (
             <>
@@ -277,7 +278,7 @@ function liveState(state: string | undefined, text: ReturnType<typeof useText>["
 // and recovery), in .studiora/history inside the project. Restoring keeps
 // the design it replaces as a version first, so a restore can be undone.
 // Both work on the saved design, so they wait until every change is saved.
-function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; onRestored: () => void }) {
+function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; onRestored: () => void; onReadDraft: (id: string) => void }) {
   const { dateTime, number, text } = useText();
   type Version = NonNullable<Awaited<ReturnType<typeof Desktop.Versions>>>[number];
   const [versions, setVersions] = useState<Version[] | null>(null);
@@ -369,9 +370,15 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
               <button className="btn small" onClick={() => compare(v)} disabled={busy}>
                 {text("history.compare")}
               </button>
-              <button className="btn small" onClick={() => restore(v)} disabled={busy || !props.saved} title={wait}>
-                {text("history.restore")}
-              </button>
+              {v.draft ? (
+                <button className="btn small" onClick={() => props.onReadDraft(v.id)} disabled={busy || !props.saved} title={wait}>
+                  {text("history.editDraft")}
+                </button>
+              ) : (
+                <button className="btn small" onClick={() => restore(v)} disabled={busy || !props.saved} title={wait}>
+                  {text("history.restore")}
+                </button>
+              )}
               <button
                 className="icon-btn"
                 aria-label={text("history.deleteNamed", { name: v.name })}

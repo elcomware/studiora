@@ -1,0 +1,112 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function openBrowserProject(page: Page, name: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem("studiora.prefs", JSON.stringify({ autosaveMs: 3000 }));
+  });
+  // The shared bridge harness simulates the native folder picker. For this
+  // case use browser-shell capability and the actual manual path field.
+  await page.route("**/call/3966599026", (route) => route.fulfill({ json: { browser: true } }));
+  const fixture = await page.request.post("/call/254829273", { data: ["Test project folder"] });
+  expect(fixture.ok()).toBe(true);
+  const parent = await fixture.json();
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  await page.getByLabel("Project name", { exact: true }).fill(name);
+  await page.getByText("Platform and starter", { exact: true }).click();
+  await page.getByLabel("Starting point", { exact: true }).selectOption("simple");
+  await page.getByLabel("Server project folder", { exact: true }).fill(parent);
+  await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?studio=/);
+}
+
+test("closing a browser tab cannot silently abandon a pending edit", async ({ page }) => {
+  await openBrowserProject(page, "Pending Browser Close");
+  const url = page.url();
+  const canvas = page.frameLocator("iframe.canvas");
+  await canvas.getByRole("heading", { name: "What we do", exact: true }).click();
+  const pending = "A heading written just before closing";
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill(pending);
+  const disposition = Promise.race([
+    page.waitForEvent("dialog", { timeout: 8000 }).then(async (dialog) => {
+      expect(dialog.type()).toBe("beforeunload");
+      await dialog.dismiss();
+      return "stayed";
+    }, () => "closed"),
+    page.waitForEvent("close", { timeout: 8000 }).then(() => "closed", () => "stayed"),
+  ]);
+  await page.close({ runBeforeUnload: true });
+  expect(await disposition).toBe("stayed");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await page.close({ runBeforeUnload: true });
+  const reopened = await page.context().newPage();
+  await reopened.goto(url);
+  await expect(reopened.frameLocator("iframe.canvas").getByRole("heading", { name: pending, exact: true })).toBeVisible();
+});
+
+
+test("confirming tab close preserves a pending edit even if the server cannot save", async ({ page }) => {
+  await openBrowserProject(page, "Interrupted Browser Close");
+  const url = page.url();
+  const context = page.context();
+  const canvas = page.frameLocator("iframe.canvas");
+  await canvas.getByRole("heading", { name: "What we do", exact: true }).click();
+  const dir = new URL(url).searchParams.get("studio");
+  expect(dir).toBeTruthy();
+  expect((await page.request.post("/__e2e__/save-gate", { data: { dir, block: true } })).ok()).toBe(true);
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("The unsent browser draft");
+  page.once("dialog", (dialog) => dialog.accept());
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+  const reopened = await context.newPage();
+  await reopened.route("**/call/3966599026", (route) => route.fulfill({ json: { browser: true } }));
+  await reopened.goto(url);
+  const readSaved = async () => JSON.stringify((await (await reopened.request.post("/call/1548551897", { data: [dir] })).json()).design);
+  expect(await readSaved()).toContain("What we do");
+  expect(await readSaved()).not.toContain("The unsent browser draft");
+  const recover = reopened.getByRole("button", { name: "Review browser recovery drafts", exact: true });
+  await expect(recover).toBeVisible();
+  await recover.click();
+  await reopened.getByRole("dialog", { name: "Browser recovery drafts" }).getByRole("button", { name: "Open draft" }).click();
+  await expect(reopened.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+  expect((await reopened.request.post("/__e2e__/save-gate", { data: { dir, block: false } })).ok()).toBe(true);
+  const recoveredHeading = reopened.frameLocator("iframe.canvas").getByRole("heading", { name: "The unsent browser draft", exact: true });
+  await recoveredHeading.click();
+  await reopened.clock.install();
+  await reopened.getByRole("textbox", { name: "Text", exact: true }).fill("The revised recovery draft");
+  await reopened.clock.runFor(1600);
+  await expect(reopened.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+  expect(await readSaved()).toContain("What we do");
+  await reopened.keyboard.press("Control+s");
+  await reopened.clock.runFor(50);
+  await expect(reopened.getByText("All changes saved", { exact: true })).toBeVisible();
+  await reopened.reload();
+  expect(await readSaved()).toContain("The revised recovery draft");
+  await expect(reopened.getByRole("button", { name: "Review browser recovery drafts", exact: true })).toHaveCount(0);
+});
+
+test("closing the browser with unapplied expanded writing keeps a recoverable copy", async ({ page }) => {
+  await openBrowserProject(page, "Expanded Writer Recovery");
+  const url = page.url();
+  const dir = new URL(url).searchParams.get("studio");
+  const context = page.context();
+  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true }).click();
+  await page.getByRole("button", { name: "Expand editor", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Write and format text" });
+  await dialog.getByRole("textbox", { name: "Text", exact: true }).fill("Text left in the expanded writer");
+  page.once("dialog", (message) => message.accept());
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+  const reopened = await context.newPage();
+  await reopened.route("**/call/3966599026", (route) => route.fulfill({ json: { browser: true } }));
+  await reopened.goto(url);
+  const saved = async () => JSON.stringify((await (await reopened.request.post("/call/1548551897", { data: [dir] })).json()).design);
+  expect(await saved()).toContain("What we do");
+  expect(await saved()).not.toContain("Text left in the expanded writer");
+  await reopened.getByRole("button", { name: "Review browser recovery drafts", exact: true }).click({ timeout: 8000 });
+  await reopened.getByRole("dialog", { name: "Browser recovery drafts" }).getByRole("button", { name: "Open draft" }).click();
+  await expect(reopened.frameLocator("iframe.canvas").getByRole("heading", { name: "Text left in the expanded writer", exact: true })).toBeVisible();
+  await expect(reopened.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+});

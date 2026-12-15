@@ -63,6 +63,33 @@ GTK/WebKit development libraries. Docker-based fresh CMS and native window
 checks must be verified separately; the local Chromium probe does not
 substitute for them.
 
+## Phase 1 autosave and conflict recovery (DATA-03, DATA-04, DATA-05, UX-08)
+
+- The save coordinator lives in `frontend/src/studio/useAutosave.ts`.
+  Its browser checks force a rejected older snapshot with a newer edit and
+  drop the acknowledgement after a real completed write. Both failed on
+  main before extraction and passed with the real Go API afterward. A focused
+  test exhausts automatic retries, then verifies File → Save writes the last edit
+  without further typing and preserves it after reopening.
+- Browser tab close with pending edits now asks before leaving; dismissing
+  the native browser prompt gives the editor time to save. The Chromium
+  test closes and reopens the project to check that the last edit survived.
+  If the final save is unavailable and the user confirms close, the browser
+  keeps a local copy, which can be opened without publishing the project.
+  This is not a guarantee against losing storage, clearing browser data or
+  force-killing the browser before a checkpoint.
+- Conflict review keeps both copies. Choosing the saved design first keeps
+  the local draft in History; opening it does not immediately publish it.
+  Choosing the local design first keeps the other revision, and the normal
+  write still checks for another revision change. Local Chromium tests cover
+  both choices, a newer external revision, and a recovery-write failure. Undo
+  restores the local edit after choosing the saved design; Redo restores the disk
+  design, and the local copy survives reopening in History.
+- The [real Linux Wails/WebKit smoke](https://github.com/elcomware/studiora/actions/runs/49648779722/job/152915474261) passed on `5da88f3`: WordPress preview start/serve/stop, expanded writing close protection and Apply, normal window-manager close before debounce, ordinary keyboard editing, and a physical X canvas click at Fit zoom with the exact heading selected.
+- WebKit captures editor input in the host instead of authorizing scripts in the canvas. Selection, context actions and the rich-text dialog are verified via a focused browser fixture; the Linux runtime result independently verifies a physical click. The iframe sandbox is unchanged.
+- Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
+- These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
+
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
 
 - Media uploads and library insertions create named files without replacing
@@ -83,7 +110,7 @@ substitute for them.
 - See [project format](PROJECT-FORMAT.md) for hard-link filesystem
   requirements and the durability boundary. No claim is made that an
   arbitrary external writer is serialized with Studio, or that a hard
-  power-off has been tested. Save recovery and conflict UI are next.
+  power-off has been tested.
 
 ## Canvas writing in the authoring draft
 

@@ -24,16 +24,16 @@ Studiora is fast and well built for small sites: it opens in under a second and 
 
 ## State on the active branch
 
-Checked at `f93b8e0`. "Open" means that the same test failed again, or that the code behind it is unchanged.
+Phase 1 rows record #21 and #22 verification. Other rows preserve the last audit at `f93b8e0`; “Open” means the issue was reproduced or the relevant code was unchanged at that audit.
 
 | ID | State | Where it is on the active branch |
 |---|---|---|
-| DATA-01 | **Open.** 31 of 60 uploads reported as saved were missing | `internal/application/studio/assets.go:192`, `:222`; `internal/adapters/fsstore/store.go:141` |
-| DATA-02 | **Open.** The link and the empty folder were deleted again | same |
-| DATA-03 | **Open.** File › Save and Ctrl+S left "Save failed" | `frontend/src/studio/Studio.tsx:401`, `:431`, `:729` |
-| DATA-04 | **Open.** Text and Undo were lost again | `Studio.tsx:640`, `:1064`, `:250` |
-| DATA-05 | **Open.** The last edit was lost again | no close handler in the frontend or in `internal/bootstrap` |
-| DATA-06 | **Open.** One of six versions was left | `internal/application/studio/history.go` |
+| DATA-01 | **Fixed in #21.** Concurrent uploads use unique, no-replace file writes; six parallel writers across 50 race-detector rounds retain the file bytes. | Asset-service and filesystem regression tests |
+| DATA-02 | **Fixed in #21.** Unrelated links, folders and files survive asset edits; unmanaged tree replacement is refused. | Asset-service and filesystem regression tests |
+| DATA-03 | **Verified in #22.** Automatic retry works, and File → Save recovers the pending edit even after its retry budget is exhausted. | `frontend/e2e/save-recovery.spec.ts` |
+| DATA-04 | **Verified in #22.** Review keeps both drafts. Taking the saved design allows Undo and durable local History recovery. A later revision is rechecked. | `frontend/e2e/conflict-recovery.spec.ts` |
+| DATA-05 | **Verified in #22 for normal close.** Real desktop close flushes the pending edit or protects unapplied writing. Confirmed browser close can preserve a recoverable copy if save cannot finish. | `tests/native/close_smoke.py`, `frontend/e2e/browser-close-recovery.spec.ts` |
+| DATA-06 | **Fixed in #21.** All six concurrent keeps survive, and named versions are outside the rebuildable cache. | Application history regressions and `docs/PROJECT-FORMAT.md` |
 | DATA-07 | **Open.** The Drupal target is unchanged | `tests/targetcoverage/coverage_test.go:26` still covers two targets |
 | DATA-08 | **Partly fixed.** Adding an image now asks for its source first | defaults in `doc.ts:1510`, `:1567`, `:1603`, `:1680`; `SafeURL` is unchanged |
 | PERF-01 | **Open.** 11 MB before, 1,449 MB after opening the media project | unchanged |

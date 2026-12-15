@@ -17,7 +17,7 @@ jobs:
       - name: Install native window and accessibility dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip
       - name: Build the production desktop binary
         run: |
           (cd frontend && bun install --frozen-lockfile && bun run build)
@@ -30,6 +30,7 @@ jobs:
           GDK_BACKEND: x11
         run: |
           root="$(mktemp -d)"
+          export STUDIORA_NATIVE_DIAGNOSTICS="$RUNNER_TEMP/studiora-native-diagnostics"
           export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
           export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
           mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
@@ -52,3 +53,34 @@ jobs:
             find "$root/projects" -name "*.log" -type f -exec tail -n 100 {} \;
             exit 1
           fi
+          run_close_case() (
+            name="$1"
+            shift
+            export XDG_CONFIG_HOME="$root/$name/config" XDG_CACHE_HOME="$root/$name/cache"
+            export STUDIORA_NATIVE_PROJECT_PARENT="$root/$name/projects"
+            mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
+            go test -tags native_smoke -count=1 ./tests/native &&
+            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+              /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
+          )
+          failed=0
+          for name in writer close typed pointer; do
+            flags=()
+            case "$name" in
+              writer) flags+=(--expanded-writer) ;;
+              typed) flags+=(--typed-save) ;;
+              pointer) flags+=(--canvas-pointer) ;;
+            esac
+            if ! run_close_case "$name" "${flags[@]}"; then
+              if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Upload synthetic native editor diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studiora-native-editor-diagnostics
+          path: ${{ runner.temp }}/studiora-native-diagnostics/
+          if-no-files-found: ignore

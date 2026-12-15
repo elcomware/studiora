@@ -1,3 +1,4 @@
+import { Events } from "@wailsio/runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import brandLogo from "./assets/studiora-logo.png";
 import { askText } from "./dialogs";
@@ -43,6 +44,30 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    const unsubscribe = Events.On("studiora:close-request", async (event) => {
+      const token = event.data;
+      if (!Number.isSafeInteger(token) || token < 1) return;
+      let leave = viewRef.current.kind !== "studio";
+      try {
+        if (leaveGuard.current) leave = await leaveGuard.current();
+      } catch (cause) {
+        setError(errorMessage(cause));
+        leave = false;
+      }
+      try {
+        await Desktop.CompleteNativeClose(token, leave);
+      } catch (cause) {
+        setError(errorMessage(cause));
+      }
+    });
+    let active = true;
+    void shell().then((info) => {
+      if (active && !info.browser) return Desktop.NativeCloseReady();
+    }).catch((cause) => { if (active) setError(errorMessage(cause)); });
+    return () => { active = false; unsubscribe(); };
+  }, []);
 
   const openStudio = useCallback((dir: string) => {
     window.history.pushState({ studiora: "studio" }, "", studioPath(dir));

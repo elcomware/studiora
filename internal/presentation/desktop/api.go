@@ -41,6 +41,9 @@ type API struct {
 	// Browser is true when the app is served to a web browser (Wails server
 	// mode) instead of running in native windows.
 	Browser bool
+	// Installed only by the native host.
+	ArmClose    func()
+	AnswerClose func(token int, leave bool)
 }
 
 // ShellInfo tells the frontend what kind of shell it runs in, so it offers
@@ -52,6 +55,20 @@ type ShellInfo struct {
 
 // Shell describes the shell the frontend runs in.
 func (a *API) Shell() ShellInfo { return ShellInfo{Browser: a.Browser} }
+
+// NativeCloseReady arms the native close guard after the UI subscribes.
+func (a *API) NativeCloseReady() {
+	if a.ArmClose != nil {
+		a.ArmClose()
+	}
+}
+
+// CompleteNativeClose answers one native window close request.
+func (a *API) CompleteNativeClose(token int, leave bool) {
+	if a.AnswerClose != nil {
+		a.AnswerClose(token, leave)
+	}
+}
 
 // ---- Launcher -----------------------------------------------------------------
 
@@ -189,6 +206,16 @@ func (a *API) Versions(ctx context.Context, dir string) ([]studio.Version, error
 // SaveVersion keeps the saved design under a name the user chose.
 func (a *API) SaveVersion(ctx context.Context, dir, name string) (studio.Version, error) {
 	return a.Studio.SaveVersion(ctx, dir, name)
+}
+
+// KeepDraft records an unsaved Studio draft without touching the saved design.
+func (a *API) KeepDraft(ctx context.Context, dir, name string, doc design.Document) (studio.Version, error) {
+	return a.Studio.KeepDraft(ctx, dir, name, doc)
+}
+
+// ReadVersion opens a kept version for inspection, not for publication.
+func (a *API) ReadVersion(ctx context.Context, dir, id string) (design.Document, error) {
+	return a.Studio.ReadVersion(ctx, dir, id)
 }
 
 // RestoreVersion makes a kept version the current design. The design it

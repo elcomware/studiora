@@ -40,6 +40,9 @@ import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive } from "./live";
+import { snapshotKey, useAutosave, type SaveState } from "./useAutosave";
+import { ConflictReview } from "./ConflictReview";
+import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
 import { SitePanel, panelTitles } from "./panels";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
@@ -63,8 +66,6 @@ const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns })
 // are local and autosaved. The same renderer updates the canvas independently
 // of the disk save and the home CMS live preview.
 
-type SaveState = "saved" | "dirty" | "saving" | "invalid" | "conflict" | "error";
-
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
 export type LeaveGuard = () => Promise<boolean>;
@@ -77,11 +78,6 @@ type StudioProps = {
   guard: { current: LeaveGuard | null };
 };
 
-const unsavedReason: Partial<Record<SaveState, string>> = {
-  invalid: "the design has problems to fix",
-  conflict: "the design changed elsewhere",
-  error: "the last save failed",
-};
 const HISTORY = 50;
 // Canvas widths: each sits inside one style range (phone below 600px,
 // tablet from 600px, desktop from 1024px), scaled to fit the stage.
@@ -94,14 +90,17 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
 const zoomLevels = [25, 50, 75, 100, 125, 150, 200];
 
 export function Studio(props: StudioProps) {
-  const { number, text, caption } = useText();
+  const { dateTime, number, text, caption } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
   // Save responses advance the disk revision, but are not a second edit.
   const [canvasDesign, setCanvasDesign] = useState<Doc | null>(null);
   const [past, setPast] = useState<Doc[]>([]);
   const [future, setFuture] = useState<Doc[]>([]);
-  const [status, setStatus] = useState<SaveState>("saved");
+  const [conflictReview, setConflictReview] = useState<Doc | null>(null);
+  const [conflictError, setConflictError] = useState("");
+  const resolving = useRef(false);
+  const [resolvingConflict, setResolvingConflict] = useState(false);
   const [issues, setIssues] = useState<Issue[]>([]);
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
@@ -110,6 +109,9 @@ export function Studio(props: StudioProps) {
   const finishCanvasWriting = useRef<() => boolean>();
   const canvasText = useRef<((path: string) => void)>();
   const [textDraft, setTextDraft] = useState<{ path: string; node: DNode } | null>(null);
+  const expandedWriting = useRef<{ path: string; node: DNode; value: WritingValue; base: Doc }>();
+  const [writingExitBlocked, setWritingExitBlocked] = useState(false);
+  const recoveredOriginal = useRef<Doc>();
   const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
   const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
@@ -195,18 +197,24 @@ export function Studio(props: StudioProps) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   const prefs = usePrefs();
-  // urgent makes the next save start at once (File › Save).
-  const urgent = useRef(false);
-  const [saveTick, setSaveTick] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [liveError, setLiveError] = useState("");
   const [browser, setBrowser] = useState<boolean | null>(null);
+  const [browserDrafts, setBrowserDrafts] = useState<BrowserDraft[]>([]);
+  const [browserDraftsOpen, setBrowserDraftsOpen] = useState(false);
+  const journalID = useRef<string>();
+  const openedBrowserDraft = useRef<BrowserDraft>();
+  const journalWarned = useRef(false);
+  const lastJournalDoc = useRef<Doc>();
+  const journalIncludesExpanded = useRef(false);
+  const projectID = ws?.manifest.id;
+  const journalPrefix = projectID ? draftPrefix(props.dir, projectID) : "";
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
-  const inFlight = useRef(false);
-  const statusRef = useRef<SaveState>("saved");
-  statusRef.current = status;
+  const { status, statusRef, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
+    dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
+  });
   const home = ws?.targets?.find((t) => t.home);
   const live = useLive(props.dir, setLiveError, !!home?.live);
   const cancelLiveCheck = useRef(live.cancel);
@@ -217,36 +225,150 @@ export function Studio(props: StudioProps) {
     shell().then((s) => setBrowser(s.browser));
   }, []);
 
+  const pendingClose = useCallback(() => {
+    const state = statusRef.current;
+    return !!expandedWriting.current || (state === "recovered"
+      ? recoveredOriginal.current !== docRef.current : state !== "saved");
+  }, [statusRef]);
+  const keepBrowserDraft = useCallback((includeExpanded = true) => {
+    let draft = docRef.current;
+    const staged = includeExpanded ? expandedWriting.current : undefined;
+    const state = statusRef.current;
+    if (!browser || !journalPrefix || !draft) return;
+    if (!staged && (state === "saved" || (state === "recovered" && recoveredOriginal.current === draft))) return;
+    if (staged) {
+      const node = getNode(draft, staged.path);
+      const base = node && sameNode(node, staged.node) ? draft : staged.base;
+      draft = setProp(setProp(base, staged.path, "text", staged.value.text), staged.path, "rich", staged.value.rich);
+    }
+    if (lastJournalDoc.current === draft) return;
+    try {
+      journalID.current ??= window.crypto.getRandomValues(new Uint32Array(4)).join("-");
+      writeBrowserDraft(localStorage, journalPrefix + journalID.current, draft);
+      lastJournalDoc.current = draft;
+      journalIncludesExpanded.current = !!staged;
+    } catch {
+      if (!journalWarned.current) setMessage(text("studio.browserDraftFailed"));
+      journalWarned.current = true;
+    }
+  }, [browser, journalPrefix, statusRef, text]);
+  const closeExpandedWriter = () => {
+    expandedWriting.current = undefined;
+    setWritingExitBlocked(false);
+    setTextDraft(null);
+    if (!journalIncludesExpanded.current || !journalID.current) return;
+    try {
+      localStorage.removeItem(journalPrefix + journalID.current);
+      lastJournalDoc.current = undefined;
+      journalIncludesExpanded.current = false;
+      keepBrowserDraft(false);
+    } catch {
+      // Do not make a failed cleanup block closing an editor.
+    }
+  };
+
+  useEffect(() => {
+    if (!browser || !journalPrefix || !doc) return;
+    if (status !== "saved") {
+      // Coalesce applied edits off the typing path; the expanded editor
+      // also gets a synchronous checkpoint when its tab is leaving.
+      const timer = setTimeout(() => keepBrowserDraft(false), 450);
+      return () => clearTimeout(timer);
+    }
+    try {
+      const entries = readBrowserDrafts(localStorage, journalPrefix);
+      if (!entries.length) { setBrowserDrafts([]); return; }
+      const disk = snapshotKey(doc);
+      const own = journalPrefix + journalID.current;
+      const opened = openedBrowserDraft.current;
+      const settled = new Set<string>();
+      for (const entry of entries) {
+        const superseded = opened && entry.key === opened.key && entry.at === opened.at &&
+          entry.doc.revision === opened.doc.revision && snapshotKey(entry.doc) === snapshotKey(opened.doc);
+        const writerCopy = entry.key === own && journalIncludesExpanded.current && !!expandedWriting.current;
+        if (superseded || (entry.key === own && !writerCopy && snapshotKey(entry.doc) === disk)) {
+          localStorage.removeItem(entry.key);
+          settled.add(entry.key);
+        }
+      }
+      openedBrowserDraft.current = undefined;
+      setBrowserDrafts(entries.filter((entry) => !settled.has(entry.key) && entry.key !== own && snapshotKey(entry.doc) !== disk));
+    } catch {
+      // Lack of browser storage should not block opening a saved project.
+    }
+  }, [browser, doc, journalPrefix, keepBrowserDraft, status]);
+
+  // A browser cannot await a Go request once its tab is gone. Retain the
+  // current draft before prompting, then also try to flush it to the project.
+  useEffect(() => {
+    if (!browser) return;
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (!pendingClose()) return;
+      keepBrowserDraft();
+      if (!expandedWriting.current && statusRef.current !== "recovered") requestSave();
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const hide = () => {
+      if (document.visibilityState !== "hidden") return;
+      keepBrowserDraft(false);
+      if (!expandedWriting.current && statusRef.current !== "recovered") requestSave();
+    };
+    window.addEventListener("beforeunload", leaving);
+    const checkpoint = () => keepBrowserDraft();
+    window.addEventListener("pagehide", checkpoint);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("beforeunload", leaving);
+      window.removeEventListener("pagehide", checkpoint);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [browser, keepBrowserDraft, pendingClose, requestSave, statusRef]);
+
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
     if (path && !canvasFocus) showProperties();
   }, [canvasFocus, showProperties]);
 
-  // Before Studio closes: wait for autosave (it runs within a second of the
-  // last edit), then ask only if something cannot be saved.
+  // Project navigation and the native window both await the same guard.
   const { guard } = props;
   useEffect(() => {
-    guard.current = async () => {
+    let pending: Promise<boolean> | null = null;
+    const check = async () => {
+      if (expandedWriting.current) {
+        setWritingExitBlocked(true);
+        return false;
+      }
       if (finishCanvasWriting.current?.() === false) return false;
+      if (statusRef.current !== "recovered") requestSave();
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
-        if (s === "saved") {
+        if (s === "saved" || (s === "recovered" && recoveredOriginal.current === docRef.current)) {
           cancelLiveCheck.current();
           return true;
         }
         if (s !== "dirty" && s !== "saving") break;
         await new Promise((r) => setTimeout(r, 100));
       }
-      const why = unsavedReason[statusRef.current] ?? "saving is taking too long";
-      const leave = await askConfirm(`Some changes are not saved: ${why}. Leave Studio and lose them?`, { ok: "Leave Studio", danger: true });
-      if (leave) cancelLiveCheck.current();
-      return leave;
+      const leave = await askConfirm(text("studio.closeDraftPrompt"), { ok: text("studio.keepDraftAndLeave") });
+      if (!leave) return false;
+      const latest = docRef.current;
+      if (!latest) return false;
+      try {
+        await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+        // A later edit made while writing the copy needs its own protection.
+        if (docRef.current !== latest && statusRef.current !== "saved") return false;
+        cancelLiveCheck.current();
+        return true;
+      } catch (cause) {
+        setMessage(errorMessage(cause));
+        return false;
+      }
     };
-    return () => {
-      guard.current = null;
-    };
-  }, [guard]);
+    guard.current = () => pending ?? (pending = check().finally(() => { pending = null; }));
+    return () => { guard.current = null; };
+  }, [guard, props.dir, requestSave, statusRef, text]);
 
   const load = useCallback(async () => {
     try {
@@ -259,28 +381,129 @@ export function Studio(props: StudioProps) {
       setCanvasDesign(d);
       setPast([]);
       setFuture([]);
-      setStatus("saved");
+      resetSave();
       setIssues([]);
       setPageId((cur) => cur || d?.pages?.find((p) => p.home)?.id || d?.pages?.[0]?.id || "");
       document.title = `${w.manifest.name} — Studiora`;
     } catch (e) {
       setLoadError(errorMessage(e));
     }
-  }, [props.dir]);
+  }, [props.dir, resetSave]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  const showRecovered = (next: Doc, previous: Doc) => {
+    docRef.current = next;
+    designRef.current = next;
+    setDocState(next);
+    setCanvasDesign(next);
+    setPast((items) => [...items.slice(-(HISTORY - 1)), previous]);
+    setFuture([]);
+    setIssues([]);
+  };
+
+  const openBrowserDraft = (draft: BrowserDraft) => {
+    const disk = docRef.current;
+    if (!disk || statusRef.current !== "saved") return;
+    openedBrowserDraft.current = draft;
+    recoveredOriginal.current = draft.doc;
+    showRecovered(draft.doc, disk);
+    holdDraft(draft.doc.revision !== disk.revision);
+    setBrowserDraftsOpen(false);
+  };
+
+  const openRecoveredVersion = async (id: string) => {
+    const current = docRef.current;
+    if (!current || statusRef.current !== "saved") return;
+    try {
+      const recovered = toDoc(await Desktop.ReadVersion(props.dir, id));
+      if (!recovered || docRef.current !== current || statusRef.current !== "saved") return;
+      const held = { ...recovered, revision: current.revision };
+      recoveredOriginal.current = held;
+      showRecovered(held, current);
+      holdDraft();
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    }
+  };
+
+  const openConflict = async () => {
+    if (statusRef.current !== "conflict") return;
+    try {
+      const remote = toDoc((await Desktop.LoadWorkspace(props.dir)).design);
+      if (remote && statusRef.current === "conflict") {
+        setTool(null);
+        setConflictError("");
+        setConflictReview(remote);
+      }
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    }
+  };
+
+  const resolveConflict = async (useMine: boolean) => {
+    const draft = docRef.current;
+    const reviewed = conflictReview;
+    if (!draft || !reviewed || resolving.current || statusRef.current !== "conflict") return;
+    resolving.current = true;
+    setResolvingConflict(true);
+    setConflictError("");
+    const diskChanged = (remote: Doc) => {
+      setConflictReview(remote);
+      setConflictError(text("studio.conflictChanged"));
+    };
+    try {
+      const current = toDoc((await Desktop.LoadWorkspace(props.dir)).design);
+      if (!current) throw new Error(text("studio.conflictChanged"));
+      if (current.revision !== reviewed.revision) { diskChanged(current); return; }
+      if (useMine) {
+        // Normal SaveDesign still checks the revision after the backup, so
+        // a subsequent external write is not overwritten.
+        const backup = await Desktop.SaveVersion(props.dir, text("studio.conflictSavedCopy"));
+        if (backup.revision !== current.revision) {
+          const newer = toDoc((await Desktop.LoadWorkspace(props.dir)).design);
+          if (newer) diskChanged(newer);
+          return;
+        }
+        if (docRef.current !== draft) return;
+        const rebased = { ...draft, revision: current.revision };
+        docRef.current = rebased;
+        setDocState(rebased);
+        resetSave();
+        scheduleSave();
+        requestSave();
+      } else {
+        // Do not replace any in-memory edits until a recovery write succeeded.
+        await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(draft));
+        const workspace = await Desktop.LoadWorkspace(props.dir);
+        const newest = toDoc(workspace.design);
+        if (!newest) throw new Error(text("studio.conflictChanged"));
+        if (newest.revision !== current.revision) { diskChanged(newest); return; }
+        if (docRef.current !== draft) return;
+        setWs(workspace);
+        openedBrowserDraft.current = undefined;
+        showRecovered(newest, draft);
+        resetSave();
+      }
+      setConflictReview(null);
+    } catch (cause) {
+      setConflictError(errorMessage(cause));
+    } finally {
+      resolving.current = false;
+      setResolvingConflict(false);
+    }
+  };
+
   // show puts a document on screen and schedules its save.
-  const show = (next: Doc) => {
+  const show = useCallback((next: Doc) => {
     docRef.current = next;
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);
-    statusRef.current = "dirty";
-    setStatus("dirty");
-  };
+    scheduleSave();
+  }, [scheduleSave]);
 
   // edit records an undo step and schedules a save.
   const edit = useCallback(
@@ -291,7 +514,7 @@ export function Studio(props: StudioProps) {
       show(next);
       if (select !== undefined) setSelected(select);
     },
-    [setSelected],
+    [setSelected, show],
   );
 
   const applyText = (path: string, value: WritingValue, original?: DNode) => {
@@ -310,7 +533,7 @@ export function Studio(props: StudioProps) {
     setFuture((f) => [cur, ...f].slice(0, HISTORY));
     setPast(past.slice(0, -1));
     show({ ...past[past.length - 1], revision: cur.revision });
-  }, [past]);
+  }, [past, show]);
 
   const redo = useCallback(() => {
     const cur = docRef.current;
@@ -318,7 +541,7 @@ export function Studio(props: StudioProps) {
     setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
     setFuture(future.slice(1));
     show({ ...future[0], revision: cur.revision });
-  }, [future]);
+  }, [future, show]);
 
   const deletingNode = useRef(false);
   const deleteNode = useCallback(async (path: string) => {
@@ -338,7 +561,10 @@ export function Studio(props: StudioProps) {
         return;
       }
       edit(remove(latest, path), "");
-      if (restoreCanvas) requestAnimationFrame(() => document.querySelector<HTMLIFrameElement>(".studio iframe.canvas")?.focus());
+      if (restoreCanvas) requestAnimationFrame(() => {
+        const host = document.querySelector<HTMLElement>(".studio .canvas-input-plane");
+        (host ?? document.querySelector<HTMLIFrameElement>(".studio iframe.canvas"))?.focus();
+      });
     } finally {
       deletingNode.current = false;
     }
@@ -364,11 +590,17 @@ export function Studio(props: StudioProps) {
       }
       return;
     }
+    if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (!e.repeat && expandedWriting.current) setWritingExitBlocked(true);
+      else if (!e.repeat && finishCanvasWriting.current?.() !== false) requestSave();
+      return;
+    }
     if (e.defaultPrevented || e.isComposing || target?.isContentEditable || target?.closest?.('dialog[open], [role="dialog"], [role="alertdialog"], [role="textbox"]') ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
     if (e.key === "Delete" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       const inFrame = target?.ownerDocument != null && target.ownerDocument !== window.document;
-      const inEditor = inFrame || target?.closest?.(".canvas-actions, .pages, .inspector");
+      const inEditor = inFrame || target?.closest?.(".canvas-actions, .canvas-input-plane, .pages, .inspector");
       if (inEditor && !e.repeat && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]') &&
         !target?.ownerDocument?.getSelection()?.toString()) {
         e.preventDefault();
@@ -390,55 +622,11 @@ export function Studio(props: StudioProps) {
     else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
     else return;
     e.preventDefault();
-  }, [toggleRibbon]);
+  }, [toggleRibbon, requestSave]);
   useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onKey]);
-
-  // Autosave: one save at a time; edits made during a save are kept and
-  // saved next, on top of the new revision.
-  useEffect(() => {
-    if (status !== "dirty" || inFlight.current) return;
-    const t = setTimeout(
-      async () => {
-        const snapshot = docRef.current;
-        if (!snapshot) return;
-        inFlight.current = true;
-        setStatus("saving");
-        try {
-          const out = await Desktop.SaveDesign(props.dir, fromDoc(snapshot));
-          if (out.saved && out.design) {
-            const saved = toDoc(out.design)!;
-            const changed = docRef.current !== snapshot;
-            // The server validates the submitted document and stamps its
-            // schema and revision. Keep the draft's node identities so a
-            // save does not clear local selections (such as alignment picks).
-            const next = { ...docRef.current!, schema: saved.schema, revision: saved.revision };
-            docRef.current = next;
-            setDocState(next);
-            setIssues([]);
-            setMessage(out.liveError ? `Saved, but the live site could not be updated: ${out.liveError}` : "");
-            setStatus(changed ? "dirty" : "saved");
-          } else if (out.conflict) {
-            setStatus("conflict");
-          } else {
-            setIssues(out.issues ?? []);
-            // An edit made during the save may fix the problems: save it.
-            setStatus(docRef.current !== snapshot ? "dirty" : "invalid");
-          }
-        } catch (e) {
-          setMessage(errorMessage(e));
-          setStatus("error");
-        } finally {
-          inFlight.current = false;
-        }
-      },
-      urgent.current ? 0 : prefs.autosaveMs,
-    );
-    urgent.current = false;
-    return () => clearTimeout(t);
-  }, [status, doc, props.dir, saveTick, prefs.autosaveMs]);
 
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
@@ -643,7 +831,12 @@ export function Studio(props: StudioProps) {
   // browser is the title bar, so they move to the end of the tab row.
   const quick = (
     <>
-      {!tool && <SaveBadge status={status} onReload={load} />}
+      {!tool && <SaveBadge status={status} onReview={openConflict} />}
+      {status === "saved" && browserDrafts.length > 0 && (
+        <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
+          {text("studio.reviewBrowserDrafts")}
+        </button>
+      )}
       <button
         className="icon-button"
         onClick={undo}
@@ -731,10 +924,7 @@ export function Studio(props: StudioProps) {
               saved={status === "saved"}
               live={home?.live ? live : null}
               onClose={() => setFileOpen(false)}
-              onSave={() => {
-                urgent.current = true;
-                setSaveTick((n) => n + 1);
-              }}
+              onSave={requestSave}
               onExport={() => setExporting(true)}
               onFind={() => setPalette(true)}
               onPrefs={() => setPrefsOpen(true)}
@@ -743,6 +933,7 @@ export function Studio(props: StudioProps) {
               onOpen={() => props.onNavigate("open")}
               onOpenRecent={(dir) => props.onNavigate({ dir })}
               onRestored={load}
+              onReadDraft={openRecoveredVersion}
             />
           }
         />
@@ -852,6 +1043,10 @@ export function Studio(props: StudioProps) {
                 placeGuide={placeGuide}
                 onSelect={setSelected}
                 onCommitText={applyText}
+                onOpenWriting={(path) => {
+                  const node = docRef.current && getNode(docRef.current, path);
+                  if (node && richTypes.has(node.type)) setTextDraft({ path, node });
+                }}
                 textCommand={canvasText}
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
@@ -1007,10 +1202,20 @@ export function Studio(props: StudioProps) {
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
           colours={doc.tokens.colors ?? []}
-          onClose={() => setTextDraft(null)}
+          closeBlocked={writingExitBlocked}
+          onDraftChange={(value) => {
+            const base = docRef.current;
+            if (!base || (value.text === (textDraft.node.props?.text ?? "") && value.rich === (textDraft.node.props?.rich ?? ""))) {
+              expandedWriting.current = undefined;
+              setWritingExitBlocked(false);
+            } else {
+              expandedWriting.current = { ...textDraft, value, base };
+            }
+          }}
+          onClose={closeExpandedWriter}
           onApply={value => {
             applyText(textDraft.path, value, textDraft.node);
-            setTextDraft(null);
+            closeExpandedWriter();
           }} />}
         {moveRequest && (
           <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
@@ -1061,7 +1266,7 @@ export function Studio(props: StudioProps) {
             onClose={() => setTool(null)}
             status={
               <>
-                <SaveBadge status={status} onReload={() => { setTool(null); load(); }} />
+                <SaveBadge status={status} onReview={openConflict} />
                 {status === "invalid" && issues.length > 0 && (
                   <ul role="alert" className="studio-tool-issues">
                     {issues.slice(0, 3).map((issue) => <li key={issue.path + issue.message}>{issue.message}</li>)}
@@ -1150,6 +1355,24 @@ export function Studio(props: StudioProps) {
             onClose={() => setLibraryOpen(false)}
           />
         )}
+        {browserDraftsOpen && (
+          <ToolDialog title={text("studio.browserDrafts")} hint={text("studio.browserDraftsHint")} icon="file"
+            onClose={() => setBrowserDraftsOpen(false)}>
+            <ul className="history-list">
+              {browserDrafts.map((draft) => (
+                <li key={draft.key}>
+                  <span>{dateTime.format(new Date(draft.at))}</span>
+                  <button type="button" className="btn" onClick={() => openBrowserDraft(draft)}>{text("history.editDraft")}</button>
+                </li>
+              ))}
+            </ul>
+          </ToolDialog>
+        )}
+        {conflictReview && doc && (
+          <ConflictReview local={doc} remote={conflictReview} busy={resolvingConflict} message={conflictError}
+            onUseSaved={() => void resolveConflict(false)} onUseMine={() => void resolveConflict(true)}
+            onClose={() => { if (!resolving.current) setConflictReview(null); }} />
+        )}
         {exporting && (
           <ExportDialog
             dir={props.dir}
@@ -1163,7 +1386,7 @@ export function Studio(props: StudioProps) {
   );
 }
 
-function SaveBadge(props: { status: SaveState; onReload: () => void }) {
+function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   const { text } = useText();
   const badges: Record<SaveState, Message> = {
     saved: "file.saved",
@@ -1172,13 +1395,14 @@ function SaveBadge(props: { status: SaveState; onReload: () => void }) {
     invalid: "studio.invalid",
     conflict: "studio.conflict",
     error: "studio.saveError",
+    recovered: "studio.recovered",
   };
   return (
     <span className={`save ${props.status}`} role="status">
       {text(badges[props.status])}
       {props.status === "conflict" && (
-        <button className="link" onClick={props.onReload}>
-          {text("studio.reload")}
+        <button className="link" onClick={props.onReview}>
+          {text("studio.reviewConflict")}
         </button>
       )}
     </span>

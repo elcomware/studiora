@@ -64,6 +64,13 @@ export function Compatibility(dir: string, target: string): $CancellablePromise<
     return $Call.ByID(1480072544, dir, target);
 }
 
+/**
+ * CompleteNativeClose answers one native window close request.
+ */
+export function CompleteNativeClose(token: number, leave: boolean): $CancellablePromise<void> {
+    return $Call.ByID(253878456, token, leave);
+}
+
 export function Create(req: projects$0.CreateRequest): $CancellablePromise<projects$0.Summary> {
     return $Call.ByID(200169540, req);
 }
@@ -100,6 +107,13 @@ export function InsertFromLibrary(dir: string, id: string): $CancellablePromise<
 }
 
 /**
+ * KeepDraft records an unsaved Studio draft without touching the saved design.
+ */
+export function KeepDraft(dir: string, name: string, doc: design$0.Document): $CancellablePromise<studio$0.Version> {
+    return $Call.ByID(2166232248, dir, name, doc);
+}
+
+/**
  * Kinds lists the project kinds in wizard order.
  */
 export function Kinds(): $CancellablePromise<$models.KindOption[] | null> {
@@ -122,6 +136,13 @@ export function LiveStatus(dir: string): $CancellablePromise<ports$0.Site> {
  */
 export function LoadWorkspace(dir: string): $CancellablePromise<studio$0.Workspace> {
     return $Call.ByID(1548551897, dir);
+}
+
+/**
+ * NativeCloseReady arms the native close guard after the UI subscribes.
+ */
+export function NativeCloseReady(): $CancellablePromise<void> {
+    return $Call.ByID(4261445736);
 }
 
 /**
@@ -149,6 +170,13 @@ export function OpenStudio(dir: string): $CancellablePromise<projects$0.Summary>
 
 export function Preview(req: projects$0.CreateRequest): $CancellablePromise<$models.NewProjectPreview> {
     return $Call.ByID(2520201252, req);
+}
+
+/**
+ * ReadVersion opens a kept version for inspection, not for publication.
+ */
+export function ReadVersion(dir: string, id: string): $CancellablePromise<design$0.Document> {
+    return $Call.ByID(2680212392, dir, id);
 }
 
 export function Recent(): $CancellablePromise<ports$0.RecentEntry[] | null> {

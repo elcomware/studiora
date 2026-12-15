@@ -20,7 +20,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-05 | **Open.** The Add window opened by accident again | All of it (`CanvasActions.tsx:51`) |
 | UX-06 | **Partly fixed.** Three good hero patterns, and the label is right | The empty hero still shows 34 px. The helper styles still beat the design (`Canvas.tsx:21`–`:27`) |
 | UX-07 | **Partly fixed.** Arrow keys move between tabs | Still 38 presses from File to the canvas, and no F6 |
-| UX-08 | **Open** | All of it |
+| UX-08 | **Verified for Phase 1 save and conflict flows** | Retry, explicit Save and conflict review preserve the draft and give a next step. |
 | UX-09 | **Mostly fixed.** Selection tabs appear only when they apply | Tabs for Image, List and Divider. See ADR 0016 |
 | UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
 | UX-11 | **Partly fixed** | Container and Insert are 101 px high, all others 92 px |
@@ -144,6 +144,8 @@ In French it needs 1,638 px. There is no scroll sign. "Widget areas" breaks into
 **Done when** the canvas is at most 6 Tab presses or 2 presses of F6 away, and the ribbon passes the WAI-ARIA tabs pattern. Stories: ACC-EDIT-01, ACC-EDIT-02.
 
 ### UX-08 · Saving problems leave people alone
+
+**Current evidence (#22).** Go-backed tests cover retry, File → Save after exhausted retries, Ctrl+S, both conflict choices, Undo and History recovery. Broader copy-details and power-cut story requirements are not closed.
 
 **Experience.** "Save failed" comes with a technical sentence such as "folder is not a Studiora project", and Save then does nothing. "Changed elsewhere" offers only Reload, which destroys the person's work. Ctrl+S does nothing in Studiora, and in a browser it opens the browser's own save window.
 

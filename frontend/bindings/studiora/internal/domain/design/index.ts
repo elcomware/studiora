@@ -4,13 +4,15 @@
 export {
     NodeType,
     PageStatus,
-    PartArea
+    PartArea,
+    ProductField
 } from "./models.js";
 
 export type {
     Base,
     Change,
     Color,
+    ContentLocale,
     Document,
     Font,
     Issue,
@@ -24,6 +26,7 @@ export type {
     Site,
     SiteSEO,
     Size,
+    StorefrontLayouts,
     Template,
     TemplateSidebar,
     Tokens

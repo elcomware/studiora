@@ -236,3 +236,27 @@ func TestHistoryImportsVersionKeptAfterRollback(t *testing.T) {
 		t.Fatalf("after cache reset: %+v, %v", vs, err)
 	}
 }
+
+func TestKeepDraftDoesNotReplaceTheSavedDesign(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	layout := project.Layout{Root: dir}
+	saved, err := e.studio.Designs.LoadDesign(ctx, layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := saved
+	draft.Pages = nil // An unfinished document must remain recoverable.
+	version, err := e.studio.KeepDraft(ctx, dir, "Recovered local draft", draft)
+	if err != nil || !version.Draft {
+		t.Fatalf("keep draft: %+v, %v", version, err)
+	}
+	reopened, err := e.studio.ReadVersion(ctx, dir, version.ID)
+	if err != nil || len(reopened.Pages) != 0 || reopened.Revision != saved.Revision {
+		t.Fatalf("read draft: pages=%d revision=%d, %v", len(reopened.Pages), reopened.Revision, err)
+	}
+	stillSaved, err := e.studio.Designs.LoadDesign(ctx, layout)
+	if err != nil || len(stillSaved.Pages) != len(saved.Pages) || stillSaved.Revision != saved.Revision {
+		t.Fatalf("durable design was modified: pages=%d revision=%d, %v", len(stillSaved.Pages), stillSaved.Revision, err)
+	}
+}

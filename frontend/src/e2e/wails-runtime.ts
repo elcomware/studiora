@@ -20,3 +20,6 @@ export const Call = { ByID: byID };
 // Model factories used by generated event bindings; identity is enough here.
 const identity = (v: unknown) => v;
 export const Create = new Proxy({} as Record<string, unknown>, { get: () => identity });
+
+// OS window events are covered by the native smoke rather than the HTTP shim.
+export const Events = { On: () => () => undefined };
