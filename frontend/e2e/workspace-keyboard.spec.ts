@@ -41,15 +41,20 @@ test("ribbon commands have one tab stop and move by arrows at wide and narrow wi
   await expect(command.first()).toBeFocused();
 
   await page.setViewportSize({ width: 420, height: 900 });
-  await expect(panel.locator(".ribbon-group-trigger").first()).toBeVisible();
+  // Narrow layouts can retain one or more full commands, depending on
+  // measured font widths. Target a collapsed group, not the first command.
+  const trigger = panel.locator(".ribbon-group-trigger").first();
+  await expect(trigger).toBeVisible();
   await expect.poll(tabStopCount).toBe(1);
-  await command.first().focus();
+  await trigger.focus();
   await page.keyboard.press("Enter");
   const popup = panel.locator(".ribbon-group-popup");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(popup).toBeVisible();
+  await expect(popup.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
-  await expect(command.first()).toBeFocused();
+  await expect(trigger).toBeFocused();
 });
 
 test("one outline row is tabbable, arrows move focus and Enter opens the page", async ({ page }) => {

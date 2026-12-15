@@ -9,6 +9,7 @@ export {
 export type {
     KindOption,
     LiveCheck,
+    LiveCheckProblem,
     NewProjectPreview,
     SaveOutcome,
     ShellInfo

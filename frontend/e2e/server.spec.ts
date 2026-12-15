@@ -1,10 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // The whole M1 path against the real app binary in Wails server mode (the
 // browser shell): real Wails runtime and bindings, a real live WordPress.
 // Run by tests/server (go test -tags server_e2e), which passes the folder
 // to create projects in; skipped otherwise.
 const parent = process.env.STUDIORA_SERVER_PARENT ?? "";
+
+async function startLivePreview(studio: Page) {
+  await studio.getByRole("button", { name: "Live preview" }).click();
+  const running = studio.getByRole("button", { name: "Open live site" });
+  const download = studio.getByRole("dialog", { name: "Download for live preview" });
+  await expect(running.or(download).first()).toBeVisible({ timeout: 4 * 60_000 });
+  if (await download.isVisible()) await download.getByRole("button", { name: "Download now", exact: true }).click();
+  await expect(running).toBeVisible({ timeout: 4 * 60_000 });
+}
 
 test("browser shell: create, edit, live preview with pages, export", async ({ page, context }) => {
   test.skip(!parent, "run by tests/server");
@@ -40,8 +49,7 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   await expect(studio.getByText("All changes saved")).toBeVisible();
 
   // Live preview: the page content and the menu's pages are on the real site.
-  await studio.getByRole("button", { name: "Live preview" }).click();
-  await expect(studio.getByRole("button", { name: "Open live site" })).toBeVisible({ timeout: 4 * 60_000 });
+  await startLivePreview(studio);
   const [site] = await Promise.all([
     context.waitForEvent("page"),
     studio.getByRole("button", { name: "Open live site" }).click(),
@@ -78,12 +86,10 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
 
   // Leave a live site running: going back to the list stops it, then start
   // one again and leave it for tests/server to check that quitting stops it.
-  await studio.getByRole("button", { name: "Live preview" }).click();
-  await expect(studio.getByRole("button", { name: "Open live site" })).toBeVisible({ timeout: 4 * 60_000 });
+  await startLivePreview(studio);
   await studio.getByRole("button", { name: "← Projects" }).click();
   await expect(page.getByRole("heading", { name: "Corner Bakery" })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Open Studio" }).click();
   await expect(studio.getByRole("button", { name: "Live preview" })).toBeVisible();
-  await studio.getByRole("button", { name: "Live preview" }).click();
-  await expect(studio.getByRole("button", { name: "Open live site" })).toBeVisible({ timeout: 4 * 60_000 });
+  await startLivePreview(studio);
 });

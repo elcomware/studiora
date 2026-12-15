@@ -41,7 +41,7 @@ import { NodeInspector } from "./Inspector";
 import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
-import { useLive } from "./live";
+import { useLive, type Live, type LiveProblem } from "./live";
 import { snapshotKey, useAutosave, type SaveState } from "./useAutosave";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
@@ -202,7 +202,7 @@ export function Studio(props: StudioProps) {
   const prefs = usePrefs();
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [liveError, setLiveError] = useState("");
+  const [liveError, setLiveError] = useState<LiveProblem | null>(null);
   const [browser, setBrowser] = useState<boolean | null>(null);
   const [browserDrafts, setBrowserDrafts] = useState<BrowserDraft[]>([]);
   const [browserDraftsOpen, setBrowserDraftsOpen] = useState(false);
@@ -949,7 +949,8 @@ export function Studio(props: StudioProps) {
             />
           }
         />
-        {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
+        {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
+        <LivePreparationDialog live={live} />
         {message && (
           <p className="banner warn strip" role="status">
             {message}
@@ -1446,22 +1447,48 @@ function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   );
 }
 
-// LiveErrorPanel shows why the live site failed, including the runtime's
-// log tail, so a port clash or an offline first boot can be diagnosed.
-function LiveErrorPanel(props: { message: string; onDismiss: () => void }) {
+function LiveErrorPanel(props: { problem: LiveProblem; onDismiss: () => void }) {
   const { text } = useText();
-  const [summary, ...rest] = props.message.split(": ");
+  const runtime = props.problem.code === "runtime-required";
+  const options = props.problem.tools ?? [];
+  const tools = options.length > 1
+    ? text("live.toolAlternatives", { first: options.slice(0, -1).join(", "), last: options[options.length - 1] })
+    : options[0];
   return (
     <div className="banner error strip live-panel" role="alert">
       <div className="live-panel-head">
-        <strong>{text("live.error")}</strong> <span>{summary}</span>
-        <button className="link" onClick={props.onDismiss}>
-          {text("live.dismiss")}
-        </button>
+        <strong>{text(runtime ? "live.setupTitle" : "live.error")}</strong>
+        <button className="link" onClick={props.onDismiss}>{text("live.dismiss")}</button>
       </div>
-      {rest.length > 0 && <pre>{rest.join(": ")}</pre>}
+      <p>{text(runtime ? "live.setupExplanation" : "live.failedExplanation")}</p>
+      <p>{text(runtime ? "live.setupNext" : "live.failedNext")}</p>
+      {tools && <p>{text("live.supportedTools", { tools })}</p>}
+      {props.problem.details && (
+        <details>
+          <summary>{text("live.technicalDetails")}</summary>
+          <pre>{props.problem.details}</pre>
+        </details>
+      )}
     </div>
   );
+}
+
+function LivePreparationDialog({ live }: { live: Live }) {
+  const { text, number } = useText();
+  if (!live.preparation) return null;
+  const bytes = live.preparation.approximateBytes;
+  return <ToolDialog title={text("live.downloadTitle")} size="compact" onClose={live.dismissPreparation}
+    actions={<>
+      <button type="button" onClick={live.dismissPreparation}>{text("live.later")}</button>
+      <button type="button" className="primary" onClick={() => { void live.confirmPreparation(); }}>
+        {text("live.downloadNow")}
+      </button>
+    </>}>
+    <p>{text("live.downloadExplanation")}</p>
+    <p>{bytes && bytes > 0
+      ? text("live.downloadSize", { size: number.format(Math.max(1, Math.round(bytes / 1_000_000))) })
+      : text("live.downloadUnknown")}</p>
+  </ToolDialog>;
 }
 
 // BackButton returns to the project list in the same window. Leaving saves
@@ -1481,7 +1508,7 @@ function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
   const { text } = useText();
   const { ws } = props;
   const [exporting, setExporting] = useState(false);
-  const [liveError, setLiveError] = useState("");
+  const [liveError, setLiveError] = useState<LiveProblem | null>(null);
   const live = useLive(ws.dir, setLiveError);
   const home = ws.targets?.find((t) => t.home);
   return (
@@ -1496,7 +1523,8 @@ function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
           {text("export.title")}
         </button>
       </header>
-      {liveError && <LiveErrorPanel message={liveError} onDismiss={() => setLiveError("")} />}
+      {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
+        <LivePreparationDialog live={live} />
       <main className="plugin-body">
         <h1>{text("studio.plugin")}</h1>
         <p>{text("studio.pluginHelp", { path: ws.dir + "/plugin", cms: home?.name ?? "CMS" })}</p>

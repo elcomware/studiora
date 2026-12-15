@@ -136,10 +136,18 @@ substitute for them.
   remains an accessible description. The isolated visitor iframe and
   unaudited combinations are not covered; ACC-EDIT-03/06 stay partly built.
 
-- **UX-14 first slice:** All 13 reported ribbon gaps are now translated.
-  Tests cover each exact caption, searching in English for a French
-  command, and the unchanged content language. Go-origin feedback and
-  exhaustive French window verification remain open.
+- **UX-14:** All 13 reported ribbon gaps are translated. Tests cover each
+  exact caption, searching in English for a French command, and the
+  unchanged content language. The browser also checks French guidance for
+  the typed preview error and the download dialog. Other back-end errors
+  and all permutations of every French window are not counted as covered.
+- **UX-15:** A second start is not triggered by a cold preflight. The
+  preview checks prerequisites/cache evidence without writing or fetching;
+  its dialog offers Download now or Later and does not guess a size.
+  Missing tools are listed separately from untruncated diagnostic details.
+  Runtime and browser regressions cover cold/warm cache, both choices, a
+  supplied estimate, and the honest unknown case. The hosted native test
+  can accept the explicit cold-start prompt before asserting a real site.
 
 ## Phase 2 export coverage and capabilities (merged in #23; DATA-07, MNT-01)
 

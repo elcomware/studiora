@@ -4,7 +4,13 @@ import { shell } from "../shell";
 
 export type LivePhase = "checking" | "starting" | "stopping" | "opening";
 
+export type LiveProblem = { code: string; details: string; tools?: string[] | null };
+export type LivePreparation = { kind: string; approximateBytes?: number };
+
 export type Live = {
+  preparation: LivePreparation | null;
+  confirmPreparation: () => Promise<void>;
+  dismissPreparation: () => void;
   site: Site | null;
   phase: LivePhase | null;
   start: () => Promise<void>;
@@ -22,9 +28,11 @@ function cancelCall(call?: Call<unknown>) {
 
 // One instance per Studio: the ribbon and File panel reflect the same action.
 // An operation token guards both concurrent clicks and late delivery.
-export function useLive(dir: string, onError: (message: string) => void, enabled = true): Live {
+export function useLive(dir: string, onError: (problem: LiveProblem | null) => void, enabled = true): Live {
   const [site, setSite] = useState<Site | null>(null);
   const [phase, setPhase] = useState<LivePhase | null>(null);
+  const [preparation, setPreparation] = useState<LivePreparation | null>(null);
+  const pendingPreparation = useRef<LivePreparation | null>(null);
   const current = useRef<Operation | null>(null);
   const probe = useRef<Call<Site> | null>(null);
   const browser = useRef<boolean | null>(null);
@@ -33,12 +41,14 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
   useEffect(() => {
     setSite(null);
     setPhase(null);
+    pendingPreparation.current = null;
+    setPreparation(null);
     if (!enabled) return;
     const status = Desktop.LiveStatus(dir);
     probe.current = status;
     void status.then(
       (value) => { if (probe.current === status) setSite(value); },
-      (err) => { if (probe.current === status) onError(errorMessage(err)); },
+      (err) => { if (probe.current === status) onError({ code: "preview-unavailable", details: errorMessage(err) }); },
     );
     void shell().then((value) => { browser.current = value.browser; }, () => undefined);
     return () => {
@@ -79,12 +89,12 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
         if (!live || actionVersion.current !== version) return;
         setSite(snapshot);
         const err = snapshot.refreshError || (snapshot.state === "failed" ? snapshot.error : "") || "";
-        if (err !== lastError) onError(err);
+        if (err !== lastError) onError(err ? { code: "preview-unavailable", details: err } : null);
         lastError = err;
       } catch (err) {
         if (!live || actionVersion.current !== version) return;
         const message = errorMessage(err);
-        if (lastError !== message) onError(message);
+        if (lastError !== message) onError({ code: "preview-unavailable", details: message });
         lastError = message;
       } finally {
         pending = undefined;
@@ -100,13 +110,13 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
   }, [dir, enabled, onError, site?.state]);
 
   function begin(next: LivePhase) {
-    if (!enabled || current.current) return null;
+    if (!enabled || current.current || pendingPreparation.current) return null;
     probe.current = null;
     actionVersion.current++;
     const token: Operation = { phase: next };
     current.current = token;
     setPhase(next);
-    onError("");
+    onError(null);
     return token;
   }
 
@@ -114,6 +124,15 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
     if (current.current !== token) return;
     current.current = null;
     setPhase(null);
+  }
+
+  async function launch(token: Operation) {
+    token.phase = "starting";
+    setPhase("starting");
+    const request = Desktop.StartLive(dir);
+    token.call = request;
+    const next = await request;
+    if (current.current === token) setSite(next);
   }
 
   async function start() {
@@ -125,17 +144,36 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
       const check = await requestCheck;
       if (current.current !== token) return;
       if (!check.ok) {
-        onError(check.message || "This project cannot run a live preview.");
+        onError(check.problem ?? { code: "preview-unavailable", details: check.message ?? "" });
         return;
       }
-      token.phase = "starting";
-      setPhase("starting");
-      const request = Desktop.StartLive(dir);
-      token.call = request;
-      const next = await request;
-      if (current.current === token) setSite(next);
+      if (check.preparation?.kind === "download") {
+        pendingPreparation.current = check.preparation;
+        setPreparation(check.preparation);
+        return;
+      }
+      await launch(token);
     } catch (err) {
-      if (current.current === token) onError(errorMessage(err));
+      if (current.current === token) onError({ code: "preview-unavailable", details: errorMessage(err) });
+    } finally {
+      finish(token);
+    }
+  }
+
+  function dismissPreparation() {
+    pendingPreparation.current = null;
+    setPreparation(null);
+  }
+
+  async function confirmPreparation() {
+    if (!pendingPreparation.current) return;
+    dismissPreparation();
+    const token = begin("starting");
+    if (!token) return;
+    try {
+      await launch(token);
+    } catch (err) {
+      if (current.current === token) onError({ code: "preview-unavailable", details: errorMessage(err) });
     } finally {
       finish(token);
     }
@@ -157,7 +195,7 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
       await Desktop.StopLive(dir);
       if (current.current === token) setSite(null);
     } catch (err) {
-      if (current.current === token) onError(errorMessage(err));
+      if (current.current === token) onError({ code: "preview-unavailable", details: errorMessage(err) });
     } finally {
       finish(token);
     }
@@ -183,11 +221,11 @@ export function useLive(dir: string, onError: (message: string) => void, enabled
         await Desktop.OpenLive(url);
       }
     } catch (err) {
-      if (current.current === token) onError(errorMessage(err));
+      if (current.current === token) onError({ code: "preview-unavailable", details: errorMessage(err) });
     } finally {
       finish(token);
     }
   }
 
-  return { site, phase, start, cancel, stop, open };
+  return { site, phase, start, cancel, stop, open, preparation, confirmPreparation, dismissPreparation };
 }

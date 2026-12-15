@@ -169,6 +169,32 @@ type Site struct {
 	RefreshError string    `json:"refreshError,omitempty"`
 }
 
+// LivePreparation describes work a preview may need before it can start.
+// A zero byte estimate means that there is no reliable local estimate.
+type LivePreparation struct {
+	Kind             string `json:"kind"`
+	ApproximateBytes int64  `json:"approximateBytes,omitempty"`
+}
+
+// LivePreflighter is an optional runtime capability. It must not start a
+// preview, fetch files, or mutate project or cache state.
+type LivePreflighter interface {
+	Preflight(ctx context.Context, spec SiteSpec) (LivePreparation, error)
+}
+
+const LiveRuntimeRequired = "runtime-required"
+
+// LiveProblem carries a stable, target-neutral code with diagnostics kept
+// intact. The frontend chooses local-language guidance based on the code.
+type LiveProblem struct {
+	Code  string
+	Err   error
+	Tools []string
+}
+
+func (p *LiveProblem) Error() string { return p.Err.Error() }
+func (p *LiveProblem) Unwrap() error { return p.Err }
+
 // SiteRuntime boots and stops local CMS instances for one target.
 type SiteRuntime interface {
 	// Check reports whether prerequisites are installed, with a user-facing

@@ -1827,9 +1827,11 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **ADP-RUN-02** · Must · Every adapter · **Partly built**  
   As an adapter maker, when the runtime is missing, I want one clear sentence and one button that fixes it, so that people are not stopped by a tool they have never heard of.  
   *How it works:* Technical details are folded away and can be copied.
+  *Evidence:* UX-15 separates localized setup guidance from the full, selectable diagnostics and lists eligible tools. Automatic installation is not available.
 - [ ] **ADP-RUN-03** · Should · Every adapter · **Partly built**  
   As an adapter maker, when the first start needs a download, I want the size, the progress and the option to do it later, so that slow connections are respected.  
   *How it works:* Later starts work offline.
+  *Evidence:* UX-15 uses a read-only preflight and explicit Download now/Later. It shows an estimate only when known. Detailed download progress and offline coverage on every platform remain separate.
 - [ ] **ADP-RUN-04** · Must · Every adapter · **Built**  
   As an adapter maker, when Studio closes, I want every local CMS to be stopped, so that the computer stays clean.  
   *How it works:* A test looks for anything left running.

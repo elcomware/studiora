@@ -35,6 +35,15 @@ export enum CapabilitySupport {
 };
 
 /**
+ * LivePreparation describes work a preview may need before it can start.
+ * A zero byte estimate means that there is no reliable local estimate.
+ */
+export interface LivePreparation {
+    "kind": string;
+    "approximateBytes"?: number;
+}
+
+/**
  * RecentEntry is one row of the recent projects list.
  */
 export interface RecentEntry {

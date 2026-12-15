@@ -26,8 +26,8 @@ Checked at `f93b8e0` with the same steps.
 | UX-11 | **Verified in the Phase 3 draft (Chromium).** The canvas remains fixed across tab changes. | Browser geometry at 1024/1366/1920 px, and the save-slot geometry with the settings dialog open. Hosted gate pending. |
 | UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
 | UX-13 | **No axe violations in the Phase 3 Chromium matrix.** | Launcher, wizard, Studio/Inspector, File, project overview and nine editor surfaces have automated coverage; not an exhaustive audit of every possible dialog state. |
-| UX-14 | **Ribbon gaps fixed and tested.** All 13 reported labels are localized. | Go-origin feedback, localized overflow/dialog permutations and the full-interface claim are not yet closed. |
-| UX-15 | **Open** (`Studio.tsx:1192`) | All of it |
+| UX-14 | **Ribbon and live-preview feedback fixed and tested.** All 13 reported labels are localized. | Tested French command finder and typed Go-origin preview guidance; remaining interface permutations and other back-end error families are not all audited. |
+| UX-15 | **Fixed in the Phase 3 draft.** Localized guidance, separate diagnostics, and a download choice before starting. | Cold/warm prerequisite checks and English/French Chromium consent/error flows; exact native gate pending. |
 | UX-16 | **Merged in #23 (`e18a828`).** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
 | UX-17 | **Partly fixed.** Seven list markers, a wave divider, hero patterns, expandable sections, a template gallery | Image with text in all positions, ready-made sections, a divider gallery, grid and rows, nested lists |
 | UX-18 | **Mostly fixed.** One setup screen that opens the editor | Start with a designed starter, remember the folder, offer a folder chooser in server mode |
@@ -243,6 +243,17 @@ These ribbon labels stay in English: 2 cells, 3 cells, 4 cells, Footer columns, 
 **Fix.** Translate them, and add a test that opens every tab, window and error in French and finds no text from the English list. Story: JOE-ONB-11.
 
 ### UX-15 · The live preview error speaks to engineers
+
+**Phase 3 evidence.** The red browser fixture received the cropped summary
+`node` when the diagnostic contained colons, and a cold result went directly
+to startup instead of offering a choice. The author now sees a localized
+problem, supported tools and what to do next, with the raw detail folded away.
+A side-effect-free preflight checks prerequisites and local cache evidence.
+Download now authorizes startup; Later never calls it. A real estimate is
+shown if supplied, otherwise the size is explicitly unknown. The runtime
+test verifies that the preflight does not write/migrate cache files, and the
+browser exercises English and French. Runtime installation and download
+progress are not added here.
 
 A person without the needed tools reads: "the WordPress live preview needs Node.js 24.18 or newer, or Docker (found node "v22.23.5"; docker". The sentence is cut there because the window splits the text at the first ": " (`LiveErrorPanel` in `Studio.tsx`).
 

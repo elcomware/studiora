@@ -118,6 +118,7 @@ type Runtime struct {
 
 	mu             sync.Mutex
 	sites          map[string]*site
+	prepared       map[previewCacheKey]bool
 	stopGeneration uint64
 }
 
@@ -173,6 +174,63 @@ func (r *Runtime) defaults() {
 func (r *Runtime) Check(ctx context.Context) error {
 	_, err := r.engine(ctx)
 	return err
+}
+
+type previewCacheKey struct {
+	engine Engine
+	pin    string
+	pkg    string
+	image  string
+}
+
+func (r *Runtime) previewKey(engine Engine, pin string) previewCacheKey {
+	return previewCacheKey{engine, pin, r.Package, r.Image}
+}
+
+// Preflight is conservative: an archive by itself doesn't prove the engine
+// can also start from local tooling. Only a successful start with the same
+// engine and version in this app session proves the runtime was prepared.
+func (r *Runtime) Preflight(ctx context.Context, spec ports.SiteSpec) (ports.LivePreparation, error) {
+	engine, err := r.engine(ctx)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ports.LivePreparation{}, ctx.Err()
+		}
+		r.mu.Lock()
+		forced := r.Engine
+		r.mu.Unlock()
+		var tools []string
+		if forced != EngineDocker {
+			tools = append(tools, fmt.Sprintf("Node.js %d.%d.%d+", MinNode[0], MinNode[1], MinNode[2]))
+		}
+		if forced != EngineNode {
+			tools = append(tools, "Docker")
+		}
+		return ports.LivePreparation{}, &ports.LiveProblem{Code: ports.LiveRuntimeRequired, Err: err, Tools: tools}
+	}
+	pin := spec.Pins["wordpress"]
+	r.mu.Lock()
+	proven := r.prepared[r.previewKey(engine, pin)]
+	r.mu.Unlock()
+	archive, legacy := r.archivePaths(engine, pin)
+	if proven {
+		// Aliases use the engine's resolver and do not have a predictable
+		// URL-cache path. A successful start is the best local evidence.
+		if archive == "" && pinnedReleaseURL(pin) == "" {
+			return ports.LivePreparation{}, nil
+		}
+		for _, path := range append([]string{archive}, legacy...) {
+			if path != "" && completeArchive(path) {
+				return ports.LivePreparation{}, nil
+			}
+		}
+	}
+	return ports.LivePreparation{Kind: "download"}, nil
+}
+
+func completeArchive(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular() && info.Size() > 0
 }
 
 func (r *Runtime) engine(ctx context.Context) (Engine, error) {
@@ -366,6 +424,10 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 			r.mu.Lock()
 			if ready && s.state.State == ports.SiteStarting {
 				s.state.State = ports.SiteRunning
+				if r.prepared == nil {
+					r.prepared = make(map[previewCacheKey]bool)
+				}
+				r.prepared[r.previewKey(engine, spec.Pins["wordpress"])] = true
 				st := s.state
 				r.mu.Unlock()
 				unlockArchive()
@@ -413,10 +475,10 @@ func (d archiveDownload) lock(ctx context.Context) (func(), error) {
 	return func() {}, nil
 }
 
-func (r *Runtime) watchArchive(engine Engine, pin string) archiveDownload {
+func (r *Runtime) archivePaths(engine Engine, pin string) (string, []string) {
 	url := pinnedReleaseURL(pin)
 	if url == "" {
-		return archiveDownload{}
+		return "", nil
 	}
 	var cache string
 	if engine == EngineDocker {
@@ -425,17 +487,22 @@ func (r *Runtime) watchArchive(engine Engine, pin string) archiveDownload {
 		cache = filepath.Join(home, ".wordpress-playground")
 	}
 	if cache == "" {
-		return archiveDownload{}
+		return "", nil
 	}
 	// Playground 3.1.68 caches direct URLs by SHA-256 and appends .partial
 	// until the download completes. Older starts cached the ZIP by version.
 	zipPath := filepath.Join(cache, fmt.Sprintf("custom-%x.zip", sha256.Sum256([]byte(url))))
-	for _, version := range []string{pin, fixedReleaseVersion(pin)} {
-		legacy := filepath.Join(cache, version+".zip")
-		if info, err := os.Lstat(legacy); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
-			if os.Link(legacy, zipPath) == nil {
-				break
-			}
+	return zipPath, []string{filepath.Join(cache, pin+".zip"), filepath.Join(cache, fixedReleaseVersion(pin)+".zip")}
+}
+
+func (r *Runtime) watchArchive(engine Engine, pin string) archiveDownload {
+	zipPath, legacyPaths := r.archivePaths(engine, pin)
+	if zipPath == "" {
+		return archiveDownload{}
+	}
+	for _, legacy := range legacyPaths {
+		if completeArchive(legacy) && os.Link(legacy, zipPath) == nil {
+			break
 		}
 	}
 	download := archiveDownload{path: zipPath + ".partial"}

@@ -7,6 +7,9 @@ import * as design$0 from "../../domain/design/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as project$0 from "../../domain/project/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as ports$0 from "../../ports/models.js";
 
 /**
  * KindOption is one answer to "What are you building?".
@@ -23,11 +26,20 @@ export interface KindOption {
 }
 
 /**
- * LiveCheck tells Studio whether the live site can run on this machine.
+ * LiveCheck tells Studio whether the live site can run, or whether it may
+ * need a download. Problem details are diagnostics, not user-facing copy.
  */
 export interface LiveCheck {
     "ok": boolean;
-    "message": string;
+    "message"?: string;
+    "problem"?: LiveCheckProblem | null;
+    "preparation"?: ports$0.LivePreparation | null;
+}
+
+export interface LiveCheckProblem {
+    "code": string;
+    "details": string;
+    "tools"?: string[] | null;
 }
 
 /**
