@@ -3,13 +3,14 @@ package targetcoverage
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"studiora/internal/domain/design"
 )
 
-func TestSiteCapabilitiesAreDeclaredByEveryRegisteredTarget(t *testing.T) {
+func TestDesignCapabilitiesAreDeclaredByEveryRegisteredTarget(t *testing.T) {
 	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			// Assert the published shape too: a private adapter map is not
@@ -47,11 +48,29 @@ func TestSiteCapabilitiesAreDeclaredByEveryRegisteredTarget(t *testing.T) {
 					t.Errorf("capability %s does not name the optional companion", cap.Feature)
 				}
 			}
-			fields := reflect.TypeFor[design.Site]()
-			for i := range fields.NumField() {
-				name, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
-				if _, ok := defined["site."+name]; !ok {
-					t.Errorf("missing adapter capability for site.%s", name)
+			required := []string{}
+			for domain, fields := range map[string]reflect.Type{
+				"site":   reflect.TypeFor[design.Site](),
+				"tokens": reflect.TypeFor[design.Tokens](),
+			} {
+				for i := range fields.NumField() {
+					key, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
+					required = append(required, domain+"."+key)
+				}
+			}
+			for kind := range design.Vocabulary {
+				required = append(required, "node."+string(kind))
+			}
+			for key := range design.StyleProps {
+				required = append(required, "style."+key)
+			}
+			for _, key := range design.CommonProps {
+				required = append(required, "node.common."+key)
+			}
+			slices.Sort(required)
+			for _, feature := range required {
+				if _, ok := defined[feature]; !ok {
+					t.Errorf("missing adapter capability for %s", feature)
 				}
 			}
 		})

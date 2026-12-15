@@ -18,8 +18,18 @@ export function authoredFeatures(doc: Doc): Set<string> {
   for (const [key, value] of Object.entries(doc.tokens)) {
     if (configured(value)) result.add("tokens." + key);
   }
+  const styles = (props: DNode["props"]) => {
+    for (const [key, value] of Object.entries(props ?? {})) {
+      if (!configured(value)) continue;
+      if (key === "anchor") result.add("node.common.anchor");
+      result.add("style." + key.split("@")[0]);
+    }
+  };
+  styles(doc.tokens.body);
+  for (const props of Object.values(doc.tokens.elements ?? {})) styles(props);
   const visit = (node: DNode) => {
     result.add("node." + node.type);
+    styles(node.props);
     for (const child of node.children ?? []) visit(child);
   };
   for (const page of [...doc.pages ?? [], ...doc.templates ?? [], ...doc.parts ?? []]) {

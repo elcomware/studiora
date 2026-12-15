@@ -3,7 +3,8 @@ import type { TargetChoice } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { capabilityRows } from "./capabilities";
-import type { Doc } from "./doc";
+import { spec, type Doc } from "./doc";
+import { styleProps } from "./styles";
 
 const features: Record<string, Message> = {
   "site.language": "panel.language",
@@ -26,8 +27,24 @@ const states: Record<string, Message> = {
   none: "export.capabilityMissing",
 };
 
+const tokenLabels: Record<string, string> = {
+  colors: "Colour scheme", fonts: "Fonts", fontSizes: "Font sizes",
+  contentWidth: "Content width", wideWidth: "Wide width", base: "Text and tables",
+  spacing: "Spacing scale", body: "Body", elements: "Element defaults",
+};
+
+function labelFor(feature: string, text: (message: Message) => string, caption: (label: string) => string) {
+  if (features[feature]) return text(features[feature]);
+  const [group, key] = feature.split(".", 2);
+  if (feature === "node.common.anchor") return caption("Anchor");
+  const label = group === "node" ? spec(key)?.label :
+    group === "style" ? styleProps.find((item) => item.key === key)?.label :
+    group === "tokens" ? tokenLabels[key] : undefined;
+  return caption(label ?? key?.replace(/-+/g, " ") ?? feature);
+}
+
 export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetChoice[] }) {
-  const { text } = useText();
+  const { text, caption } = useText();
   const [usedOnly, setUsedOnly] = useState(true);
   const result = capabilityRows(doc, targets, usedOnly);
   if (!result.targets.some((target) => target.capabilities?.length)) return null;
@@ -47,7 +64,7 @@ export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetCh
             </th>)}
           </tr></thead>
           <tbody>{result.rows.map((row) => <tr key={row.feature}>
-            <th scope="row">{features[row.feature] ? text(features[row.feature]) : row.feature}</th>
+            <th scope="row">{labelFor(row.feature, text, caption)}</th>
             {row.cells.map((cell, index) => <td key={result.targets[index].id} title={cell?.note}>
               {text(cell && states[cell.support] ? states[cell.support] : "export.capabilityUnverified")}
               {cell?.companion && <small className="muted">{cell.companion}</small>}
