@@ -137,12 +137,27 @@ def main():
                 # select a node in a preview whose sandbox still forbids scripts.
                 heading = wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n),
                                "the canvas heading")
-                rect = heading.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-                x, y = rect.x + rect.width // 2, rect.y + rect.height // 2
+                # WebKitGTK reports screen extents in client coordinates
+                # under bare Xvfb. Take explicit window coordinates and
+                # translate with the actual top-level X window origin.
+                d, window, _ = close_target(app.pid)
+                try:
+                    geometry = window.get_geometry()
+                    origin_x = geometry.x + geometry.border_width
+                    origin_y = geometry.y + geometry.border_width
+                finally:
+                    d.close()
+                rect = heading.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+                x = origin_x + rect.x + rect.width // 2
+                y = origin_y + rect.y + rect.height // 2
                 canvas = wait(lambda n: n.name == "Design canvas" and n.getRoleName() == "document web"
                               and visible(n), "native canvas document", timeout=8)
-                frame_rect = canvas.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
-                print(f"Pointer target {initial_heading!r} rect={rect} canvas={frame_rect} click=({x},{y})", flush=True)
+                frame_rect = canvas.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+                if not (frame_rect.x <= x - origin_x < frame_rect.x + frame_rect.width
+                        and frame_rect.y <= y - origin_y < frame_rect.y + frame_rect.height):
+                    raise AssertionError("Heading click is outside the visible native canvas")
+                print(f"Pointer target {initial_heading!r} rect={rect} canvas={frame_rect} "
+                      f"window-origin=({origin_x},{origin_y}) click=({x},{y})", flush=True)
                 send("mousemove", str(x), str(y))
                 screenshot("pointer-before")
                 send("click", "1")
