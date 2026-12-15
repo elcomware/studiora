@@ -118,6 +118,7 @@ func customCSS(d *design.Document) string {
 	var b strings.Builder
 	t := d.Tokens
 	b.WriteString(layoutCSS(d))
+	b.WriteString(stylecss.FooterFlowCSS(".wp-site-blocks", ":is(main, .wp-block-post-content, .with-sidebar)", "var(--wp-admin--admin-bar--height, 0px)"))
 	b.WriteString(depthLayoutCSS(d))
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)

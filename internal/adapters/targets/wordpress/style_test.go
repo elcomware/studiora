@@ -186,3 +186,16 @@ func TestDirectionalButtonSpacingUsesTheOuterBlockForMargins(t *testing.T) {
 		t.Errorf("margin should move the button block, not the styled link")
 	}
 }
+
+func TestShortPageFooterUsesNativeTemplatePart(t *testing.T) {
+	d := loadStarter(t, "simple")
+	b := compileStarterTheme(t, d)
+	tpl := string(b.Files["my-site/templates/page.html"])
+	checkBlocks(t, "page", tpl)
+	if !strings.Contains(tpl, `"area":"footer","className":"studiora-footer-region","slug":"footer"`) {
+		t.Fatalf("the native footer template part is not marked for page flow:\n%s", tpl)
+	}
+	if !strings.Contains(customCSS(d), ".wp-site-blocks:has(> :is(main, .wp-block-post-content, .with-sidebar) ~ :is(footer, .studiora-footer-region))") {
+		t.Fatal("the exported shell should expand only when content precedes a site footer")
+	}
+}

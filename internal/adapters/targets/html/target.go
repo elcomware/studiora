@@ -528,7 +528,11 @@ func (r *renderer) node(np string, n design.Node) {
 			r.w("<div%s>\n", classAttr("studiora-header-overlay", sticky))
 			sticky = ""
 		}
-		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, sticky, sc), m)
+		region := ""
+		if part.Area == design.AreaFooter {
+			region = stylecss.FooterRegionClass
+		}
+		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, region, sticky, sc), m)
 		r.nodes("part:"+part.ID, part.Nodes)
 		r.w("</%s>", tag)
 		if part.Overlay {

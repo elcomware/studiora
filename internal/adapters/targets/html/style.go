@@ -70,6 +70,7 @@ a { color: inherit; text-decoration: underline; }
 		fmt.Fprintf(&b, ".has-%[1]s-color { color: var(--color-%[1]s); }\n.has-%[1]s-background-color { background-color: var(--color-%[1]s); }\n", c.Slug)
 	}
 
+	b.WriteString(stylecss.FooterFlowCSS("body", ".page-main", "0px"))
 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
 .studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }

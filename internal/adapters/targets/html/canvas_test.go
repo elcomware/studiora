@@ -128,3 +128,18 @@ func TestCollapsedDisclosureSourceRetainsNativeStructure(t *testing.T) {
 		t.Fatal("canvas source lost the native collapsed disclosure or its editable children")
 	}
 }
+
+func TestSharedFooterWrapperParticipatesInShortPageFlow(t *testing.T) {
+	src := canvasFixture(t, 1)
+	src.Design = loadStarter(t, "simple")
+	frame, err := (Target{}).RenderCanvas(src, src.Design.Pages[0].ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(frame.Body, `class="part part-footer studiora-footer-region"`) {
+		t.Fatal("the shared footer's outer wrapper is not marked for page flow")
+	}
+	if !strings.Contains(frame.CSS, "body:has(> .page-main ~ :is(footer, .studiora-footer-region))") {
+		t.Fatal("the canvas must fill short pages only when main content precedes a site footer")
+	}
+}
