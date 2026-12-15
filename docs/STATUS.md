@@ -121,7 +121,10 @@ substitute for them.
   narrow widths. Bounded capabilities read the stored home adapter version.
   The optional contact companion's minimum version is checked by Studio and the
   export report; an unknown version is not assumed to qualify. Full feature
-  coverage remains in progress.
+  coverage is checked against the design vocabulary. The [generated export
+  capability reference](EXPORT-CAPABILITIES.md) reads the same registry and
+  CI rejects a stale reference. Regenerate it with
+  `go test -tags server -run '^TestCapabilityReferenceMatchesRegisteredAdapters$' ./tests/targetcoverage -args -update-capability-docs`.
 
 - The all-target guard builds the application's real registry with temporary
   project paths. Export-only adapters are tested in export mode; the portable
