@@ -1,3 +1,4 @@
+import { advisoryFor, type CapabilityEntry } from "./capabilities";
 import { inspectorFieldTab } from "./inspectorCapabilities";
 import {
   duplicate,
@@ -57,6 +58,7 @@ export type { Panel };
 // lands, its "soon" entries here become working commands.
 
 export type TabContext = {
+  homeCapabilities?: { name: string; capabilities?: readonly CapabilityEntry[] | null };
   doc: Doc;
   page: Page | undefined;
   selected: string;
@@ -153,6 +155,7 @@ function postInsert(ctx: TabContext, type: string, label: string, icon: IconName
     small,
     keywords: `post blog ${keywords}`,
     disabled: why,
+    capability: advisoryFor(ctx.homeCapabilities, "node." + type),
     run: () => {
       const node = spec(type)?.make(ctx.doc);
       const r = node ? insertNear(ctx.doc, anchor, into, node) : null;
@@ -300,6 +303,7 @@ export function placeCmd(
     icon,
     keywords,
     action: found ? "select" : "add",
+    capability: found ? undefined : advisoryFor(ctx.homeCapabilities, "node." + type),
     pressed: !!found && ctx.selected === found,
     disabled: part ? undefined : `This design has no ${area}`,
     run: () => {
@@ -431,6 +435,7 @@ function addCmd(
     icon,
     keywords,
     disabled: spot.why,
+    capability: advisoryFor(ctx.homeCapabilities, "node." + type),
     run: () => {
       if ((type === "image" || type === "site-logo") && ctx.openImageSource) {
         ctx.openImageSource(spot.anchor, spot.into, type);
@@ -813,6 +818,7 @@ const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   id: `insert-${type}`,
   label: spec(type)?.label ?? type,
   action: "add",
+  capability: advisoryFor(ctx.homeCapabilities, "node." + type),
   icon,
   run: () => ctx.insertElement(type),
   disabled: ctx.page || ctx.selected ? undefined : "Add a page first",

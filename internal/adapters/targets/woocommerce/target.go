@@ -26,10 +26,17 @@ type Target struct{}
 var _ ports.Target = Target{}
 
 func (Target) Info() ports.TargetInfo {
+	capabilities := (wordpress.Target{}).Info().Capabilities
+	for i := range capabilities {
+		if capabilities[i].Feature == "site.storefront" {
+			capabilities[i] = ports.Capability{Feature: "site.storefront", Support: ports.CapabilityNative}
+		}
+	}
 	return ports.TargetInfo{
 		ID: ID, Name: "WooCommerce", Status: ports.TargetAvailable, ExportOnly: true,
-		Description: "WordPress block theme with native WooCommerce storefront templates.",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme},
+		Capabilities: capabilities,
+		Description:  "WordPress block theme with native WooCommerce storefront templates.",
+		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
 

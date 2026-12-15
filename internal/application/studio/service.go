@@ -42,6 +42,7 @@ type Service struct {
 
 	mu                    sync.Mutex
 	open                  map[string]string // project ID → folder, for the preview handler
+	exportFolders         map[string]exportFolder
 	preview               map[string]cached // project ID → last saved render
 	canvasAssetID         string
 	canvasAssetDir        string
@@ -73,9 +74,10 @@ type TargetChoice struct {
 	ports.TargetInfo
 	// Usable is false for planned targets and targets that cannot build
 	// this kind of project; Reason says why.
-	Usable bool   `json:"usable"`
-	Reason string `json:"reason,omitempty"`
-	Home   bool   `json:"home"`
+	Usable        bool   `json:"usable"`
+	Reason        string `json:"reason,omitempty"`
+	Home          bool   `json:"home"`
+	TargetVersion string `json:"targetVersion,omitempty"`
 }
 
 // Load opens a project for editing.
@@ -100,6 +102,8 @@ func (s *Service) choices(m project.Manifest) []TargetChoice {
 	var out []TargetChoice
 	for _, info := range s.Targets.List() {
 		c := TargetChoice{TargetInfo: info, Usable: true, Home: info.ID == m.Target}
+		c.TargetVersion = info.EffectiveCapabilityVersion(m.Pins, c.Home)
+		c.Capabilities = info.CapabilitiesAt(c.TargetVersion)
 		switch {
 		case info.Status != ports.TargetAvailable:
 			c.Usable, c.Reason = false, "Planned for "+info.Milestone
@@ -277,11 +281,13 @@ func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Ma
 		return m, nil, ports.Source{}, err
 	}
 	src, err := s.source(ctx, m, dir, false)
+	src.TargetVersion = target.Info().EffectiveCapabilityVersion(m.Pins, m.Target == targetID)
 	return m, target, src, err
 }
 
 // ExportResult lists the zips written and what the target left out.
 type ExportResult struct {
+	Folder    string            `json:"folder,omitempty"`
 	Artifacts []export.Artifact `json:"artifacts"`
 	Issues    []design.Issue    `json:"issues"`
 }
@@ -316,13 +322,18 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	if err != nil {
 		return ExportResult{}, err
 	}
-	bundles, err := target.Compile(src)
-	if err != nil {
-		return ExportResult{}, err
-	}
 	res := ExportResult{Artifacts: []export.Artifact{}, Issues: target.Compatibility(src)}
 	if res.Issues == nil {
 		res.Issues = []design.Issue{}
+	}
+	for _, issue := range res.Issues {
+		if issue.Blocking {
+			return res, fmt.Errorf("finish or remove unfinished media before exporting: %s", issue.Error())
+		}
+	}
+	bundles, err := target.Compile(src)
+	if err != nil {
+		return res, err
 	}
 	inExports := out == project.Layout{Root: dir}.Exports()
 	for _, b := range bundles {
@@ -344,6 +355,9 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 			return res, err
 		}
 		res.Artifacts = append(res.Artifacts, export.Artifact{Target: targetID, Kind: b.Kind, Path: dest, Bytes: n})
+	}
+	if len(res.Artifacts) > 0 {
+		res.Folder = s.rememberExportFolder(dir, out)
 	}
 	return res, nil
 }

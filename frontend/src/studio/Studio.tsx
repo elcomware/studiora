@@ -747,6 +747,7 @@ export function Studio(props: StudioProps) {
     if (!doc) return [];
     return studioTabs({
       doc,
+      homeCapabilities: home,
       page,
       selected,
       select: (path) => {
@@ -801,7 +802,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
 
   if (loadError)
     return (
@@ -1377,7 +1378,18 @@ export function Studio(props: StudioProps) {
           <ExportDialog
             dir={props.dir}
             targets={ws.targets ?? []}
+            doc={doc}
             dirty={status !== "saved"}
+            onJump={(path) => {
+              const owner = path.split("/", 1)[0];
+              const [scope, id] = owner.split(":", 2);
+              if (scope === "page" && id) setPageId(id);
+              if (scope === "template" && (id === "single" || id === "archive")) setPostViewState(id);
+              setCanvasFocus(false);
+              showProperties();
+              setSelected(path.includes("/") ? path : "");
+              setExporting(false);
+            }}
             onClose={() => setExporting(false)}
           />
         )}

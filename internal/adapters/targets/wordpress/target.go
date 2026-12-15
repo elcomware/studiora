@@ -38,8 +38,10 @@ var _ ports.PluginTarget = Target{}
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "WordPress", Status: ports.TargetAvailable, Live: true, Pins: DefaultPins,
-		Description: "Block theme (Site Editor ready) and plugins with blocks.",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
+		Capabilities:         capabilities(),
+		CapabilityVersionPin: ID,
+		Description:          "Block theme (Site Editor ready) and plugins with blocks.",
+		Kinds:                []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
 	}
 }
 
@@ -52,7 +54,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	var out []design.Issue
+	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
 	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
@@ -62,15 +64,18 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 		out = append(out, design.Issue{Path: "site.locales", Message: message})
 	}
-	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
-		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
-	}
 	if src.Kind == project.KindSite && !src.Live {
 		for _, name := range sortedKeys(src.Assets) {
 			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && !portableMedia(name) {
 				out = append(out, design.Issue{Path: "assets/" + name,
 					Message: fmt.Sprintf("%s stays in the theme, not in the WordPress Media Library import.", name)})
 			}
+		}
+	}
+	var contactVersionNote string
+	for _, cap := range (Target{}).Info().CapabilitiesAt(src.TargetVersion) {
+		if cap.Feature == "node.contact-form" && cap.Support == ports.CapabilityNone {
+			contactVersionNote = cap.Note
 		}
 	}
 	walk := func(scope string, nodes []design.Node) {
@@ -85,10 +90,12 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					message := "Install the optional Studiora Contact plugin and enable delivery in WordPress Settings."
 					if src.Live {
 						message = "Live preview does not send contact messages."
+					} else if contactVersionNote != "" {
+						message = contactVersionNote
 					}
 					out = append(out, design.Issue{Path: np, Message: message})
 				}
-				if n.Type == design.NodeMap || n.Type == design.NodeEmbed {
+				if code, _ := design.MediaPlaceholder(n); code == "" && (n.Type == design.NodeMap || n.Type == design.NodeEmbed) {
 					if _, field := consent.ForNode(n); field != "" {
 						out = append(out, design.Issue{Path: np, Message: fmt.Sprintf(
 							"%s %q cannot produce a destination for this %s block.", field, n.Prop(field), n.Type)})

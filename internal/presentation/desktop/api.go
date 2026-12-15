@@ -198,6 +198,22 @@ func (a *API) ExportTo(ctx context.Context, dir, target string, opt studio.Expor
 	return a.Studio.ExportTo(ctx, dir, target, opt)
 }
 
+// OpenExportFolder is native only and accepts a verified recent export.
+func (a *API) OpenExportFolder(dir, folder string) error {
+	if a.Browser {
+		return errors.New("use the export folder path on the server")
+	}
+	opener, ok := a.Windows.(interface{ OpenFolder(string) error })
+	if !ok {
+		return errors.New("opening the export folder is unavailable")
+	}
+	path, err := a.Studio.KnownExportFolder(dir, folder)
+	if err != nil {
+		return err
+	}
+	return opener.OpenFolder(path)
+}
+
 // Versions lists the named design versions kept in .studiora/history, newest first.
 func (a *API) Versions(ctx context.Context, dir string) ([]studio.Version, error) {
 	return a.Studio.Versions(ctx, dir)

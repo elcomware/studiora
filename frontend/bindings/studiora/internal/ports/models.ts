@@ -6,6 +6,35 @@
 import * as project$0 from "../domain/project/models.js";
 
 /**
+ * Capability is an adapter-owned description for one addressable feature.
+ * Note describes what a visitor gets and, where needed, what the author can do.
+ */
+export interface Capability {
+    "feature": string;
+    "support": CapabilitySupport;
+    "note"?: string;
+    "companion"?: string;
+    "since"?: string;
+    "before"?: string;
+}
+
+/**
+ * CapabilitySupport describes what reaches the destination. Editing a design
+ * in Studio does not depend on these export capabilities.
+ */
+export enum CapabilitySupport {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    CapabilityNative = "native",
+    CapabilityEmulated = "emulated",
+    CapabilityCompanion = "companion",
+    CapabilityNone = "none",
+};
+
+/**
  * RecentEntry is one row of the recent projects list.
  */
 export interface RecentEntry {
@@ -73,6 +102,11 @@ export interface TargetInfo {
     "description": string;
     "status": TargetStatus;
     "kinds": project$0.Kind[] | null;
+
+    /**
+     * Capabilities are the destination features declared by its adapter.
+     */
+    "capabilities"?: Capability[] | null;
 
     /**
      * Live reports whether the target has a runtime for previewing on the

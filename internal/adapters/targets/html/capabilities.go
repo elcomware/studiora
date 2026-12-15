@@ -1,0 +1,29 @@
+package html
+
+import (
+	"studiora/internal/adapters/targets/capabilitycatalog"
+	"studiora/internal/ports"
+)
+
+func capabilities() []ports.Capability {
+	explicit := []ports.Capability{
+		{Feature: "site.language", Support: ports.CapabilityNative},
+		{Feature: "site.locales", Support: ports.CapabilityNative},
+		{Feature: "site.direction", Support: ports.CapabilityNative},
+		{Feature: "site.icon", Support: ports.CapabilityNative},
+		{Feature: "site.thumbnail", Support: ports.CapabilityNative},
+		{Feature: "site.customCss", Support: ports.CapabilityNative},
+		{Feature: "site.customJs", Support: ports.CapabilityNative},
+		{Feature: "site.seo", Support: ports.CapabilityNative},
+		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The exported pages do not assign shop, product, cart or checkout layouts. Use a destination with storefront layout support."},
+		{Feature: "node.contact-form", Support: ports.CapabilityNone, Note: "The static page does not deliver contact messages. Use a separate contact service or a destination with delivery support."},
+		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
+	}
+	for _, kind := range []string{"post-list", "post-title", "post-date", "post-author", "post-categories", "post-excerpt", "post-image", "post-read-more", "pagination"} {
+		explicit = append(explicit, ports.Capability{Feature: "node." + kind, Support: ports.CapabilityNone,
+			Note: "The editor can preview sample posts, but this export does not publish a post collection. Choose a destination with published posts."})
+	}
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityNative, ""))
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityNative, ""))
+	return capabilitycatalog.Add(explicit, capabilitycatalog.Tokens(ports.CapabilityNative, ""))
+}

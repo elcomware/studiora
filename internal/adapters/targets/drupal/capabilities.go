@@ -1,0 +1,24 @@
+package drupal
+
+import (
+	"studiora/internal/adapters/targets/capabilitycatalog"
+	"studiora/internal/ports"
+)
+
+func capabilities() []ports.Capability {
+	explicit := []ports.Capability{
+		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors will see the language configured in Drupal. Set the site's language in Drupal after installing the theme."},
+		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "Drupal uses the text direction of the active language. Set that language's direction in Drupal; the theme cannot set it for the site."},
+		{Feature: "site.icon", Support: ports.CapabilityNone, Note: "The design's browser tab icon is not activated by this theme. Set the favicon in Drupal's theme settings after installation."},
+		{Feature: "site.thumbnail", Support: ports.CapabilityNone, Note: "The design's preview image is not installed as the theme thumbnail. Add a preview image to the installed theme if you want it shown in the theme picker."},
+		{Feature: "site.locales", Support: ports.CapabilityNone, Note: "The theme does not install translated pages or navigation. Set up languages and link the published translations in Drupal."},
+		{Feature: "site.customCss", Support: ports.CapabilityNone, Note: "Custom website styles are not applied by this theme. Add the styles to the installed Drupal theme if the site needs them."},
+		{Feature: "site.customJs", Support: ports.CapabilityNone, Note: "Custom website scripts do not run after installation. Review and install any scripts the site needs separately in Drupal."},
+		{Feature: "site.seo", Support: ports.CapabilityNone, Note: "The theme does not set the live site's search and sharing defaults. Set the public site address and metadata in Drupal."},
+		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "Shop, product, cart and checkout layouts are not assigned by this theme. Configure them in the destination's commerce tools."},
+		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNone, Note: "The exported theme does not add a back-to-top link. Add one in your Drupal layout if visitors should be able to return to the top of the page."},
+	}
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityNone, "The theme does not install authored content or regions. Recreate these in the destination's page or block editor."))
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityNone, "Styles for authored elements are not applied to existing Drupal content. Add the content and configure its layout after installation."))
+	return capabilitycatalog.Add(explicit, capabilitycatalog.Tokens(ports.CapabilityEmulated, "The theme carries these settings as generated CSS, not editable CMS settings."))
+}

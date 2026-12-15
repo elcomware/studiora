@@ -2,6 +2,7 @@ package targetcoverage
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"html"
 	"maps"
 	"net/url"
@@ -266,16 +267,35 @@ func placeVocabulary(d *design.Document, n design.Node) string {
 
 func compiledPage(t *testing.T, target ports.Target, out output, slug string) string {
 	t.Helper()
-	if target.Info().ID != wordpress.ID {
+	if !isBlockTheme(out, slug) {
 		return string(out.files[path.Join(slug, "index.html")])
 	}
-	var content struct{ Pages []wordpress.LivePage }
-	if err := json.Unmarshal(out.files[path.Join(wordpress.ContentRoot(slug), wordpress.ContentFile)], &content); err != nil {
-		t.Fatalf("decode compiled live pages: %v", err)
-	}
-	for _, page := range content.Pages {
-		if page.ID == "home" {
-			return page.Content
+	root := wordpress.ContentRoot(slug)
+	if raw := out.files[path.Join(root, wordpress.ContentFile)]; len(raw) > 0 {
+		var content struct{ Pages []wordpress.LivePage }
+		if err := json.Unmarshal(raw, &content); err != nil {
+			t.Fatalf("decode compiled live pages: %v", err)
+		}
+		for _, page := range content.Pages {
+			if page.ID == "home" {
+				return page.Content
+			}
+		}
+	} else {
+		var content struct {
+			Items []struct {
+				Type string `xml:"post_type"`
+				Slug string `xml:"post_name"`
+				Body string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+			} `xml:"channel>item"`
+		}
+		if err := xml.Unmarshal(out.files[path.Join(root, "content.xml")], &content); err != nil {
+			t.Fatalf("decode %s portable content: %v", target.Info().ID, err)
+		}
+		for _, item := range content.Items {
+			if item.Type == "page" && item.Slug == "home" {
+				return item.Body
+			}
 		}
 	}
 	t.Fatal("compiled content is missing the home page")
@@ -284,7 +304,7 @@ func compiledPage(t *testing.T, target ports.Target, out output, slug string) st
 
 func vocabularyMarkup(t *testing.T, target ports.Target, out output, slug string, kind design.NodeType, nodePath string) string {
 	t.Helper()
-	if target.Info().ID != wordpress.ID {
+	if !isBlockTheme(out, slug) {
 		return compiledPage(t, target, out, slug)
 	}
 	if kind == design.NodeArea {
@@ -306,7 +326,7 @@ func vocabularyMarkup(t *testing.T, target ports.Target, out output, slug string
 
 func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 	samples := vocabularySamples()
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for _, kind := range slices.Sorted(maps.Keys(design.Vocabulary)) {
 				t.Run(string(kind), func(t *testing.T) {
@@ -320,7 +340,7 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 						src.Design.Pages = append(src.Design.Pages, design.Page{
 							ID: "accueil", Slug: "accueil", Title: "Accueil", Status: design.PagePublished, TranslationOf: "home", Language: "fr",
 						})
-						if reported(target, src, nodePath, "language-switcher") {
+						if reportedNode(target, src, nodePath, "language-switcher") {
 							return
 						}
 						out := compile(t, target, src)
@@ -346,12 +366,20 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 					src := vocabularySource(t)
 					nodePath := placeVocabulary(src.Design, sample.node)
 					out := compile(t, target, src)
-					if reported(target, src, nodePath, string(kind)) {
+					if reportedNode(target, src, nodePath, string(kind)) {
 						return
 					}
 					want := sample.htmlParts
-					if target.Info().ID == wordpress.ID {
+					if isBlockTheme(out, src.Slug) {
 						want = sample.wpParts
+						if kind == design.NodeContactForm && target.Info().ExportOnly {
+							want = []string{"<!-- wp:html -->", `data-studiora-contact="1"`, "This form is not set up to receive messages yet."}
+							if !slices.ContainsFunc(compatibility(target, src), func(issue design.Issue) bool {
+								return issue.Path == nodePath && strings.Contains(issue.Message, "optional Studiora Contact")
+							}) {
+								t.Error("the exported contact form did not explain its optional companion")
+							}
+						}
 					}
 					markup := vocabularyMarkup(t, target, out, src.Slug, kind, nodePath)
 					for _, fragment := range want {
@@ -368,7 +396,7 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 func TestEveryCommonPropIsCompiledOrReported(t *testing.T) {
 	// Use static group blocks to prove the ID reaches actual markup. Verify
 	// it independently in each scope so one renderer path cannot mask another.
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for _, field := range design.CommonProps {
 				t.Run(field, func(t *testing.T) {
@@ -394,9 +422,12 @@ func TestEveryCommonPropIsCompiledOrReported(t *testing.T) {
 								d.Templates[0].Nodes = append([]design.Node{group}, d.Templates[0].Nodes...)
 								nodePath, wpFile = "template:index/0", "templates/index.html"
 							}
+							if reportedNode(target, src, nodePath, field) {
+								return
+							}
 							out := compile(t, target, src)
 							markup := compiledPage(t, target, out, src.Slug)
-							if target.Info().ID == wordpress.ID && wpFile != "" {
+							if isBlockTheme(out, src.Slug) && wpFile != "" {
 								markup = string(out.files[path.Join(src.Slug, wpFile)])
 							}
 							idAttribute := regexp.MustCompile(`<section\b[^>]*\sid=["']` + regexp.QuoteMeta(id) + `["'][^>]*>`)
@@ -455,7 +486,7 @@ func checkConsentNode(t *testing.T, target ports.Target, n design.Node) {
 	nodePath := placeVocabulary(src.Design, n)
 	out := compile(t, target, src)
 	kind := string(n.Type)
-	if reported(target, src, nodePath, kind) {
+	if reportedNode(target, src, nodePath, kind) {
 		return
 	}
 	provider := n.Prop("provider")
@@ -469,7 +500,7 @@ func checkConsentNode(t *testing.T, target ports.Target, n design.Node) {
 		!validConsentDestination(attribute(root, "data-studiora-consent-url"), provider, n) || frameTag.MatchString(markup) {
 		t.Errorf("%s neither compiled a labelled %s consent placeholder at %s with a fallback link, button and inert frame destination nor reported %s", target.Info().ID, provider, nodePath, kind)
 	}
-	if target.Info().ID != wordpress.ID {
+	if !isBlockTheme(out, src.Slug) {
 		src.Preview = true
 		preview := compiledPage(t, target, compile(t, target, src), src.Slug)
 		root := consentRoot(preview, label)
@@ -538,12 +569,15 @@ var (
 )
 
 func TestVideoRatioIsCompiledOrReported(t *testing.T) {
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			src := vocabularySource(t)
 			src.Design.Pages[0].Nodes = []design.Node{{
 				Type: design.NodeVideo, Props: map[string]string{"src": vocabularyClip, "ratio": "4:3"},
 			}}
+			if reportedNode(target, src, "page:home/0", "ratio") {
+				return
+			}
 			out := compile(t, target, src)
 			video := videoFigure.FindStringSubmatch(compiledPage(t, target, out, src.Slug))
 			if len(video) != 3 || attribute(video[2], "src") != vocabularyClip {

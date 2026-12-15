@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	static "studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -25,8 +26,9 @@ var _ ports.Target = Target{}
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "Drupal", Status: ports.TargetAvailable, ExportOnly: true,
-		Description: "Drupal 11 theme with native Twig regions and bundled design styles.",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme},
+		Capabilities: capabilities(),
+		Description:  "Drupal 11 theme with native Twig regions and bundled design styles.",
+		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
 
@@ -38,20 +40,22 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		{Path: "target:drupal", Message: "Install the theme on Drupal 11 and assign the site's existing menu and blocks to the theme's regions. This file does not install Drupal or import content."},
 	}
 	for _, page := range src.Design.Pages {
-		issues = append(issues, design.Issue{Path: "page:" + page.ID, Message: "Drupal theme export does not install page content."})
+		issues = append(issues, design.Issue{Disposition: "omitted", Path: "page:" + page.ID, Message: "Drupal theme export does not install page content."})
 	}
 	for _, part := range src.Design.Parts {
-		issues = append(issues, design.Issue{Path: "part:" + part.ID, Message: "Drupal uses its native block regions; the authored region content is not installed."})
+		issues = append(issues, design.Issue{Disposition: "omitted", Path: "part:" + part.ID, Message: "Drupal uses its native block regions; the authored region content is not installed."})
 	}
 	for _, tpl := range src.Design.Templates {
-		issues = append(issues, design.Issue{Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
+		issues = append(issues, design.Issue{Disposition: "omitted", Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
 	}
-	if site := src.Design.Site; site != nil {
-		if site.CustomCSS != "" || site.CustomJS != "" {
-			issues = append(issues, design.Issue{Path: "site", Message: "Drupal theme export does not include custom site CSS or JavaScript."})
-		}
+	issues = append(issues, (Target{}).Info().UnsupportedSettings(src.Design)...)
+	for _, issue := range src.Design.UnfinishedMedia() {
+		// No authored page or region nodes are installed with the theme.
+		issue.Blocking = false
+		issue.Disposition = "omitted"
+		issues = append(issues, issue)
 	}
-	return issues
+	return append(issues, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
 }
 
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {

@@ -1,0 +1,29 @@
+package wordpress
+
+import (
+	"studiora/internal/adapters/targets/capabilitycatalog"
+	"studiora/internal/ports"
+)
+
+func capabilities() []ports.Capability {
+	explicit := []ports.Capability{
+		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors see the language set on the live site. Set the language in WordPress Settings → General → Site Language."},
+		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "The live site's language sets the text direction. Choose a language with the intended direction in WordPress Settings → General."},
+		{Feature: "site.locales", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Without linked translations, visitors will not see the authored language switcher. Import the pages, then assign their languages and translations."},
+		{Feature: "site.icon", Support: ports.CapabilityNative},
+		{Feature: "site.thumbnail", Support: ports.CapabilityNative},
+		{Feature: "site.customCss", Support: ports.CapabilityNative},
+		{Feature: "site.customJs", Support: ports.CapabilityNative},
+		{Feature: "site.seo", Support: ports.CapabilityEmulated, Note: "The export carries the search and sharing defaults but uses the destination site's URL. Check that address before publishing."},
+		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The export uses ordinary page layouts, not the authored store layouts. Choose a target with storefront layout support."},
+		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
+		{Feature: "node.language-switcher", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Link the published translations in the destination to show this language switcher."},
+		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
+	}
+	for _, kind := range []string{"heading", "paragraph", "button", "image", "columns", "column", "list", "list-item", "separator", "table", "table-row", "table-cell", "site-title", "site-logo", "site-tagline", "page-title"} {
+		explicit = append(explicit, ports.Capability{Feature: "node." + kind, Support: ports.CapabilityNative})
+	}
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityEmulated, "This element is translated to the destination's available blocks or generated markup; its editing controls can differ."))
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityEmulated, "The theme carries the styling through generated CSS where the selected block supports it."))
+	return capabilitycatalog.Add(explicit, capabilitycatalog.Tokens(ports.CapabilityNative, ""))
+}

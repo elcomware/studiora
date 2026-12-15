@@ -14,18 +14,33 @@ const starters = [
 ];
 
 describe("new project choices", () => {
-  it("starts a blank website with WordPress as the preview platform", () => {
+  it("starts a blank website with the first available website target", () => {
     const pick = projectChoices(initialWizard, choices, starters);
     expect(pick.target?.id).toBe("wordpress");
     expect(pick.starter?.id).toBe("blank");
     expect(pick.forKind.map((target) => target.id)).toEqual(["wordpress", "html", "joomla"]);
   });
 
+  it("uses the registry order for defaults and for an unsupported saved choice", () => {
+    const reordered = [choices[1], choices[0], ...choices.slice(2)];
+    const pick = projectChoices(initialWizard, reordered, starters);
+    expect(pick.target?.id).toBe("html");
+    const fallback = projectChoices({ ...initialWizard, target: "unavailable-cms" }, reordered, starters);
+    expect(fallback.target?.id).toBe("html");
+  });
+
+  it("uses the catalogue order for plugin starters rather than a named adapter starter", () => {
+    const catalogue = [{ id: "first-plugin", kinds: ["plugin"], targets: ["wordpress"] }, ...starters];
+    const pick = projectChoices({ ...initialWizard, kind: "plugin" }, choices, catalogue);
+    expect(pick.starter?.id).toBe("first-plugin");
+  });
+
   it("requires both a meaningful name and destination", () => {
     expect(canCreateProject(initialWizard)).toBe(false);
     expect(canCreateProject({ ...initialWizard, name: "   ", parentDir: "/sites" })).toBe(false);
     expect(canCreateProject({ ...initialWizard, name: "Northline", parentDir: "  " })).toBe(false);
-    expect(canCreateProject({ ...initialWizard, name: "Northline", parentDir: "/sites" })).toBe(true);
+    expect(canCreateProject({ ...initialWizard, name: "Northline", parentDir: "/sites" })).toBe(false);
+    expect(canCreateProject({ ...initialWizard, name: "Northline", parentDir: "/sites", target: "html" })).toBe(true);
     expect(canCreateProject({ ...initialWizard, name: "a".repeat(81), parentDir: "/sites" })).toBe(false);
   });
 

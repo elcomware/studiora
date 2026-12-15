@@ -1133,12 +1133,15 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-consent[aria-label='Our place']")).toBeVisible();
   await clickRibbonCommand(page, "insert-embed", "Objects");
-  await inspector.getByLabel("Video ID").fill("M7lc1UVf-VE");
+  const videoLink = inspector.getByRole("textbox", { name: "Video link" });
+  await expect(canvas.locator('[data-studiora-placeholder="missing-video-link"]')).toBeVisible();
+  await videoLink.fill("https://youtu.be/M7lc1UVf-VE");
+  await videoLink.press("Enter");
   await inspector.getByLabel("Title (for screen readers)").fill("Our bakery");
   await expect(inspector.getByLabel("Shape")).toBeHidden();
   await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
   await inspector.getByRole("tabpanel", { name: "Layout", exact: true }).getByLabel("Shape").selectOption("4:3");
-  await expect(inspector.getByLabel("Video ID")).toBeHidden();
+  await expect(videoLink).toBeHidden();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-consent.studiora-ratio-4-3[aria-label='Our bakery']")).toBeVisible();
   await expect(canvas.locator("iframe")).toHaveCount(0);

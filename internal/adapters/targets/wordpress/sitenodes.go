@@ -81,6 +81,9 @@ func (w *blockWriter) socialLinks(n design.Node) {
 	w.open("social-links", attrs)
 	w.raw(`<ul class="` + class + `"` + id + `>`)
 	for _, c := range n.Children {
+		if code, _ := design.MediaPlaceholder(c); code != "" {
+			continue
+		}
 		a := map[string]any{"url": c.Prop("url"), "service": c.Prop("service"), "label": design.SocialLabel(c)}
 		classed(c, a)
 		dynamicAnchor(c, a)

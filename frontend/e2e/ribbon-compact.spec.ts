@@ -64,3 +64,30 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   await tab("Posts").click();
   await expect(panel.locator('[data-command="post-templates"]')).toBeVisible();
 });
+
+test("a home target add-on is advisory in the ribbon and its keyboard overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Capability ribbon hint");
+  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  const command = page.locator('[data-command="insert-contact-form"]');
+  await expect(command).toBeEnabled();
+  await expect(command).toHaveAccessibleDescription(/Studiora Contact/);
+  await expect(command.locator("[data-capability]")).toBeVisible();
+
+  await page.setViewportSize({ width: 340, height: 800 });
+  const panel = page.locator("#ribbon-panel");
+  const objects = panel.getByRole("button", { name: "Objects", exact: true });
+  const overflow = panel.getByRole("button", { name: "More groups", exact: true });
+  await expect.poll(async () => await objects.isVisible() || await overflow.isVisible()).toBe(true);
+  if (await objects.isVisible()) {
+    await objects.press("Enter");
+  } else {
+    await overflow.press("Enter");
+    await page.getByRole("region", { name: "More groups", exact: true }).getByRole("button", { name: "Objects", exact: true }).press("Enter");
+  }
+  await expect(command).toBeEnabled();
+  await expect(command).toHaveAccessibleDescription(/Studiora Contact/);
+  await command.press("Enter");
+  await expect(page.frameLocator("iframe.canvas").locator(".studiora-contact")).toBeVisible();
+});

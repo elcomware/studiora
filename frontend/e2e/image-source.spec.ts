@@ -72,3 +72,53 @@ test("an existing image keeps its source while replacing the web address", async
   await expect(old).toHaveCount(0);
   await expect(page.getByText("All changes saved")).toBeVisible();
 });
+
+test("unfinished pictures and video links save but block the public export until completed", async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await page.route("https://example.com/finish.png", route => route.fulfill({ contentType: "image/png", body: validPNG }));
+  await page.goto("/");
+  await createProject(page, "Unfinished media");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="insert-image"]').click();
+  await page.getByRole("dialog", { name: "Add image" }).getByRole("button", { name: "Add a placeholder", exact: true }).click();
+  const canvas = page.frameLocator("iframe.canvas");
+  const placeholder = canvas.locator('[data-studiora-placeholder="missing-picture"]');
+  await expect(placeholder).toContainText("Choose a picture.");
+  expect((await placeholder.boundingBox())!.height).toBeGreaterThan(30);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+
+  const openExport = async () => {
+    await page.getByRole("button", { name: "File", exact: true }).click();
+    await page.getByRole("menu", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+    return page.getByRole("dialog", { name: "Export as…" });
+  };
+  const exportDialog = await openExport();
+  await expect(exportDialog.getByText("Finish or remove the unfinished media before exporting.")).toBeVisible();
+  const jump = exportDialog.getByRole("button", { name: /Home · Image/ });
+  await expect(jump).toBeVisible();
+  await expect(exportDialog.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
+  await jump.click();
+  await expect(exportDialog).toBeHidden();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Image", exact: true }).selectOption("__url");
+  await inspector.getByRole("textbox", { name: "Image web address" }).fill("https://example.com/finish.png");
+  await expect(canvas.locator('img[src="https://example.com/finish.png"]')).toBeVisible();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.locator('[data-command="insert-embed"]').click();
+  await expect(canvas.locator('[data-studiora-placeholder="missing-video-link"]')).toContainText("Paste the link of your video.");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const link = inspector.getByRole("textbox", { name: "Video link" });
+  await link.fill("https://player.vimeo.com/video/76979871");
+  await link.press("Enter");
+  await expect(canvas.locator('a[href="https://vimeo.com/76979871"]')).toBeVisible();
+  await expect(canvas.locator('[data-studiora-placeholder="missing-video-link"]')).toHaveCount(0);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const readyExport = await openExport();
+  await expect(readyExport.getByRole("button", { name: "Export", exact: true })).toBeEnabled();
+  await readyExport.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(readyExport.getByRole("button", { name: "Open folder", exact: true })).toBeVisible();
+  await readyExport.getByText("What to do next", { exact: true }).click();
+  await expect(readyExport.getByText("Install the exported theme", { exact: false })).toBeVisible();
+});

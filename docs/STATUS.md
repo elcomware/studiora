@@ -90,6 +90,55 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
+## Phase 2 export coverage and capabilities (draft; DATA-07, MNT-01)
+
+- New Project chooses the first compatible available adapter in registry order
+  and uses the starter catalogue without requiring a specific CMS or plugin id.
+  Shared English and French help no longer embeds adapter names.
+- The ribbon uses the home adapter's capability hints on insert commands;
+  a visible, keyboard-readable notice does not prevent designing the element.
+  The Go-backed browser test covers both direct and narrow popup commands.
+- Media placeholders can be saved and reopened. Published unfinished media
+  is named before export and blocks targets that would carry that content;
+  draft content and a theme that does not install page content can still
+  export without broken media. Exact paths are reported, and all available
+  adapters are tested for absence of invalid public markup. A browser test
+  adds an image placeholder and a Vimeo link, checks the blocked report,
+  completes both and verifies export is available again.
+- The export report separates working features, action needed and omitted
+  content. Equal notes show one entry with a count and links back to authored
+  nodes. After export, the desktop can open only its recent real destination;
+  in browser mode Studio offers the folder path to copy instead. Package
+  installation steps follow the actual outputs (site, theme, content or plugin).
+  The native folder-opening boundary is tested with a fake host; OS file-manager
+  behavior is part of native acceptance.
+
+- Each adapter declares support for every current Site field, with named
+  companions where applicable. Unsupported-setting issues reuse the notes from
+  that list. The export dialog can compare declared features side by side and
+  defaults to the ones used in the open design. A missing entry never indicates
+  support. The Go-backed browser test exercises the comparison at desktop and
+  narrow widths. Bounded capabilities read the stored home adapter version.
+  The optional contact companion's minimum version is checked by Studio and the
+  export report; an unknown version is not assumed to qualify. Full feature
+  coverage is checked against the design vocabulary. The [generated export
+  capability reference](EXPORT-CAPABILITIES.md) reads the same registry and
+  CI rejects a stale reference. Regenerate it with
+  `go test -tags server -run '^TestCapabilityReferenceMatchesRegisteredAdapters$' ./tests/targetcoverage -args -update-capability-docs`.
+
+- The all-target guard builds the application's real registry with temporary
+  project paths. Export-only adapters are tested in export mode; the portable
+  content checks read the published page from the content bundle rather than
+  substituting live-preview markup.
+- Every Site and Tokens field needs evidence in compiled output or an exact
+  compatibility report. A temporary added field failed on all four adapters
+  in each guard. Entire authored pages or regions count as omitted only when
+  their specific owner is named; a generic target warning is not a shortcut.
+- The Drupal theme names settings that remain in the destination CMS, custom
+  code and storefront assignments it does not install, and any missing font.
+  Adapter and target-coverage tests pass locally. Hosted CMS/runtime tests
+  remain separate gates; this is not Phase 2 completion.
+
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
 
 - Media uploads and library insertions create named files without replacing

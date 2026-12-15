@@ -38,8 +38,9 @@ var _ ports.Target = Target{}
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "Static HTML", Status: ports.TargetAvailable,
-		Description: "A plain HTML and CSS site that runs on any web server, no CMS required.",
-		Kinds:       []project.Kind{project.KindSite, project.KindTheme},
+		Capabilities: capabilities(),
+		Description:  "A plain HTML and CSS site that runs on any web server, no CMS required.",
+		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
 
@@ -48,13 +49,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	var out []design.Issue
-	if site := src.Design.Site; site != nil && site.Storefront.HasAssignments() {
-		out = append(out, design.Issue{Path: "site.storefront", Message: "Storefront layout assignments are applied only on WooCommerce export."})
-	}
+	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
 	for _, p := range src.Design.Pages {
 		if p.Status != design.PagePublished {
-			out = append(out, design.Issue{Path: "page:" + p.ID,
+			out = append(out, design.Issue{Disposition: "omitted", Path: "page:" + p.ID,
 				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
 		}
 	}
@@ -404,6 +402,13 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 func (r *renderer) node(np string, n design.Node) {
 	m := r.nodeAttrs(np, n)
 	sc := styleClass(n)
+	if code, message := design.MediaPlaceholder(n); code != "" {
+		if r.src.Preview {
+			r.w(`<div%s%s data-studiora-placeholder="%s" role="group"><span>%s</span></div>`,
+				classAttr("studiora-media-placeholder", sc), m, esc(code), esc(message))
+		}
+		return
+	}
 	var video string
 	if stylecss.SupportsBackgroundVideo(n.Type) {
 		video = r.backgroundVideoSource(n.Prop("backgroundVideo"))

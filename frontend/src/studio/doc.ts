@@ -1540,7 +1540,7 @@ export const specs: Spec[] = [
       { key: "caption", label: "Caption", kind: "text" },
       length("width", "Width"),
     ],
-    make: () => ({ type: "image", props: { src: "https://", alt: "" } }), // pick or upload one in the inspector
+    make: () => ({ type: "image", props: { src: "", alt: "" } }), // a source can be added after saving the draft
   },
   {
     type: "site-title",
@@ -1597,7 +1597,7 @@ export const specs: Spec[] = [
       { key: "alt", label: "Alternative text", kind: "text" },
       length("width", "Width"),
     ],
-    make: () => ({ type: "site-logo", props: { src: "https://", alt: "" } }),
+    make: () => ({ type: "site-logo", props: { src: "", alt: "" } }),
   },
   {
     type: "site-tagline",
@@ -1633,7 +1633,7 @@ export const specs: Spec[] = [
       { key: "url", label: "Address", kind: "url", required: true },
       { key: "label", label: "Label", kind: "text" },
     ],
-    make: () => ({ type: "social-link", props: { service: "link", url: "https://" } }),
+    make: () => ({ type: "social-link", props: { service: "link", url: "" } }),
   },
   {
     type: "copyright",
@@ -1710,7 +1710,7 @@ export const specs: Spec[] = [
     get fields(): Field[] {
       return [...videoFields, ...(ready.s6b ? [ratioField] : [])];
     },
-    make: () => ({ type: "video", props: { src: "https://" } }),
+    make: () => ({ type: "video", props: { src: "" } }),
   },
   {
     type: "language-switcher",

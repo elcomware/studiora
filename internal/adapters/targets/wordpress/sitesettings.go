@@ -99,14 +99,6 @@ func siteIssues(src ports.Source) []design.Issue {
 		return nil
 	}
 	var issues []design.Issue
-	if s.Language != "" {
-		issues = append(issues, design.Issue{Path: "site.language",
-			Message: fmt.Sprintf("Set the site language to %q in WordPress Settings → General → Site Language.", s.Language)})
-	}
-	if s.Direction != "" {
-		issues = append(issues, design.Issue{Path: "site.direction",
-			Message: fmt.Sprintf("WordPress derives text direction from Site Language. Choose a language with %q direction in Settings → General.", s.Direction)})
-	}
 	if s.Icon != "" {
 		if _, problem := themeIcon(s.Icon, src.Assets); problem != "" {
 			issues = append(issues, design.Issue{Path: "site.icon",

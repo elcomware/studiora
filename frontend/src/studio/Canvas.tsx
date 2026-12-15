@@ -1,3 +1,4 @@
+import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, type Doc, type PostView } from "./doc";
@@ -156,6 +157,11 @@ export function Canvas(props: {
   };
 
   const mark = (doc: Document, reveal: boolean) => {
+    doc.querySelectorAll<HTMLElement>("[data-studiora-placeholder]").forEach((el) => {
+      const key = unfinishedMediaMessage[el.dataset.studioraPlaceholder ?? ""];
+      const label = el.querySelector("span");
+      if (key && label && label.textContent !== text(key)) label.textContent = text(key);
+    });
     const { issuePaths, selected } = current.current;
     doc.querySelectorAll("[data-studiora-selected],[data-studiora-issue]").forEach((el) => {
       el.removeAttribute("data-studiora-selected");
@@ -175,7 +181,7 @@ export function Canvas(props: {
     if (!revealNext.current) mark(document, !selectWithoutReveal.current);
     selectWithoutReveal.current = false;
   }, [document, props.selected]);
-  useEffect(() => { if (document) mark(document, false); }, [document, props.issuePaths]);
+  useEffect(() => { if (document) mark(document, false); }, [document, props.issuePaths, text]);
   useEffect(() => { if (document) applyDirection(document); }, [document, props.rtl]);
 
   useEffect(() => {

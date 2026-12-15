@@ -126,6 +126,9 @@ func (u *wailsUI) requestClose() bool {
 // OpenBrowser opens url in the default browser.
 func (u *wailsUI) OpenBrowser(url string) error { return u.app.Browser.OpenURL(url) }
 
+// OpenFolder opens a checked directory in the system file manager.
+func (u *wailsUI) OpenFolder(path string) error { return u.app.Env.OpenFileManager(path, false) }
+
 // ChooseFolder shows a directory picker; "" means cancelled.
 func (u *wailsUI) ChooseFolder(title string) (string, error) {
 	if browserShell {

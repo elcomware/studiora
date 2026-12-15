@@ -55,7 +55,7 @@ func regionIssues(src ports.Source) []design.Issue {
 	checkVideo("tokens.body", d.Tokens.Body["backgroundVideo"], true)
 	checkNode := func(owner string, n design.Node) {
 		checkVideo(owner, n.Prop("backgroundVideo"), stylecss.SupportsBackgroundVideo(n.Type))
-		if n.Type == design.NodeMap || n.Type == design.NodeEmbed {
+		if code, _ := design.MediaPlaceholder(n); code == "" && (n.Type == design.NodeMap || n.Type == design.NodeEmbed) {
 			if _, invalid := consent.ForNode(n); invalid != "" {
 				add(owner, fmt.Sprintf("Static HTML cannot render this %s with an invalid %s.", n.Type, invalid))
 			}

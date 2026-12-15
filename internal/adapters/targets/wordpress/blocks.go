@@ -83,6 +83,9 @@ func (w *blockWriter) pageURL(id string) string {
 func esc(s string) string { return html.EscapeString(s) }
 
 func (w *blockWriter) node(n design.Node) {
+	if code, _ := design.MediaPlaceholder(n); code != "" {
+		return
+	}
 	switch n.Type {
 	case design.NodeGroup:
 		w.group(n)

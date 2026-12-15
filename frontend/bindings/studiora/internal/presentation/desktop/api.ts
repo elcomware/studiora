@@ -146,6 +146,13 @@ export function NativeCloseReady(): $CancellablePromise<void> {
 }
 
 /**
+ * OpenExportFolder is native only and accepts a verified recent export.
+ */
+export function OpenExportFolder(dir: string, folder: string): $CancellablePromise<void> {
+    return $Call.ByID(64231390, dir, folder);
+}
+
+/**
  * OpenLive opens a running local site in the browser. Only loopback URLs
  * are allowed: this is not a general "open any link" call.
  */

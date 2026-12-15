@@ -4,13 +4,10 @@ import (
 	"bytes"
 	"strings"
 	"testing"
-
-	"studiora/internal/adapters/targets/html"
-	"studiora/internal/adapters/targets/wordpress"
 )
 
-func TestLocalFontSourceIsCompiledByBothTargets(t *testing.T) {
-	for _, target := range targets {
+func TestLocalFontSourceIsCompiledOrReportedByEveryTarget(t *testing.T) {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			src := source(t)
 			font := &src.Design.Tokens.Fonts[0]
@@ -20,20 +17,25 @@ func TestLocalFontSourceIsCompiledByBothTargets(t *testing.T) {
 			data := []byte("test-font-bytes")
 			src.Assets["studio-test.woff2"] = data
 			out := compile(t, target, src)
-			if !bytes.Equal(out.files["coverage/assets/studio-test.woff2"], data) {
-				t.Fatal("output lost the font file")
-			}
-			switch target.Info().ID {
-			case html.ID:
-				if !strings.Contains(out.css, "@font-face") ||
-					!strings.Contains(out.css, `url("assets/studio-test.woff2")`) ||
-					!strings.Contains(out.css, "font-display: swap") {
-					t.Fatal("static output did not register the local font")
+			if !reported(target, src, "tokens.fonts[0].source", "") {
+				shipped := false
+				for path, contents := range out.files {
+					if strings.HasSuffix(path, "/assets/studio-test.woff2") && bytes.Equal(contents, data) {
+						shipped = true
+					}
 				}
-			case wordpress.ID:
-				cfg := string(out.files["coverage/theme.json"])
-				if !strings.Contains(cfg, "fontFace") || !strings.Contains(cfg, "file:./assets/studio-test.woff2") {
-					t.Fatal("WordPress did not register the local font")
+				if !shipped {
+					t.Fatal("output lost the font file")
+				}
+				if isBlockTheme(out, src.Slug) {
+					cfg := string(out.files["coverage/theme.json"])
+					if !strings.Contains(cfg, "fontFace") || !strings.Contains(cfg, "file:./assets/studio-test.woff2") {
+						t.Fatal("block theme did not register the local font")
+					}
+				} else if !strings.Contains(out.css, "@font-face") ||
+					!strings.Contains(out.css, "assets/studio-test.woff2") ||
+					!strings.Contains(out.css, "font-display: swap") {
+					t.Fatal("stylesheet did not register the local font")
 				}
 			}
 			delete(src.Assets, "studio-test.woff2")

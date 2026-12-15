@@ -66,3 +66,35 @@ func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
 		t.Fatal("theme exporter must not imply live preview")
 	}
 }
+
+func TestDrupalReportsDesignSettingsTheThemeCannotInstall(t *testing.T) {
+	var d design.Document
+	src := ports.Source{Kind: project.KindTheme, Design: &d, Slug: "studio-theme"}
+	wanted := []string{"site.language", "site.direction", "site.icon", "site.thumbnail", "tokens.scrollToTop"}
+
+	for _, issue := range (Target{}).Compatibility(src) {
+		for _, absent := range wanted {
+			if issue.Path == absent {
+				t.Errorf("reported unset setting %s", absent)
+			}
+		}
+	}
+
+	d.Site = &design.Site{
+		Language: "fr-CA", Direction: "rtl",
+		Icon: "assets/mark.svg", Thumbnail: "assets/thumbnail.png",
+	}
+	d.Tokens.ScrollToTop = true
+	byPath := make(map[string]string)
+	for _, issue := range (Target{}).Compatibility(src) {
+		if _, duplicate := byPath[issue.Path]; duplicate {
+			t.Errorf("reported setting %s more than once", issue.Path)
+		}
+		byPath[issue.Path] = issue.Message
+	}
+	for _, key := range wanted {
+		if strings.TrimSpace(byPath[key]) == "" {
+			t.Errorf("theme silently drops configured %s", key)
+		}
+	}
+}
