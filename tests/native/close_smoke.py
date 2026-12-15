@@ -67,9 +67,11 @@ def main():
         try:
             click(PROJECT, prefix=True)
             click("Open Studio")
-            wait(lambda n: n.name == "What we do" and visible(n), "canvas")
+            pointer_only = "--canvas-pointer" in sys.argv[3:]
+            initial_heading = "Why us" if pointer_only else "What we do"
+            wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
-            if "--canvas-pointer" in sys.argv[3:]:
+            if pointer_only:
                 # Separate from the close proof. The physical X click must
                 # select a node in a preview whose sandbox still forbids scripts.
                 heading = wait(lambda n: n.name == "Why us" and n.getRoleName() == "heading" and visible(n), "the canvas heading")
