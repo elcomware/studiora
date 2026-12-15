@@ -1,0 +1,26 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+const saved = (page: Page) => page.getByText("All changes saved", { exact: true });
+const heading = (page: Page, name: string) => page.frameLocator("iframe.canvas").getByRole("heading", { name, exact: true });
+const inspectorText = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
+
+test("reviewing a conflicting revision keeps the local draft available", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Concurrent Revision Recovery");
+  await expect(saved(page)).toBeVisible();
+  const elsewhere = await page.context().newPage();
+  await elsewhere.goto(page.url());
+  await expect(saved(elsewhere)).toBeVisible();
+  await heading(elsewhere, "What we do").click();
+  await inspectorText(elsewhere).fill("Heading saved by the other editor");
+  await expect(saved(elsewhere)).toBeVisible();
+
+  await heading(page, "What we do").click();
+  await inspectorText(page).fill("My unsaved local heading");
+  await expect(page.getByRole("status").filter({ hasText: "Changed elsewhere" })).toBeVisible();
+  await page.getByRole("button", { name: /^(Reload|Review conflict)$/ }).click();
+  await expect(page.getByRole("dialog", { name: "Review conflicting edits" })).toBeVisible();
+  await expect(heading(page, "My unsaved local heading")).toBeVisible();
+  await expect(heading(elsewhere, "Heading saved by the other editor")).toBeVisible();
+});
