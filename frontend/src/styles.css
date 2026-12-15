@@ -157,6 +157,7 @@ button .icon { margin-top: -2px; }
 .cmd-results { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 380px; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 .cmd-results li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .cmd-results li[aria-selected="true"] { background: var(--hover); }
+.cmd-no-results { margin: 8px; }
 .cmd-results .soon { font-size: 11px; color: #64748b; white-space: nowrap; }
 
 /* File (backstage) */

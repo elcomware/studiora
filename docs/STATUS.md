@@ -131,16 +131,19 @@ substitute for them.
   landmarks, action names obscured by visible metadata, and a File
   menu role that covered the whole dialog. Contrast, heading, regions,
   action names and File semantics were corrected. The Go-backed Chromium
-  axe run found no violations across 15 authoring surfaces, including
-  setup, outline/Inspector, File/history and common dialogs. Metadata
+  axe run found no violations across 19 authoring surfaces, including
+  setup, outline/Inspector, File/history, common dialogs, the command
+  finder’s empty/no-results/selected states, and preview consent. Metadata
   remains an accessible description. The isolated visitor iframe and
   unaudited combinations are not covered; ACC-EDIT-03/06 stay partly built.
 
 - **UX-14:** All 13 reported ribbon gaps are translated. Tests cover each
   exact caption, searching in English for a French command, and the
-  unchanged content language. The browser also checks French guidance for
-  the typed preview error and the download dialog. Other back-end errors
-  and all permutations of every French window are not counted as covered.
+  unchanged content language. Chromium visits every visible ribbon tab
+  and the settings, templates, hero, source, File/history and export
+  windows in French. It also checks French guidance for the typed preview
+  error and the download dialog. Other back-end error families and every
+  optional window permutation are not counted as covered.
 - **UX-15:** A second start is not triggered by a cold preflight. The
   preview checks prerequisites/cache evidence without writing or fetching;
   its dialog offers Download now or Later and does not guess a size.

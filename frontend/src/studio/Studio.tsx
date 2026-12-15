@@ -599,6 +599,12 @@ export function Studio(props: StudioProps) {
       e.preventDefault();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.defaultPrevented && !e.isComposing &&
+      e.key.toLowerCase() === "k" && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+      e.preventDefault();
+      if (!e.repeat) setPalette(true);
+      return;
+    }
     if (!e.defaultPrevented && !e.isComposing && !e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       if (!e.repeat && expandedWriting.current) setWritingExitBlocked(true);

@@ -44,6 +44,21 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
   await audit(page, "Inspector with selected heading");
 
+  await page.keyboard.press("Control+k");
+  const finder = page.getByRole("searchbox", { name: "Find a command" });
+  await expect(finder).toBeVisible();
+  await audit(page, "command finder empty");
+  await finder.fill("command that has no result here");
+  await audit(page, "command finder without results");
+  await finder.fill("Hero patterns");
+  const results = page.getByRole("dialog", { name: "Find a command", exact: true });
+  const activeOption = results.getByRole("option", { selected: true });
+  await expect(activeOption).toBeVisible();
+  await expect(finder).toHaveAttribute("aria-activedescendant", (await activeOption.getAttribute("id"))!);
+  await audit(page, "command finder with results");
+  await finder.press("Escape");
+  await expect(finder).toBeHidden();
+
   const close = async (title: string) => {
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog).toBeVisible();
@@ -83,6 +98,15 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   await audit(page, "File history");
   await menu.getByRole("menuitem", { name: /^Export…/ }).click();
   await close("Export as…");
+
+  await page.route("**/call/1838017786", route => route.fulfill({ json: {
+    ok: true, preparation: { kind: "download" },
+  } }));
+  await page.getByRole("button", { name: "Live preview", exact: true }).click();
+  const consent = page.getByRole("dialog", { name: "Download for live preview", exact: true });
+  await expect(consent).toBeVisible();
+  await audit(page, "live preview download decision");
+  await consent.getByRole("button", { name: "Later", exact: true }).click();
 
   await page.getByRole("button", { name: "← Projects" }).click();
   await expect(page.getByRole("button", { name: "Open Studio", exact: true })).toBeVisible();

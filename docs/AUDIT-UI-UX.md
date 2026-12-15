@@ -25,7 +25,7 @@ Checked at `f93b8e0` with the same steps.
 | UX-10 | **Partly fixed.** A "Page regions" button | The outline still leaves out the header, the hero and the footer |
 | UX-11 | **Verified in the Phase 3 draft (Chromium).** The canvas remains fixed across tab changes. | Browser geometry at 1024/1366/1920 px, and the save-slot geometry with the settings dialog open. Hosted gate pending. |
 | UX-12 | **Mostly fixed.** The real size is now shown apart | Round "28.7969px" |
-| UX-13 | **No axe violations in the Phase 3 Chromium matrix.** | Launcher, wizard, Studio/Inspector, File, project overview and nine editor surfaces have automated coverage; not an exhaustive audit of every possible dialog state. |
+| UX-13 | **No axe violations in the Phase 3 Chromium matrix.** | Launcher, wizard, Studio/Inspector, File, project overview and thirteen editor surfaces have automated coverage; not an exhaustive audit of every possible dialog state. |
 | UX-14 | **Ribbon and live-preview feedback fixed and tested.** All 13 reported labels are localized. | Tested French command finder and typed Go-origin preview guidance; remaining interface permutations and other back-end error families are not all audited. |
 | UX-15 | **Fixed in the Phase 3 draft.** Localized guidance, separate diagnostics, and a download choice before starting. | Cold/warm prerequisite checks and English/French Chromium consent/error flows; exact native gate pending. |
 | UX-16 | **Merged in #23 (`e18a828`).** The report groups repeat entries, shows their locations, and offers export-folder and next-step actions. | Report unit tests, Go-backed Chromium flow and native opener boundary test |
@@ -214,7 +214,7 @@ For a heading with no limits, the fields show "344px" and "28.7969px" in grey. T
 the launcher, wizard, editor, Inspector, File and the project overview. It
 also found the missing Studio heading/landmark, button names that omitted
 visible metadata, and File's menu role wrapping non-menu content. The wizard
-already had an h1. The green axe matrix covers 15 authoring surfaces,
+already had an h1. The green axe matrix covers 19 authoring surfaces,
 keeps File's command menu inside its existing dialog, and verifies that
 outline metadata still reaches the accessible description. The scriptless
 visitor iframe is not part of the authoring chrome audit. This is not yet
@@ -235,8 +235,11 @@ The wizard and Studio also have no main heading, and the ribbon is outside all p
 regression on the baseline. The added captions now pass, with English names
 retained for search. The Go-backed Chromium check switches the interface
 in Preferences, opens the command finder, and verifies all 13 French
-labels while the authored site remains English. The error and full-window
-audit remains open.
+labels while the authored site remains English. It also visits every
+visible ribbon tab and the settings, templates, hero, source, File/History
+and export windows in French. The preview fixture proves French guidance
+for a real typed backend contract; other error families and rarely used
+window permutations are not claimed.
 
 These ribbon labels stay in English: 2 cells, 3 cells, 4 cells, Footer columns, Social icons, Arrows and dots, Fixed, Overlay on phones, Select header, Select menu, Select footer, Submenus, Timing. Messages from Go are English too.
 

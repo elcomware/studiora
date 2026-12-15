@@ -141,20 +141,6 @@ export function Ribbon(props: {
     };
   }, [showingPeek]);
 
-  const onPalette = useRef(props.onPalette);
-  onPalette.current = props.onPalette;
-  // Ctrl+K opens the command finder, like most editors.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog.managed-dialog[open]")) {
-        e.preventDefault();
-        setPeek(false);
-        onPalette.current(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
   return (
     <div className="ribbon" role="region" aria-label={text("ribbon.title")} ref={root} data-collapsed={props.collapsed}>
       <div className="ribbon-tabs">
@@ -470,6 +456,7 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const box = useRef<HTMLInputElement>(null);
+  const resultsId = useId();
   const all = useMemo(
     () => props.tabs.flatMap((t) => t.groups.flatMap((g) => g.commands.map((c) => ({ c, tab: t, group: g.label })))),
     [props.tabs],
@@ -483,7 +470,15 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
       .slice(0, 8);
   }, [q, all, labels, caption]);
 
-  useEffect(() => box.current?.focus(), []);
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    const input = box.current;
+    input?.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected &&
+        (document.activeElement === document.body || document.activeElement === input)) opener.focus();
+    };
+  }, []);
 
   const choose = (i: number) => {
     const hit = hits[i];
@@ -502,13 +497,15 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
           type="search"
           placeholder={text("ribbon.findHint")}
           aria-label={text("ribbon.find")}
+          aria-controls={q && hits.length ? resultsId : undefined}
+          aria-activedescendant={q && hits[cursor] ? `${resultsId}-${cursor}` : undefined}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
             setCursor(0);
           }}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, hits.length - 1));
+            if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, Math.max(0, hits.length - 1)));
             else if (e.key === "ArrowUp") setCursor((c) => Math.max(c - 1, 0));
             else if (e.key === "Enter") choose(cursor);
             else if (e.key === "Escape") props.onClose();
@@ -516,12 +513,13 @@ function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; on
             e.preventDefault();
           }}
         />
-        {q && (
-          <ul className="cmd-results" role="listbox" aria-label={text("ribbon.commands")}>
-            {hits.length === 0 && <li className="muted">{text("ribbon.noCommand")}</li>}
+        {q && hits.length === 0 && <p className="cmd-no-results muted" role="status">{text("ribbon.noCommand")}</p>}
+        {!!q && hits.length > 0 && (
+          <ul id={resultsId} className="cmd-results" role="listbox" aria-label={text("ribbon.commands")}>
             {hits.map(({ c, tab, group }, i) => (
               <li
                 key={tab.id + c.id}
+                id={`${resultsId}-${i}`}
                 role="option"
                 aria-selected={i === cursor}
                 aria-description={capabilityDescription(c, labels)}

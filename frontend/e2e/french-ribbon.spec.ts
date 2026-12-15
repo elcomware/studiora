@@ -36,4 +36,48 @@ test("French Studio finds the reported labels by English and shows the translate
   }
   await search.press("Escape");
   await expect(search).toBeHidden();
+
+  // Check rendered controls too, rather than only the search dictionary.
+  const leakedLabels = /\b(?:[234] cells|Footer columns|Social icons|Arrows and dots|Fixed|Overlay on phones|Select header|Select menu|Select footer|Submenus|Timing)\b/i;
+  const tabs = page.getByRole("tablist", { name: "Ruban", exact: true }).getByRole("tab");
+  for (const id of await tabs.evaluateAll(elements => elements.map(element => element.id))) {
+    const tab = page.locator(`#${id}`);
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#ribbon-panel")).not.toContainText(leakedLabels);
+  }
+
+  for (const [source, label] of [
+    ["Website settings", "Réglages du site"],
+    ["Page settings", "Réglages de la page"],
+    ["Templates and parts", "Modèles et parties"],
+    ["Hero patterns", "Compositions de bannière"],
+  ]) {
+    await page.keyboard.press("Control+k");
+    await search.fill(source);
+    const option = page.getByRole("option").first();
+    await expect(option, source).toBeVisible();
+    await option.click();
+    const dialog = page.getByRole("dialog", { name: label, exact: true });
+    await expect(dialog, source).toBeVisible();
+    await expect(dialog).not.toContainText(leakedLabels);
+    await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+  }
+
+  const frame = page.frameLocator("iframe.canvas");
+  await frame.getByRole("heading", { name: "What we do", exact: true }).click();
+  await page.locator('[data-command="view-element-source"]').click();
+  const source = page.getByRole("dialog", { name: "Code source de l’élément", exact: true });
+  await expect(source).toBeVisible();
+  await source.getByRole("button", { name: "Fermer", exact: true }).click();
+  const file = page.getByRole("button", { name: "Fichier", exact: true });
+  await file.click();
+  const backstage = page.getByRole("dialog", { name: "Fichier", exact: true });
+  await expect(backstage.getByRole("region", { name: "Projets récents", exact: true })).toBeVisible();
+  await backstage.getByRole("menuitem", { name: /^Historique/ }).click();
+  await expect(backstage.getByRole("region", { name: "Historique", exact: true })).toBeVisible();
+  await backstage.getByRole("menuitem", { name: /^Exporter…/ }).click();
+  const exported = page.getByRole("dialog", { name: "Exporter sous…", exact: true });
+  await expect(exported).toBeVisible();
+  await exported.getByRole("button", { name: "Fermer", exact: true }).click();
 });
