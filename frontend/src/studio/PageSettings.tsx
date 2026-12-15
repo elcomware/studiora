@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { copyPageLayout, templateFor } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
@@ -12,6 +12,10 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
   const { text } = useText();
   const tabId = useId();
   const [activeTab, setActiveTab] = useState("page");
+  const tabList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    tabList.current?.closest(".studio-tool-body")?.scrollTo({ top: 0 });
+  }, [activeTab]);
   const tabs: { id: string; label: string; icon: IconName }[] = [
     { id: "page", label: text("studio.page"), icon: "page" },
     { id: "navigation", label: text("studio.pageMenuSection"), icon: "menu" },
@@ -27,7 +31,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
     <div className="page-settings-fields">
-      <div className="page-settings-tabs" role="tablist" aria-label={text("tool.pageSettings")}
+      <div ref={tabList} className="page-settings-tabs" role="tablist" aria-label={text("tool.pageSettings")}
         onKeyDown={(event) => {
           const index = tabs.findIndex((tab) => event.target === document.getElementById(`${tabId}-${tab.id}`));
           if (index < 0) return;

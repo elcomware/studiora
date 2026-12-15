@@ -8,12 +8,14 @@ full workspace with recent projects, New, Open, save, preview and export.
 
 The ribbon stays one row high. As available space shrinks, individual groups
 collapse to named menus while the remaining groups keep their commands visible.
-At the narrowest widths, **More groups** opens the remaining named menus. Escape returns from the command list to its group, or closes
-the group menu. Use **Ctrl+F1** to fold the whole ribbon.
+At the narrowest widths, **More groups** opens the remaining named menus.
+Flyouts fit their commands. Use the circled Back arrow or Escape to move up
+a level, and the lower-right chevron or **Ctrl+F1** to fold the ribbon.
 
 Settings, galleries, and quick actions use different dialog widths. The title
 and Close button stay visible while the fields scroll. Page Settings keeps
 page details and layout, menu placement, and search/sharing in separate tabs.
+The window stays in place when switching tabs; only the fields change.
 Use Left/Right or Home/End within those tabs.
 
 - Use **Container** for stacked, horizontal or constrained groups, and for

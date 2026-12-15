@@ -33,13 +33,17 @@ dialog.file-menu.file-backstage {
 }
 .file-backstage .file-backstage-top { padding: 16px 12px 12px; }
 .file-backstage .file-backstage-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 4px 9px;
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  color: var(--accent);
+  background: transparent;
+  border-color: transparent;
+  border-radius: 2px;
 }
+.file-backstage .file-backstage-back:hover { background: var(--hover); border-color: var(--line); }
 .file-backstage:dir(rtl) .file-backstage-back svg { transform: scaleX(-1); }
 .file-backstage .file-menu-items {
   width: auto;

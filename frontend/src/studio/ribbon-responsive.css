@@ -39,29 +39,39 @@
 .ribbon-group-popup {
   position: fixed;
   z-index: 52;
-  width: min(320px, calc(100vw - 16px));
+  inline-size: max-content;
+  max-inline-size: min(218px, calc(100vw - 12px));
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 5px;
+  padding: 2px;
   border: 1px solid var(--pressed-line);
+  border-radius: 2px;
   background: var(--surface);
-  box-shadow: 0 6px 18px rgb(26 34 50 / 20%);
+  box-shadow: 0 3px 10px rgb(26 34 50 / 16%);
 }
 .ribbon-popup-heading {
-  display: flex; align-items: center; gap: 5px; min-height: 26px;
-  padding: 2px 4px; margin-block-end: 4px; border-block-end: 1px solid var(--line);
+  display: flex; align-items: center; gap: 4px; min-height: 22px;
+  padding: 0 4px 2px; margin-block-end: 2px; border-block-end: 1px solid var(--line);
+  font-size: 11px;
 }
-.ribbon-popup-heading button { padding: 2px 4px; }
-.ribbon-popup-commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.ribbon-popup-heading strong { min-inline-size: 0; overflow-wrap: anywhere; }
+.ribbon .ribbon-popup-back {
+  display: grid; place-items: center; flex: none;
+  inline-size: 20px; block-size: 20px; padding: 0;
+  background: transparent; border-color: transparent; color: var(--accent);
+}
+.ribbon-popup-back:dir(rtl) .back-arrow { transform: scaleX(-1); }
+.ribbon-popup-commands, .ribbon-popup-groups { display: grid; }
 .ribbon .ribbon-popup-commands .cmd {
-  max-width: none; min-width: 0; min-height: 32px; padding: 4px; text-align: start;
-  align-items: center; justify-content: flex-start; white-space: normal;
+  max-width: none; min-width: 0; min-height: 25px; padding: 2px 5px; text-align: start;
+  align-items: center; justify-content: flex-start; white-space: normal; gap: 5px;
 }
-.ribbon-popup-groups { display: grid; gap: 2px; }
-.ribbon .ribbon-popup-groups button {
+.ribbon-popup-commands .cmd > span { text-align: start; overflow-wrap: anywhere; }
+.ribbon-popup-groups button {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: 8px; min-height: 30px; padding: 4px 6px; text-align: start; border-color: transparent;
+  gap: 5px; min-height: 25px; padding: 2px 5px; text-align: start; border-color: transparent;
 }
+.ribbon-popup-groups button span { min-inline-size: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .ribbon .ribbon-tabs [role="tab"] { padding-inline: 6px; }
   .ribbon .ribbon-tablist > :not(.contextual) + .contextual { margin-inline-start: 0; }

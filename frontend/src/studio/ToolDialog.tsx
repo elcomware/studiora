@@ -11,6 +11,7 @@ export function ToolDialog(props: {
   hint?: string;
   size?: "compact" | "standard" | "gallery";
   icon?: IconName;
+  stable?: boolean;
   focusId?: string;
   onClose: () => void;
   status?: ReactNode;
@@ -23,7 +24,7 @@ export function ToolDialog(props: {
   const label = text("common.close");
   return (
     <ModalSurface
-      className={`studio-tool-dialog studio-tool-${props.size ?? "standard"}`}
+      className={`studio-tool-dialog studio-tool-${props.size ?? "standard"}${props.stable ? " studio-tool-stable" : ""}`}
       labelledBy={`${id}-title`}
       describedBy={hint ? `${id}-hint` : undefined}
       focusId={props.focusId ?? `${id}-close`}

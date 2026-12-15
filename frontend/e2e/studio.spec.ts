@@ -1233,7 +1233,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // the visible page title in the canvas.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
-  await tool.getByRole("tab", { name: "Search and sharing" }).click();
+  await tool.locator("summary", { hasText: "Search and sharing" }).press("Enter");
   const publicAddress = tool.getByLabel("Public website address");
   await publicAddress.fill("https://bakery.example.test/shop/");
   await expect(page.getByText("All changes saved")).toBeVisible();

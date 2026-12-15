@@ -966,6 +966,7 @@ export function Studio(props: StudioProps) {
         {tool && (
           <ToolDialog
             key={tool.panel}
+            stable={tool.panel === "page-settings"}
             size={["containers", "hero-patterns", "template-gallery", "structure", "assets"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
             icon={tool.panel === "page-settings" ? "page" : tool.panel === "template-gallery" ? "template" :

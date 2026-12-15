@@ -15,6 +15,13 @@
 .modal.studio-tool-compact { --tool-width: 460px; }
 .modal.studio-tool-gallery { --tool-width: 860px; }
 .modal.studio-tool-dialog[open] { display: flex; flex-direction: column; }
+/* A tabbed form is one workspace; the chosen pane must not resize it. */
+.modal.studio-tool-stable {
+  block-size: min(560px, calc(100vh - 28px));
+  block-size: min(560px, calc(100dvh - 28px));
+}
+.studio-tool-stable .studio-tool-body { flex: 1 1 auto; scrollbar-gutter: stable; }
+
 .studio-tool-header {
   display: flex;
   align-items: flex-start;

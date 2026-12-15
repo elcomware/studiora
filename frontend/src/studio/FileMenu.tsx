@@ -7,6 +7,7 @@ import { askConfirm, askText } from "../dialogs";
 import { Icon, type IconName } from "./icons";
 import type { Live } from "./live";
 import { version } from "../../package.json";
+import { BackArrow } from "./BackArrow";
 import "./file-menu.css";
 
 // File replaces the workspace while project-level commands are open. The
@@ -110,9 +111,8 @@ export function FileMenu(props: {
       <div className="file-menu-body" role="menu" aria-label={text("ribbon.file")}>
         <div className="file-backstage-sidebar">
           <header className="file-backstage-top">
-            <button ref={back} type="button" className="file-backstage-back" onClick={() => close.current()}>
-              <Icon name="back" size={17} />
-              {text("common.back")}
+            <button ref={back} type="button" className="file-backstage-back" aria-label={text("common.back")} title={text("common.back")} onClick={() => close.current()}>
+              <BackArrow size={21} />
             </button>
           </header>
           <nav className="file-menu-items" aria-label={text("ribbon.file")} onKeyDown={onKeyDown}>

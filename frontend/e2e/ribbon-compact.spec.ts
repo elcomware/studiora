@@ -11,6 +11,14 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   const tab = (name: string) => ribbon.getByRole("tab", { name, exact: true });
   await tab("Insert").click();
   const panel = page.locator("#ribbon-panel");
+  const toggle = page.getByRole("button", { name: "Collapse ribbon", exact: true });
+  const tileRow = panel.locator(".ribbon-groups");
+  const tabRow = (await page.locator(".ribbon-tabs").boundingBox())!;
+  const toggleBox = (await toggle.boundingBox())!;
+  const controls = (await tileRow.boundingBox())!;
+  expect(toggleBox.y).toBeGreaterThan(tabRow.y + tabRow.height);
+  expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(controls.y + controls.height + 2);
+  expect(toggleBox.x).toBeGreaterThan(controls.x + controls.width - 4);
   const scrollX = (el: HTMLElement) => el.scrollWidth - el.clientWidth;
   expect(await panel.evaluate(scrollX)).toBeLessThanOrEqual(1);
   expect(await panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
@@ -31,6 +39,9 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   await popup.getByRole("button", { name: "Place widget area", exact: true }).click();
   const list = page.getByRole("region", { name: "Place widget area", exact: true });
   await expect(list.getByRole("button", { name: "In the header", exact: true })).toBeVisible();
+  const compactMenu = (await list.boundingBox())!;
+  expect(compactMenu.width).toBeLessThan(235);
+  expect(compactMenu.x + compactMenu.width).toBeLessThanOrEqual(340 - 4);
   await page.keyboard.press("Escape");
   await expect(popup).toBeVisible();
   await expect(popup.getByRole("button", { name: "Place widget area", exact: true })).toBeFocused();

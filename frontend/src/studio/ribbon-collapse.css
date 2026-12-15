@@ -1,11 +1,14 @@
+.ribbon-dock { position: relative; min-block-size: 22px; }
+.ribbon .ribbon-panel { padding-inline-end: 30px; }
 .ribbon .ribbon-collapse-toggle {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-end: 3px;
   display: grid;
   place-items: center;
-  flex: 0 0 24px;
-  align-self: center;
-  height: 23px;
+  inline-size: 22px;
+  block-size: 20px;
   padding: 0;
-  margin-inline: 3px;
   border-radius: 2px;
   color: var(--text);
 }
@@ -13,9 +16,15 @@
 .ribbon[data-collapsed="true"] .ribbon-collapse-toggle .icon { transform: rotate(90deg); }
 .ribbon[data-collapsed="true"] .ribbon-collapse-toggle[aria-expanded="true"] .icon { transform: none; }
 .ribbon .ribbon-panel[hidden] { display: none; }
-.ribbon .ribbon-panel-peek {
+/* Keep the same lower-edge control when the commands are folded. A temporary
+   ribbon replaces that slim rail as an overlay, never pushing the canvas. */
+.ribbon[data-collapsed="true"] { padding-block-end: 24px; }
+.ribbon[data-collapsed="true"] .ribbon-dock {
   position: absolute;
-  inset: 100% 0 auto;
+  inset: calc(100% - 24px) 0 auto;
+  min-block-size: 24px;
+}
+.ribbon-dock-peek {
   z-index: 25;
   background: var(--surface);
   border-block-end: 1px solid var(--line);

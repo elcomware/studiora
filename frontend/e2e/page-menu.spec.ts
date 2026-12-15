@@ -53,7 +53,20 @@ test("property dialogs keep navigation, editing controls and save status separat
   const tabs = dialog.getByRole("tablist", { name: "Page settings" });
   await expect(tabs.getByRole("tab", { name: "Page", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByRole("tabpanel", { name: "Page", exact: true }).getByLabel("Title")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 490 });
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 490 }]) {
+    await page.setViewportSize(size);
+    const baseTab = tabs.getByRole("tab", { name: "Page", exact: true });
+    await baseTab.click();
+    const frame = await dialog.boundingBox();
+    const tabBar = await tabs.boundingBox();
+    const footer = await dialog.getByRole("status").boundingBox();
+    for (const label of ["Navigation menus", "Search and sharing"]) {
+      await tabs.getByRole("tab", { name: label }).click();
+      expect(await dialog.boundingBox()).toEqual(frame);
+      expect(await tabs.boundingBox()).toEqual(tabBar);
+      expect(await dialog.getByRole("status").boundingBox()).toEqual(footer);
+    }
+  }
   const pageTab = tabs.getByRole("tab", { name: "Page", exact: true });
   await pageTab.focus();
   await page.keyboard.press("End");

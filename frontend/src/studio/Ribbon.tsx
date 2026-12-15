@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
+import { BackArrow } from "./BackArrow";
 import { useText } from "../i18n/InterfaceLanguage";
 import { commandMatcher } from "../i18n/ribbon";
 import "./ribbon-collapse.css";
@@ -189,18 +190,6 @@ export function Ribbon(props: {
           ))}
         </div>
         <div className="grow" />
-        <button
-          type="button"
-          className="ribbon-collapse-toggle"
-          aria-label={collapseLabel}
-          aria-controls="ribbon-panel"
-          aria-expanded={showingPanel}
-          aria-keyshortcuts="Control+F1"
-          title={`${collapseLabel} (Ctrl+F1)`}
-          onClick={() => { setPeek(false); props.onToggleCollapsed(); }}
-        >
-          <Icon name={showingPeek ? "pin" : "forward"} size={14} />
-        </button>
         {props.trailing}
         {props.onHelp && (
           <button className="ribbon-help" aria-label={text("common.help")} title={text("ribbon.help")} onClick={() => { setPeek(false); props.onHelp?.(); }}>
@@ -210,9 +199,9 @@ export function Ribbon(props: {
         {props.fileOpen && props.fileMenu}
       </div>
       {props.palette && <CommandSearch tabs={props.tabs} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
-      {
+      <div className={showingPeek ? "ribbon-dock ribbon-dock-peek" : "ribbon-dock"}>
         <div
-          className={showingPeek ? "ribbon-panel ribbon-panel-peek" : "ribbon-panel"}
+          className="ribbon-panel"
           id="ribbon-panel"
           role="tabpanel"
           aria-labelledby={`tab-${tab.id}`}
@@ -239,7 +228,19 @@ export function Ribbon(props: {
             {fit.includes("x") && <GroupPopup more={groups.filter((_, i) => fit[i] === "x")} />}
           </div>
         </div>
-      }
+        <button
+          type="button"
+          className="ribbon-collapse-toggle"
+          aria-label={collapseLabel}
+          aria-controls="ribbon-panel"
+          aria-expanded={showingPanel}
+          aria-keyshortcuts="Control+F1"
+          title={`${collapseLabel} (Ctrl+F1)`}
+          onClick={() => { setPeek(false); props.onToggleCollapsed(); }}
+        >
+          <Icon name={showingPeek ? "pin" : "forward"} size={14} />
+        </button>
+      </div>
       {showingPanel && <div className="ribbon-measuring" aria-hidden="true">
         <div className="ribbon-measuring-row" ref={ruler}>
           {groups.map((group) => <FullGroup key={group.label} group={group} measuring />)}
@@ -291,25 +292,32 @@ function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
   const popup = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState({ top: 0, left: 0, minWidth: 0 });
   const chosen = group ?? more?.find((g) => g.label === active);
   const name = group ? caption(group.label) : text("ribbon.moreGroups");
   const panelName = chosen ? caption(chosen.label) : name;
   const reset = () => { setOpen(false); setActive(null); };
 
   useLayoutEffect(() => {
-    if (!open) return;
+    const anchor = trigger.current;
+    const surface = popup.current;
+    if (!open || !anchor || !surface) return;
     const place = () => {
-      const rect = trigger.current?.getBoundingClientRect();
-      if (!rect) return;
-      const width = Math.min(320, window.innerWidth - 16);
-      const anchor = getComputedStyle(trigger.current!).direction === "rtl" ? rect.right - width : rect.left;
-      setPosition({ top: rect.bottom + 4, left: Math.max(8, Math.min(anchor, window.innerWidth - width - 8)) });
+      const rect = anchor.getBoundingClientRect();
+      const available = Math.max(0, window.innerWidth - 12);
+      const minWidth = Math.min(Math.ceil(rect.width), available);
+      const width = Math.max(minWidth, surface.getBoundingClientRect().width);
+      const edge = getComputedStyle(anchor).direction === "rtl" ? rect.right - width : rect.left;
+      const next = { top: rect.bottom + 2, left: Math.max(6, Math.min(edge, window.innerWidth - width - 6)), minWidth };
+      setPosition((before) => before.top === next.top && before.left === next.left && before.minWidth === next.minWidth ? before : next);
     };
     place();
+    const observer = new ResizeObserver(place);
+    observer.observe(surface);
+    observer.observe(anchor);
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [open]);
+    return () => { observer.disconnect(); window.removeEventListener("resize", place); };
+  }, [open, panelName]);
 
   const returnGroup = useRef<string | null>(null);
   useEffect(() => {
@@ -365,7 +373,7 @@ function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
         if ((event.target as Element).closest("button.cmd:not(:disabled)")) reset();
       }}>
       <div className="ribbon-popup-heading">
-        {more && active && <button type="button" onClick={back} aria-label={text("common.back")}><Icon name="back" size={14} /></button>}
+        {more && active && <button className="ribbon-popup-back" type="button" onClick={back} aria-label={text("common.back")} title={text("common.back")}><BackArrow size={16} /></button>}
         <strong>{panelName}</strong>
       </div>
       {chosen ? <div className="ribbon-popup-commands">
