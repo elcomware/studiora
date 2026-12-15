@@ -47,9 +47,24 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		issues = append(issues, design.Issue{Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
 	}
 	if site := src.Design.Site; site != nil {
+		if site.Language != "" {
+			issues = append(issues, design.Issue{Path: "site.language", Message: "Visitors will see the language configured in Drupal. Set the site's language in Drupal after installing the theme."})
+		}
+		if site.Direction != "" {
+			issues = append(issues, design.Issue{Path: "site.direction", Message: "Drupal uses the text direction of the active language. Set that language's direction in Drupal; the theme cannot set it for the site."})
+		}
+		if site.Icon != "" {
+			issues = append(issues, design.Issue{Path: "site.icon", Message: "The design's browser tab icon is not activated by this theme. Set the favicon in Drupal's theme settings after installation."})
+		}
+		if site.Thumbnail != "" {
+			issues = append(issues, design.Issue{Path: "site.thumbnail", Message: "The design's preview image is not installed as the theme thumbnail. Add a preview image to the installed theme if you want it shown in the theme picker."})
+		}
 		if site.CustomCSS != "" || site.CustomJS != "" {
 			issues = append(issues, design.Issue{Path: "site", Message: "Drupal theme export does not include custom site CSS or JavaScript."})
 		}
+	}
+	if src.Design.Tokens.ScrollToTop {
+		issues = append(issues, design.Issue{Path: "tokens.scrollToTop", Message: "The exported theme does not add a back-to-top link. Add one in your Drupal layout if visitors should be able to return to the top of the page."})
 	}
 	return issues
 }
