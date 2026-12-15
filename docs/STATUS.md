@@ -69,6 +69,11 @@ substitute for them.
   Its browser checks force a rejected older snapshot with a newer edit and
   drop the acknowledgement after a real completed write. Both failed on
   main before extraction and passed locally with the real Go API afterward.
+- Browser tab close with pending edits now asks before leaving; dismissing
+  the native browser prompt gives the editor time to save. The Chromium
+  test closes and reopens the project to check that the last edit survived.
+  This does not guarantee a final save when a user confirms immediate exit
+  or the browser process is forced to stop.
 - Desktop normal close and safe conflict resolution are not yet verified.
   Do not consider DATA-03/04/05 or UX-08 closed.
 

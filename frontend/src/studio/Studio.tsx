@@ -212,6 +212,28 @@ export function Studio(props: StudioProps) {
     shell().then((s) => setBrowser(s.browser));
   }, []);
 
+  // A browser cannot wait for a Go request once its tab is gone. While
+  // anything is pending, start a save and let the browser ask before leaving.
+  // Normal native window closure is handled separately by the host.
+  useEffect(() => {
+    if (!browser) return;
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (statusRef.current === "saved") return;
+      requestSave();
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const hide = () => {
+      if (document.visibilityState === "hidden") requestSave();
+    };
+    window.addEventListener("beforeunload", leaving);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("beforeunload", leaving);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [browser, requestSave, statusRef]);
+
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
     setSelectedState(path);
