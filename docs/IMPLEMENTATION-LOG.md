@@ -20,6 +20,8 @@ For each reply, fill **Reviewer response / evidence** with an answer and a commi
 
 | LOG-010 | Alpha readiness · Open | Stock packages must say Studiora and launch from a clean install. Compile-only release CI is insufficient. | Verified in source: `build/windows/Taskfile.yml` invokes NSIS without replacing the `My Product` default; MSIX and Linux launch metadata also retain placeholders, and nFPM uses a Wails homepage and environment-derived maintainer. | — | In a packaging-only pass after the safety and product gates, make supported Windows/Linux recipes reproducible and verify identity, checksums, exact commit, clean install and edit/save/reopen on the actual packages. Do not publish or sign with unapproved credentials. |
 
+| LOG-011 | Phase 1B · Open | The expanded text editor may hold unapplied text outside the close guard; recovered drafts can autosave after the first edit despite the Save-to-apply badge. | Source finding on `4f79f3a`, not a native runtime finding. The existing native close test edits the Inspector and the expanded writer test presses Apply before checking disk. | — | Add distinct expanded-writer close tests; preserve staged text and do not implicitly publish a recovered draft. Retire a superseded browser journal only after an acknowledged explicit save. |
+
 ## Phase 1 verification plan
 
 - Browser close proof: the same browser-shell test in Chromium closed without a warning before the fix; at `da622c4`, cancelling the prompt allows the real Go save and reopening shows the new heading. Abrupt termination, explicit discard and native window close are not covered by that result.
