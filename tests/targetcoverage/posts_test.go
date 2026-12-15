@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"studiora/internal/adapters/targets/html"
-	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/domain/design"
 	"studiora/internal/ports"
 )
@@ -95,10 +94,13 @@ func checkS7Vocabulary(t *testing.T, target ports.Target, kind design.NodeType) 
 		}
 	}
 	src.Design.Templates = append(src.Design.Templates, tpl)
-	wp := target.Info().ID == wordpress.ID
-	src.Preview = !wp
-	out := compile(t, target, src)
 	owner := "template:" + tpl.ID + position
+	if reportedNode(target, src, owner, string(kind)) && target.Info().ID != html.ID {
+		return true
+	}
+	src.Preview = target.Info().ID == html.ID
+	out := compile(t, target, src)
+	wp := isBlockTheme(out, src.Slug)
 	want := sample.canvas
 	if wp {
 		if reported(target, src, owner, string(kind)) {
@@ -148,7 +150,7 @@ func checkS7Vocabulary(t *testing.T, target ports.Target, kind design.NodeType) 
 }
 
 func TestS7ExportsKeepSamplesInCanvas(t *testing.T) {
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			src := vocabularySource(t)
 			src.Design.Templates = append(src.Design.Templates,
@@ -183,7 +185,7 @@ func TestS7ExportsKeepSamplesInCanvas(t *testing.T) {
 }
 
 func TestS7MegaMenuIsCompiledOrReported(t *testing.T) {
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			src := vocabularySource(t)
 			src.Design.Menus[0].Items[0].Items = []design.MenuItem{
@@ -195,7 +197,7 @@ func TestS7MegaMenuIsCompiledOrReported(t *testing.T) {
 			n := design.Node{Type: design.NodeMenu, Props: map[string]string{"menu": "vocabulary-menu", "submenu": "mega"}}
 			owner := placeVocabulary(src.Design, n)
 			out := compile(t, target, src)
-			if reported(target, src, owner, "submenu") {
+			if reportedNode(target, src, owner, "submenu") {
 				return
 			}
 			page := compiledPage(t, target, out, src.Slug)

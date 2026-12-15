@@ -1,4 +1,4 @@
-// Package targetcoverage guards the fields shared by the design and both targets.
+// Package targetcoverage guards features across every available target.
 package targetcoverage
 
 import (
@@ -8,22 +8,45 @@ import (
 	"image"
 	"image/png"
 	"maps"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
-	"studiora/internal/adapters/targets/html"
 	"studiora/internal/adapters/targets/stylecss"
-	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/bootstrap"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 	"studiora/starters"
 )
 
-var targets = []ports.Target{html.Target{}, wordpress.Target{}}
+func registeredTargets(t *testing.T) []ports.Target {
+	t.Helper()
+	dir := t.TempDir()
+	service, err := bootstrap.Build(bootstrap.Paths{Config: filepath.Join(dir, "config"), Cache: filepath.Join(dir, "cache")}, nil, nil)
+	if err != nil {
+		t.Fatalf("build the application target registry: %v", err)
+	}
+	t.Cleanup(service.Shutdown)
+	out := []ports.Target{}
+	for _, info := range service.Targets.List() {
+		if info.Status == ports.TargetPlanned {
+			continue
+		}
+		target, err := service.Targets.Get(info.ID)
+		if err != nil {
+			t.Fatalf("resolve registered target %s: %v", info.ID, err)
+		}
+		out = append(out, target)
+	}
+	if len(out) == 0 {
+		t.Fatal("the application registered no available targets")
+	}
+	return out
+}
 
 const backgroundClip = "https://example.com/background.webm"
 
@@ -90,7 +113,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"animation":                {"rise", "animation-name: studiora-enter-rise"},
 		"animationDelay":           {"600", "animation-delay: 600ms"},
 	}
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for _, field := range slices.Sorted(maps.Keys(design.StyleProps)) {
 				t.Run(field, func(t *testing.T) {
@@ -112,11 +135,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					case "gradientFrom", "gradientTo", "gradientAngle":
 						from, to := src.Design.Tokens.Base.Text, src.Design.Tokens.Base.Background
 						props = map[string]string{"gradientFrom": from, "gradientTo": to, "gradientAngle": "135"}
-						prefix := "--color-"
-						if target.Info().ID == wordpress.ID {
-							prefix = "--wp--preset--color--"
-						}
-						s.declaration = design.GradientImage("var("+prefix+from+")", "var("+prefix+to+")", "135")
+						s.declaration = design.GradientImage("var(--color-"+from+")", "var(--color-"+to+")", "135")
 					case "backgroundOverlay", "backgroundOverlayOpacity":
 						props = map[string]string{"backgroundOverlay": src.Design.Tokens.Base.Text, "backgroundOverlayOpacity": "45"}
 					case "texture", "textureTone":
@@ -127,7 +146,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
 					out := compile(t, target, src)
-					if reported(target, src, nodePath, field) {
+					if reported(target, src, nodePath, field) || reported(target, src, "page:"+page.ID, "") {
 						return
 					}
 					if field == "backgroundVideo" {
@@ -135,7 +154,8 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 							strings.Contains(out.markup, "autoplay muted loop playsinline") {
 							return
 						}
-					} else if strings.Contains(out.markup, stylecss.Class(node)) && hasRule(out.css, stylecss.Class(node), s.declaration) {
+					} else if strings.Contains(out.markup, stylecss.Class(node)) && (hasRule(out.css, stylecss.Class(node), s.declaration) ||
+						hasRule(out.css, stylecss.Class(node), strings.ReplaceAll(s.declaration, "--color-", "--wp--preset--color--"))) {
 						return
 					}
 					t.Errorf("%s neither compiled %s nor reported it at %s", target.Info().ID, field, nodePath)
@@ -151,7 +171,7 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 		"customCss": `.contract-example { outline-width: 7px; }`, "customJs": `document.body.dataset.contract = 'ran';`,
 	}
 	fields := reflect.TypeFor[design.Site]()
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for i := range fields.NumField() {
 				field, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
@@ -174,8 +194,20 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 					}
 					if field == "storefront" {
 						src := source(t)
-						src.Design.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "page"}}
-						if !reported(target, src, "site.storefront", "") {
+						src.Design.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "index"}}
+						if reported(target, src, "site.storefront", "") {
+							return
+						}
+						const sentinel = "Coverage storefront layout chosen"
+						for i := range src.Design.Templates {
+							if src.Design.Templates[i].ID == "index" {
+								src.Design.Templates[i].Nodes = append(src.Design.Templates[i].Nodes, design.Node{
+									Type: design.NodeHeading, Props: map[string]string{"text": sentinel, "level": "2"},
+								})
+							}
+						}
+						out := compile(t, target, src)
+						if !strings.Contains(string(out.files["coverage/templates/archive-product.html"]), sentinel) {
 							t.Fatal("target silently dropped the storefront layout assignment")
 						}
 						return
@@ -207,14 +239,17 @@ func verifySiteSEO(t *testing.T, target ports.Target) {
 	src := source(t)
 	const base = "https://example.test/site/"
 	src.Design.Site = &design.Site{SEO: &design.SiteSEO{BaseURL: base, ShareImage: "assets/preview.png"}}
+	if reported(target, src, "site.seo", "") {
+		return
+	}
 	out := compile(t, target, src)
-	switch target.Info().ID {
-	case html.ID:
+	switch {
+	case len(out.files["coverage/sitemap.xml"]) > 0:
 		if !strings.Contains(out.markup, `rel="canonical" href="`+base+`"`) ||
 			!strings.Contains(out.markup, base+"assets/preview.png") || !strings.Contains(string(out.files["coverage/sitemap.xml"]), base) {
 			t.Fatal("static site did not compile the public address and default share image")
 		}
-	case wordpress.ID:
+	case len(out.files["coverage/studiora-seo.php"]) > 0:
 		want := base64.StdEncoding.EncodeToString([]byte(`{"enabled":true,"image":"assets/preview.png"}`))
 		if !strings.Contains(string(out.files["coverage/studiora-seo.php"]), want) || !reported(target, src, "site.seo.baseUrl", "") {
 			t.Fatal("WordPress did not compile the default share image and report its native public address")
@@ -225,7 +260,7 @@ func verifySiteSEO(t *testing.T, target ports.Target) {
 }
 
 func TestRegionFieldsAreCompiledOrReported(t *testing.T) {
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			src := source(t)
 			for i := range src.Design.Parts {
@@ -238,10 +273,10 @@ func TestRegionFieldsAreCompiledOrReported(t *testing.T) {
 				src.Design.Templates[i].Sidebar = &design.TemplateSidebar{Part: "evidence-side", Side: "right", Height: "full"}
 			}
 			out := compile(t, target, src)
-			if !strings.Contains(out.markup, "studiora-header-overlay") && !reported(target, src, "part:header", "overlay") {
+			if !strings.Contains(out.markup, "studiora-header-overlay") && !reported(target, src, "part:header", "overlay") && !reported(target, src, "part:header", "") {
 				t.Error("part:header.overlay is neither compiled nor reported")
 			}
-			if !(strings.Contains(out.markup, "sidebar-full") && hasRule(out.css, "sidebar-full", "100vh")) && !reported(target, src, "template:index", "height") {
+			if !(strings.Contains(out.markup, "sidebar-full") && hasRule(out.css, "sidebar-full", "100vh")) && !reported(target, src, "template:index", "height") && !reported(target, src, "template:index", "") {
 				t.Error("template:index sidebar.height is neither compiled nor reported")
 			}
 		})
@@ -280,6 +315,9 @@ type output struct {
 
 func compile(t *testing.T, target ports.Target, src ports.Source) output {
 	t.Helper()
+	if target.Info().ExportOnly {
+		src.Live = false
+	}
 	bundles, err := target.Compile(src)
 	if err != nil {
 		t.Fatalf("compile valid probe: %v", err)
@@ -289,7 +327,7 @@ func compile(t *testing.T, target ports.Target, src ports.Source) output {
 	for _, bundle := range bundles {
 		for file, body := range bundle.Files {
 			files[file] = body
-			if strings.HasSuffix(file, ".html") || strings.HasSuffix(file, ".php") || strings.HasSuffix(file, "/pages.json") {
+			if strings.HasSuffix(file, ".html") || strings.HasSuffix(file, ".php") || strings.HasSuffix(file, "/pages.json") || strings.HasSuffix(file, ".xml") || strings.HasSuffix(file, ".twig") {
 				markup.Write(body)
 			}
 			switch {
@@ -319,8 +357,18 @@ func hasRule(css, class, declaration string) bool {
 	return false
 }
 
+func compatibility(target ports.Target, src ports.Source) []design.Issue {
+	if target.Info().ExportOnly {
+		src.Live = false
+	}
+	return target.Compatibility(src)
+}
+
 func reported(target ports.Target, src ports.Source, path, field string) bool {
-	return slices.ContainsFunc(target.Compatibility(src), func(issue design.Issue) bool {
+	return slices.ContainsFunc(compatibility(target, src), func(issue design.Issue) bool {
+		if strings.TrimSpace(issue.Message) == "" {
+			return false
+		}
 		if field == "" {
 			return issue.Path == path
 		}
@@ -344,4 +392,19 @@ func siteSettingApplied(field, value string, out output, assets map[string][]byt
 		return bytes.Equal(out.files["coverage/studiora-custom.js"], []byte(value)) && strings.Contains(out.markup, "studiora-custom.js") && strings.Contains(out.markup, "defer")
 	}
 	return false
+}
+
+// A precise owner report also covers nodes the adapter does not install at all.
+// A broad target-level or site-level message cannot excuse an omitted node.
+func reportedNode(target ports.Target, src ports.Source, node, field string) bool {
+	if reported(target, src, node, field) {
+		return true
+	}
+	owner, _, nested := strings.Cut(node, "/")
+	return nested && (strings.HasPrefix(owner, "page:") || strings.HasPrefix(owner, "part:") ||
+		strings.HasPrefix(owner, "template:")) && reported(target, src, owner, "")
+}
+
+func isBlockTheme(out output, slug string) bool {
+	return len(out.files[slug+"/theme.json"]) > 0
 }

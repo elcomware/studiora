@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"studiora/internal/adapters/targets/html"
-	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/domain/design"
 )
 
@@ -42,8 +40,7 @@ func TestEveryElementDefaultIsCompiledOrReported(t *testing.T) {
 		"breadcrumbs":          {".studiora-breadcrumbs", ":root .studiora-breadcrumbs"},
 		"pagination":           {".studiora-pagination", ":root .studiora-pagination"},
 	}
-	position := map[string]int{html.ID: 0, wordpress.ID: 1}
-	for _, target := range targets {
+	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for _, key := range design.ElementKeys {
 				t.Run(key, func(t *testing.T) {
@@ -54,7 +51,10 @@ func TestEveryElementDefaultIsCompiledOrReported(t *testing.T) {
 					src := source(t)
 					src.Design.Tokens.Elements = map[string]map[string]string{key: {"letterSpacing": "7px"}}
 					out := compile(t, target, src)
-					selector := pair[position[target.Info().ID]]
+					selector := pair[0]
+					if isBlockTheme(out, src.Slug) {
+						selector = pair[1]
+					}
 					if hasElementRule(out.css, selector) || reported(target, src, "tokens.elements."+key, "letterSpacing") {
 						return
 					}

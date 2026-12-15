@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	static "studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -59,14 +60,26 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		if site.Thumbnail != "" {
 			issues = append(issues, design.Issue{Path: "site.thumbnail", Message: "The design's preview image is not installed as the theme thumbnail. Add a preview image to the installed theme if you want it shown in the theme picker."})
 		}
-		if site.CustomCSS != "" || site.CustomJS != "" {
-			issues = append(issues, design.Issue{Path: "site", Message: "Drupal theme export does not include custom site CSS or JavaScript."})
+		if len(site.Locales) > 0 {
+			issues = append(issues, design.Issue{Path: "site.locales", Message: "The theme does not install translated pages or navigation. Set up languages and link the published translations in Drupal."})
+		}
+		if site.CustomCSS != "" {
+			issues = append(issues, design.Issue{Path: "site.customCss", Message: "Custom website styles are not applied by this theme. Add the styles to the installed Drupal theme if the site needs them."})
+		}
+		if site.CustomJS != "" {
+			issues = append(issues, design.Issue{Path: "site.customJs", Message: "Custom website scripts do not run after installation. Review and install any scripts the site needs separately in Drupal."})
+		}
+		if site.SEO != nil {
+			issues = append(issues, design.Issue{Path: "site.seo", Message: "The theme does not set the live site's search and sharing defaults. Set the public site address and metadata in Drupal."})
+		}
+		if site.Storefront.HasAssignments() {
+			issues = append(issues, design.Issue{Path: "site.storefront", Message: "Shop, product, cart and checkout layouts are not assigned by this theme. Configure them in the destination's commerce tools."})
 		}
 	}
 	if src.Design.Tokens.ScrollToTop {
 		issues = append(issues, design.Issue{Path: "tokens.scrollToTop", Message: "The exported theme does not add a back-to-top link. Add one in your Drupal layout if visitors should be able to return to the top of the page."})
 	}
-	return issues
+	return append(issues, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
 }
 
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {

@@ -34,7 +34,7 @@ Phase 1 rows record #21 and #22 verification. Other rows preserve the last audit
 | DATA-04 | **Verified in #22.** Review keeps both drafts. Taking the saved design allows Undo and durable local History recovery. A later revision is rechecked. | `frontend/e2e/conflict-recovery.spec.ts` |
 | DATA-05 | **Verified in #22 for normal close.** Real desktop close flushes the pending edit or protects unapplied writing. Confirmed browser close can preserve a recoverable copy if save cannot finish. | `tests/native/close_smoke.py`, `frontend/e2e/browser-close-recovery.spec.ts` |
 | DATA-06 | **Fixed in #21.** All six concurrent keeps survive, and named versions are outside the rebuildable cache. | Application history regressions and `docs/PROJECT-FORMAT.md` |
-| DATA-07 | **Open.** The Drupal target is unchanged | `tests/targetcoverage/coverage_test.go:26` still covers two targets |
+| DATA-07 | **Draft, locally verified.** The guard uses all four available adapters, and Drupal names site settings that require setup or are left out. | `tests/targetcoverage` uses the application registry and checks every Site and Tokens field; a temporary added field failed on all targets. Hosted fresh verification is pending. |
 | DATA-08 | **Partly fixed.** Adding an image now asks for its source first | defaults in `doc.ts:1510`, `:1567`, `:1603`, `:1680`; `SafeURL` is unchanged |
 | PERF-01 | **Open.** 11 MB before, 1,449 MB after opening the media project | unchanged |
 | PERF-02 | **Open.** 2.6 MB per keystroke at 300 pages | `Canvas.tsx:321`, `:392` |

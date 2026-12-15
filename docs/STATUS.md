@@ -90,6 +90,21 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
+## Phase 2 export coverage (draft; DATA-07)
+
+- The all-target guard builds the application's real registry with temporary
+  project paths. Export-only adapters are tested in export mode; the portable
+  content checks read the published page from the content bundle rather than
+  substituting live-preview markup.
+- Every Site and Tokens field needs evidence in compiled output or an exact
+  compatibility report. A temporary added field failed on all four adapters
+  in each guard. Entire authored pages or regions count as omitted only when
+  their specific owner is named; a generic target warning is not a shortcut.
+- The Drupal theme names settings that remain in the destination CMS, custom
+  code and storefront assignments it does not install, and any missing font.
+  Adapter and target-coverage tests pass locally. Hosted CMS/runtime tests
+  remain separate gates; this is not Phase 2 completion.
+
 ## Phase 1 file safety (DATA-01, DATA-02, DATA-06)
 
 - Media uploads and library insertions create named files without replacing
