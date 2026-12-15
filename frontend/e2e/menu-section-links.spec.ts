@@ -20,6 +20,7 @@ test("a shared menu remembers the page of a section even when two pages use the 
   await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.locator('[data-command="menu-editor"]').click();
   const dialog = page.getByRole("dialog", { name: "Menu items" });
+  await dialog.getByRole("button", { name: "About", exact: true }).click();
   await dialog.getByRole("button", { name: "Add a link under About" }).click();
   await dialog.getByRole("combobox", { name: /New link/ }).selectOption({ label: "Section: #story (About)" });
   await dialog.getByRole("textbox", { name: "Label of New link", exact: true }).fill("Our story");
@@ -40,5 +41,7 @@ test("a shared menu remembers the page of a section even when two pages use the 
   await page.reload();
   await page.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.locator('[data-command="menu-editor"]').click();
+  await dialog.getByRole("searchbox", { name: "Find a link" }).fill("Our story");
+  await dialog.getByRole("button", { name: "Our story", exact: true }).click();
   await expect(dialog.getByRole("combobox", { name: /Our story/ }).locator("option:checked")).toHaveText("Section: #story (About)");
 });

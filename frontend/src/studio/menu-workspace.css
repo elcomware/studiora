@@ -1,0 +1,115 @@
+.menu-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  container-type: inline-size;
+}
+.menu-editor > button { align-self: flex-start; }
+.menu-editor > p { margin: 0; }
+.menu-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.menu-settings .token-row > select { min-inline-size: 0; flex: 1; }
+.menu-workspace {
+  display: grid;
+  grid-template-columns: minmax(150px, 2fr) minmax(0, 3fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  min-inline-size: 0;
+}
+.menu-find-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.menu-find, .menu-detail-field > :is(input, select) {
+  font: inherit;
+  min-inline-size: 0;
+  min-block-size: 31px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 4px 7px;
+  background: var(--surface);
+  color: var(--text);
+}
+.menu-find { grid-column: 1; grid-row: 1; }
+.menu-tree-pane {
+  grid-column: 1;
+  grid-row: 2;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  padding: 4px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  min-block-size: 110px;
+  max-block-size: min(43vh, 315px);
+}
+.menu-hierarchy { list-style: none; margin: 0; padding: 0; }
+.menu-hierarchy .menu-hierarchy {
+  padding-inline-start: 5px;
+  margin-inline-start: 8px;
+  border-inline-start: 1px solid var(--line);
+}
+.menu-tree-line { display: flex; align-items: center; gap: 2px; min-inline-size: 0; }
+.menu-tree-line button { min-block-size: 26px; border-color: transparent; border-radius: 2px; }
+.menu-tree-line button:focus-visible { outline-offset: -2px; }
+.menu-tree-line button:hover:not(:disabled) { background: var(--hover); }
+.menu-disclosure, .menu-disclosure-space {
+  flex: 0 0 22px; inline-size: 22px; padding: 0; display: grid; place-items: center;
+}
+.menu-disclosure[aria-expanded="true"] .icon { transform: rotate(90deg); }
+[dir="rtl"] .menu-disclosure[aria-expanded="false"] .icon { transform: scaleX(-1); }
+.menu-tree-row {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 5px;
+  min-inline-size: 0;
+  padding: 3px 5px;
+  text-align: start;
+}
+.menu-tree-row[aria-current] {
+  font-weight: 600;
+  background: var(--hover);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.menu-tree-row > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu-tree-row > small { margin-inline-start: auto; color: var(--muted); }
+.menu-tree-row .icon { flex: none; }
+.menu-detail {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  min-inline-size: 0;
+  min-block-size: 310px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  padding: 10px;
+}
+.menu-detail h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.menu-detail h3 .icon { color: var(--accent); }
+.menu-trail { display: flex; flex-wrap: wrap; gap: 0 5px; align-items: center; font-size: 12px; min-block-size: 19px; color: var(--muted); }
+.menu-trail > * { overflow-wrap: anywhere; max-inline-size: 100%; }
+.menu-trail > :not(:last-child)::after { content: "›"; display: inline-block; margin-inline-start: 5px; }
+[dir="rtl"] .menu-trail > :not(:last-child)::after { transform: scaleX(-1); }
+.menu-trail > [aria-current] { color: var(--text); font-weight: 600; }
+.menu-detail-field { min-inline-size: 0; }
+.menu-item-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.menu-item-tools button {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-block-size: 28px; padding: 3px 6px; border-radius: 2px; font-size: 12px;
+}
+.menu-item-secondary { border-block-start: 1px solid var(--line); padding-block-start: 7px; }
+.menu-workspace-note { margin: 5px 8px; color: var(--muted); }
+@container (max-width: 445px) {
+  .menu-settings { grid-template-columns: minmax(0, 1fr); }
+  .menu-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .menu-detail { grid-column: 1; grid-row: 3; min-block-size: 0; }
+  .menu-tree-pane { max-block-size: min(34vh, 175px); }
+}

@@ -506,6 +506,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".menu-bar .studiora-mega-panel")).toHaveCount(0);
   await page.locator('[data-command="menu-editor"]').click();
+  await tool.getByRole("searchbox", { name: "Find a link" }).fill("Our team");
+  await tool.getByRole("button", { name: "Our team", exact: true }).click();
   await tool.getByRole("button", { name: "Remove Our team", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(submenuLink).toHaveCount(0);
