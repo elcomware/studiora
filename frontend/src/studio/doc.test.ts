@@ -654,3 +654,28 @@ it("switches a button between a native page and a URL without leaving both targe
   expect(getNode(external, added.path)?.props).toMatchObject({ url: "https://example.test/" });
   expect(getNode(external, added.path)?.props?.page).toBeUndefined();
 });
+
+it("copies only the edited node path, preserving unrelated pages and undo snapshots", () => {
+  const d = simple();
+  const home = d.pages!.find((p) => p.id === "home")!;
+  const sibling: DNode = { type: "paragraph", props: { text: "Sibling remains shared" } };
+  const leaf: DNode = { type: "heading", props: { text: "Before typing" } };
+  const group: DNode = { type: "group", children: [leaf, sibling] };
+  home.nodes = [group, sibling];
+  d.pages!.push(...Array.from({ length: 298 }, (_, i) => ({
+    id: `reference-${i}`, slug: `reference-${i}`, title: `Reference ${i}`, status: "publish" as const,
+    nodes: [{ type: "paragraph", props: { text: "Unrelated content.".repeat(80) } }],
+  })));
+  const other = d.pages![d.pages!.length - 1];
+  const edited = setProp(d, "page:home/0/0", "text", "After typing");
+  expect(getNode(edited, "page:home/0/0")?.props?.text).toBe("After typing");
+  expect(getNode(d, "page:home/0/0")).toBe(leaf);
+  expect(leaf.props?.text).toBe("Before typing");
+  expect(getNode(edited, "page:home/0")).not.toBe(group);
+  expect(getNode(edited, "page:home/0/1")).toBe(sibling);
+  expect(getNode(edited, "page:home/1")).toBe(sibling);
+  expect(edited.pages![edited.pages!.length - 1]).toBe(other);
+  expect(edited.parts).toBe(d.parts);
+  expect(edited.tokens).toBe(d.tokens);
+  expect(setProp(d, "page:missing/0", "text", "nothing")).toBe(d);
+});
