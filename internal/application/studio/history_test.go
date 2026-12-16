@@ -365,7 +365,7 @@ func TestFutureHistoryIsNotOpenedRestoredOrDeleted(t *testing.T) {
 	}
 	future.Version = current
 	future.Design.Document = *w.Design
-	future.Design.Schema = design.SchemaVersion + 1
+	future.Design.Schema = design.MaxReadableSchemaVersion + 1
 	future.Design.FuturePayload = "These exact bytes must survive an older editor"
 	raw, err := json.Marshal(future)
 	if err != nil {
@@ -416,7 +416,7 @@ func TestFutureSavePayloadIsNotRewrittenAtTheCurrentSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	future := *w.Design
-	future.Schema = design.SchemaVersion + 1
+	future.Schema = design.MaxReadableSchemaVersion + 1
 	future.Meta.Name = "Unknown future format"
 	_, err = e.studio.KeepDraft(ctx, dir, "Future", future)
 	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {

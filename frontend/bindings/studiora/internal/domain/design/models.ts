@@ -97,6 +97,11 @@ export interface Document {
      * Site holds website-wide settings (S5). Optional.
      */
     "site"?: Site | null;
+
+    /**
+     * EditorTray stays in Studio saves and private history only.
+     */
+    "editorTray"?: HeldSectionContent[] | null;
 }
 
 export interface Font {
@@ -112,6 +117,16 @@ export interface Font {
      * optional local WOFF2 file
      */
     "source"?: string;
+}
+
+/**
+ * HeldSectionContent is scoped to its owning page. The first storage slice
+ * accepts only the authored Hero body, and no media-bearing nodes or references.
+ */
+export interface HeldSectionContent {
+    "id": string;
+    "pageId": string;
+    "body": Node;
 }
 
 /**

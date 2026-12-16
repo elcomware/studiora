@@ -101,8 +101,8 @@ func (v *validator) add(path, format string, a ...any) {
 
 func (v *validator) run() {
 	d := v.doc
-	if d.Schema != SchemaVersion {
-		v.add("schema", "unsupported schema %d (this build reads %d)", d.Schema, SchemaVersion)
+	if d.Schema != SchemaVersion && d.Schema != EditorTraySchemaVersion {
+		v.add("schema", "unsupported schema %d (this build reads up to %d)", d.Schema, MaxReadableSchemaVersion)
 		return
 	}
 	if strings.TrimSpace(d.Meta.Name) == "" {
@@ -110,6 +110,7 @@ func (v *validator) run() {
 	}
 	v.tokens()
 	v.site()
+	v.editorTray()
 	uniq := func(kind string, ids []string, re *regexp.Regexp) {
 		seen := map[string]bool{}
 		for i, id := range ids {

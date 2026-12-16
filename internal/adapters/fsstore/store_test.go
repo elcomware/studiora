@@ -207,7 +207,7 @@ func TestSaveDesignRefusesBothFuturePayloadAndFutureOnDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	future := saved
-	future.Schema = design.SchemaVersion + 1
+	future.Schema = design.MaxReadableSchemaVersion + 1
 	if _, err := s.SaveDesign(ctx, l, future); err == nil {
 		t.Fatal("future payload was normalized instead of refused")
 	}
@@ -244,5 +244,25 @@ func TestLoadRejectsManifestAliases(t *testing.T) {
 	}
 	if _, err := (&Store{}).Load(ctx, dir); err == nil {
 		t.Fatal("a manifest must be a regular file, not an alias")
+	}
+}
+
+func TestSaveDesignKeepsTraySchemaOnOlderUndoSnapshot(t *testing.T) {
+	l := project.Layout{Root: t.TempDir()}
+	s := &Store{}
+	base, err := s.SaveDesign(ctx, l, design.Document{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	activated := base
+	activated.Schema = design.EditorTraySchemaVersion
+	activated, err = s.SaveDesign(ctx, l, activated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.Revision = activated.Revision
+	undone, err := s.SaveDesign(ctx, l, base)
+	if err != nil || undone.Schema != design.EditorTraySchemaVersion {
+		t.Fatalf("undo downgraded a tray project: schema %d, err %v", undone.Schema, err)
 	}
 }
