@@ -585,10 +585,10 @@ index 0000000..6bdc7d2
 +    main()
 diff --git a/tests/native/m1_stock_export.sh b/tests/native/m1_stock_export.sh
 new file mode 100644
-index 0000000..25ea73a
+index 0000000..372bbd3
 --- /dev/null
 +++ b/tests/native/m1_stock_export.sh
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,113 @@
 +#!/usr/bin/env bash
 +# Draft M1 stock verification. Run only on the isolated hosted job, after
 +# the exact unseeded native process has made and verified its own archives.
@@ -655,7 +655,14 @@ index 0000000..25ea73a
 +  --admin_email=fixture@example.invalid --skip-email >/dev/null
 +wp theme install /exports/export.zip --activate >/dev/null
 +[[ $(wp eval 'echo wp_is_block_theme() ? "yes" : "no";') == yes ]] || fail "native export did not install as a stock block theme"
-+wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null
++# Install the same official version without depending on the plugin metadata
++# API at install time. A different archive is not an acceptable substitute.
++importer=wordpress-importer.0.9.7.zip
++curl -fsSL --retry 2 --retry-delay 2 --connect-timeout 12 --max-time 90 \
++  "https://downloads.wordpress.org/plugin/$importer" -o "$work/$importer"
++printf '%s  %s\n' d1b4d5c516351a5433fd98a58e1ff965c7822048d63de38840b6c7c506f422a6 "$work/$importer" | sha256sum -c -
++"${compose[@]}" run --rm -T -v "$work:/content:ro" cli wp plugin install "/content/$importer" --activate >/dev/null
++[[ $(wp plugin get wordpress-importer --field=version) == 0.9.7 ]] || fail "wrong WordPress Importer version"
 +before=$(wp option get show_on_front)
 +"${compose[@]}" run --rm -T -v "$work:/content:ro" cli wp import /content/content.xml \
 +  --authors=skip --rewrite_urls --source-dir=/content/media
