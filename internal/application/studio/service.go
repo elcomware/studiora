@@ -441,30 +441,36 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 	if err != nil {
 		return err
 	}
-	// The mounted live writer still requires inline files. Its changed-only
-	// media sync migrates separately from public exports.
-	if src.Design != nil {
-		src.Assets, err = s.Store.ReadTree(ctx, (project.Layout{Root: dir}).Assets())
-		if err != nil {
-			return err
-		}
-		src.AssetMetadata = nil
+	layout := project.Layout{Root: dir}
+	if err := s.prepareInlineMedia(ctx, layout, target, &src); err != nil {
+		return err
 	}
 	src.Live = true
 	bundles, err := target.Compile(src)
 	if err != nil {
 		return err
 	}
-	files := map[string][]byte{}
+	output := export.Bundle{
+		Files: map[string][]byte{},
+		Media: map[string]export.MediaRef{},
+		OpenMedia: func(ctx context.Context, name string) (io.ReadCloser, error) {
+			return s.Store.OpenMedia(ctx, layout, name)
+		},
+	}
 	for _, b := range bundles {
 		for p, data := range b.Files {
-			files[p] = data
+			delete(output.Media, p)
+			output.Files[p] = data
+		}
+		for p, ref := range b.Media {
+			delete(output.Files, p)
+			output.Media[p] = ref
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return s.Store.WriteTree(ctx, project.Layout{Root: dir}.Build(m.Target), files)
+	return s.Store.WriteBuild(ctx, layout.Build(m.Target), output)
 }
 
 // CheckLive reports whether the home target's runtime can run here.

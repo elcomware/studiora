@@ -238,7 +238,7 @@ func (s Source) ShipAsset(b *export.Bundle, dest, name string) {
 			if b.Media == nil {
 				b.Media = map[string]export.MediaRef{}
 			}
-			b.Media[dest] = export.MediaRef{Name: name, Size: f.Size}
+			b.Media[dest] = export.MediaRef{Name: name, Size: f.Size, Modified: f.Modified}
 		}
 	} else if data, ok := s.Assets[name]; ok {
 		if b.Files == nil {
@@ -281,10 +281,9 @@ type ProjectStore interface {
 	WriteFile(ctx context.Context, root, name string, data []byte) error
 	// RemoveFile deletes one regular relative path in root, not a tree.
 	RemoveFile(ctx context.Context, root, name string) error
-	// WriteTree makes a managed build folder hold exactly files: changed files are
-	// replaced atomically one by one, stale ones removed. The folder itself
-	// stays, because a running CMS may have it mounted.
-	WriteTree(ctx context.Context, dir string, files map[string][]byte) error
+	// WriteBuild updates the contents of a mounted, managed build folder.
+	// Changed files are replaced atomically, and stale ones are removed.
+	WriteBuild(ctx context.Context, dir string, output export.Bundle) error
 }
 
 // DesignStore loads and saves design documents with revision checks.

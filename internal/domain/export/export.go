@@ -33,8 +33,9 @@ const (
 
 // MediaRef identifies a project asset, not an absolute disk path.
 type MediaRef struct {
-	Name string
-	Size int64
+	Name     string
+	Size     int64
+	Modified time.Time
 }
 
 // Bundle is one compiled output, file paths are slash-separated and include
