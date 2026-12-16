@@ -1,0 +1,154 @@
+diff --git a/internal/domain/design/gallery_section.go b/internal/domain/design/gallery_section.go
+new file mode 100644
+index 0000000..575e0af
+--- /dev/null
++++ b/internal/domain/design/gallery_section.go
+@@ -0,0 +1,29 @@
++package design
++
++import "slices"
++
++var galleryLayouts = []string{"", "grid", "masonry", "mosaic", "slider", "filmstrip"}
++var galleryCrops = []string{"", "natural", "square", "portrait", "landscape"}
++
++// GalleryLayout opts an actual Gallery preset into a portable display mode.
++// No mode is inferred for old sections.
++func (n Node) GalleryLayout() string {
++	category, _ := n.SectionLayout()
++	if layout := n.Prop("galleryLayout"); category == "gallery" && slices.Contains(galleryLayouts, layout) {
++		return layout
++	}
++	return ""
++}
++
++// GalleryBody is the ordinary editable body containing the section's images.
++// It never promotes a nested or unrelated image into the gallery.
++func (n Node) GalleryBody() (int, bool) {
++	if n.GalleryLayout() != "" {
++		for i, child := range n.Children {
++			if child.SectionSlot() == "body" {
++				return i, true
++			}
++		}
++	}
++	return 0, false
++}
+diff --git a/internal/domain/design/gallery_section_test.go b/internal/domain/design/gallery_section_test.go
+new file mode 100644
+index 0000000..dc17113
+--- /dev/null
++++ b/internal/domain/design/gallery_section_test.go
+@@ -0,0 +1,68 @@
++package design
++
++import (
++	"encoding/json"
++	"fmt"
++	"testing"
++)
++
++func TestGallerySectionPreservesNativePhotos(t *testing.T) {
++	d := load(t, "simple")
++	photos := make([]Node, 30)
++	for i := range photos {
++		photos[i] = Node{Type: NodeImage, Props: map[string]string{
++			"src": fmt.Sprintf("assets/gallery-%02d.png", i), "alt": fmt.Sprintf("Photo %02d", i),
++			"caption": fmt.Sprintf("Caption %02d", i), "galleryCrop": "square",
++		}}
++	}
++	i := len(d.Pages[0].Nodes)
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{
++		Type: NodeGroup, Props: map[string]string{"tag": "section", "sectionCategory": "gallery", "sectionFrame": "stack", "galleryLayout": "grid"},
++		Children: []Node{{Type: NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: photos}},
++	})
++	gallery := &d.Pages[0].Nodes[i]
++	for _, mode := range []string{"grid", "masonry", "mosaic", "slider", "filmstrip"} {
++		gallery.Props["galleryLayout"] = mode
++		if err := d.Validate(); err != nil {
++			t.Fatalf("%s gallery with thirty native images: %v", mode, err)
++		}
++	}
++	// The order lives on the actual image nodes, not an independent list.
++	photos[0], photos[29] = photos[29], photos[0]
++	encoded, err := json.Marshal(d)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var reopened Document
++	if err := json.Unmarshal(encoded, &reopened); err != nil {
++		t.Fatal(err)
++	}
++	kept := reopened.Pages[0].Nodes[i].Children[0].Children
++	if len(kept) != 30 || kept[0].Prop("src") != "assets/gallery-29.png" ||
++		kept[0].Prop("alt") != "Photo 29" || kept[0].Prop("caption") != "Caption 29" || kept[0].Prop("galleryCrop") != "square" {
++		t.Fatalf("reopen lost authored photo or order: %v", kept)
++	}
++
++	gallery.Props["galleryLayout"] = "fake-masonry"
++	if err := d.Validate(); err == nil {
++		t.Fatal("accepted a layout that the renderer does not implement")
++	}
++	gallery.Props["galleryLayout"] = "grid"
++	photos[0].Props["galleryCrop"] = "free-form-css"
++	if err := d.Validate(); err == nil {
++		t.Fatal("accepted crop outside the supported values")
++	}
++	delete(photos[0].Props, "galleryCrop")
++	gallery.Props["sectionCategory"] = "pricing"
++	if err := d.Validate(); err == nil {
++		t.Fatal("accepted gallery layout on an unrelated section")
++	}
++	gallery.Props["sectionCategory"] = "gallery"
++	delete(gallery.Props, "galleryLayout")
++	for _, p := range photos {
++		delete(p.Props, "galleryCrop")
++	}
++	if err := d.Validate(); err != nil {
++		t.Fatalf("legacy gallery without new properties must still work: %v", err)
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 2a91c17..204bb94 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -358,6 +358,12 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	}
+ 	switch n.Type {
+ 	case NodeGroup:
++		if n.Prop("galleryLayout") != "" {
++			category, _ := n.SectionLayout()
++			if category != "gallery" {
++				v.add(path, "galleryLayout belongs only to a configured gallery section")
++			}
++		}
+ 		if raw := n.Prop("pricingData"); raw != "" {
+ 			cat, _ := n.SectionLayout()
+ 			if cat != "pricing" {
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index ba3366f..d931106 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -99,12 +99,13 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData"}, Allowed: map[string][]string{
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout"}, Allowed: map[string][]string{
+ 		"imageTextLayout": imageTextLayouts,
+ 		"sectionCategory": sectionCategories,
+ 		"sectionFrame":    sectionFrames,
+ 		"sectionSlot":     sectionSlots,
+ 		"faqMode":         {"", "single", "multiple"},
++		"galleryLayout":   galleryLayouts,
+ 		"imageTextRole":   {"", "media", "copy"},
+ 		"tag":             {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+ 		"layout":          {"", "stack", "row", "constrained"},
+@@ -118,7 +119,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+ 	NodeParagraph:        {Props: []string{"sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
+ 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
+-	NodeImage:            {Props: []string{"src", "alt", "width", "caption"}},
++	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops}},
+ 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
+ 	NodeLanguageSwitcher: {Props: []string{"label"}},
+ 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
