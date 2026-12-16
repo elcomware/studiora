@@ -1,0 +1,109 @@
+diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
+index b827dd0..c026bcd 100644
+--- a/frontend/e2e/hero-composition.spec.ts
++++ b/frontend/e2e/hero-composition.spec.ts
+@@ -86,6 +86,10 @@ test("the localized Hero chooser works by keyboard at common desktop widths and
+     await composition.press("ArrowUp");
+     await expect(composition).toHaveValue("form");
+     await expect(preview.contentFrame().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++    await expect(composition.getByRole("option", { name: "Texte uniquement", exact: true })).toHaveCount(1);
++    await composition.press("ArrowUp");
++    await expect(composition).toHaveValue("text");
++    await expect(preview.contentFrame().locator(".section-category-hero .section-slot-body")).toHaveCount(0);
+     await category.selectOption("faq");
+     await expect(composition).toHaveCount(0);
+     await page.keyboard.press("Escape");
+@@ -139,3 +143,35 @@ test("an authored hero badge and secondary destination stay intact through arran
+   await expect(hero.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
+   await expect(hero.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", /contact/);
+ });
++
++test("a text-only hero keeps the headline, action and editable layout without a spare body", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 768 });
++  await page.goto("/");
++  await createProject(page, "Text-only hero fixture");
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
++  await clickRibbonCommand(page, "section-library", "Ready-made sections");
++  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
++  const visible = dialog.frameLocator("iframe.template-preview-frame").locator(".section-category-hero");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const placed = canvas.locator(".section-category-hero");
++  const composition = dialog.getByRole("combobox", { name: "Hero composition", exact: true });
++  await expect(composition.getByRole("option", { name: "Text only", exact: true })).toHaveCount(1);
++  await composition.selectOption("text");
++  await dialog.getByRole("radio", { name: "Lead on the left", exact: true }).check();
++  await expect(visible.getByRole("heading", { name: "Introduce your work" })).toBeVisible();
++  await expect(visible.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("href", /about/);
++  await expect(visible.locator(".section-slot-body, form, video, img, .slide")).toHaveCount(0);
++  await expect(placed).toHaveCount(0);
++  await dialog.getByRole("button", { name: "Insert section", exact: true }).press("Enter");
++  await expect(placed).toHaveClass(/section-frame-left/);
++  await expect(placed.locator(".section-slot-body")).toHaveCount(0);
++  const heading = placed.getByRole("heading", { name: "Introduce your work" });
++  await expect(heading).toBeVisible();
++  await heading.click();
++  await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill("An authored welcome");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(placed.getByRole("heading", { name: "An authored welcome", exact: true })).toBeVisible();
++  await expect(placed.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("href", /about/);
++  await expect(placed.locator(".section-slot-body, form, video, img, .slide")).toHaveCount(0);
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 4eb3dda..5f5aa2a 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -365,6 +365,7 @@ export const english = {
+   "sections.category": "Category",
+   "sections.heroComposition": "Hero composition",
+   "sections.heroComposition.standard": "Standard",
++  "sections.heroComposition.text": "Text only",
+   "sections.heroComposition.form": "With a contact form",
+   "sections.heroComposition.slider": "With a slideshow",
+   "sections.heroExtras": "Badge and secondary action",
+@@ -1489,6 +1490,7 @@ export const french: Record<Message, string> = {
+   "sections.category": "Catégorie",
+   "sections.heroComposition": "Composition du bandeau",
+   "sections.heroComposition.standard": "Standard",
++  "sections.heroComposition.text": "Texte uniquement",
+   "sections.heroComposition.form": "Avec formulaire de contact",
+   "sections.heroComposition.slider": "Avec diaporama",
+   "sections.heroExtras": "Badge et action secondaire",
+diff --git a/frontend/src/studio/sectionCatalog.ts b/frontend/src/studio/sectionCatalog.ts
+index d77f80e..6937a19 100644
+--- a/frontend/src/studio/sectionCatalog.ts
++++ b/frontend/src/studio/sectionCatalog.ts
+@@ -89,6 +89,9 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
+       break;
+     case "hero":
+       switch (heroComposition) {
++        case "text":
++          body = [];
++          break;
+         case "form":
+           body = [{ type: "contact-form", props: {
+             nameLabel: french ? "Nom" : "Name",
+@@ -135,7 +138,9 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
+   }
+   return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame,
+     ...(category === "faq" ? { faqMode } : {}), ...(category === "pricing" && pricingData ? { pricingData } : {}) }, [
+-    slot("lead", lead), slot("body", body), ...(link.length ? [slot("action", link)] : []),
++    slot("lead", lead),
++    ...(category === "hero" && heroComposition === "text" ? [] : [slot("body", body)]),
++    ...(link.length ? [slot("action", link)] : []),
+   ]);
+ }
+ 
+diff --git a/frontend/src/studio/sectionModel.ts b/frontend/src/studio/sectionModel.ts
+index 13bf62d..ef0eecc 100644
+--- a/frontend/src/studio/sectionModel.ts
++++ b/frontend/src/studio/sectionModel.ts
+@@ -6,7 +6,7 @@ export const sectionFrames = ["stack", "center", "left", "right", "panel", "band
+ export type SectionCategory = typeof sectionCategories[number];
+ export type SectionFrame = typeof sectionFrames[number];
+ export type FAQMode = "single" | "multiple";
+-export const heroCompositions = ["standard", "form", "slider"] as const;
++export const heroCompositions = ["standard", "text", "form", "slider"] as const;
+ export type HeroComposition = typeof heroCompositions[number];
+ 
+ export function sectionSelection(doc: Doc, path: string) {
