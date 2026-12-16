@@ -50,6 +50,18 @@ jobs:
           PROFILE
           sudo apparmor_parser -r "$profile"
           trap 'sudo apparmor_parser -R "$profile"' EXIT
+          # The first-run probe deliberately starts without a seeded Recent
+          # entry. Scope its debug iteration to its own disposable PR branch.
+          if [[ "${GITHUB_HEAD_REF:-}" == "dot/m1-native-probe" ]]; then
+            wizard_root="$root/m1-first-run"
+            mkdir -p "$wizard_root/empty"
+            if ! XDG_CONFIG_HOME="$wizard_root/config" XDG_CACHE_HOME="$wizard_root/cache" \
+              xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+              /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-native" "$wizard_root/empty" "$wizard_root/app.log"; then
+              cat "$wizard_root/app.log"
+              exit 1
+            fi
+          fi
           if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
             /usr/bin/python3 tests/native/smoke.py "$RUNNER_TEMP/studiora-native" "$root/app.log"; then
             cat "$root/app.log"
