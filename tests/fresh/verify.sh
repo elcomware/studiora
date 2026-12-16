@@ -86,6 +86,13 @@ for url in $(grep -oE "https?://[^\"' )]*/themes/[^\"' )?]*/(assets/[a-z0-9._-]+
     done
   fi
 done
+if [[ ${STUDIORA_FRESH_IMAGE_SIZES:-0} == 1 ]]; then
+  sized_img=$(grep -Eo '<img[^>]*alt="Fresh sized asset"[^>]*>' <<<"$html" || true)
+  [[ $sized_img == *'width="2"'* && $sized_img == *'height="2"'* && $sized_img == *'decoding="async"'* ]] ||
+    fail "theme image is missing intrinsic dimensions or async decoding (HTML: $(save theme-image-size "$html"))"
+  pass "native core/image renders the theme asset with the correct intrinsic ratio"
+fi
+
 if [[ ${STUDIORA_FRESH_SITE_SETTINGS:-0} == 1 ]]; then
   [ "$(wp eval 'echo wp_get_theme()->get_screenshot("relative");')" = screenshot.png ] || fail "WordPress did not discover screenshot.png"
   curl -fsS -o /dev/null "http://127.0.0.1:$port/wp-content/themes/$slug/screenshot.png" || fail "theme screenshot URL does not load"

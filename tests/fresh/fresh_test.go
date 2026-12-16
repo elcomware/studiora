@@ -153,7 +153,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			args := append([]string{c.install, res.Artifacts[0].Path, companion}, expects...)
 			cmd := exec.CommandContext(ctx, filepath.Join(root, "tests", "fresh", "verify.sh"), args...)
-			siteSettingsFlag, consentFlag, postTemplatesFlag := "0", "0", "0"
+			siteSettingsFlag, consentFlag, postTemplatesFlag, imageSizesFlag := "0", "0", "0", "0"
 			contentDir, contactZip := "", ""
 			switch c.label {
 			case "content":
@@ -163,6 +163,8 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 				}
 				contentDir = folders.Artifacts[1].Path
 				contactZip = res.Artifacts[2].Path
+			case "assets":
+				imageSizesFlag = "1"
 			case "site-settings":
 				checkThemeScreenshot(t, res.Artifacts[0].Path)
 				siteSettingsFlag = "1"
@@ -173,6 +175,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 			}
 			cmd.Env = append(os.Environ(),
 				"STUDIORA_FRESH_SITE_SETTINGS="+siteSettingsFlag,
+				"STUDIORA_FRESH_IMAGE_SIZES="+imageSizesFlag,
 				"STUDIORA_FRESH_CONSENT="+consentFlag,
 				"STUDIORA_FRESH_POST_TEMPLATES="+postTemplatesFlag,
 				"STUDIORA_FRESH_CONTENT_DIR="+contentDir,
@@ -274,7 +277,8 @@ func assetHeader(d *design.Document) []string {
 	d.Tokens.Base.Font = d.Tokens.Fonts[0].Slug
 	d.Tokens.Body = map[string]string{"backgroundImage": "assets/paper.png"}
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes,
-		design.Node{Type: design.NodeSiteLogo, Props: map[string]string{"src": "assets/logo.png", "alt": "Fresh logo"}})
+		design.Node{Type: design.NodeSiteLogo, Props: map[string]string{"src": "assets/logo.png", "alt": "Fresh logo"}},
+		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/paper.png", "alt": "Fresh sized asset"}})
 	return []string{"/assets/logo.png", `alt="Fresh logo"`, "studiora-assets.css", "@font-face", "/assets/studio-fixture.woff2"}
 }
 

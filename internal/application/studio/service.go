@@ -452,6 +452,9 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 		return err
 	}
 	src.Live = true
+	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
+		return err
+	}
 	bundles, err := target.Compile(src)
 	if err != nil {
 		return err

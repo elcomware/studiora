@@ -250,6 +250,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
 		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
+		ImageHooks: themeImageSizesPHP(src.PreparedImages),
 	}
 	if f.Locales {
 		put("studiora-locales.php", localeView)

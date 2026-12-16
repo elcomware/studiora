@@ -46,6 +46,8 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		Message: "Install WooCommerce and configure its shop, cart and checkout pages. Products, orders and store settings are not exported."})
 }
 
+func (Target) ImageExportWidths() []int { return (wordpress.Target{}).ImageExportWidths() }
+
 func (Target) InlineMediaNames(src ports.Source) []string {
 	return (wordpress.Target{}).InlineMediaNames(src)
 }

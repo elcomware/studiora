@@ -187,10 +187,11 @@ type themeFeatures struct {
 	ToTop       bool // the back-to-top button (R2), printed in the footer
 	Site        siteThemeFiles
 	Videos      themeVideos
+	ImageHooks  string
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.ToTop || f.Site.any() || f.Videos.any()
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.ToTop || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -230,6 +231,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	}
 	f.Site.writeHooks(&b, slug, f.CSS)
 	f.Videos.writeHooks(&b)
+	b.WriteString(f.ImageHooks)
 	if f.Anchors {
 		writeAnchorHook(&b)
 	}
