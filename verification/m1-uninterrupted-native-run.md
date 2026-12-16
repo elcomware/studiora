@@ -1,6 +1,12 @@
-# M1 uninterrupted desktop acceptance runbook (not yet executed)
+# M1 uninterrupted desktop acceptance: manual runbook and automated evidence
 
 Goal: one run of the native app through an actual desktop project, saved edits and menu, live site and both exports. Do not stitch together old runner successes, invoke server mode, use the preseeded native project, or count this runbook as evidence. If a scripted physical-input run is used, label that separately from the roadmap’s manual desktop check.
+
+## Verified automation, 16 December 2026
+
+[Native WebKitGTK with a physical X input path and clean stock WordPress](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933) passed on diagnostic `a47c319` against `9e9ee1f`. In one app session it used the actual native folder picker, created a Simple business project, edited and persisted Home, published a page nested under About, served both pages via the real guest live site, stopped the exact port, exported actual UI theme/content/static ZIPs, and closed normally. The same hosted job installed the actual theme and separate WXR from those ZIPs on disposable stock WordPress, and fetched the authored Home and published About submenu page. Results distinguish actual export payloads from synthetic seeded exports.
+
+This was not human manual acceptance, Windows coverage, or installed final-candidate bytes. A human run should still edit while the live preview is already running and explicitly confirm the saved update after refresh, then reopen after normal close under the final target environment. Other current native fixtures cover some of those interactions separately; this one does not claim them all.
 
 ## Prerequisites
 
