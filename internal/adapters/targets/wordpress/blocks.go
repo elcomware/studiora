@@ -321,7 +321,11 @@ func (w *blockWriter) group(n design.Node) {
 	if c := classed(n, attrs); c != "" {
 		classes = append(classes, c)
 	}
-	if c := strings.TrimSpace(join(stylecss.ImageTextClasses(n), stylecss.SectionClasses(n))); c != "" {
+	classesForSection := stylecss.SectionClasses(n)
+	if mode := n.FAQMode(); mode != "" {
+		classesForSection = join(classesForSection, "studiora-faq-"+mode)
+	}
+	if c := strings.TrimSpace(join(stylecss.ImageTextClasses(n), classesForSection)); c != "" {
 		previous, _ := attrs["className"].(string)
 		attrs["className"] = strings.TrimSpace(join(previous, c))
 		classes = append(classes, c)

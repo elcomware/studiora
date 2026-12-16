@@ -251,6 +251,10 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
 		ImageHooks: themeImageSizesPHP(src.PreparedImages),
+		FAQ:        usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
+	}
+	if f.FAQ {
+		put("studiora-faq.php", faqView)
 	}
 	if f.Locales {
 		put("studiora-locales.php", localeView)

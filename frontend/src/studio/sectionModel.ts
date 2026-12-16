@@ -4,6 +4,7 @@ export const sectionCategories = ["hero", "image-text", "features", "cards", "ga
 export const sectionFrames = ["stack", "center", "left", "right", "panel", "band", "compact", "editorial"] as const;
 export type SectionCategory = typeof sectionCategories[number];
 export type SectionFrame = typeof sectionFrames[number];
+export type FAQMode = "single" | "multiple";
 
 export function sectionSelection(doc: Doc, path: string) {
   const where = parsePath(path);
@@ -17,11 +18,13 @@ export function sectionSelection(doc: Doc, path: string) {
   }
 }
 
-export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame) {
+export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame, faqMode?: FAQMode) {
   // Autosave advances revision but preserves node reference. If anything
   // relocated/replaced this path while the dialog was open, do not guess.
   if (getNode(doc, anchor) !== original) return null;
-  return original.props?.sectionFrame === frame ? doc : setProp(doc, anchor, "sectionFrame", frame);
+  const arranged = original.props?.sectionFrame === frame ? doc : setProp(doc, anchor, "sectionFrame", frame);
+  return faqMode && original.props?.sectionCategory === "faq" && original.props.faqMode !== faqMode
+    ? setProp(arranged, anchor, "faqMode", faqMode) : arranged;
 }
 
 export function insertSection(doc: Doc, pageId: string, node: DNode) {

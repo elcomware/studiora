@@ -526,6 +526,11 @@ func (v *validator) node(path string, n Node, sc scope) {
 // props by kind, device suffixes on the props that take them. Unknown
 // properties are refused.
 func (v *validator) props(path string, n Node, spec Spec) {
+	if n.Type == NodeGroup && n.Prop("faqMode") != "" {
+		if category, _ := n.SectionLayout(); category != "faq" {
+			v.add(path, "faqMode requires an FAQ section")
+		}
+	}
 	for _, k := range SortedKeys(n.Props) {
 		val := n.Props[k]
 		base, dev := SplitProp(k)

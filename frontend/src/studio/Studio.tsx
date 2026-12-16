@@ -1403,12 +1403,12 @@ export function Studio(props: StudioProps) {
               }} />
               </Suspense>
             ) : tool.panel === "section-library" ? (
-              tool.pageId && <SectionLibraryTool doc={doc} projectId={ws.manifest.id} pageId={tool.pageId}
-                existing={tool.section} onApply={(frame, create) => {
+              tool.pageId && <SectionLibraryTool doc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
+                existing={tool.section} onClose={() => setTool(null)} onApply={(frame, create, faqMode) => {
                   const latest = docRef.current;
                   if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
                   if (tool.section) {
-                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame);
+                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode);
                     if (!result) return false;
                     if (result !== latest) edit(result);
                   } else {

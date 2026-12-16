@@ -252,10 +252,14 @@ func join(classes, c string) string {
 
 // usesType reports whether any part, template or page has a node of type.
 func usesType(d *design.Document, nt design.NodeType) bool {
+	return usesNode(d, func(n design.Node) bool { return n.Type == nt })
+}
+
+func usesNode(d *design.Document, matches func(design.Node) bool) bool {
 	var walk func([]design.Node) bool
 	walk = func(ns []design.Node) bool {
 		for _, n := range ns {
-			if n.Type == nt || walk(n.Children) {
+			if matches(n) || walk(n.Children) {
 				return true
 			}
 		}

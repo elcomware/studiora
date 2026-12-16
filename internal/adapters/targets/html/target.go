@@ -148,6 +148,7 @@ type renderer struct {
 	hasConsent     bool
 	megaDisclosure bool
 	lazyImages     bool
+	faq            faqRender
 	b              strings.Builder
 }
 
@@ -196,6 +197,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasConsent = false
 	r.megaDisclosure = false
 	r.lazyImages = false
+	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
@@ -241,6 +243,7 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 		r.w("<meta name=\"description\" content=\"%s\">\n", esc(description))
 	}
 	r.seoHead(p, title, description)
+	r.faqHead(p)
 	r.localeHead(p)
 	if site != nil && site.Icon != "" && hasAsset(r.src, site.Icon) {
 		r.w("<link rel=\"icon\" href=\"%s\">\n", esc(r.assetSrc(site.Icon)))
@@ -406,6 +409,8 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 
 func (r *renderer) node(np string, n design.Node) {
 	m := r.nodeAttrs(np, n)
+	question := r.faq.nodes[np]
+	delete(r.faq.nodes, np)
 	if design.SectionSampleCopy(n) && !r.src.Preview {
 		return
 	}
@@ -423,6 +428,7 @@ func (r *renderer) node(np string, n design.Node) {
 	}
 	switch n.Type {
 	case design.NodeGroup:
+		r.faq.register(np, n)
 		tag := n.Prop("tag")
 		if tag == "" || tag == "main" {
 			tag = "div"
@@ -522,10 +528,7 @@ func (r *renderer) node(np string, n design.Node) {
 	case design.NodeList:
 		r.list(np, n, m, sc)
 	case design.NodeDetails:
-		state := ""
-		if n.Prop("open") == "true" {
-			state = " open"
-		}
+		state := r.faq.details(question, n)
 		r.w("<details%s%s%s><summary>%s</summary>", classAttr("studiora-details", sc), m, state, esc(n.Prop("summary")))
 		r.nodes(np, n.Children)
 		r.w("</details>")
