@@ -84,8 +84,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
 				if n.GalleryLayout() != "" {
-					out = append(out, design.Issue{Path: np, Code: "gallery-native-images", Disposition: "fallback",
-						Message: "Gallery photos, order and captions stay in editable WordPress Image blocks. The Studio layouts, crop settings and full-screen viewer are available in Static HTML only."})
+					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: galleryFallbackNote})
 				}
 				if _, ok := n.Pricing(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback",

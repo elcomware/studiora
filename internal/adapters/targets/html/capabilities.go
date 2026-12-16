@@ -7,6 +7,7 @@ import (
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "section.gallery", Support: ports.CapabilityNative},
 		{Feature: "site.language", Support: ports.CapabilityNative},
 		{Feature: "site.locales", Support: ports.CapabilityNative},
 		{Feature: "site.direction", Support: ports.CapabilityNative},

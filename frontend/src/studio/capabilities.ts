@@ -1,4 +1,5 @@
 import type { DNode, Doc } from "./doc";
+import { galleryLayouts } from "./galleryModel";
 
 export type CapabilityEntry = { feature: string; support: string; note?: string; companion?: string };
 type CapabilityTarget = { id: string; name: string; usable: boolean; targetVersion?: string; capabilities?: readonly CapabilityEntry[] | null };
@@ -29,6 +30,10 @@ export function authoredFeatures(doc: Doc): Set<string> {
   for (const props of Object.values(doc.tokens.elements ?? {})) styles(props);
   const visit = (node: DNode) => {
     result.add("node." + node.type);
+    if (node.type === "group" && node.props?.sectionCategory === "gallery" && node.props.sectionFrame &&
+      galleryLayouts.some(layout => layout === node.props?.galleryLayout)) {
+      result.add("section.gallery");
+    }
     styles(node.props);
     for (const child of node.children ?? []) visit(child);
   };

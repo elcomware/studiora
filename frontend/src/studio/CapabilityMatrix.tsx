@@ -18,6 +18,7 @@ const features: Record<string, Message> = {
   "site.storefront": "panel.storefront",
   "tokens.scrollToTop": "export.capabilityBackToTop",
   "node.contact-form": "export.capabilityContact",
+  "section.gallery": "export.capabilityGallery",
 };
 
 const states: Record<string, Message> = {

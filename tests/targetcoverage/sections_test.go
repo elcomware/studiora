@@ -98,3 +98,53 @@ func TestEveryRegisteredTargetHandlesHeroFormAndSlider(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryRegisteredTargetDeclaresAndHandlesGallery(t *testing.T) {
+	for _, target := range registeredTargets(t) {
+		info := target.Info()
+		t.Run(info.ID, func(t *testing.T) {
+			src := source(t)
+			src.Live = false
+			page := &src.Design.Pages[0]
+			i := len(page.Nodes)
+			page.Nodes = append(page.Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+				"tag": "section", "sectionCategory": "gallery", "sectionFrame": "stack", "galleryLayout": "filmstrip",
+			}, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{
+				{Type: design.NodeImage, Props: map[string]string{"src": "assets/preview.png", "alt": "Selected gallery photo", "caption": "Authored gallery caption", "galleryCrop": "square"}},
+			}}}})
+			wantSupport := map[string]string{"html": "native", "wordpress": "emulated", "woocommerce": "emulated", "drupal": "none"}
+			var support, note string
+			for _, cap := range info.Capabilities {
+				if cap.Feature == "section.gallery" {
+					support, note = string(cap.Support), cap.Note
+				}
+			}
+			if support == "" || support != wantSupport[info.ID] {
+				t.Fatalf("Gallery capability %q; want %q", support, wantSupport[info.ID])
+			}
+			out := compile(t, target, src)
+			onOutput := strings.Contains(out.markup, "Authored gallery caption")
+			viewer := strings.Contains(out.markup, "studiora-gallery.js")
+			var report string
+			for _, issue := range compatibility(target, src) {
+				if issue.Path == designPath(page, i) && issue.Message == note {
+					report = issue.Disposition
+				}
+			}
+			switch support {
+			case "native":
+				if !onOutput || !viewer || report != "" {
+					t.Fatal("native Gallery must emit the layout, captions and viewer")
+				}
+			case "emulated":
+				if !onOutput || viewer || report != "fallback" || !strings.Contains(out.markup, "wp:image") {
+					t.Fatal("emulated Gallery must preserve editable photos and report the same fallback note")
+				}
+			case "none":
+				if onOutput || viewer || report != "omitted" {
+					t.Fatal("omitted Gallery must report the same omission note without emitting content")
+				}
+			}
+		})
+	}
+}

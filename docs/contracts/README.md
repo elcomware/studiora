@@ -40,6 +40,21 @@ or fetchable resource references go into this field. Global custom CSS/JS remain
 separate. Icons may reference a checked SVG project asset and render it as an
 image, never as embedded project SVG markup.
 
+**Gallery sections (additive, DEV-SEC-22).** An existing configured Gallery
+preset Group can opt in with `galleryLayout`: `grid`, `masonry`, `mosaic`,
+`slider`, or `filmstrip`. Its first direct body slot holds the ordered
+editable `image` nodes, so no separate media list or positional captions
+are serialized. An Image can carry an optional `galleryCrop`:
+`natural` (also the default), `square`, `portrait`, or `landscape`.
+This is a display crop only; it does not change the stored source image.
+Old Gallery presets without the property remain unchanged. The canvas
+shows the layout without scripts or writes from preview. Static HTML
+keeps linked source media without JavaScript and progressively adds a
+full-screen viewer in published output. The scoped `section.gallery`
+destination capability reports WordPress/Woo editable ordered Image
+blocks without the Studio layouts, crops or viewer; the Drupal theme-only
+destination omits this content and names the omission.
+
 ### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
 Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).
 

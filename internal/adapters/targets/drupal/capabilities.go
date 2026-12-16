@@ -5,8 +5,11 @@ import (
 	"studiora/internal/ports"
 )
 
+const galleryOmissionNote = "Drupal theme export does not install this gallery, its photo content, or its viewer."
+
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "section.gallery", Support: ports.CapabilityNone, Note: galleryOmissionNote},
 		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors will see the language configured in Drupal. Set the site's language in Drupal after installing the theme."},
 		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "Drupal uses the text direction of the active language. Set that language's direction in Drupal; the theme cannot set it for the site."},
 		{Feature: "site.icon", Support: ports.CapabilityNone, Note: "The design's browser tab icon is not activated by this theme. Set the favicon in Drupal's theme settings after installation."},

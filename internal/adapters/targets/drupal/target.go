@@ -49,7 +49,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			}
 			if node.GalleryLayout() != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "gallery-theme-only",
-					Message: "Drupal theme export does not install this gallery, its photo content, or its viewer."})
+					Message: galleryOmissionNote})
 			}
 			if _, ok := node.Pricing(); ok {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "pricing-theme-only",
