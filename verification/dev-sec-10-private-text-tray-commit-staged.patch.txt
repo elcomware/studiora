@@ -1,0 +1,129 @@
+diff --git a/frontend/src/studio/trayCommit.test.ts b/frontend/src/studio/trayCommit.test.ts
+new file mode 100644
+index 0000000..8f7ea44
+--- /dev/null
++++ b/frontend/src/studio/trayCommit.test.ts
+@@ -0,0 +1,67 @@
++import simple from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it, vi } from "vitest";
++import type { Doc } from "./doc";
++import { commitTrayPlan } from "./trayCommit";
++
++function state() {
++  const original = JSON.parse(simple) as Doc;
++  const plan: Doc = { ...original, schema: 2, editorTray: [{ id:"held-a", pageId:"home",
++    body:{type:"group",props:{sectionSlot:"body"},children:[{type:"paragraph",props:{text:"Keep my private words"}}]} }] };
++  const stored = { ...plan, revision: original.revision+1 };
++  return { original, plan, stored };
++}
++
++describe("durable tray proposal acknowledgement", () => {
++  it("does not write a stale plan or a plan with an unrelated revision", async () => {
++    const {original,plan}=state();
++    const write=vi.fn(), read=vi.fn();
++    expect(await commitTrayPlan(original,plan,{current:()=>({...original}),write,read})).toEqual({kind:"changed"});
++    expect(await commitTrayPlan(original,{...plan,revision:99},{current:()=>original,write,read})).toEqual({kind:"changed"});
++    expect(write).not.toHaveBeenCalled();
++  });
++
++  it("returns only the exact persisted revision and does not read when acknowledged", async () => {
++    const {original,plan,stored}=state();
++    const write=vi.fn(async()=>({saved:true,design:stored})), read=vi.fn();
++    expect(await commitTrayPlan(original,plan,{current:()=>original,write,read})).toEqual({kind:"committed",doc:stored});
++    expect(write).toHaveBeenCalledExactlyOnceWith(plan);
++    expect(read).not.toHaveBeenCalled();
++  });
++
++  it("leaves a rejected candidate or a confirmed revision conflict for the editor to show", async () => {
++    const {original,plan}=state();
++    const issues=["That title is unavailable"];
++    const read=vi.fn();
++    expect(await commitTrayPlan(original,plan,{current:()=>original,write:async()=>({saved:false,issues}),read})).toEqual({kind:"rejected",issues});
++    expect(await commitTrayPlan(original,plan,{current:()=>original,write:async()=>({saved:false,conflict:true}),read})).toEqual({kind:"conflict"});
++    expect(read).not.toHaveBeenCalled();
++    expect(original.editorTray).toBeUndefined();
++  });
++
++  it("checks an interrupted acknowledgement exactly once without retrying the write", async () => {
++    const {original,plan,stored}=state();
++    const write=vi.fn(async()=>{throw Error("acknowledgement lost")});
++    const read=vi.fn(async()=>stored);
++    expect(await commitTrayPlan(original,plan,{current:()=>original,write,read})).toEqual({kind:"committed",doc:stored});
++    expect(write).toHaveBeenCalledTimes(1);
++    expect(read).toHaveBeenCalledTimes(1);
++  });
++
++  it("requires the held contents too; an apparently successful revision alone is not enough", async () => {
++    const {original,plan,stored}=state();
++    const unrelated = {...stored,editorTray:[]};
++    const read=vi.fn(async()=>unrelated);
++    expect(await commitTrayPlan(original,plan,{current:()=>original,write:async()=>({saved:true,design:unrelated}),read})).toEqual({kind:"conflict"});
++    expect(read).toHaveBeenCalledTimes(1);
++  });
++
++  it("does not apply an acknowledgement over a newer in-memory change", async () => {
++    const {original,plan,stored}=state();
++    let current = original;
++    const result = await commitTrayPlan(original,plan,{current:()=>current,
++      write:async()=>{current={...original,meta:{...original.meta,name:"A newer unsaved title"}};return {saved:true,design:stored}},
++      read:async()=>{throw Error("should not reload over a new edit")}});
++    expect(result).toEqual({kind:"changed"});
++    expect(current.meta.name).toBe("A newer unsaved title");
++  });
++});
+diff --git a/frontend/src/studio/trayCommit.ts b/frontend/src/studio/trayCommit.ts
+new file mode 100644
+index 0000000..5de154f
+--- /dev/null
++++ b/frontend/src/studio/trayCommit.ts
+@@ -0,0 +1,50 @@
++import type { Doc } from "./doc";
++import { snapshotKey } from "./useAutosave";
++
++type Receipt<Issue> = {
++  saved: boolean;
++  design?: Doc | null;
++  conflict?: boolean;
++  issues?: Issue[];
++};
++type TrayIO<Issue> = {
++  current: () => Doc | null;
++  write: (proposal: Doc) => Promise<Receipt<Issue>>;
++  read: () => Promise<Doc | null>;
++};
++export type TrayCommitOutcome<Issue> =
++  | { kind: "committed"; doc: Doc }
++  | { kind: "changed" }
++  | { kind: "conflict" }
++  | { kind: "rejected"; issues: Issue[] }
++  | { kind: "unverified" };
++
++// Parking/restoring is explicit and must not consume a durable entry merely
++// because a request was sent. The caller serializes this against autosave and
++// only applies a committed receipt; this helper never edits the live document.
++export async function commitTrayPlan<Issue>(
++  original: Doc,
++  proposal: Doc,
++  io: TrayIO<Issue>,
++): Promise<TrayCommitOutcome<Issue>> {
++  if (io.current() !== original || proposal.revision !== original.revision) return { kind: "changed" };
++  const expected = snapshotKey(proposal);
++  const matches = (candidate: Doc | null | undefined): boolean =>
++    !!candidate && candidate.revision > original.revision && snapshotKey(candidate) === expected;
++
++  let response: Receipt<Issue> | undefined;
++  try { response = await io.write(proposal); }
++  catch { /* The write may have succeeded without its acknowledgement. */ }
++  if (io.current() !== original) return { kind: "changed" };
++  if (response?.conflict) return { kind: "conflict" };
++  if (response && !response.saved) return { kind: "rejected", issues: response.issues ?? [] };
++  if (response?.saved && response.design && matches(response.design)) return { kind: "committed", doc: response.design };
++
++  let stored: Doc | null = null;
++  try { stored = await io.read(); }
++  catch { /* A failed read cannot prove durability. */ }
++  if (io.current() !== original) return { kind: "changed" };
++  if (stored && matches(stored)) return { kind: "committed", doc: stored };
++  if (stored && stored.revision > original.revision) return { kind: "conflict" };
++  return { kind: "unverified" };
++}
