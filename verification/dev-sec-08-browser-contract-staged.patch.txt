@@ -1,0 +1,48 @@
+diff --git a/frontend/e2e/image-with-text.spec.ts b/frontend/e2e/image-with-text.spec.ts
+index 19c9b9a..539213d 100644
+--- a/frontend/e2e/image-with-text.spec.ts
++++ b/frontend/e2e/image-with-text.spec.ts
+@@ -338,3 +338,43 @@ test("alternates adjacent image sections with one undo and keeps authored conten
+   await expect(localized).toBeInViewport();
+   await expect(localized).toBeDisabled();
+ });
++
++test("keeps alternating only from the opted-in section tail after reopening", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Continuing editorial alternation");
++  const addSection = async () => {
++    await page.getByRole("tab", { name: "Components", exact: true }).click();
++    await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
++  };
++  const sections = page.frameLocator("iframe.canvas").locator(".studiora-image-text");
++  const strip = page.getByRole("group", { name: "Image and text layout" });
++  const toggle = strip.getByRole("button", { name: "Keep alternating", exact: true });
++  await addSection();
++  await expect(sections).toHaveCount(1);
++  await expect(toggle).toHaveCount(0);
++  await addSection();
++  await expect(sections).toHaveCount(2);
++  await expect(toggle).toHaveAttribute("aria-pressed", "false");
++  await toggle.press("Enter");
++  await expect(toggle).toHaveAttribute("aria-pressed", "true");
++  await expect(sections.nth(0)).toHaveClass(/image-text-left/);
++  await expect(sections.nth(1)).toHaveClass(/image-text-left/);
++  await addSection();
++  await expect(sections.nth(2)).toHaveClass(/image-text-right/);
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(sections).toHaveCount(2);
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(sections.nth(2)).toHaveClass(/image-text-right/);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await sections.nth(2).getByRole("heading").click();
++  await expect(toggle).toHaveAttribute("aria-pressed", "true");
++  await addSection();
++  await expect(sections.nth(3)).toHaveClass(/image-text-left/);
++  await toggle.press("Enter");
++  await expect(toggle).toHaveAttribute("aria-pressed", "false");
++  await addSection();
++  await expect(sections.nth(4)).toHaveClass(/image-text-left/);
++  await expect(sections.nth(2)).toHaveClass(/image-text-right/);
++});
