@@ -1,0 +1,16 @@
+# Phase 5C follow-up: Hero choices and content-preserving replacement
+
+Evidence baseline (not a completion claim):
+- The ready-made Section library accepts generic left/right/center arrangements and standard, contact form or slideshow Hero composition; it already preserves typed lead and CTA when changing the frame.
+- The separate Hero Patterns tool provides the cinematic sample, with bundled motion and poster, reduced-motion/static fallback and local media preparation. It is not the same story as the Section Library's edit-existing flow.
+- Section frame changes in `applySectionFrame` are already verified to preserve authored slots and extra nodes. The existing-section form hides its Hero-composition selection. Do not repeat frame work or call it semantic replacement.
+
+## Bounded next cuts
+1. **DEV-SEC-09:** add the native text-only choice to the editable Section library with the existing lead/action groups; no separate renderer, new placeholder or copy. Keep centered/split, form and slideshow; expose the existing cinematic launch path without pretending preview uploads a file. Whether cinematic can be inserted through the same dialog depends on preserving the no-write-until-Apply contract and exact rollback if preparation fails. Do not duplicate the large sample video or load it for a new general editor startup.
+2. **DEV-SEC-10:** actual same-category Hero composition change, not just the frame. Specify old/new presentation sizes without reconstructing the lead, image or links. Before confirmation show what changes and how authored content is retained. Only replace content verifiably generated and unchanged; edited bodies and existing author-created custom nodes may instead be retained in an explicit ordinary region, with a concise notice before committing. Do not infer that unlabelled nodes or nodes with a new CSS/custom property are safe to discard. Avoid a persistence shadow copy; use editable ordinary nodes.
+3. Reliable identity: preserve exact source paths/inputs and selected anchors at commit; if the section changed since preview, reject with a clear retry rather than saving over it. One Apply, one undo; preview/category/ESC never mutates a project. Focus moves back to the opening action. Do not change structure for unrelated categories.
+
+## Exact proof, no reduced gate
+- First reproduce editing a real Hero, observing the existing arrangement is changeable but the actual composition is not. Extend real browser tests with unique typed title, locally added asset with caption, two distinct existing destinations, and an authored body edit. Confirm same-category change, prove each remains exactly once, and verify single Undo/Redo and fresh project reopening.
+- Preserve independent native app and real WP/Woo no-order edit/publish checks. Native form deliveries stay off in fixtures and scripts never run in canvas. Test narrow and wide UI/EN-FR keyboard. Rendering/compatibility must explain target limitations, including static form delivery and Drupal content omission.
+- Treat each supported change as a separate small tested patch, and mark only its evidence-backed acceptance. Hero/Section usability, M1 and private package proofs stay distinct.
