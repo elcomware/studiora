@@ -105,6 +105,14 @@ test and challenges fast keyboard input with an explicit save and real window
 close over twenty fresh Linux sessions. The independent LOG-013 close
 feedback and exit failure reports are not resolved by this change.
 
+The first hosted run retained the standard desktop checks, but the fast
+rounds stopped before sending the window-manager event: the retained AT-SPI
+input did not reflect the full value visible in a fresh accessibility tree.
+The stress fixture now issues native close immediately after the X key burst,
+requires the full typed text to still be pending at that boundary, and checks
+the complete exact text and a new revision after normal process exit. The
+separate paste-before-debounce check retains its pre-close editor assertion.
+
 ## Phase 3 editor usability (draft)
 
 - **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading
