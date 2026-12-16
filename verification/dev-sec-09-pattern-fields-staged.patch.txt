@@ -1,0 +1,528 @@
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index dd23c45..78f9aee 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -25,7 +25,7 @@ WordPress.**
+ - [x] Studio exercised in a real browser engine against the real Go services (Playwright/Chromium, bindings over an HTTP bridge): wizard, click-to-select on the canvas, edit, autosave, validation, add page + undo, device width, export dialog and both zips (`verify:e2e`)
+ - [x] Pages and menu built in Studio work on the live site: a website's pages are synced into the running WordPress (live content, contract 6); edits, new and removed pages follow on save (`verify:live`)
+ - [x] Whole path on the real app binary in the browser shell (Wails server mode, real runtime and bindings, real live WordPress, exports, nothing left running after quit) (`verify:server`, ADR 0009)
+-- [ ] Manual run of the whole path in the desktop window (WebKitGTK), recorded in STATUS _(native Linux editing/export and actual WordPress preview start/stop verified in separate runs; one uninterrupted manual acceptance run is not recorded)_
++- [ ] Manual run of the whole path in the desktop window (WebKitGTK), recorded in STATUS _(one uninterrupted automated Linux desktop run, including fresh WordPress import of its exact exports, is recorded in STATUS; manual acceptance remains open)_
+ - [x] Live preview boots, a saved change shows after refresh, leaving Studio stops the site, quitting leaves nothing running (`verify:live`, `verify:server`; one window since ADR 0010)
+ - [x] Runtime failure (port in use, offline first boot) shows useful guidance and the log tail. Busy port and warm/cold offline cases have runtime proof; the cold offline error panel was verified in the browser shell, not the native window.
+   - [x] 2026-12-13 X2 runtime check (`verify:live-offline`). A cold offline boot explains the missing download, and a warm offline boot serves imported pages. Startup tracks progress with an idle deadline and a hard cap. The next check below covers the offline error panel.
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index e2d18a0..0bae361 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -6,6 +6,23 @@ Drupal export and authored site languages have verification. Native Linux has
+ separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
+ [the roadmap](ROADMAP.md) for what remains outside this handoff._
+ 
++## M1 automated native desktop and stock import (16 December 2026)
++
++The [disposable Linux WebKitGTK run](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933)
++tested probe `a47c319` against `9e9ee1f`. One real desktop session chose
++the project folder through the OS picker, created a WordPress project with
++Simple business, edited Home, added and published a page under About,
++served both pages to a guest in live WordPress, stopped that preview,
++and exported portable WordPress and Static HTML files from File → Export.
++The same probe verified both archives and closed the editor normally.
++The runner then installed the actual native-exported theme and its separate
++content ZIP on a clean stock WordPress instance. The edited Home and the
++published About submenu rendered there without Studio or its companion.
++
++This is uninterrupted **automated desktop** evidence, not a human manual
++acceptance run, Windows evidence, or a check of the final installer bytes.
++The manual M1 criterion remains open.
++
+ ## Step 0: draft authoring checkpoint (15 December 2026)
+ 
+ - [Draft PR #19](https://github.com/elcomware/studiora/pull/19)
+diff --git a/frontend/e2e/hero-patterns.spec.ts b/frontend/e2e/hero-patterns.spec.ts
+index 0660670..0b6158d 100644
+--- a/frontend/e2e/hero-patterns.spec.ts
++++ b/frontend/e2e/hero-patterns.spec.ts
+@@ -163,3 +163,90 @@ test("the editor preserves authored heights on empty sections, matching the actu
+     expect.soft(authored, anchor).toBeCloseTo(tall, 1);
+   }
+ });
++
++test("a cinematic Hero can take optional authored badge text and a distinct action without an early project write", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Cinematic badge and actions");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const picker = page.getByRole("dialog", { name: "Hero patterns", exact: true });
++  const chooser = page.getByRole("dialog", { name: "Section library", exact: true });
++  let saves = 0;
++  let uploads = 0;
++  page.on("request", (request) => {
++    const path = new URL(request.url()).pathname;
++    if (request.method() === "POST" && path.endsWith("/call/119752117")) uploads++;
++    if (request.method() === "POST" && path.endsWith("/call/2022586983")) saves++;
++  });
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
++  await clickRibbonCommand(page, "section-library", "Ready-made sections");
++  await chooser.getByRole("button", { name: "Browse cinematic and other hero patterns", exact: true }).press("Enter");
++  await picker.getByText("Badge and secondary action", { exact: true }).click();
++  await picker.getByRole("textbox", { name: "Badge text", exact: true }).fill("OPEN STUDIO WEEK");
++  const second = picker.getByRole("combobox", { name: "Secondary destination", exact: true });
++  await expect(second.getByRole("option", { name: "About", exact: true })).toHaveCount(0);
++  await second.selectOption("contact");
++  await expect(canvas.getByText("OPEN STUDIO WEEK", { exact: true })).toHaveCount(0);
++  expect({ uploads, saves }).toEqual({ uploads: 0, saves: 0 });
++
++  await picker.getByRole("button", { name: /^Cinematic video/ }).press("Enter");
++  await expect(picker).toBeHidden();
++  const hero = canvas.locator('section[data-studiora="page:home/0"]');
++  const badge = hero.getByText("OPEN STUDIO WEEK", { exact: true });
++  await expect(hero.getByRole("heading", { name: "Make space for what matters" })).toBeVisible();
++  await expect(badge).toHaveCount(1);
++  await expect(hero.getByText("A new perspective", { exact: true })).toHaveCount(0);
++  await expect(hero.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("href", /about/);
++  await expect(hero.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", /contact/);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  expect({ uploads, saves }).toEqual({ uploads: 2, saves: 1 });
++  await badge.click();
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
++  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("OPEN PRINT SESSIONS");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(hero.getByText("OPEN PRINT SESSIONS", { exact: true })).toHaveCount(1);
++  await expect(hero.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", /contact/);
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exports = page.getByRole("dialog", { name: "Export as…" });
++  for (const [format, artifact] of [[/^WordPress/, /wordpress-content-.*\.zip/], [/^Static HTML/, /html-site-.*\.zip/]] as const) {
++    await exports.getByRole("radio", { name: format }).check();
++    await exports.getByRole("button", { name: "Export", exact: true }).click();
++    await expect(exports.getByText(artifact)).toBeVisible();
++  }
++});
++
++test("French Hero options fit and cancel by keyboard at laptop width", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Choix du bandeau");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  await page.setViewportSize({ width: 1024, height: 800 });
++  const components = page.getByRole("tab", { name: "Composants", exact: true });
++  await page.keyboard.press("Alt");
++  await expect(components.locator("[data-ribbon-keytip]")).toHaveText("I");
++  await page.keyboard.press("i");
++  const command = page.locator('[data-command="hero-patterns"]');
++  if (!await command.isVisible()) {
++    const sections = page.getByRole("button", { name: "Sections prédéfinies", exact: true });
++    if (!await sections.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).press("Enter");
++    await sections.press("Enter");
++  }
++  await command.press("Enter");
++  const picker = page.getByRole("dialog", { name: "Compositions de bannière", exact: true });
++  const controls = picker.getByRole("group", { name: "Badge et action secondaire", exact: true });
++  await picker.getByText("Badge et action secondaire", { exact: true }).press("Enter");
++  await expect(controls.getByRole("textbox", { name: "Texte du badge" })).toBeVisible();
++  await controls.getByRole("textbox", { name: "Texte du badge" }).fill("Portes ouvertes");
++  const options = controls.getByRole("combobox", { name: "Destination secondaire" });
++  await expect(options.getByRole("option", { name: "Aucune action secondaire" })).toHaveCount(1);
++  await options.selectOption("contact");
++  await page.keyboard.press("Escape");
++  await expect(picker).toBeHidden();
++  await expect(page.frameLocator("iframe.canvas").getByText("Portes ouvertes", { exact: true })).toHaveCount(0);
++});
+diff --git a/frontend/src/studio/HeroExtrasFields.tsx b/frontend/src/studio/HeroExtrasFields.tsx
+new file mode 100644
+index 0000000..c12fa04
+--- /dev/null
++++ b/frontend/src/studio/HeroExtrasFields.tsx
+@@ -0,0 +1,35 @@
++import { useText } from "../i18n/InterfaceLanguage";
++import type { Page } from "./doc";
++import type { HeroExtras } from "./heroPatternModel";
++import "./hero-extras.css";
++
++// Both insertion tools use the same local controls. This does not apply to
++// existing layouts, and never changes the document before insertion.
++export function HeroExtrasFields({ value, pages, disabled, onChange }: {
++  value: HeroExtras; pages: Page[]; disabled?: boolean; onChange: (next: HeroExtras) => void;
++}) {
++  const { text } = useText();
++  const available = !value.secondaryPage || pages.some(page => page.id === value.secondaryPage);
++  return <details className="hero-extras">
++    <summary>{text("sections.heroExtras")}</summary>
++    <fieldset disabled={disabled} className="hero-extras-fields" aria-label={text("sections.heroExtras")}>
++      <label>
++        <span>{text("sections.heroBadge")}</span>
++        <input type="text" value={value.badge ?? ""} maxLength={48}
++          onChange={event => onChange({ ...value, badge: event.target.value })} />
++      </label>
++      <label>
++        <span>{text("sections.heroSecondary")}</span>
++        <select value={available ? value.secondaryPage ?? "" : ""}
++          onChange={event => onChange({ ...value, secondaryPage: event.target.value })}>
++          <option value="">{text("sections.heroNoSecondary")}</option>
++          {pages.map(page => <option key={page.id} value={page.id}>{page.title}</option>)}
++        </select>
++      </label>
++      {!available && <p className="hero-extras-warning" role="alert">
++        {text("sections.heroSecondaryChanged")}{" "}
++        <button type="button" onClick={() => onChange({ ...value, secondaryPage: "" })}>{text("sections.heroNoSecondary")}</button>
++      </p>}
++    </fieldset>
++  </details>;
++}
+diff --git a/frontend/src/studio/HeroPatterns.tsx b/frontend/src/studio/HeroPatterns.tsx
+index 0e78284..c31b455 100644
+--- a/frontend/src/studio/HeroPatterns.tsx
++++ b/frontend/src/studio/HeroPatterns.tsx
+@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { assetRef, useAssetsContext } from "./assets";
+ import type { DNode, Doc } from "./doc";
+-import { heroDestination, heroPatternIds, makeHeroPattern, type HeroPatternId } from "./heroPatternModel";
++import { heroDestination, heroPatternIds, heroSecondaryDestinations, makeHeroPattern, type HeroExtras, type HeroPatternId } from "./heroPatternModel";
++import { HeroExtrasFields } from "./HeroExtrasFields";
+ import { Icon } from "./icons";
+ import "./hero-patterns.css";
+ 
+@@ -28,6 +29,9 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
+   const assets = useAssetsContext();
+   const [current, setCurrent] = useState<HeroPatternId | null>(null);
+   const [failed, setFailed] = useState(false);
++  const [extras, setExtras] = useState<HeroExtras>({});
++  const destinations = heroSecondaryDestinations(doc, pageId);
++  const validSecondary = !extras.secondaryPage || destinations.some(page => page.id === extras.secondaryPage);
+   const waiting = useRef(false);
+   const alive = useRef(false);
+   const savedMedia = useRef<Partial<Record<Media, string>>>({});
+@@ -42,13 +46,14 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
+   }, []);
+ 
+   async function choose(id: HeroPatternId) {
+-    if (waiting.current) return;
++    if (waiting.current || !validSecondary) return;
+     waiting.current = true;
+     setCurrent(id);
+     setFailed(false);
+     const request = new AbortController();
+     controller.current = request;
+     const intendedPage = pageId;
++    const intendedExtras = extras;
+     const add = async (key: Media) => {
+       const existing = savedMedia.current[key];
+       if (existing) return existing;
+@@ -72,7 +77,9 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
+       const video = id === "cinematic" ? await add("motion") : undefined;
+       const target = latest.current;
+       if (!alive.current || target.pageId !== intendedPage) return;
+-      target.onChoose(makeHeroPattern(id, target.doc, intendedPage, { poster, video }));
++      if (intendedExtras.secondaryPage && !heroSecondaryDestinations(target.doc, intendedPage)
++        .some(page => page.id === intendedExtras.secondaryPage)) return;
++      target.onChoose(makeHeroPattern(id, target.doc, intendedPage, { poster, video }, intendedExtras));
+     } catch {
+       if (alive.current) setFailed(true);
+     } finally {
+@@ -84,6 +91,7 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
+   return <div className="hero-pattern-picker">
+     <p className="hero-pattern-intro">{text("heroes.intro")}</p>
+     {!heroDestination(doc, pageId) && <p className="hero-pattern-link-note">{text("heroes.linkHint")}</p>}
++    <HeroExtrasFields value={extras} pages={destinations} disabled={current !== null} onChange={setExtras} />
+     <ul className="hero-pattern-list" aria-busy={current !== null}>
+       {heroPatternIds.map((id) => {
+         const item = previews[id];
+@@ -92,7 +100,7 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
+             type="button"
+             className="hero-pattern-choice"
+             data-hero-pattern={id}
+-            disabled={(current !== null && current !== id) || (item.poster !== null && !assets)}
++            disabled={!validSecondary || (current !== null && current !== id) || (item.poster !== null && !assets)}
+             aria-disabled={current === id || undefined}
+             onClick={() => { void choose(id); }}
+           >
+diff --git a/frontend/src/studio/SectionLibraryTool.tsx b/frontend/src/studio/SectionLibraryTool.tsx
+index 59ccd33..617eda2 100644
+--- a/frontend/src/studio/SectionLibraryTool.tsx
++++ b/frontend/src/studio/SectionLibraryTool.tsx
+@@ -4,7 +4,9 @@ import { Canvas } from "./Canvas";
+ import { ToolDraftActions } from "./ToolDialog";
+ import type { DNode, Doc } from "./doc";
+ import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
+-import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
++import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
++import { heroSecondaryDestinations } from "./heroPatternModel";
++import { HeroExtrasFields } from "./HeroExtrasFields";
+ import GalleryFields from "./GalleryFields";
+ import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
+ import PricingComparisonFields from "./PricingComparisonFields";
+@@ -94,24 +96,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+         <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
+         <p className="section-library-note">{text("sections.heroPatternsSeparate")}</p>
+       </>}
+-      {category === "hero" && !existing && <details className="section-library-hero-extras">
+-        <summary>{text("sections.heroExtras")}</summary>
+-        <label className="section-library-category">
+-          <span>{text("sections.heroBadge")}</span>
+-          <input type="text" value={heroBadge} maxLength={48} onChange={event => setHeroBadge(event.target.value)} />
+-        </label>
+-        <label className="section-library-category">
+-          <span>{text("sections.heroSecondary")}</span>
+-          <select value={validSecondary ? heroSecondary : ""} onChange={event => setHeroSecondary(event.target.value)}>
+-            <option value="">{text("sections.heroNoSecondary")}</option>
+-            {secondaryDestinations.map(page => <option key={page.id} value={page.id}>{page.title}</option>)}
+-          </select>
+-        </label>
+-        {!validSecondary && <p className="section-library-error" role="alert">
+-          {text("sections.heroSecondaryChanged")}{" "}
+-          <button type="button" onClick={() => setHeroSecondary("")}>{text("sections.heroNoSecondary")}</button>
+-        </p>}
+-      </details>}
++      {category === "hero" && !existing && <HeroExtrasFields pages={secondaryDestinations}
++        value={{ badge: heroBadge, secondaryPage: heroSecondary }}
++        onChange={extras => { setHeroBadge(extras.badge ?? ""); setHeroSecondary(extras.secondaryPage ?? ""); }} />}
+       {galleryActive && <label className="section-library-category">
+         <span>{text("sections.galleryLayout")}</span>
+         <select value={gallery.layout} onChange={event => {
+diff --git a/frontend/src/studio/hero-extras.css b/frontend/src/studio/hero-extras.css
+new file mode 100644
+index 0000000..c0738a9
+--- /dev/null
++++ b/frontend/src/studio/hero-extras.css
+@@ -0,0 +1,10 @@
++.hero-extras { min-inline-size: 0; }
++.hero-extras > summary { cursor: pointer; font-weight: 600; }
++.hero-extras-fields {
++  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr));
++  gap: 8px 12px; margin: 6px 0 0; padding: 0; border: 0; min-inline-size: 0;
++}
++.hero-extras-fields label { display: grid; gap: 4px; min-inline-size: 0; }
++.hero-extras-fields :is(select,input) { min-inline-size: 0; inline-size: 100%; }
++.hero-extras-warning { grid-column: 1 / -1; margin: 0; }
++.hero-pattern-picker > .hero-extras { margin-block-end: 12px; }
+diff --git a/frontend/src/studio/heroPatternModel.test.ts b/frontend/src/studio/heroPatternModel.test.ts
+new file mode 100644
+index 0000000..f61c190
+--- /dev/null
++++ b/frontend/src/studio/heroPatternModel.test.ts
+@@ -0,0 +1,40 @@
++import raw from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import type { DNode, Doc } from "./doc";
++import { heroPatternIds, makeHeroPattern } from "./heroPatternModel";
++
++function flat(root: DNode): DNode[] {
++  return [root, ...(root.children ?? []).flatMap(flat)];
++}
++
++const media = { poster: "assets/workshop.webp", video: "assets/workshop.webm" };
++
++describe("existing Hero gallery supports optional work in each composition", () => {
++  it.each(heroPatternIds)("keeps a single chosen badge and two ordinary CTA destinations in %s", (variant) => {
++    const design = JSON.parse(raw) as Doc;
++    const nodes = flat(makeHeroPattern(variant, design, "home", media, { badge: " Summer workshop ", secondaryPage: "contact" }));
++    expect(nodes.filter(n => n.type === "paragraph" && n.props?.text === "Summer workshop")).toHaveLength(1);
++    expect(nodes.filter(n => n.type === "heading")).toHaveLength(1);
++    expect(nodes.filter(n => n.type === "button").map(n => [n.props?.text, n.props?.page])).toEqual([
++      ["Explore", "about"],
++      ["Contact", "contact"],
++    ]);
++    const untouched = flat(makeHeroPattern(variant, design, "home", media));
++    expect(untouched.filter(n => n.type === "button")).toHaveLength(1);
++    expect(untouched.filter(n => n.props?.text === "Summer workshop")).toHaveLength(0);
++  });
++
++  it("never adds the current, primary, draft or wrong-language page as secondary", () => {
++    const doc = JSON.parse(raw) as Doc;
++    const contact = doc.pages!.find(p => p.id === "contact")!;
++    doc.site = { ...doc.site, locales: [{ tag: "fr", label: "Français" }] };
++    doc.pages!.push(
++      { ...contact, id: "draft", title: "A hidden draft", status: "draft" },
++      { ...contact, id: "fr", title: "Page française", language: "fr", translationOf: "contact" },
++    );
++    for (const id of ["home", "about", "draft", "fr"]) {
++      const nodes = flat(makeHeroPattern("split", doc, "home", media, { secondaryPage: id }));
++      expect(nodes.filter(n => n.type === "button").map(n => n.props?.page)).toEqual(["about"]);
++    }
++  });
++});
+diff --git a/frontend/src/studio/heroPatternModel.ts b/frontend/src/studio/heroPatternModel.ts
+index 43ea00f..4606349 100644
+--- a/frontend/src/studio/heroPatternModel.ts
++++ b/frontend/src/studio/heroPatternModel.ts
+@@ -3,6 +3,7 @@ import { alternateLanguage, primaryLanguage, type DNode, type Doc, type Props }
+ export const heroPatternIds = ["cinematic", "split", "editorial", "centered", "statement"] as const;
+ export type HeroPatternId = (typeof heroPatternIds)[number];
+ type HeroMedia = { poster?: string; video?: string };
++export type HeroExtras = { badge?: string; secondaryPage?: string };
+ 
+ const examples = {
+   en: {
+@@ -85,14 +86,25 @@ export function heroDestination(doc: Doc, pageId: string) {
+   return destination.find((page) => !page.home) ?? destination[0];
+ }
+ 
++export function heroSecondaryDestinations(doc: Doc, pageId: string) {
++  const active = doc.pages?.find(page => page.id === pageId);
++  if (!active) return [];
++  const locale = alternateLanguage(doc, active);
++  const primary = heroDestination(doc, pageId);
++  return (doc.pages ?? []).filter(page => page.id !== pageId && page.id !== primary?.id
++    && page.status === "publish" && alternateLanguage(doc, page) === locale);
++}
++
+ // Patterns are new ordinary design nodes. This function owns no document
+ // mutations or upload; it receives project-local references after upload.
+-export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, media: HeroMedia = {}): DNode {
++export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, media: HeroMedia = {}, extras: HeroExtras = {}): DNode {
+   const active = doc.pages?.find(({ id }) => pageId === id);
+   const language = active?.language || primaryLanguage(doc);
+   const copy = language.split("-")[0].toLowerCase() === "fr" ? examples.fr : examples.en;
+   const { overline, title, body } = copy[id];
+   const target = heroDestination(doc, pageId);
++  const secondaryPage = extras.secondaryPage && heroSecondaryDestinations(doc, pageId).find(page => page.id === extras.secondaryPage);
++  const badge = extras.badge?.trim();
+   const palette = (doc.tokens.colors ?? []).map((color) => ({ ...color, tone: luminance(color.value) })).sort((a, b) => a.tone - b.tone);
+   const dark = palette[0], light = palette[palette.length - 1];
+   const suitableTint = dark && light && light.tone > 0.70 && dark.tone < 0.12;
+@@ -100,13 +112,14 @@ export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, med
+   const foreground = suitableTint ? light.slug : undefined;
+   const secondary = suitableTint ? [...palette].reverse().find(({ tone }) => tone < 0.12)?.slug ?? shadow : undefined;
+   const content = group({ layout: "stack", gap: "1.05rem", maxWidth: id === "cinematic" ? "43rem" : "47rem" },
+-    { type: "paragraph", props: { text: overline, fontSize: "0.78rem", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase" } },
++    { type: "paragraph", props: { text: badge || overline, fontSize: "0.78rem", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase" } },
+     {
+       type: "heading",
+       props: { text: title, level: "2", fontSize: id === "editorial" ? "2.5rem" : "2.2rem", "fontSize@desktop": id === "editorial" ? "4.3rem" : "3.6rem", lineHeight: "1.08" },
+     },
+     { type: "paragraph", props: { text: body, fontSize: "1.05rem", lineHeight: "1.55", maxWidth: "33rem" } },
+     { type: "button", props: { text: copy.cta, style: id === "cinematic" && suitableTint ? "outline" : "fill", ...(target ? { page: target.id } : { url: "#" }) } },
++    ...(secondaryPage ? [{ type: "button" as const, props: { text: secondaryPage.title, page: secondaryPage.id, style: "outline" } }] : []),
+   );
+   const section: Props = { tag: "section", layout: "stack", gap: "0", padding: "2.5rem 1.25rem", "padding@desktop": "4.75rem 3rem" };
+   if (id === "cinematic") {
+diff --git a/frontend/src/studio/section-library.css b/frontend/src/studio/section-library.css
+index 2cb7f5f..7be1fca 100644
+--- a/frontend/src/studio/section-library.css
++++ b/frontend/src/studio/section-library.css
+@@ -2,9 +2,6 @@
+ .section-library-options { display: grid; align-content: start; gap: 12px; min-width: 0; }
+ .section-library-category { display: grid; gap: 4px; font-weight: 600; }
+ .section-library-category :is(select,input) { min-width: 0; width: 100%; }
+-.section-library-hero-extras { min-inline-size: 0; }
+-.section-library-hero-extras > summary { cursor: pointer; font-weight: 600; }
+-.section-library-hero-extras > .section-library-category { margin-block-start: 8px; }
+ .section-library-frames { margin: 0; padding: 4px 0 0; border: 0; min-width: 0; }
+ .section-library-frames legend { padding: 0; font-weight: 600; }
+ .section-library-frame { position: relative; display: block; margin-block: 2px; }
+diff --git a/frontend/src/studio/sectionCatalog.ts b/frontend/src/studio/sectionCatalog.ts
+index f94925f..b7ec47f 100644
+--- a/frontend/src/studio/sectionCatalog.ts
++++ b/frontend/src/studio/sectionCatalog.ts
+@@ -1,5 +1,5 @@
+-import { alternateLanguage, primaryLanguage, type DNode, type Doc, type Props } from "./doc";
+-import { heroDestination } from "./heroPatternModel";
++import { primaryLanguage, type DNode, type Doc, type Props } from "./doc";
++import { heroDestination, heroSecondaryDestinations, type HeroExtras } from "./heroPatternModel";
+ import type { FAQMode, HeroComposition, SectionCategory, SectionFrame } from "./sectionModel";
+ 
+ type Pair = readonly [string, string];
+@@ -35,17 +35,6 @@ function findLogo(nodes: DNode[] | null | undefined): DNode | undefined {
+   }
+ }
+ 
+-type HeroExtras = { badge?: string; secondaryPage?: string };
+-
+-export function heroSecondaryDestinations(doc: Doc, pageId: string) {
+-  const active = doc.pages?.find(page => page.id === pageId);
+-  if (!active) return [];
+-  const locale = alternateLanguage(doc, active);
+-  const primary = heroDestination(doc, pageId);
+-  return (doc.pages ?? []).filter(page => page.id !== pageId && page.id !== primary?.id
+-    && page.status === "publish" && alternateLanguage(doc, page) === locale);
+-}
+-
+ export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string, gallery = false): DNode {
+   const page = doc.pages?.find(p => p.id === pageId);
+   const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 6ac72da..eabb790 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -138,6 +138,9 @@ func TestStudioInBrowser(t *testing.T) {
+ 	if matched, _ := regexp.MatchString(spec, "e2e/hero-composition.spec.ts"); matched {
+ 		assertRetainedHeroExports(t, parent)
+ 	}
++	if matched, _ := regexp.MatchString(spec, "e2e/hero-patterns.spec.ts"); matched {
++		assertCinematicHeroExports(t, parent)
++	}
+ 	// Alternate specs use the same entry point but do not own these files.
+ 	if spec != "" && spec != "e2e/studio.spec.ts" {
+ 		return
+@@ -250,10 +253,9 @@ func assertMenuArtworkExport(t *testing.T, parent string) {
+ 	}
+ }
+ 
+-func assertRetainedHeroExports(t *testing.T, parent string) {
++func heroArtifacts(t *testing.T, parent, project string) func(string, string) []byte {
+ 	t.Helper()
+-	const project = "custom-hero-retention"
+-	artifact := func(glob, entry string) []byte {
++	return func(glob, entry string) []byte {
+ 		t.Helper()
+ 		paths, err := filepath.Glob(filepath.Join(parent, project, "exports", project+"-"+glob))
+ 		if err != nil || len(paths) != 1 {
+@@ -275,6 +277,12 @@ func assertRetainedHeroExports(t *testing.T, parent string) {
+ 		}
+ 		return out
+ 	}
++}
++
++func assertRetainedHeroExports(t *testing.T, parent string) {
++	t.Helper()
++	const project = "custom-hero-retention"
++	artifact := heroArtifacts(t, parent, project)
+ 	first, second := "We serve the university workshops", "Bring your own print samples"
+ 	html := string(artifact("html-site-*.zip", project+"/index.html"))
+ 	for _, line := range []string{first, second} {
+@@ -304,3 +312,38 @@ func assertRetainedHeroExports(t *testing.T, parent string) {
+ 		t.Fatal("WordPress portable export did not preserve the two authored paragraphs once as editable native blocks")
+ 	}
+ }
++
++func assertCinematicHeroExports(t *testing.T, parent string) {
++	t.Helper()
++	const project = "cinematic-badge-and-actions"
++	badge := "OPEN PRINT SESSIONS"
++	artifact := heroArtifacts(t, parent, project)
++	static := string(artifact("html-site-*.zip", project+"/index.html"))
++	if strings.Count(static, badge) != 1 || !strings.Contains(static, ">Explore</a>") ||
++		!strings.Contains(static, ">Contact</a>") {
++		t.Fatal("published static Hero lost the edited badge or one of its two action labels")
++	}
++	var feed struct {
++		Items []struct {
++			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
++		} `xml:"channel>item"`
++	}
++	if err := xml.Unmarshal(artifact("wordpress-content-*.zip", project+"-content/content.xml"), &feed); err != nil {
++		t.Fatal(err)
++	}
++	count := 0
++	for _, item := range feed.Items {
++		if !strings.Contains(item.Content, badge) {
++			continue
++		}
++		count += strings.Count(item.Content, badge)
++		for _, want := range []string{"<!-- wp:paragraph", "<!-- wp:button", ">Explore</a>", ">Contact</a>", "/about/", "/contact/"} {
++			if !strings.Contains(item.Content, want) {
++				t.Errorf("portable WordPress Hero lost editable markup or link %q", want)
++			}
++		}
++	}
++	if count != 1 {
++		t.Fatalf("expected one edited Hero badge in portable WordPress, got %d", count)
++	}
++}
