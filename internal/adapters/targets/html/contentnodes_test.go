@@ -129,3 +129,53 @@ func TestWaveDividerExport(t *testing.T) {
 		}
 	}
 }
+
+func TestOptInTableRowHeadersAreScopedInPreviewAndExport(t *testing.T) {
+	d := contentDoc(t)
+	table := d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1]
+	// Copy properties so the ordinary table must remain untouched.
+	table.Props = map[string]string{"caption": "Compare plans", "header": "true", "rowHeaders": "true"}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, table)
+	if err := d.Validate(); err != nil {
+		t.Fatalf("valid comparison table: %v", err)
+	}
+	for _, preview := range []bool{false, true} {
+		home := string(compile(t, ports.Source{Design: d, Preview: preview}).Files["site/index.html"])
+		if strings.Count(home, `scope="row"`) != 1 || strings.Count(home, `>Rye</td>`) != 1 || strings.Count(home, `>Rye</th>`) != 1 {
+			t.Errorf("preview=%v: only the table that opts in should expose Rye as a row header", preview)
+		}
+		if strings.Count(home, `scope="col"`) != 4 {
+			t.Errorf("preview=%v: both tables must retain their column headers", preview)
+		}
+	}
+}
+
+func TestSectionPricingProjectsOneTableWithNativeBillingChoice(t *testing.T) {
+	d := loadStarter(t, "simple")
+	payload := `{"caption":"Compare offers","featureLabel":"Feature","billingLabel":"Billing period","monthlyLabel":"Monthly","yearlyLabel":"Yearly","featuredLabel":"Recommended","yesLabel":"Included","noLabel":"Not included","unsetLabel":"Not specified","featuredPlan":"plus","plans":[{"id":"start","name":"Start","monthly":"10 €","yearly":"100 €","includes":[]},{"id":"plus","name":"Plus","includes":["support"]}],"features":[{"id":"support","name":"Support & advice"}]}`
+	group := design.Node{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "sectionCategory": "pricing", "sectionFrame": "stack", "pricingData": payload}}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, group, group)
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, preview := range []bool{false, true} {
+		f := compile(t, ports.Source{Design: d, Preview: preview}).Files
+		html := string(f["site/index.html"])
+		for _, want := range []string{`<legend>Billing period</legend>`, `value="monthly" checked`, `value="yearly"`, `<caption>Compare offers</caption>`, `Plus (Recommended)`, `scope="row">Support &amp; advice</th><td>Not included</td><td>Included</td>`, `class="pricing-monthly"`, `class="pricing-yearly"`} {
+			if strings.Count(html, want) != 2 {
+				t.Errorf("preview=%v: expected two independent sections with %q", preview, want)
+			}
+		}
+		if strings.Count(html, `name="studiora-pricing-period"`) != 2 || strings.Count(html, `name="studiora-pricing-period-2"`) != 2 {
+			t.Error("billing radios are not isolated per comparison")
+		}
+		if !strings.Contains(string(f["site/"+Stylesheet]), "@supports selector(:has(*))") {
+			t.Error("no capability guard for optional billing switch")
+		}
+	}
+	group.Props["pricingData"] = strings.Replace(payload, `"featuredPlan"`, `"sample":true,"featuredPlan"`, 1)
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, group)
+	if issues := d.UnfinishedContent(); len(issues) == 0 || issues[len(issues)-1].Code != "pricing-sample-copy" {
+		t.Error("sample comparison was not identified as unfinished")
+	}
+}

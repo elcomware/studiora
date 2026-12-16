@@ -39,28 +39,32 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	issues := []design.Issue{
 		{Path: "target:drupal", Message: "Install the theme on Drupal 11 and assign the site's existing menu and blocks to the theme's regions. This file does not install Drupal or import content."},
 	}
-	var reportFAQ func(string, []design.Node)
-	reportFAQ = func(base string, nodes []design.Node) {
+	var reportSections func(string, []design.Node)
+	reportSections = func(base string, nodes []design.Node) {
 		for i, node := range nodes {
 			at := fmt.Sprintf("%s/%d", base, i)
 			if node.FAQMode() != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})
 			}
-			reportFAQ(at, node.Children)
+			if _, ok := node.Pricing(); ok {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "pricing-theme-only",
+					Message: "Drupal theme export does not install this pricing comparison or its billing switch."})
+			}
+			reportSections(at, node.Children)
 		}
 	}
 	for _, page := range src.Design.Pages {
 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "page:" + page.ID, Message: "Drupal theme export does not install page content."})
-		reportFAQ("page:"+page.ID, page.Nodes)
+		reportSections("page:"+page.ID, page.Nodes)
 	}
 	for _, part := range src.Design.Parts {
 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "part:" + part.ID, Message: "Drupal uses its native block regions; the authored region content is not installed."})
-		reportFAQ("part:"+part.ID, part.Nodes)
+		reportSections("part:"+part.ID, part.Nodes)
 	}
 	for _, tpl := range src.Design.Templates {
 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
-		reportFAQ("template:"+tpl.ID, tpl.Nodes)
+		reportSections("template:"+tpl.ID, tpl.Nodes)
 	}
 	issues = append(issues, (Target{}).Info().UnsupportedSettings(src.Design)...)
 	for _, issue := range src.Design.UnfinishedContent() {

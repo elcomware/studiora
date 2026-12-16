@@ -39,6 +39,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 			{Type: design.NodeHeading, Props: map[string]string{"text": "Designed in the Studio", "level": "2"}},
 			heroFormFixture(""),
 			heroSliderFixture(),
+			pricingFixture(),
 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
 		},

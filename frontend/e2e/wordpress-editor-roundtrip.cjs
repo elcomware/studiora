@@ -68,6 +68,18 @@ assert.match(postID, /^\d+$/);
       }
       const actions = wp.data.dispatch("core/block-editor");
       const rich = (text) => wp.richText?.RichTextData?.fromHTMLString(text) ?? text;
+      const pricing = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-pricing-comparison");
+      const table = pricing?.innerBlocks.find((b) => b.name === "core/table");
+      const [monthly, yearly, shared] = table?.attributes.body ?? [];
+      if (!pricing?.isValid || !table?.isValid || html(table.attributes.caption) !== "Compare fixture plans" ||
+          monthly?.cells[0]?.scope !== "row" || yearly?.cells[0]?.scope !== "row" || shared?.cells[0]?.scope !== "row" ||
+          html(yearly?.cells[1]?.content) !== "100 €" || html(shared?.cells[2]?.content) !== "Included") {
+        throw Error("Imported pricing is not an editable native Table with both periods and a scoped feature row");
+      }
+      const rows = table.attributes.body.map((row, i) => i === 1 ?
+        { ...row, cells: row.cells.map((cell, j) => j === 1 ? { ...cell, content: rich("110 €") } : cell) } : row);
+      actions.updateBlockAttributes(table.clientId, { body: rows });
+
       actions.updateBlockAttributes(image.clientId, { caption: rich("Harbour after sunset") });
       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
       actions.updateBlockAttributes(arrangedImage.clientId, { caption: rich("Edited composition caption") });
@@ -118,6 +130,16 @@ assert.match(postID, /^\d+$/);
         arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
         sectionTitle: html(presetTitle?.attributes.content), sectionAnswer: html(answer?.attributes.content), extra: html(extra?.attributes.content),
         heroTitle: html(formTitle?.attributes.content), slideTitle: html(secondSlideTitle?.attributes.content),
+        pricing: (() => {
+          const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-pricing-comparison");
+          const table = group?.innerBlocks.find((b) => b.name === "core/table");
+          const [monthly, yearly, feature] = table?.attributes.body ?? [];
+          return {
+            valid: Boolean(group?.isValid && table?.isValid && feature?.cells[0]?.scope === "row"),
+            monthly: html(monthly?.cells[1]?.content), yearly: html(yearly?.cells[1]?.content),
+            feature: html(feature?.cells[0]?.content), included: html(feature?.cells[2]?.content),
+          };
+        })(),
       };
     });
     assert.deepEqual(result, {
@@ -125,6 +147,7 @@ assert.match(postID, /^\d+$/);
       arrangedCaption: "Edited composition caption", arrangedTitle: "Edited composition title",
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
+      pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
   } finally {
     await browser.close();

@@ -69,6 +69,9 @@ func (d Document) unfinishedContent(includeCopy bool) []Issue {
 			} else if includeCopy && SectionSampleCopy(node) {
 				out = append(out, Issue{Path: path, Message: "Replace or approve this section’s sample copy.", Code: "section-sample-copy", Blocking: blocks})
 			}
+			if pricing, ok := node.Pricing(); includeCopy && ok && pricing.Sample {
+				out = append(out, Issue{Path: path, Message: "Replace or approve this pricing comparison’s sample plans and features.", Code: "pricing-sample-copy", Blocking: blocks})
+			}
 			walk(path, node.Children, blocks)
 		}
 	}

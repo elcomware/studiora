@@ -176,12 +176,15 @@ func (w *blockWriter) table(n design.Node) {
 	header := n.Prop("header") == "true" && len(rows) > 0
 	row := func(r design.Node, tag string) {
 		w.raw("<tr>")
-		for _, c := range r.Children {
-			a := ""
+		for i, c := range r.Children {
+			cellTag, attrs := tag, ""
 			if al := c.Prop("align"); al != "" {
-				a = ` class="has-text-align-` + al + `" data-align="` + al + `"`
+				attrs = ` class="has-text-align-` + al + `" data-align="` + al + `"`
 			}
-			w.raw("<" + tag + a + ">" + richText(c) + "</" + tag + ">")
+			if tag == "td" && i == 0 && n.Prop("rowHeaders") == "true" {
+				cellTag, attrs = "th", attrs+` scope="row"`
+			}
+			w.raw("<" + cellTag + attrs + ">" + richText(c) + "</" + cellTag + ">")
 		}
 		w.raw("</tr>")
 	}

@@ -451,7 +451,22 @@ func (r *renderer) node(np string, n design.Node) {
 			style = append(style, "--gap:"+g)
 		}
 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
-		r.nodes(np, n.Children)
+		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
+			placed := false
+			for i, child := range n.Children {
+				if !placed && child.SectionSlot() == "action" {
+					r.pricing(pricing)
+					placed = true
+				}
+				r.node(fmt.Sprintf("%s/%d", np, i), child)
+				r.b.WriteByte('\n')
+			}
+			if !placed {
+				r.pricing(pricing)
+			}
+		} else {
+			r.nodes(np, n.Children)
+		}
 		r.writeBackgroundVideo(video)
 		r.w("</%s>", tag)
 	case design.NodeColumns:

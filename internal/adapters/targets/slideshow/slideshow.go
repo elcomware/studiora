@@ -94,11 +94,14 @@ const CSS = `:root .studiora-slideshow { position: relative; display: flow-root;
 :root .studiora-slideshow .slideshow-dots [aria-current="true"] { background: #fff; }
 :root .studiora-slideshow.hide-arrows .slideshow-arrow, :root .studiora-slideshow.hide-dots .slideshow-dots { display: none; }
 :root .studiora-slideshow.is-fading .slides { display: grid; overflow: hidden; }
-:root .studiora-slideshow.is-fading .slides > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s, visibility .6s; }
-:root .studiora-slideshow.is-fading .slides > .is-current { opacity: 1; visibility: visible; }
+:root .studiora-slideshow.is-fading .slides > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+/* Hide the old slide after its fade, but expose the incoming actions
+   immediately so Tab cannot outrun the first animation frame. */
+:root .studiora-slideshow.is-fading .slides > .is-current { opacity: 1; visibility: visible; transition: opacity .6s; }
 @media (prefers-reduced-motion: reduce) {
   :root .studiora-slideshow .slides { scroll-behavior: auto; }
-  :root .studiora-slideshow.is-fading .slides > * { transition: none; }
+  :root .studiora-slideshow.is-fading .slides > *,
+  :root .studiora-slideshow.is-fading .slides > .is-current { transition: none; }
 }
 `
 
