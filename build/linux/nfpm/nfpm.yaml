@@ -9,10 +9,10 @@ platform: "linux"
 version: "0.1.1"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A studiora application"
+maintainer: "Elcomware Inc. <173470607+elcomware@users.noreply.github.com>"
+description: "Studiora visual website and CMS theme builder"
 vendor: "Elcomware Inc."
-homepage: "https://wails.io"
+homepage: "https://github.com/elcomware/studiora"
 license: "MIT"
 release: "1"
 

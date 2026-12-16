@@ -1,0 +1,124 @@
+param(
+  [Parameter(Mandatory = $true)][string] $Binary,
+  [Parameter(Mandatory = $true)][string] $Project
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$scope = [System.Windows.Automation.TreeScope]::Descendants
+$trueCondition = [System.Windows.Automation.Condition]::TrueCondition
+$keyboard = New-Object -ComObject WScript.Shell
+$proof = 'Installed Windows Studiora heading saved and reopened'
+$absolute = (Resolve-Path -LiteralPath $Binary).Path
+
+function Wait-Until([string] $Label, [scriptblock] $Test, [int] $Seconds = 35) {
+  $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+  do {
+    try {
+      $result = & $Test
+      if ($result) { return $result }
+    } catch [System.Windows.Automation.ElementNotAvailableException] {
+      # WebView may replace a just-rendered accessibility object.
+    }
+    Start-Sleep -Milliseconds 200
+  } while ([DateTime]::UtcNow -lt $deadline)
+  throw "Timed out waiting for $Label"
+}
+
+function Window($App) {
+  Wait-Until 'the installed Studiora native window' {
+    $App.Refresh()
+    if ($App.HasExited) { throw "Installed process exited early ($($App.ExitCode))" }
+    if ($App.MainWindowHandle -ne [IntPtr]::Zero) {
+      return [System.Windows.Automation.AutomationElement]::FromHandle($App.MainWindowHandle)
+    }
+  }
+}
+
+function Find-Control($Window, [string] $Name, [string] $Type = '', [switch] $Prefix) {
+  Wait-Until $Name {
+    foreach ($element in $Window.FindAll($scope, $trueCondition)) {
+      $label = $element.Current.Name
+      $kind = $element.Current.ControlType.ProgrammaticName
+      $matches = ($label -eq $Name) -or ($Prefix -and $label -and $label.StartsWith($Name))
+      if ($matches -and (!$Type -or $kind -eq "ControlType.$Type") -and
+          $element.Current.IsEnabled -and !$element.Current.IsOffscreen) {
+        return $element
+      }
+    }
+  }
+}
+
+function Invoke-Control($Control) {
+  $invoke = $Control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+  $invoke.Invoke()
+}
+
+function Enter-Text($App, $Control, [string] $Value) {
+  if (!$keyboard.AppActivate($App.Id)) { throw 'No interactive Windows desktop for native keyboard input' }
+  $Control.SetFocus()
+  $keyboard.SendKeys('^a')
+  $keyboard.SendKeys($Value, $true)
+}
+
+function Read-Text($Control) {
+  $pattern = $null
+  if ($Control.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
+    return $pattern.Current.Value
+  }
+  if ($Control.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) {
+    return $pattern.DocumentRange.GetText(-1).Trim()
+  }
+  throw 'Installed WebView2 editor exposes no readable value or text pattern'
+}
+
+function Open-Studiora($App) {
+  $root = Window $App
+  if ($App.Path -ne $absolute) { throw "Unexpected Studio process path: $($App.Path)" }
+  Invoke-Control (Find-Control $root 'Studiora Native Bakery' 'Button' -Prefix)
+  Invoke-Control (Find-Control $root 'Open Studio' 'Button')
+  $null = Find-Control $root 'Find an element' 'Edit'
+  return $root
+}
+
+function Close-Studiora($App) {
+  if (!$App.CloseMainWindow() -or !$App.WaitForExit(25000)) {
+    throw 'Normal installed Windows close did not finish'
+  }
+  if ($App.ExitCode -ne 0) { throw "Native close exit code: $($App.ExitCode)" }
+}
+
+if ((Get-Process -Id $PID).SessionId -eq 0) { throw 'Windows runner has no interactive desktop session' }
+$before = Get-Content -Raw -LiteralPath $Project | ConvertFrom-Json
+$app = $null
+try {
+  $app = Start-Process -FilePath $absolute -PassThru
+  $root = Open-Studiora $app
+  Enter-Text $app (Find-Control $root 'Find an element' 'Edit') 'What we do'
+  Invoke-Control (Find-Control $root 'Heading: What we do' 'Button')
+  $editor = Find-Control $root 'Text' 'Edit'
+  Enter-Text $app $editor $proof
+  $null = Wait-Until 'the actual installed editor contains the full keyboard edit' {
+    (Read-Text $editor) -eq $proof
+  }
+  Close-Studiora $app
+  $raw = Get-Content -Raw -LiteralPath $Project
+  $after = $raw | ConvertFrom-Json
+  if ($after.revision -le $before.revision -or !$raw.Contains($proof)) {
+    throw 'The installed Windows editor did not save the entire heading on disk'
+  }
+
+  $app = Start-Process -FilePath $absolute -PassThru
+  $root = Open-Studiora $app
+  Enter-Text $app (Find-Control $root 'Find an element' 'Edit') $proof
+  Invoke-Control (Find-Control $root "Heading: $proof" 'Button')
+  $editor = Find-Control $root 'Text' 'Edit'
+  $null = Wait-Until 'the exact saved edit reopened in the installed WebView2 Inspector' {
+    (Read-Text $editor) -eq $proof
+  }
+  Close-Studiora $app
+  Write-Output 'Installed Windows Studiora saved the complete real WebView2 keyboard edit, closed normally, and reopened the same heading.'
+} finally {
+  if ($null -ne $app -and !$app.HasExited -and $app.Path -eq $absolute) {
+    Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+  }
+}

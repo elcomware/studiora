@@ -1,0 +1,209 @@
+name: Clean installed alpha
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/installed-alpha.yml'
+      - 'build/linux/nfpm/**'
+      - 'build/windows/nsis/**'
+      - 'build/windows/info.json'
+      - '.gitignore'
+      - 'tests/native/installed_reopen.py'
+      - 'tests/install/**'
+  pull_request:
+    paths:
+      - '.github/workflows/installed-alpha.yml'
+      - 'build/linux/nfpm/**'
+      - 'build/windows/nsis/**'
+      - 'build/windows/info.json'
+      - '.gitignore'
+      - 'tests/native/installed_reopen.py'
+      - 'tests/install/**'
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+# Keep both installers on their disposable runners. This workflow never
+# publishes an artifact, attaches a package, signs, tags, or releases.
+jobs:
+  linux-deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.4.5" }
+      - name: Install Linux native and package verification tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+      - name: Build unsigned DEB from the exact checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          printf 'source tree '; git rev-parse 'HEAD^{tree}'
+          (cd frontend && bun install --frozen-lockfile && bun run build)
+          mkdir -p bin
+          CGO_ENABLED=1 GOARCH=amd64 go build -buildvcs=true -tags production -trimpath -ldflags="-s -w" -o bin/studiora .
+          go version -m bin/studiora | tee "$RUNNER_TEMP/studiora-linux-build-info"
+          grep -F "vcs.revision=$SOURCE_COMMIT" "$RUNNER_TEMP/studiora-linux-build-info"
+          grep -F "vcs.modified=false" "$RUNNER_TEMP/studiora-linux-build-info"
+          wails3 generate .desktop -name Studiora -exec studiora -icon studiora -outputfile "$PWD/build/linux/studiora.desktop" -categories 'Development;'
+          GOARCH=amd64 wails3 tool package -name studiora -format deb -config ./build/linux/nfpm/nfpm.yaml -out "$PWD/bin"
+      - name: Install and verify the exact Linux payload and native reopen
+        shell: bash
+        env:
+          GTK_A11Y: atspi
+          ACCESSIBILITY_ENABLED: "1"
+          GDK_BACKEND: x11
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find "$PWD/bin" -maxdepth 1 -name '*.deb' -type f)
+          test "${#packages[@]}" = 1
+          package="${packages[0]}"
+          test "$(dpkg-deb -f "$package" Package)" = studiora
+          test "$(dpkg-deb -f "$package" Architecture)" = amd64
+          test "$(dpkg-deb -f "$package" Version)" = 0.1.1-1
+          dpkg-deb -f "$package" Depends | grep -F libgtk-4-1 | grep -F libwebkitgtk-6.0-4
+          ! dpkg-query -W -f='${db:Status-Status}' studiora 2>/dev/null | grep -Fx installed
+          sudo apt-get install -y "$package"
+          root="$(mktemp -d)"
+          profile="$root/apparmor"
+          path=/usr/local/bin/studiora
+          installed=false
+          cleanup() {
+            if test "$installed" = true; then sudo apparmor_parser -R "$profile"; fi
+            sudo dpkg -r studiora
+          }
+          trap cleanup EXIT
+          test "$(dpkg-query -W -f='${db:Status-Status}' studiora)" = installed
+          cmp "$PWD/bin/studiora" "$path"
+          desktop-file-validate /usr/share/applications/studiora.desktop
+          grep -Fx 'Name=Studiora' /usr/share/applications/studiora.desktop
+          grep -Fx 'Exec=studiora' /usr/share/applications/studiora.desktop
+          test "$(command -v studiora)" = "$path"
+          sha256sum "$package" "$path"
+          cat >"$profile" <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile studiora-installed-ci "$path" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r "$profile"
+          installed=true
+          export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
+          export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
+          mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
+          go test -tags native_smoke -count=1 ./tests/native
+          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- /usr/bin/python3 tests/native/close_smoke.py "$path" "$root/close.log"
+          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- /usr/bin/python3 tests/native/installed_reopen.py "$path" "$root/reopen.log"
+          printf 'Installed Linux receipt for %s: package, binary, normal close and native reopen verified.\n' "$SOURCE_COMMIT"
+
+  windows-nsis:
+    runs-on: windows-2025
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.4.5" }
+      - name: Install the pinned NSIS tool and build exact unsigned setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -ne $env:SOURCE_COMMIT) { throw 'checkout does not match the selected source SHA' }
+          Write-Output ('source tree ' + (git rev-parse 'HEAD^{tree}'))
+          choco install nsis --version=3.12.0 --yes --no-progress
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (!(Test-Path -LiteralPath $nsis)) { throw "Missing NSIS at $nsis" }
+          & $nsis /VERSION
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          Push-Location frontend
+          try { bun install --frozen-lockfile; bun run build } finally { Pop-Location }
+          $null = New-Item -ItemType Directory -Force bin
+          wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+          $env:CGO_ENABLED = '0'
+          $env:GOARCH = 'amd64'
+          $resource = (go list -f '{{join .SysoFiles " "}}' .).Trim()
+          if ($resource -notmatch '(^| )wails_windows_amd64\.syso($| )') { throw "Prepared version resource missing from Go build inputs: $resource" }
+          go build -buildvcs=true -tags production -trimpath '-ldflags=-w -s -H windowsgui' -o bin/studiora.exe .
+          $payloadInfo = (Get-Item -LiteralPath bin/studiora.exe).VersionInfo
+          Write-Output "Built PE metadata: product='$($payloadInfo.ProductName)' version='$($payloadInfo.ProductVersion)' company='$($payloadInfo.CompanyName)' language='$($payloadInfo.Language)'"
+          $expectedVersion = (Get-Content -Raw build/windows/info.json | ConvertFrom-Json).info.'0409'.ProductVersion
+          if ($payloadInfo.ProductName -ne 'Studiora' -or $payloadInfo.ProductVersion -ne $expectedVersion) { throw 'Version resource missing from the built executable' }
+          $build = go version -m bin/studiora.exe | Out-String
+          Write-Output $build
+          if (!$build.Contains("vcs.revision=$env:SOURCE_COMMIT") -or !$build.Contains('vcs.modified=false')) { throw 'Missing clean exact build receipt' }
+          wails3 generate webview2bootstrapper -dir (Join-Path $PWD 'build/windows/nsis')
+          $payload = (Resolve-Path bin/studiora.exe).Path
+          Push-Location build/windows/nsis
+          try {
+            & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_AMD64_BINARY=$payload" project.nsi
+          } finally { Pop-Location }
+      - name: Verify per-user Windows install and actual WebView2 save and reopen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $installers = @(Get-ChildItem bin -Filter 'studiora-*-installer.exe' -File)
+          if ($installers.Count -ne 1) { throw 'Expected exactly one unsigned NSIS payload' }
+          $setup = $installers[0]
+          $version = (Get-Content -Raw build/windows/info.json | ConvertFrom-Json).info.'0409'.ProductVersion
+          if ($setup.VersionInfo.ProductName -ne 'Studiora' -or $setup.VersionInfo.ProductVersion -ne $version) {
+            throw "Incorrect NSIS identity: $($setup.VersionInfo.ProductName) $($setup.VersionInfo.ProductVersion)"
+          }
+          $root = Join-Path $env:RUNNER_TEMP "studiora-install-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $null = New-Item -ItemType Directory $root
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.studiora.desktop'
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs\Studiora\studiora.exe'
+          if ((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) { throw 'Runner already has Studiora; refusing to touch it' }
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -PassThru
+          if (!$proc.WaitForExit(120000) -or $proc.ExitCode -ne 0) { throw 'Per-user NSIS install did not complete' }
+          $uninstaller = Join-Path (Split-Path $installed -Parent) 'uninstall.exe'
+          try {
+            $registration = Get-ItemProperty -LiteralPath $key
+            if ($registration.DisplayName -ne 'Studiora' -or $registration.DisplayVersion -ne $version) { throw 'Wrong per-user registry identity' }
+            if ((Get-FileHash $installed).Hash -ne (Get-FileHash bin/studiora.exe).Hash) { throw 'Installed executable differs from the exact verified build' }
+            $installedInfo = (Get-Item -LiteralPath $installed).VersionInfo
+          if ($installedInfo.ProductName -ne 'Studiora' -or $installedInfo.ProductVersion -ne $version) { throw "Wrong installed executable identity: '$($installedInfo.ProductName)' '$($installedInfo.ProductVersion)'" }
+            Get-FileHash -Algorithm SHA256 -LiteralPath $setup.FullName, $installed | Format-List Hash, Path
+            $appData = $env:APPDATA
+            $localData = $env:LOCALAPPDATA
+            $env:GOCACHE = go env GOCACHE
+            try {
+              $env:APPDATA = Join-Path $root 'roaming'
+              $env:LOCALAPPDATA = Join-Path $root 'local'
+              $env:STUDIORA_NATIVE_PROJECT_PARENT = Join-Path $root 'projects'
+              $null = New-Item -ItemType Directory $env:APPDATA, $env:LOCALAPPDATA, $env:STUDIORA_NATIVE_PROJECT_PARENT
+              go test -tags native_smoke -count=1 ./tests/native
+              $project = Join-Path $env:STUDIORA_NATIVE_PROJECT_PARENT 'studiora-native-bakery\design\site.json'
+              & ./tests/install/installed-windows.ps1 -Binary $installed -Project $project
+            } finally {
+              $env:APPDATA = $appData
+              $env:LOCALAPPDATA = $localData
+            }
+            Write-Output "Installed Windows receipt for ${env:SOURCE_COMMIT}: package, binary, normal native close and exact WebView2 reopen verified."
+          } finally {
+            if (Test-Path -LiteralPath $uninstaller) {
+              $remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -PassThru
+              if (!$remove.WaitForExit(120000) -or $remove.ExitCode -ne 0) { throw 'Isolated per-user uninstall did not complete' }
+              $removalDeadline = [DateTime]::UtcNow.AddSeconds(15)
+              while (((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) -and [DateTime]::UtcNow -lt $removalDeadline) { Start-Sleep -Milliseconds 250 }
+              if ((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) { throw 'Isolated per-user install was not removed' }
+            }
+          }
