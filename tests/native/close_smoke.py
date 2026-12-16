@@ -5,6 +5,7 @@ import struct
 import zlib
 import os
 from pathlib import Path
+import select
 import subprocess
 import sys
 from time import monotonic, sleep
@@ -19,6 +20,33 @@ TYPED = "Native keyboard writing keeps the whole line"
 FAILED_CLOSE = "Full text retained after the close write fails"
 EXPANDED = "Unapplied expanded writing survives a native close attempt"
 BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
+
+
+def observe_inspector():
+    # Run on the synthetic runner's accessibility bus, outside the driver.
+    # Observe only Inspector text mutations; never poll/wait on the input
+    # path between the fast keystrokes and WM_DELETE_WINDOW.
+    def changed(event):
+        try:
+            if (event.source.name or "").casefold() == "text":
+                print(f"{monotonic():.6f} {event.type} "
+                      f"offset={event.detail1} length={event.detail2} {str(event.any_data)[:100]!r}", flush=True)
+        except (AttributeError, RuntimeError):
+            pass  # A closing WebKit view can dispose the event source.
+
+    pyatspi.Registry.registerEventListener(changed, "object:text-changed")
+    print("Ready", flush=True)
+    pyatspi.Registry.start()
+
+
+def start_inspector_observer():
+    observer = subprocess.Popen([sys.executable, __file__, "--observe-inspector"],
+                                text=True, stdout=subprocess.PIPE)
+    if select.select([observer.stdout], [], [], 8)[0] and observer.stdout.readline().strip() == "Ready":
+        return observer
+    observer.kill()
+    observer.communicate(timeout=3)
+    raise AssertionError("Native accessibility observer did not start")
 
 
 def close_target(pid):
@@ -162,6 +190,7 @@ def main():
     baseline = json.loads(project.read_text())
     with open(sys.argv[2], "w", encoding="utf-8") as log:
         app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+        observer = None
         try:
             click(PROJECT, prefix=True)
             click("Open Studio")
@@ -357,8 +386,10 @@ def main():
             d, window, event = close_target(app.pid)
             try:
                 focus_editor(editor, "Inspector heading editor")
-                send("key", "--clearmodifiers", "ctrl+a")
                 fast = "--fast-close" in sys.argv[3:]
+                if fast:
+                    observer = start_inspector_observer()
+                send("key", "--clearmodifiers", "ctrl+a")
                 if fast:
                     # Let immediate Save race the rest of the line. Preserve
                     # the paste-before-debounce case as a separate check.
@@ -401,6 +432,11 @@ def main():
                 raise
             final = json.loads(project.read_text())
             if TEXT not in json.dumps(final) or final["revision"] <= before_close["revision"]:
+                if observer is not None:
+                    observer.terminate()
+                    mutations, _ = observer.communicate(timeout=3)
+                    observer = None
+                    print(f"Inspector text-change events; close requested after {started:.6f}:\n{mutations}", flush=True)
                 raise AssertionError(f"The native close did not persist the exact pending heading "
                                      f"(revision {before_close['revision']} → {final['revision']}; "
                                      f"headings before close={list(fixture_headings(before_close))[:8]!r}; "
@@ -409,6 +445,9 @@ def main():
                   "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
                   f"(revision {before_close['revision']} → {final['revision']}).", flush=True)
         finally:
+            if observer is not None:
+                observer.terminate()
+                observer.communicate(timeout=3)
             if app.poll() is None:
                 app.terminate()
                 try:
@@ -419,4 +458,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--observe-inspector"]:
+        observe_inspector()
+    else:
+        main()
