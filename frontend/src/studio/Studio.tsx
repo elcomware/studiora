@@ -48,6 +48,7 @@ import { panelTitles } from "./panelCatalog";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
+import { applyColumnRemoval, planColumnRemoval, type ColumnRemoval } from "./columnRemoval";
 import { createDragMove } from "./dragMove";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { StructureTool, describeStructureNode } from "./StructureTool";
@@ -66,6 +67,7 @@ const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
 const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
 const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
+const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog").then(({ ColumnRemovalDialog }) => ({ default: ColumnRemovalDialog })));
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
 const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
@@ -702,10 +704,24 @@ export function Studio(props: StudioProps) {
   }, [future, show]);
 
   const deletingNode = useRef(false);
+  const [columnRemoval, setColumnRemoval] = useState<ColumnRemoval | null>(null);
   const deleteNode = useCallback(async (path: string) => {
     if (!path || deletingNode.current) return;
-    const node = docRef.current && getNode(docRef.current, path);
-    if (!node) return;
+    const current = docRef.current;
+    const node = current && getNode(current, path);
+    if (!current || !node) return;
+    if (node.type === "column") {
+      const plan = planColumnRemoval(current, path);
+      if (!plan?.destinations.length) {
+        setMessage(text("columnRemove.last"));
+      } else if (plan.filled) {
+        setColumnRemoval(plan);
+      } else {
+        const result = applyColumnRemoval(current, plan, { action: "delete" });
+        if (result) edit(result.doc, result.path);
+      }
+      return;
+    }
     const restoreCanvas = document.activeElement?.closest(".canvas-actions") != null;
     deletingNode.current = true;
     try {
@@ -1428,6 +1444,7 @@ export function Studio(props: StudioProps) {
                 previewDevice={previewStyleDevice(device)}
                 view={inspectorView}
                 onView={updateInspectorView}
+                onDeleteColumn={deleteNode}
                 onChange={edit}
               />
               </Suspense>
@@ -1462,6 +1479,18 @@ export function Studio(props: StudioProps) {
             applyText(textDraft.path, value, textDraft.node);
             closeExpandedWriter();
           }} />}
+        {columnRemoval && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+            <ColumnRemovalDialog plan={columnRemoval} stale={getNode(doc, columnRemoval.path) !== columnRemoval.row}
+              onCancel={() => setColumnRemoval(null)} onRemove={(choice) => {
+                const current = docRef.current;
+                const applied = current && applyColumnRemoval(current, columnRemoval, choice);
+                if (!applied) { setMessage(text("canvas.selectionChanged")); return; }
+                setColumnRemoval(null);
+                edit(applied.doc, applied.path);
+              }} />
+          </Suspense>
+        )}
         {moveRequest && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
