@@ -359,7 +359,21 @@ func (w *blockWriter) group(n design.Node) {
 		styleAttr = ` style="` + esc(strings.Join(styles, ";")) + `"`
 	}
 	w.raw(fmt.Sprintf(`<%s class="%s"%s%s>`, tag, strings.Join(classes, " "), styleAttr, id))
-	w.nodes(n.Children)
+	if pricing, ok := n.Pricing(); ok && !pricing.Sample {
+		placed := false
+		for _, child := range n.Children {
+			if !placed && child.SectionSlot() == "action" {
+				w.table(pricing.Table())
+				placed = true
+			}
+			w.node(child)
+		}
+		if !placed {
+			w.table(pricing.Table())
+		}
+	} else {
+		w.nodes(n.Children)
+	}
 	w.raw("</" + tag + ">")
 	w.close("group")
 }

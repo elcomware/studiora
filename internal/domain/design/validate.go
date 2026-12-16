@@ -358,6 +358,14 @@ func (v *validator) node(path string, n Node, sc scope) {
 	}
 	switch n.Type {
 	case NodeGroup:
+		if raw := n.Prop("pricingData"); raw != "" {
+			cat, _ := n.SectionLayout()
+			if cat != "pricing" {
+				v.add(path, "pricingData belongs only to a configured pricing section")
+			} else if _, err := ParsePricingComparison(raw); err != nil {
+				v.add(path, "%v", err)
+			}
+		}
 		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
 			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)
 		}

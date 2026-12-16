@@ -249,7 +249,9 @@ export function Canvas(props: {
     };
     const select = (event: MouseEvent) => {
       if (event.button !== 0) return;
-      if (current.current.previewOnly && (event.target as Element | null)?.closest?.("details > summary")) return;
+      if (current.current.previewOnly && (event.target as Element | null)?.closest?.(
+        'details > summary, .studiora-pricing > .pricing-billing > label',
+      )) return; // Native disclosure and billing previews never submit or navigate.
       const active = writingRef.current.session.current;
       if (active?.element.contains(event.target as Node)) {
         if ((event.target as Element | null)?.closest?.("a")) event.preventDefault();

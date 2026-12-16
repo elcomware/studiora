@@ -107,6 +107,18 @@ func (r *renderer) icon(n design.Node, m, sc string) {
 }
 
 func (r *renderer) table(np string, n design.Node, m, sc, video string) {
+	r.tableMarkup(np, n, m, sc, video, false)
+}
+
+func (r *renderer) pricing(p design.PricingComparison) {
+	name := r.reserveID("studiora-pricing-period")
+	r.w(`<div class="studiora-pricing"><fieldset class="pricing-billing" hidden><legend>%s</legend><label><input type="radio" name="%s" value="monthly" checked> %s</label><label><input type="radio" name="%s" value="yearly"> %s</label></fieldset>`,
+		esc(p.BillingLabel), esc(name), esc(p.MonthlyLabel), esc(name), esc(p.YearlyLabel))
+	r.tableMarkup("", p.Table(), "", "", "", true)
+	r.w("</div>")
+}
+
+func (r *renderer) tableMarkup(np string, n design.Node, m, sc, video string, pricing bool) {
 	r.w("<figure%s%s><table>", classAttr("table", sc, backgroundVideoClass(video)), m)
 	if c := n.Prop("caption"); c != "" {
 		r.w("<caption>%s</caption>", esc(c))
@@ -115,13 +127,29 @@ func (r *renderer) table(np string, n design.Node, m, sc, video string) {
 	header := n.Prop("header") == "true" && len(rows) > 0
 	row := func(i int, cellTag string) {
 		rp := fmt.Sprintf("%s/%d", np, i)
-		r.w("<tr%s%s>", classAttr(styleClass(rows[i])), r.nodeAttrs(rp, rows[i]))
-		for j, c := range rows[i].Children {
-			scope := ""
-			if cellTag == "th" {
-				scope = ` scope="col"`
+		attrs, extraClass := "", ""
+		if pricing {
+			if i == 1 {
+				extraClass = "pricing-monthly"
+			} else if i == 2 {
+				extraClass = "pricing-yearly"
 			}
-			r.w("<%s%s%s%s>%s</%s>", cellTag, classAttr(alignClass(c), styleClass(c)), scope, r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c), richText(c), cellTag)
+		} else {
+			attrs = r.nodeAttrs(rp, rows[i])
+		}
+		r.w("<tr%s%s>", classAttr(styleClass(rows[i]), extraClass), attrs)
+		for j, c := range rows[i].Children {
+			tag, scope := cellTag, ""
+			if tag == "th" {
+				scope = ` scope="col"`
+			} else if j == 0 && n.Prop("rowHeaders") == "true" {
+				tag, scope = "th", ` scope="row"`
+			}
+			attrs := ""
+			if !pricing {
+				attrs = r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c)
+			}
+			r.w("<%s%s%s%s>%s</%s>", tag, classAttr(alignClass(c), styleClass(c)), scope, attrs, richText(c), tag)
 		}
 		r.w("</tr>")
 	}

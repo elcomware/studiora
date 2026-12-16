@@ -46,7 +46,7 @@ export function heroSecondaryDestinations(doc: Doc, pageId: string) {
     && page.status === "publish" && alternateLanguage(doc, page) === locale);
 }
 
-export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}): DNode {
+export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string): DNode {
   const page = doc.pages?.find(p => p.id === pageId);
   const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
   const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
@@ -73,6 +73,9 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
   ]);
   let body: DNode[];
   switch (category) {
+    case "pricing":
+      body = pricingData ? [] : [grid(items.map(name => item(name)))];
+      break;
     case "faq":
       body = items.map(summary => ({ type: "details", props: { summary, sectionSample: "true" }, children: [paragraph(examples)] }));
       break;
@@ -128,7 +131,7 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
       body = [grid(items.map(name => item(name)))];
   }
   return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame,
-    ...(category === "faq" ? { faqMode } : {}) }, [
+    ...(category === "faq" ? { faqMode } : {}), ...(category === "pricing" && pricingData ? { pricingData } : {}) }, [
     slot("lead", lead), slot("body", body), ...(link.length ? [slot("action", link)] : []),
   ]);
 }

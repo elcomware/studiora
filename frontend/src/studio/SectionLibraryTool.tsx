@@ -4,6 +4,8 @@ import { Canvas } from "./Canvas";
 import type { DNode, Doc } from "./doc";
 import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
+import PricingComparisonFields from "./PricingComparisonFields";
+import { activePricing, planCounts, pricingIsFrench, readPricing, resizePlans, samplePricing, validPricing } from "./pricingComparison";
 import "./section-library.css";
 
 const noSelection = () => {};
@@ -11,7 +13,7 @@ const noSelection = () => {};
 export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose }: {
   doc: Doc; projectId: string; pageId: string;
   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
-  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode) => boolean;
+  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string) => boolean;
   onClose: () => void;
 }) {
   const { text } = useText();
@@ -22,6 +24,16 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
   const [heroComposition, setHeroComposition] = useState<HeroComposition>("standard");
   const [heroBadge, setHeroBadge] = useState("");
   const [heroSecondary, setHeroSecondary] = useState("");
+  const [originalPricing] = useState(() => readPricing(existing?.node.props?.pricingData));
+  const [pricing, setPricing] = useState(() => originalPricing ?? samplePricing(doc, pageId));
+  const [planCount, setPlanCount] = useState(pricing.plans.length);
+  const pricingActive = category === "pricing" && (!existing || !!originalPricing);
+  const frenchPricing = pricingIsFrench(doc, pageId);
+  const pricingData = useMemo(() => {
+    if (!pricingActive) return;
+    const active = activePricing(pricing, planCount);
+    if (validPricing(active)) return JSON.stringify(active);
+  }, [pricingActive, pricing, planCount]);
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -29,10 +41,11 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
   const validSecondary = !heroSecondary || secondaryDestinations.some(page => page.id === heroSecondary);
   const preview = useMemo(() => {
     const node = existing
-      ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}) } }
-      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary });
+      ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
+          ...(pricingData ? { pricingData } : {}) } }
+      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData);
     return sectionPreview(doc, pageId, node, original);
-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, original]);
+  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, pricingData, original]);
 
   return <div className="section-library">
     <aside className="section-library-options">
@@ -79,6 +92,20 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           <button type="button" onClick={() => setHeroSecondary("")}>{text("sections.heroNoSecondary")}</button>
         </p>}
       </details>}
+      {pricingActive && <label className="section-library-category">
+        <span>{text("sections.pricingCount")}</span>
+        <select value={planCount} onChange={event => {
+          const count = Number(event.target.value);
+          if (planCounts.some(n => n === count)) {
+            setPricing(value => resizePlans(value, count, frenchPricing));
+            setPlanCount(count);
+          }
+        }}>
+          {planCounts.map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>}
+      {pricingActive && originalPricing && planCount < originalPricing.plans.length &&
+        <p className="section-pricing-hint">{text("sections.pricingTrim")}</p>}
       <fieldset className="section-library-frames">
         <legend>{text("sections.layout")}</legend>
         {sectionFrames.map(key => (
@@ -109,10 +136,12 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
             }
           }} />}
       </div>
+      {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
+      {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
       <div className="section-library-actions">
-        <p>{text(existing ? "sections.preserve" : "sections.samples")}</p>
-        <button type="button" className="primary" disabled={!preview || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
-          latest => makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }), category === "faq" ? faqMode : undefined))}>
+        <p>{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
+        <button type="button" className="primary" disabled={!preview || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
+          latest => makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData), category === "faq" ? faqMode : undefined, pricingData))}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
       </div>

@@ -196,6 +196,17 @@ body > :not(.skip-link) + *,
 .table table { width: 100%; border-collapse: collapse; }
 .table th, .table td { padding: .5em; border: 1px solid currentColor; }
 .table caption { caption-side: bottom; font-size: var(--size-small, .875rem); padding-top: .5rem; }
+.studiora-pricing { min-inline-size: 0; max-inline-size: 100%; }
+.studiora-pricing > .pricing-billing { display: none; border: 0; padding: 0; margin: 0 0 .75rem; }
+.studiora-pricing .pricing-billing legend { font-weight: 600; margin-block-end: .25rem; }
+.studiora-pricing .pricing-billing label { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: 1em; }
+.studiora-pricing .table caption { caption-side: top; text-align: start; padding: .25rem 0 .65rem; font-weight: 600; }
+.studiora-pricing .table th[scope="row"] { text-align: start; }
+@supports selector(:has(*)) {
+  .studiora-pricing > .pricing-billing { display: block; }
+  .studiora-pricing:has(> .pricing-billing input[value="monthly"]:checked) > figure .pricing-yearly,
+  .studiora-pricing:has(> .pricing-billing input[value="yearly"]:checked) > figure .pricing-monthly { display: none; }
+}
 .part.is-sticky { position: sticky; top: 0; z-index: 20; background: var(--color-` + t.Base.Background + `); }
 .studiora-header-overlay { position: relative; height: 0; overflow: visible; z-index: 20; }
 .studiora-header-overlay.is-sticky { position: sticky; top: 0; }

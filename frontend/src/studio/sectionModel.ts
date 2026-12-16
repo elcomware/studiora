@@ -20,13 +20,19 @@ export function sectionSelection(doc: Doc, path: string) {
   }
 }
 
-export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame, faqMode?: FAQMode) {
+export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame, faqMode?: FAQMode, pricingData?: string) {
   // Autosave advances revision but preserves node reference. If anything
   // relocated/replaced this path while the dialog was open, do not guess.
   if (getNode(doc, anchor) !== original) return null;
-  const arranged = original.props?.sectionFrame === frame ? doc : setProp(doc, anchor, "sectionFrame", frame);
-  return faqMode && original.props?.sectionCategory === "faq" && original.props.faqMode !== faqMode
-    ? setProp(arranged, anchor, "faqMode", faqMode) : arranged;
+  let arranged = original.props?.sectionFrame === frame ? doc : setProp(doc, anchor, "sectionFrame", frame);
+  if (faqMode && original.props?.sectionCategory === "faq" && original.props.faqMode !== faqMode) {
+    arranged = setProp(arranged, anchor, "faqMode", faqMode);
+  }
+  if (pricingData && original.props?.sectionCategory === "pricing" && original.props.pricingData &&
+    original.props.pricingData !== pricingData) {
+    arranged = setProp(arranged, anchor, "pricingData", pricingData);
+  }
+  return arranged;
 }
 
 export function insertSection(doc: Doc, pageId: string, node: DNode) {

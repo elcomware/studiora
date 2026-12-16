@@ -33,7 +33,7 @@ const (
 	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
 	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
 	NodeIcon      NodeType = "icon"       // one of Icons; props: name, size, label
-	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header
+	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
 	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
 	NodeTableCell NodeType = "table-cell" // props: text, rich, align
 	// Batch S4
@@ -99,7 +99,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData"}, Allowed: map[string][]string{
 		"imageTextLayout": imageTextLayouts,
 		"sectionCategory": sectionCategories,
 		"sectionFrame":    sectionFrames,
@@ -149,7 +149,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeVideo: {Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
-	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
+	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders"}, Allowed: map[string][]string{"header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
 	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots"},

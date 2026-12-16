@@ -58,6 +58,12 @@ single=$(curl -fsSL "$product")
    $single == *'id="fresh-hero-slider"'* && $single == *'Hero first feature'* &&
    $single == *'Hero second feature'* && $single == *'studiora-slideshow.js'* ]] ||
   fail "WooCommerce did not preserve the authored hero or contact fallback"
+[[ $single == *'id="fresh-pricing-comparison"'* && $single == *'Fixture Plus (Recommended)'* &&
+   $single == *'<th scope="row">Monthly rates</th><td>10 €</td><td>20 €</td>'* &&
+   $single == *'<th scope="row">Yearly rates</th><td>100 €</td><td>200 €</td>'* &&
+   $single == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* ]] ||
+  fail "WooCommerce did not preserve the native pricing comparison"
+pass "WooCommerce renders both pricing periods and the shared scoped feature row"
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

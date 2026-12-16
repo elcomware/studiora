@@ -260,6 +260,11 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported == *'id="fresh-hero-slider"'* && $imported == *'Hero first feature'* &&
      $imported == *'Hero second feature'* && $imported == *'studiora-slideshow.js'* ]] ||
     fail "imported hero compositions lost their native form or slideshow"
+  [[ $imported == *'id="fresh-pricing-comparison"'* && $imported == *'Compare fixture plans'* &&
+     $imported == *'<th scope="row">Monthly rates</th><td>10 €</td><td>20 €</td>'* &&
+     $imported == *'<th scope="row">Yearly rates</th><td>100 €</td><td>200 €</td>'* &&
+     $imported == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* ]] ||
+    fail "imported pricing lost editable billing rows or the semantic shared feature"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -274,7 +279,11 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     [[ $edited == *'Edited native hero form'* && $edited == *'Edited hero second feature'* &&
        $edited == *'data-name-label="Your full name"'* && $edited == *'Hero first feature'* ]] ||
       fail "native hero edits, other slide or portable form were lost after WordPress save"
+    [[ $edited == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* &&
+       $edited == *'<th scope="row">Yearly rates</th><td>110 €</td><td>200 €</td>'* ]] ||
+      fail "pricing edits or shared table row semantics were lost after WordPress save"
     pass "native image, disclosure, section, hero form and slideshow content edit, save and reopen in WordPress"
+    pass "native pricing billing and shared scoped row headers edit, save and reopen in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"

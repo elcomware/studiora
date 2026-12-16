@@ -143,3 +143,60 @@ func TestWaveDividerExportsNativeBlock(t *testing.T) {
 		}
 	}
 }
+
+func TestOptInTableRowHeadersStayInNativeTableBlocks(t *testing.T) {
+	d := loadStarter(t, "simple")
+	row := func(labels ...string) design.Node {
+		node := design.Node{Type: design.NodeTableRow}
+		for _, label := range labels {
+			node.Children = append(node.Children, design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": label}})
+		}
+		return node
+	}
+	rows := []design.Node{row("Feature", "Standard"), row("Registration", "Included")}
+	d.Templates[0].Nodes = append(d.Templates[0].Nodes,
+		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Ordinary", "header": "true"}, Children: rows},
+		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Compare plans", "header": "true", "rowHeaders": "true"}, Children: rows},
+	)
+	if err := d.Validate(); err != nil {
+		t.Fatalf("valid comparison table: %v", err)
+	}
+	b := compileStarterTheme(t, d)
+	html := string(b.Files[b.Root+"/templates/"+d.Templates[0].ID+".html"])
+	checkBlocks(t, "tables with and without row headers", html)
+	for _, want := range []string{
+		`<tbody><tr><td>Registration</td><td>Included</td></tr></tbody></table><figcaption class="wp-element-caption">Ordinary`,
+		`<tbody><tr><th scope="row">Registration</th><td>Included</td></tr></tbody></table><figcaption class="wp-element-caption">Compare plans`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("native core/table output missing %q", want)
+		}
+	}
+	if strings.Count(html, "<!-- wp:table ") != 2 || strings.Count(html, `scope="row"`) != 1 {
+		t.Error("both tables must be core/table and only one must expose row headers")
+	}
+}
+
+func TestSectionPricingUsesEditableCoreTableWithTwoPeriods(t *testing.T) {
+	d := loadStarter(t, "simple")
+	raw := `{"caption":"Compare plans","featureLabel":"Feature","billingLabel":"Billing period","monthlyLabel":"Monthly","yearlyLabel":"Yearly","featuredLabel":"Recommended","yesLabel":"Included","noLabel":"Not included","unsetLabel":"Not specified","featuredPlan":"plus","plans":[{"id":"start","name":"Start","monthly":"10 €","yearly":"100 €"},{"id":"plus","name":"Plus","includes":["support"]}],"features":[{"id":"support","name":"Support & advice"}]}`
+	d.Templates[0].Nodes = append(d.Templates[0].Nodes, design.Node{Type: design.NodeGroup,
+		Props: map[string]string{"tag": "section", "sectionCategory": "pricing", "sectionFrame": "stack", "pricingData": raw}})
+	b := compileStarterTheme(t, d)
+	html := string(b.Files[b.Root+"/templates/"+d.Templates[0].ID+".html"])
+	checkBlocks(t, "editable pricing", html)
+	for _, want := range []string{`<!-- wp:table {"hasFixedLayout":false}`, `Plus (Recommended)`, `<th scope="row">Monthly</th><td>10 €</td><td>Not specified</td>`, `<th scope="row">Yearly</th><td>100 €</td><td>Not specified</td>`, `<th scope="row">Support &amp; advice</th><td>Not included</td><td>Included</td>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("native pricing missing %q", want)
+		}
+	}
+	if strings.Contains(html, `type="radio"`) {
+		t.Error("native core Table fallback must not claim to have a billing switch")
+	}
+	for _, issue := range (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}) {
+		if issue.Disposition == "fallback" && !issue.Blocking && strings.Contains(issue.Message, "Monthly and yearly") {
+			return
+		}
+	}
+	t.Error("adapter did not report the native table billing fallback")
+}

@@ -879,9 +879,10 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-10** · Must · Every adapter · **Missing**  
   As a developer, when I replace one section with another of the same category, I want my text, images and links to be carried over, so that I can change the design late.  
   *How it works:* Slots are matched by role, and anything left over waits in a tray so nothing is lost.
-- [ ] **DEV-SEC-11** · Must · Every adapter · **Missing**  
+- [ ] **DEV-SEC-11** · Must · Every adapter · **Partly built**
   As a developer, when I add a pricing section, I want 2 to 5 plans with a highlighted one and a monthly or yearly switch, so that comparing plans is easy to maintain.  
   *How it works:* Features are a shared list where each plan ticks what it has.
+  *Evidence:* Section Library creates or edits two to five plans and one ordered shared feature list without changing inclusion on reorder. Studio and Static HTML provide the native billing choice with both labelled periods visible without styles. WordPress and WooCommerce use one editable Table, with both period rows present instead of an interactive switch; Drupal theme export reports pricing content omitted. Pricing is display content, not checkout.
 - [ ] **DEV-SEC-12** · Should · Every adapter · **Missing**  
   As a developer, when I add testimonials, I want single quote, grid, slider, wall and video versions, so that I can start simple and grow.  
   *How it works:* They can read from a Testimonials collection or hold fixed text.

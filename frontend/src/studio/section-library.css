@@ -35,3 +35,13 @@
   .section-library { grid-template-columns: minmax(0,1fr); gap: 8px; }
   .section-library-frames { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 4px; }
 }
+.section-pricing-edit { margin-block: 0 12px; padding: 8px; border: 1px solid var(--line); min-inline-size: 0; }
+.section-pricing-edit summary { font-weight: 600; cursor: pointer; }
+.section-pricing-basics, .section-pricing-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 174px), 1fr)); gap: 8px; margin-block: 8px; }
+.section-pricing-group { min-inline-size: 0; display: grid; align-content: start; gap: 6px; border: 1px solid var(--line); padding: 8px; margin: 0; }
+.section-pricing-group legend { font-weight: 600; }
+.section-pricing-feature { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px; }
+.section-pricing-move { display: flex; flex-wrap: wrap; gap: 3px; }
+.section-pricing-move button { min-inline-size: 31px; min-block-size: 28px; }
+.section-pricing-check { display: flex; gap: 6px; align-items: start; min-inline-size: 0; overflow-wrap: anywhere; }
+.section-pricing-hint { margin: 0; color: var(--muted); }
