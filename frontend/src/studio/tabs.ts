@@ -46,7 +46,7 @@ import type { Command, Group, Tab } from "./Ribbon";
 import { containerPlacement } from "./containerPlacement";
 import { addMenu, addItem } from "./menus";
 import type { IconName } from "./icons";
-import type { Panel } from "./panels";
+import type { Panel } from "./panelCatalog";
 import { ready } from "./ready";
 import { inspectorStyleTab, wholeProps, type InspectorTab } from "./styles";
 import { richCommand, richTypes, type RichCommand } from "./richtext";

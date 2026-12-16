@@ -42,9 +42,16 @@ tasks:
   check:
     summary: Every fast check. Run before each commit.
     cmds:
-      - task: test:go
       - task: test:frontend
+      - task: verify:bundle
+      - task: test:go
       - task: test:php
+  verify:bundle:
+    summary: Builds production assets and enforces the compressed startup JavaScript budget
+    dir: frontend
+    cmds:
+      - bun run build
+      - bun run verify:bundle
   verify:fresh:
     summary: Compiles every WordPress starter and proves the exports install on a stock WordPress (Docker, ~12-20 min for the nine cases)
     cmds:
