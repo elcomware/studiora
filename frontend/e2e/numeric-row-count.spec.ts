@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+test("types or steps a row count from 1 through 12 without changing the row until Apply", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Numeric row count");
+  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").first();
+  const columns = row.locator(":scope > .column");
+  await expect(columns).toHaveCount(2);
+  await row.evaluate(el => (el as HTMLElement).click());
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByText("Custom columns", { exact: true }).click();
+  const number = inspector.getByRole("spinbutton", { name: "Number of columns", exact: true });
+  const apply = inspector.getByRole("button", { name: "Apply column layout", exact: true });
+  await expect(number).toHaveValue("2");
+  await number.fill("13");
+  await expect(number).toHaveAttribute("aria-invalid", "true");
+  await expect(apply).toBeDisabled();
+  await expect(columns).toHaveCount(2);
+  await number.fill("12");
+  await number.press("Enter");
+  await expect(columns).toHaveCount(12);
+  await expect(inspector.getByText("Custom columns", { exact: true })).toBeVisible();
+  if (!await number.isVisible()) await inspector.getByText("Custom columns", { exact: true }).click();
+  await expect(number).toHaveValue("12");
+  await number.press("ArrowDown");
+  await expect(number).toHaveValue("11");
+  await expect(columns).toHaveCount(12);
+  await apply.click();
+  await expect(columns).toHaveCount(11);
+  await expect(page.getByRole("dialog", { name: "Merge column content?" })).toHaveCount(0);
+});

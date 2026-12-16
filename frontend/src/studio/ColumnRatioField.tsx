@@ -1,14 +1,16 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { maxColumns, weightedColumns } from "./columnWidths";
 
-export function ColumnRatioField({ adding, onApply }: { adding: boolean; onApply: (id: string) => void }) {
+export function ColumnRatioField({ adding, currentCount, onApply }: { adding: boolean; currentCount?: number; onApply: (id: string) => void }) {
   const { number, text } = useText();
   const id = useId();
   const [mode, setMode] = useState<"equal" | "weighted">("equal");
-  const [count, setCount] = useState("2");
+  const [count, setCount] = useState(() => String(currentCount ?? 2));
+  useEffect(() => { if (currentCount !== undefined) setCount(String(currentCount)); }, [currentCount]);
   const [weights, setWeights] = useState("");
-  const valid = mode === "equal" || weightedColumns(weights) !== null;
+  const validCount = /^[1-9][0-9]*$/.test(count) && Number(count) <= maxColumns;
+  const valid = mode === "equal" ? validCount : weightedColumns(weights) !== null;
   const apply = () => { if (valid) onApply(mode === "equal" ? `equal:${count}` : `ratio:${weights}`); };
   return (
     <details className="custom-columns">
@@ -23,9 +25,17 @@ export function ColumnRatioField({ adding, onApply }: { adding: boolean; onApply
       {mode === "equal" ? (
         <div className="field compact">
           <label htmlFor={`${id}-count`}>{text("containers.count")}</label>
-          <select id={`${id}-count`} value={count} onChange={(e) => setCount(e.target.value)}>
-            {Array.from({ length: maxColumns }, (_, i) => <option key={i} value={i + 1}>{number.format(i + 1)}</option>)}
-          </select>
+          {adding ? (
+            <select id={`${id}-count`} value={count} onChange={(e) => setCount(e.target.value)}>
+              {Array.from({ length: maxColumns }, (_, i) => <option key={i} value={i + 1}>{number.format(i + 1)}</option>)}
+            </select>
+          ) : <>
+            <input id={`${id}-count`} type="number" inputMode="numeric" min={1} max={maxColumns} step={1}
+              aria-invalid={count !== "" && !validCount} aria-describedby={`${id}-count-help`}
+              value={count} onChange={(event) => setCount(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); apply(); } }} />
+            <small id={`${id}-count-help`} className="muted">{text("containers.countHelp", { max: number.format(maxColumns) })}</small>
+          </>}
         </div>
       ) : (
         <div className="field compact">

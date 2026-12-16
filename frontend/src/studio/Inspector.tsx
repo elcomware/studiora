@@ -199,7 +199,7 @@ export function NodeInspector(props: {
         ))}
       </div>
       <p className="muted small">{text("inspector.cellsHelp")}</p>
-      <ColumnRatioField adding={false} onApply={chooseRowLayout} />
+      <ColumnRatioField adding={false} currentCount={node.children?.length ?? 0} onApply={chooseRowLayout} />
     </div>
   );
   const labels = {
