@@ -13,3 +13,8 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
  */
 export const StudioraCloseRequest = "studiora:close-request";
 
+/**
+ * Name of the custom event "studiora:shutdown-request".
+ */
+export const StudioraShutdownRequest = "studiora:shutdown-request";
+

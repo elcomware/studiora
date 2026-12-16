@@ -114,10 +114,24 @@ export function KeepDraft(dir: string, name: string, doc: design$0.Document): $C
 }
 
 /**
+ * KeepInterruptedDraft stores the native shutdown fallback in private history.
+ */
+export function KeepInterruptedDraft(dir: string, name: string, doc: design$0.Document): $CancellablePromise<studio$0.Version> {
+    return $Call.ByID(4107759572, dir, name, doc);
+}
+
+/**
  * Kinds lists the project kinds in wizard order.
  */
 export function Kinds(): $CancellablePromise<$models.KindOption[] | null> {
     return $Call.ByID(3828828483);
+}
+
+/**
+ * LatestInterruptedDraft checks for distinct native recovery without opening it.
+ */
+export function LatestInterruptedDraft(dir: string): $CancellablePromise<studio$0.Version | null> {
+    return $Call.ByID(1542301426, dir);
 }
 
 /**
@@ -217,18 +231,18 @@ export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePro
 }
 
 /**
- * SaveToLibrary keeps an element of the project, with its files, in the library.
- */
-export function SaveToLibrary(dir: string, name: string, node: design$0.Node): $CancellablePromise<studio$0.LibraryItem> {
-    return $Call.ByID(1527532247, dir, name, node);
-}
-
-/**
  * SaveRecoveryElsewhere opens a native folder picker and writes a separate
  * portable design snapshot. Cancellation returns an empty path.
  */
 export function SaveRecoveryElsewhere(title: string, doc: design$0.Document): $CancellablePromise<string> {
     return $Call.ByID(2595204466, title, doc);
+}
+
+/**
+ * SaveToLibrary keeps an element of the project, with its files, in the library.
+ */
+export function SaveToLibrary(dir: string, name: string, node: design$0.Node): $CancellablePromise<studio$0.LibraryItem> {
+    return $Call.ByID(1527532247, dir, name, node);
 }
 
 /**

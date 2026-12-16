@@ -126,6 +126,7 @@ export interface Version {
     "at": string;
     "revision": number;
     "draft"?: boolean;
+    "interrupted"?: boolean;
 }
 
 /**

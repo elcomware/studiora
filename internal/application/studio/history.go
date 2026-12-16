@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -21,11 +22,12 @@ import (
 
 // Version is one saved version of the design.
 type Version struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	At       time.Time `json:"at"`
-	Revision int       `json:"revision"`
-	Draft    bool      `json:"draft,omitempty"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	At          time.Time `json:"at"`
+	Revision    int       `json:"revision"`
+	Draft       bool      `json:"draft,omitempty"`
+	Interrupted bool      `json:"interrupted,omitempty"`
 }
 
 type versionFile struct {
@@ -185,7 +187,63 @@ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Do
 		return Version{}, err
 	}
 	doc.Schema = design.SchemaVersion
-	return s.keepKind(ctx, dir, files, doc, name, true)
+	return s.keepKind(ctx, dir, files, doc, name, true, false)
+}
+
+// KeepInterruptedDraft preserves an uncommitted native shutdown draft in
+// the existing private history. It neither rewrites nor validates the design.
+func (s *Service) KeepInterruptedDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
+	defer s.lockProject(dir)()
+	files, err := s.history(ctx, dir)
+	if err != nil {
+		return Version{}, err
+	}
+	doc.Schema = design.SchemaVersion
+	return s.keepKind(ctx, dir, files, doc, name, true, true)
+}
+
+// LatestInterruptedDraft describes the newest distinct interrupted draft,
+// without applying it or reading older copies as new notices after a save.
+func (s *Service) LatestInterruptedDraft(ctx context.Context, dir string) (*Version, error) {
+	defer s.lockProject(dir)()
+	manifest, err := s.Store.Load(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	if !manifest.Kind.HasDesign() {
+		return nil, ErrNoDesign
+	}
+	layout := project.Layout{Root: dir}
+	// Marked copies are always written into the current history directory.
+	// Opening Studio should not migrate legacy history merely to look for one.
+	files, err := s.Store.ReadTree(ctx, layout.History())
+	if err != nil {
+		return nil, err
+	}
+	var latest versionFile
+	for name, data := range files {
+		if id, ok := strings.CutSuffix(name, ".json"); !ok || id <= latest.ID {
+			continue
+		}
+		if f, ok := decodeVersion(name, data); ok && f.Draft && f.Interrupted &&
+			string(files[historyTombstone(f.ID)]) != historyMarker {
+			latest = f
+		}
+	}
+	if latest.ID == "" {
+		return nil, nil
+	}
+	current, err := s.Designs.LoadDesign(ctx, layout)
+	if err != nil {
+		return nil, err
+	}
+	// Revision is a concurrency token rather than an authored field. A
+	// later saved copy of the same content is not interrupted work.
+	latest.Design.Revision = current.Revision
+	if reflect.DeepEqual(latest.Design, current) {
+		return nil, nil
+	}
+	return &latest.Version, nil
 }
 
 // ReadVersion returns a copy to read or edit, without restoring it on disk.
@@ -200,14 +258,14 @@ func (s *Service) ReadVersion(ctx context.Context, dir, id string) (design.Docum
 }
 
 func (s *Service) keep(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string) (Version, error) {
-	return s.keepKind(ctx, dir, files, doc, name, false)
+	return s.keepKind(ctx, dir, files, doc, name, false, false)
 }
 
-func (s *Service) keepKind(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string, draft bool) (Version, error) {
+func (s *Service) keepKind(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string, draft, interrupted bool) (Version, error) {
 	name = clipName(name, "Untitled version")
 	for {
 		at, id := s.newID(files)
-		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision, Draft: draft}
+		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision, Draft: draft, Interrupted: interrupted}
 		data, err := json.MarshalIndent(versionFile{Version: v, Design: doc}, "", "  ")
 		if err != nil {
 			return Version{}, err
