@@ -88,6 +88,16 @@ jobs:
               failed=1
             fi
           done
+          # Independent positive-control cases distinguish presented WebKit input
+          # from queued X keyboard events; keep all unobserved stress rounds above.
+          for round in $(seq 1 3); do
+            name="confirmed-key-close-$round"
+            echo "WebKit-confirmed native close round $round/3"
+            if ! run_close_case "$name" --confirmed-key-close; then
+              if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
+              failed=1
+            fi
+          done
           exit "$failed"
       - name: Upload synthetic native editor diagnostics
         if: failure()
