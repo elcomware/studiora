@@ -10,7 +10,9 @@ export function useRibbonKeyTips(tabs: KeyTab[], blocked: boolean, activate: (id
     const result: Record<string, string> = {};
     for (const tab of tabs) {
       const preferred = tab.label.normalize("NFD").replace(/[^a-z]/gi, "").toUpperCase();
-      const key = [...preferred, ...letters].find(letter => !used.has(letter));
+      // Components keeps the former Insert/Insertion tab's familiar key.
+      const remembered = tab.id === "insert" ? "I" : "";
+      const key = [...remembered, ...preferred, ...letters].find(letter => !used.has(letter));
       if (!key) continue;
       used.add(key);
       result[tab.id] = key;

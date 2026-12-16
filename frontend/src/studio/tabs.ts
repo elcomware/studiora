@@ -917,8 +917,19 @@ function elementGroups(ctx: TabContext): Group[] {
       commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote")],
     },
     {
+      label: "Dividers",
+      commands: [
+        insertCmd(ctx, "separator", "separator"),
+        {
+          ...insertCmd(ctx, "separator", "separator"),
+          id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",
+          run: () => ctx.insertElement("separator", { style: "wave" }),
+        },
+      ],
+    },
+    {
       label: "Details",
-      commands: [insertCmd(ctx, "separator", "separator"), insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "icon", "star")],
+      commands: [insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "icon", "star")],
     },
     {
       label: "Styles",
@@ -1279,7 +1290,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: slideshowPath(ctx) ? [{
             id: "select-slideshow", label: "Select slideshow", icon: "slides",
             run: () => ctx.select(slideshowPath(ctx)),
-          }] : [openInsertTab(ctx, "slideshow")],
+          }] : [openComponentsTab(ctx, "slideshow")],
         },
         {
           label: "Playback",
@@ -1361,7 +1372,7 @@ function baseTabs(ctx: TabContext): Tab[] {
       groups: [
         {
           label: "Sidebar",
-          commands: regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : [openInsertTab(ctx, "sidebar")],
+          commands: regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : [openComponentsTab(ctx, "sidebar")],
         },
         {
           label: "Placement",
@@ -1417,10 +1428,13 @@ function baseTabs(ctx: TabContext): Tab[] {
   ];
 
   if (node && p) {
+    const tableSelection = tableAt(doc, selected);
+    const insideTable = !!tableSelection && tableSelection.row >= 0;
     tabs.push({
       id: "format",
       label: "Format",
       contextual: true,
+      contextRelevant: !insideTable,
       groups: [
         {
           label: "Arrange",
@@ -1551,6 +1565,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         id: "editor",
         label: "Editor",
         contextual: true,
+        contextRelevant: !insideTable,
         groups: [
           {
             label: "Inline",
@@ -1610,8 +1625,8 @@ function baseTabs(ctx: TabContext): Tab[] {
         ],
       });
     }
-    const t = tableAt(doc, selected);
-    if (t) tabs.push(tableDesignTab(ctx, t.table), tableTab(ctx, t));
+    if (tableSelection) tabs.push(tableDesignTab(ctx, tableSelection.table),
+      { ...tableTab(ctx, tableSelection), contextRelevant: insideTable });
   }
   // Keep stable contextual tab IDs for the command finder. The ribbon
   // displays them only when the current element supports their controls.
@@ -1911,10 +1926,10 @@ function selectedRegion(ctx: TabContext): RegionTab | undefined {
   if (path.scope === "page" || path.scope === "template") return "body";
 }
 
-function openInsertTab(ctx: TabContext, region: "slideshow" | "sidebar"): Command {
+function openComponentsTab(ctx: TabContext, region: "slideshow" | "sidebar"): Command {
   return {
-    id: `open-${region}-insert`, label: "Open Insert tools", icon: "group",
-    keywords: `add ${region} container layout`, navigatesRibbon: true,
+    id: `open-${region}-insert`, label: "Open Components tools", icon: "group",
+    keywords: `insert add ${region} container layout`, navigatesRibbon: true,
     run: () => ctx.activateTab?.("insert"),
   };
 }
@@ -2079,7 +2094,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
   ] };
   content.label = "Elements";
   content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups];
-  const premade: Tab = { id: "insert", label: "Insert", groups: [
+  const premade: Tab = { id: "insert", label: "Components", groups: [
     { label: "Table", commands: [insertCmd(ctx, "table", "table")] },
     { label: "Objects", commands: [
       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
@@ -2091,10 +2106,6 @@ export function studioTabs(ctx: TabContext): Tab[] {
       keywords: "vector wave flag circle diamond shape",
       disabled: ctx.openShapes ? undefined : "Add a page first",
       run: () => ctx.openShapes?.(),
-    }, {
-      ...insertCmd(ctx, "separator", "separator"),
-      id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",
-      run: () => ctx.insertElement("separator", { style: "wave" }),
     }] },
     { label: "Ready-made sections", commands: [
       addHeroCmd(ctx),
@@ -2120,5 +2131,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
   ] };
   return [general, containerTab, content, premade, pageTab, postTab, get("menu"), regionsTab(ctx, selected),
     ...(ctx.viewGroups ? [{ id: "view", label: "View", groups: ctx.viewGroups }] : []),
-    ...regionEntries.map(([id]) => get(id)), ...["format", "editor", "table-design", "table"].map(get)];
+    ...["format", "table-design", "table"].map(get),
+    ...regionEntries.filter(([id]) => id !== "body").map(([id]) => get(id)),
+    get("editor"), get("body")];
 }

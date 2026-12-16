@@ -3,7 +3,7 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
-  "Insert": "Insertion",
+  "Components": "Composants",
   "Footer columns": "Colonnes du pied de page",
   "Social icons": "Icônes des réseaux sociaux",
   "Arrows and dots": "Flèches et points",
@@ -44,6 +44,7 @@ const captions: Record<string, string> = {
   "Select a row or one of its cells first": "Sélectionnez d’abord une rangée ou l’une de ses cellules.",
   "Lists and tables": "Listes et tableaux",
   "Details": "Détails",
+  "Dividers": "Séparateurs",
   "Expandable section": "Section dépliable",
   "Toggle label": "Libellé du volet",
   "Default state on the site": "État par défaut sur le site",
@@ -87,7 +88,7 @@ const captions: Record<string, string> = {
   "Edit slideshow": "Modifier le diaporama",
   "Edit sidebar": "Modifier la barre latérale",
   "Select slideshow": "Sélectionner le diaporama",
-  "Open Insert tools": "Ouvrir les outils d’insertion",
+  "Open Components tools": "Ouvrir les composants",
   "Sections": "Sections",
   "Region layouts": "Mises en page des régions",
   "Place widget area": "Placer une zone de widgets",

@@ -353,7 +353,7 @@ distribution, the owner's machine, or other native operating systems.
 - Zips were mode 0600. Now 0644, with a test.
 
 
-## Phase 4 speed checkpoint (draft #25, 16 December 2026)
+## Phase 4 speed (merged in #25, 16 December 2026)
 
 - **PERF-01/05/07:** metadata-only inventory and canvas ranges (`cdb44e2`),
   streamed ZIP/folder exports (`6525798`), stable live media (`39724f0`)
@@ -378,6 +378,22 @@ distribution, the owner's machine, or other native operating systems.
   process RSS for editor/export/live on the 478 MiB fixture. The two
   required CI paths test compressed startup and backend memory and serial browser
   responsiveness respectively. These are not installed GUI memory figures.
-- The in-progress Phase 4 branch requires the exact hosted functional,
-  fresh CMS and native checks before either merging or claiming alpha
-  readiness. Windows/macOS compile checks are not clean installation tests.
+- The exact #25 candidate passed all 11 hosted checks, including the real
+  Linux native smoke. The verified main merge is `f8e38bb`. Windows/macOS
+  compile checks are not clean installation tests.
+
+## Phase 5 ribbon checkpoint (DEV-RIB-02)
+
+- Container owns layout and nesting; Elements owns individual content
+  including separators; Components owns ready-made sections, parts,
+  tables and forms. The old internal tab and command IDs are unchanged,
+  and Alt then I continues to open the renamed tab.
+- The Wave separator remains an editable `hr`. Decorative Wave remains
+  an SVG shape. Browser checks cover that distinction, saved separator
+  height, tab ownership and keyboard access in French at 1024, 1366 and
+  1920 px. Hosted and clean-install evidence are tracked separately.
+- The selection shows at most two ribbon contexts at once. Element-specific
+  tools take priority, while the contextual tab an author deliberately
+  opened stays available. Table cells offer Design and Layout without
+  displacing the current permanent tab. Regression tests first observed
+  three contexts for a heading and five for a table cell.

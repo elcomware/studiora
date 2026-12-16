@@ -84,7 +84,7 @@ test("table rows and cells stay fully clickable beside one another", async ({ pa
   const canvas = page.frameLocator("iframe.canvas");
   await canvas.getByRole("heading", { name: "What we do" }).click();
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
   await page.locator('[data-command="insert-table"]').click();
   const monday = canvas.locator("figure.table td", { hasText: "Monday" });
   await monday.click();

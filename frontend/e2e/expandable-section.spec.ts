@@ -4,7 +4,7 @@ import { createProject } from "./fixtures/create-project";
 test("edits expandable content in the canvas but preserves the native published default", async ({ page, context }) => {
   await page.goto("/");
   await createProject(page, "Expandable Section");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
   await page.getByRole("button", { name: "Add Expandable section", exact: true }).click();
   const shell = page.locator("iframe.canvas");
   const canvas = shell.contentFrame();

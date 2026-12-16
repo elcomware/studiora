@@ -11,7 +11,7 @@ test("builds three editable hero layouts from a blank project without replacing 
   await expect(canvas.getByText("Start building here.", { exact: true })).toBeVisible();
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforePatterns: el.contentDocument }));
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
   const open = page.locator('[data-command="hero-patterns"]');
   const patternPicker = page.getByRole("dialog", { name: "Hero patterns" });
   const choose = async (id: string) => {
@@ -93,7 +93,7 @@ test("offers five complete one-click hero arrangements, with a real heading, cop
   await page.goto("/");
   await createProject(page, "Five editable hero patterns");
   const canvas = page.frameLocator("iframe.canvas");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
   await clickRibbonCommand(page, "hero-patterns", "Sections");
   const picker = page.getByRole("dialog", { name: "Hero patterns" });
   await expect(picker.locator("[data-hero-pattern]")).toHaveCount(5);
@@ -139,7 +139,7 @@ test("the editor preserves authored heights on empty sections, matching the actu
   await page.reload();
   await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
   const canvas = page.frameLocator("iframe.canvas");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Add hero section", exact: true })).toHaveCount(0);
   await clickRibbonCommand(page, "hero-patterns", "Sections");
   await page.locator('[data-hero-pattern="statement"]').click();
