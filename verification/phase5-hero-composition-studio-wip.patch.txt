@@ -1,9 +1,9 @@
 diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
 new file mode 100644
-index 0000000..a79fa19
+index 0000000..93d9e54
 --- /dev/null
 +++ b/frontend/e2e/hero-composition.spec.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,86 @@
 +import { expect, test } from "@playwright/test";
 +import { createProject } from "./fixtures/create-project";
 +
@@ -47,6 +47,48 @@ index 0000000..a79fa19
 +  await page.reload();
 +  await expect(placed.first().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
 +  await expect(placed.nth(1).getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);
++});
++
++test("the localized Hero chooser works by keyboard at common desktop widths and cancels without inserting", async ({ page }) => {
++  await page.goto("/");
++  await createProject(page, "Bandeau");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  const components = page.getByRole("tab", { name: "Composants", exact: true });
++  const dialog = page.getByRole("dialog", { name: "Bibliothèque de sections", exact: true });
++  const command = page.locator('[data-command="section-library"]');
++  const composition = dialog.getByRole("combobox", { name: "Composition du bandeau", exact: true });
++  const category = dialog.getByRole("combobox", { name: "Catégorie", exact: true });
++  const preview = dialog.locator("iframe.template-preview-frame");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  for (const width of [1024, 1366, 1920]) {
++    await page.setViewportSize({ width, height: 900 });
++    await page.keyboard.press("Alt");
++    await expect(components.locator("[data-ribbon-keytip]")).toHaveText("I");
++    await page.keyboard.press("i");
++    await expect(components).toBeFocused();
++    if (!await command.isVisible()) {
++      const sections = page.getByRole("button", { name: "Sections prédéfinies", exact: true });
++      if (!await sections.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).press("Enter");
++      await sections.press("Enter");
++    }
++    await command.press("Enter");
++    await expect(composition).toBeVisible();
++    await expect(composition.getByRole("option", { name: "Avec diaporama", exact: true })).toHaveCount(1);
++    await composition.press("End");
++    await expect(composition).toHaveValue("slider");
++    await expect(preview.contentFrame().getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);
++    await composition.press("ArrowUp");
++    await expect(composition).toHaveValue("form");
++    await expect(preview.contentFrame().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++    await category.selectOption("faq");
++    await expect(composition).toHaveCount(0);
++    await page.keyboard.press("Escape");
++    await expect(dialog).toBeHidden();
++    await expect(canvas.locator(".section-category-hero")).toHaveCount(0);
++  }
 +});
 diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
 index 3dc8d10..a2160c9 100644
