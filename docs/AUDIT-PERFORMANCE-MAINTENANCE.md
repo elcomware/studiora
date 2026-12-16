@@ -1,5 +1,13 @@
 # Performance and maintenance audit
 
+**Phase 1 follow-up (LOG-012, DATA-03/DATA-05):** On `f4f2c727`, a draft
+from the preceding React render could put the submitted revision behind a
+successful save acknowledgement. The deterministic regression reproduces
+revision 13 after the editor has already received 14; fix and evidence are
+in [STATUS](STATUS.md#phase-1-follow-up-stale-save-acknowledgement-data-03-data-05-log-012).
+LOG-013 (native close feedback/exit) is a separate finding.
+
+
 Audited on 15 December 2026. Nothing in the app was changed. Every finding was checked twice:
 
 - on `main` at `ed8de89` (Studiora 0.1.1), where the evidence and line numbers below come from;

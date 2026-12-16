@@ -90,6 +90,21 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
+### Phase 1 follow-up: stale save acknowledgement (DATA-03, DATA-05; LOG-012)
+
+On `f4f2c727` an Inspector edit made from the previous React render could
+replace the newly acknowledged revision in the shared draft ref. Its next
+save then conflicted with Studio's own write. The focused regression stages
+an edit based on revision 13 after acknowledgment of 14 and failed with 13
+before the fix. Studio now stages the edit with revision 14, and Inspector
+text and normal fields build on the latest draft. Load, explicit recovery
+and external conflict checking keep their separate paths. The browser fixture
+checks successive successful disk revisions and preserves the final heading
+on reload. Native coverage separately retains the paste-before-debounce
+test and challenges fast keyboard input with an explicit save and real window
+close over twenty fresh Linux sessions. The independent LOG-013 close
+feedback and exit failure reports are not resolved by this change.
+
 ## Phase 3 editor usability (draft)
 
 - **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading
