@@ -1,0 +1,455 @@
+diff --git a/frontend/e2e/image-with-text.spec.ts b/frontend/e2e/image-with-text.spec.ts
+index 9e02e1f..2a98da8 100644
+--- a/frontend/e2e/image-with-text.spec.ts
++++ b/frontend/e2e/image-with-text.spec.ts
+@@ -141,6 +141,9 @@ test("the French layout strip and keyboard remain usable at laptop widths", asyn
+     await strip.getByRole("button", { name: "Image en arrière-plan", exact: true }).focus();
+     await page.keyboard.press("Enter");
+     const behind = strip.getByRole("group", { name: "Options de l’image en arrière-plan", exact: true });
++    const treatment = behind.getByRole("combobox", { name: "Présentation du texte" });
++    await expect(treatment).toBeInViewport();
++    await expect(treatment.getByRole("option", { name: "Panneau en verre dépoli", exact: true })).toHaveCount(1);
+     await expect(behind.getByRole("combobox", { name: "Opacité du fond du texte" })).toBeInViewport();
+     await expect(behind.getByRole("combobox", { name: "Position du texte" })).toBeInViewport();
+     const focal = behind.getByRole("combobox", { name: "Point focal de l’image" });
+@@ -390,3 +393,73 @@ test("keeps alternating only from the opted-in section tail after reopening", as
+   await localized.press("Space");
+   await expect(localized).toHaveAttribute("aria-pressed", "true");
+ });
++
++test("behind-image copy can use a plain scrim or a frosted panel without moving the authored content", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 950 });
++  await page.route("https://example.com/overlay-test.png", route => route.fulfill({ contentType: "image/png", body: photo }));
++  await page.goto("/");
++  await createProject(page, "Behind copy treatments");
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
++  await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
++  const section = page.frameLocator("iframe.canvas").locator(".studiora-image-text");
++  const media = section.locator(".studiora-image-text-media");
++  const copy = section.locator(".studiora-image-text-copy");
++  await media.locator('[data-studiora-placeholder="missing-picture"]').click();
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("combobox", { name: "Image", exact: true }).selectOption("__url");
++  await inspector.getByRole("textbox", { name: "Image web address" }).fill("https://example.com/overlay-test.png");
++  await inspector.getByRole("textbox", { name: "Alternative text", exact: true }).fill("The unchanged cover image");
++  const image = media.getByRole("img", { name: "The unchanged cover image" });
++  const bar = page.getByRole("group", { name: "Image and text layout" });
++  await bar.getByRole("button", { name: "Image behind", exact: true }).press("Enter");
++  const settings = bar.getByRole("group", { name: "Image-behind settings", exact: true });
++  const treatment = settings.getByRole("combobox", { name: "Text treatment", exact: true });
++  const heading = copy.getByRole("heading");
++  const originalTitle = await heading.textContent();
++  await expect(treatment).toHaveValue("");
++  await expect(copy).toHaveCSS("background-color", "rgba(23, 26, 31, 0.95)");
++  await settings.getByRole("combobox", { name: "Copy panel opacity", exact: true }).selectOption("85");
++  await settings.getByRole("combobox", { name: "Text placement", exact: true }).selectOption("end");
++  await treatment.press("ArrowDown");
++  await expect(treatment).toHaveValue("plain");
++  await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
++  const scrim = () => media.evaluate(el => getComputedStyle(el, "::after").backgroundColor);
++  await expect.poll(scrim).toBe("rgba(23, 26, 31, 0.85)");
++  await expect(copy).toHaveCSS("color", "rgb(255, 255, 255)");
++  await expect(copy).toHaveCSS("justify-self", "end");
++  await expect(image).toHaveAttribute("src", "https://example.com/overlay-test.png");
++  await treatment.press("ArrowDown");
++  await expect(treatment).toHaveValue("frosted");
++  await expect(copy).toHaveCSS("background-color", "rgba(23, 26, 31, 0.85)");
++  await expect(copy).toHaveCSS("backdrop-filter", "blur(9px)");
++  await expect.poll(scrim).toBe("rgba(0, 0, 0, 0)");
++  await expect(heading).toHaveText(originalTitle!);
++
++  await bar.getByRole("button", { name: "Image left", exact: true }).click();
++  await expect(treatment).toHaveCount(0);
++  await bar.getByRole("button", { name: "Image behind", exact: true }).click();
++  await expect(treatment).toHaveValue("frosted");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await heading.click();
++  await expect(treatment).toHaveValue("frosted");
++  await expect(image).toHaveAttribute("src", "https://example.com/overlay-test.png");
++  await expect(heading).toHaveText(originalTitle!);
++  const stacked = async () => {
++    const c = (await copy.boundingBox())!, m = (await media.boundingBox())!;
++    return c.y >= m.y + m.height - 1;
++  };
++  await page.emulateMedia({ forcedColors: "active" });
++  await expect(copy).toHaveCSS("backdrop-filter", "none");
++  await page.emulateMedia({ forcedColors: "none" });
++  await expect(copy).toHaveCSS("backdrop-filter", "blur(9px)");
++  await section.evaluate(el => { el.style.inlineSize = "280px"; });
++  await expect(copy).toHaveCSS("backdrop-filter", "none");
++  await expect.poll(stacked).toBe(true);
++  await section.evaluate(el => { el.style.removeProperty("inline-size"); });
++  await expect(copy).toHaveCSS("backdrop-filter", "blur(9px)");
++  await page.getByRole("group", { name: "Canvas width" }).getByRole("button", { name: "Mobile", exact: true }).click();
++  await expect(copy).toHaveCSS("backdrop-filter", "none");
++  await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
++  await expect.poll(stacked).toBe(true);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 01b5db1..35dddfb 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -10,7 +10,7 @@ assert.match(postID, /^\d+$/);
+ (async () => {
+   const browser = await chromium.launch({ executablePath: process.env.STUDIORA_E2E_CHROMIUM });
+   try {
+-    const visitor = await browser.newPage();
++    const visitor = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+     const assertMarkerAppearance = async () => {
+       const item = visitor.locator("#fresh-nested-list > li").first();
+       await item.waitFor({ state: "visible" });
+@@ -23,8 +23,20 @@ assert.match(postID, /^\d+$/);
+       assert.ok(Math.abs(colors[2] - 1.25) < 0.01, "stock WordPress marker size must remain relative to normal text");
+       assert.ok(Math.abs(colors[3] - 0.5) < 0.01, "stock WordPress adds the relative list marker gap without replacing native markers");
+     };
++    const assertBehindTreatments = async () => {
++      const frosted = visitor.locator("#fresh-image-text-behind > .studiora-image-text-copy");
++      const plain = visitor.locator("#fresh-image-text-plain > .studiora-image-text-copy");
++      const scrim = visitor.locator("#fresh-image-text-plain > .studiora-image-text-media");
++      await frosted.waitFor({ state: "visible" });
++      await plain.waitFor({ state: "visible" });
++      const check = element => [getComputedStyle(element).backgroundColor, getComputedStyle(element).backdropFilter];
++      assert.deepEqual(await frosted.evaluate(check), ["rgba(23, 26, 31, 0.85)", "blur(9px)"]);
++      assert.deepEqual(await plain.evaluate(check), ["rgba(0, 0, 0, 0)", "none"]);
++      assert.equal(await scrim.evaluate(el => getComputedStyle(el, "::after").backgroundColor), "rgba(23, 26, 31, 0.85)");
++    };
+     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+     await assertMarkerAppearance();
++    await assertBehindTreatments();
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -83,6 +95,15 @@ assert.match(postID, /^\d+$/);
+       }
+       const actions = wp.data.dispatch("core/block-editor");
+       const rich = (text) => wp.richText?.RichTextData?.fromHTMLString(text) ?? text;
++      const frosted = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-image-text-behind");
++      const plain = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-image-text-plain");
++      const frostedHeading = frosted?.innerBlocks[1]?.innerBlocks.find(b => b.name === "core/heading");
++      if (!frosted?.isValid || !plain?.isValid || !frostedHeading?.isValid ||
++          !frosted.attributes.className?.includes("image-text-treatment-frosted") ||
++          !plain.attributes.className?.includes("image-text-treatment-plain")) {
++        throw Error("Photo overlay did not import as native editable text and image Groups");
++      }
++      actions.updateBlockAttributes(frostedHeading.clientId, { content: rich("Edited frosted composition title") });
+       const pricing = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-pricing-comparison");
+       const table = pricing?.innerBlocks.find((b) => b.name === "core/table");
+       const [monthly, yearly, shared] = table?.attributes.body ?? [];
+@@ -247,6 +268,7 @@ assert.match(postID, /^\d+$/);
+     });
+     await visitor.reload();
+     await assertMarkerAppearance();
++    await assertBehindTreatments();
+     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
+   } finally {
+     await browser.close();
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index ba412ec..6d76c2d 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -359,6 +359,11 @@ export const english = {
+   "imageBleed.fullWidth": "Use full section width",
+   "imageBleed.boundaryHint": "Only the image reaches its outside edge on wide screens. Text stays within the site’s wide layout.",
+   "imageBehind.title": "Image-behind settings",
++  "imageBehind.treatment": "Text treatment",
++  "imageBehind.treatment.panel": "Panel",
++  "imageBehind.treatment.plain": "Plain text over a darkened image",
++  "imageBehind.treatment.frosted": "Frosted panel",
++  "imageBehind.scrimOpacity": "Photo scrim opacity",
+   "imageBehind.opacity": "Copy panel opacity",
+   "imageBehind.defaultOpacity": "Default (95%)",
+   "imageBehind.side": "Text placement",
+@@ -1522,6 +1527,11 @@ export const french: Record<Message, string> = {
+   "imageBleed.fullWidth": "Utiliser toute la largeur de la section",
+   "imageBleed.boundaryHint": "Seule l’image atteint son bord extérieur sur un écran large. Le texte reste dans la largeur du site.",
+   "imageBehind.title": "Options de l’image en arrière-plan",
++  "imageBehind.treatment": "Présentation du texte",
++  "imageBehind.treatment.panel": "Panneau",
++  "imageBehind.treatment.plain": "Texte sans panneau sur une image assombrie",
++  "imageBehind.treatment.frosted": "Panneau en verre dépoli",
++  "imageBehind.scrimOpacity": "Opacité du voile sur l’image",
+   "imageBehind.opacity": "Opacité du fond du texte",
+   "imageBehind.defaultOpacity": "Par défaut (95 %)",
+   "imageBehind.side": "Position du texte",
+diff --git a/frontend/src/studio/ImageTextLayout.tsx b/frontend/src/studio/ImageTextLayout.tsx
+index 36c0d50..edfecd5 100644
+--- a/frontend/src/studio/ImageTextLayout.tsx
++++ b/frontend/src/studio/ImageTextLayout.tsx
+@@ -29,9 +29,10 @@ function Diagram({ mode }: { mode: ImageTextMode }) {
+   </svg>;
+ }
+ 
+-type BehindChange = "imageTextOpacity" | "imageTextSide" | "imageTextFocal";
++type BehindChange = "imageTextTreatment" | "imageTextOpacity" | "imageTextSide" | "imageTextFocal";
+ type BehindFields = Partial<Record<BehindChange, string>>;
+ const choicesForBehind = {
++  imageTextTreatment: ["", "plain", "frosted"],
+   imageTextOpacity: ["", "85", "90", "95", "100"],
+   imageTextSide: ["", "start", "center", "end"],
+   imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
+@@ -100,7 +101,12 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
+       title={text("imageAlternate.keepHint")}
+       onClick={continuation.toggle}>{text("imageAlternate.keep")}</button>}
+     {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
+-      <label>{text("imageBehind.opacity")}
++      <label>{text("imageBehind.treatment")}
++        <select value={behind.imageTextTreatment ?? ""} onChange={event => onBehind("imageTextTreatment", event.target.value)}>
++          {choicesForBehind.imageTextTreatment.map(value => <option key={value} value={value}>{text(`imageBehind.treatment.${value || "panel"}`)}</option>)}
++        </select>
++      </label>
++      <label>{text(behind.imageTextTreatment === "plain" ? "imageBehind.scrimOpacity" : "imageBehind.opacity")}
+         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
+           {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : text("imageBehind.defaultOpacity")}</option>)}
+         </select>
+diff --git a/internal/adapters/targets/html/image_text_test.go b/internal/adapters/targets/html/image_text_test.go
+index 8b0b74c..4896c17 100644
+--- a/internal/adapters/targets/html/image_text_test.go
++++ b/internal/adapters/targets/html/image_text_test.go
+@@ -32,11 +32,13 @@ func TestImageTextLayoutMarkupAndStyles(t *testing.T) {
+ 
+ func TestBehindImageControlsCompileWithSourceOrder(t *testing.T) {
+ 	d := loadStarter(t, "simple")
+-	d.Pages[0].Nodes = append(d.Pages[0].Nodes, imagetext.Behind())
++	behind := imagetext.Behind()
++	behind.Props["imageTextTreatment"] = "plain"
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, behind)
+ 	out := compile(t, ports.Source{Design: d})
+ 	index := string(out.Files[out.Root+"/index.html"])
+ 	css := string(out.Files[out.Root+"/studiora.css"])
+-	for _, class := range []string{"image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right"} {
++	for _, class := range []string{"image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right", "image-text-treatment-plain"} {
+ 		if !strings.Contains(index, class) || !strings.Contains(css, "."+class) {
+ 			t.Errorf("author's behind-image choice %s missing from static composition", class)
+ 		}
+diff --git a/internal/adapters/targets/stylecss/image_text.go b/internal/adapters/targets/stylecss/image_text.go
+index 650374a..185d83b 100644
+--- a/internal/adapters/targets/stylecss/image_text.go
++++ b/internal/adapters/targets/stylecss/image_text.go
+@@ -32,7 +32,7 @@ func ImageTextClasses(n design.Node) string {
+ 			classes = append(classes, "image-text-bleed")
+ 		}
+ 		if mode == "behind" {
+-			for _, option := range [][2]string{{"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
++			for _, option := range [][2]string{{"imageTextTreatment", "treatment"}, {"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
+ 				if value := n.ImageTextBehindOption(option[0]); value != "" {
+ 					classes = append(classes, "image-text-"+option[1]+"-"+value)
+ 				}
+@@ -122,6 +122,18 @@ const imageTextCSS = `
+     background: rgba(23,26,31,var(--studiora-behind-opacity,0.9490196)); color: white;
+     justify-self: var(--studiora-behind-side,start);
+   }
++  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-copy {
++    background: transparent;
++  }
++  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-media { position: relative; align-self: stretch; }
++  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-media::after {
++    content: ""; position: absolute; inset: 0; pointer-events: none;
++    background: rgba(23,26,31,var(--studiora-behind-opacity,0.9490196));
++  }
++  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-media figcaption { position: relative; z-index: 1; }
++  .studiora-image-text.image-text-behind:where(.image-text-treatment-frosted) > .studiora-image-text-copy {
++    backdrop-filter: blur(9px);
++  }
+   .image-text-behind.image-text-opacity-85 { --studiora-behind-opacity: 0.85; }
+   .image-text-behind.image-text-opacity-90 { --studiora-behind-opacity: 0.9; }
+   .image-text-behind.image-text-opacity-95 { --studiora-behind-opacity: 0.95; }
+@@ -182,7 +194,19 @@ const imageTextCSS = `
+   :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-media { grid-area: 1 / 4 / 2 / 6; }
+   :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-copy { grid-area: 1 / 2 / 2 / 3; }
+ }
++@media (forced-colors:active) and (min-width:782px) {
++  .studiora-image-text.image-text-behind > .studiora-image-text-copy {
++    background: Canvas; color: CanvasText; backdrop-filter: none;
++  }
++  .studiora-image-text.image-text-behind > .studiora-image-text-media::after { display: none; }
++}
+ @container studiora-image-text (max-width: 28.5rem) {
++  .studiora-image-text.image-text-behind > .studiora-image-text-media { grid-area: 1 / 1; }
++  .studiora-image-text.image-text-behind > .studiora-image-text-copy {
++    grid-area: 2 / 1; margin: 0; max-inline-size: none; padding: 0;
++    background: transparent; color: inherit; justify-self: stretch; backdrop-filter: none;
++  }
++  .studiora-image-text.image-text-behind > .studiora-image-text-media::after { display: none; }
+   .studiora-image-text.image-text-behind[class*="image-text-focal-"] > .studiora-image-text-media img {
+     aspect-ratio: auto; object-fit: fill;
+   }
+diff --git a/internal/adapters/targets/wordpress/image_text_test.go b/internal/adapters/targets/wordpress/image_text_test.go
+index 8d296c0..dbe478c 100644
+--- a/internal/adapters/targets/wordpress/image_text_test.go
++++ b/internal/adapters/targets/wordpress/image_text_test.go
+@@ -11,19 +11,21 @@ import (
+ 
+ func TestImageTextLayoutUsesNativeEditableBlocks(t *testing.T) {
+ 	d := loadStarter(t, "simple")
+-	d.Templates[0].Nodes = append(d.Templates[0].Nodes, imagetext.Behind())
++	behind := imagetext.Behind()
++	behind.Props["imageTextTreatment"] = "frosted"
++	d.Templates[0].Nodes = append(d.Templates[0].Nodes, behind)
+ 	bundle := compileStarterTheme(t, d)
+ 	template := string(bundle.Files[bundle.Root+"/templates/"+d.Templates[0].ID+".html"])
+ 	checkBlocks(t, "image with text", template)
+ 	for _, want := range []string{"<!-- wp:group", "<!-- wp:image", "<!-- wp:heading", "<!-- wp:button", "image-text-behind",
+-		"image-text-share-59", "image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right", "studiora-image-text-media", "studiora-image-text-copy",
++		"image-text-share-59", "image-text-treatment-frosted", "image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right", "studiora-image-text-media", "studiora-image-text-copy",
+ 		"An existing caption", "An existing heading", "https://example.com/about"} {
+ 		if !strings.Contains(template, want) {
+ 			t.Errorf("missing %q in native blocks", want)
+ 		}
+ 	}
+ 	css := string(bundle.Files[bundle.Root+"/theme.json"])
+-	if !strings.Contains(css, ".image-text-behind") || !strings.Contains(css, "--studiora-image-share:59%") || !strings.Contains(css, "--studiora-behind-focal: right top") {
++	if !strings.Contains(css, ".image-text-behind") || !strings.Contains(css, "--studiora-image-share:59%") || !strings.Contains(css, "--studiora-behind-focal: right top") || !strings.Contains(css, "backdrop-filter: blur(9px)") {
+ 		t.Errorf("theme JSON does not carry the layout and ratio")
+ 	}
+ }
+diff --git a/internal/domain/design/image_text.go b/internal/domain/design/image_text.go
+index 2103d45..0a93aeb 100644
+--- a/internal/domain/design/image_text.go
++++ b/internal/domain/design/image_text.go
+@@ -8,9 +8,10 @@ import (
+ var imageTextLayouts = []string{"", "left", "right", "top", "bottom", "behind", "overlap", "wrap"}
+ 
+ var imageTextBehindOptions = map[string][]string{
+-	"imageTextOpacity": {"", "85", "90", "95", "100"},
+-	"imageTextSide":    {"", "start", "center", "end"},
+-	"imageTextFocal":   {"", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"},
++	"imageTextTreatment": {"", "plain", "frosted"},
++	"imageTextOpacity":   {"", "85", "90", "95", "100"},
++	"imageTextSide":      {"", "start", "center", "end"},
++	"imageTextFocal":     {"", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"},
+ }
+ 
+ // ImageTextBehindOption returns a nonempty allowlisted value from the
+diff --git a/internal/domain/design/image_text_test.go b/internal/domain/design/image_text_test.go
+index 592162b..7315484 100644
+--- a/internal/domain/design/image_text_test.go
++++ b/internal/domain/design/image_text_test.go
+@@ -54,14 +54,14 @@ func TestImageTextGroupRejectsUnsupportedValues(t *testing.T) {
+ func TestImageTextBehindOptionsAreBounded(t *testing.T) {
+ 	d := load(t, "simple")
+ 	n := Node{Type: NodeGroup, Props: map[string]string{
+-		"imageTextLayout": "behind", "imageTextOpacity": "85", "imageTextSide": "end", "imageTextFocal": "top-right",
++		"imageTextLayout": "behind", "imageTextOpacity": "85", "imageTextSide": "end", "imageTextFocal": "top-right", "imageTextTreatment": "frosted",
+ 	}}
+ 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, n)
+ 	if got := issues(t, d); len(got) != 0 {
+ 		t.Fatalf("valid cover settings should allow an unfinished draft: %v", got)
+ 	}
+ 	for _, pair := range []struct{ key, bad string }{
+-		{"imageTextOpacity", "1"}, {"imageTextSide", "left;display:none"}, {"imageTextFocal", "10px 17px"},
++		{"imageTextOpacity", "1"}, {"imageTextSide", "left;display:none"}, {"imageTextFocal", "10px 17px"}, {"imageTextTreatment", "paint()"},
+ 	} {
+ 		old := n.Props[pair.key]
+ 		n.Props[pair.key] = pair.bad
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 2ee8d4d..eeb3d04 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -376,7 +376,7 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 				v.add(path, "%v", err)
+ 			}
+ 		}
+-		for _, key := range []string{"imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed"} {
++		for _, key := range []string{"imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed"} {
+ 			if n.Prop(key) != "" && n.Prop("imageTextLayout") == "" {
+ 				v.add(path, "%s belongs only to an image and text group", key)
+ 			}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 29d42ce..d568d2f 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -106,24 +106,25 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
+-		"imageTextLayout":  imageTextLayouts,
+-		"imageTextOpacity": imageTextBehindOptions["imageTextOpacity"],
+-		"imageTextSide":    imageTextBehindOptions["imageTextSide"],
+-		"imageTextFocal":   imageTextBehindOptions["imageTextFocal"],
+-		"sectionCategory":  sectionCategories,
+-		"sectionFrame":     sectionFrames,
+-		"sectionSlot":      sectionSlots,
+-		"faqMode":          {"", "single", "multiple"},
+-		"galleryLayout":    galleryLayouts,
+-		"imageTextBleed":   {"", "true"},
+-		"imageTextRole":    {"", "media", "copy"},
+-		"tag":              {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+-		"layout":           {"", "stack", "row", "constrained", "grid", "wrap"},
+-		"gridCell":         {"", "true"},
+-		"justify":          {"", "start", "center", "end", "space-between"},
+-		"alignItems":       alignItemsValues,
+-		"containerWidth":   containerWidthValues,
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
++		"imageTextLayout":    imageTextLayouts,
++		"imageTextTreatment": imageTextBehindOptions["imageTextTreatment"],
++		"imageTextOpacity":   imageTextBehindOptions["imageTextOpacity"],
++		"imageTextSide":      imageTextBehindOptions["imageTextSide"],
++		"imageTextFocal":     imageTextBehindOptions["imageTextFocal"],
++		"sectionCategory":    sectionCategories,
++		"sectionFrame":       sectionFrames,
++		"sectionSlot":        sectionSlots,
++		"faqMode":            {"", "single", "multiple"},
++		"galleryLayout":      galleryLayouts,
++		"imageTextBleed":     {"", "true"},
++		"imageTextRole":      {"", "media", "copy"},
++		"tag":                {"", "div", "header", "footer", "main", "section", "aside", "nav"},
++		"layout":             {"", "stack", "row", "constrained", "grid", "wrap"},
++		"gridCell":           {"", "true"},
++		"justify":            {"", "start", "center", "end", "space-between"},
++		"alignItems":         alignItemsValues,
++		"containerWidth":     containerWidthValues,
+ 	}},
+ 	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues}},
+ 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index aabe010..fb22af9 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -199,7 +199,12 @@ func portableContent(d *design.Document) []string {
+ 	composition.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
+ 	cover := imagetext.Behind()
+ 	cover.Props["anchor"] = "fresh-image-text-behind"
++	cover.Props["imageTextTreatment"] = "frosted"
+ 	cover.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
++	plainCover := imagetext.Behind()
++	plainCover.Props["anchor"] = "fresh-image-text-plain"
++	plainCover.Props["imageTextTreatment"] = "plain"
++	plainCover.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
+ 	edge := imagetext.Group("left")
+ 	edge.Props["anchor"] = "fresh-image-text-edge"
+ 	edge.Props["containerWidth"] = "full"
+@@ -208,6 +213,7 @@ func portableContent(d *design.Document) []string {
+ 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
+ 		composition,
+ 		cover,
++		plainCover,
+ 		edge,
+ 		design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+diff --git a/tests/fresh/verify.sh b/tests/fresh/verify.sh
+index d5cff75..703bdf2 100755
+--- a/tests/fresh/verify.sh
++++ b/tests/fresh/verify.sh
+@@ -254,7 +254,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+     fail "imported image-with-text section lost its media, copy or layout"
+   [[ $imported == *'id="fresh-image-text-behind"'* && $imported == *'image-text-behind'* &&
+      $imported == *'image-text-opacity-85'* && $imported == *'image-text-side-end'* &&
+-     $imported == *'image-text-focal-top-right'* ]] ||
++     $imported == *'image-text-focal-top-right'* && $imported == *'image-text-treatment-frosted'* &&
++     $imported == *'id="fresh-image-text-plain"'* && $imported == *'image-text-treatment-plain'* ]] ||
+     fail "imported native behind-image layout lost its allowed style choices"
+   [[ $imported == *'id="fresh-image-text-edge"'* && $imported == *'image-text-bleed'* ]] ||
+     fail "imported full-width native composition lost its outer-edge opt-in"
+@@ -300,6 +301,10 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+     [[ $edited == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* &&
+        $edited == *'<th scope="row">Yearly rates</th><td>110 €</td><td>200 €</td>'* ]] ||
+       fail "pricing edits or shared table row semantics were lost after WordPress save"
++    [[ $edited == *'Edited frosted composition title'* && $edited == *'image-text-treatment-frosted'* &&
++       $edited == *'image-text-treatment-plain'* ]] ||
++      fail "native image-behind text treatments or edited title did not survive WordPress save"
++    pass "native behind-image scrim and frosted panel render before and after stock WordPress edit"
+     pass "native image, disclosure, section, hero form and slideshow content edit, save and reopen in WordPress"
+     pass "native pricing billing and shared scoped row headers edit, save and reopen in WordPress"
+     [[ $edited == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Edited gallery pier"'*'Edited native gallery pier caption'* ]] ||
