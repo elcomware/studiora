@@ -1,0 +1,7 @@
+# #58: actual local WordPress Playground overlap geometry
+
+Exact product source `d039fd694245acbe8dd2bbb430ea457980d58d5f`, tree `e4dc60da25e04aa29e430fb43e82bef296dda155`. A clean disposable project ran real production Go APIs with the real Node WordPress Playground, native WordPress group blocks, and actual exported styles. Received the initial guest heading, then saved revision 2 while running and fetched the new heading at the original guest address without Restart; the preview stopped normally. Separately rendered the same guest page in actual Chromium 158 with script execution disabled and no administrator toolbar.
+
+70/30 overlap, four actual component widths in LTR and RTL: 457, 480 and 620 pixels retained 256 px available text plus the existing separate 20 px of padding on each side, without leaving the section. At 390 px the panel stacked below the image and removed the padding, leaving 390 px available. Test compared real computed CSS and bounding boxes, not only presence of a class. All eight checks passed; full real Go/Node/Chromium probe finished in 17.46s.
+
+Reproduction sources: `verification/local-wordpress-playground-overlap-probe.go.txt` at `61086556b2389ccd97766dd4cb2be3f276e9710d` and `verification/local-wordpress-playground-overlap-probe.cjs` at `b80e9444e1811e8adf3a1987d1ca86801cba40fe`. Kept source only. This is real WordPress **Playground public visitor** evidence, not a stock WordPress or WooCommerce native editor roundtrip of the new overlap, Wails desktop UI, final installed artifact, or manual M1.
