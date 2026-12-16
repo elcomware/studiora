@@ -221,6 +221,7 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
   if (!where?.indexes.length) return doc;
   const update = (node: DNode): DNode => {
     const props: Props = { ...(node.props ?? {}) };
+    if ((key === "text" || key === "summary") && (props[key] ?? "") !== value) delete props.sectionSample;
     if (value === "") delete props[key];
     else {
       props[key] = value;

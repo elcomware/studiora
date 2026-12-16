@@ -55,6 +55,8 @@ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) =
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
 const ExportDialog = lazy(() => import("./ExportDialog").then(({ ExportDialog }) => ({ default: ExportDialog })));
+import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
+
 const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
 const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
@@ -62,6 +64,7 @@ const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ Container
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
 const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
+const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
 
@@ -129,7 +132,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "shapes"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "shapes"; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -802,6 +805,12 @@ export function Studio(props: StudioProps) {
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
+      openSectionLibrary: page && !postView ? () => setTool({ panel: "section-library", pageId: page.id }) : undefined,
+      openSectionArrangement: page && !postView && sectionSelection(doc, selected) ? () => {
+        const latest = docRef.current;
+        const section = latest && sectionSelection(latest, selected);
+        if (section) setTool({ panel: "section-library", pageId: page.id, section });
+      } : undefined,
       openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
       addPage: createPage,
@@ -1317,13 +1326,14 @@ export function Studio(props: StudioProps) {
           <ToolDialog
             key={tool.panel}
             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
-            size={["containers", "hero-patterns", "template-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
+            size={["containers", "hero-patterns", "template-gallery", "section-library", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
-            icon={tool.panel === "page-settings" ? "page" : tool.panel === "template-gallery" ? "template" :
+            icon={tool.panel === "page-settings" ? "page" : (tool.panel === "template-gallery" || tool.panel === "section-library") ? "template" :
               tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :
+              tool.panel === "section-library" ? text("sections.title") :
               tool.panel === "shapes" ? text("shapes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
             hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : tool.panel === "shapes" ? text("shapes.hint") : undefined}
@@ -1377,6 +1387,23 @@ export function Studio(props: StudioProps) {
                 setTool(null);
               }} />
               </Suspense>
+            ) : tool.panel === "section-library" ? (
+              tool.pageId && <SectionLibraryTool doc={doc} projectId={ws.manifest.id} pageId={tool.pageId}
+                existing={tool.section} onApply={(frame, create) => {
+                  const latest = docRef.current;
+                  if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                  if (tool.section) {
+                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame);
+                    if (!result) return false;
+                    if (result !== latest) edit(result);
+                  } else {
+                    const result = insertSection(latest, tool.pageId, create(latest));
+                    if (!result) return false;
+                    edit(result.doc, result.path);
+                  }
+                  setTool(null);
+                  return true;
+                }} />
             ) : tool.panel === "template-gallery" ? (
               <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
                 <TemplateLibraryTool doc={doc} latestDoc={() => docRef.current} projectId={ws.manifest.id}

@@ -49,7 +49,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
 	}
 	issues = append(issues, (Target{}).Info().UnsupportedSettings(src.Design)...)
-	for _, issue := range src.Design.UnfinishedMedia() {
+	for _, issue := range src.Design.UnfinishedContent() {
 		// No authored page or region nodes are installed with the theme.
 		issue.Blocking = false
 		issue.Disposition = "omitted"

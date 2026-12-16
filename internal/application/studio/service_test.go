@@ -468,3 +468,38 @@ func TestUnfinishedMediaSavesPreviewsAndBlocksPublicExport(t *testing.T) {
 		}
 	}
 }
+
+func TestStarterSectionCopyRemainsEditableButCannotPublishUnreviewed(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	w, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := *w.Design
+	p := &d.Pages[0]
+	copy := design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Sample to replace", "sectionSample": "true"}}
+	p.Nodes = append(p.Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"tag": "section", "sectionCategory": "faq", "sectionFrame": "stack",
+	}, Children: []design.Node{copy}})
+	path := fmt.Sprintf("page:%s/%d/0", p.ID, len(p.Nodes)-1)
+	if _, err := e.studio.SaveDesign(ctx, dir, d); err != nil {
+		t.Fatalf("unreviewed copy must still be saveable: %v", err)
+	}
+	preview, err := e.studio.PreviewFile(ctx, w.Manifest.ID, "index.html")
+	if err != nil || !strings.Contains(string(preview), "Sample to replace") {
+		t.Fatalf("copy must be recoverable in the canvas: %v", err)
+	}
+	for _, target := range []string{html.ID, wordpress.ID} {
+		issues, err := e.studio.Compatibility(ctx, dir, target)
+		if err != nil || !slices.ContainsFunc(issues, func(i design.Issue) bool {
+			return i.Path == path && i.Code == "section-sample-copy" && i.Blocking
+		}) {
+			t.Fatalf("%s must identify the exact unreviewed text: %v %v", target, issues, err)
+		}
+		if res, err := e.studio.ExportAs(ctx, dir, target); err == nil || len(res.Artifacts) != 0 {
+			t.Fatalf("%s published unreviewed sample copy: %v %v", target, res, err)
+		}
+	}
+}

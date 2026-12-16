@@ -133,6 +133,60 @@ def main():
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
+            if "--section-library" in sys.argv[3:]:
+                click("Components", roles=BUTTONS | {"page tab", "tab", "toggle button"}, timeout=12)
+                def matches():
+                    return any((n.name or "").startswith("Section library") and visible(n) for n in tree())
+                if not matches():
+                    has_fold = lambda label: any(n.name == label and visible(n) for n in tree())
+                    if not has_fold("Ready-made sections") and has_fold("More groups"):
+                        click("More groups")
+                    if has_fold("Ready-made sections"):
+                        click("Ready-made sections")
+                click("Section library…", roles=BUTTONS | {"toggle button"}, timeout=12)
+                label = "Introduce your work"
+                heading = lambda n: n.name == label and n.getRoleName() == "heading" and visible(n)
+                wait(heading, "rendered ready-made hero preview")
+                if json.loads(project.read_text())["revision"] != baseline["revision"]:
+                    raise AssertionError("Opening the section preview wrote to the project")
+                click("Phone preview")
+                wait(heading, "phone section preview")
+                click("Insert section")
+                def canvas_heading(n):
+                    if not heading(n):
+                        return False
+                    parent = n.parent
+                    while parent is not None:
+                        if parent.getRoleName() == "document web" and parent.name == "Design canvas":
+                            return True
+                        parent = parent.parent
+                    return False
+                wait(canvas_heading, "section inserted into the real native design canvas", timeout=15)
+                d, window, event = close_target(app.pid)
+                try:
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                finally:
+                    d.close()
+                if app.wait(timeout=25):
+                    raise AssertionError("Native close did not persist the new section")
+                saved = json.loads(project.read_text())
+                if saved["revision"] <= baseline["revision"] or not any(
+                    (n.get("props") or {}).get("sectionCategory") == "hero" and label in json.dumps(n)
+                    for p in saved["pages"] for n in p.get("nodes", [])
+                ):
+                    raise AssertionError("No native ready-made section on disk after normal close")
+                app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+                click(PROJECT, prefix=True)
+                click("Open Studio")
+                search = wait(lambda n: n.name == "Find an element" and visible(n), "reopened Structure search")
+                focus_x_window(app.pid)
+                focus_editor(search, "reopened Structure search")
+                send("type", "--clearmodifiers", "--delay", "0", label)
+                click("Heading: " + label, timeout=12)
+                wait(canvas_heading, "ready-made section in reopened native canvas", timeout=15)
+                print("Native WebKit section library previewed without writing, inserted a hero, saved and reopened it.", flush=True)
+                return
             if pointer_only:
                 # Separate from the close proof. The physical X click must
                 # select a node in a preview whose sandbox still forbids scripts.

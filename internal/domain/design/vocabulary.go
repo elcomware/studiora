@@ -99,8 +99,11 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot"}, Allowed: map[string][]string{
 		"imageTextLayout": imageTextLayouts,
+		"sectionCategory": sectionCategories,
+		"sectionFrame":    sectionFrames,
+		"sectionSlot":     sectionSlots,
 		"imageTextRole":   {"", "media", "copy"},
 		"tag":             {"", "div", "header", "footer", "main", "section", "aside", "nav"},
 		"layout":          {"", "stack", "row", "constrained"},
@@ -111,8 +114,8 @@ var Vocabulary = map[NodeType]Spec{
 	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues}},
 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height"}},
-	NodeHeading:          {Required: []string{"text"}, Props: []string{"text", "rich", "level", "align"}, Allowed: map[string][]string{"level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
-	NodeParagraph:        {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+	NodeParagraph:        {Props: []string{"sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption"}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
@@ -136,11 +139,11 @@ var Vocabulary = map[NodeType]Spec{
 	NodeCopyright: {Props: []string{"holder", "from"}},
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...)},
 		Children: NodeListItem},
-	NodeListItem: {Required: []string{"text"}, Props: []string{"text", "rich"}, Parent: NodeList},
-	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"summary", "open"},
-		Allowed: map[string][]string{"open": {"", "true"}}},
+	NodeListItem: {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich"}, Allowed: map[string][]string{"sectionSample": {"", "true"}}, Parent: NodeList},
+	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+		Allowed: map[string][]string{"sectionSample": {"", "true"}, "open": {"", "true"}}},
 
-	NodeQuote:     {Required: []string{"text"}, Props: []string{"text", "rich", "cite", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
+	NodeQuote:     {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "cite", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
 	NodeSeparator: {Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}}},
 	NodeVideo: {Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},

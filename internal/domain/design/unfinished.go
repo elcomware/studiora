@@ -45,6 +45,20 @@ func MediaPlaceholder(n Node) (code, message string) {
 // be retained in a content bundle as drafts, but their unfinished elements
 // are omitted. Published pages and reusable layouts must be ready to export.
 func (d Document) UnfinishedMedia() []Issue {
+	return d.unfinishedContent(false)
+}
+
+// SectionSampleCopy identifies marked scaffold text, not words that happen
+// to match a preset. A draft may be edited but cannot silently be published.
+func SectionSampleCopy(n Node) bool {
+	return n.Prop("sectionSample") == "true"
+}
+
+func (d Document) UnfinishedContent() []Issue {
+	return d.unfinishedContent(true)
+}
+
+func (d Document) unfinishedContent(includeCopy bool) []Issue {
 	var out []Issue
 	var walk func(string, []Node, bool)
 	walk = func(owner string, nodes []Node, blocks bool) {
@@ -52,6 +66,8 @@ func (d Document) UnfinishedMedia() []Issue {
 			path := fmt.Sprintf("%s/%d", owner, i)
 			if code, message := MediaPlaceholder(node); code != "" {
 				out = append(out, Issue{Path: path, Message: message, Code: code, Blocking: blocks})
+			} else if includeCopy && SectionSampleCopy(node) {
+				out = append(out, Issue{Path: path, Message: "Replace or approve this section’s sample copy.", Code: "section-sample-copy", Blocking: blocks})
 			}
 			walk(path, node.Children, blocks)
 		}

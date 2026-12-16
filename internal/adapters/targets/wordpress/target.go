@@ -54,7 +54,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
+	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedContent()...)
 	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
@@ -357,7 +357,7 @@ func themeJSON(d *design.Document, assetSize func(string) (int64, bool), hasBack
 		settings["spacing"] = map[string]any{"defaultSpacingSizes": false, "spacingSizes": spacing}
 	}
 	styles := designStyles(t)
-	css := customCSS(d) + stylecss.ImageTextCSS(d)
+	css := customCSS(d) + stylecss.ImageTextCSS(d) + stylecss.SectionCSS(d)
 	if hasBackgroundVideo {
 		css += stylecss.BackgroundVideoCSS
 	}

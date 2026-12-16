@@ -251,6 +251,15 @@ export function NodeInspector(props: {
         aria-labelledby={ready.boxStyles ? `${id}-content-tab` : undefined}
         hidden={ready.boxStyles && tab !== "content"}
       >
+        {node.props?.sectionSample === "true" && (
+          <div className="field">
+            <p className="muted small">{text("sections.unreviewed")}</p>
+            <button type="button" onClick={() => {
+              const latest = props.latestDoc();
+              if (latest && getNode(latest, path) === node) props.onChange(setProp(latest, path, "sectionSample", ""));
+            }}>{text("sections.keepCopy")}</button>
+          </div>
+        )}
         {contentFields.map(renderField)}
         {!ready.boxStyles && columnControls}
         {ready.s6b && (

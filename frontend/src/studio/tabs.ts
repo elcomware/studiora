@@ -68,6 +68,8 @@ export type TabContext = {
   activateTab?: (id: string) => void;
   viewGroups?: Group[];
   openHeroPatterns?: () => void;
+  openSectionLibrary?: () => void;
+  openSectionArrangement?: () => void;
   openShapes?: () => void;
   openTemplateGallery?: () => void;
   showPanel: (p: Panel, focusId?: string, target?: { menuId?: string; partId?: string }) => void;
@@ -2109,6 +2111,14 @@ export function studioTabs(ctx: TabContext): Tab[] {
       run: () => ctx.openShapes?.(),
     }] },
     { label: "Ready-made sections", commands: [
+      ...(ctx.openSectionLibrary ? [{
+        id: "section-library", label: "Section library…", icon: "template" as const,
+        opensDialog: true, keywords: "ready-made sections faq team gallery patterns", run: ctx.openSectionLibrary,
+      }] : []),
+      ...(ctx.openSectionArrangement ? [{
+        id: "section-arrangement", label: "Change arrangement…", icon: "columns" as const,
+        opensDialog: true, keywords: "section replace layout arrangement preserve", run: ctx.openSectionArrangement,
+      }] : []),
       addHeroCmd(ctx),
       {
         id: "add-image-with-text", label: "Image with text", icon: "image", action: "add",

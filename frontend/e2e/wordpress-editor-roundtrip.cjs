@@ -32,9 +32,17 @@ assert.match(postID, /^\d+$/);
       const [media, copy] = section?.innerBlocks ?? [];
       const arrangedImage = media?.innerBlocks.find((b) => b.name === "core/image");
       const arrangedTitle = copy?.innerBlocks.find((b) => b.name === "core/heading");
+      const preset = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.className?.split(/\s+/).includes("studiora-section"));
+      const [lead, content, extra] = preset?.innerBlocks ?? [];
+      const presetTitle = lead?.innerBlocks.find((b) => b.name === "core/heading");
+      const question = content?.innerBlocks.find((b) => b.name === "core/details");
+      const answer = question?.innerBlocks.find((b) => b.name === "core/paragraph");
+      const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
+        presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
+        preset.attributes.className?.includes("section-frame-editorial"));
       if (!image?.isValid || !details?.isValid || !nested?.isValid || !section?.isValid ||
-          !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid) {
-        throw Error("Imported native blocks or image-and-text slots were missing or invalid");
+          !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid || !validPreset) {
+        throw Error("Imported native blocks, image-and-text slots or ready-made section was missing or invalid");
       }
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       if (html(image.attributes.caption) !== "Harbour at sunrise" || html(nested.attributes.content) !== "Ships in two days.") {
@@ -46,6 +54,8 @@ assert.match(postID, /^\d+$/);
       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
       actions.updateBlockAttributes(arrangedImage.clientId, { caption: rich("Edited composition caption") });
       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
+      actions.updateBlockAttributes(presetTitle.clientId, { content: rich("Edited native section title") });
+      actions.updateBlockAttributes(answer.clientId, { content: rich("Edited native section answer.") });
       await wp.data.dispatch("core/editor").savePost();
     });
     await open();
@@ -58,17 +68,27 @@ assert.match(postID, /^\d+$/);
       const [media, copy] = section?.innerBlocks ?? [];
       const arrangedImage = media?.innerBlocks.find((b) => b.name === "core/image");
       const arrangedTitle = copy?.innerBlocks.find((b) => b.name === "core/heading");
+      const preset = blocks.find((b) => b.name === "core/group" && b.attributes.className?.split(/\s+/).includes("studiora-section"));
+      const [lead, content, extra] = preset?.innerBlocks ?? [];
+      const presetTitle = lead?.innerBlocks.find((b) => b.name === "core/heading");
+      const question = content?.innerBlocks.find((b) => b.name === "core/details");
+      const answer = question?.innerBlocks.find((b) => b.name === "core/paragraph");
+      const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
+        presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
+        preset.attributes.className?.includes("section-frame-editorial"));
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       return {
         valid: Boolean(image?.isValid && details?.isValid && nested?.isValid &&
-          section?.isValid && media?.isValid && copy?.isValid && arrangedImage?.isValid && arrangedTitle?.isValid),
+          section?.isValid && media?.isValid && copy?.isValid && arrangedImage?.isValid && arrangedTitle?.isValid && validPreset),
         caption: html(image?.attributes.caption), body: html(nested?.attributes.content),
         arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
+        sectionTitle: html(presetTitle?.attributes.content), sectionAnswer: html(answer?.attributes.content), extra: html(extra?.attributes.content),
       };
     });
     assert.deepEqual(result, {
       valid: true, caption: "Harbour after sunset", body: "Ships in three days.",
       arrangedCaption: "Edited composition caption", arrangedTitle: "Edited composition title",
+      sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
     });
   } finally {
     await browser.close();

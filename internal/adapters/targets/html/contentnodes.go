@@ -35,6 +35,9 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 	}
 	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n)), start, m)
 	for i, c := range n.Children {
+		if design.SectionSampleCopy(c) && !r.src.Preview {
+			continue
+		}
 		r.w("<li%s%s>%s</li>", classAttr(styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), richText(c))
 	}
 	r.w("</%s>", tag)
