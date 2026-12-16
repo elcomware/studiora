@@ -85,7 +85,7 @@ index 0000000..3edcbe5
 +          bash tests/native/m1_stock_export.sh "$project"
 diff --git a/tests/native/m1_editor_leg.py b/tests/native/m1_editor_leg.py
 new file mode 100644
-index 0000000..c2ee6c1
+index 0000000..439e025
 --- /dev/null
 +++ b/tests/native/m1_editor_leg.py
 @@ -0,0 +1,292 @@
@@ -261,7 +261,7 @@ index 0000000..c2ee6c1
 +
 +
 +def live_guest_and_stop(app, project, expected_home_text):
-+    click("Home", roles=BUTTONS)
++    click("Home", roles={"push button", "button"})
 +    wait(lambda n: n.name == expected_home_text and n.getRoleName() == "heading" and visible(n),
 +         "authored Home selected before live preview", timeout=16)
 +    click("Live preview")
@@ -383,10 +383,10 @@ index 0000000..c2ee6c1
 +    return revision
 diff --git a/tests/native/m1_first_run.py b/tests/native/m1_first_run.py
 new file mode 100644
-index 0000000..86c6a46
+index 0000000..6bdc7d2
 --- /dev/null
 +++ b/tests/native/m1_first_run.py
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,196 @@
 +"""Prove unseeded native project creation through the real folder chooser.
 +
 +The same native app also runs the authored page, preview and export
@@ -559,8 +559,9 @@ index 0000000..86c6a46
 +            click("Open Studio")
 +            wait(lambda n: n.name == REFRESHED_HOME and n.getRoleName() == "heading" and visible(n),
 +                 "updated Home restored after reopening", timeout=20)
-+            click(PAGE_NAME)
-+            wait(lambda n: n.name == PAGE_NAME and visible(n), "published child restored after reopening", timeout=15)
++            click(PAGE_NAME, roles={"push button", "button"})
++            wait(lambda n: n.name == f"Structure: {PAGE_NAME}" and n.getRoleName() == "heading" and visible(n),
++                 "published child selected in the editor after reopening", timeout=15)
 +            d, window, event = close_target(app.pid)
 +            try:
 +                window.send_event(event, event_mask=0, propagate=False)
