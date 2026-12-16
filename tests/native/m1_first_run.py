@@ -1,7 +1,8 @@
 """Prove unseeded native project creation through the real folder chooser.
 
-This fixture is only the first leg of M1. It does not certify the rest
-of the uninterrupted native live-preview/import journey or a manual run.
+The same native app also runs the authored page, preview and export
+journey before normal close. A clean stock import and manual run remain
+separate gates.
 """
 
 import json
@@ -14,7 +15,8 @@ import pyatspi
 from Xlib import display
 
 from close_smoke import click_at_visible_bounds, close_target, focus_x_window, send
-from smoke import BUTTONS, click, info, visible, wait
+from smoke import click, info, visible, wait
+from m1_editor_leg import continue_m1, eventually
 
 
 NAME = "Studiora M1 Native Workshop"
@@ -147,6 +149,9 @@ def main():
             fill_named(app.pid, "Text", SAVED_COPY)
             wait(lambda n: SAVED_COPY in info(n) and n.getRoleName() == "heading" and visible(n),
                  "complete authored heading", timeout=15)
+            eventually(lambda: disk_check(project)[1], "first-run home edit saved before continuing")
+            print("M1 first run: exact folder, real starter and authored home edit are verified; continuing the same window.", flush=True)
+            continue_m1(app, project, SAVED_COPY)
             d, window, event = close_target(app.pid)
             try:
                 window.send_event(event, event_mask=0, propagate=False)
