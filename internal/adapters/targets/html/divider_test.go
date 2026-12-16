@@ -59,3 +59,29 @@ func TestDividerSpacerResolvesEditedTokenAndKeepsBreakpoints(t *testing.T) {
 	doc.Tokens.Spacing[len(doc.Tokens.Spacing)-1].Value = "42px"
 	check("42px")
 }
+
+func TestShapeDividerTracksAdjacentResponsiveSolidPalette(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	before := design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"tag": "section", "background": "base", "background@mobile": "accent", "background@tablet": "contrast",
+	}}
+	after := design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"tag": "section", "background": "contrast", "background@desktop": "accent",
+	}}
+	doc.Pages[0].Nodes = []design.Node{before, {Type: design.NodeSeparator, Props: map[string]string{
+		"dividerKind": "shape", "dividerShape": "cloud",
+	}}, after}
+	for _, preview := range []bool{false, true} {
+		b := compile(t, ports.Source{Design: doc, Preview: preview})
+		page := string(b.Files["site/index.html"])
+		for _, decl := range []string{
+			"--divider-before:var(--color-base)", "--divider-before-mobile:var(--color-accent)",
+			"--divider-before-tablet:var(--color-contrast)", "--divider-after:var(--color-contrast)",
+			"--divider-after-desktop:var(--color-accent)",
+		} {
+			if !strings.Contains(page, decl) {
+				t.Errorf("preview=%t: shaped join is missing adjacent palette %s", preview, decl)
+			}
+		}
+	}
+}

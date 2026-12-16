@@ -212,3 +212,33 @@ test("replacing a spacer retains real responsive heights after reopening", async
     await expect(space).toHaveCSS("height",value);
   }
 });
+
+test("a shaped divider follows both neighbouring solid colours at each visitor breakpoint", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const visitor = await context.newPage();
+    await visitor.goto("/__e2e__/shape-divider/");
+    const join = visitor.locator('[data-divider-shape="cloud"]');
+    await expect(join).toHaveAttribute("aria-hidden", "true");
+    await expect(join).not.toHaveAttribute("style", /background-image/);
+    for (const [width, upper, lower] of [
+      [390, "rgb(56, 88, 233)", "rgb(244, 244, 245)"],
+      [599, "rgb(56, 88, 233)", "rgb(244, 244, 245)"],
+      [600, "rgb(17, 17, 17)", "rgb(244, 244, 245)"],
+      [820, "rgb(17, 17, 17)", "rgb(244, 244, 245)"],
+      [1023, "rgb(17, 17, 17)", "rgb(244, 244, 245)"],
+      [1024, "rgb(17, 17, 17)", "rgb(56, 88, 233)"],
+      [1280, "rgb(17, 17, 17)", "rgb(56, 88, 233)"],
+    ] as const) {
+      await visitor.setViewportSize({ width, height: 800 });
+      await expect(visitor.locator("section#upper-surface")).toHaveCSS("background-color", upper);
+      await expect(visitor.locator("section#lower-surface")).toHaveCSS("background-color", lower);
+      await expect(join).toHaveCSS("background-color", upper);
+      await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").backgroundColor)).toBe(lower);
+      await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").clipPath)).toContain("polygon");
+    }
+    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
