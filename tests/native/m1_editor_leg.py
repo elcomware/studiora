@@ -213,7 +213,8 @@ def gui_exports(pid, project, expected_home_text):
     # File is a Wails/WebKit combo whose AT-SPI click action may be absent.
     # Use the same real X pointer path already proven on the ribbon.
     click_at_visible_bounds(pid, "File", MENU_ACTIONS)
-    click_at_visible_bounds(pid, "Export…", MENU_ACTIONS)
+    # The exact accessible File menu name includes its visible CMS hint.
+    click_at_visible_bounds(pid, "Export… Choose a CMS", {"menu item"})
     wait(lambda n: n.name == "Export as…" and visible(n), "native export dialog", timeout=12)
     prefix = project.name
     exports = project / "exports"
