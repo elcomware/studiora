@@ -2,9 +2,12 @@ package desktop
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -297,6 +300,74 @@ func TestAssetsThroughAPI(t *testing.T) {
 	}
 	if err := a.RemoveAsset(ctx, dir, "logo.svg"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+type readsPreviewStore struct {
+	ports.ProjectStore
+	bulkReads int
+	opened    []string
+	bytesRead int
+	closed    int
+}
+
+type countedPreviewMedia struct {
+	io.ReadSeekCloser
+	store *readsPreviewStore
+}
+
+func (m countedPreviewMedia) Read(p []byte) (int, error) {
+	n, err := m.ReadSeekCloser.Read(p)
+	m.store.bytesRead += n
+	return n, err
+}
+
+func (m countedPreviewMedia) Close() error {
+	m.store.closed++
+	return m.ReadSeekCloser.Close()
+}
+
+func (s *readsPreviewStore) OpenMedia(ctx context.Context, l project.Layout, name string) (io.ReadSeekCloser, error) {
+	s.opened = append(s.opened, name)
+	file, err := s.ProjectStore.OpenMedia(ctx, l, name)
+	if err != nil {
+		return nil, err
+	}
+	return countedPreviewMedia{file, s}, nil
+}
+
+func (s *readsPreviewStore) ReadTree(ctx context.Context, dir string) (map[string][]byte, error) {
+	s.bulkReads++
+	return s.ProjectStore.ReadTree(ctx, dir)
+}
+
+func TestPreviewStreamsOnlyRequestedMediaRange(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	w, err := a.LoadWorkspace(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := (project.Layout{Root: dir}).Assets()
+	if err := os.WriteFile(filepath.Join(folder, "first.mp4"), []byte("0123456789abcdef"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "second.mp4"), []byte("not requested"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wrapped := &readsPreviewStore{ProjectStore: a.Studio.Store}
+	a.Studio.Store = wrapped
+	req := httptest.NewRequest(http.MethodGet, PreviewURL(w.Manifest.ID, "assets/first.mp4"), nil)
+	req.Header.Set("Range", "bytes=4-7")
+	rec := httptest.NewRecorder()
+	PreviewHandler{Studio: a.Studio}.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPartialContent || rec.Body.String() != "4567" ||
+		rec.Header().Get("Content-Range") != "bytes 4-7/16" || rec.Header().Get("Content-Type") != "video/mp4" {
+		t.Fatalf("range returned %d, %q, headers %v", rec.Code, rec.Body.String(), rec.Header())
+	}
+	if wrapped.bulkReads != 0 || !slices.Equal(wrapped.opened, []string{"first.mp4"}) || wrapped.bytesRead != 4 || wrapped.closed != 1 {
+		t.Fatalf("range touched %d trees, opened %q, read %d bytes and closed %d handles; want 0, [first.mp4], 4 and 1",
+			wrapped.bulkReads, wrapped.opened, wrapped.bytesRead, wrapped.closed)
 	}
 }
 

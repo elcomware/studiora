@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -59,10 +58,11 @@ func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var data []byte
+	var media io.ReadSeekCloser
 	var err error
 	isAsset := strings.HasPrefix(file, "assets/")
 	if isAsset {
-		data, err = h.Studio.CanvasAsset(r.Context(), id, strings.TrimPrefix(file, "assets/"))
+		media, err = h.Studio.CanvasAsset(r.Context(), id, strings.TrimPrefix(file, "assets/"))
 	} else {
 		data, err = h.Studio.PreviewFile(r.Context(), id, file)
 	}
@@ -77,8 +77,9 @@ func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isAsset {
+		defer media.Close()
 		previewHeaders(w, file)
-		http.ServeContent(w, r, path.Base(file), time.Time{}, bytes.NewReader(data))
+		http.ServeContent(w, r, path.Base(file), time.Time{}, media)
 		return
 	}
 	servePreview(w, file, data)

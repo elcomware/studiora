@@ -46,7 +46,7 @@ type Service struct {
 	preview               map[string]cached // project ID → last saved render
 	canvasAssetID         string
 	canvasAssetDir        string
-	canvasAssetFiles      map[string][]byte
+	canvasAssetFiles      map[string]ports.MediaInfo
 	canvasAssetGeneration uint64
 
 	liveMu       sync.Mutex

@@ -91,7 +91,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			files[path.Join(root, customScript)] = []byte(site.CustomJS)
 		}
 	}
-	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview, src.Assets))
+	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview, src.AssetSize))
 	for name, data := range src.Assets {
 		if export.Excluded(name) || !safeRel(name) {
 			continue
@@ -670,7 +670,7 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 
 func (r *renderer) hasMenuAsset(ref string) bool {
 	name, ok := strings.CutPrefix(ref, design.AssetPrefix)
-	_, available := r.src.Assets[name]
+	_, available := r.src.AssetSize(name)
 	return ok && available
 }
 

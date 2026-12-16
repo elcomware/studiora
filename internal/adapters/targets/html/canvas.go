@@ -53,6 +53,6 @@ func (Target) RenderCanvas(src ports.Source, pageID, view string) (ports.CanvasF
 		}
 		custom = d.Site.CustomCSS
 	}
-	return ports.CanvasFrame{Body: body, CSS: stylesheet(d, true, src.Assets), CustomCSS: custom,
+	return ports.CanvasFrame{Body: body, CSS: stylesheet(d, true, src.AssetSize), CustomCSS: custom,
 		Class: backgroundVideoClass(video), Language: d.PageLanguage(p), Direction: direction}, nil
 }

@@ -10,8 +10,20 @@ import (
 type LocalFont struct{ Family, Source string }
 
 func FontSource(f design.Font, assets map[string][]byte) (LocalFont, bool) {
+	return FontSourceBySize(f, func(name string) (int64, bool) {
+		data, ok := assets[name]
+		return int64(len(data)), ok
+	})
+}
+
+// FontSourceBySize validates the reference without loading the font.
+func FontSourceBySize(f design.Font, size func(string) (int64, bool)) (LocalFont, bool) {
 	name, ok := design.FontSourceName(f.Source)
-	if !ok || len(assets[name]) == 0 {
+	if !ok || size == nil {
+		return LocalFont{}, false
+	}
+	n, exists := size(name)
+	if !exists || n <= 0 {
 		return LocalFont{}, false
 	}
 	return LocalFont{Family: "Studiora " + f.Slug, Source: f.Source}, true

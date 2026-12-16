@@ -9,6 +9,7 @@ package ports
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 
 	"studiora/internal/domain/design"
@@ -87,7 +88,9 @@ type Source struct {
 	Version   string
 	Design    *design.Document  // site and theme projects
 	Files     map[string][]byte // plugin projects, paths relative to plugin/
-	Assets    map[string][]byte // design/assets, paths relative to assets/
+	Assets    map[string][]byte // export media, paths relative to assets/
+	// AssetMetadata carries names and sizes for read-only canvas rendering.
+	AssetMetadata map[string]MediaInfo
 	// Preview asks for output meant for the Studio canvas: targets that
 	// support it mark every node with data-studiora="<scope>/<path>" and
 	// include draft pages. Exports never set it.
@@ -206,7 +209,24 @@ type SiteRuntime interface {
 	StopAll(ctx context.Context) error
 }
 
+// AssetSize reports whether the source contains the named asset and its size.
+// The canvas supplies metadata; byte-backed export sources supply actual files.
+func (s Source) AssetSize(name string) (int64, bool) {
+	if s.AssetMetadata != nil {
+		file, ok := s.AssetMetadata[name]
+		return file.Size, ok
+	}
+	data, ok := s.Assets[name]
+	return int64(len(data)), ok
+}
+
 // ---- Storage ----------------------------------------------------------------
+
+// MediaInfo describes one regular file without reading the content.
+type MediaInfo struct {
+	Size     int64
+	Modified time.Time
+}
 
 // ProjectStore persists projects on disk.
 type ProjectStore interface {
@@ -218,6 +238,10 @@ type ProjectStore interface {
 	// ReadTree reads every file under a folder, paths relative to it.
 	// A missing folder is an empty tree.
 	ReadTree(ctx context.Context, dir string) (map[string][]byte, error)
+	// ListMedia inventories regular design/assets files without opening media.
+	ListMedia(ctx context.Context, layout project.Layout) (map[string]MediaInfo, error)
+	// OpenMedia opens one regular design/assets file; caller closes it.
+	OpenMedia(ctx context.Context, layout project.Layout, name string) (io.ReadSeekCloser, error)
 	// WriteFile exclusively publishes one regular relative path in root.
 	// It returns an error matching fs.ErrExist without replacing a leaf.
 	WriteFile(ctx context.Context, root, name string, data []byte) error

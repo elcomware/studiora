@@ -34,7 +34,7 @@ const MaxFontSize = 2 << 20
 // Asset describes one file in design/assets.
 type Asset struct {
 	Name string `json:"name"` // file name, as referenced: assets/<name>
-	Size int    `json:"size"`
+	Size int64  `json:"size"`
 	Uses int    `json:"uses"` // references in the design
 	Kind string `json:"kind"` // "image", "video" or "font"
 }
@@ -181,8 +181,8 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 	}
 	counts := d.AssetUseCounts()
 	out := make([]Asset, 0, len(files))
-	for name, data := range files {
-		out = append(out, Asset{Name: name, Size: len(data), Uses: counts[name], Kind: assetKind(name)})
+	for name, info := range files {
+		out = append(out, Asset{Name: name, Size: info.Size, Uses: counts[name], Kind: assetKind(name)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -217,7 +217,7 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 		return Asset{}, err
 	}
 	s.assetsChanged(ctx, dir)
-	return Asset{Name: clean, Size: len(data), Kind: assetKind(clean)}, nil
+	return Asset{Name: clean, Size: int64(len(data)), Kind: assetKind(clean)}, nil
 }
 
 // createAsset selects a different name if another writer claimed the original
