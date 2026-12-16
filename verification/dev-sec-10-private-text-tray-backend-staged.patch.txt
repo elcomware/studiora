@@ -1,0 +1,541 @@
+diff --git a/internal/adapters/fsstore/store.go b/internal/adapters/fsstore/store.go
+index 917e76d..e9179c3 100644
+--- a/internal/adapters/fsstore/store.go
++++ b/internal/adapters/fsstore/store.go
+@@ -193,7 +193,7 @@ func (s *Store) SaveDesign(_ context.Context, l project.Layout, doc design.Docum
+ 		return design.Document{}, ports.ErrConflict
+ 	}
+ 	doc.Revision++
+-	doc.Schema = design.SchemaVersion
++	doc = doc.ForWrite()
+ 	b, err := json.MarshalIndent(doc, "", "  ")
+ 	if err != nil {
+ 		return design.Document{}, err
+diff --git a/internal/adapters/fsstore/store_test.go b/internal/adapters/fsstore/store_test.go
+index 6a99cc9..d8679b9 100644
+--- a/internal/adapters/fsstore/store_test.go
++++ b/internal/adapters/fsstore/store_test.go
+@@ -207,7 +207,7 @@ func TestSaveDesignRefusesBothFuturePayloadAndFutureOnDisk(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	future := saved
+-	future.Schema = design.SchemaVersion + 1
++	future.Schema = design.MaxReadableSchemaVersion + 1
+ 	if _, err := s.SaveDesign(ctx, l, future); err == nil {
+ 		t.Fatal("future payload was normalized instead of refused")
+ 	}
+diff --git a/internal/application/studio/canvas.go b/internal/application/studio/canvas.go
+index e8ecba0..73a2763 100644
+--- a/internal/application/studio/canvas.go
++++ b/internal/application/studio/canvas.go
+@@ -45,9 +45,10 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
+ 	if err := ctx.Err(); err != nil {
+ 		return ports.CanvasFrame{}, err
+ 	}
++	active := doc.PublishedDesign()
+ 	return renderer.RenderCanvas(ports.Source{
+ 		ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: true,
+-		Design: &doc, AssetMetadata: assets, Year: s.Clock.Now().Year(),
++		Design: &active, AssetMetadata: assets, Year: s.Clock.Now().Year(),
+ 	}, pageID, view)
+ }
+ 
+diff --git a/internal/application/studio/editor_tray_test.go b/internal/application/studio/editor_tray_test.go
+new file mode 100644
+index 0000000..55bf603
+--- /dev/null
++++ b/internal/application/studio/editor_tray_test.go
+@@ -0,0 +1,106 @@
++package studio
++
++import (
++	"bytes"
++	"encoding/json"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"studiora/internal/adapters/targets/drupal"
++	"studiora/internal/adapters/targets/html"
++	"studiora/internal/adapters/targets/registry"
++	"studiora/internal/adapters/targets/woocommerce"
++	"studiora/internal/adapters/targets/wordpress"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++func TestEditorTrayPersistsPrivatelyButNeverEntersExportOrCanvas(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	e.studio.Targets = registry.New().Add(html.Target{}, nil).Add(wordpress.Target{}, e.rt).Add(woocommerce.Target{}, nil).Add(drupal.Target{}, nil)
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	const secret = "Private held body 73916 must stay in Studio"
++	pageID := w.Design.Pages[0].ID
++	w.Design.EditorTray = []design.HeldSectionContent{{
++		ID: "held-original", PageID: pageID,
++		Body: design.Node{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"},
++			Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": secret}}}},
++	}}
++	saved, err := e.studio.SaveDesign(ctx, dir, *w.Design)
++	if err != nil || saved.Design.Schema != design.EditorTraySchemaVersion {
++		t.Fatalf("save private tray = schema %d, %v", saved.Design.Schema, err)
++	}
++	reopen, err := e.studio.Load(ctx, dir)
++	if err != nil || len(reopen.Design.EditorTray) != 1 {
++		t.Fatalf("reopen renderer document lost private contents: %v", err)
++	}
++	snapshot, err := e.studio.SaveVersion(ctx, dir, "Keep private design")
++	if err != nil {
++		t.Fatal(err)
++	}
++	version, err := e.studio.ReadVersion(ctx, dir, snapshot.ID)
++	raw, marshalErr := json.Marshal(version)
++	if err != nil || marshalErr != nil || !strings.Contains(string(raw), secret) {
++		t.Fatalf("private history lost the held text: %v / %v", err, marshalErr)
++	}
++	before, err := os.ReadFile((project.Layout{Root: dir}).Design())
++	if err != nil {
++		t.Fatal(err)
++	}
++	unsafe := saved.Design
++	unsafe.EditorTray = append([]design.HeldSectionContent(nil), unsafe.EditorTray...)
++	unsafe.EditorTray[0].Body.Children = append([]design.Node(nil), unsafe.EditorTray[0].Body.Children...)
++	unsafe.EditorTray[0].Body.Children = append(unsafe.EditorTray[0].Body.Children,
++		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/held.png"}})
++	if _, err := e.studio.SaveDesign(ctx, dir, unsafe); err == nil {
++		t.Fatal("a local asset could enter the saved private tray")
++	}
++	if after, err := os.ReadFile((project.Layout{Root: dir}).Design()); err != nil || !bytes.Equal(before, after) {
++		t.Fatalf("rejecting an unsafe tray changed the saved design: %v", err)
++	}
++	preview, err := e.studio.PreviewFile(ctx, w.Manifest.ID, "index.html")
++	if err != nil || strings.Contains(string(preview), secret) || !strings.Contains(string(preview), "What we do") {
++		t.Fatalf("preview emitted private tray content or failed: %v", err)
++	}
++	canvas, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *reopen.Design, pageID, "")
++	raw, marshalErr = json.Marshal(canvas)
++	if err != nil || marshalErr != nil || strings.Contains(string(raw), secret) {
++		t.Fatalf("canvas emitted private content or failed: %v / %v", err, marshalErr)
++	}
++	assertPublicFiles := func(label, dir string) {
++		t.Helper()
++		err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
++			if err != nil || entry.IsDir() {
++				return err
++			}
++			data, err := os.ReadFile(path)
++			if strings.Contains(string(data), secret) || strings.Contains(string(data), "editorTray") {
++				t.Errorf("%s emitted private tray data in %s", label, filepath.Base(path))
++			}
++			return err
++		})
++		if err != nil {
++			t.Fatal(err)
++		}
++	}
++	for _, target := range []string{"html", "wordpress", "woocommerce", "drupal"} {
++		out, err := e.studio.ExportTo(ctx, dir, target, ExportOptions{Folder: true, Dest: t.TempDir()})
++		if err != nil || len(out.Artifacts) == 0 {
++			t.Fatalf("export %s: %v", target, err)
++		}
++		for _, artifact := range out.Artifacts {
++			assertPublicFiles(target, artifact.Path)
++		}
++	}
++	if _, err := e.studio.StartLive(ctx, dir); err != nil || len(e.rt.started) != 1 {
++		t.Fatalf("could not produce a live build in the disposable runtime: %v", err)
++	}
++	assertPublicFiles("live build", e.rt.started[0].BuildDir)
++}
+diff --git a/internal/application/studio/history.go b/internal/application/studio/history.go
+index ee1ff61..4caa7f1 100644
+--- a/internal/application/studio/history.go
++++ b/internal/application/studio/history.go
+@@ -192,7 +192,7 @@ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Do
+ 	if err != nil {
+ 		return Version{}, err
+ 	}
+-	doc.Schema = design.SchemaVersion
++	doc = doc.ForWrite()
+ 	return s.keepKind(ctx, dir, files, doc, name, true, false)
+ }
+ 
+@@ -207,7 +207,7 @@ func (s *Service) KeepInterruptedDraft(ctx context.Context, dir, name string, do
+ 	if err != nil {
+ 		return Version{}, err
+ 	}
+-	doc.Schema = design.SchemaVersion
++	doc = doc.ForWrite()
+ 	return s.keepKind(ctx, dir, files, doc, name, true, true)
+ }
+ 
+diff --git a/internal/application/studio/history_test.go b/internal/application/studio/history_test.go
+index f2ef987..6028340 100644
+--- a/internal/application/studio/history_test.go
++++ b/internal/application/studio/history_test.go
+@@ -365,7 +365,7 @@ func TestFutureHistoryIsNotOpenedRestoredOrDeleted(t *testing.T) {
+ 	}
+ 	future.Version = current
+ 	future.Design.Document = *w.Design
+-	future.Design.Schema = design.SchemaVersion + 1
++	future.Design.Schema = design.MaxReadableSchemaVersion + 1
+ 	future.Design.FuturePayload = "These exact bytes must survive an older editor"
+ 	raw, err := json.Marshal(future)
+ 	if err != nil {
+@@ -416,7 +416,7 @@ func TestFutureSavePayloadIsNotRewrittenAtTheCurrentSchema(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	future := *w.Design
+-	future.Schema = design.SchemaVersion + 1
++	future.Schema = design.MaxReadableSchemaVersion + 1
+ 	future.Meta.Name = "Unknown future format"
+ 	_, err = e.studio.KeepDraft(ctx, dir, "Future", future)
+ 	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+diff --git a/internal/application/studio/service.go b/internal/application/studio/service.go
+index 8fcef62..eebe229 100644
+--- a/internal/application/studio/service.go
++++ b/internal/application/studio/service.go
+@@ -164,7 +164,7 @@ func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Documen
+ 	if !m.Kind.HasDesign() {
+ 		return SaveResult{}, ErrNoDesign
+ 	}
+-	doc.Schema = design.SchemaVersion
++	doc = doc.ForWrite()
+ 	if err := doc.Validate(); err != nil {
+ 		return SaveResult{}, err
+ 	}
+@@ -185,7 +185,8 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
+ 		if err != nil {
+ 			return src, err
+ 		}
+-		src.Design = &d
++		active := d.PublishedDesign()
++		src.Design = &active
+ 		src.Version = d.Meta.Version
+ 		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
+ 			return src, err
+diff --git a/internal/domain/design/design.go b/internal/domain/design/design.go
+index 5d72ed5..79427ae 100644
+--- a/internal/domain/design/design.go
++++ b/internal/domain/design/design.go
+@@ -11,7 +11,7 @@ package design
+ 
+ import "fmt"
+ 
+-// SchemaVersion is the document format this build writes.
++// SchemaVersion is the document format for ordinary projects.
+ const SchemaVersion = 1
+ 
+ // Document is the content of design/site.json.
+@@ -28,6 +28,8 @@ type Document struct {
+ 	Menus     []Menu     `json:"menus"`
+ 	// Site holds website-wide settings (S5). Optional.
+ 	Site *Site `json:"site,omitempty"`
++	// EditorTray stays in Studio saves and private history only.
++	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
+ }
+ 
+ // Site holds website-wide settings every target applies (S5, atlas
+@@ -216,7 +218,7 @@ type Node struct {
+ // CheckReadableSchema protects future fields before an older build can rewrite
+ // the typed document. Older formats still follow their normal upgrade path.
+ func (d Document) CheckReadableSchema() error {
+-	if d.Schema > SchemaVersion {
++	if d.Schema > MaxReadableSchemaVersion {
+ 		return fmt.Errorf("this design was written by a newer Studiora (schema %d)", d.Schema)
+ 	}
+ 	return nil
+diff --git a/internal/domain/design/design_test.go b/internal/domain/design/design_test.go
+index 1dd9488..b39a03d 100644
+--- a/internal/domain/design/design_test.go
++++ b/internal/domain/design/design_test.go
+@@ -86,7 +86,7 @@ func TestValidateCatchesBrokenReferencesAndUnsafeValues(t *testing.T) {
+ 		}, "cannot have children"},
+ 		"bad enum":      {func(d *Document) { d.Templates[2].Nodes[1].Children[0].Props["level"] = "9" }, "not a valid level"},
+ 		"columns child": {func(d *Document) { d.Pages[0].Nodes[0].Children[0].Type = NodeGroup }, "only contain column"},
+-		"newer schema":  {func(d *Document) { d.Schema = 2 }, "unsupported schema"},
++		"newer schema":  {func(d *Document) { d.Schema = MaxReadableSchemaVersion + 1 }, "unsupported schema"},
+ 	}
+ 	for name, tc := range cases {
+ 		t.Run(name, func(t *testing.T) {
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+new file mode 100644
+index 0000000..f066b6d
+--- /dev/null
++++ b/internal/domain/design/editor_tray.go
+@@ -0,0 +1,135 @@
++package design
++
++import (
++	"fmt"
++	"net/url"
++	"strings"
++)
++
++// EditorTraySchemaVersion is selected only for projects that keep private
++// section content. A build that does not understand the tray must not save it.
++const EditorTraySchemaVersion = 2
++
++const MaxReadableSchemaVersion = EditorTraySchemaVersion
++
++const (
++	maxHeldSections   = 16
++	maxHeldNodes      = 256
++	maxHeldDepth      = 16
++	maxHeldValueBytes = 48 * 1024
++	maxHeldTotalBytes = 512 * 1024
++)
++
++// HeldSectionContent is scoped to its owning page. The first storage slice
++// accepts only the authored Hero body, and no media-bearing nodes or references.
++type HeldSectionContent struct {
++	ID     string `json:"id"`
++	PageID string `json:"pageId"`
++	Body   Node   `json:"body"`
++}
++
++// ForWrite selectively upgrades editor documents without downgrading the
++// version once the tray was used. Unknown versions stay unknown for the guard.
++func (d Document) ForWrite() Document {
++	if d.Schema > MaxReadableSchemaVersion {
++		return d
++	}
++	if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
++		d.Schema = EditorTraySchemaVersion
++	} else {
++		d.Schema = SchemaVersion
++	}
++	return d
++}
++
++// PublishedDesign projects only active content. It does not mutate the saved
++// design, its history or any asset data.
++func (d Document) PublishedDesign() Document {
++	d.EditorTray = nil
++	if d.Schema == EditorTraySchemaVersion {
++		d.Schema = SchemaVersion
++	}
++	return d
++}
++
++func (v *validator) editorTray() {
++	entries := v.doc.EditorTray
++	if len(entries) == 0 {
++		return
++	}
++	if v.doc.Schema != EditorTraySchemaVersion {
++		v.add("editorTray", "editor tray requires schema %d", EditorTraySchemaVersion)
++		return
++	}
++	if len(entries) > maxHeldSections {
++		v.add("editorTray", "private sections exceed the %d-entry limit", maxHeldSections)
++		return
++	}
++	seen := map[string]bool{}
++	bytes := 0
++	for _, entry := range entries {
++		at := "editor-tray:" + entry.ID
++		if !idRe.MatchString(entry.ID) {
++			v.add(at, "invalid private section id")
++			continue
++		}
++		if seen[entry.ID] {
++			v.add(at, "duplicate private section id")
++			continue
++		}
++		seen[entry.ID] = true
++		if _, ok := v.doc.Page(entry.PageID); !ok {
++			v.add(at, "private content must belong to a page")
++			continue
++		}
++		if entry.Body.Type != NodeGroup || entry.Body.Prop("sectionSlot") != "body" {
++			v.add(at, "private content must be a section body")
++			continue
++		}
++		nodes := 0
++		if err := checkHeldBody(entry.Body, 0, &nodes, &bytes); err != nil {
++			v.add(at, "%s", err)
++			continue
++		}
++		// A distinct validation scope keeps an unpublished anchor separate
++		// from a live page anchor with the same name.
++		v.nodes(at, []Node{entry.Body}, scopePage)
++	}
++}
++
++func checkHeldBody(n Node, depth int, nodes, bytes *int) error {
++	*nodes += 1
++	if depth >= maxHeldDepth || *nodes > maxHeldNodes {
++		return fmt.Errorf("private body exceeds its structure limit")
++	}
++	switch n.Type {
++	case NodeGroup, NodeParagraph, NodeHeading, NodeButton, NodeQuote, NodeDetails,
++		NodeList, NodeListItem, NodeContactForm, NodeSlideshow, NodeSlide:
++	default:
++		return fmt.Errorf("private body does not support media or this element type yet: %s", n.Type)
++	}
++	for key, value := range n.Props {
++		*bytes += len(key) + len(value)
++		if len(value) > maxHeldValueBytes || *bytes > maxHeldTotalBytes {
++			return fmt.Errorf("private body exceeds its text limit")
++		}
++		canonical, err := url.PathUnescape(value)
++		if err != nil {
++			canonical = value
++		}
++		canonical = strings.ToLower(strings.ReplaceAll(canonical, "\\", "/"))
++		// The public inventory is not yet able to hide tray-only assets.
++		// Refuse asset-bearing drafts outright rather than pretend they are private.
++		if strings.Contains(canonical, AssetPrefix) || strings.Contains(canonical, "data:image/") ||
++			(value != "" && (strings.HasPrefix(key, "backgroundImage") ||
++				strings.HasPrefix(key, "backgroundVideo") || key == "src" || key == "poster" || key == "icon")) {
++			return fmt.Errorf("private body does not support local media references yet")
++		}
++	}
++	for _, child := range n.Children {
++		if err := checkHeldBody(child, depth+1, nodes, bytes); err != nil {
++			return err
++		}
++	}
++	return nil
++}
+diff --git a/internal/domain/design/editor_tray_test.go b/internal/domain/design/editor_tray_test.go
+new file mode 100644
+index 0000000..2940968
+--- /dev/null
++++ b/internal/domain/design/editor_tray_test.go
+@@ -0,0 +1,79 @@
++package design
++
++import (
++	"encoding/json"
++	"strings"
++	"testing"
++)
++
++func testTrayBody() Node {
++	return Node{Type: NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []Node{
++		{Type: NodeHeading, Props: map[string]string{"text": "Private tray heading"}},
++		{Type: NodeButton, Props: map[string]string{"text": "Private tray action", "url": "https://example.org/editor-only"}},
++	}}
++}
++
++func TestEditorTrayPromotesOnlyAnEditorDocumentAndIsOmittedFromProjection(t *testing.T) {
++	d := load(t, "simple")
++	if d.ForWrite().Schema != SchemaVersion {
++		t.Fatal("ordinary design was needlessly upgraded")
++	}
++	d.EditorTray = []HeldSectionContent{{ID: "held-hero", PageID: d.Pages[0].ID, Body: testTrayBody()}}
++	if err := d.Validate(); err == nil {
++		t.Fatal("schema 1 accepted unpublished tray data")
++	}
++	d = d.ForWrite()
++	if d.Schema != EditorTraySchemaVersion || d.CheckReadableSchema() != nil {
++		t.Fatalf("tray did not select the readable editor format: schema %d", d.Schema)
++	}
++	if err := d.Validate(); err != nil {
++		t.Fatal(err)
++	}
++	private, err := json.Marshal(d)
++	if err != nil || !strings.Contains(string(private), "Private tray heading") {
++		t.Fatalf("private save did not preserve the authored contents: %v", err)
++	}
++	output := d.PublishedDesign()
++	public, err := json.Marshal(output)
++	if err != nil || strings.Contains(string(public), "Private tray heading") || strings.Contains(string(public), "editor-only") || strings.Contains(string(public), "editorTray") {
++		t.Fatalf("public projection includes editor state: %v", err)
++	}
++	if len(output.Pages) != len(d.Pages) || len(d.EditorTray) != 1 {
++		t.Fatal("projection changed public page count or mutated the private design")
++	}
++	d.EditorTray = nil
++	if d.ForWrite().Schema != EditorTraySchemaVersion {
++		t.Fatal("removing the last entry must not silently downgrade an editor document")
++	}
++}
++
++func TestEditorTrayRejectsUnsafeUnpublishedMediaAndMalformedSlots(t *testing.T) {
++	for _, tc := range []struct {
++		name, want string
++		change     func(*Document, *HeldSectionContent)
++	}{
++		{"missing page", "page", func(_ *Document, entry *HeldSectionContent) { entry.PageID = "missing" }},
++		{"unknown slot", "body", func(_ *Document, entry *HeldSectionContent) { entry.Body.Props["sectionSlot"] = "lead" }},
++		{"duplicate receipt", "duplicate", func(d *Document, entry *HeldSectionContent) { d.EditorTray = append(d.EditorTray, *entry) }},
++		{"local image", "media", func(_ *Document, entry *HeldSectionContent) {
++			entry.Body.Children = append(entry.Body.Children, Node{Type: NodeImage, Props: map[string]string{"src": "assets/held.png"}})
++		}},
++		{"local asset link", "media", func(_ *Document, entry *HeldSectionContent) {
++			entry.Body.Children[1].Props["url"] = "/assets/held.png"
++		}},
++		{"asset style", "media", func(_ *Document, entry *HeldSectionContent) { entry.Body.Props["backgroundImage"] = "assets/bg.png" }},
++		{"too much stored content", "limit", func(_ *Document, entry *HeldSectionContent) {
++			entry.Body.Children[0].Props["text"] = strings.Repeat("x", 80_000)
++		}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			d := load(t, "simple")
++			d.EditorTray = []HeldSectionContent{{ID: "held-hero", PageID: d.Pages[0].ID, Body: testTrayBody()}}
++			tc.change(&d, &d.EditorTray[0])
++			err := d.ForWrite().Validate()
++			if err == nil || !strings.Contains(err.Error(), tc.want) {
++				t.Fatalf("expected a bounded tray validation error containing %q, got %v", tc.want, err)
++			}
++		})
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 2ee8d4d..101cc47 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -101,8 +101,8 @@ func (v *validator) add(path, format string, a ...any) {
+ 
+ func (v *validator) run() {
+ 	d := v.doc
+-	if d.Schema != SchemaVersion {
+-		v.add("schema", "unsupported schema %d (this build reads %d)", d.Schema, SchemaVersion)
++	if d.Schema != SchemaVersion && d.Schema != EditorTraySchemaVersion {
++		v.add("schema", "unsupported schema %d (this build reads up to %d)", d.Schema, MaxReadableSchemaVersion)
+ 		return
+ 	}
+ 	if strings.TrimSpace(d.Meta.Name) == "" {
+@@ -110,6 +110,7 @@ func (v *validator) run() {
+ 	}
+ 	v.tokens()
+ 	v.site()
++	v.editorTray()
+ 	uniq := func(kind string, ids []string, re *regexp.Regexp) {
+ 		seen := map[string]bool{}
+ 		for i, id := range ids {
+diff --git a/internal/presentation/desktop/api.go b/internal/presentation/desktop/api.go
+index dbb0b18..b5235ec 100644
+--- a/internal/presentation/desktop/api.go
++++ b/internal/presentation/desktop/api.go
+@@ -245,6 +245,9 @@ func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string,
+ 	if err := doc.CheckReadableSchema(); err != nil {
+ 		return "", err
+ 	}
++	if len(doc.EditorTray) > 0 {
++		doc = doc.ForWrite()
++	}
+ 	dir, err := a.Dialogs.ChooseFolder(title)
+ 	if err != nil || dir == "" {
+ 		return "", err
+diff --git a/internal/presentation/desktop/recovery_file_test.go b/internal/presentation/desktop/recovery_file_test.go
+index dc2d556..d1c4cb2 100644
+--- a/internal/presentation/desktop/recovery_file_test.go
++++ b/internal/presentation/desktop/recovery_file_test.go
+@@ -57,7 +57,7 @@ func TestAlternateRecoveryCannotSaveToAMissingFolder(t *testing.T) {
+ }
+ 
+ func TestAlternateRecoveryRejectsFuturePayloadBeforeOpeningAFolderPicker(t *testing.T) {
+-	path, err := (&API{}).SaveRecoveryElsewhere("Recovery", design.Document{Schema: design.SchemaVersion + 1})
++	path, err := (&API{}).SaveRecoveryElsewhere("Recovery", design.Document{Schema: design.MaxReadableSchemaVersion + 1})
+ 	if path != "" || err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+ 		t.Fatalf("a future payload reached alternate recovery: %q, %v", path, err)
+ 	}
