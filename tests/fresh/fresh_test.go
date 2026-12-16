@@ -226,6 +226,7 @@ func portableContent(d *design.Document) []string {
 		galleryFixture(),
 		dividerFixture(),
 		gridFixture(),
+		nestedListFixture(),
 	)
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft

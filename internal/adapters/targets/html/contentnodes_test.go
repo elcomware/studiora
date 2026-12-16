@@ -61,7 +61,7 @@ func TestContentNodesAreSelectableOnTheCanvas(t *testing.T) {
 	n := len(d.Pages[0].Nodes)
 	for _, want := range []string{
 		// list item, table row and table cell carry their own path.
-		`data-studiora="page:home/` + strconv.Itoa(n-6) + `/1">Bake</li>`,
+		`data-studiora="page:home/` + strconv.Itoa(n-6) + `/1"><span data-studiora-list-copy>Bake</span></li>`,
 		`data-studiora="page:home/` + strconv.Itoa(n-1) + `/1/1">€3</td>`,
 	} {
 		if !strings.Contains(home, want) {

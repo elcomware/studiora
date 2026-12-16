@@ -90,7 +90,8 @@ type validator struct {
 	// which must be unique there (S6b).
 	anchors map[string]map[string]bool
 	// postList counts the post-lists the node is inside (S7).
-	postList int
+	postList  int
+	listDepth int
 }
 
 func (v *validator) add(path, format string, a ...any) {
@@ -392,6 +393,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "image src must be a safe URL or a file under assets/")
 		}
 	case NodeList:
+		if v.listDepth >= MaxListLevels {
+			v.add(path, "lists may only nest six levels")
+		}
 		if st := n.Prop("start"); st != "" && !startRe.MatchString(st) {
 			v.add(path, "start must be a whole number from 1, got %q", st)
 		}
@@ -542,11 +546,17 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if n.Type == NodePostList {
 		v.postList++
 	}
+	if n.Type == NodeList {
+		v.listDepth++
+	}
 	for i, c := range n.Children {
 		v.node(fmt.Sprintf("%s/%d", path, i), c, sc)
 	}
 	if n.Type == NodePostList {
 		v.postList--
+	}
+	if n.Type == NodeList {
+		v.listDepth--
 	}
 	v.parent, v.parentGrid = outer, outerGrid
 }

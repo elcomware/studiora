@@ -221,6 +221,76 @@ def grid_picker_case(app, binary, log, project, baseline):
     print("Native keyboard grid preview wrote nothing; all twelve grid cells survived close and reopen.", flush=True)
 
 
+def nested_list_case(app, binary, log, project, baseline):
+    roles = BUTTONS | {"toggle button", "combo box"}
+    tabs = roles | {"page tab", "tab"}
+    click_at_visible_bounds(app.pid, "Elements", tabs)
+    if not named_visible(app, lambda name: name.casefold() == "add list"):
+        if not named_visible(app, lambda name: name == "Lists and quotes") and named_visible(app, lambda name: name == "More groups"):
+            click("More groups")
+        if named_visible(app, lambda name: name == "Lists and quotes"):
+            click("Lists and quotes")
+    click_at_visible_bounds(app.pid, "Add List", roles)
+    wait(lambda n: (n.name or "") in {"Second point", "Expand List", "List item: Second point"} and visible(n),
+         "new list visible in the native editor", timeout=12)
+    if not named_visible(app, lambda name: name == "List item: Second point") and named_visible(app, lambda name: name == "Expand List"):
+        click("Expand List")
+    if named_visible(app, lambda name: name == "List item: Second point"):
+        click_at_visible_bounds(app.pid, "List item: Second point", roles)
+    else:
+        click_at_visible_bounds(app.pid, "Second point", {"list item", "text", "static", "paragraph"})
+    click_at_visible_bounds(app.pid, "Format", tabs)
+    if not named_visible(app, lambda name: name == "Indent list item"):
+        if not named_visible(app, lambda name: name == "List nesting") and named_visible(app, lambda name: name == "More groups"):
+            click("More groups")
+        if named_visible(app, lambda name: name == "List nesting"):
+            click("List nesting")
+    click_at_visible_bounds(app.pid, "Indent list item", roles)
+    wait(lambda n: n.name == "Outdent list item" and visible(n) and n.getState().contains(pyatspi.STATE_SENSITIVE),
+         "activated native Outdent", timeout=12)
+
+    def check(value):
+        if isinstance(value, dict):
+            if value.get("type") == "list":
+                items = value.get("children") or []
+                if len(items) == 1 and (items[0].get("props") or {}).get("text") == "First point":
+                    nested = items[0].get("children") or []
+                    if len(nested) == 1 and nested[0].get("type") == "list":
+                        leaves = nested[0].get("children") or []
+                        if [((leaf.get("props") or {}).get("text")) for leaf in leaves] == ["Second point"]:
+                            return True
+            return any(check(child) for child in value.values())
+        return isinstance(value, list) and any(check(child) for child in value)
+
+    d, window, event = close_target(app.pid)
+    try:
+        window.send_event(event, event_mask=0, propagate=False)
+        d.sync()
+    finally:
+        d.close()
+    if app.wait(timeout=25):
+        raise AssertionError("Native close did not preserve the nested list")
+    saved = json.loads(project.read_text())
+    if saved["revision"] <= baseline["revision"] or not check(saved):
+        raise AssertionError("The saved nested list changed text or placement")
+    reopened = subprocess.Popen([binary], stdout=log, stderr=log)
+    try:
+        click(PROJECT, prefix=True)
+        click("Open Studio")
+        wait(lambda n: (n.name or "") == "Second point" and visible(n), "reopened native nested item", timeout=15)
+        if reopened.poll() is not None or not check(json.loads(project.read_text())):
+            raise AssertionError("The native nested item did not survive reopen")
+    finally:
+        if reopened.poll() is None:
+            reopened.terminate()
+            try:
+                reopened.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                reopened.kill()
+                reopened.wait()
+    print("Native list indent kept both items and the nesting across close and reopen.", flush=True)
+
+
 def fixture_headings(value):
     if isinstance(value, dict):
         if value.get("type") == "heading":
@@ -308,6 +378,9 @@ def main():
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
+            if "--nested-list" in sys.argv[3:]:
+                nested_list_case(app, sys.argv[1], log, project, baseline)
+                return
             if "--grid-picker" in sys.argv[3:]:
                 grid_picker_case(app, sys.argv[1], log, project, baseline)
                 return

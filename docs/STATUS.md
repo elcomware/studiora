@@ -530,3 +530,17 @@ export an explicitly reported vertical stack of editable core Groups;
 Drupal does not install authored grid cells. Exact installed-alpha evidence
 is still separate. Existing row splitter snapping, cross-row drag and the
 unimplemented container families are not marked done by this feature.
+
+#### DEV-LST-02/03/04 candidate: native nested lists
+
+Format → List nesting moves selected items in and out, with six levels.
+During in-canvas list writing, Tab/Shift+Tab apply a valid structural change
+without replacing sibling text. Standard focus travel remains when a move
+does not apply. A focused inline field only changes that item's own words.
+Every list can set its own marker; supported ordered formats include
+decimal, leading zero, alphabetic and Roman, with start and reverse controls.
+RTL reverses directional glyphs. Static output keeps native `ul`/`ol`/`li`
+in reading order; WordPress/WooCommerce keep editable nested blocks, and
+Drupal omits authored list content. This does not claim customizable image
+markers, automatic inference from pasted documents, indicator geometry,
+or private installed-alpha verification.

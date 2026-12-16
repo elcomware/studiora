@@ -74,6 +74,9 @@ pass "WooCommerce renders the native Divider fallback without an order"
 [[ $single == *'id="fresh-grid-layout"'*'First native grid cell body'*'Second native grid cell body'* ]] ||
   fail "WooCommerce lost the grid content or its reading order"
 pass "WooCommerce renders native Grid Groups in reading order"
+[[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
+  fail "WooCommerce lost the nested list content or its reading order"
+pass "WooCommerce renders native nested lists in reading order"
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

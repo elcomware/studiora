@@ -6,8 +6,11 @@ export const listMarkerOptions = [
   ["disc", "list.marker.disc"],
   ["circle", "list.marker.circle"],
   ["square", "list.marker.square"],
+  ["dash", "list.marker.dash"],
   ["arrow", "list.marker.arrow"],
+  ["chevron", "list.marker.chevron"],
   ["check", "list.marker.check"],
+  ["cross", "list.marker.cross"],
   ["star", "list.marker.star"],
   ["diamond", "list.marker.diamond"],
 ] as const;
