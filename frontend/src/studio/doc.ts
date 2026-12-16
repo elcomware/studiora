@@ -240,6 +240,7 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
   return updateNode(doc, path, node => {
     if (key === "layout" && gridSizeOf(node)) return node;
     const props: Props = { ...(node.props ?? {}) };
+    if (key === "imageTextLayout" && value !== "left" && value !== "right") delete props.imageTextSequence;
     if ((key === "text" || key === "summary") && (props[key] ?? "") !== value) delete props.sectionSample;
     if (value === "") delete props[key];
     else {
@@ -266,6 +267,13 @@ export function listDepthAt(doc: Doc, path: string): number {
   return depth;
 }
 
+// Reusing or relocating a subtree must not carry a page-local editor run.
+function detachImageTextSequence(node: DNode): DNode {
+  if (node.props) delete node.props.imageTextSequence;
+  node.children?.forEach(detachImageTextSequence);
+  return node;
+}
+
 // insert adds node into a container (path of a node) or a scope root
 // ("page:home") at index (default: end). Returns the new doc and the
 // inserted node's path, or null when the target cannot hold children.
@@ -290,7 +298,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   }
   if (!list) return null;
   const at = index === undefined ? list.length : Math.max(0, Math.min(index, list.length));
-  list.splice(at, 0, clone(node));
+  list.splice(at, 0, detachImageTextSequence(clone(node)));
   return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes, at] }) };
 }
 
@@ -374,7 +382,7 @@ export function moveTo(doc: Doc, source: string, target: string, position: MoveP
   const parent = getNode(next, into);
   const toList = parent ? (parent.children ??= []) : rootOf(next, parentPath.scope, parentPath.id)!;
   const [node] = fromList.splice(fromIndex, 1);
-  toList.splice(adjusted, 0, node);
+  toList.splice(adjusted, 0, detachImageTextSequence(node));
   const parentIndexes = [...parentPath.indexes];
   const level = from.indexes.length - 1;
   // The destination branch may have been a later sibling of the source.

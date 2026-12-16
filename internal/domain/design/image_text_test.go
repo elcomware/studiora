@@ -75,3 +75,27 @@ func TestImageTextBehindOptionsAreBounded(t *testing.T) {
 		t.Errorf("switching away from Behind must preserve inactive choices: %v", got)
 	}
 }
+
+func TestImageTextSequenceValidatesSavedEditorMetadata(t *testing.T) {
+	token := strings.Repeat("ab", 16)
+	for _, tc := range []struct {
+		value string
+		valid bool
+	}{
+		{"", true}, {token, true},
+		{strings.ToUpper(token), false}, {token[:31], false}, {token + "a", false}, {token[:31] + "g", false},
+	} {
+		d := load(t, "simple")
+		// An orphaned token on an unfinished layout must not prevent saving.
+		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup,
+			Props: map[string]string{"imageTextLayout": "left", "imageTextSequence": tc.value},
+		})
+		got := issues(t, d)
+		if tc.valid && len(got) != 0 {
+			t.Errorf("token %q prevented saving an incomplete draft: %v", tc.value, got)
+		}
+		if !tc.valid && !strings.Contains(strings.Join(got, "\n"), "32 lowercase hex digits") {
+			t.Errorf("malformed token %q was not rejected by the sequence validation: %v", tc.value, got)
+		}
+	}
+}
