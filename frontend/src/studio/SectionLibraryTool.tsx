@@ -8,10 +8,11 @@ import "./section-library.css";
 
 const noSelection = () => {};
 
-export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply }: {
+export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose }: {
   doc: Doc; projectId: string; pageId: string;
   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
   onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode) => boolean;
+  onClose: () => void;
 }) {
   const { text } = useText();
   const radioName = useId();
@@ -67,7 +68,14 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       </div>
       <div className="section-library-preview">
         {preview && <Canvas projectID={projectId} previewOnly previewLabel={text("sections.preview")} design={preview} pageId={pageId} view="" selected=""
-          issuePaths={[]} width={phone ? 390 : 1280} onSelect={noSelection} />}
+          issuePaths={[]} width={phone ? 390 : 1280} onSelect={noSelection} onKeyDown={event => {
+            // Escape in the frame does not reach the containing dialog.
+            if (event.key === "Escape" && !event.isComposing) {
+              event.preventDefault();
+              event.stopPropagation();
+              onClose();
+            }
+          }} />}
       </div>
       <div className="section-library-actions">
         <p>{text(existing ? "sections.preserve" : "sections.samples")}</p>

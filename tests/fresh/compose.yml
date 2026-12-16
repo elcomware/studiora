@@ -13,7 +13,7 @@ services:
       interval: 2s
       retries: 60
   wordpress:
-    image: wordpress:php8.3-apache
+    image: ${STUDIORA_FRESH_WP_IMAGE:-wordpress:php8.3-apache}
     depends_on:
       db: { condition: service_healthy }
     environment:

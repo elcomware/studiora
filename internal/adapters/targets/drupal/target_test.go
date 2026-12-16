@@ -98,3 +98,14 @@ func TestDrupalReportsDesignSettingsTheThemeCannotInstall(t *testing.T) {
 		}
 	}
 }
+
+func TestDrupalReportsFAQAsOmittedContent(t *testing.T) {
+	d := &design.Document{Pages: []design.Page{{ID: "home", Nodes: []design.Node{{Type: design.NodeGroup,
+		Props: map[string]string{"sectionCategory": "faq", "sectionFrame": "stack", "faqMode": "single"}}}}}}
+	for _, issue := range (Target{}).Compatibility(ports.Source{Design: d}) {
+		if issue.Path == "page:home/0" && issue.Disposition == "omitted" && strings.Contains(issue.Message, "FAQ") {
+			return
+		}
+	}
+	t.Fatal("Drupal omitted the FAQ content without naming its behavior or structured data")
+}

@@ -35,7 +35,7 @@ wp theme install /exports/export.zip --activate >/dev/null || fail "theme zip di
 slug=$(wp theme list --status=active --field=name)
 pass "theme '$slug' installed and active without the companion plugin"
 
-if [[ ${STUDIORA_FRESH_WOOCOMMERCE:-0} = 1 ]]; then
+if [[ ${STUDIORA_FRESH_WOOCOMMERCE:-0} = 1 || ${STUDIORA_FRESH_FAQ_WOO:-0} = 1 ]]; then
   # Templates intentionally contain WooCommerce blocks. Register them
   # before the standard template-vocabulary check below.
   wp plugin install woocommerce --version=11.3.2 --activate >/dev/null ||
@@ -189,6 +189,9 @@ if [[ ${STUDIORA_FRESH_POST_TEMPLATES:-0} == 1 ]]; then
 fi
 if [[ -n ${STUDIORA_FRESH_LOCALES_DIR:-} ]]; then
   source "$here/locales.sh"
+fi
+if [[ -n ${STUDIORA_FRESH_FAQ_DIR:-} ]]; then
+  source "$here/faq.sh"
 fi
 if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "standard WordPress Importer did not activate"

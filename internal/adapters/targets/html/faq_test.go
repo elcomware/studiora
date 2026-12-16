@@ -13,7 +13,7 @@ import (
 func TestPublishedFAQHasIsolatedDisclosureNamesAndVisibleStructuredAnswers(t *testing.T) {
 	d := loadStarter(t, "simple")
 	details := func(q, a string, sample bool) design.Node {
-		props := map[string]string{"summary": q}
+		props := map[string]string{"summary": q, "open": "true"}
 		if sample {
 			props["sectionSample"] = "true"
 		}
@@ -35,6 +35,15 @@ func TestPublishedFAQHasIsolatedDisclosureNamesAndVisibleStructuredAnswers(t *te
 	names := regexp.MustCompile(`<details[^>]*\sname="([^"]+)"`).FindAllStringSubmatch(index, -1)
 	if len(names) != 4 || names[0][1] != names[1][1] || names[2][1] != names[3][1] || names[0][1] == names[2][1] {
 		t.Fatalf("wrong isolated disclosure groups: %v", names)
+	}
+	for _, item := range []struct {
+		label string
+		open  bool
+	}{{"First question one", true}, {"First question two", false}, {"Second question one", true}, {"Second question two", true}, {"Third question one", true}, {"Third question two", false}} {
+		match := regexp.MustCompile(`<details([^>]*)><summary>` + regexp.QuoteMeta(item.label) + `</summary>`).FindStringSubmatch(index)
+		if len(match) == 0 || regexp.MustCompile(`\sopen(?:\s|$)`).MatchString(match[1]) != item.open {
+			t.Fatalf("unexpected initial disclosure state for %s: %v", item.label, match)
+		}
 	}
 	scripts := regexp.MustCompile(`(?s)<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>`).FindAllStringSubmatch(index, -1)
 	seen := 0

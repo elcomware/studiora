@@ -32,3 +32,13 @@ func TestSectionPresetMetadataIsNeutralAndAdditive(t *testing.T) {
 		}
 	}
 }
+
+func TestFAQModeRequiresAnActualFAQSection(t *testing.T) {
+	d := load(t, "simple")
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup, Props: map[string]string{
+		"tag": "section", "sectionCategory": "team", "sectionFrame": "stack", "faqMode": "single",
+	}})
+	if got := strings.Join(issues(t, d), " "); !strings.Contains(got, "faqMode requires an FAQ section") {
+		t.Fatalf("unexpected validation: %s", got)
+	}
+}
