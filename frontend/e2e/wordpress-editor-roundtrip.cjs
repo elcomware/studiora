@@ -79,6 +79,14 @@ assert.match(postID, /^\d+$/);
       const rows = table.attributes.body.map((row, i) => i === 1 ?
         { ...row, cells: row.cells.map((cell, j) => j === 1 ? { ...cell, content: rich("110 €") } : cell) } : row);
       actions.updateBlockAttributes(table.clientId, { body: rows });
+      const gallery = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
+      const [port, pier] = gallery?.innerBlocks[0]?.innerBlocks ?? [];
+      if (!gallery?.isValid || !port?.isValid || !pier?.isValid || port.name !== "core/image" || pier.name !== "core/image" ||
+          port.attributes.alt !== "Gallery port" || pier.attributes.alt !== "Gallery pier" ||
+          html(port.attributes.caption) !== "Native gallery port caption" || html(pier.attributes.caption) !== "Native gallery pier caption") {
+        throw Error("Gallery fallback did not import two editable native Image blocks in order");
+      }
+      actions.updateBlockAttributes(pier.clientId, { caption: rich("Edited native gallery pier caption"), alt: "Edited gallery pier" });
 
       actions.updateBlockAttributes(image.clientId, { caption: rich("Harbour after sunset") });
       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
@@ -130,6 +138,13 @@ assert.match(postID, /^\d+$/);
         arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
         sectionTitle: html(presetTitle?.attributes.content), sectionAnswer: html(answer?.attributes.content), extra: html(extra?.attributes.content),
         heroTitle: html(formTitle?.attributes.content), slideTitle: html(secondSlideTitle?.attributes.content),
+        gallery: (() => {
+          const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
+          const [port, pier] = group?.innerBlocks[0]?.innerBlocks ?? [];
+          return { valid: Boolean(group?.isValid && port?.isValid && pier?.isValid),
+            captions: [html(port?.attributes.caption), html(pier?.attributes.caption)],
+            alt: [port?.attributes.alt, pier?.attributes.alt] };
+        })(),
         pricing: (() => {
           const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-pricing-comparison");
           const table = group?.innerBlocks.find((b) => b.name === "core/table");
@@ -147,6 +162,7 @@ assert.match(postID, /^\d+$/);
       arrangedCaption: "Edited composition caption", arrangedTitle: "Edited composition title",
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
+      gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
   } finally {

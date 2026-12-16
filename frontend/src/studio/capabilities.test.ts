@@ -45,3 +45,14 @@ it("can show configured adapter capabilities even when the design does not use t
   expect(comparison.rows.some((row) => row.feature === "site.direction")).toBe(false);
   expect(comparison.rows.some((row) => row.feature === "site.storefront")).toBe(true);
 });
+
+it("only shows the Gallery export row for an explicitly configured gallery", () => {
+  const galleryTargets = [{ id: "html", name: "Static HTML", usable: true,
+    capabilities: [{ feature: "section.gallery", support: "native" }] }];
+  const withGallery: Doc = { ...project, pages: [{ ...project.pages![0],
+    nodes: [{ type: "group", props: { sectionCategory: "gallery", sectionFrame: "stack" } }] }] };
+  expect(capabilityRows(withGallery, galleryTargets, true).rows).toEqual([]);
+  const configured: Doc = { ...withGallery, pages: [{ ...withGallery.pages![0],
+    nodes: [{ type: "group", props: { sectionCategory: "gallery", sectionFrame: "stack", galleryLayout: "grid" } }] }] };
+  expect(capabilityRows(configured, galleryTargets, true).rows.map(row => row.feature)).toEqual(["section.gallery"]);
+});

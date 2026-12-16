@@ -83,6 +83,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.GalleryLayout() != "" {
+					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: galleryFallbackNote})
+				}
 				if _, ok := n.Pricing(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback",
 						Message: "Monthly and yearly prices are two labelled rows in an editable WordPress Table block; the billing switch is not exported."})

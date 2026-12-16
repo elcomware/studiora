@@ -4,6 +4,8 @@ import { Canvas } from "./Canvas";
 import type { DNode, Doc } from "./doc";
 import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
+import GalleryFields from "./GalleryFields";
+import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
 import PricingComparisonFields from "./PricingComparisonFields";
 import { activePricing, planCounts, pricingIsFrench, readPricing, resizePlans, samplePricing, validPricing } from "./pricingComparison";
 import "./section-library.css";
@@ -13,7 +15,7 @@ const noSelection = () => {};
 export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose }: {
   doc: Doc; projectId: string; pageId: string;
   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
-  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string) => boolean;
+  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft) => boolean;
   onClose: () => void;
 }) {
   const { text } = useText();
@@ -34,6 +36,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
     const active = activePricing(pricing, planCount);
     if (validPricing(active)) return JSON.stringify(active);
   }, [pricingActive, pricing, planCount]);
+  const [originalGallery] = useState(() => readGallery(existing?.node));
+  const [gallery, setGallery] = useState<GalleryDraft>(() => originalGallery ?? { layout: "grid", photos: [] });
+  const galleryActive = category === "gallery" && (!existing || !!originalGallery);
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -43,9 +48,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
     const node = existing
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
           ...(pricingData ? { pricingData } : {}) } }
-      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData);
-    return sectionPreview(doc, pageId, node, original);
-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, pricingData, original]);
+      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+    return sectionPreview(doc, pageId, galleryActive ? writeGallery(node, gallery) : node, original);
+  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
 
   return <div className="section-library">
     <aside className="section-library-options">
@@ -92,6 +97,15 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           <button type="button" onClick={() => setHeroSecondary("")}>{text("sections.heroNoSecondary")}</button>
         </p>}
       </details>}
+      {galleryActive && <label className="section-library-category">
+        <span>{text("sections.galleryLayout")}</span>
+        <select value={gallery.layout} onChange={event => {
+          const layout = galleryLayouts.find(value => value === event.target.value);
+          if (layout) setGallery(value => ({ ...value, layout }));
+        }}>
+          {galleryLayouts.map(layout => <option key={layout} value={layout}>{text(`sections.galleryLayout.${layout}`)}</option>)}
+        </select>
+      </label>}
       {pricingActive && <label className="section-library-category">
         <span>{text("sections.pricingCount")}</span>
         <select value={planCount} onChange={event => {
@@ -136,12 +150,16 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
             }
           }} />}
       </div>
+      {galleryActive && <GalleryFields draft={gallery} onChange={setGallery} />}
       {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
       {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
       <div className="section-library-actions">
         <p>{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
-        <button type="button" className="primary" disabled={!preview || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
-          latest => makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData), category === "faq" ? faqMode : undefined, pricingData))}>
+        <button type="button" className="primary" disabled={!preview || (galleryActive && !existing && !gallery.photos.length) || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
+          latest => {
+            const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+            return galleryActive ? writeGallery(node, gallery) : node;
+          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined))}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
       </div>

@@ -40,6 +40,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 			heroFormFixture(""),
 			heroSliderFixture(),
 			pricingFixture(),
+			galleryFixture(),
 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
 		},
@@ -48,6 +49,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 		ProductFields: []design.ProductField{design.ProductTitle, design.ProductPrice, design.ProductPurchase, design.ProductDetails}}}
 	bundles, err := (woocommerce.Target{}).Compile(ports.Source{
 		Kind: project.KindTheme, Design: &doc, Slug: "studiora-store", Name: "Studiora Store Fixture",
+		Assets: map[string][]byte{"studiora-fixture.png": png, "studiora-gallery-second.png": png},
 	})
 	if err != nil {
 		t.Fatal(err)

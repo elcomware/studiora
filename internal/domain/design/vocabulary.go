@@ -99,12 +99,13 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout"}, Allowed: map[string][]string{
 		"imageTextLayout": imageTextLayouts,
 		"sectionCategory": sectionCategories,
 		"sectionFrame":    sectionFrames,
 		"sectionSlot":     sectionSlots,
 		"faqMode":         {"", "single", "multiple"},
+		"galleryLayout":   galleryLayouts,
 		"imageTextRole":   {"", "media", "copy"},
 		"tag":             {"", "div", "header", "footer", "main", "section", "aside", "nav"},
 		"layout":          {"", "stack", "row", "constrained"},
@@ -118,7 +119,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:            {Props: []string{"src", "alt", "width", "caption"}},
+	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{

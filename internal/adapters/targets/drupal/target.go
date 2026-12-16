@@ -47,6 +47,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})
 			}
+			if node.GalleryLayout() != "" {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "gallery-theme-only",
+					Message: galleryOmissionNote})
+			}
 			if _, ok := node.Pricing(); ok {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "pricing-theme-only",
 					Message: "Drupal theme export does not install this pricing comparison or its billing switch."})

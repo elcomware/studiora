@@ -106,6 +106,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			continue
 		}
 		files[path.Join(root, r.pageFile(p))] = []byte(r.page(p))
+		if r.hasGallery && !src.Preview {
+			files[path.Join(root, galleryScript)] = []byte(galleryJS)
+		}
 		if r.megaDisclosure {
 			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
 		}
@@ -146,6 +149,7 @@ type renderer struct {
 	shows          int // slideshows on the page so far, for ids
 	fragmentIDs    map[string]string
 	hasConsent     bool
+	hasGallery     bool
 	megaDisclosure bool
 	lazyImages     bool
 	faq            faqRender
@@ -195,6 +199,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.shows = 0
 	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
 	r.hasConsent = false
+	r.hasGallery = false
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
@@ -256,6 +261,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 		// Motion for slideshows; the canvas forbids script and shows them
 		// without it.
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), slideshow.Script)
+	}
+	if r.hasGallery && !r.src.Preview {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), galleryScript)
 	}
 	if r.megaDisclosure {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)
@@ -463,6 +471,16 @@ func (r *renderer) node(np string, n design.Node) {
 			}
 			if !placed {
 				r.pricing(pricing)
+			}
+		} else if index, ok := n.GalleryBody(); ok {
+			for i, child := range n.Children {
+				childPath := fmt.Sprintf("%s/%d", np, i)
+				if i == index {
+					r.galleryBody(childPath, child, n.GalleryLayout())
+				} else {
+					r.node(childPath, child)
+				}
+				r.b.WriteByte('\n')
 			}
 		} else {
 			r.nodes(np, n.Children)

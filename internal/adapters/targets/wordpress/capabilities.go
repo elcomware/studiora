@@ -5,8 +5,11 @@ import (
 	"studiora/internal/ports"
 )
 
+const galleryFallbackNote = "Gallery photos, order and captions stay in editable WordPress Image blocks. The Studio layouts, crop settings and full-screen viewer are available in Static HTML only."
+
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "section.gallery", Support: ports.CapabilityEmulated, Note: galleryFallbackNote},
 		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors see the language set on the live site. Set the language in WordPress Settings → General → Site Language."},
 		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "The live site's language sets the text direction. Choose a language with the intended direction in WordPress Settings → General."},
 		{Feature: "site.locales", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Without linked translations, visitors will not see the authored language switcher. Import the pages, then assign their languages and translations."},

@@ -45,3 +45,10 @@
 .section-pricing-move button { min-inline-size: 31px; min-block-size: 28px; }
 .section-pricing-check { display: flex; gap: 6px; align-items: start; min-inline-size: 0; overflow-wrap: anywhere; }
 .section-pricing-hint { margin: 0; color: var(--muted); }
+.section-gallery-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; margin-block: 8px; }
+.section-gallery-list { margin: 0; border: 1px solid var(--line); min-inline-size: 0; padding: 7px; }
+.section-gallery-list > legend { font-weight: 600; }
+.section-gallery-options, .section-gallery-order { display: grid; align-content: start; gap: 6px; margin-block: 6px; max-block-size: 15rem; overflow: auto; padding: 3px; }
+.section-gallery-order legend { overflow-wrap: anywhere; }
+.section-gallery-order [aria-disabled="true"] { opacity: .55; cursor: default; }
+@media (max-width: 620px) { .section-gallery-fields { grid-template-columns: minmax(0,1fr); } }

@@ -86,7 +86,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		label string
 	}{
 		{project.KindSite, "blank", "theme", "wp-block-site-title", nil, nil, ""},
-		{project.KindSite, "simple", "theme", "wp-block-site-title", portableContent, map[string][]byte{"studiora-fixture.png": png}, "content"},
+		{project.KindSite, "simple", "theme", "wp-block-site-title", portableContent, map[string][]byte{"studiora-fixture.png": png, "studiora-gallery-second.png": png}, "content"},
 		{project.KindTheme, "simple", "theme", `href="/about/"`, nil, nil, ""},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", styleHeader, nil, "styled"},
 		{project.KindTheme, "blank", "theme", "wp-block-site-title", assetHeader, map[string][]byte{"logo.png": png, "paper.png": png, "studio-fixture.woff2": font}, "assets"},
@@ -223,6 +223,7 @@ func portableContent(d *design.Document) []string {
 		heroFormFixture(d.Pages[1].ID),
 		heroSliderFixture(),
 		pricingFixture(),
+		galleryFixture(),
 	)
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft

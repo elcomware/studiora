@@ -52,6 +52,7 @@ Generated from the application registry. This describes the destination export, 
 | `node.table-cell` | native | native | native | none |
 | `node.table-row` | native | native | native | none |
 | `node.video` | emulated | native | emulated | none |
+| `section.gallery` | emulated | native | emulated | none |
 | `site.customCss` | native | native | native | none |
 | `site.customJs` | native | native | native | none |
 | `site.direction` | none | native | none | none |

@@ -479,3 +479,25 @@ contact delivery; WordPress and WooCommerce use their existing fallback
 and optional contact plugin. Drupal explicitly omits page content. Stock
 WordPress and WooCommerce, full native desktop and fidelity jobs must
 pass on the exact candidate before merge; this is not installed-alpha proof.
+
+#### DEV-SEC-11: verified Pricing comparison (#33)
+
+Merged as `85ada9e`. Two–five editable plans preserve a single ordered
+feature list. Static HTML supports the keyboard billing switch; WordPress
+and WooCommerce retain both prices in native editable, scoped Table rows.
+Drupal reports the content omission. Both exact hosted CI suites, the real
+stock CMS fixtures, and the native desktop gate passed. The native gate
+included 20 fast and four queued-close save receipts. This is not an installer.
+
+#### DEV-SEC-22 candidate: Gallery editing and portable export (#34)
+
+The Gallery authoring flow retains 30 local images, captions, alt text,
+crop and order across Grid, Masonry, Mosaic, Slider and Filmstrip. The
+preview is scriptless and does not write the document. Local Chromium
+exercises import, save/reopen, changing an existing section, and the real
+static export viewer by keyboard, pointer and touch. Without JavaScript,
+the linked source photo remains available. Do not read this as CMS parity:
+the authored scope appears as a single export capability. WordPress and
+WooCommerce keep editable native Images in order, without the five layouts,
+crop or viewer; Drupal reports the omitted gallery content. Stock exact
+candidate and native window checks are required before merge.
