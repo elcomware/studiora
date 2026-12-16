@@ -1,0 +1,8 @@
+# Close recovery follow-ups before private alpha
+
+Start on the verified List merge, not its draft. Scope LOG-013(b,d) and the missing close explanation in LOG-014. Do not replace or weaken the already verified existing native queued-input and failed-write protections.
+
+1. Deterministically reproduce a declined window close while input is active and then a successful autosave. A dedicated accessible notice should survive saving, or the app should demonstrably complete the saved close request. Ordinary success must not erase a close refusal silently. Use a scoped fixture or a pure state-machine helper, not an app debug dependency.
+2. Reproduce the reported ignored stop signal while the real failed-close dialog is open in a disposable native project. Inspect actual Wails signal and close gate sequencing separately from normal WM close. Verify that the most recent draft is durably written atomically to private recovery storage before clean termination where storage is available; restart and recover the text. Do not claim possible recovery on total disk failure or hard kill. Retain the existing 20 fast and four queued-input rounds.
+3. Fail both project and default recovery writes. Keep the exact draft open and editable, offer safe retry or an explicit alternate destination. A normal close without a successful recovery may proceed only after a distinct user confirmation, never from a timeout, default or automatic discard. Include proof the alternate file is usable and do not overwrite existing files without normal safeguards.
+4. Run focused and existing native/browser tests. Windows/Linux installed checks are separate, following private-alpha-package-proof.md; a source WebKit stand-in cannot prove release readiness.
