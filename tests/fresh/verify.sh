@@ -255,6 +255,11 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [[ $imported == *'section-frame-editorial'* && $imported == *'Native ready-made section'* &&
      $imported == *'An editable section answer.'* && $imported == *'Independent authored block.'* ]] ||
     fail "imported section lost its native markup, arrangement or independent content"
+  [[ $imported == *'section-category-hero'* && $imported == *'id="fresh-hero-form"'* &&
+     $imported == *'Native hero with contact'* && $imported == *'data-name-label="Your full name"'* &&
+     $imported == *'id="fresh-hero-slider"'* && $imported == *'Hero first feature'* &&
+     $imported == *'Hero second feature'* && $imported == *'studiora-slideshow.js'* ]] ||
+    fail "imported hero compositions lost their native form or slideshow"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -266,7 +271,10 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     [[ $edited == *'Edited native section title'* && $edited == *'Edited native section answer.'* &&
        $edited == *'Independent authored block.'* && $edited == *'section-frame-editorial'* ]] ||
       fail "native section edits or arrangement are missing after WordPress save and reopen"
-    pass "native image, disclosure, image-with-text, and section content edit, save and reopen in WordPress"
+    [[ $edited == *'Edited native hero form'* && $edited == *'Edited hero second feature'* &&
+       $edited == *'data-name-label="Your full name"'* && $edited == *'Hero first feature'* ]] ||
+      fail "native hero edits, other slide or portable form were lost after WordPress save"
+    pass "native image, disclosure, section, hero form and slideshow content edit, save and reopen in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"

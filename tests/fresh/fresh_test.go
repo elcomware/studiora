@@ -220,9 +220,8 @@ func portableContent(d *design.Document) []string {
 		design.Node{Type: design.NodeDetails, Props: map[string]string{"summary": "Delivery information"}, Children: []design.Node{
 			{Type: design.NodeParagraph, Props: map[string]string{"text": "Ships in two days."}},
 		}},
-		design.Node{Type: design.NodeContactForm, Props: map[string]string{
-			"nameLabel": "Your full name", "submitLabel": "Send test enquiry", "privacyPage": d.Pages[1].ID,
-		}},
+		heroFormFixture(d.Pages[1].ID),
+		heroSliderFixture(),
 	)
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft

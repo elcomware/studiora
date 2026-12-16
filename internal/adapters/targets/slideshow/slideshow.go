@@ -139,7 +139,20 @@ const JS = `(function () {
     }
     var dotEls = dots ? Array.prototype.slice.call(dots.querySelectorAll("a, button")) : [];
     function mark() {
-      slides.forEach(function (s, i) { s.classList.toggle("is-current", i === cur); });
+      // A fading slide remains painted during its transition. Remove its
+      // controls from navigation immediately, but rescue focus first if a
+      // keyboard command came from inside that slide. Scroll-only fallback
+      // never hides slides or their actions.
+      if (fade) {
+        var active = show.ownerDocument.activeElement;
+        if (slides.some(function (s, i) { return i !== cur && s.contains(active); })) {
+          track.focus({ preventScroll: true });
+        }
+      }
+      slides.forEach(function (s, i) {
+        s.classList.toggle("is-current", i === cur);
+        if (fade) s.toggleAttribute("inert", i !== cur);
+      });
       dotEls.forEach(function (d, i) { d.setAttribute("aria-current", i === cur ? "true" : "false"); });
     }
     function go(i) {

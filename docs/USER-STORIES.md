@@ -875,7 +875,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-09** · Must · Every adapter · **Partly built**  
   As a developer, when I drop a hero section, I want choices such as centred, split, background video, with form, with slider and text only, so that the top of the page is strong at once.  
   *How it works:* Each has a headline, text, up to two buttons and optional badge slots.
-  *Evidence:* UX-06 now offers five layouts with editable copy and an action. The form and slider variants, badge slots and the full cross-adapter story are not counted as complete.
+  *Evidence:* UX-06 offers five Hero patterns. Sections adds form and manually controlled slideshow compositions, an optional editable badge and an optional second action to another published page. Studio preserves authored content when rearranging. Static HTML reports unavailable contact delivery; WordPress and WooCommerce use the existing optional contact plugin; Drupal theme export does not install page content. See STATUS for verification limits.
 - [ ] **DEV-SEC-10** · Must · Every adapter · **Missing**  
   As a developer, when I replace one section with another of the same category, I want my text, images and links to be carried over, so that I can change the design late.  
   *How it works:* Slots are matched by role, and anything left over waits in a tray so nothing is lost.
