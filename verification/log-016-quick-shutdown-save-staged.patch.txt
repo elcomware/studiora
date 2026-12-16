@@ -1,0 +1,213 @@
+diff --git a/frontend/e2e/interrupted-recovery.spec.ts b/frontend/e2e/interrupted-recovery.spec.ts
+index 63923ed..3027816 100644
+--- a/frontend/e2e/interrupted-recovery.spec.ts
++++ b/frontend/e2e/interrupted-recovery.spec.ts
+@@ -89,3 +89,43 @@ test("routes a recovery copy against a newer saved revision into review, not an
+   await expect(page.getByRole("dialog", { name: "Review conflicting edits" })).toBeVisible();
+   expect(await getDesign()).toEqual(saved);
+ });
++
++for (const failPrimary of [false, true]) {
++  test(failPrimary ? "shutdown keeps a private copy after the quick primary save fails"
++    : "shutdown advances a valid dirty draft before its scheduled autosave", async ({ page }) => {
++    await page.addInitScript(() => localStorage.setItem("studiora.prefs", JSON.stringify({ autosaveMs: 3000 })));
++    const { call, getDesign } = await workspace(page, failPrimary ? "Shutdown Save Fallback" : "Shutdown First Save");
++    const saved = await getDesign();
++    const title = failPrimary ? "Exact latest text safe in private copy" : "Exact latest text saved on shutdown";
++    let attempts = 0;
++    if (failPrimary) await page.route("**/call/2022586983", route => {
++      attempts++;
++      return route.abort();
++    });
++    const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
++    await heading.click();
++    await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill(title);
++    expect(await getDesign()).toEqual(saved);
++
++    const completed = page.waitForRequest(r => new URL(r.url()).pathname === "/call/253878456", { timeout: 2400 });
++    await page.evaluate(() => {
++      window.dispatchEvent(new CustomEvent("studiora:e2e:native-event", {
++        detail: { name: "studiora:shutdown-request", data: 88 },
++      }));
++    });
++    expect((await completed).postDataJSON()).toEqual([88, true]);
++    const after = await getDesign();
++    const privateDraft = await call(1542301426);
++    if (failPrimary) {
++      expect(after).toEqual(saved);
++      expect(attempts).toBeGreaterThanOrEqual(1);
++      expect(privateDraft?.interrupted).toBe(true);
++      const candidate = await call(2680212392, privateDraft.id);
++      expect(JSON.stringify(candidate)).toContain(title);
++    } else {
++      expect(after.revision).toBe(saved.revision + 1);
++      expect(JSON.stringify(after)).toContain(title);
++      expect(privateDraft).toBeNull();
++    }
++  });
++}
+diff --git a/frontend/src/e2e/wails-runtime.ts b/frontend/src/e2e/wails-runtime.ts
+index a0c4e6b..65cd708 100644
+--- a/frontend/src/e2e/wails-runtime.ts
++++ b/frontend/src/e2e/wails-runtime.ts
+@@ -21,5 +21,15 @@ export const Call = { ByID: byID };
+ const identity = (v: unknown) => v;
+ export const Create = new Proxy({} as Record<string, unknown>, { get: () => identity });
+ 
+-// OS window events are covered by the native smoke rather than the HTTP shim.
+-export const Events = { On: () => () => undefined };
++// The e2e build alone accepts synthetic notifications. Actual OS signals,
++// the native window and its quit decision are covered by the native smoke.
++export const Events = {
++  On(name: string, handle: (event: { name: string; data: unknown }) => void) {
++    const receive = (event: Event) => {
++      const incoming = (event as CustomEvent<{ name: string; data: unknown }>).detail;
++      if (incoming?.name === name) handle(incoming);
++    };
++    window.addEventListener("studiora:e2e:native-event", receive);
++    return () => window.removeEventListener("studiora:e2e:native-event", receive);
++  },
++};
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 9738c5e..4c83ea6 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -41,6 +41,7 @@ import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
+ import { useLive, type Live, type LiveProblem } from "./live";
+ import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
+ import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
++import { giveShutdownSaveOpportunity } from "./shutdownSave";
+ import { ConflictReview } from "./ConflictReview";
+ import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
+ import { Ribbon, type Group } from "./Ribbon";
+@@ -374,6 +375,7 @@ export function Studio(props: StudioProps) {
+     const canLeave = () => statusRef.current === "saved" ||
+       (statusRef.current === "recovered" && recoveredOriginal.current === docRef.current);
+     const preserveForShutdown = async () => {
++      const alreadyClosing = pending !== null;
+       closePrompt?.abort();
+       if (expandedWriting.current) {
+         setWritingExitBlocked(true);
+@@ -383,6 +385,21 @@ export function Studio(props: StudioProps) {
+         setCloseNotice(text("studio.nativeCloseWhileTyping"));
+         return false;
+       }
++      await giveShutdownSaveOpportunity(
++        () => ({ state: statusRef.current, failureSerial: failedWriteSerial.current }),
++        requestSave, alreadyClosing,
++      );
++      // Late keystrokes can arrive while the attempted write is in flight.
++      // Never exit or snapshot a still-active editing session.
++      if (performance.now() - lastAuthoredAt.current < nativeInputQuietMs &&
++          (!(await settleNativeInput(() => lastAuthoredAt.current)) || finishCanvasWriting.current?.() === false)) {
++        setCloseNotice(text("studio.nativeCloseWhileTyping"));
++        return false;
++      }
++      if (expandedWriting.current) {
++        setWritingExitBlocked(true);
++        return false;
++      }
+       if (!canLeave()) {
+         const latest = docRef.current;
+         if (!latest) return false;
+diff --git a/frontend/src/studio/shutdownSave.test.ts b/frontend/src/studio/shutdownSave.test.ts
+new file mode 100644
+index 0000000..3da1223
+--- /dev/null
++++ b/frontend/src/studio/shutdownSave.test.ts
+@@ -0,0 +1,57 @@
++import { describe, expect, it, vi } from "vitest";
++import type { SaveState } from "./useAutosave";
++import { giveShutdownSaveOpportunity } from "./shutdownSave";
++
++const fakeSave = (initial: SaveState, onSleep: (elapsed: number) => SaveState = () => initial) => {
++  let elapsed = 0, state = initial, failureSerial = 0;
++  const request = vi.fn();
++  return {
++    clock: {
++      now: () => elapsed,
++      sleep: async (ms: number) => { elapsed += ms; state = onSleep(elapsed); },
++    },
++    read: () => ({ state, failureSerial }),
++    request, elapsed: () => elapsed, fail: () => { failureSerial++; },
++  };
++};
++
++describe("native shutdown's first chance to save", () => {
++  it("flushes a new dirty draft once and stops when that save is acknowledged", async () => {
++    const save = fakeSave("dirty", elapsed => elapsed < 90 ? "saving" : "saved");
++    await giveShutdownSaveOpportunity(save.read, save.request, false, save.clock);
++    expect(save.request).toHaveBeenCalledTimes(1);
++    expect(save.elapsed()).toBeLessThan(200);
++  });
++
++  it("never restarts the write during a superseded close or while one is already running", async () => {
++    const prompting = fakeSave("dirty");
++    await giveShutdownSaveOpportunity(prompting.read, prompting.request, true, prompting.clock);
++    expect(prompting.request).not.toHaveBeenCalled();
++    expect(prompting.elapsed()).toBe(0);
++    const active = fakeSave("saving", () => "saved");
++    await giveShutdownSaveOpportunity(active.read, active.request, false, active.clock);
++    expect(active.request).not.toHaveBeenCalled();
++    expect(active.read().state).toBe("saved");
++  });
++
++  it.each(["saved", "invalid", "conflict", "recovered", "error"] as const)(
++    "does not try a primary write when the draft is %s", async (state) => {
++      const save = fakeSave(state);
++      await giveShutdownSaveOpportunity(save.read, save.request, false, save.clock);
++      expect(save.request).not.toHaveBeenCalled();
++      expect(save.elapsed()).toBe(0);
++    },
++  );
++
++  it("hands off promptly to the private copy on definite failure or a bounded wait", async () => {
++    const failed = fakeSave("dirty", () => { failed.fail(); return "dirty"; });
++    await giveShutdownSaveOpportunity(failed.read, failed.request, false, failed.clock);
++    expect(failed.request).toHaveBeenCalledTimes(1);
++    expect(failed.elapsed()).toBeLessThan(100);
++    const stalled = fakeSave("saving");
++    await giveShutdownSaveOpportunity(stalled.read, stalled.request, false, stalled.clock);
++    expect(stalled.request).not.toHaveBeenCalled();
++    expect(stalled.elapsed()).toBeGreaterThanOrEqual(200);
++    expect(stalled.elapsed()).toBeLessThanOrEqual(500);
++  });
++});
+diff --git a/frontend/src/studio/shutdownSave.ts b/frontend/src/studio/shutdownSave.ts
+new file mode 100644
+index 0000000..187e972
+--- /dev/null
++++ b/frontend/src/studio/shutdownSave.ts
+@@ -0,0 +1,32 @@
++import type { SaveState } from "./useAutosave";
++
++type ShutdownClock = {
++  now: () => number;
++  sleep: (ms: number) => Promise<unknown>;
++};
++const monotonicClock: ShutdownClock = {
++  now: () => performance.now(),
++  sleep: (ms) => new Promise<void>(resolve => setTimeout(resolve, ms)),
++};
++
++// A fresh OS shutdown can give autosave a short opportunity, but this
++// helper never grants exit. The caller still requires a saved or durable
++// draft. A superseded interactive close has already tried its write.
++export async function giveShutdownSaveOpportunity(
++  read: () => { state: SaveState; failureSerial: number },
++  request: () => void,
++  alreadyClosing: boolean,
++  clock = monotonicClock,
++): Promise<void> {
++  const initial = read();
++  if (alreadyClosing || (initial.state !== "dirty" && initial.state !== "saving")) return;
++  const deadline = clock.now() + 350;
++  if (initial.state === "dirty") request();
++  for (;;) {
++    const { state, failureSerial } = read();
++    if (failureSerial !== initial.failureSerial || (state !== "dirty" && state !== "saving")) return;
++    const remaining = deadline - clock.now();
++    if (remaining <= 0) return;
++    await clock.sleep(Math.min(remaining, 25));
++  }
++}
