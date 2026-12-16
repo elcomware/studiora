@@ -463,3 +463,56 @@ test("behind-image copy can use a plain scrim or a frosted panel without moving 
   await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect.poll(stacked).toBe(true);
 });
+
+test("overlapping copy keeps its readable text measure inside the panel padding", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.route("https://example.com/measure.png", route => route.fulfill({ contentType: "image/png", body: photo }));
+  await page.goto("/");
+  await createProject(page, "Overlapping copy measure");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
+  const section = page.frameLocator("iframe.canvas").locator(".studiora-image-text");
+  const media = section.locator(".studiora-image-text-media");
+  const copy = section.locator(".studiora-image-text-copy");
+  await media.locator('[data-studiora-placeholder="missing-picture"]').click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Image", exact: true }).selectOption("__url");
+  await inspector.getByRole("textbox", { name: "Image web address" }).fill("https://example.com/measure.png");
+  const bar = page.getByRole("group", { name: "Image and text layout" });
+  await bar.getByRole("button", { name: "Image overlapping", exact: true }).click();
+  await bar.getByRole("button", { name: "70/30", exact: true }).click();
+  const heading = copy.getByRole("heading");
+  const originalTitle = await heading.textContent();
+  await expect(section).toHaveClass(/image-text-overlap/);
+  await expect(section).toHaveClass(/image-text-share-70/);
+  const measure = () => copy.evaluate(el => {
+    const c = getComputedStyle(el);
+    const root = parseFloat(getComputedStyle(el.ownerDocument.documentElement).fontSize);
+    const pads = parseFloat(c.paddingInlineStart) + parseFloat(c.paddingInlineEnd);
+    return (el.getBoundingClientRect().width - pads) / root;
+  });
+  const fits = () => section.evaluate(el => {
+    const shell = el.getBoundingClientRect();
+    const copyBounds = el.querySelector(".studiora-image-text-copy")!.getBoundingClientRect();
+    return copyBounds.left >= shell.left - 1 && copyBounds.right <= shell.right + 1;
+  });
+  for (const direction of ["ltr", "rtl"]) {
+    for (const width of [457, 460, 480, 620]) {
+      await section.evaluate((el, sample) => {
+        el.style.inlineSize = sample.width + "px";
+        el.dir = sample.direction;
+      }, { width, direction });
+      await expect(copy).toHaveCSS("padding-inline-start", "20px");
+      expect(await measure(), `${direction} at ${width}px`).toBeGreaterThanOrEqual(15.99);
+      expect(await fits()).toBe(true);
+    }
+  }
+  await section.evaluate(el => { el.style.inlineSize = "390px"; });
+  await expect(copy).toHaveCSS("padding-inline-start", "0px");
+  await expect.poll(async () => (await copy.boundingBox())!.y > (await media.boundingBox())!.y).toBe(true);
+  await expect(heading).toHaveText(originalTitle!);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(section).toHaveClass(/image-text-share-70/);
+  await expect(heading).toHaveText(originalTitle!);
+});
