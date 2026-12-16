@@ -352,6 +352,41 @@ def main():
                     raise AssertionError("Applied expanded writing did not reach disk")
                 print("Native close protected unapplied expanded text, then saved it after Apply.")
                 return
+            if "--queued-native-keys" in sys.argv[3:]:
+                # Native input may still be in the GTK-to-WebKit dispatch
+                # queue after the window-manager close event reaches JS.
+                # The prefix is already saved: the guard must not mistake
+                # that acknowledgement for completion of the focused edit.
+                first = "Pending "
+                focus_editor(editor, "Inspector heading editor")
+                send("key", "--clearmodifiers", "ctrl+a")
+                send("type", "--clearmodifiers", "--delay", "0", first)
+                send("key", "--clearmodifiers", "ctrl+s")
+                deadline = monotonic() + 8
+                while True:
+                    written = json.loads(project.read_text())
+                    if written["revision"] > baseline["revision"] and first in fixture_headings(written):
+                        break
+                    if monotonic() >= deadline:
+                        raise AssertionError("Queued native key fixture could not acknowledge its exact prefix")
+                    sleep(0.02)
+                d, window, event = close_target(app.pid)
+                try:
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                    sleep(0.14)
+                    if app.poll() is not None:
+                        raise AssertionError("Native close exited before the queued remainder could reach the focused editor")
+                    send("type", "--clearmodifiers", "--delay", "0", TEXT[len(first):])
+                finally:
+                    d.close()
+                if app.wait(timeout=25):
+                    raise AssertionError("Native close failed after receiving the queued remainder")
+                final = json.loads(project.read_text())
+                if TEXT not in fixture_headings(final) or final["revision"] <= written["revision"]:
+                    raise AssertionError(f"Native close lost queued keyboard text: {list(fixture_headings(final))!r}")
+                print("Native close accepted queued keyboard text after dispatch and saved the complete heading.", flush=True)
+                return
             d, window, event = close_target(app.pid)
             try:
                 focus_editor(editor, "Inspector heading editor")

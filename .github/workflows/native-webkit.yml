@@ -64,7 +64,7 @@ jobs:
               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
           )
           failed=0
-          for name in writer close typed pointer failed-close section-library; do
+          for name in writer close typed pointer failed-close section-library queued-native-keys; do
             flags=()
             case "$name" in
               writer) flags+=(--expanded-writer) ;;
@@ -72,6 +72,7 @@ jobs:
               pointer) flags+=(--canvas-pointer) ;;
               failed-close) flags+=(--failed-close) ;;
               section-library) flags+=(--section-library) ;;
+              queued-native-keys) flags+=(--queued-native-keys) ;;
             esac
             if ! run_close_case "$name" "${flags[@]}"; then
               if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
@@ -147,6 +148,15 @@ jobs:
           PROFILE
           sudo apparmor_parser -r "$profile"
           trap 'sudo apparmor_parser -R "$profile"' EXIT
+          export XDG_CONFIG_HOME="$root/queued/config" XDG_CACHE_HOME="$root/queued/cache"
+          export STUDIORA_NATIVE_PROJECT_PARENT="$root/queued/projects"
+          mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
+          "$root/synthetic-fixture"
+          if xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+              /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-trace-only" "$root/queued.log" --queued-native-keys; then
+            echo 'Synthetic queued delivery succeeded in trace build.'
+          fi
+          grep '^STUDIORA_SYNTHETIC_NATIVE_TRACE ' "$root/queued.log" || cat "$root/queued.log"
           found=0
           for round in $(seq 1 20); do
             echo "Synthetic native input instrumentation round $round/20"
