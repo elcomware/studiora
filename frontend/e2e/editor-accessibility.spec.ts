@@ -83,7 +83,15 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   await close("Hero patterns");
 
   await page.getByRole("group", { name: "Selected element actions" }).getByRole("button", { name: "Add near selected element" }).click();
-  await close("Add container");
+  const containers = page.getByRole("dialog", { name: "Add container", exact: true });
+  const gridChoice = containers.getByRole("button", { name: "Grid", exact: true });
+  await expect(gridChoice).toHaveAccessibleDescription("Even rows and columns with a separate space for each item.");
+  await audit(page, "Add container");
+  await gridChoice.click();
+  await expect(containers.getByRole("grid", { name: "Grid size", exact: true })).toBeVisible();
+  await audit(page, "Grid dimensions picker");
+  await containers.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(containers).toBeHidden();
 
   const file = page.getByRole("button", { name: "File", exact: true });
   await file.click();

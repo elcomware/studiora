@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { GridSizePicker } from "./GridSizePicker";
 import type { GridSize } from "./gridShape";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -13,6 +13,7 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
 }) {
   const { text, caption } = useText();
   const [grid, setGrid] = useState(false);
+  const gridHint = useId();
   if (!target) return <p>{text("containers.noTarget")}</p>;
   const p = parsePath(target.anchor);
   const node = getNode(doc, target.anchor);
@@ -39,13 +40,20 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
           ["group-row", "containers.addHorizontalGroup", "containers.horizontalGroupHint"],
           ["group-constrained", "containers.addConstrainedGroup", "containers.constrainedGroupHint"],
           ["group-wrap", "containers.addWrap", "containers.wrapHint"],
-          ["grid", "containers.addGrid", "containers.gridHint"],
         ] as const).map(([id, label, hint]) => (
-          <button key={id} type="button" className="container-picker-group" data-container-choice={id} aria-label={id === "grid" ? text(label) : undefined} onClick={() => id === "grid" ? setGrid(true) : onChoose(id)}>
-            <Icon name={id === "grid" ? "table" : "group"} size={18} />
+          <button key={id} type="button" className="container-picker-group" data-container-choice={id} onClick={() => onChoose(id)}>
+            <Icon name="group" size={18} />
             <span><strong>{text(label)}</strong><small>{text(hint)}</small></span>
           </button>
         ))}
+        <div className="container-picker-grid-choice">
+          <button type="button" className="container-picker-group" data-container-choice="grid"
+            aria-describedby={gridHint} onClick={() => setGrid(true)}>
+            <Icon name="table" size={18} />
+            <strong>{text("containers.addGrid")}</strong>
+          </button>
+          <small id={gridHint}>{text("containers.gridHint")}</small>
+        </div>
       </div>
     </section>}
     <section>

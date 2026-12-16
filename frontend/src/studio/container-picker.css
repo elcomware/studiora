@@ -31,3 +31,6 @@
 .grid-structure-fields fieldset > label { display: grid; }
 .grid-structure-fields fieldset input { inline-size: 4rem; }
 .grid-structure-fields > label { display: grid; gap: .2rem; }
+
+.container-picker-grid-choice { display: grid; align-content: start; gap: 4px; }
+.container-picker-grid-choice small { padding-inline: 7px; color: var(--muted); }
