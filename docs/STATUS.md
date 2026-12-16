@@ -113,6 +113,21 @@ requires the full typed text to still be pending at that boundary, and checks
 the complete exact text and a new revision after normal process exit. The
 separate paste-before-debounce check retains its pre-close editor assertion.
 
+### Phase 1 follow-up: leaving Studio during a failed write (DATA-05; LOG-013)
+
+The common native/editor navigation guard shows **Saving before leaving
+Studio…** while it flushes an edit. A definite failed write offers recovery
+immediately instead of waiting through normal autosave backoff; a dropped
+response that can be reconciled with the latest disk copy is still handled
+as success. If both normal save and recovery fail, the guard keeps the
+editor open and explains how to retry. The real browser fixtures hold a
+save response, verify the status and prompt, and prove that cancelling or
+failing to write recovery retains the full draft and permits saving it
+after the service is restored. The additional Linux native fixture tests a
+real window-manager request with an unwritable test design directory.
+Native OS shutdown/stop-signal behavior and the intermittent saved-but-open
+report remain separate checks; this is not a force-quit workaround.
+
 ## Phase 3 editor usability (draft)
 
 - **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading

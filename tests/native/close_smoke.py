@@ -16,6 +16,7 @@ from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
 
 TEXT = "Pending native edit saved on window close"
 TYPED = "Native keyboard writing keeps the whole line"
+FAILED_CLOSE = "Full text retained after the close write fails"
 EXPANDED = "Unapplied expanded writing survives a native close attempt"
 BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
 
@@ -183,6 +184,37 @@ def main():
             click("Heading: What we do")
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
+            if "--failed-close" in sys.argv[3:]:
+                focus_editor(editor, "Inspector heading editor for failed close")
+                prepare_x_clipboard(FAILED_CLOSE)
+                mode = project.parent.stat().st_mode & 0o777
+                d, window, event = close_target(app.pid)
+                try:
+                    project.parent.chmod(mode & ~0o222)
+                    send("key", "--clearmodifiers", "ctrl+a")
+                    send("key", "--clearmodifiers", "ctrl+v")
+                    if editor_value(editor) != FAILED_CLOSE:
+                        wait(lambda n: n.name == "Text" and editor_value(n) == FAILED_CLOSE,
+                             "full native draft before close", timeout=2)
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                    wait(lambda n: visible(n) and "Some edits could not be saved" in info(n),
+                         "prompt after first failed close write", timeout=3)
+                    click("Cancel")
+                    if app.poll() is not None or json.loads(project.read_text())["revision"] != baseline["revision"]:
+                        raise AssertionError("The failed close mutated the file or quit")
+                    wait(lambda n: n.name == "Text" and editor_value(n) == FAILED_CLOSE,
+                         "full retained edit after Cancel", timeout=3)
+                    project.parent.chmod(mode)
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                finally:
+                    project.parent.chmod(mode)
+                    d.close()
+                if app.wait(timeout=25) or FAILED_CLOSE not in project.read_text():
+                    raise AssertionError("Normal close after restoring permissions did not save the draft")
+                print("A failed native close offered early recovery, kept the full draft on Cancel, and saved on retry.")
+                return
             if "--typed-save" in sys.argv[3:]:
                 focus_editor(editor, "Inspector keyboard editor")
                 send("key", "--clearmodifiers", "ctrl+a")
