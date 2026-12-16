@@ -1,0 +1,158 @@
+diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
+index e9a7cc7..667fee3 100644
+--- a/frontend/e2e/hero-composition.spec.ts
++++ b/frontend/e2e/hero-composition.spec.ts
+@@ -79,6 +79,7 @@ test("the localized Hero chooser works by keyboard at common desktop widths and
+     }
+     await command.press("Enter");
+     await expect(composition).toBeVisible();
++    await expect(dialog.getByRole("button", { name: "Voir les bandeaux vidéo et autres modèles", exact: true })).toBeVisible();
+     await expect(composition.getByRole("option", { name: "Avec diaporama", exact: true })).toHaveCount(1);
+     await composition.press("End");
+     await expect(composition).toHaveValue("slider");
+@@ -129,6 +130,7 @@ test("an authored hero badge and secondary destination stay intact through arran
+   await components.click();
+   await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
+   await expect(dialog.getByText("Badge and secondary action", { exact: true })).toHaveCount(0);
++  await expect(dialog.getByRole("button", { name: "Browse cinematic and other hero patterns", exact: true })).toHaveCount(0);
+   await dialog.getByRole("radio", { name: "Lead on the left", exact: true }).check();
+   await dialog.getByRole("button", { name: "Apply arrangement", exact: true }).click();
+   await expect(hero).toHaveClass(/section-frame-left/);
+@@ -215,3 +217,69 @@ test("switches a stock Hero body while preserving an authored headline and actio
+   await expect(action).toHaveAttribute("href", href!);
+   await expect(hero.locator(".section-slot-body")).toHaveCount(0);
+ });
++
++test("a new Hero can open the cinematic gallery without uploading or inserting until a choice", async ({ page }) => {
++  await page.setViewportSize({ width: 1920, height: 1000 });
++  await page.goto("/");
++  await createProject(page, "Cinematic discovery", "blank");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const baseline = canvas.getByText("Start building here.", { exact: true });
++  const title = canvas.getByRole("heading", { name: "Make space for what matters", exact: true });
++  await expect(baseline).toBeVisible();
++  let uploads = 0;
++  let saves = 0;
++  let motion = 0;
++  page.on("request", (request) => {
++    const path = new URL(request.url()).pathname;
++    if (request.method() === "POST" && path.endsWith("/call/119752117")) uploads++;
++    if (request.method() === "POST" && path.endsWith("/call/2022586983")) saves++;
++    if (path.endsWith(".webm")) motion++;
++  });
++  const library = page.getByRole("dialog", { name: "Section library", exact: true });
++  const patterns = page.getByRole("dialog", { name: "Hero patterns", exact: true });
++  const launch = library.getByRole("button", { name: "Browse cinematic and other hero patterns", exact: true });
++  const components = page.getByRole("tab", { name: "Components", exact: true });
++  const command = page.locator('[data-command="section-library"]');
++  await components.click();
++  await command.press("Enter");
++  const category = library.getByRole("combobox", { name: "Category", exact: true });
++  await category.selectOption("faq");
++  await expect(launch).toHaveCount(0);
++  await category.selectOption("hero");
++  await launch.press("Enter");
++  await expect(patterns.getByRole("button", { name: "Close", exact: true })).toBeFocused();
++  const choose = patterns.getByRole("button", { name: /^Cinematic video/ });
++  await expect(choose).toBeVisible();
++  await expect(library).toBeHidden();
++  expect({ uploads, saves, motion }).toEqual({ uploads: 0, saves: 0, motion: 0 });
++  await page.keyboard.press("Escape");
++  await expect(patterns).toBeHidden();
++  await expect(command).toBeFocused();
++  await expect(title).toHaveCount(0);
++  await expect(baseline).toBeVisible();
++  expect({ uploads, saves, motion }).toEqual({ uploads: 0, saves: 0, motion: 0 });
++
++  await command.press("Enter");
++  await launch.press("Enter");
++  await choose.press("Enter");
++  await expect(patterns).toBeHidden();
++  await expect(title).toHaveCount(1);
++  const cinematic = canvas.locator('section[data-studiora="page:home/0"]');
++  const video = cinematic.locator("video.studiora-background-video");
++  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
++  await page.emulateMedia({ reducedMotion: "reduce" });
++  await expect(video).toBeHidden();
++  expect(await cinematic.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe("none");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  expect(uploads).toBe(2);
++  expect(saves).toBe(1);
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(title).toHaveCount(0);
++  await expect(baseline).toBeVisible();
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(title).toHaveCount(1);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(title).toHaveCount(1);
++  await expect(baseline).toBeVisible();
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index f96d3eb..5671704 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -364,6 +364,8 @@ export const english = {
+   "sections.title": "Section library",
+   "sections.category": "Category",
+   "sections.heroComposition": "Hero composition",
++  "sections.openHeroPatterns": "Browse cinematic and other hero patterns",
++  "sections.heroPatternsSeparate": "Opens a separate gallery without inserting this draft.",
+   "sections.customHeroBodyProtected": "The body has custom content. You can change the arrangement without replacing that content.",
+   "sections.heroComposition.standard": "Standard",
+   "sections.heroComposition.text": "Text only",
+@@ -1490,6 +1492,8 @@ export const french: Record<Message, string> = {
+   "sections.title": "Bibliothèque de sections",
+   "sections.category": "Catégorie",
+   "sections.heroComposition": "Composition du bandeau",
++  "sections.openHeroPatterns": "Voir les bandeaux vidéo et autres modèles",
++  "sections.heroPatternsSeparate": "Ouvre une autre galerie sans insérer cette ébauche.",
+   "sections.customHeroBodyProtected": "Le corps contient du contenu personnalisé. Vous pouvez modifier la disposition sans le remplacer.",
+   "sections.heroComposition.standard": "Standard",
+   "sections.heroComposition.text": "Texte uniquement",
+diff --git a/frontend/src/studio/SectionLibraryTool.tsx b/frontend/src/studio/SectionLibraryTool.tsx
+index af2ac36..70cb7d3 100644
+--- a/frontend/src/studio/SectionLibraryTool.tsx
++++ b/frontend/src/studio/SectionLibraryTool.tsx
+@@ -13,11 +13,12 @@ import "./section-library.css";
+ 
+ const noSelection = () => {};
+ 
+-export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose }: {
++export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns }: {
+   doc: Doc; projectId: string; pageId: string;
+   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
+   onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
+   onClose: () => void;
++  onOpenHeroPatterns: () => void;
+ }) {
+   const { text } = useText();
+   const radioName = useId();
+@@ -87,6 +88,10 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+       {currentHero?.replaceable === false && <p id={`${radioName}-custom-hero`} className="section-library-note">
+         {text("sections.customHeroBodyProtected")}
+       </p>}
++      {category === "hero" && !existing && <>
++        <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
++        <p className="section-library-note">{text("sections.heroPatternsSeparate")}</p>
++      </>}
+       {category === "hero" && !existing && <details className="section-library-hero-extras">
+         <summary>{text("sections.heroExtras")}</summary>
+         <label className="section-library-category">
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 6343dba..f8e585e 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1538,7 +1538,11 @@ export function Studio(props: StudioProps) {
+               }} />
+             ) : tool.panel === "section-library" ? (
+               tool.pageId && <SectionLibraryTool doc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
+-                existing={tool.section} onClose={() => setTool(null)} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
++                existing={tool.section} onClose={() => setTool(null)}
++                onOpenHeroPatterns={() => {
++                  if (!tool.section && tool.pageId && tool.pageId === page?.id)
++                    setTool({ panel: "hero-patterns", pageId: tool.pageId });
++                }} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
+                   const latest = docRef.current;
+                   if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                   if (tool.section) {
