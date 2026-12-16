@@ -1,0 +1,302 @@
+diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
+index c026bcd..e9a7cc7 100644
+--- a/frontend/e2e/hero-composition.spec.ts
++++ b/frontend/e2e/hero-composition.spec.ts
+@@ -175,3 +175,43 @@ test("a text-only hero keeps the headline, action and editable layout without a
+   await expect(placed.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("href", /about/);
+   await expect(placed.locator(".section-slot-body, form, video, img, .slide")).toHaveCount(0);
+ });
++
++test("switches a stock Hero body while preserving an authored headline and action", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Preserve Hero copy");
++  const ribbon = page.getByRole("tab", { name: "Components", exact: true });
++  await ribbon.click();
++  await clickRibbonCommand(page, "section-library", "Ready-made sections");
++  const modal = page.getByRole("dialog", { name: "Section library", exact: true });
++  const choice = modal.getByRole("combobox", { name: "Hero composition", exact: true });
++  await choice.selectOption("form");
++  await modal.getByRole("button", { name: "Insert section", exact: true }).click();
++  const hero = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator(".section-category-hero");
++  const headline = hero.getByRole("heading");
++  await headline.click();
++  await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill("Keep this author’s welcome");
++  const action = hero.getByRole("link", { name: "Explore", exact: true });
++  const href = await action.getAttribute("href");
++  await ribbon.click();
++  await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
++  await expect(choice).toHaveValue("form");
++  await choice.selectOption("text");
++  const sample = modal.frameLocator("iframe.template-preview-frame").locator(".section-category-hero");
++  await expect(sample.getByRole("heading", { name: "Keep this author’s welcome" })).toBeVisible();
++  await expect(sample.locator(".section-slot-body")).toHaveCount(0);
++  await expect(hero.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++  await modal.getByRole("button", { name: "Apply arrangement", exact: true }).press("Enter");
++  await expect(hero.locator(".section-slot-body")).toHaveCount(0);
++  await expect(headline).toHaveText("Keep this author’s welcome");
++  await expect(action).toHaveAttribute("href", href!);
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(hero.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(hero.locator(".section-slot-body")).toHaveCount(0);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(headline).toHaveText("Keep this author’s welcome");
++  await expect(action).toHaveAttribute("href", href!);
++  await expect(hero.locator(".section-slot-body")).toHaveCount(0);
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 5f5aa2a..f96d3eb 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -364,6 +364,7 @@ export const english = {
+   "sections.title": "Section library",
+   "sections.category": "Category",
+   "sections.heroComposition": "Hero composition",
++  "sections.customHeroBodyProtected": "The body has custom content. You can change the arrangement without replacing that content.",
+   "sections.heroComposition.standard": "Standard",
+   "sections.heroComposition.text": "Text only",
+   "sections.heroComposition.form": "With a contact form",
+@@ -1489,6 +1490,7 @@ export const french: Record<Message, string> = {
+   "sections.title": "Bibliothèque de sections",
+   "sections.category": "Catégorie",
+   "sections.heroComposition": "Composition du bandeau",
++  "sections.customHeroBodyProtected": "Le corps contient du contenu personnalisé. Vous pouvez modifier la disposition sans le remplacer.",
+   "sections.heroComposition.standard": "Standard",
+   "sections.heroComposition.text": "Texte uniquement",
+   "sections.heroComposition.form": "Avec formulaire de contact",
+diff --git a/frontend/src/studio/SectionLibraryTool.tsx b/frontend/src/studio/SectionLibraryTool.tsx
+index 393374d..af2ac36 100644
+--- a/frontend/src/studio/SectionLibraryTool.tsx
++++ b/frontend/src/studio/SectionLibraryTool.tsx
+@@ -3,8 +3,8 @@ import { useText } from "../i18n/InterfaceLanguage";
+ import { Canvas } from "./Canvas";
+ import { ToolDraftActions } from "./ToolDialog";
+ import type { DNode, Doc } from "./doc";
+-import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
+-import { heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
++import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
++import { changeUnmodifiedHeroComposition, heroCompositionState, heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
+ import GalleryFields from "./GalleryFields";
+ import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
+ import PricingComparisonFields from "./PricingComparisonFields";
+@@ -16,7 +16,7 @@ const noSelection = () => {};
+ export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose }: {
+   doc: Doc; projectId: string; pageId: string;
+   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
+-  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft) => boolean;
++  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
+   onClose: () => void;
+ }) {
+   const { text } = useText();
+@@ -24,7 +24,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
+   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
+   const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
+-  const [heroComposition, setHeroComposition] = useState<HeroComposition>("standard");
++  const currentHero = useMemo(() => existing?.category === "hero" ? heroCompositionState(doc, pageId, existing.node) : undefined, [doc, existing, pageId]);
++  const [heroComposition, setHeroComposition] = useState<HeroComposition>(() => currentHero?.composition ?? "standard");
++  const changingHero = currentHero?.replaceable === true && currentHero.composition !== heroComposition;
+   const [heroBadge, setHeroBadge] = useState("");
+   const [heroSecondary, setHeroSecondary] = useState("");
+   const [originalPricing] = useState(() => readPricing(existing?.node.props?.pricingData));
+@@ -50,8 +52,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
+           ...(pricingData ? { pricingData } : {}) } }
+       : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+-    return sectionPreview(doc, pageId, galleryActive ? writeGallery(node, gallery) : node, original);
+-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
++    const composed = changingHero ? changeUnmodifiedHeroComposition(doc, pageId, node, heroComposition) ?? node : node;
++    return sectionPreview(doc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
++  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
+ 
+   return <div className="section-library">
+     <aside className="section-library-options">
+@@ -71,15 +74,19 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+           <option value="single">{text("sections.faqSingle")}</option>
+         </select>
+       </label>}
+-      {category === "hero" && !existing && <label className="section-library-category">
++      {category === "hero" && <label className="section-library-category">
+         <span>{text("sections.heroComposition")}</span>
+-        <select value={heroComposition} onChange={event => {
++        <select value={heroComposition} disabled={currentHero?.replaceable === false}
++          aria-describedby={currentHero?.replaceable === false ? `${radioName}-custom-hero` : undefined} onChange={event => {
+           const next = heroCompositions.find(key => key === event.target.value);
+           if (next) setHeroComposition(next);
+         }}>
+           {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
+         </select>
+       </label>}
++      {currentHero?.replaceable === false && <p id={`${radioName}-custom-hero`} className="section-library-note">
++        {text("sections.customHeroBodyProtected")}
++      </p>}
+       {category === "hero" && !existing && <details className="section-library-hero-extras">
+         <summary>{text("sections.heroExtras")}</summary>
+         <label className="section-library-category">
+@@ -160,7 +167,8 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+           latest => {
+             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+             return galleryActive ? writeGallery(node, gallery) : node;
+-          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined))}>
++          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined, changingHero
++            ? (latest, current) => changeUnmodifiedHeroComposition(latest, pageId, current, heroComposition) : undefined))}>
+           {text(existing ? "sections.apply" : "sections.insert")}
+         </button>
+       </ToolDraftActions>
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index e6d8d5d..6343dba 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1538,11 +1538,11 @@ export function Studio(props: StudioProps) {
+               }} />
+             ) : tool.panel === "section-library" ? (
+               tool.pageId && <SectionLibraryTool doc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
+-                existing={tool.section} onClose={() => setTool(null)} onApply={(frame, create, faqMode, pricingData, gallery) => {
++                existing={tool.section} onClose={() => setTool(null)} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
+                   const latest = docRef.current;
+                   if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                   if (tool.section) {
+-                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode, pricingData, gallery);
++                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode, pricingData, gallery, heroBody);
+                     if (!result) return false;
+                     if (result !== latest) edit(result);
+                   } else {
+diff --git a/frontend/src/studio/sectionCatalog.ts b/frontend/src/studio/sectionCatalog.ts
+index 6937a19..4f5b1fe 100644
+--- a/frontend/src/studio/sectionCatalog.ts
++++ b/frontend/src/studio/sectionCatalog.ts
+@@ -144,6 +144,44 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
+   ]);
+ }
+ 
++// Compare the entire slot with a fresh built-in, not just its node type
++// or a sample marker. Any changed text, asset, style, or extra node means
++// it belongs to the author and cannot be replaced here.
++function orderedValue(value: unknown): unknown {
++  if (Array.isArray(value)) return value.map(orderedValue);
++  if (value && typeof value === "object") {
++    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
++      .map(([key, child]) => [key, orderedValue(child)]));
++  }
++  return value;
++}
++const bodiesOf = (node: DNode) => (node.children ?? []).filter(child => child.props?.sectionSlot === "body");
++
++export function heroCompositionState(doc: Doc, pageId: string, node: DNode): { composition: HeroComposition; replaceable: boolean } {
++  const slots = bodiesOf(node);
++  const body = slots[0]?.children ?? [];
++  const composition = slots.length === 0 ? "text" : body.length === 1 && body[0].type === "contact-form" ? "form" :
++    body.length === 1 && body[0].type === "slideshow" ? "slider" : "standard";
++  if (node.props?.sectionCategory !== "hero" || slots.length > 1 ||
++      node.children?.filter(child => child.props?.sectionSlot === "lead").length !== 1) {
++    return { composition, replaceable: false };
++  }
++  const expected = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", composition));
++  return { composition, replaceable: JSON.stringify(orderedValue(slots)) === JSON.stringify(orderedValue(expected)) };
++}
++
++export function changeUnmodifiedHeroComposition(doc: Doc, pageId: string, node: DNode, choice: HeroComposition): DNode | null {
++  const state = heroCompositionState(doc, pageId, node);
++  if (node.props?.sectionCategory !== "hero" || !state.replaceable) return null;
++  if (choice === state.composition) return node;
++  const [body] = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", choice));
++  const children = [...(node.children ?? [])];
++  const index = children.findIndex(child => child.props?.sectionSlot === "body");
++  const lead = children.findIndex(child => child.props?.sectionSlot === "lead");
++  children.splice(index < 0 ? lead + 1 : index, index < 0 ? 0 : 1, ...(body ? [body] : []));
++  return { ...node, children };
++}
++
+ export function sectionPreview(doc: Doc, pageId: string, node: DNode, original: boolean): Doc | undefined {
+   if (!doc.pages?.some(p => p.id === pageId)) return;
+   let templateId = "section-preview";
+diff --git a/frontend/src/studio/sectionModel.test.ts b/frontend/src/studio/sectionModel.test.ts
+index af94557..b2ceabd 100644
+--- a/frontend/src/studio/sectionModel.test.ts
++++ b/frontend/src/studio/sectionModel.test.ts
+@@ -1,7 +1,7 @@
+ import simple from "../../../starters/designs/simple.json?raw";
+ import { describe, expect, it } from "vitest";
+ import { getNode, setProp, type Doc } from "./doc";
+-import { makeSection, sectionPreview } from "./sectionCatalog";
++import { changeUnmodifiedHeroComposition, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
+ import { applySectionFrame, insertSection, sectionCategories, sectionFrames, sectionSelection } from "./sectionModel";
+ 
+ describe("section presets use the site's editable content tree", () => {
+@@ -45,6 +45,39 @@ describe("section presets use the site's editable content tree", () => {
+     expect(sectionPreview(start, id, footer, true)?.pages?.find(p => p.id === id)?.nodes?.[0]).toBe(footer);
+   });
+ 
++  it("switches a stock Hero body without rewriting the authored lead, action or extras", () => {
++    const doc = JSON.parse(simple) as Doc;
++    const id = doc.pages![0].id;
++    const node = makeSection(doc, id, "hero", "left", "multiple", "form");
++    const [lead, body, action] = node.children!;
++    lead.children![0].props!.text = "A unique authored heading";
++    action.children![0].props!.url = "https://example.org/visit";
++    const extra = { type: "image", props: { src: "assets/unchanged.webp", caption: "Keep the authored image" } };
++    node.children!.push(extra);
++    expect(heroCompositionState(doc, id, node)).toEqual({ composition: "form", replaceable: true });
++    const changed = changeUnmodifiedHeroComposition(doc, id, node, "text")!;
++    expect(changed.children).toEqual([lead, action, extra]);
++    expect(changed.children?.[0]).toBe(lead);
++    expect(changed.children?.[1]).toBe(action);
++    expect(changed.children?.[2]).toBe(extra);
++    expect(node.children?.[1]).toBe(body);
++    const restoredShape = changeUnmodifiedHeroComposition(doc, id, changed, "slider")!;
++    expect(restoredShape.children?.[1]?.children?.[0]?.type).toBe("slideshow");
++    expect(restoredShape.children?.[2]).toBe(action);
++  });
++
++  it("never replaces authored Hero body content or an ambiguous body", () => {
++    const doc = JSON.parse(simple) as Doc;
++    const id = doc.pages![0].id;
++    const authored = makeSection(doc, id, "hero", "panel", "multiple", "form");
++    authored.children![1].children![0].props!.submitLabel = "Register as a mentor";
++    expect(heroCompositionState(doc, id, authored)).toEqual({ composition: "form", replaceable: false });
++    expect(changeUnmodifiedHeroComposition(doc, id, authored, "text")).toBeNull();
++    const duplicate = makeSection(doc, id, "hero", "panel", "multiple", "form");
++    duplicate.children!.push(duplicate.children![1]);
++    expect(changeUnmodifiedHeroComposition(doc, id, duplicate, "slider")).toBeNull();
++  });
++
+   it("defines eight separate frame identifiers for every category", () => {
+     const start = JSON.parse(simple) as Doc;
+     const id = start.pages![0].id;
+diff --git a/frontend/src/studio/sectionModel.ts b/frontend/src/studio/sectionModel.ts
+index ef0eecc..3dfc5a5 100644
+--- a/frontend/src/studio/sectionModel.ts
++++ b/frontend/src/studio/sectionModel.ts
+@@ -1,5 +1,5 @@
+ import { writeGallery, type GalleryDraft } from "./galleryModel";
+-import { formatPath, getNode, insert, parsePath, remove, setProp, type DNode, type Doc } from "./doc";
++import { formatPath, getNode, insert, parsePath, remove, setProp, updateNode, type DNode, type Doc } from "./doc";
+ 
+ export const sectionCategories = ["hero", "image-text", "features", "cards", "gallery", "testimonials", "pricing", "team", "logos", "steps", "faq", "contact", "cta", "blog", "events", "footer"] as const;
+ export const sectionFrames = ["stack", "center", "left", "right", "panel", "band", "compact", "editorial"] as const;
+@@ -21,7 +21,9 @@ export function sectionSelection(doc: Doc, path: string) {
+   }
+ }
+ 
+-export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft) {
++export type HeroBodyEdit = (doc: Doc, current: DNode) => DNode | null;
++
++export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) {
+   // Autosave advances revision but preserves node reference. If anything
+   // relocated/replaced this path while the dialog was open, do not guess.
+   if (getNode(doc, anchor) !== original) return null;
+@@ -41,6 +43,12 @@ export function applySectionFrame(doc: Doc, anchor: string, original: DNode, fra
+     const parent = formatPath({ ...where, indexes: where.indexes.slice(0, -1) });
+     return insert(remove(arranged, anchor), parent, writeGallery(current, gallery), index)?.doc ?? null;
+   }
++  if (heroBody) {
++    const current = getNode(arranged, anchor);
++    if (!current) return null;
++    const next = heroBody(arranged, current);
++    return next ? updateNode(arranged, anchor, () => next) : null;
++  }
+   return arranged;
+ }
+ 
