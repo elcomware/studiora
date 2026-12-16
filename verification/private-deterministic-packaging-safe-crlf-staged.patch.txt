@@ -1,0 +1,100 @@
+diff --git a/.github/workflows/installed-alpha.yml b/.github/workflows/installed-alpha.yml
+index 75e7b55..fca74a0 100644
+--- a/.github/workflows/installed-alpha.yml
++++ b/.github/workflows/installed-alpha.yml
+@@ -41,6 +41,8 @@ jobs:
+         with: { go-version-file: go.mod }
+       - uses: oven-sh/setup-bun@v2
+         with: { bun-version: "1.4.5" }
++      - uses: actions/setup-node@v4
++        with: { node-version: "22.23.5" }
+       - name: Install Linux native and package verification tools
+         run: |
+           sudo apt-get -o Acquire::Retries=3 update
+@@ -52,7 +54,23 @@ jobs:
+           set -euo pipefail
+           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+           printf 'source tree '; git rev-parse 'HEAD^{tree}'
+-          (cd frontend && bun install --frozen-lockfile && bun run build)
++          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" TZ=UTC LC_ALL=C.UTF-8
++          printf 'Linux packaging source epoch %s\n' "$SOURCE_DATE_EPOCH"
++          gcc --version | sed -n '1p'
++          ld --version | sed -n '1p'
++          pkg-config --modversion gtk4 webkitgtk-6.0 glib-2.0
++          dpkg-query -W libgtk-4-dev libwebkitgtk-6.0-dev libc6
++          node --version
++          bun --version
++          go env CC CGO_CFLAGS CGO_LDFLAGS
++          (
++            cd frontend
++            bun install --frozen-lockfile
++            bun run build
++            test -s dist/.vite/manifest.json
++            printf 'Linux frontend embedded file manifest SHA256: '
++            find dist -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum
++          )
+           mkdir -p bin
+           CGO_ENABLED=1 GOARCH=amd64 go build -buildvcs=true -tags production -trimpath -ldflags="-s -w" -o bin/studiora .
+           go version -m bin/studiora | tee "$RUNNER_TEMP/studiora-linux-build-info"
+@@ -128,6 +146,27 @@ jobs:
+           $PSNativeCommandUseErrorActionPreference = $true
+           if ((git rev-parse HEAD) -ne $env:SOURCE_COMMIT) { throw 'checkout does not match the selected source SHA' }
+           Write-Output ('source tree ' + (git rev-parse 'HEAD^{tree}'))
++          # The verified Windows executable used CRLF. If the checkout is
++          # LF, existing files can stay untouched by checkout-index --force.
++          # Use a second empty runner worktree instead of rewriting any file.
++          $buildRoot = (Get-Location).Path
++          $eol = git ls-files --eol -- main.go
++          if ($eol -notmatch 'w/crlf') {
++            git config --local core.autocrlf true
++            $buildRoot = Join-Path $env:RUNNER_TEMP "studiora-crlf-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
++            if (Test-Path -LiteralPath $buildRoot) { throw 'Refusing to replace an existing build checkout' }
++            git worktree add --detach $buildRoot $env:SOURCE_COMMIT
++            Set-Location -LiteralPath $buildRoot
++            $eol = git ls-files --eol -- main.go
++          }
++          if ((git rev-parse HEAD) -ne $env:SOURCE_COMMIT -or $eol -notmatch 'w/crlf' -or (git status --porcelain)) {
++            throw "Expected a clean CRLF source checkout at the selected SHA: $eol"
++          }
++          Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value "STUDIORA_WINDOWS_BUILD_ROOT=$buildRoot"
++          $epoch = [long](git show -s --format=%ct HEAD)
++          $env:SOURCE_DATE_EPOCH = $epoch.ToString([System.Globalization.CultureInfo]::InvariantCulture)
++          $packageTime = [DateTimeOffset]::FromUnixTimeSeconds($epoch).UtcDateTime
++          Write-Output "Windows packaging source epoch $epoch"
+           choco install nsis --version=3.12.0 --yes --no-progress
+           $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+           if (!(Test-Path -LiteralPath $nsis)) { throw "Missing NSIS at $nsis" }
+@@ -151,15 +190,32 @@ jobs:
+           if (!$build.Contains("vcs.revision=$env:SOURCE_COMMIT") -or !$build.Contains('vcs.modified=false')) { throw 'Missing clean exact build receipt' }
+           wails3 generate webview2bootstrapper -dir (Join-Path $PWD 'build/windows/nsis')
+           $payload = (Resolve-Path bin/studiora.exe).Path
++          $bootstrapper = (Resolve-Path build/windows/nsis/MicrosoftEdgeWebview2Setup.exe).Path
++          Get-FileHash -Algorithm SHA256 -LiteralPath $nsis,$payload,$bootstrapper | Format-List Hash, Path
++          # NSIS copies input file timestamps into the installer. Normalize
++          # the two bundled payloads and require two independent invocations
++          # to produce the same full setup hash before testing installation.
++          (Get-Item -LiteralPath $payload).LastWriteTimeUtc = $packageTime
++          (Get-Item -LiteralPath $bootstrapper).LastWriteTimeUtc = $packageTime
++          $setup = Join-Path $PWD 'bin/studiora-amd64-installer.exe'
++          $observed = @()
+           Push-Location build/windows/nsis
+           try {
+-            & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_AMD64_BINARY=$payload" project.nsi
++            for ($run = 1; $run -le 2; $run++) {
++              & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_AMD64_BINARY=$payload" project.nsi
++              $observed += (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash
++            }
+           } finally { Pop-Location }
++          if ($observed[0] -ne $observed[1]) { throw 'Two deterministic setup builds did not match' }
++          Write-Output "Repeated Windows setup SHA256: $($observed[0])"
+       - name: Verify per-user Windows install and actual WebView2 save and reopen
+         shell: pwsh
+         run: |
+           $ErrorActionPreference = 'Stop'
+           $PSNativeCommandUseErrorActionPreference = $true
++          if (!$env:STUDIORA_WINDOWS_BUILD_ROOT) { throw 'Missing exact Windows build location receipt' }
++          Set-Location -LiteralPath $env:STUDIORA_WINDOWS_BUILD_ROOT
++          if ((git rev-parse HEAD) -ne $env:SOURCE_COMMIT) { throw 'Installer source changed before verification' }
+           $installers = @(Get-ChildItem bin -Filter 'studiora-*-installer.exe' -File)
+           if ($installers.Count -ne 1) { throw 'Expected exactly one unsigned NSIS payload' }
+           $setup = $installers[0]
