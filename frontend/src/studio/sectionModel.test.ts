@@ -1,7 +1,7 @@
 import simple from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it } from "vitest";
-import { getNode, setProp, type Doc } from "./doc";
-import { makeSection, sectionPreview } from "./sectionCatalog";
+import { getNode, setProp, type DNode, type Doc } from "./doc";
+import { changeHeroCompositionKeepingAuthoredBody, changeUnmodifiedHeroComposition, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
 import { applySectionFrame, insertSection, sectionCategories, sectionFrames, sectionSelection } from "./sectionModel";
 
 describe("section presets use the site's editable content tree", () => {
@@ -43,6 +43,79 @@ describe("section presets use the site's editable content tree", () => {
     const footer = makeSection(start, id, "footer", "band");
     expect(footer.children?.[0]?.children?.[0]).toBe(logo);
     expect(sectionPreview(start, id, footer, true)?.pages?.find(p => p.id === id)?.nodes?.[0]).toBe(footer);
+  });
+
+  it("switches a stock Hero body without rewriting the authored lead, action or extras", () => {
+    const doc = JSON.parse(simple) as Doc;
+    const id = doc.pages![0].id;
+    const node = makeSection(doc, id, "hero", "left", "multiple", "form");
+    const [lead, body, action] = node.children!;
+    lead.children![0].props!.text = "A unique authored heading";
+    action.children![0].props!.url = "https://example.org/visit";
+    const extra = { type: "image", props: { src: "assets/unchanged.webp", caption: "Keep the authored image" } };
+    node.children!.push(extra);
+    expect(heroCompositionState(doc, id, node)).toEqual({ composition: "form", replaceable: true, canKeepBody: false });
+    const changed = changeUnmodifiedHeroComposition(doc, id, node, "text")!;
+    expect(changed.children).toEqual([lead, action, extra]);
+    expect(changed.children?.[0]).toBe(lead);
+    expect(changed.children?.[1]).toBe(action);
+    expect(changed.children?.[2]).toBe(extra);
+    expect(node.children?.[1]).toBe(body);
+    const restoredShape = changeUnmodifiedHeroComposition(doc, id, changed, "slider")!;
+    expect(restoredShape.children?.[1]?.children?.[0]?.type).toBe("slideshow");
+    expect(restoredShape.children?.[2]).toBe(action);
+  });
+
+  it("never replaces authored Hero body content or an ambiguous body", () => {
+    const doc = JSON.parse(simple) as Doc;
+    const id = doc.pages![0].id;
+    const authored = makeSection(doc, id, "hero", "panel", "multiple", "form");
+    authored.children![1].children![0].props!.submitLabel = "Register as a mentor";
+    expect(heroCompositionState(doc, id, authored)).toEqual({ composition: "form", replaceable: false, canKeepBody: true });
+    expect(changeUnmodifiedHeroComposition(doc, id, authored, "text")).toBeNull();
+    const duplicate = makeSection(doc, id, "hero", "panel", "multiple", "form");
+    duplicate.children!.push(duplicate.children![1]);
+    expect(changeUnmodifiedHeroComposition(doc, id, duplicate, "slider")).toBeNull();
+  });
+
+
+  it("retains a customized Hero body as one ordinary row and never accumulates copies", () => {
+    const doc = JSON.parse(simple) as Doc;
+    const id = doc.pages![0].id;
+    const node = makeSection(doc, id, "hero", "right", "multiple", "form", { secondaryPage: "contact" });
+    const [lead, body, actions] = node.children!;
+    body.props = { ...body.props, anchor: "keep-contact", background: "#204066" };
+    const form = body.children![0];
+    form.props!.submitLabel = "Send my own registration";
+    const photo: DNode = { type: "image", props: { src: "assets/real-supplied.webp", caption: "Our people" } };
+    body.children!.push(photo);
+    const extra: DNode = { type: "paragraph", props: { text: "Independent addition" } };
+    node.children!.push(extra);
+    expect(actions.children?.map(n => n.props?.page)).toEqual(["about", "contact"]);
+    const state = heroCompositionState(doc, id, node);
+    expect(state.canKeepBody).toBe(true);
+    expect(changeHeroCompositionKeepingAuthoredBody(doc, id, node, state.composition)).toBe(node);
+    const next = changeHeroCompositionKeepingAuthoredBody(doc, id, node, "text")!;
+    const [newLead, newActions, newExtra, retained] = next.children!;
+    expect(newLead).toBe(lead);
+    expect(newActions).toBe(actions);
+    expect(newExtra).toBe(extra);
+    expect(retained.props).toEqual({ anchor: "keep-contact", background: "#204066" });
+    expect(retained.children).toBe(body.children);
+    expect(retained.children?.[0]).toBe(form);
+    expect(retained.children?.[1]).toBe(photo);
+    expect(body.props.sectionSlot).toBe("body");
+    const again = changeHeroCompositionKeepingAuthoredBody(doc, id, next, "slider")!;
+    expect(again.children?.[1]?.children?.[0]?.type).toBe("slideshow");
+    expect(again.children?.filter(n => n.props?.anchor === "keep-contact")).toEqual([retained]);
+    expect(again.children?.[again.children.length - 1]).toBe(retained);
+
+    const added = insertSection(doc, id, node)!;
+    const stale = setProp(added.doc, added.path + "/1/0", "submitLabel", "Another newer registration");
+    expect(applySectionFrame(stale, added.path, node, "band", undefined, undefined, undefined,
+      (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, id, current, "text"))).toBeNull();
+    expect(changeHeroCompositionKeepingAuthoredBody(doc, id, { ...node, children: [...node.children!, body] }, "text")).toBeNull();
+    expect(changeHeroCompositionKeepingAuthoredBody(doc, id, { ...node, children: [lead, { ...body, type: "heading" }, actions] }, "text")).toBeNull();
   });
 
   it("defines eight separate frame identifiers for every category", () => {

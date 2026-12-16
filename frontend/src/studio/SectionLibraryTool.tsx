@@ -3,8 +3,8 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
 import { ToolDraftActions } from "./ToolDialog";
 import type { DNode, Doc } from "./doc";
-import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
-import { heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
+import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
+import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
 import GalleryFields from "./GalleryFields";
 import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
 import PricingComparisonFields from "./PricingComparisonFields";
@@ -13,18 +13,23 @@ import "./section-library.css";
 
 const noSelection = () => {};
 
-export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose }: {
+export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns }: {
   doc: Doc; projectId: string; pageId: string;
   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
-  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft) => boolean;
+  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
   onClose: () => void;
+  onOpenHeroPatterns: () => void;
 }) {
   const { text } = useText();
   const radioName = useId();
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
   const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
-  const [heroComposition, setHeroComposition] = useState<HeroComposition>("standard");
+  const currentHero = useMemo(() => existing?.category === "hero" ? heroCompositionState(doc, pageId, existing.node) : undefined, [doc, existing, pageId]);
+  const [heroComposition, setHeroComposition] = useState<HeroComposition>(() => currentHero?.composition ?? "standard");
+  const heroLocked = !!currentHero && !currentHero.replaceable && !currentHero.canKeepBody;
+  const changingHero = !!currentHero && !heroLocked && currentHero.composition !== heroComposition;
+  const retainingHero = changingHero && currentHero?.canKeepBody;
   const [heroBadge, setHeroBadge] = useState("");
   const [heroSecondary, setHeroSecondary] = useState("");
   const [originalPricing] = useState(() => readPricing(existing?.node.props?.pricingData));
@@ -50,8 +55,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
           ...(pricingData ? { pricingData } : {}) } }
       : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
-    return sectionPreview(doc, pageId, galleryActive ? writeGallery(node, gallery) : node, original);
-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
+    const composed = changingHero ? changeHeroCompositionKeepingAuthoredBody(doc, pageId, node, heroComposition) ?? node : node;
+    return sectionPreview(doc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
+  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
 
   return <div className="section-library">
     <aside className="section-library-options">
@@ -71,15 +77,23 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           <option value="single">{text("sections.faqSingle")}</option>
         </select>
       </label>}
-      {category === "hero" && !existing && <label className="section-library-category">
+      {category === "hero" && <label className="section-library-category">
         <span>{text("sections.heroComposition")}</span>
-        <select value={heroComposition} onChange={event => {
+        <select value={heroComposition} disabled={heroLocked}
+          aria-describedby={heroLocked || retainingHero ? `${radioName}-custom-hero` : undefined} onChange={event => {
           const next = heroCompositions.find(key => key === event.target.value);
           if (next) setHeroComposition(next);
         }}>
           {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
         </select>
       </label>}
+      {(heroLocked || retainingHero) && <p id={`${radioName}-custom-hero`} className="section-library-note">
+        {text(retainingHero ? "sections.retainHeroBody" : "sections.customHeroBodyProtected")}
+      </p>}
+      {category === "hero" && !existing && <>
+        <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
+        <p className="section-library-note">{text("sections.heroPatternsSeparate")}</p>
+      </>}
       {category === "hero" && !existing && <details className="section-library-hero-extras">
         <summary>{text("sections.heroExtras")}</summary>
         <label className="section-library-category">
@@ -160,7 +174,8 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           latest => {
             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
             return galleryActive ? writeGallery(node, gallery) : node;
-          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined))}>
+          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined, changingHero
+            ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined))}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
       </ToolDraftActions>

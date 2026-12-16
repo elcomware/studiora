@@ -1538,11 +1538,15 @@ export function Studio(props: StudioProps) {
               }} />
             ) : tool.panel === "section-library" ? (
               tool.pageId && <SectionLibraryTool doc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
-                existing={tool.section} onClose={() => setTool(null)} onApply={(frame, create, faqMode, pricingData, gallery) => {
+                existing={tool.section} onClose={() => setTool(null)}
+                onOpenHeroPatterns={() => {
+                  if (!tool.section && tool.pageId && tool.pageId === page?.id)
+                    setTool({ panel: "hero-patterns", pageId: tool.pageId });
+                }} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
                   const latest = docRef.current;
                   if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
                   if (tool.section) {
-                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode, pricingData, gallery);
+                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode, pricingData, gallery, heroBody);
                     if (!result) return false;
                     if (result !== latest) edit(result);
                   } else {
