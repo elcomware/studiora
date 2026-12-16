@@ -133,6 +133,7 @@ func layoutCSS(d *design.Document) string {
 	if usesType(d, design.NodeList) {
 		b.WriteString(":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }\n")
 		b.WriteString(stylecss.ListMarkerCSS())
+		b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOpts.Vars.Color))
 	}
 	if usesType(d, design.NodeQuote) {
 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +

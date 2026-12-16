@@ -10,6 +10,20 @@ assert.match(postID, /^\d+$/);
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.STUDIORA_E2E_CHROMIUM });
   try {
+    const visitor = await browser.newPage();
+    const assertMarkerAppearance = async () => {
+      const item = visitor.locator("#fresh-nested-list > li").first();
+      await item.waitFor({ state: "visible" });
+      const colors = await item.evaluate((element) => {
+        const copy = getComputedStyle(element), marker = getComputedStyle(element, "::marker");
+        return [copy.color, marker.color, parseFloat(marker.fontSize) / parseFloat(copy.fontSize)];
+      });
+      assert.notEqual(colors[0], colors[1], "normal text must not inherit the marker colour");
+      assert.equal(colors[1], "rgb(56, 88, 233)", "stock WordPress marker must use the theme palette");
+      assert.ok(Math.abs(colors[2] - 1.25) < 0.01, "stock WordPress marker size must remain relative to normal text");
+    };
+    await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+    await assertMarkerAppearance();
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -230,6 +244,9 @@ assert.match(postID, /^\d+$/);
       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
+    await visitor.reload();
+    await assertMarkerAppearance();
+    console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
   } finally {
     await browser.close();
   }

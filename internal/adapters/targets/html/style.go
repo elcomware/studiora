@@ -269,6 +269,7 @@ body > :not(.skip-link) + *,
 	b.WriteString(stylecss.WaveDividerCSS(".separator:where(.is-style-wave)"))
 	nodeRules(&b, d, preview)
 	b.WriteString(stylecss.ListMarkerCSS())
+	b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOptions(preview).Vars.Color))
 	b.WriteString(stylecss.BackgroundVideoCSS)
 	b.WriteString(stylecss.ImageTextCSS(d))
 	b.WriteString(stylecss.SectionCSS(d))

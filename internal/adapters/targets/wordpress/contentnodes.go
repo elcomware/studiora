@@ -43,7 +43,7 @@ func (w *blockWriter) list(n design.Node) {
 		attrs["type"] = numberStyle
 		style = ` style="list-style-type:` + esc(numberStyle) + `"`
 	}
-	marker := stylecss.ListMarkerClass(n)
+	marker := strings.TrimSpace(join(stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, w.doc.Tokens)))
 	if marker != "" {
 		attrs["className"] = marker
 	}

@@ -325,6 +325,14 @@ describe("tokens", () => {
     expect(tokenUses(withProp, "fontSizes", "zz-size")).toBe(1);
   });
 
+  it("counts a colour token used only by a list marker", () => {
+    const d = simple();
+    const selection = insert(d, "page:home", { type: "list", props: { markerColor: "accent" }, children: [
+      { type: "list-item", props: { text: "Keep my marker colour" } },
+    ] })!;
+    expect(tokenUses(selection.doc, "colors", "accent")).toBe(tokenUses(d, "colors", "accent") + 1);
+  });
+
   it("tokenUses counts spacing words, the page body and element defaults", () => {
     let d = setProp(simple(), "page:about/0", "padding@desktop", "md 2rem");
     d = setStyleToken(d, "body", "margin", "0 md");

@@ -280,6 +280,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     fail "imported native grid groups did not preserve authored reading order"
   [[ $imported == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
     fail "imported native nested lists did not preserve authored reading order"
+  [[ $imported == *'studiora-marker-color-accent studiora-marker-size-large'* ]] ||
+    fail "the actual portable import lost native list marker colour or size"
+  pass "native list marker colour and size survived portable import"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -310,6 +313,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     pass "native Grid Groups import, edit, save and reopen in WordPress"
     [[ $edited == *'id="fresh-nested-list"'*'Parent native list item'*'Edited first nested native item'*'Second nested native item'*'Following native list item'* ]] ||
       fail "native list words or nesting were lost after WordPress editing"
+    [[ $edited == *'studiora-marker-color-accent studiora-marker-size-large'* ]] ||
+      fail "native list marker colour and size did not survive block editor save"
+    pass "marker colour and size survived actual WordPress block editor save and reopen"
     pass "native nested List and List Item blocks import, edit, save and reopen in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
