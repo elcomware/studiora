@@ -1,0 +1,11 @@
+# Studiora private-alpha gate (distinct from the story catalogue)
+
+No public binary/artifact/tag. A partial story or older installer receipt cannot certify the current release. This checklist does not redefine 1.0 Must or silently defer agreed work.
+
+- [ ] Agreed application scope passes the per-story/phase gates with exact Git receipts. Continue standalone unfinished story work and keep the original catalogue plus an evidence delta. Do not say a target fallback is parity.
+- [ ] Full exact push and PR browser and stock-CMS suites and real native proof on the final source. At 18:01 UTC the current integration is still gated by #47's exact stock/browser jobs; actual SIGTERM recovery review/save passed native on 5f35c9d.
+- [x] Scripted Linux/WebKitGTK M1: one OS-selected folder, actual project/create/edit/new About page, real guest WordPress preview/Stop, native UI WordPress theme + WXR and Static HTML archives, normal close, then install/import those exact files on fresh stock WordPress. [Actual receipt](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933), diagnostic a47c319 against 9e9ee1f; this checks the automated flow, not a final build. 
+- [ ] Literal manual M1, recorded separately on the exact target app. While preview is up, edit and recheck the live guest update; save, export, verify exact import and reopen. [Runbook and existing evidence](m1-uninterrupted-native-run.md). No manual pass or Windows workflow inferred from the Linux scripted one.
+- [ ] Final Windows package really installs on clean Windows, opens on WebView2, edits/saves/closes/reopens normally, and the whole setup + installed EXE have SHA256 tied to exact final source. Existing old receipt and exact older EXE reconstruction do not prove the current package.
+- [ ] Final Linux package really installs on clean Linux, opens on WebKitGTK, edits/saves/closes/reopens normally, and the full declared package + installed executable hashes match the actual tested final source. Existing old result is not the current package.
+- [ ] Privately obtain those exact package bytes and verify whole SHA256 before private upload/copy. [Older reconstruction constraints](private-reconstruction-proof.md). Publish neither raw nor encrypted files via public repo. No spending/account or shared-preview changes.
