@@ -1,0 +1,114 @@
+diff --git a/frontend/e2e/faq-mode.spec.ts b/frontend/e2e/faq-mode.spec.ts
+index 401b4c2..c7c2af8 100644
+--- a/frontend/e2e/faq-mode.spec.ts
++++ b/frontend/e2e/faq-mode.spec.ts
+@@ -54,3 +54,55 @@ test("FAQ preview applies native single-answer behavior and keeps independent gr
+   expect(groupB).toBeTruthy();
+   expect(groupB).not.toBe(groupA);
+ });
++
++test("a save receipt does not close an answer in the already open FAQ preview", async ({ page }) => {
++  await page.setViewportSize({ width: 1920, height: 1000 });
++  await page.goto("/");
++  await createProject(page, "FAQ preview across save receipt");
++  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
++  const openMultiple = async () => {
++    await page.getByRole("tab", { name: "Components", exact: true }).click();
++    await page.locator('[data-command="section-library"]').click();
++    await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("faq");
++    await dialog.getByRole("combobox", { name: "Answer behavior", exact: true }).selectOption("multiple");
++  };
++  let release!: () => void;
++  let stored!: () => void;
++  const receiptHeld = new Promise<void>(resolve => { stored = resolve; });
++  const gate = new Promise<void>(resolve => { release = resolve; });
++  await page.route("**/call/2022586983", async route => {
++    const receipt = await route.fetch();
++    stored();
++    await gate;
++    await route.fulfill({ response: receipt });
++  });
++  try {
++    await openMultiple();
++    await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
++    await receiptHeld;
++    await openMultiple();
++    const answers = dialog.frameLocator("iframe.template-preview-frame").locator("details");
++    await expect(answers).toHaveCount(3);
++    await expect(answers.first()).not.toHaveAttribute("name");
++    await answers.first().locator("summary").press("Enter");
++    await expect(answers.first()).toHaveAttribute("open", "");
++    await answers.nth(1).locator("summary").press("Enter");
++    await expect(answers.nth(1)).toHaveAttribute("open", "");
++    const redraw = page.waitForRequest(request => request.method() === "POST" &&
++      request.url().endsWith("/.studiora-canvas.html") && (request.postData() ?? "").includes("section-preview"),
++      { timeout: 1200 }).catch(error => {
++        if (error.name !== "TimeoutError") throw error;
++        return null;
++      });
++    const received = page.waitForResponse(response => response.url().endsWith("/call/2022586983"));
++    release();
++    expect((await received).ok()).toBe(true);
++    // The server acknowledgement must not request a new preview or reset the open disclosures.
++    expect(await redraw).toBeNull();
++    await expect(answers.first()).toHaveAttribute("open", "");
++    await expect(answers.nth(1)).toHaveAttribute("open", "");
++  } finally {
++    release();
++    await page.unroute("**/call/2022586983");
++  }
++});
+diff --git a/frontend/src/studio/SectionLibraryTool.tsx b/frontend/src/studio/SectionLibraryTool.tsx
+index 55908e6..d05a67c 100644
+--- a/frontend/src/studio/SectionLibraryTool.tsx
++++ b/frontend/src/studio/SectionLibraryTool.tsx
+@@ -25,8 +25,8 @@ function heldTitle(node: DNode): string | undefined {
+   }
+ }
+ 
+-export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
+-  doc: Doc; projectId: string; pageId: string;
++export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
++  doc: Doc; previewDoc: Doc; projectId: string; pageId: string;
+   existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
+   onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
+   onClose: () => void;
+@@ -80,16 +80,20 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+   };
+   const secondaryDestinations = category === "hero" && !existing ? heroSecondaryDestinations(doc, pageId) : [];
+   const validSecondary = !heroSecondary || secondaryDestinations.some(page => page.id === heroSecondary);
++  // The rendered canvas snapshot changes on an edit, not a save receipt.
++  // Keep the live Doc for exact tray writes without rebuilding this preview.
+   const preview = useMemo(() => {
+     const node = existing
+       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
+           ...(pricingData ? { pricingData } : {}) } }
+-      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+-    const parked = parkSelected && parking && existing ? getNode(parking, existing.anchor) : undefined;
++      : makeSection(previewDoc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
++    const proposed = parkSelected && existing
++      ? planParkHeroBody(previewDoc, existing.anchor, existing.node, heroComposition, entryID) : null;
++    const parked = proposed && existing ? getNode(proposed, existing.anchor) : undefined;
+     const composed = parked ? { ...parked, props: node.props } :
+-      changingHero ? changeHeroCompositionKeepingAuthoredBody(doc, pageId, node, heroComposition) ?? node : node;
+-    return sectionPreview(doc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
+-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original, parking, parkSelected]);
++      changingHero ? changeHeroCompositionKeepingAuthoredBody(previewDoc, pageId, node, heroComposition) ?? node : node;
++    return sectionPreview(previewDoc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
++  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original, entryID, parkSelected]);
+ 
+   return <div className="section-library">
+     <aside className="section-library-options" ref={disableWhileSaving}>
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 209183e..db672d6 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1717,7 +1717,7 @@ export function Studio(props: StudioProps) {
+                 return true;
+               }} />
+             ) : tool.panel === "section-library" ? (
+-              tool.pageId && <SectionLibraryTool doc={doc} projectId={ws.manifest.id} pageId={tool.pageId}
++              tool.pageId && <SectionLibraryTool doc={doc} previewDoc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
+                 existing={tool.section} onClose={dismissTool}
+                 trayBusy={trayBusy} onCommitTray={commitSectionTray}
+                 onOpenHeroPatterns={() => {
