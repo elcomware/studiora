@@ -46,6 +46,10 @@ Exact draft `10e48efe`: both CI runs 6/6, 120 browser cases per run, release 3/3
 
 A package receipt does not close the Phase 5 backlog. Continue targeted authoring follow-ups, beginning with LOG-015 (a visible/consistent section action, unambiguous draft copy, divider chooser polish). Keep the difference explicit between a shipped baseline, a fully tested user story, and a target-specific fallback. Private package transfer and the full alpha decision remain open.
 
+### 2026-12-16 15:16 UTC — first exact merged installed receipts (not release)
+
+[Main's two clean install jobs](https://github.com/elcomware/studiora/actions/runs/49829678382) passed on `06aac9d759855c15452ff1c97c53154bb0e7f99c`. Windows saved the complete real WebView2 keyboard edit, closed normally, and reopened the exact heading. Linux likewise saved and reopened the exact heading in the installed native canvas. SHA256 (package / binary): Windows `d32d7b503ba937d1aca8edd234bcabbe2a61d40919b363324c5cc79feb937409` / `69fe71d66383ee40cda637358faf66faaf39ca6fff09c27e691c58b251379686`; Linux `af539ec5c7b13d5ea3a036064fe769606fc9c747e26ff65b89603d8eb3ac4288` / `60e2133b2491d004827b0fbcb6fedcc01eee2b60b18f7ccfce6e16aebfa56018`. Runner-local files only. Full Phase 5, private transfer and subsequent candidate acceptance remain open. See [Phase 5 follow-up](../verification/phase-5-follow-up.md).
+
 | ID | Phase · status | Finding / decision needed | Evidence and current next action | Reviewer response / evidence | Resolution / verification |
 |---|---|---|---|---|---|
 | LOG-001 | 0 · Landed | Draft #19 must pass its exact-head gate before landing. | [PR #19](https://github.com/elcomware/studiora/pull/19) includes main at `ed8de89`. Commit `615ec3e` fixes formatting and adds failing-only REST diagnostics. Inspect results, not just the badge. | Agreed. I confirmed all 11 jobs green on `a8f63cb` and the merge in `51cf252`. | All 11 jobs passed on `a8f63cb`; verified merge `51cf252` into main. |
