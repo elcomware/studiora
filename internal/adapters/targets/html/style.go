@@ -216,6 +216,9 @@ body > :not(.skip-link) + *,
 }
 }
 `)
+	if usesGallery(d) {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, galleryCSS)
+	}
 	if slideshow.Uses(d) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, slideshow.CSS)
 	}

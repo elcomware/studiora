@@ -46,7 +46,7 @@ export function heroSecondaryDestinations(doc: Doc, pageId: string) {
     && page.status === "publish" && alternateLanguage(doc, page) === locale);
 }
 
-export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string): DNode {
+export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string, gallery = false): DNode {
   const page = doc.pages?.find(p => p.id === pageId);
   const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
   const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
@@ -111,6 +111,9 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
       body = items.map(citation => ({ type: "quote", props: { text: examples, cite: citation, sectionSample: "true" } }));
       break;
     case "gallery":
+      // A legacy Gallery remains the generic layout.
+      body = gallery ? [] : [grid(items.map(name => group({}, [photo(), paragraph(name)])))];
+      break;
     case "logos":
       body = [grid(items.map(name => group({}, [photo(), paragraph(name)])))];
       break;

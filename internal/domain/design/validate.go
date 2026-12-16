@@ -358,6 +358,12 @@ func (v *validator) node(path string, n Node, sc scope) {
 	}
 	switch n.Type {
 	case NodeGroup:
+		if n.Prop("galleryLayout") != "" {
+			category, _ := n.SectionLayout()
+			if category != "gallery" {
+				v.add(path, "galleryLayout belongs only to a configured gallery section")
+			}
+		}
 		if raw := n.Prop("pricingData"); raw != "" {
 			cat, _ := n.SectionLayout()
 			if cat != "pricing" {

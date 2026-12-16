@@ -913,9 +913,9 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-21** · Should · Every adapter · **Missing**  
   As a developer, when I show before and after photos, I want a slider with a handle between the two images, so that I can show results.  
   *How it works:* It works by touch, mouse and keyboard.
-- [ ] **DEV-SEC-22** · Must · Every adapter · **Missing**  
+- [ ] **DEV-SEC-22** · Must · Every adapter · **Partly built**
   As a developer, when I add a gallery, I want grid, masonry, mosaic, slider and filmstrip with a full-screen viewer, so that I manage thirty photos at once.  
-  *How it works:* Captions, order and cropping are edited in one window.
+  *How it works:* Captions, order and cropping are edited in one window. Studio and Static HTML have the five modes; the interactive full-screen viewer is in Static HTML only. WordPress and WooCommerce keep editable images in authored order with alt text and captions, but not these layouts, cropping or viewer. Drupal theme export does not install gallery content.
 - [ ] **DEV-SEC-23** · Should · Every adapter · **Missing**  
   As a developer, when I save my own section, I want to mark which parts are editable and which are fixed, so that my library is safe to hand over.  
   *How it works:* Editors see only the editable slots.

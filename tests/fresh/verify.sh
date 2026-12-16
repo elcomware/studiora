@@ -265,6 +265,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported == *'<th scope="row">Yearly rates</th><td>100 €</td><td>200 €</td>'* &&
      $imported == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* ]] ||
     fail "imported pricing lost editable billing rows or the semantic shared feature"
+  [[ $imported == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Gallery pier"'*'Native gallery pier caption'* ]] ||
+    fail "imported gallery did not preserve native photo order, alt or caption"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -284,6 +286,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
       fail "pricing edits or shared table row semantics were lost after WordPress save"
     pass "native image, disclosure, section, hero form and slideshow content edit, save and reopen in WordPress"
     pass "native pricing billing and shared scoped row headers edit, save and reopen in WordPress"
+    [[ $edited == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Edited gallery pier"'*'Edited native gallery pier caption'* ]] ||
+      fail "gallery caption, alternative text or photo order did not survive WordPress edit"
+    pass "native Gallery fallback images edit, save and reopen in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"

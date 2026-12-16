@@ -64,6 +64,9 @@ single=$(curl -fsSL "$product")
    $single == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* ]] ||
   fail "WooCommerce did not preserve the native pricing comparison"
 pass "WooCommerce renders both pricing periods and the shared scoped feature row"
+[[ $single == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Gallery pier"'*'Native gallery pier caption'* ]] ||
+  fail "WooCommerce did not preserve the native gallery photos and captions in authored order"
+pass "WooCommerce renders the Gallery fallback photos and captions in authored order"
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

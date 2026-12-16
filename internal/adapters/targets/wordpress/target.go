@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.GalleryLayout() != "" {
+					out = append(out, design.Issue{Path: np, Code: "gallery-native-images", Disposition: "fallback",
+						Message: "Gallery photos, order and captions stay in editable WordPress Image blocks. The Studio layouts, crop settings and full-screen viewer are available in Static HTML only."})
+				}
 				if _, ok := n.Pricing(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback",
 						Message: "Monthly and yearly prices are two labelled rows in an editable WordPress Table block; the billing switch is not exported."})
