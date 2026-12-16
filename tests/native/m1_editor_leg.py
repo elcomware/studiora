@@ -231,18 +231,22 @@ def gui_exports(pid, project, expected_home_text):
                 raise AssertionError(f"{kind} archive failed its integrity check")
             return [bundle.read(name) for name in members]
 
-    for target in ("WordPress", "Static HTML"):
+    for target, accessible_title, output in (
+        ("WordPress", "WordPressHome", "wordpress-content"),
+        ("Static HTML", "Static HTML", "html-site"),
+    ):
+        # GTK concatenates the WordPress Home badge and puts the
+        # description on a separate accessibility line.
         radio = wait(lambda n: n.getRoleName() == "radio button" and visible(n)
-                     and ((n.name or "") == target or (n.name or "").startswith(target + " ")),
+                     and (n.name or "").splitlines()[0:1] == [accessible_title],
                      f"{target} export target", timeout=12)
-        action = radio.queryAction()
-        if not any(action.getName(i).lower() in {"click", "press", "activate", "select"} and action.doAction(i)
-                   for i in range(action.nActions)):
-            raise AssertionError(f"No native action for the {target} export target")
+        if not radio.getState().contains(pyatspi.STATE_CHECKED):
+            click_at_visible_bounds(pid, radio.name, {"radio button"})
         wait(lambda n: n.name == "Export" and n.getRoleName() in BUTTONS and visible(n)
              and n.getState().contains(pyatspi.STATE_SENSITIVE), f"{target} compatibility enables export", timeout=20)
-        click("Export", timeout=6)
-        wait(lambda n: (n.name or "").startswith("Saved:") and visible(n), f"{target} UI export result", timeout=35)
+        click_at_visible_bounds(pid, "Export", BUTTONS)
+        eventually(lambda: len(list(exports.glob(f"{prefix}-{output}-*.zip"))) == 1,
+                   f"actual {target} archive persisted after native button click", seconds=35)
         if target == "Static HTML":
             home, page = verify("html-site", [f"{prefix}/index.html", f"{prefix}/{PAGE_SLUG}/index.html"])
             if expected_home_text not in home.decode("utf-8") or PAGE_SLUG not in home.decode("utf-8") or PAGE_NAME not in page.decode("utf-8"):
