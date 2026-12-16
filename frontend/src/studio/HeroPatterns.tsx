@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { assetRef, useAssetsContext } from "./assets";
 import type { DNode, Doc } from "./doc";
-import { heroDestination, heroPatternIds, makeHeroPattern, type HeroPatternId } from "./heroPatternModel";
+import { heroDestination, heroPatternIds, heroSecondaryDestinations, makeHeroPattern, type HeroExtras, type HeroPatternId } from "./heroPatternModel";
+import { HeroExtrasFields } from "./HeroExtrasFields";
 import { Icon } from "./icons";
 import "./hero-patterns.css";
 
@@ -28,6 +29,9 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
   const assets = useAssetsContext();
   const [current, setCurrent] = useState<HeroPatternId | null>(null);
   const [failed, setFailed] = useState(false);
+  const [extras, setExtras] = useState<HeroExtras>({});
+  const destinations = heroSecondaryDestinations(doc, pageId);
+  const validSecondary = !extras.secondaryPage || destinations.some(page => page.id === extras.secondaryPage);
   const waiting = useRef(false);
   const alive = useRef(false);
   const savedMedia = useRef<Partial<Record<Media, string>>>({});
@@ -42,13 +46,14 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
   }, []);
 
   async function choose(id: HeroPatternId) {
-    if (waiting.current) return;
+    if (waiting.current || !validSecondary) return;
     waiting.current = true;
     setCurrent(id);
     setFailed(false);
     const request = new AbortController();
     controller.current = request;
     const intendedPage = pageId;
+    const intendedExtras = extras;
     const add = async (key: Media) => {
       const existing = savedMedia.current[key];
       if (existing) return existing;
@@ -72,7 +77,9 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
       const video = id === "cinematic" ? await add("motion") : undefined;
       const target = latest.current;
       if (!alive.current || target.pageId !== intendedPage) return;
-      target.onChoose(makeHeroPattern(id, target.doc, intendedPage, { poster, video }));
+      if (intendedExtras.secondaryPage && !heroSecondaryDestinations(target.doc, intendedPage)
+        .some(page => page.id === intendedExtras.secondaryPage)) return;
+      target.onChoose(makeHeroPattern(id, target.doc, intendedPage, { poster, video }, intendedExtras));
     } catch {
       if (alive.current) setFailed(true);
     } finally {
@@ -84,6 +91,7 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
   return <div className="hero-pattern-picker">
     <p className="hero-pattern-intro">{text("heroes.intro")}</p>
     {!heroDestination(doc, pageId) && <p className="hero-pattern-link-note">{text("heroes.linkHint")}</p>}
+    <HeroExtrasFields value={extras} pages={destinations} disabled={current !== null} onChange={setExtras} />
     <ul className="hero-pattern-list" aria-busy={current !== null}>
       {heroPatternIds.map((id) => {
         const item = previews[id];
@@ -92,7 +100,7 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
             type="button"
             className="hero-pattern-choice"
             data-hero-pattern={id}
-            disabled={(current !== null && current !== id) || (item.poster !== null && !assets)}
+            disabled={!validSecondary || (current !== null && current !== id) || (item.poster !== null && !assets)}
             aria-disabled={current === id || undefined}
             onClick={() => { void choose(id); }}
           >

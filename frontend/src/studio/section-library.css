@@ -2,9 +2,6 @@
 .section-library-options { display: grid; align-content: start; gap: 12px; min-width: 0; }
 .section-library-category { display: grid; gap: 4px; font-weight: 600; }
 .section-library-category :is(select,input) { min-width: 0; width: 100%; }
-.section-library-hero-extras { min-inline-size: 0; }
-.section-library-hero-extras > summary { cursor: pointer; font-weight: 600; }
-.section-library-hero-extras > .section-library-category { margin-block-start: 8px; }
 .section-library-frames { margin: 0; padding: 4px 0 0; border: 0; min-width: 0; }
 .section-library-frames legend { padding: 0; font-weight: 600; }
 .section-library-frame { position: relative; display: block; margin-block: 2px; }

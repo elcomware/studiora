@@ -121,3 +121,94 @@ test("the French Divider gallery is reachable by keyboard and cancels at three w
     await expect(canvas.locator("[data-divider-style]")).toHaveCount(0);
   }
 });
+
+test("keyboard divider replacement preserves author dimensions and spacing until one explicit Apply", async ({ page }) => {
+  await page.setViewportSize({width:1366,height:850});
+  await page.goto("/");
+  await createProject(page, "Divider author settings");
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const elements = page.getByRole("tab", {name:"Elements",exact:true});
+  const command = page.locator('[data-command="divider-gallery"]');
+  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
+  const family = picker.getByRole("combobox", {name:"Divider family",exact:true});
+  await elements.click();
+  await command.press("Enter");
+  await family.selectOption("icons");
+  await picker.getByRole("button", {name:"Star emblem",exact:true}).press("Enter");
+  await picker.getByRole("textbox", {name:"Width",exact:true}).fill("64%");
+  await picker.getByRole("textbox", {name:"Gap around the center",exact:true}).fill("1.5rem");
+  await picker.getByRole("combobox", {name:"Alignment",exact:true}).selectOption("end");
+  await picker.getByRole("combobox", {name:"Colour",exact:true}).selectOption("accent");
+  await picker.getByRole("button", {name:"Insert divider",exact:true}).press("Enter");
+  const original = canvas.locator(".divider-kind-icon");
+  await expect(original).toHaveCount(1);
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  let writes = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
+  });
+  await original.click();
+  await elements.click();
+  await command.press("Enter");
+  await family.selectOption("text");
+  await picker.getByRole("button", {name:"Interlude",exact:true}).focus();
+  await page.keyboard.press("ArrowRight");
+  const next = picker.getByRole("button", {name:"Chapter marker",exact:true});
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute("aria-pressed","true");
+  await expect(picker.getByRole("textbox", {name:"Width",exact:true})).toHaveValue("64%");
+  await expect(picker.getByRole("textbox", {name:"Gap around the center",exact:true})).toHaveValue("1.5rem");
+  await expect(picker.getByRole("combobox", {name:"Alignment",exact:true})).toHaveValue("end");
+  await expect(picker.getByRole("combobox", {name:"Colour",exact:true})).toHaveValue("accent");
+  await expect(original).toHaveCount(1);
+  expect(writes).toBe(0);
+  await picker.getByRole("button", {name:"Replace divider",exact:true}).press("Enter");
+  const replacement = canvas.locator(".divider-kind-text");
+  await expect(replacement).toHaveClass(/divider-align-end/);
+  await expect(replacement).toHaveCSS("--divider-gap","1.5rem");
+  await expect(replacement).toHaveCSS("color","rgb(56, 88, 233)");
+  await expect(replacement.getByText("Chapter I", {exact:true})).toBeVisible();
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  expect(writes).toBe(1);
+  await page.getByRole("button", {name:"Undo",exact:true}).click();
+  await expect(original).toHaveCount(1);
+  await page.getByRole("button", {name:"Redo",exact:true}).click();
+  await expect(replacement).toHaveCount(1);
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  await page.reload();
+  await expect(replacement).toHaveCSS("--divider-gap","1.5rem");
+  await expect(replacement.getByText("Chapter I", {exact:true})).toBeVisible();
+});
+
+test("replacing a spacer retains real responsive heights after reopening", async ({ page }) => {
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto("/");
+  await createProject(page, "Responsive divider spacing");
+  const elements = page.getByRole("tab", {name:"Elements",exact:true});
+  const command = page.locator('[data-command="divider-gallery"]');
+  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
+  const family = picker.getByRole("combobox", {name:"Divider family",exact:true});
+  const heights = [["Height","44px"], ["Tablet height","26px"], ["Phone height","13px"]] as const;
+  await elements.click();
+  await command.press("Enter");
+  await family.selectOption("space");
+  await picker.getByRole("button", {name:"Tight space",exact:true}).press("Enter");
+  for (const [label, value] of heights) await picker.getByRole("combobox", {name:label,exact:true}).fill(value);
+  await picker.getByRole("button", {name:"Insert divider",exact:true}).press("Enter");
+  const space = page.frameLocator("iframe.canvas").locator('.spacer[data-divider-style="space"]');
+  await expect(space).toHaveCSS("height","44px");
+  await space.click();
+  await elements.click();
+  await command.press("Enter");
+  await family.selectOption("space");
+  await picker.getByRole("button", {name:"Generous space",exact:true}).press("Enter");
+  for (const [label, value] of heights) await expect(picker.getByRole("combobox", {name:label,exact:true})).toHaveValue(value);
+  await picker.getByRole("button", {name:"Replace divider",exact:true}).press("Enter");
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  await page.reload();
+  const devices = page.locator(".device-tabs");
+  for (const [label, value] of [["Desktop","44px"], ["Tablet","26px"], ["Mobile","13px"]]) {
+    await devices.getByRole("button", {name:label,exact:true}).click();
+    await expect(space).toHaveCSS("height",value);
+  }
+});

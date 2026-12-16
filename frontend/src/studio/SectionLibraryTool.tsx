@@ -4,7 +4,9 @@ import { Canvas } from "./Canvas";
 import { ToolDraftActions } from "./ToolDialog";
 import type { DNode, Doc } from "./doc";
 import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
-import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
+import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
+import { heroSecondaryDestinations } from "./heroPatternModel";
+import { HeroExtrasFields } from "./HeroExtrasFields";
 import GalleryFields from "./GalleryFields";
 import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
 import PricingComparisonFields from "./PricingComparisonFields";
@@ -94,24 +96,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
         <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
         <p className="section-library-note">{text("sections.heroPatternsSeparate")}</p>
       </>}
-      {category === "hero" && !existing && <details className="section-library-hero-extras">
-        <summary>{text("sections.heroExtras")}</summary>
-        <label className="section-library-category">
-          <span>{text("sections.heroBadge")}</span>
-          <input type="text" value={heroBadge} maxLength={48} onChange={event => setHeroBadge(event.target.value)} />
-        </label>
-        <label className="section-library-category">
-          <span>{text("sections.heroSecondary")}</span>
-          <select value={validSecondary ? heroSecondary : ""} onChange={event => setHeroSecondary(event.target.value)}>
-            <option value="">{text("sections.heroNoSecondary")}</option>
-            {secondaryDestinations.map(page => <option key={page.id} value={page.id}>{page.title}</option>)}
-          </select>
-        </label>
-        {!validSecondary && <p className="section-library-error" role="alert">
-          {text("sections.heroSecondaryChanged")}{" "}
-          <button type="button" onClick={() => setHeroSecondary("")}>{text("sections.heroNoSecondary")}</button>
-        </p>}
-      </details>}
+      {category === "hero" && !existing && <HeroExtrasFields pages={secondaryDestinations}
+        value={{ badge: heroBadge, secondaryPage: heroSecondary }}
+        onChange={extras => { setHeroBadge(extras.badge ?? ""); setHeroSecondary(extras.secondaryPage ?? ""); }} />}
       {galleryActive && <label className="section-library-category">
         <span>{text("sections.galleryLayout")}</span>
         <select value={gallery.layout} onChange={event => {

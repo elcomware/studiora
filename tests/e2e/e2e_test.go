@@ -138,6 +138,9 @@ func TestStudioInBrowser(t *testing.T) {
 	if matched, _ := regexp.MatchString(spec, "e2e/hero-composition.spec.ts"); matched {
 		assertRetainedHeroExports(t, parent)
 	}
+	if matched, _ := regexp.MatchString(spec, "e2e/hero-patterns.spec.ts"); matched {
+		assertCinematicHeroExports(t, parent)
+	}
 	// Alternate specs use the same entry point but do not own these files.
 	if spec != "" && spec != "e2e/studio.spec.ts" {
 		return
@@ -250,10 +253,9 @@ func assertMenuArtworkExport(t *testing.T, parent string) {
 	}
 }
 
-func assertRetainedHeroExports(t *testing.T, parent string) {
+func heroArtifacts(t *testing.T, parent, project string) func(string, string) []byte {
 	t.Helper()
-	const project = "custom-hero-retention"
-	artifact := func(glob, entry string) []byte {
+	return func(glob, entry string) []byte {
 		t.Helper()
 		paths, err := filepath.Glob(filepath.Join(parent, project, "exports", project+"-"+glob))
 		if err != nil || len(paths) != 1 {
@@ -275,6 +277,12 @@ func assertRetainedHeroExports(t *testing.T, parent string) {
 		}
 		return out
 	}
+}
+
+func assertRetainedHeroExports(t *testing.T, parent string) {
+	t.Helper()
+	const project = "custom-hero-retention"
+	artifact := heroArtifacts(t, parent, project)
 	first, second := "We serve the university workshops", "Bring your own print samples"
 	html := string(artifact("html-site-*.zip", project+"/index.html"))
 	for _, line := range []string{first, second} {
@@ -302,5 +310,40 @@ func assertRetainedHeroExports(t *testing.T, parent string) {
 	if strings.Count(body, first) != 1 || strings.Count(body, second) != 1 ||
 		!strings.Contains(body, "<!-- wp:paragraph") || strings.Contains(body, "section-slot-body") {
 		t.Fatal("WordPress portable export did not preserve the two authored paragraphs once as editable native blocks")
+	}
+}
+
+func assertCinematicHeroExports(t *testing.T, parent string) {
+	t.Helper()
+	const project = "cinematic-badge-and-actions"
+	badge := "OPEN PRINT SESSIONS"
+	artifact := heroArtifacts(t, parent, project)
+	static := string(artifact("html-site-*.zip", project+"/index.html"))
+	if strings.Count(static, badge) != 1 || !strings.Contains(static, ">Explore</a>") ||
+		!strings.Contains(static, ">Contact</a>") {
+		t.Fatal("published static Hero lost the edited badge or one of its two action labels")
+	}
+	var feed struct {
+		Items []struct {
+			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+		} `xml:"channel>item"`
+	}
+	if err := xml.Unmarshal(artifact("wordpress-content-*.zip", project+"-content/content.xml"), &feed); err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, item := range feed.Items {
+		if !strings.Contains(item.Content, badge) {
+			continue
+		}
+		count += strings.Count(item.Content, badge)
+		for _, want := range []string{"<!-- wp:paragraph", "<!-- wp:button", ">Explore</a>", ">Contact</a>", "/about/", "/contact/"} {
+			if !strings.Contains(item.Content, want) {
+				t.Errorf("portable WordPress Hero lost editable markup or link %q", want)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("expected one edited Hero badge in portable WordPress, got %d", count)
 	}
 }
