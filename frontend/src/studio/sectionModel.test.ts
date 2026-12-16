@@ -1,6 +1,7 @@
 import simple from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it } from "vitest";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
+import { readGallery, writeGallery } from "./galleryModel";
 import { changeHeroCompositionKeepingAuthoredBody, changeUnmodifiedHeroComposition, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
 import { applySectionFrame, insertSection, sectionCategories, sectionFrames, sectionSelection } from "./sectionModel";
 
@@ -18,6 +19,53 @@ describe("section presets use the site's editable content tree", () => {
     expect(getNode(moved, inserted.path)?.props?.sectionFrame).toBe("band");
     const changed = setProp(accepted, picked.anchor, "sectionFrame", "left");
     expect(applySectionFrame(changed, picked.anchor, picked.node, "band")).toBeNull();
+  });
+
+  it.each(sectionCategories.filter(category => category !== "hero"))(
+    "retains all authored slots and custom content when the %s frame changes",
+    category => {
+      const doc = JSON.parse(simple) as Doc;
+      const id = doc.pages![0].id;
+      const preset = makeSection(doc, id, category, "stack");
+      const authored: DNode[] = [
+        { type: "paragraph", props: { text: "Preserve this entire draft" } },
+        { type: "image", props: { src: "assets/authored.webp", caption: "Original caption" } },
+        { type: "button", props: { text: "Author’s link", url: "https://example.org/reference" } },
+      ];
+      preset.children!.push(...authored);
+      const placed = insertSection(doc, id, preset)!;
+      const picked = sectionSelection(placed.doc, placed.path + "/0/0")!;
+      const next = applySectionFrame(placed.doc, picked.anchor, picked.node, "editorial");
+      expect(next).not.toBeNull();
+      const chosen = getNode(next!, placed.path)!;
+      expect(chosen.props?.sectionFrame).toBe("editorial");
+      expect(chosen.children).toBe(picked.node.children);
+      expect(chosen.children?.slice(-3)).toEqual(authored);
+    },
+  );
+
+  it("retains the authored gallery images and custom blocks while rearranging its layout", () => {
+    const doc = JSON.parse(simple) as Doc;
+    const id = doc.pages![0].id;
+    const first: DNode = { type: "image", props: { src: "assets/first.webp", caption: "The first visit", url: "https://example.org/first" } };
+    const second: DNode = { type: "image", props: { src: "assets/second.webp", caption: "The second visit" } };
+    const credit: DNode = { type: "paragraph", props: { text: "An authored photo credit" } };
+    const preset = writeGallery(makeSection(doc, id, "gallery", "stack", undefined, undefined, undefined, undefined, true), {
+      layout: "grid",
+      photos: [{ key: "one", node: first }, { key: "two", node: second }],
+    });
+    const body = preset.children!.find(child => child.props?.sectionSlot === "body")!;
+    body.children!.splice(1, 0, credit);
+    const placed = insertSection(doc, id, preset)!;
+    const picked = sectionSelection(placed.doc, placed.path + "/0/0")!;
+    const saved = readGallery(picked.node)!;
+    const result = applySectionFrame(placed.doc, picked.anchor, picked.node, "band", undefined, undefined, { ...saved, layout: "filmstrip" });
+    expect(result).not.toBeNull();
+    const next = getNode(result!, placed.path)!;
+    expect(next.props).toMatchObject({ sectionFrame: "band", galleryLayout: "filmstrip" });
+    expect(next.children?.find(child => child.props?.sectionSlot === "body")?.children).toEqual([first, credit, second]);
+    expect(next.children?.find(child => child.props?.sectionSlot === "lead")).toBe(picked.node.children?.[0]);
+    expect(getNode(placed.doc, placed.path)?.props?.galleryLayout).toBe("grid");
   });
 
   it("keeps original styling and section copy separate from the actual project", () => {

@@ -1,5 +1,5 @@
 import { writeGallery, type GalleryDraft } from "./galleryModel";
-import { formatPath, getNode, insert, parsePath, remove, setProp, updateNode, type DNode, type Doc } from "./doc";
+import { formatPath, getNode, insert, parsePath, setProp, updateNode, type DNode, type Doc } from "./doc";
 
 export const sectionCategories = ["hero", "image-text", "features", "cards", "gallery", "testimonials", "pricing", "team", "logos", "steps", "faq", "contact", "cta", "blog", "events", "footer"] as const;
 export const sectionFrames = ["stack", "center", "left", "right", "panel", "band", "compact", "editorial"] as const;
@@ -36,12 +36,9 @@ export function applySectionFrame(doc: Doc, anchor: string, original: DNode, fra
     arranged = setProp(arranged, anchor, "pricingData", pricingData);
   }
   if (gallery && original.props?.sectionCategory === "gallery" && original.props?.galleryLayout) {
-    const where = parsePath(anchor);
-    const current = getNode(arranged, anchor);
-    if (!where?.indexes.length || !current) return null;
-    const index = where.indexes[where.indexes.length - 1];
-    const parent = formatPath({ ...where, indexes: where.indexes.slice(0, -1) });
-    return insert(remove(arranged, anchor), parent, writeGallery(current, gallery), index)?.doc ?? null;
+    // This edits an existing section. Generic insertion sanitizes imported
+    // subtrees, which can strip editor metadata from content already here.
+    return updateNode(arranged, anchor, current => writeGallery(current, gallery));
   }
   if (heroBody) {
     const current = getNode(arranged, anchor);
