@@ -47,9 +47,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})
 			}
-			if node.Type == design.NodeList && (node.Prop("markerColor") != "" || node.Prop("markerScale") != "") {
+			if node.Type == design.NodeList && (node.Prop("markerColor") != "" || node.Prop("markerScale") != "" || node.Prop("markerGap") != "") {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-marker-theme-only",
-					Message: "Drupal theme export does not install this authored list or its marker colour and size."})
+					Message: "Drupal theme export does not install this authored list or its marker colour, size and spacing."})
 			}
 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})

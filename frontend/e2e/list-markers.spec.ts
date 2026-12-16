@@ -82,3 +82,52 @@ test("palette and relative marker size do not restyle list copy or renumber an o
   await expect(numbered).toHaveAttribute("start","7");
   expect((await numbered.getByRole("listitem").first().evaluate(actual)).markerColor).toBe(css.markerColor);
 });
+
+test("marker gap moves list text inward without moving the list edge or renumbering in LTR and RTL", async ({ page }) => {
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto("/");
+  await createProject(page, "Independent marker gap");
+  await page.getByRole("tab", {name:"Elements",exact:true}).click();
+  await page.locator('[data-command="insert-list"]').click();
+  const inspector = page.getByRole("complementary", {name:"Inspector"});
+  const tabs = inspector.getByRole("tablist", {name:"Element properties"});
+  await tabs.getByRole("tab", {name:"Content",exact:true}).click();
+  await inspector.getByLabel("Numbered", {exact:true}).selectOption("true");
+  await inspector.getByLabel("Start at", {exact:true}).fill("7");
+  await tabs.getByRole("tab", {name:"Appearance",exact:true}).click();
+  const gap = inspector.getByRole("combobox", {name:"Space after marker",exact:true});
+  const canvas = page.frameLocator("iframe.canvas");
+  const list = canvas.locator("ol.list");
+  const item = list.getByRole("listitem").first();
+  const measure = (el: Element) => {
+    const style = getComputedStyle(el), itemBox = el.getBoundingClientRect();
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    return { font: parseFloat(style.fontSize), inward: style.direction === "rtl" ? itemBox.right - text.right : text.left - itemBox.left,
+      direction:style.direction, left: itemBox.left, right: itemBox.right };
+  };
+  await expect(gap).toBeVisible();
+  const baseline = await item.evaluate(measure);
+  await gap.selectOption("wide");
+  await expect(list).toHaveClass(/studiora-marker-gap-wide/);
+  await expect(list).toHaveAttribute("start","7");
+  const spaced = await item.evaluate(measure);
+  expect(spaced.left).toBeCloseTo(baseline.left,1);
+  expect(spaced.inward - baseline.inward).toBeCloseTo(baseline.font * 0.5,1);
+  expect(spaced.font).toBe(baseline.font);
+  await page.getByRole("tab", {name:"View",exact:true}).click();
+  await page.locator('[data-command="view-rtl"]').click();
+  await expect.poll(async () => (await item.evaluate(measure)).direction).toBe("rtl");
+  const spacedRTL = await item.evaluate(measure);
+  await gap.selectOption("");
+  await expect(list).not.toHaveClass(/studiora-marker-gap-/);
+  const normalRTL = await item.evaluate(measure);
+  expect(spacedRTL.right).toBeCloseTo(normalRTL.right,1);
+  expect(spacedRTL.inward - normalRTL.inward).toBeCloseTo(normalRTL.font * 0.5,1);
+  await gap.selectOption("wide");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(list).toHaveClass(/studiora-marker-gap-wide/);
+  await expect(list).toHaveAttribute("start","7");
+});

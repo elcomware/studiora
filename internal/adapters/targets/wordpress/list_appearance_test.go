@@ -13,7 +13,7 @@ import (
 func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
 	d := loadStarter(t, "simple")
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
-		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large"},
+		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"},
 		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Keep my native list text"}}},
 	})
 	src := ports.Source{Kind: project.KindSite, Name: "Styled markers", Slug: "marker-site", Design: d}
@@ -22,7 +22,7 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
 		t.Fatalf("expected theme plus portable content: %v", err)
 	}
 	css := string(bundles[0].Files["marker-site/theme.json"])
-	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large"} {
+	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large", ".studiora-marker-gap-wide", "padding-inline-start: 0.5em"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("theme JSON lost scoped marker rule %q", want)
 		}
@@ -43,8 +43,8 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
 	}
 	checkBlocks(t, "editable marker list", markup)
 	for _, want := range []string{
-		`"className":"studiora-marker-color-accent studiora-marker-size-large"`,
-		"<!-- wp:list-item", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large">`,
+		`"className":"studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide"`,
+		"<!-- wp:list-item", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide">`,
 	} {
 		if !strings.Contains(markup, want) {
 			t.Errorf("editable native export lost %q", want)

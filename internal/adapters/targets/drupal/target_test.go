@@ -111,10 +111,10 @@ func TestDrupalReportsFAQAsOmittedContent(t *testing.T) {
 }
 
 func TestDrupalReportsThatAuthoredMarkerAppearanceIsThemeOnly(t *testing.T) {
-	n := design.Node{Type: design.NodeList, Props: map[string]string{"markerColor": "accent", "markerScale": "large"}}
+	n := design.Node{Type: design.NodeList, Props: map[string]string{"markerGap": "wide"}}
 	d := &design.Document{Pages: []design.Page{{ID: "home", Nodes: []design.Node{n}}}}
 	for _, issue := range (Target{}).Compatibility(ports.Source{Kind: project.KindSite, Design: d}) {
-		if issue.Path == "page:home/0" && issue.Code == "list-marker-theme-only" && issue.Disposition == "omitted" {
+		if issue.Path == "page:home/0" && issue.Code == "list-marker-theme-only" && issue.Disposition == "omitted" && strings.Contains(issue.Message, "spacing") {
 			return
 		}
 	}

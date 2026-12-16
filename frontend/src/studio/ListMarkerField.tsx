@@ -16,9 +16,9 @@ export const listMarkerOptions = [
   ["diamond", "list.marker.diamond"],
 ] as const;
 
-export function ListMarkerField({ value, ordered, color, scale, colors, onChange }: {
-  value: string; ordered: boolean; color: string; scale: string; colors: Doc["tokens"]["colors"];
-  onChange: (key: "marker" | "markerColor" | "markerScale", value: string) => void;
+export function ListMarkerField({ value, ordered, color, scale, gap, colors, onChange }: {
+  value: string; ordered: boolean; color: string; scale: string; gap: string; colors: Doc["tokens"]["colors"];
+  onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap", value: string) => void;
 }) {
   const id = useId();
   const { text } = useText();
@@ -46,6 +46,14 @@ export function ListMarkerField({ value, ordered, color, scale, colors, onChange
         <option value="">{text("list.marker.normalSize")}</option>
         <option value="compact">{text("list.marker.compact")}</option>
         <option value="large">{text("list.marker.large")}</option>
+      </select>
+    </div>
+    <div className="field compact">
+      <label htmlFor={`${id}-gap`}>{text("list.marker.gap")}</label>
+      <select id={`${id}-gap`} value={gap} onChange={event => onChange("markerGap", event.currentTarget.value)}>
+        <option value="">{text("list.marker.default")}</option>
+        <option value="small">{text("list.marker.gapSmall")}</option>
+        <option value="wide">{text("list.marker.gapWide")}</option>
       </select>
     </div>
   </>);
