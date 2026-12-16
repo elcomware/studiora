@@ -84,3 +84,24 @@ func TestMediaMutationsLeaveForeignEntriesAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaMutationsUseInventoryWithoutLoadingOtherFiles(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	file := pngBytes(t)
+	if _, err := e.studio.AddAsset(ctx, dir, "photo.png", file); err != nil {
+		t.Fatal(err)
+	}
+	spy := &countedCanvasStore{ProjectStore: e.studio.Store}
+	e.studio.Store = spy
+	another, err := e.studio.AddAsset(ctx, dir, "photo.png", file)
+	if err != nil || another.Name != "photo-2.png" {
+		t.Fatalf("a duplicate upload must keep the first file: %+v, %v", another, err)
+	}
+	if err := e.studio.RemoveAsset(ctx, dir, another.Name); err != nil {
+		t.Fatal(err)
+	}
+	if spy.reads != 0 || spy.opens != 0 {
+		t.Fatalf("add/remove read %d whole trees and opened %d other files; want neither", spy.reads, spy.opens)
+	}
+}
