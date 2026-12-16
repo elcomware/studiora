@@ -1,0 +1,34 @@
+diff --git a/frontend/e2e/image-with-text.spec.ts b/frontend/e2e/image-with-text.spec.ts
+index ce5715c..2a1eb90 100644
+--- a/frontend/e2e/image-with-text.spec.ts
++++ b/frontend/e2e/image-with-text.spec.ts
+@@ -87,12 +87,29 @@ test("rearranges an authored image and copy with seven layouts without replacing
+   await share.press("ArrowLeft");
+   await expect(share).toHaveValue("59");
+ 
++  // A real pointer drag is one edit, not an undo entry for every movement.
++  const handle = (await share.boundingBox())!;
++  const y = handle.y + handle.height / 2;
++  await page.mouse.move(handle.x + handle.width * 0.725, y);
++  await page.mouse.down();
++  await page.mouse.move(handle.x + handle.width * 0.95, y, { steps: 10 });
++  await page.mouse.up();
++  const dragged = Number(await share.inputValue());
++  expect(dragged).toBeGreaterThanOrEqual(64);
++  expect(dragged).toBeLessThanOrEqual(70);
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(share).toHaveValue("59");
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(share).toHaveValue(String(dragged));
++
+   await page.getByRole("tab", { name: "View", exact: true }).click();
+   await clickRibbonCommand(page, "view-device-mobile", "Preview sizes");
+   await expect.poll(async () => (await copy.boundingBox())!.y > (await media.boundingBox())!.y).toBe(true);
+   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+   await page.reload();
+   await expect(section).toHaveClass(/image-text-right/);
++  await heading.click();
++  await expect(share).toHaveValue(String(dragged));
+   await expect(image).toHaveAttribute("src", "https://example.com/feature.png");
+   await expect(media.getByText("The same caption", { exact: true })).toBeVisible();
+   await expect(heading).toHaveText("An authored heading");
