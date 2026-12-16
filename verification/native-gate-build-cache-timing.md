@@ -1,0 +1,7 @@
+# Native gate timing: compiler cache versus fixture state
+
+Two independent per-case `XDG_CACHE_HOME` values resolve to different `go env GOCACHE` directories when `GOCACHE` is unset. The current standard workflow leaves that value unset while assigning every native scenario a new cache root. The synthetic diagnostic already pins only the compiler's content-addressed cache separately from per-case paths.
+
+Measured on the exact Pricing candidate, with the fixture compiled using the **server** tag because the Dot computer lacks native GTK/WebKit headers: one fresh Go cache took 11.532 s wall for a 0.004 s fixture, while the same fixture with a populated shared compiler cache and two separate XDG/project roots took 0.424 s and 0.337 s wall. Both warm runs wrote distinct `design/site.json` files to their own parent folders. This is not native browser or close/recovery proof.
+
+If a future exact standard job approaches its timeout because the test fixture is compiled afresh for each case, make a separate scoped workflow change: pin `GOCACHE="$(go env GOCACHE)"` before any per-case overrides, retaining fresh XDG config/cache/project roots, fresh Xvfb and D-Bus sessions, `-count=1`, every real keyboard/pointer/disk assertion and the current timeout. Confirm on a hosted exact run using all 20 fast-close and 4 queued-close receipts plus the normal/failed-write cases. No workflow change in this note.
