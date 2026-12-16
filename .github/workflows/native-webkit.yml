@@ -61,6 +61,8 @@ jobs:
               /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-native" "$wizard_root/home/M1-Selected-Project-Parent" "$wizard_root/app.log"; then
               cat "$wizard_root/app.log"
               m1_failed=1
+            elif ! bash tests/native/m1_stock_export.sh "$wizard_root/home/M1-Selected-Project-Parent/studiora-m1-native-workshop"; then
+              m1_failed=1
             fi
           fi
           if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
