@@ -50,9 +50,29 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 	if err := json.Unmarshal(starter, &doc); err != nil {
 		t.Fatal(err)
 	}
-	bs, err := (drupal.Target{}).Compile(ports.Source{
-		Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc,
-	})
+	const omittedHero = "This Studio hero is not installed in Drupal"
+	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
+	}, Children: []design.Node{
+		{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "lead"}, Children: []design.Node{
+			{Type: design.NodeHeading, Props: map[string]string{"text": omittedHero}},
+		}},
+		{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{
+			{Type: design.NodeContactForm, Props: map[string]string{"nameLabel": "Omitted hero request"}},
+		}},
+	}})
+	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
+	target := drupal.Target{}
+	omitted := false
+	for _, issue := range target.Compatibility(src) {
+		if issue.Path == "page:"+doc.Pages[0].ID && issue.Disposition == "omitted" && strings.Contains(issue.Message, "does not install page content") {
+			omitted = true
+		}
+	}
+	if !omitted {
+		t.Fatal("compatibility must report that theme export does not install the authored hero")
+	}
+	bs, err := target.Compile(src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +131,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 		return string(raw)
 	}
 	page := get("/")
+	if strings.Contains(page, omittedHero) || strings.Contains(page, "Omitted hero request") {
+		t.Fatal("theme-only installation unexpectedly imported the authored hero content")
+	}
 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
 		if !strings.Contains(page, marker) {
 			t.Errorf("rendered page lacks %q", marker)

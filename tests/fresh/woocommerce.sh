@@ -53,6 +53,11 @@ single=$(curl -fsSL "$product")
 [[ $single == *'Fixture Studio Notebook'* && $single == *'single_add_to_cart_button'* &&
    $single == *'wp-block-woocommerce-product-price'* && $single == *'Designed in the Studio'* ]] ||
   fail "native product or Add to cart did not render (HTML: $(save woo-product "$single"))"
+[[ $single == *'id="fresh-hero-form"'* && $single == *'data-studiora-contact="1"'* &&
+   $single == *'This form is not set up to receive messages yet.'* && $single != *'name="contact_token"'* &&
+   $single == *'id="fresh-hero-slider"'* && $single == *'Hero first feature'* &&
+   $single == *'Hero second feature'* && $single == *'studiora-slideshow.js'* ]] ||
+  fail "WooCommerce did not preserve the authored hero or contact fallback"
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

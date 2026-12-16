@@ -37,12 +37,30 @@ assert.match(postID, /^\d+$/);
       const presetTitle = lead?.innerBlocks.find((b) => b.name === "core/heading");
       const question = content?.innerBlocks.find((b) => b.name === "core/details");
       const answer = question?.innerBlocks.find((b) => b.name === "core/paragraph");
+      const blocksForHero = store.getBlocks();
+      const formHero = blocksForHero.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-hero-form");
+      const sliderHero = blocksForHero.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-hero-slider");
+      const formTitle = formHero?.innerBlocks[0]?.innerBlocks.find((b) => b.name === "core/heading");
+      const form = formHero?.innerBlocks[1]?.innerBlocks.find((b) => b.name === "core/html");
+      const slider = sliderHero?.innerBlocks[1]?.innerBlocks.find((b) => b.name === "core/group" && b.attributes.className?.includes("studiora-slideshow"));
+      const slides = slider?.innerBlocks[0]?.innerBlocks;
+      const secondSlideTitle = slides?.[1]?.innerBlocks.find((b) => b.name === "core/heading");
+      // WordPress 7.2 keeps the imported Custom HTML fragment in the native
+      // block's raw markup, not necessarily in its local editing attribute.
+      const formMarkup = form ? wp.blocks.serialize([form]) : "";
+      const validHero = Boolean(formHero?.isValid && sliderHero?.isValid && formTitle?.isValid && form?.isValid &&
+        slider?.isValid && slides?.length === 2 && slides.every((b) => b.name === "core/group" && b.isValid) &&
+        secondSlideTitle?.isValid && formMarkup.includes('data-name-label="Your full name"'));
       const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
         presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
         preset.attributes.className?.includes("section-frame-editorial"));
       if (!image?.isValid || !details?.isValid || !nested?.isValid || !section?.isValid ||
-          !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid || !validPreset) {
-        throw Error("Imported native blocks, image-and-text slots or ready-made section was missing or invalid");
+          !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid || !validPreset || !validHero) {
+        throw Error("Imported native block validation failed: " + JSON.stringify({
+          image: !!image?.isValid, details: !!details?.isValid, imageText: !!section?.isValid,
+          readyMadeSection: validPreset, hero: validHero, heroForm: !!form?.isValid,
+          formMarkupKept: formMarkup.includes('data-name-label="Your full name"'), heroSlides: slides?.length ?? 0,
+        }));
       }
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       if (html(image.attributes.caption) !== "Harbour at sunrise" || html(nested.attributes.content) !== "Ships in two days.") {
@@ -56,6 +74,8 @@ assert.match(postID, /^\d+$/);
       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
       actions.updateBlockAttributes(presetTitle.clientId, { content: rich("Edited native section title") });
       actions.updateBlockAttributes(answer.clientId, { content: rich("Edited native section answer.") });
+      actions.updateBlockAttributes(formTitle.clientId, { content: rich("Edited native hero form") });
+      actions.updateBlockAttributes(secondSlideTitle.clientId, { content: rich("Edited hero second feature") });
       await wp.data.dispatch("core/editor").savePost();
     });
     await open();
@@ -73,22 +93,38 @@ assert.match(postID, /^\d+$/);
       const presetTitle = lead?.innerBlocks.find((b) => b.name === "core/heading");
       const question = content?.innerBlocks.find((b) => b.name === "core/details");
       const answer = question?.innerBlocks.find((b) => b.name === "core/paragraph");
+      const blocksForHero = blocks;
+      const formHero = blocksForHero.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-hero-form");
+      const sliderHero = blocksForHero.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-hero-slider");
+      const formTitle = formHero?.innerBlocks[0]?.innerBlocks.find((b) => b.name === "core/heading");
+      const form = formHero?.innerBlocks[1]?.innerBlocks.find((b) => b.name === "core/html");
+      const slider = sliderHero?.innerBlocks[1]?.innerBlocks.find((b) => b.name === "core/group" && b.attributes.className?.includes("studiora-slideshow"));
+      const slides = slider?.innerBlocks[0]?.innerBlocks;
+      const secondSlideTitle = slides?.[1]?.innerBlocks.find((b) => b.name === "core/heading");
+      // WordPress 7.2 keeps the imported Custom HTML fragment in the native
+      // block's raw markup, not necessarily in its local editing attribute.
+      const formMarkup = form ? wp.blocks.serialize([form]) : "";
+      const validHero = Boolean(formHero?.isValid && sliderHero?.isValid && formTitle?.isValid && form?.isValid &&
+        slider?.isValid && slides?.length === 2 && slides.every((b) => b.name === "core/group" && b.isValid) &&
+        secondSlideTitle?.isValid && formMarkup.includes('data-name-label="Your full name"'));
       const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
         presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
         preset.attributes.className?.includes("section-frame-editorial"));
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       return {
         valid: Boolean(image?.isValid && details?.isValid && nested?.isValid &&
-          section?.isValid && media?.isValid && copy?.isValid && arrangedImage?.isValid && arrangedTitle?.isValid && validPreset),
+          section?.isValid && media?.isValid && copy?.isValid && arrangedImage?.isValid && arrangedTitle?.isValid && validPreset && validHero),
         caption: html(image?.attributes.caption), body: html(nested?.attributes.content),
         arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
         sectionTitle: html(presetTitle?.attributes.content), sectionAnswer: html(answer?.attributes.content), extra: html(extra?.attributes.content),
+        heroTitle: html(formTitle?.attributes.content), slideTitle: html(secondSlideTitle?.attributes.content),
       };
     });
     assert.deepEqual(result, {
       valid: true, caption: "Harbour after sunset", body: "Ships in three days.",
       arrangedCaption: "Edited composition caption", arrangedTitle: "Edited composition title",
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
+      heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
     });
   } finally {
     await browser.close();

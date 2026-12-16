@@ -460,3 +460,22 @@ editable, explicitly reviewable and identified before publication.
 The exact hosted native, compatible/unsupported target and stock CMS
 round-trip checks are the merge gate. DEV-SEC specialized, collection,
 advanced media and team-library stories are not counted complete by this.
+
+#### DEV-SEC-09 candidate: form, slideshow, badge and second action
+
+The Section library uses existing portable Contact Form and Slideshow
+nodes. Preview never submits a form or enables canvas scripts. An optional
+badge is ordinary editable text; an optional outline action uses a different,
+published same-language destination. Arrangement retains the authored
+nodes rather than rebuilding a preset. Published fade slides move focus
+back to the scroll strip if their active link disappears and immediately
+exclude inactive actions from keyboard navigation. Without scripts, links
+and native scroll snap remain available.
+
+Local real Chromium covers the initial and optional compositions, French
+keyboard use at 1024/1366/1920 px, save/reopen, arrangement/undo/redo, and
+the standalone export with and without scripts. Static HTML reports no
+contact delivery; WordPress and WooCommerce use their existing fallback
+and optional contact plugin. Drupal explicitly omits page content. Stock
+WordPress and WooCommerce, full native desktop and fidelity jobs must
+pass on the exact candidate before merge; this is not installed-alpha proof.

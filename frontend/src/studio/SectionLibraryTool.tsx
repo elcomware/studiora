@@ -2,8 +2,8 @@ import { useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
 import type { DNode, Doc } from "./doc";
-import { sectionCategories, sectionFrames, type FAQMode, type SectionCategory, type SectionFrame } from "./sectionModel";
-import { makeSection, sectionPreview } from "./sectionCatalog";
+import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
+import { heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
 import "./section-library.css";
 
 const noSelection = () => {};
@@ -19,15 +19,20 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
   const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
+  const [heroComposition, setHeroComposition] = useState<HeroComposition>("standard");
+  const [heroBadge, setHeroBadge] = useState("");
+  const [heroSecondary, setHeroSecondary] = useState("");
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
+  const secondaryDestinations = category === "hero" && !existing ? heroSecondaryDestinations(doc, pageId) : [];
+  const validSecondary = !heroSecondary || secondaryDestinations.some(page => page.id === heroSecondary);
   const preview = useMemo(() => {
     const node = existing
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}) } }
-      : makeSection(doc, pageId, category, frame, faqMode);
+      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary });
     return sectionPreview(doc, pageId, node, original);
-  }, [doc, pageId, existing, category, frame, faqMode, original]);
+  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, heroBadge, heroSecondary, original]);
 
   return <div className="section-library">
     <aside className="section-library-options">
@@ -47,6 +52,33 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           <option value="single">{text("sections.faqSingle")}</option>
         </select>
       </label>}
+      {category === "hero" && !existing && <label className="section-library-category">
+        <span>{text("sections.heroComposition")}</span>
+        <select value={heroComposition} onChange={event => {
+          const next = heroCompositions.find(key => key === event.target.value);
+          if (next) setHeroComposition(next);
+        }}>
+          {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
+        </select>
+      </label>}
+      {category === "hero" && !existing && <details className="section-library-hero-extras">
+        <summary>{text("sections.heroExtras")}</summary>
+        <label className="section-library-category">
+          <span>{text("sections.heroBadge")}</span>
+          <input type="text" value={heroBadge} maxLength={48} onChange={event => setHeroBadge(event.target.value)} />
+        </label>
+        <label className="section-library-category">
+          <span>{text("sections.heroSecondary")}</span>
+          <select value={validSecondary ? heroSecondary : ""} onChange={event => setHeroSecondary(event.target.value)}>
+            <option value="">{text("sections.heroNoSecondary")}</option>
+            {secondaryDestinations.map(page => <option key={page.id} value={page.id}>{page.title}</option>)}
+          </select>
+        </label>
+        {!validSecondary && <p className="section-library-error" role="alert">
+          {text("sections.heroSecondaryChanged")}{" "}
+          <button type="button" onClick={() => setHeroSecondary("")}>{text("sections.heroNoSecondary")}</button>
+        </p>}
+      </details>}
       <fieldset className="section-library-frames">
         <legend>{text("sections.layout")}</legend>
         {sectionFrames.map(key => (
@@ -79,8 +111,8 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       </div>
       <div className="section-library-actions">
         <p>{text(existing ? "sections.preserve" : "sections.samples")}</p>
-        <button type="button" className="primary" disabled={!preview} onClick={() => setFailed(!onApply(frame,
-          latest => makeSection(latest, pageId, category, frame, faqMode), category === "faq" ? faqMode : undefined))}>
+        <button type="button" className="primary" disabled={!preview || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
+          latest => makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }), category === "faq" ? faqMode : undefined))}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
       </div>

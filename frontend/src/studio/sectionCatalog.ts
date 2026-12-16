@@ -1,6 +1,6 @@
-import { primaryLanguage, type DNode, type Doc, type Props } from "./doc";
+import { alternateLanguage, primaryLanguage, type DNode, type Doc, type Props } from "./doc";
 import { heroDestination } from "./heroPatternModel";
-import type { FAQMode, SectionCategory, SectionFrame } from "./sectionModel";
+import type { FAQMode, HeroComposition, SectionCategory, SectionFrame } from "./sectionModel";
 
 type Pair = readonly [string, string];
 const content: Record<SectionCategory, readonly [Pair, Pair, Pair, Pair, Pair]> = {
@@ -35,7 +35,18 @@ function findLogo(nodes: DNode[] | null | undefined): DNode | undefined {
   }
 }
 
-export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple"): DNode {
+type HeroExtras = { badge?: string; secondaryPage?: string };
+
+export function heroSecondaryDestinations(doc: Doc, pageId: string) {
+  const active = doc.pages?.find(page => page.id === pageId);
+  if (!active) return [];
+  const locale = alternateLanguage(doc, active);
+  const primary = heroDestination(doc, pageId);
+  return (doc.pages ?? []).filter(page => page.id !== pageId && page.id !== primary?.id
+    && page.status === "publish" && alternateLanguage(doc, page) === locale);
+}
+
+export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}): DNode {
   const page = doc.pages?.find(p => p.id === pageId);
   const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
   const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
@@ -45,6 +56,14 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
   const target = heroDestination(doc, pageId);
   const link: DNode[] = target && ["hero", "cta", "footer"].includes(category)
     ? [{ type: "button", props: { text: french ? "Découvrir" : "Explore", page: target.id } }] : [];
+  if (category === "hero") {
+    const badge = heroExtras.badge?.trim();
+    if (badge) lead.unshift({ type: "paragraph", props: {
+      text: badge, fontSize: "0.78rem", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase",
+    } });
+    const secondary = heroSecondaryDestinations(doc, pageId).find(page => page.id === heroExtras.secondaryPage);
+    if (secondary) link.push({ type: "button", props: { text: secondary.title, page: secondary.id, style: "outline" } });
+  }
   const grid = (entries: DNode[]): DNode => ({
     type: "columns", props: { gap: "1.2rem" },
     children: entries.map(entry => ({ type: "column", props: { width: "33.333%" }, children: [entry] })),
@@ -66,7 +85,24 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
       body = [photo()];
       break;
     case "hero":
-      body = [paragraph(items[0]), paragraph(items[1])];
+      switch (heroComposition) {
+        case "form":
+          body = [{ type: "contact-form", props: {
+            nameLabel: french ? "Nom" : "Name",
+            emailLabel: french ? "Adresse e-mail" : "Email",
+            messageLabel: "Message",
+            submitLabel: french ? "Envoyer" : "Send",
+          } }];
+          break;
+        case "slider":
+          body = [{ type: "slideshow", props: { transition: "fade" },
+            children: items.slice(0, 2).map(name => ({ type: "slide", props: { minHeight: "14rem" },
+              children: [heading(name, "3"), paragraph(examples)],
+            })) }];
+          break;
+        default:
+          body = [paragraph(items[0]), paragraph(items[1])];
+      }
       break;
     case "testimonials":
       body = items.map(citation => ({ type: "quote", props: { text: examples, cite: citation, sectionSample: "true" } }));

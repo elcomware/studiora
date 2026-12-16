@@ -5,6 +5,8 @@ export const sectionFrames = ["stack", "center", "left", "right", "panel", "band
 export type SectionCategory = typeof sectionCategories[number];
 export type SectionFrame = typeof sectionFrames[number];
 export type FAQMode = "single" | "multiple";
+export const heroCompositions = ["standard", "form", "slider"] as const;
+export type HeroComposition = typeof heroCompositions[number];
 
 export function sectionSelection(doc: Doc, path: string) {
   const where = parsePath(path);
