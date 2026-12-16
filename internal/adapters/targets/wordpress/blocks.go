@@ -321,6 +321,11 @@ func (w *blockWriter) group(n design.Node) {
 	if c := classed(n, attrs); c != "" {
 		classes = append(classes, c)
 	}
+	if c := stylecss.ImageTextClasses(n); c != "" {
+		previous, _ := attrs["className"].(string)
+		attrs["className"] = strings.TrimSpace(join(previous, c))
+		classes = append(classes, c)
+	}
 	var styles []string
 	if c := n.Prop("color"); c != "" {
 		attrs["textColor"] = c

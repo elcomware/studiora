@@ -497,3 +497,17 @@ normal flow, outside the main landmark, and are not a replacement for a
 semantic header or footer. Hiding a strip removes its template references
 while keeping the editable part. Documents without either region are
 unchanged.
+
+### Image and text groups (additive schema 1)
+
+An ordinary `group` can set `imageTextLayout` to `left`, `right`, `top`,
+`bottom`, `behind`, `overlap`, or `wrap`. An optional `imageTextShare`
+is a canonical integer string between `30` and `70` (default `50`) used
+by the width-sharing layouts. The first and second children are ordinary
+groups with `imageTextRole` set to `media` and `copy`, respectively.
+They hold ordinary editable image and content nodes; there is no separate
+serialized copy of the image source, description, caption, body or links.
+A layout or share change edits the parent only. Without both unambiguous
+slots in source order, the group falls back to the ordinary layout and
+keeps its content. Missing image sources still follow the existing draft
+and publish behavior. Nothing changes for groups without these opt-ins.

@@ -424,7 +424,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if tag == "" || tag == "main" {
 			tag = "div"
 		}
-		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)}
+		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video), stylecss.ImageTextClasses(n)}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}

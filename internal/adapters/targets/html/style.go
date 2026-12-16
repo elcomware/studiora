@@ -239,6 +239,7 @@ body > :not(.skip-link) + *,
 	nodeRules(&b, d, preview)
 	b.WriteString(stylecss.ListMarkerCSS())
 	b.WriteString(stylecss.BackgroundVideoCSS)
+	b.WriteString(stylecss.ImageTextCSS(d))
 	if consent.Uses(d) || consent.UsesRatio(d) {
 		b.WriteString(consent.CSS)
 	}

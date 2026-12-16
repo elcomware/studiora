@@ -357,7 +357,7 @@ func themeJSON(d *design.Document, assetSize func(string) (int64, bool), hasBack
 		settings["spacing"] = map[string]any{"defaultSpacingSizes": false, "spacingSizes": spacing}
 	}
 	styles := designStyles(t)
-	css := customCSS(d)
+	css := customCSS(d) + stylecss.ImageTextCSS(d)
 	if hasBackgroundVideo {
 		css += stylecss.BackgroundVideoCSS
 	}

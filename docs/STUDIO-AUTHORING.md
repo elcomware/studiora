@@ -117,3 +117,14 @@ A List stays a List. In **Content**, choose bulleted or numbered and the
 starting number. In **Appearance**, an unordered list can choose a dot,
 ring, square, arrow, check, star or diamond. Switching to numbered use
 keeps native numbers and remembers the unordered marker for later.
+
+## Place an image with text
+
+Choose **Components → Ready-made sections → Image with text**. Select the
+picture placeholder to add a source and fill in its alternative text and
+caption in the ordinary Inspector. The heading, copy and link are also
+ordinary editable blocks. Select any item in the section to show its layout
+strip. Use Left/Right to move across the seven drawings and Enter to apply
+one. Size presets and the Image share slider are available for arrangements
+that share the width. The layout changes without replacing either slot's
+content; Undo restores the previous layout.

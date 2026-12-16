@@ -1,0 +1,144 @@
+package stylecss
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+// ImageTextClasses is shared by the canvas, static and native block output.
+// Only validated layout, role and share values can become class identifiers.
+func ImageTextClasses(n design.Node) string {
+	if n.Type != design.NodeGroup {
+		return ""
+	}
+	var classes []string
+	switch n.Prop("imageTextRole") {
+	case "media":
+		classes = append(classes, "studiora-image-text-media")
+	case "copy":
+		classes = append(classes, "studiora-image-text-copy")
+	}
+	if mode := n.ImageTextLayout(); mode != "" {
+		classes = append(classes, "studiora-image-text", "image-text-"+mode)
+		if share := n.Prop("imageTextShare"); design.ValidImageTextShare(share) {
+			classes = append(classes, "image-text-share-"+share)
+		}
+	}
+	return strings.Join(classes, " ")
+}
+
+func ImageTextCSS(d *design.Document) string {
+	used := false
+	shares := map[int]bool{}
+	var scan func([]design.Node)
+	scan = func(nodes []design.Node) {
+		for _, n := range nodes {
+			if n.ImageTextLayout() != "" {
+				used = true
+				if raw := n.Prop("imageTextShare"); design.ValidImageTextShare(raw) {
+					share, _ := strconv.Atoi(raw)
+					shares[share] = true
+				}
+			}
+			scan(n.Children)
+		}
+	}
+	for _, p := range d.Pages {
+		scan(p.Nodes)
+	}
+	for _, p := range d.Parts {
+		scan(p.Nodes)
+	}
+	for _, p := range d.Templates {
+		scan(p.Nodes)
+	}
+	if !used {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(imageTextCSS)
+	var ordered []int
+	for n := range shares {
+		ordered = append(ordered, n)
+	}
+	sort.Ints(ordered)
+	for _, n := range ordered {
+		fmt.Fprintf(&b, ".studiora-image-text.image-text-share-%d{--studiora-image-share:%d%%}\n", n, n)
+	}
+	return b.String()
+}
+
+// The default is a readable stack. The compactness check is against the
+// component, not a viewport that may contain narrow sidebars or columns.
+const imageTextCSS = `
+.studiora-image-text {
+  --studiora-image-gap: 1.5rem; --studiora-image-share: 50%;
+  container: studiora-image-text / inline-size;
+  display: grid; grid-template: "media" auto "copy" auto / minmax(0,1fr);
+  align-items: center; gap: var(--studiora-image-gap);
+}
+.studiora-image-text > :is(.studiora-image-text-media,.studiora-image-text-copy) {
+  min-inline-size: 0; margin: 0; overflow-wrap: anywhere;
+}
+.studiora-image-text > .studiora-image-text-media { grid-area: media; }
+.studiora-image-text > .studiora-image-text-copy { grid-area: copy; }
+.studiora-image-text-media figure { margin: 0; }
+.studiora-image-text-media img { display: block; width: 100%; height: auto; }
+.studiora-image-text.image-text-top { align-items: start; }
+.studiora-image-text.image-text-bottom {
+  grid-template: "copy" auto "media" auto / minmax(0,1fr);
+}
+@media (min-width:782px) {
+  .studiora-image-text:is(.image-text-left,.image-text-right) { display: flex; flex-wrap: wrap; }
+  .studiora-image-text.image-text-right, .studiora-image-text.image-text-left:dir(rtl) { flex-direction: row-reverse; }
+  .studiora-image-text.image-text-right:dir(rtl) { flex-direction: row; }
+  .studiora-image-text:is(.image-text-left,.image-text-right) > .studiora-image-text-media {
+    flex: 0 1 min(var(--studiora-image-share),calc(100% - 17.5rem)); min-inline-size: min(11rem,100%);
+  }
+  .studiora-image-text:is(.image-text-left,.image-text-right) > .studiora-image-text-copy { flex: 1 1 16rem; }
+  .studiora-image-text.image-text-behind {
+    grid-template: "cover" auto / minmax(0,1fr); isolation: isolate;
+  }
+  .studiora-image-text.image-text-behind > .studiora-image-text-media,
+  .studiora-image-text.image-text-behind > .studiora-image-text-copy { grid-area: cover; }
+  .studiora-image-text.image-text-behind > .studiora-image-text-copy {
+    z-index: 1; justify-self: start; margin: 1rem 1rem 2.5rem;
+    max-inline-size: min(34rem,calc(100% - 2rem)); padding: 1rem 1.25rem;
+    background: #171a1ff2; color: white;
+  }
+  .studiora-image-text.image-text-behind > .studiora-image-text-copy :is(h1,h2,h3,h4,p,a:not(.wp-block-button__link)) { color: inherit; }
+  .studiora-image-text.image-text-overlap {
+    grid-template: "overlap" auto / minmax(0,1fr); isolation: isolate;
+  }
+  .studiora-image-text.image-text-overlap > :is(.studiora-image-text-media,.studiora-image-text-copy) { grid-area: overlap; }
+  .studiora-image-text.image-text-overlap > .studiora-image-text-media { inline-size: min(80%,calc(var(--studiora-image-share) + 10%)); justify-self: start; }
+  .studiora-image-text.image-text-overlap > .studiora-image-text-copy {
+    box-sizing: border-box; z-index: 1; min-inline-size: min(16rem,100%);
+    inline-size: clamp(16rem,calc(110% - var(--studiora-image-share)),80%);
+    justify-self: end; align-self: end; margin-block-end: 1.25rem; padding: 1.25rem;
+    background: var(--color-neutral-light,Canvas); color: CanvasText;
+  }
+  .studiora-image-text.image-text-wrap { display: flow-root; }
+  .studiora-image-text.image-text-wrap > .studiora-image-text-media {
+    float: inline-start; inline-size: min(var(--studiora-image-share),calc(100% - 17.5rem));
+    margin: 0; margin-inline-end: var(--studiora-image-gap); margin-block-end: .75rem;
+  }
+  .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: contents; }
+}
+@container studiora-image-text (max-width: 28.5rem) {
+  .studiora-image-text:is(.image-text-left,.image-text-right) > :is(.studiora-image-text-media,.studiora-image-text-copy) { flex-basis: 100%; }
+  .studiora-image-text.image-text-wrap > .studiora-image-text-media { float: none; inline-size: 100%; margin-inline-end: 0; }
+  .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: block; }
+  .studiora-image-text.image-text-overlap > .studiora-image-text-media {
+    grid-area: 1 / 1; inline-size: 100%; justify-self: stretch;
+  }
+  .studiora-image-text.image-text-overlap > .studiora-image-text-copy {
+    grid-area: 2 / 1; inline-size: auto; min-inline-size: 0; margin-block-end: 0;
+    padding: 0; background: transparent; color: inherit; justify-self: stretch;
+  }
+}
+`

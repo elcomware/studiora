@@ -3,6 +3,18 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
+  "Image with text": "Image et texte",
+  "Open a page to add an image with text": "Ouvrez une page pour ajouter une image et du texte",
+  "Image and text layout": "Disposition de l’image et du texte",
+  "Image left": "Image à gauche",
+  "Image right": "Image à droite",
+  "Image above": "Image au-dessus",
+  "Image below": "Image en dessous",
+  "Image behind": "Image en arrière-plan",
+  "Image overlapping": "Image en chevauchement",
+  "Text wraps image": "Texte autour de l’image",
+  "Image share": "Proportion de l’image",
+  "This layout does not divide the width": "Cette disposition ne partage pas la largeur",
   "Components": "Composants",
   "Footer columns": "Colonnes du pied de page",
   "Social icons": "Icônes des réseaux sociaux",

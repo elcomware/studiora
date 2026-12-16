@@ -435,3 +435,15 @@ distribution, the owner's machine, or other native operating systems.
   opened stays available. Table cells offer Design and Layout without
   displacing the current permanent tab. Regression tests first observed
   three contexts for a heading and five for a table cell.
+
+## Phase 5B image-and-text checkpoint
+
+The image and copy stay editable across seven arrangements (left, right,
+above, below, behind, overlapping and wrap). The layout strip can change
+position by keyboard and offers 30/70 to 70/30 presets plus intermediate
+ratios on width-sharing layouts. The composition stays in normal source
+order and stacks on a phone. Its native Image, Group and copy blocks
+compile for WordPress/WooCommerce; Drupal's theme-only export reports
+authored page/part content as omitted, not as an installed composition.
+Fresh hosted, full browser and installed-alpha evidence are tracked
+separately.

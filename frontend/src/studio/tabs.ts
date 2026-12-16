@@ -1,3 +1,4 @@
+import { insertImageText } from "./imageTextModel";
 import { advisoryFor, type CapabilityEntry } from "./capabilities";
 import { inspectorFieldTab } from "./inspectorCapabilities";
 import {
@@ -2109,6 +2110,16 @@ export function studioTabs(ctx: TabContext): Tab[] {
     }] },
     { label: "Ready-made sections", commands: [
       addHeroCmd(ctx),
+      {
+        id: "add-image-with-text", label: "Image with text", icon: "image", action: "add",
+        keywords: "split composition editorial picture paragraph overlap wrap section",
+        disabled: !ctx.page || ctx.postView ? "Open a page to add an image with text" : undefined,
+        run: () => {
+          if (!ctx.page || ctx.postView) return;
+          const added = insertImageText(ctx.doc, ctx.page, ctx.selected);
+          if (added) ctx.edit(added.doc, added.path);
+        },
+      },
       ...(ctx.openHeroPatterns ? [{
         id: "hero-patterns", label: "Hero patterns…", icon: "template" as const,
         keywords: "hero patterns section banner layout video overlay",
