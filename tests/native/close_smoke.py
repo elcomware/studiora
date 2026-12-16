@@ -99,12 +99,19 @@ def named_visible(app, check):
 def divider_gallery_case(app, binary, log, project, baseline):
     roles = BUTTONS | {"combo box", "toggle button"}
     click_at_visible_bounds(app.pid, "Elements", roles | {"page tab", "tab"})
-    if not named_visible(app, lambda name: name == "Dividers gallery"):
-        has = lambda label: named_visible(app, lambda name: name == label)
-        if not has("Dividers") and has("More groups"):
-            click("More groups")
-        if has("Dividers"):
-            click("Dividers")
+    def visible_control(node, labels):
+        return node.name in labels and node.getRoleName() in roles and visible(node)
+
+    # Wait for an actionable control after the tab paints, not merely the
+    # group landmark with the same name. Compact ribbons may use a drawer.
+    entry = wait(lambda n: visible_control(n, {"Dividers gallery", "Dividers", "More groups"}),
+                 "a visible Divider command or group", timeout=12).name
+    if entry == "More groups":
+        click_at_visible_bounds(app.pid, entry, roles)
+        entry = wait(lambda n: visible_control(n, {"Dividers gallery", "Dividers"}),
+                     "the Divider command or compact group", timeout=12).name
+    if entry == "Dividers":
+        click_at_visible_bounds(app.pid, entry, roles)
     click_at_visible_bounds(app.pid, "Dividers gallery", roles)
     click_at_visible_bounds(app.pid, "Double rule", roles)
     wait(lambda n: n.name == "Insert divider" and visible(n), "ready divider preview", timeout=12)

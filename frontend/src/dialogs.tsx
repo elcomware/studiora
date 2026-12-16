@@ -24,8 +24,24 @@ export function askText(message: string, initial = "", ok?: string): Promise<str
   return new Promise((resolve) => push({ kind: "text", message, initial, ok, resolve }));
 }
 
-export function askConfirm(message: string, opts: { ok?: string; danger?: boolean } = {}): Promise<boolean> {
-  return new Promise((resolve) => push({ kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false, resolve }));
+export function askConfirm(message: string, opts: { ok?: string; danger?: boolean; signal?: AbortSignal } = {}): Promise<boolean> {
+  if (opts.signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const abort = () => {
+      queue = queue.filter((entry) => entry !== request);
+      request.resolve(false);
+      notify?.();
+    };
+    const request: Extract<Request, { kind: "confirm" }> = {
+      kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false,
+      resolve: (answer) => {
+        opts.signal?.removeEventListener("abort", abort);
+        resolve(answer);
+      },
+    };
+    opts.signal?.addEventListener("abort", abort, { once: true });
+    push(request);
+  });
 }
 
 export function DialogHost() {
@@ -39,6 +55,7 @@ export function DialogHost() {
   const req = queue[0];
   if (!req) return null;
   const close = (v: string | boolean | null) => {
+    if (queue[0] !== req) return;
     queue = queue.slice(1);
     if (req.kind === "text") req.resolve(typeof v === "string" ? v : null);
     else req.resolve(v === true);

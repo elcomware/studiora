@@ -82,7 +82,8 @@ const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns })
 
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
-export type LeaveGuard = (origin?: "native") => Promise<boolean>;
+type CloseOrigin = "native" | "shutdown";
+export type LeaveGuard = (origin?: CloseOrigin) => Promise<boolean>;
 export type StudioNav = "new" | "open" | { dir: string };
 type StudioProps = {
   dir: string;
@@ -228,6 +229,9 @@ export function Studio(props: StudioProps) {
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+  // Refusing to close is not an autosave failure. A successful autosave
+  // must not erase the reason the window stayed open.
+  const [closeNotice, setCloseNotice] = useState("");
   const lastAuthoredAt = useRef(-Infinity);
   const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
@@ -352,13 +356,54 @@ export function Studio(props: StudioProps) {
   const { guard } = props;
   useEffect(() => {
     let pending: Promise<boolean> | null = null;
+    let shutdownPending: Promise<boolean> | null = null;
+    let closePrompt: AbortController | null = null;
+    const confirmLeave = (message: string, ok: string) => {
+      const controller = new AbortController();
+      closePrompt = controller;
+      return askConfirm(message, { ok, signal: controller.signal }).finally(() => {
+        if (closePrompt === controller) closePrompt = null;
+      });
+    };
+    const canLeave = () => statusRef.current === "saved" ||
+      (statusRef.current === "recovered" && recoveredOriginal.current === docRef.current);
+    const preserveForShutdown = async () => {
+      closePrompt?.abort();
+      if (expandedWriting.current) {
+        setWritingExitBlocked(true);
+        return false;
+      }
+      if (!(await settleNativeInput(() => lastAuthoredAt.current)) || finishCanvasWriting.current?.() === false) {
+        setCloseNotice(text("studio.nativeCloseWhileTyping"));
+        return false;
+      }
+      if (!canLeave()) {
+        const latest = docRef.current;
+        if (!latest) return false;
+        try {
+          await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+        } catch (cause) {
+          if (!canLeave()) {
+            setCloseNotice(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
+            return false;
+          }
+        }
+        if (docRef.current !== latest && !canLeave()) {
+          setCloseNotice(text("studio.nativeCloseWhileTyping"));
+          return false;
+        }
+      }
+      cancelLiveCheck.current();
+      return true;
+    };
     const check = async (origin?: "native") => {
+      setCloseNotice("");
       const active = document.activeElement;
       const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
       const nativeInput = origin === "native" && (recent() ||
         (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable="true"]')));
       if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current))) {
-        setMessage(text("studio.nativeCloseWhileTyping"));
+        setCloseNotice(text("studio.nativeCloseWhileTyping"));
         return false;
       }
       if (expandedWriting.current) {
@@ -383,7 +428,8 @@ export function Studio(props: StudioProps) {
         await new Promise((r) => setTimeout(r, 100));
       }
       setSavingBeforeLeave(false);
-      const leave = await askConfirm(text("studio.closeDraftPrompt"), { ok: text("studio.keepDraftAndLeave") });
+      if (shutdownPending) return false;
+      const leave = await confirmLeave(text("studio.closeDraftPrompt"), text("studio.keepDraftAndLeave"));
       if (!leave) return false;
       // The ref may change again while the recovery write is in flight.
       const isSaved = () => statusRef.current === "saved";
@@ -401,16 +447,40 @@ export function Studio(props: StudioProps) {
         cancelLiveCheck.current();
         return true;
       } catch (cause) {
-        setMessage(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
-        return false;
+        if (canLeave()) {
+          cancelLiveCheck.current();
+          return true;
+        }
+        setCloseNotice(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
+        if (browser || shutdownPending || !await confirmLeave(text("studio.closeRecoveryElsewhere"), text("studio.saveRecoveryElsewhere"))) return false;
+        const current = docRef.current;
+        if (!current) return false;
+        try {
+          const copy = await Desktop.SaveRecoveryElsewhere(text("studio.saveRecoveryElsewhere"), fromDoc(current));
+          if (!copy) return false;
+          if (docRef.current !== current && !canLeave()) {
+            setCloseNotice(text("studio.nativeCloseWhileTyping"));
+            return false;
+          }
+          cancelLiveCheck.current();
+          return true;
+        } catch (fallback) {
+          setCloseNotice(text("studio.closeRecoveryFailed", { reason: errorMessage(fallback) }));
+          return false;
+        }
       }
     };
-    guard.current = (origin) => pending ?? (pending = check(origin).finally(() => {
-      pending = null;
-      setSavingBeforeLeave(false);
-    }));
-    return () => { guard.current = null; };
-  }, [failedWriteSerial, guard, props.dir, requestSave, statusRef, text]);
+    guard.current = (origin) => origin === "shutdown"
+      ? shutdownPending ?? (shutdownPending = preserveForShutdown().finally(() => { shutdownPending = null; }))
+      : pending ?? (pending = check(origin).finally(() => {
+        pending = null;
+        setSavingBeforeLeave(false);
+      }));
+    return () => {
+      closePrompt?.abort();
+      guard.current = null;
+    };
+  }, [browser, failedWriteSerial, guard, props.dir, requestSave, statusRef, text]);
 
   const load = useCallback(async () => {
     try {
@@ -542,6 +612,7 @@ export function Studio(props: StudioProps) {
   const show = useCallback((draft: Doc) => {
     const next = stageEditorDraft(docRef, draft);
     lastAuthoredAt.current = performance.now();
+    setCloseNotice("");
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);
@@ -1027,6 +1098,7 @@ export function Studio(props: StudioProps) {
         {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
         <LivePreparationDialog live={live} />
         {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
+        {closeNotice && <p className="banner warn strip" role="status">{closeNotice}</p>}
         {message && (
           <p className="banner warn strip" role="status">
             {message}
