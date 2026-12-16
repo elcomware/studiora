@@ -24,7 +24,7 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   expect(await panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
   // A mid-width ribbon should use both presentation levels in the same row.
   await page.setViewportSize({ width: 990, height: 800 });
-  await tab("Insert").click();
+  await tab("Components").click();
   await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
   await expect(panel.locator(".ribbon-group-trigger").first()).toBeVisible();
   const rowTops = () => panel.locator(".ribbon-groups > *").evaluateAll((groups) =>
@@ -50,7 +50,7 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({ 
   await expect(overflow).toBeFocused();
   await overflow.click();
   await expect(popup).toBeVisible();
-  await tab("Insert").focus();
+  await tab("Components").focus();
   await expect(popup).toBeHidden();
 
   await page.setViewportSize({ width: 990, height: 800 });
@@ -69,7 +69,7 @@ test("a home target add-on is advisory in the ribbon and its keyboard overflow",
   await page.setViewportSize({ width: 1800, height: 900 });
   await page.goto("/");
   await createProject(page, "Capability ribbon hint");
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
   const command = page.locator('[data-command="insert-contact-form"]');
   await expect(command).toBeEnabled();
   await expect(command).toHaveAccessibleDescription(/Studiora Contact/);

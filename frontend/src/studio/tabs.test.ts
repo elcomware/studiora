@@ -77,7 +77,7 @@ describe("ribbon", () => {
           "Menu",
           "Slideshow",
           "Elements",
-          "Insert",
+          "Components",
           "Pages",
           "Posts",
           "Sidebar",
@@ -104,7 +104,7 @@ describe("ribbon", () => {
     const doc = simple();
     const tabs = studioTabs(context(doc));
     expect(visibleRibbonTabs(tabs, "general").slice(0, 8).map((t) => t.label)).toEqual([
-      "General", "Container", "Elements", "Insert", "Pages", "Posts", "Menu", "Regions",
+      "General", "Container", "Elements", "Components", "Pages", "Posts", "Menu", "Regions",
     ]);
     for (const id of ["body", "header", "footer", "slideshow", "sidebar"])
       expect(visibleRibbonTabs(tabs, "general").find((tab) => tab.id === id)).toBeUndefined();
@@ -112,6 +112,20 @@ describe("ribbon", () => {
     const header = studioTabs(context(doc, "part:header/0"));
     expect(visibleRibbonTabs(header, "content").some((tab) => tab.id === "header")).toBe(true);
     expect(visibleRibbonTabs(header, "content").some((tab) => tab.id === "footer")).toBe(false);
+  });
+
+  it("gives each primary authoring command one permanent home without renaming its ID", () => {
+    const tabs = studioTabs(context(simple()));
+    const commandHomes = (id: string) => tabs.flatMap((tab) =>
+      tab.groups.flatMap((group) => group.commands.filter((command) => command.id === id)
+        .map(() => [tab.id, group.label])));
+    expect(commandHomes("container-add")).toEqual([["container", "Layout boxes"]]);
+    expect(commandHomes("insert-heading")).toEqual([["content", "Text"]]);
+    expect(commandHomes("insert-separator")).toEqual([["content", "Dividers"]]);
+    expect(commandHomes("wave-divider")).toEqual([["content", "Dividers"]]);
+    expect(commandHomes("insert-table")).toEqual([["insert", "Table"]]);
+    expect(commandHomes("insert-contact-form")).toEqual([["insert", "Objects"]]);
+    expect(commandHomes("shape-gallery")).toEqual([["insert", "Shapes"]]);
   });
 
   it("opens region tools explicitly and selects the visible region without editing", () => {

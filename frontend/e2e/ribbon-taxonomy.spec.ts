@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import { createProject } from "./fixtures/create-project";
 
-test("finds basic elements, ready-made inserts, and semantic layout boxes in separate tabs", async ({ page }) => {
+test("keeps individual elements, reusable components, and semantic layout in distinct tabs", async ({ page }) => {
   await page.goto("/");
   await createProject(page, "Ribbon Taxonomy");
   const tabs = page.getByRole("tablist", { name: "Ribbon" });
@@ -11,10 +11,12 @@ test("finds basic elements, ready-made inserts, and semantic layout boxes in sep
   await tabs.getByRole("tab", { name: "Elements", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toHaveCount(0);
-  await tabs.getByRole("tab", { name: "Insert", exact: true }).click();
+  await expect(tabs.getByRole("tab", { name: "Insert", exact: true })).toHaveCount(0);
+  await tabs.getByRole("tab", { name: "Components", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Hero patterns…", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Add Heading", exact: true })).toHaveCount(0);
+  await expect(panel.locator('[data-command="wave-divider"]')).toHaveCount(0);
   await panel.getByRole("button", { name: "Shapes…", exact: true }).click();
   const shapes = page.getByRole("dialog", { name: "Shapes" });
   await shapes.getByRole("button", { name: "Wave", exact: true }).click();
@@ -44,8 +46,8 @@ test("inserts a native Wave divider distinct from the decorative glyph", async (
   await createProject(page, "Wave Divider");
   const shell = page.locator("iframe.canvas");
   const canvas = shell.contentFrame();
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
-  await clickRibbonCommand(page, "wave-divider", "Shapes");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await clickRibbonCommand(page, "wave-divider", "Dividers");
   const wave = canvas.locator("hr.is-style-wave");
   await expect(wave).toHaveCSS("clip-path", /^polygon/);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
@@ -56,4 +58,26 @@ test("inserts a native Wave divider distinct from the decorative glyph", async (
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.reload();
   await expect(wave).toHaveCSS("height", "54px");
+});
+
+test("the three authoring tabs stay named and reachable at laptop widths in French", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Ruban en français");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  const tabs = page.getByRole("tablist", { name: "Ruban" });
+  const panel = page.locator("#ribbon-panel");
+  for (const width of [1024, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const name of ["Conteneur", "Éléments", "Composants"]) {
+      const tab = tabs.getByRole("tab", { name, exact: true });
+      await tab.focus();
+      await tab.press("Enter");
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(panel).toBeVisible();
+    }
+    await expect(tabs.getByRole("tab", { name: "Insertion", exact: true })).toHaveCount(0);
+  }
 });

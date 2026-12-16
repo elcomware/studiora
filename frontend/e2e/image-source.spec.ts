@@ -105,7 +105,7 @@ test("unfinished pictures and video links save but block the public export until
   await expect(canvas.locator('img[src="https://example.com/finish.png"]')).toBeVisible();
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
   await page.locator('[data-command="insert-embed"]').click();
   await expect(canvas.locator('[data-studiora-placeholder="missing-video-link"]')).toContainText("Paste the link of your video.");
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();

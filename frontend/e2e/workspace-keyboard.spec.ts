@@ -25,9 +25,9 @@ test("ribbon commands have one tab stop and move by arrows at wide and narrow wi
   await page.goto("/");
   await createProject(page, "Keyboard ribbon");
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
-  const insert = ribbon.getByRole("tab", { name: "Insert", exact: true });
+  const insert = ribbon.getByRole("tab", { name: "Components", exact: true });
   await insert.click();
-  const panel = page.getByRole("tabpanel", { name: "Insert", exact: true });
+  const panel = page.getByRole("tabpanel", { name: "Components", exact: true });
   const command = panel.locator(".ribbon-groups .cmd:enabled, .ribbon-groups .ribbon-group-trigger:enabled");
   const tabStopCount = () => command.evaluateAll(nodes => nodes.filter(node => (node as HTMLButtonElement).tabIndex === 0).length);
   await expect.poll(() => command.count()).toBeGreaterThan(2);
@@ -85,7 +85,7 @@ test("a bare Alt reveals tab letters, and a key tip opens the named tab", async 
   await createProject(page, "Ribbon letters");
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   const file = page.getByRole("button", { name: "File", exact: true });
-  const insert = ribbon.getByRole("tab", { name: "Insert", exact: true });
+  const insert = ribbon.getByRole("tab", { name: "Components", exact: true });
   const keyTip = insert.locator("[data-ribbon-keytip]");
   await file.focus();
   await expect(keyTip).toHaveCount(0);

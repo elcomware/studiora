@@ -78,7 +78,7 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   await page.locator('[data-command="view-element-source"]').click();
   await close("Element source");
 
-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
   await clickRibbonCommand(page, "hero-patterns", "Sections");
   await close("Hero patterns");
 

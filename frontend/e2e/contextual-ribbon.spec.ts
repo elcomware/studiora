@@ -11,7 +11,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   const tab = (name: string) => ribbon.getByRole("tab", { name, exact: true });
   await expect(banner).toBeVisible();
   await expect(tab("Elements")).toBeVisible();
-  await expect(tab("Insert")).toBeVisible();
+  await expect(tab("Components")).toBeVisible();
   await expect(tab("Header")).toHaveCount(0);
   const headingCount = await banner.getByRole("heading").count();
 
@@ -28,7 +28,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   await expect(banner.getByRole("heading")).toHaveCount(headingCount);
   await expect(page.locator('[data-command="header-add-container"]')).toHaveCount(0);
 
-  await tab("Insert").click();
+  await tab("Components").click();
   await clickRibbonCommand(page, "header-add-container", "Site parts");
   const picker = page.getByRole("dialog", { name: "Add container" });
   await picker.getByRole("button", { name: "Add stacked group" }).click();
@@ -48,7 +48,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
   await page.locator('[data-command="region-open-slideshow"]').click();
   await expect(tab("Slideshow")).toHaveAttribute("aria-selected", "true");
   await page.locator('[data-command="open-slideshow-insert"]').click();
-  await expect(tab("Insert")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("Components")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('[data-command="insert-slideshow"]')).toBeVisible();
 });
 
@@ -94,7 +94,7 @@ test("View controls the canvas directly and table design stays separate from str
   await command("view-device-desktop").click();
   await expect(tab("Table Design")).toHaveCount(0);
   await canvas.getByRole("heading", { name: "What we do" }).click();
-  await tab("Insert").click();
+  await tab("Components").click();
   await command("insert-table").click();
   await canvas.getByRole("cell", { name: "Monday", exact: true }).click();
   await expect(tab("Table Design")).toBeVisible();

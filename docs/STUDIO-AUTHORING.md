@@ -1,7 +1,8 @@
 # Build a page in Studiora
 
 The permanent ribbon tabs are **General** (site design), **Container**
-(layouts and sections), **Insert** (text, media, tables and widgets),
+(layout boxes and nesting), **Elements** (text, media, lists and dividers),
+**Components** (ready-made sections, reusable parts, tables and forms),
 **Pages** (page settings, templates and parts), **Posts** (post views and
 fields), **Menu** (navigation), **Regions**, and **View**. **File** opens a
 full workspace with recent projects, New, Open, save, preview and export.
@@ -21,6 +22,9 @@ Use Left/Right or Home/End within those tabs.
 - Use **Container** for stacked, horizontal or constrained groups, and for
   equal or custom-weight columns. Ordinary boxes can nest inside the
   header, content or footer. Inserting a box does not replace a template.
+- Use **Elements → Dividers** for real separators, including the Wave
+  divider. **Components → Shapes…** adds decorative icons, including a
+  separate Wave shape.
 - Select an element and use **Layout → Spacing**. **All edges** accepts CSS
   shorthand. **Axes** sets both horizontal or vertical edges (like px/py or
   mx/my); **Sides** sets edges separately, with an explicit side taking
@@ -66,7 +70,7 @@ deleting them. Drag a guide to move it or select it and use the arrow keys.
 
 ## Insert a hero
 
-On an ordinary page, choose **Container → Hero patterns…**. Cinematic,
+On an ordinary page, choose **Components → Hero patterns…**. Cinematic,
 split image and text, and editorial are editable sections, not a different
 theme or a slideshow. There is also a separate blank hero command. A
 pattern goes at the start of the current page without removing existing
