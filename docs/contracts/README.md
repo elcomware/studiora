@@ -552,6 +552,14 @@ Empty values keep original behavior. These fields survive layout changes
 but only affect Image behind. An explicit focal point crops the photograph
 in a desktop cover; it does not crop captions or change the mobile stack.
 
+A group may also set `imageTextBleed: "true"`. The rendering option
+applies only to a full-width side-by-side image/text group at the direct
+page-content boundary on a wide viewport. The media uses its adjacent
+outside gutter, while the text stays within the wide reading rail. No
+resource is moved or duplicated. Narrow and nested arrangements retain
+their ordinary layout, including the option if the section is moved back.
+
+
 
 ### Ready-made section arrangements (additive schema 1)
 

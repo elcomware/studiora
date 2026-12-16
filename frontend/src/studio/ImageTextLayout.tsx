@@ -37,9 +37,10 @@ const choicesForBehind = {
   imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
 } as const;
 
-export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind }: {
+export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind, outerEdge }: {
   mode: ImageTextMode; share: number; onMode: (mode: ImageTextMode) => void; onShare: (share: number) => void;
   behind?: BehindFields; onBehind: (key: BehindChange, value: string) => void;
+  outerEdge?: { fullWidth: boolean; enabled: boolean; onFullWidth: () => void; onToggle: (value: boolean) => void };
 }) {
   const { caption, text } = useText();
   const choices = useRef<HTMLDivElement>(null);
@@ -80,6 +81,14 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
           onPointerCancel={cancel} onBlur={cancel} />
         <output aria-hidden="true">{drag ?? share}%</output>
       </label>
+    </div>}
+    {(mode === "left" || mode === "right") && outerEdge && <div className="image-text-outer-edge">
+      <label title={text("imageBleed.boundaryHint")}>
+        <input type="checkbox" disabled={!outerEdge.fullWidth} checked={outerEdge.enabled && outerEdge.fullWidth}
+          onChange={event => outerEdge.onToggle(event.target.checked)} />
+        {text("imageBleed.toOuterEdge")}
+      </label>
+      {!outerEdge.fullWidth && <button type="button" onClick={outerEdge.onFullWidth}>{text("imageBleed.fullWidth")}</button>}
     </div>}
     {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
       <label>{text("imageBehind.opacity")}

@@ -256,6 +256,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported == *'image-text-opacity-85'* && $imported == *'image-text-side-end'* &&
      $imported == *'image-text-focal-top-right'* ]] ||
     fail "imported native behind-image layout lost its allowed style choices"
+  [[ $imported == *'id="fresh-image-text-edge"'* && $imported == *'image-text-bleed'* ]] ||
+    fail "imported full-width native composition lost its outer-edge opt-in"
   [[ $imported == *'section-frame-editorial'* && $imported == *'Native ready-made section'* &&
      $imported == *'An editable section answer.'* && $imported == *'Independent authored block.'* ]] ||
     fail "imported section lost its native markup, arrangement or independent content"

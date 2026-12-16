@@ -19,3 +19,7 @@
 .image-text-behind-settings, .image-text-behind-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .image-text-behind-settings { gap: 5px 12px; }
 .image-text-behind-settings select { width: auto; max-inline-size: 100%; min-block-size: 28px; font-size: inherit; }
+
+.image-text-outer-edge, .image-text-outer-edge label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.image-text-outer-edge input { margin: 0; accent-color: var(--accent); }
+.image-text-outer-edge button { font-size: inherit; color: var(--accent); }

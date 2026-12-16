@@ -103,7 +103,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
 		"imageTextLayout":  imageTextLayouts,
 		"imageTextOpacity": imageTextBehindOptions["imageTextOpacity"],
 		"imageTextSide":    imageTextBehindOptions["imageTextSide"],
@@ -113,6 +113,7 @@ var Vocabulary = map[NodeType]Spec{
 		"sectionSlot":      sectionSlots,
 		"faqMode":          {"", "single", "multiple"},
 		"galleryLayout":    galleryLayouts,
+		"imageTextBleed":   {"", "true"},
 		"imageTextRole":    {"", "media", "copy"},
 		"tag":              {"", "div", "header", "footer", "main", "section", "aside", "nav"},
 		"layout":           {"", "stack", "row", "constrained", "grid", "wrap"},

@@ -74,8 +74,11 @@ a { color: inherit; text-decoration: underline; }
 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
 .studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
-.skip-link { position: absolute; left: -9999px; }
-.skip-link:focus { left: 1rem; top: 1rem; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
+.skip-link {
+  position: absolute; inset-inline-start: 1rem; inset-block-start: 1rem;
+  inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.skip-link:focus { inline-size: auto; block-size: auto; overflow: visible; clip-path: none; white-space: normal; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
 .group, .slide { --gap: var(--block-gap); }
 .studiora-contact fieldset { display: grid; gap: .85rem; min-inline-size: 0; max-inline-size: 40rem; margin: 1rem 0; padding: 1rem; }
 .studiora-contact label { display: grid; gap: .3em; }
