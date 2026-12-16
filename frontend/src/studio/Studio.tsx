@@ -1234,6 +1234,7 @@ export function Studio(props: StudioProps) {
             )}
             {imageText && (
               <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
+                behind={getNode(doc, imageText.path)?.props ?? undefined} onBehind={updateImageText}
                 onMode={(mode) => updateImageText("imageTextLayout", mode)}
                 onShare={(share) => { if (share !== imageText.share) updateImageText("imageTextShare", String(share)); }} />
             )}

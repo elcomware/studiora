@@ -49,3 +49,28 @@ func TestImageTextGroupRejectsUnsupportedValues(t *testing.T) {
 		}
 	}
 }
+
+func TestImageTextBehindOptionsAreBounded(t *testing.T) {
+	d := load(t, "simple")
+	n := Node{Type: NodeGroup, Props: map[string]string{
+		"imageTextLayout": "behind", "imageTextOpacity": "85", "imageTextSide": "end", "imageTextFocal": "top-right",
+	}}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, n)
+	if got := issues(t, d); len(got) != 0 {
+		t.Fatalf("valid cover settings should allow an unfinished draft: %v", got)
+	}
+	for _, pair := range []struct{ key, bad string }{
+		{"imageTextOpacity", "1"}, {"imageTextSide", "left;display:none"}, {"imageTextFocal", "10px 17px"},
+	} {
+		old := n.Props[pair.key]
+		n.Props[pair.key] = pair.bad
+		if got := strings.Join(issues(t, d), "\n"); !strings.Contains(got, "not a valid "+pair.key) {
+			t.Errorf("%s did not reject %q: %s", pair.key, pair.bad, got)
+		}
+		n.Props[pair.key] = old
+	}
+	n.Props["imageTextLayout"] = "left"
+	if got := issues(t, d); len(got) != 0 {
+		t.Errorf("switching away from Behind must preserve inactive choices: %v", got)
+	}
+}

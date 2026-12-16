@@ -29,10 +29,19 @@ function Diagram({ mode }: { mode: ImageTextMode }) {
   </svg>;
 }
 
-export function ImageTextLayout({ mode, share, onMode, onShare }: {
+type BehindChange = "imageTextOpacity" | "imageTextSide" | "imageTextFocal";
+type BehindFields = Partial<Record<BehindChange, string>>;
+const choicesForBehind = {
+  imageTextOpacity: ["", "85", "90", "95", "100"],
+  imageTextSide: ["", "start", "center", "end"],
+  imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
+} as const;
+
+export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind }: {
   mode: ImageTextMode; share: number; onMode: (mode: ImageTextMode) => void; onShare: (share: number) => void;
+  behind?: BehindFields; onBehind: (key: BehindChange, value: string) => void;
 }) {
-  const { caption } = useText();
+  const { caption, text } = useText();
   const choices = useRef<HTMLDivElement>(null);
   const pointer = useRef(false);
   const [drag, setDrag] = useState<number>();
@@ -55,7 +64,7 @@ export function ImageTextLayout({ mode, share, onMode, onShare }: {
         aria-label={caption(labels[option])} aria-pressed={mode === option} tabIndex={mode === option ? 0 : -1}
         onClick={() => onMode(option)}><Diagram mode={option} /></button>)}
     </div>
-    <div className="image-text-ratio" title={usesShare ? undefined : caption("This layout does not divide the width")}>
+    {mode !== "behind" && <div className="image-text-ratio" title={usesShare ? undefined : caption("This layout does not divide the width")}>
       {imageTextShares.map((option) => <button type="button" key={option} aria-pressed={usesShare && share === option} disabled={!usesShare}
         onClick={() => onShare(option)}>{option}/{100 - option}</button>)}
       <label className="image-text-slider">
@@ -71,6 +80,23 @@ export function ImageTextLayout({ mode, share, onMode, onShare }: {
           onPointerCancel={cancel} onBlur={cancel} />
         <output aria-hidden="true">{drag ?? share}%</output>
       </label>
-    </div>
+    </div>}
+    {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
+      <label>{text("imageBehind.opacity")}
+        <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
+          {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : text("imageBehind.defaultOpacity")}</option>)}
+        </select>
+      </label>
+      <label>{text("imageBehind.side")}
+        <select value={behind.imageTextSide ?? ""} onChange={event => onBehind("imageTextSide", event.target.value)}>
+          {choicesForBehind.imageTextSide.map(value => <option key={value} value={value}>{text(`imageBehind.side.${value || "default"}`)}</option>)}
+        </select>
+      </label>
+      <label>{text("imageBehind.focal")}
+        <select value={behind.imageTextFocal ?? ""} onChange={event => onBehind("imageTextFocal", event.target.value)}>
+          {choicesForBehind.imageTextFocal.map(value => <option key={value} value={value}>{text(`imageBehind.focal.${value || "original"}`)}</option>)}
+        </select>
+      </label>
+    </div>}
   </section>;
 }

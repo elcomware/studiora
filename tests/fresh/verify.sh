@@ -252,6 +252,10 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [[ $imported == *'image-text-right'* && $imported == *'image-text-share-59'* &&
      $imported == *'An existing caption'* && $imported == *'An existing heading'* ]] ||
     fail "imported image-with-text section lost its media, copy or layout"
+  [[ $imported == *'id="fresh-image-text-behind"'* && $imported == *'image-text-behind'* &&
+     $imported == *'image-text-opacity-85'* && $imported == *'image-text-side-end'* &&
+     $imported == *'image-text-focal-top-right'* ]] ||
+    fail "imported native behind-image layout lost its allowed style choices"
   [[ $imported == *'section-frame-editorial'* && $imported == *'Native ready-made section'* &&
      $imported == *'An editable section answer.'* && $imported == *'Independent authored block.'* ]] ||
     fail "imported section lost its native markup, arrangement or independent content"

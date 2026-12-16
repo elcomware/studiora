@@ -543,6 +543,16 @@ slots in source order, the group falls back to the ordinary layout and
 keeps its content. Missing image sources still follow the existing draft
 and publish behavior. Nothing changes for groups without these opt-ins.
 
+Image-behind controls are optional on the same group: `imageTextOpacity`
+uses `85`, `90`, `95`, or `100` percent; `imageTextSide` uses logical
+`start`, `center`, or `end`; `imageTextFocal` uses the center and
+eight bounded edge/corner points (`top-left`, `top`, `top-right`,
+`left`, `right`, `bottom-left`, `bottom`, `bottom-right`).
+Empty values keep original behavior. These fields survive layout changes
+but only affect Image behind. An explicit focal point crops the photograph
+in a desktop cover; it does not crop captions or change the mobile stack.
+
+
 ### Ready-made section arrangements (additive schema 1)
 
 A normal group may carry one allowlisted `sectionCategory` and one

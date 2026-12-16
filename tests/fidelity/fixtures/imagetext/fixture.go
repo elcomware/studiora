@@ -17,3 +17,11 @@ func Group(layout string) design.Node {
 		},
 	}
 }
+
+func Behind() design.Node {
+	n := Group("behind")
+	n.Props["imageTextOpacity"] = "85"
+	n.Props["imageTextSide"] = "end"
+	n.Props["imageTextFocal"] = "top-right"
+	return n
+}
