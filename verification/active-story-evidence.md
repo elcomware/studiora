@@ -2,12 +2,12 @@
 
 Read this with the canonical 1,114 story IDs in [USER-STORIES](../docs/USER-STORIES.md) and the [delivery map](story-delivery-map.md). This file overrides only the evidence status of the IDs named below; all other stories retain the catalogue’s starting label and remain in their delivery lane. Catalogue Stages 0–4/Beta, delivery Phases 1–5, and roadmap M0–M11 are separate. Must is a 1.0 story priority, not by itself a private-alpha requirement. [The release checklist](private-alpha-release-checklist.md) tracks the agreed release gate separately.
 
-Updated 16 Dec, 22:01 UTC. “Partial” includes local-only, adapter fallback, or an acceptance detail still missing. No row can be marked Done without exact behavioral proof at its stated scope.
+Updated 16 Dec, 22:33 UTC. “Partial” includes local-only, adapter fallback, or an acceptance detail still missing. No row can be marked Done without exact behavioral proof at its stated scope.
 
 | Story ID | Delivery | Status | Verified slice | Remaining acceptance |
 |---|---|---|---|---|
 | DEV-SEC-05 | 5B | Partial | Real Chrome and native horizontal share/retained copy during #41 and the later exact gates. | Check each authored sharing mode and readable minimum at its supported breakpoints and output targets. |
-| DEV-SEC-06 | 5B | Partial | #41 merged overlay placement/opacity/focal point. Draft #55 keeps the default panel and adds plain scrim and frosted options; Go+Chromium and WebKit CSS checks passed locally. | Actual hosted and stock native browser-target proof remains; Drupal is theme-only. |
+| DEV-SEC-06 | 5B | Partial | #41 merged overlay placement/opacity/focal point. #55 merged plain scrim and frosted options, with the default panel unchanged. Both actual stock WordPress runs proved the treatments before and after editable native save; both hosted authoring browsers passed. | No every-adapter claim: Woo shop checks are separate, Drupal is theme-only, and readability is tested with the supplied images and layout ranges rather than every possible photograph. |
 | DEV-SEC-07 | 5B | Partial | #42 exact native/browser/fresh gates for direct full-width outer-side bleeds, bounded inner copy, scriptless RTL and focus. | Nested/non-full sections are intentionally bounded; check every supported outer composition and after HTML/WP target changes. |
 | DEV-SEC-08 | 5B | Partial | #44 merged one-time alternation. #51 merged persistent direct-page selected-tail opt-in: real English/French keyboard, save/reopen, static HTML/WXR metadata isolation and exact browser/stock/native/Drupal checks. | Keep middle insertion, nested runs and other behavior outside this verified scope. |
 | DEV-SEC-09 | 5C | Partial | #45 merged text-only and cinematic entry; #48 merged five pattern badge/secondary controls after real hosted/native and stock checks. | Broader authoring and target equivalence audit remains. |
@@ -34,3 +34,5 @@ Updated 16 Dec, 22:01 UTC. “Partial” includes local-only, adapter fallback, 
 - #53 merged at a02f985a93d3ebe599d7f67300228bd1d3abdae2, tree 75791aef932bc34c1c878e19a009db54e62d7b8b, exact browser 145+2 push and PR, stock WordPress native spacing/edit/save/reopen and Woo guest checkout without order, real Drupal, native and release all passed. This is not tray UI or installer proof.
 
 - #54 merged at 066b806691599c28e0c204a8041c895c1e0ec92f (tree 1557926952ec2d24c4979217bdb09cc66fe9367a). Both hosted CI browser jobs ran 148+2 with all three named tray tests; both real stock editor/Woo, Drupal, actual native and release checks passed. This verifies the text slice, not a production alpha.
+
+- #55 merged at cb430360d5f373a3dcddf0e381af27439901c8c1 after both 150+2 browser suites, native stock WordPress overlay before/after editing, Woo guest checkout with no order, exact actual native/release and independently provisioned exact Drupal. The FAQ stays open across save acknowledgement. [Gate receipts](behind-copy-and-preview-receipts.md).
