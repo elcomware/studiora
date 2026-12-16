@@ -33,6 +33,14 @@ Unicode true
 ####
 ## Include the wails tools
 ####
+# Studiora's installer identity, independent of generated Wails defaults.
+!ifndef INFO_PRODUCTNAME
+    !define INFO_PRODUCTNAME "Studiora"
+!endif
+!ifndef UNINST_KEY_NAME
+    !define UNINST_KEY_NAME "app.studiora.desktop"
+!endif
+
 !include "wails_tools.nsh"
 
 # The version information for this two must consist of 4 parts
