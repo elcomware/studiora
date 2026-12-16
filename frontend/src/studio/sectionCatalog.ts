@@ -1,6 +1,6 @@
 import { primaryLanguage, type DNode, type Doc, type Props } from "./doc";
 import { heroDestination } from "./heroPatternModel";
-import type { SectionCategory, SectionFrame } from "./sectionModel";
+import type { FAQMode, SectionCategory, SectionFrame } from "./sectionModel";
 
 type Pair = readonly [string, string];
 const content: Record<SectionCategory, readonly [Pair, Pair, Pair, Pair, Pair]> = {
@@ -35,7 +35,7 @@ function findLogo(nodes: DNode[] | null | undefined): DNode | undefined {
   }
 }
 
-export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame): DNode {
+export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple"): DNode {
   const page = doc.pages?.find(p => p.id === pageId);
   const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
   const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
@@ -91,7 +91,8 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
     default:
       body = [grid(items.map(name => item(name)))];
   }
-  return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame }, [
+  return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame,
+    ...(category === "faq" ? { faqMode } : {}) }, [
     slot("lead", lead), slot("body", body), ...(link.length ? [slot("action", link)] : []),
   ]);
 }

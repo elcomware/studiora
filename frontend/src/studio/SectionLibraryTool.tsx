@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
 import type { DNode, Doc } from "./doc";
-import { sectionCategories, sectionFrames, type SectionCategory, type SectionFrame } from "./sectionModel";
+import { sectionCategories, sectionFrames, type FAQMode, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { makeSection, sectionPreview } from "./sectionCatalog";
 import "./section-library.css";
 
@@ -11,21 +11,22 @@ const noSelection = () => {};
 export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply }: {
   doc: Doc; projectId: string; pageId: string;
   existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
-  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode) => boolean;
+  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode) => boolean;
 }) {
   const { text } = useText();
   const radioName = useId();
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
+  const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
   const preview = useMemo(() => {
     const node = existing
-      ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame } }
-      : makeSection(doc, pageId, category, frame);
+      ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}) } }
+      : makeSection(doc, pageId, category, frame, faqMode);
     return sectionPreview(doc, pageId, node, original);
-  }, [doc, pageId, existing, category, frame, original]);
+  }, [doc, pageId, existing, category, frame, faqMode, original]);
 
   return <div className="section-library">
     <aside className="section-library-options">
@@ -38,6 +39,13 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           {sectionCategories.map(key => <option key={key} value={key}>{text(`sections.category.${key}`)}</option>)}
         </select>
       </label>
+      {category === "faq" && <label className="section-library-category">
+        <span>{text("sections.faqBehavior")}</span>
+        <select value={faqMode} onChange={event => setFAQMode(event.target.value === "single" ? "single" : "multiple")}>
+          <option value="multiple">{text("sections.faqMultiple")}</option>
+          <option value="single">{text("sections.faqSingle")}</option>
+        </select>
+      </label>}
       <fieldset className="section-library-frames">
         <legend>{text("sections.layout")}</legend>
         {sectionFrames.map(key => (
@@ -63,7 +71,8 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       </div>
       <div className="section-library-actions">
         <p>{text(existing ? "sections.preserve" : "sections.samples")}</p>
-        <button type="button" className="primary" disabled={!preview} onClick={() => setFailed(!onApply(frame, (latest) => makeSection(latest, pageId, category, frame)))}>
+        <button type="button" className="primary" disabled={!preview} onClick={() => setFailed(!onApply(frame,
+          latest => makeSection(latest, pageId, category, frame, faqMode), category === "faq" ? faqMode : undefined))}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
       </div>
