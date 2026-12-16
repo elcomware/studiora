@@ -13,6 +13,7 @@ import (
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
+	"studiora/internal/ports"
 )
 
 // Design assets on WordPress (ADR 0014). The theme ships the design's files
@@ -239,11 +240,11 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 }
 
 // shipAssets copies the design's asset files into the theme.
-func shipAssets(put func(string, []byte), assets map[string][]byte) {
-	for name, data := range assets {
+func shipAssets(b *export.Bundle, src ports.Source) {
+	for _, name := range src.AssetNames() {
 		if export.Excluded(name) || themeAsset("assets/"+name) == "" || path.Base(name) != name {
 			continue
 		}
-		put("assets/"+name, data)
+		src.ShipAsset(b, path.Join(b.Root, "assets", name), name)
 	}
 }

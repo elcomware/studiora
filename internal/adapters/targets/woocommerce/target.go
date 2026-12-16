@@ -46,6 +46,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		Message: "Install WooCommerce and configure its shop, cart and checkout pages. Products, orders and store settings are not exported."})
 }
 
+func (Target) InlineMediaNames(src ports.Source) []string {
+	return (wordpress.Target{}).InlineMediaNames(src)
+}
+
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	if src.Live || src.Kind != project.KindSite && src.Kind != project.KindTheme {
 		return nil, fmt.Errorf("woocommerce: only theme and site exports are supported")

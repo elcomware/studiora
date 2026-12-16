@@ -4,8 +4,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"studiora/internal/domain/export"
@@ -65,6 +67,33 @@ func TestZipRefusesFilesOutsideRootAndKeepsOldZip(t *testing.T) {
 	}
 	if _, err := (Zip{}).Zip(context.Background(), export.Bundle{Root: "acme"}, dest); err == nil {
 		t.Fatal("empty bundle accepted")
+	}
+}
+
+func TestIncompleteStreamDoesNotPublishOrReplaceAnArchive(t *testing.T) {
+	parent := t.TempDir()
+	dest := filepath.Join(parent, "acme.zip")
+	if err := os.WriteFile(dest, []byte("keep existing"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b := export.Bundle{
+		Root:  "acme",
+		Media: map[string]export.MediaRef{"acme/assets/clip.mp4": {Name: "clip.mp4", Size: 100}},
+		OpenMedia: func(context.Context, string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader("truncated")), nil
+		},
+	}
+	if _, err := (Zip{}).Zip(context.Background(), b, dest); err == nil {
+		t.Fatal("incomplete source published")
+	}
+	if got, err := os.ReadFile(dest); err != nil || string(got) != "keep existing" {
+		t.Fatalf("prior export changed: %q, %v", got, err)
+	}
+	if _, _, err := (Zip{}).Folder(context.Background(), b, parent, false); err == nil {
+		t.Fatal("incomplete source published to folder")
+	}
+	if files, err := os.ReadDir(parent); err != nil || len(files) != 1 {
+		t.Fatalf("failed export left output or partial file: %v, %v", files, err)
 	}
 }
 

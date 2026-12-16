@@ -57,7 +57,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 	}
 	out = append(out, seoCompatibility(src)...)
-	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
+	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.AssetSize)...)
 	out = append(out, regionIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
 	out = append(out, contactIssues(src.Design)...)
@@ -92,11 +92,12 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		}
 	}
 	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview, src.AssetSize))
-	for name, data := range src.Assets {
+	bundle := export.Bundle{Kind: export.KindSite, Root: root, Files: files}
+	for _, name := range src.AssetNames() {
 		if export.Excluded(name) || !safeRel(name) {
 			continue
 		}
-		files[path.Join(root, "assets", name)] = data
+		src.ShipAsset(&bundle, path.Join(root, "assets", name), name)
 	}
 	r := renderer{src: src, doc: src.Design, locales: localeGroups(src.Design, src.Preview)}
 	for _, p := range src.Design.Pages {
@@ -118,7 +119,8 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	if version == "" {
 		version = src.Design.Meta.Version
 	}
-	return []export.Bundle{{Kind: export.KindSite, Root: root, Version: version, Files: files}}, nil
+	bundle.Version = version
+	return []export.Bundle{bundle}, nil
 }
 
 // safeRel reports whether a relative path stays inside its folder.

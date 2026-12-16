@@ -24,25 +24,26 @@ const (
 )
 
 // availableThemeAsset applies the same file name rules as shipAssets and
-// also ensures the referenced asset has bytes in the source.
-func availableThemeAsset(ref string, assets map[string][]byte) (name, problem string) {
+// also ensures the referenced asset has nonempty content.
+func availableThemeAsset(ref string, assetSize func(string) (int64, bool)) (name, problem string) {
 	name = themeAsset(ref)
+	size, found := assetSize(name)
 	switch {
 	case name == "" || export.Excluded(name):
 		return "", fmt.Sprintf("%q must be a lowercase file name without folders to ship in the theme", ref)
-	case len(assets[name]) == 0:
+	case !found || size == 0:
 		return "", fmt.Sprintf("%q is missing from the design assets", ref)
 	default:
 		return name, ""
 	}
 }
 
-func themeIcon(ref string, assets map[string][]byte) (string, string) {
-	name, problem := availableThemeAsset(ref, assets)
+func themeIcon(ref string, src ports.Source) (string, string) {
+	name, problem := availableThemeAsset(ref, src.AssetSize)
 	if problem != "" {
 		return "", problem
 	}
-	data := assets[name]
+	data := src.Assets[name]
 	var valid bool
 	switch path.Ext(name) {
 	case ".png":
@@ -93,6 +94,23 @@ func screenshot(ref string, assets map[string][]byte) ([]byte, string) {
 	return out.Bytes(), ""
 }
 
+// InlineMediaNames identifies the two site files verified or converted at compile
+// time. All other images, fonts and video remain file references.
+func (Target) InlineMediaNames(src ports.Source) []string {
+	if src.Design == nil || src.Design.Site == nil {
+		return nil
+	}
+	s := src.Design.Site
+	var names []string
+	if name, problem := availableThemeAsset(s.Icon, src.AssetSize); s.Icon != "" && problem == "" {
+		names = append(names, name)
+	}
+	if name, ok := strings.CutPrefix(s.Thumbnail, design.AssetPrefix); ok {
+		names = append(names, name)
+	}
+	return names
+}
+
 func siteIssues(src ports.Source) []design.Issue {
 	s := src.Design.Site
 	if s == nil {
@@ -100,7 +118,7 @@ func siteIssues(src ports.Source) []design.Issue {
 	}
 	var issues []design.Issue
 	if s.Icon != "" {
-		if _, problem := themeIcon(s.Icon, src.Assets); problem != "" {
+		if _, problem := themeIcon(s.Icon, src); problem != "" {
 			issues = append(issues, design.Issue{Path: "site.icon",
 				Message: problem + ". Add the file in Images or set the Site Icon in WordPress Settings → General."})
 		}
@@ -128,7 +146,7 @@ func shipSiteFiles(put func(string, []byte), src ports.Source) siteThemeFiles {
 	}
 	var files siteThemeFiles
 	if s.Icon != "" {
-		files.icon, _ = themeIcon(s.Icon, src.Assets)
+		files.icon, _ = themeIcon(s.Icon, src)
 	}
 	if s.Thumbnail != "" {
 		if png, _ := screenshot(s.Thumbnail, src.Assets); png != nil {

@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"studiora/internal/domain/design"
@@ -182,7 +184,7 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
 		}
 		src.Design = &d
 		src.Version = d.Meta.Version
-		if src.Assets, err = s.Store.ReadTree(ctx, l.Assets()); err != nil {
+		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
 			return src, err
 		}
 		return src, nil
@@ -192,9 +194,56 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
 	return src, err
 }
 
+// prepareInlineMedia supplies only bytes explicitly needed for a target's
+// bounded image validation or conversion; targets never access storage.
+func (s *Service) prepareInlineMedia(ctx context.Context, l project.Layout, target ports.Target, src *ports.Source) error {
+	inline, ok := target.(ports.InlineMediaTarget)
+	if !ok || src.Design == nil {
+		return nil
+	}
+	src.Assets = map[string][]byte{}
+	for _, name := range inline.InlineMediaNames(*src) {
+		size, exists := src.AssetSize(name)
+		if !exists || size == 0 {
+			continue
+		}
+		if _, loaded := src.Assets[name]; loaded {
+			continue
+		}
+		if size > MaxAssetSize {
+			return fmt.Errorf("asset %q: %w", name, ErrAssetSize)
+		}
+		file, err := s.Store.OpenMedia(ctx, l, name)
+		if err != nil {
+			return err
+		}
+		data, readErr := io.ReadAll(io.LimitReader(file, MaxAssetSize+1))
+		closeErr := file.Close()
+		if readErr != nil {
+			return readErr
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		if len(data) > MaxAssetSize || int64(len(data)) != size {
+			return fmt.Errorf("asset %q changed while reading it", name)
+		}
+		src.Assets[name] = data
+	}
+	return nil
+}
+
 // PreviewFile returns one file of the canvas render of a loaded project,
 // re-rendering only when the design revision changed.
 func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]byte, error) {
+	if media, ok := strings.CutPrefix(name, "assets/"); ok {
+		f, err := s.CanvasAsset(ctx, projectID, media)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		return io.ReadAll(f)
+	}
 	dir, ok := s.Dir(projectID)
 	if !ok {
 		return nil, ports.ErrNotAProject
@@ -207,7 +256,7 @@ func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]by
 		return nil, ErrNoDesign
 	}
 	// A hit needs only the design's revision; the canvas asks for many
-	// files per render, and reading every asset each time is wasted work.
+	// generated files per render; media is served separately.
 	d, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir})
 	if err != nil {
 		return nil, err
@@ -282,6 +331,9 @@ func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Ma
 	}
 	src, err := s.source(ctx, m, dir, false)
 	src.TargetVersion = target.Info().EffectiveCapabilityVersion(m.Pins, m.Target == targetID)
+	if err == nil {
+		err = s.prepareInlineMedia(ctx, project.Layout{Root: dir}, target, &src)
+	}
 	return m, target, src, err
 }
 
@@ -335,8 +387,12 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	if err != nil {
 		return res, err
 	}
-	inExports := out == project.Layout{Root: dir}.Exports()
+	layout := project.Layout{Root: dir}
+	inExports := out == layout.Exports()
 	for _, b := range bundles {
+		b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
+			return s.Store.OpenMedia(ctx, layout, name)
+		}
 		if opt.Folder {
 			dest, n, err := s.Archiver.Folder(ctx, b, out, inExports)
 			if err != nil {
@@ -384,6 +440,15 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 	src, err := s.source(ctx, m, dir, false)
 	if err != nil {
 		return err
+	}
+	// The mounted live writer still requires inline files. Its changed-only
+	// media sync migrates separately from public exports.
+	if src.Design != nil {
+		src.Assets, err = s.Store.ReadTree(ctx, (project.Layout{Root: dir}).Assets())
+		if err != nil {
+			return err
+		}
+		src.AssetMetadata = nil
 	}
 	src.Live = true
 	bundles, err := target.Compile(src)

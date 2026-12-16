@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
+	"slices"
 	"time"
 
 	"studiora/internal/domain/design"
@@ -88,8 +90,8 @@ type Source struct {
 	Version   string
 	Design    *design.Document  // site and theme projects
 	Files     map[string][]byte // plugin projects, paths relative to plugin/
-	Assets    map[string][]byte // export media, paths relative to assets/
-	// AssetMetadata carries names and sizes for read-only canvas rendering.
+	Assets    map[string][]byte // bounded prepared media, or in-memory sources
+	// AssetMetadata carries a persisted media inventory without holding bytes.
 	AssetMetadata map[string]MediaInfo
 	// Preview asks for output meant for the Studio canvas: targets that
 	// support it mark every node with data-studiora="<scope>/<path>" and
@@ -218,6 +220,38 @@ func (s Source) AssetSize(name string) (int64, bool) {
 	}
 	data, ok := s.Assets[name]
 	return int64(len(data)), ok
+}
+
+// AssetNames returns the source inventory in a stable order.
+func (s Source) AssetNames() []string {
+	if s.AssetMetadata != nil {
+		return slices.Sorted(maps.Keys(s.AssetMetadata))
+	}
+	return slices.Sorted(maps.Keys(s.Assets))
+}
+
+// ShipAsset selects a file to publish without opening it. A caller supplying
+// an in-memory source still gets a standalone bundle with inline file bytes.
+func (s Source) ShipAsset(b *export.Bundle, dest, name string) {
+	if s.AssetMetadata != nil {
+		if f, ok := s.AssetMetadata[name]; ok {
+			if b.Media == nil {
+				b.Media = map[string]export.MediaRef{}
+			}
+			b.Media[dest] = export.MediaRef{Name: name, Size: f.Size}
+		}
+	} else if data, ok := s.Assets[name]; ok {
+		if b.Files == nil {
+			b.Files = map[string][]byte{}
+		}
+		b.Files[dest] = data
+	}
+}
+
+// InlineMediaTarget declares the small special-case media inputs needed by
+// a pure compiler (such as an icon check or screenshot conversion).
+type InlineMediaTarget interface {
+	InlineMediaNames(Source) []string
 }
 
 // ---- Storage ----------------------------------------------------------------

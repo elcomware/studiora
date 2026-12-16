@@ -22,7 +22,7 @@ func themeSEOImage(src ports.Source, value string) string {
 	if value == "" {
 		return ""
 	}
-	name, problem := availableThemeAsset(value, src.Assets)
+	name, problem := availableThemeAsset(value, src.AssetSize)
 	if problem != "" {
 		return ""
 	}
