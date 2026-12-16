@@ -1,0 +1,727 @@
+diff --git a/.github/workflows/m1-rehearsal.yml b/.github/workflows/m1-rehearsal.yml
+new file mode 100644
+index 0000000..3edcbe5
+--- /dev/null
++++ b/.github/workflows/m1-rehearsal.yml
+@@ -0,0 +1,79 @@
++name: Isolated native M1 rehearsal
++on:
++  pull_request:
++    types: [opened, synchronize, reopened]
++
++permissions:
++  contents: read
++
++jobs:
++  unseeded-native-and-stock-import:
++    if: github.head_ref == 'dot/m1-final-rehearsal' && github.event.pull_request.head.repo.full_name == github.repository
++    runs-on: ubuntu-24.04
++    timeout-minutes: 28
++    env:
++      DIAGNOSTIC_HEAD: ${{ github.event.pull_request.head.sha }}
++      DIAGNOSTIC_BASE: ${{ github.event.pull_request.base.sha }}
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          ref: ${{ github.event.pull_request.head.sha }}
++          fetch-depth: 0
++          persist-credentials: false
++      - name: Confirm an exact diagnostic-only checkout
++        run: |
++          set -euo pipefail
++          test "$(git rev-parse HEAD)" = "$DIAGNOSTIC_HEAD"
++          git diff --exit-code "$DIAGNOSTIC_BASE" HEAD -- . ':(exclude)tests/native/**' ':(exclude).github/workflows/m1-rehearsal.yml'
++          printf 'M1 diagnostic source: '; git rev-parse HEAD 'HEAD^{tree}'
++          printf 'M1 corresponding product base: '; git rev-parse "$DIAGNOSTIC_BASE" "$DIAGNOSTIC_BASE^{tree}"
++      - uses: actions/setup-go@v5
++        with: { go-version-file: go.mod }
++      - uses: oven-sh/setup-bun@v2
++        with: { bun-version: "1.4.5" }
++      - uses: actions/setup-node@v4
++        with: { node-version: "24" }
++      - name: Install native dependencies for the disposable runner
++        run: |
++          sudo apt-get -o Acquire::Retries=3 update
++          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip
++      - name: Verify anonymous stock image access
++        run: bash scripts/ci-public-images.sh mysql:8.4 wordpress:php8.3-apache
++      - name: Build the native app, without publishing output
++        shell: bash
++        run: |
++          set -euo pipefail
++          (cd frontend && bun install --frozen-lockfile && bun run build)
++          go build -buildvcs=true -tags production -trimpath -o "$RUNNER_TEMP/studiora-m1-rehearsal" .
++          go version -m "$RUNNER_TEMP/studiora-m1-rehearsal" | grep -F "vcs.revision=$DIAGNOSTIC_HEAD"
++          go version -m "$RUNNER_TEMP/studiora-m1-rehearsal" | grep -F 'vcs.modified=false'
++      - name: Create, edit, refresh, export, close and reopen in one native author session
++        env:
++          STUDIORA_PLAYGROUND_ENGINE: node
++          GTK_A11Y: atspi
++          ACCESSIBILITY_ENABLED: "1"
++          GDK_BACKEND: x11
++        shell: bash
++        run: |
++          set -euo pipefail
++          root="$(mktemp -d "$RUNNER_TEMP/studiora-m1.XXXXXX")"
++          parent="$root/home/M1-Selected-Project-Parent"
++          mkdir -p "$parent"
++          export HOME="$root/home" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
++          export npm_config_cache="$root/npm"
++          export GOCACHE="$(go env GOCACHE)"
++          profile="$root/studiora-m1-apparmor"
++          cat >"$profile" <<PROFILE
++          abi <abi/4.0>,
++          include <tunables/global>
++          profile studiora-m1-rehearsal "$RUNNER_TEMP/studiora-m1-rehearsal" flags=(unconfined) {
++            userns,
++          }
++          PROFILE
++          sudo apparmor_parser -r "$profile"
++          trap 'sudo apparmor_parser -R "$profile"' EXIT
++          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-m1-rehearsal" "$parent" "$root/app.log"
++          project="$parent/studiora-m1-native-workshop"
++          # No artifact upload. The exact UI-made archives are tested here.
++          find "$project/exports" -maxdepth 1 -type f -name '*.zip' -print0 | sort -z | xargs -0 sha256sum
++          bash tests/native/m1_stock_export.sh "$project"
+diff --git a/tests/native/m1_editor_leg.py b/tests/native/m1_editor_leg.py
+new file mode 100644
+index 0000000..c2ee6c1
+--- /dev/null
++++ b/tests/native/m1_editor_leg.py
+@@ -0,0 +1,292 @@
++"""Second leg of an uninterrupted scripted native M1 journey.
++
++Call only after the same unseeded Wails process has created the chosen
++starter in the exact disposable folder and typed the expected home text.
++No project seed, fake HTTP bridge, exporter shortcut, or paid purchases.
++"""
++
++import json
++import socket
++import time
++from html.parser import HTMLParser
++from pathlib import Path
++from urllib.parse import urljoin, urlsplit
++from urllib.request import Request, build_opener
++from xml.etree import ElementTree
++from zipfile import ZipFile
++
++import pyatspi
++
++from close_smoke import click_at_visible_bounds, focus_x_window, send
++from smoke import BUTTONS, click, edit_running_site, guest_heading_at, live_address, visible, wait
++from live_edit_probe import LoopbackRedirect, same_loopback_origin
++
++
++PAGE_NAME = "Visit the workshop"
++PAGE_SLUG = "visit-the-workshop"
++REFRESHED_HOME = "Native workshop copy refreshed without restarting"
++TABS = {"page tab", "tab", "push button", "button"}
++MENU_ACTIONS = BUTTONS | {"combo box"}
++OPTIONS = {"menu item", "list item", "option", "radio button"}
++
++
++def eventually(predicate, label, seconds=18):
++    stop = time.monotonic() + seconds
++    while time.monotonic() < stop:
++        if predicate():
++            return
++        time.sleep(0.2)
++    raise AssertionError(f"Timed out waiting for {label}")
++
++
++def click_tab(pid, name):
++    click_at_visible_bounds(pid, name, TABS)
++
++
++def pages_command(pid, title):
++    def on_pages(node):
++        if node.name != title or node.getRoleName() not in BUTTONS or not visible(node):
++            return False
++        parent = node.parent
++        while parent is not None:
++            if parent.getRoleName() in {"tool bar", "toolbar", "page tab panel", "section"} and parent.name == "Pages":
++                return True
++            parent = parent.parent
++        return False
++
++    command = wait(on_pages, f"{title} in the real Pages ribbon", timeout=14)
++    focus_x_window(pid)
++    if not command.queryComponent().grabFocus():
++        raise AssertionError(f"Cannot focus {title} in the Pages ribbon")
++    send("key", "--clearmodifiers", "Return")
++
++
++def choose(pid, label, option, index):
++    click_at_visible_bounds(pid, label, {"combo box"})
++    try:
++        choice = wait(lambda n: n.name == option and n.getRoleName() in OPTIONS and visible(n),
++                      f"{option} option in {label}", timeout=3)
++    except AssertionError:
++        # The GTK combo can hide its native options from AT-SPI. Move using
++        # real keys from the known first choice. Callers verify disk state.
++        send("key", "--clearmodifiers", "Home", *(["Down"] * index), "Return")
++        return
++    action = choice.queryAction()
++    for i in range(action.nActions):
++        if action.getName(i).lower() in {"click", "press", "activate", "jump", "select"} and action.doAction(i):
++            return
++    raise AssertionError(f"No native action for {option} in {label}")
++
++
++def authored_design(project):
++    return json.loads((project / "design/site.json").read_text())
++
++
++def new_page(project):
++    return next((p for p in authored_design(project).get("pages", [])
++                 if p.get("title") == PAGE_NAME and p.get("slug") == PAGE_SLUG), None)
++
++
++def about_parent_index(design):
++    """Map just the real initial menu's eligible options to its GTK index."""
++    published = {p["id"] for p in design.get("pages", []) if p.get("status") == "publish"}
++
++    def items(rows, depth=1):
++        for item in rows or []:
++            if depth >= 3 or item.get("page") and item.get("page") not in published:
++                continue
++            yield item
++            yield from items(item.get("items"), depth + 1)
++
++    menus = design.get("menus") or []
++    matches = [i for i, item in enumerate(items(menus[0].get("items") if menus else []), 1)
++               if item.get("label") == "About" and item.get("page") == "about"]
++    if len(matches) != 1:
++        raise AssertionError("Expected one eligible About item in the first starter menu")
++    return matches[0]
++
++
++def typed_page_and_menu(app, project):
++    click_tab(app.pid, "Pages")
++    pages_command(app.pid, "Add page")
++    name = wait(lambda n: n.name == "Page title" and n.getRoleName() in {"entry", "text"} and visible(n),
++                "new page title field", timeout=12)
++    focus_x_window(app.pid)
++    if not name.queryComponent().grabFocus():
++        click_at_visible_bounds(app.pid, "Page title", {"entry", "text"})
++    send("type", "--clearmodifiers", "--delay", "25", PAGE_NAME)
++    send("key", "--clearmodifiers", "Return")
++    wait(lambda n: n.name == PAGE_NAME and visible(n), "new page selected in editor", timeout=15)
++    eventually(lambda: new_page(project), "created page saved at the intended slug")
++    print("M1 native continuation: a new page was authored through the Pages ribbon.", flush=True)
++    click_tab(app.pid, "Pages")
++    pages_command(app.pid, "Page settings")
++    choose(app.pid, "Status", "Published", 1)
++    eventually(lambda: (new_page(project) or {}).get("status") == "publish",
++               "new page saved as published before choosing its menu")
++    click_tab(app.pid, "Navigation menus")
++    choose(app.pid, "Place under", "About", about_parent_index(authored_design(project)))
++    click("Add to menu")
++
++    def persisted():
++        raw = json.loads((project / "design/site.json").read_text())
++        page = next((p for p in raw.get("pages", []) if p.get("title") == PAGE_NAME and p.get("slug") == PAGE_SLUG
++                     and p.get("status") == "publish"), None)
++        if not page:
++            return False
++        for menu in raw.get("menus", []):
++            for item in menu.get("items", []):
++                if (item.get("label") == "About" or item.get("page") == "about") and any(
++                    child.get("page") == page["id"] for child in item.get("items", [])):
++                    return True
++        return False
++
++    eventually(persisted, "published page persisted as a child of About in the authored menu")
++    click("Close")
++    print("M1 native continuation: new page published and saved in the About submenu.", flush=True)
++
++
++class NavigationLinks(HTMLParser):
++    def __init__(self):
++        super().__init__()
++        self.hrefs = []
++
++    def handle_starttag(self, tag, attrs):
++        if tag == "a":
++            href = dict(attrs).get("href")
++            if href:
++                self.hrefs.append(href)
++
++
++def guest_page(url):
++    if not same_loopback_origin(url, url):
++        raise AssertionError("Unsafe nonlocal diagnostic address")
++    with build_opener(LoopbackRedirect()).open(Request(url, headers={
++            "Cookie": "playground_auto_login_already_happened=1", "Cache-Control": "no-cache"}), timeout=15) as response:
++        result = response.read().decode("utf-8")
++        if response.status != 200 or 'id="wpadminbar"' in result:
++            raise AssertionError("Expected an actual guest WordPress page")
++    return result
++
++
++def live_guest_and_stop(app, project, expected_home_text):
++    click("Home", roles=BUTTONS)
++    wait(lambda n: n.name == expected_home_text and n.getRoleName() == "heading" and visible(n),
++         "authored Home selected before live preview", timeout=16)
++    click("Live preview")
++    startup = wait(lambda n: n.name in {"Open live site", "Download now"} and visible(n),
++                   "real preview startup progress/use", timeout=370)
++    if startup.name == "Download now":
++        click("Download now")
++    opened = wait(lambda n: n.name == "Open live site" and visible(n),
++                  "native live WordPress actions", timeout=370)
++    url = live_address(opened)
++    if not url:
++        click("File", roles=MENU_ACTIONS)
++        click("Live preview")
++        url = live_address(wait(live_address, "visible loopback address"))
++        click("Back")
++    if not url:
++        raise AssertionError("No real preview address")
++    home = guest_page(url)
++    if not guest_heading_at(url, expected_home_text, timeout=15):
++        raise AssertionError("The first-run authored home text never reached WordPress")
++    links = NavigationLinks()
++    links.feed(home)
++    for href in links.hrefs:
++        linked = urljoin(url, href)
++        if urlsplit(linked).netloc == urlsplit(url).netloc and urlsplit(linked).path.rstrip("/").endswith("/" + PAGE_SLUG):
++            if PAGE_NAME not in guest_page(linked):
++                raise AssertionError("The new WordPress page did not load from its generated menu link")
++            break
++    else:
++        raise AssertionError("The first-run author's new submenu link is missing from live WordPress")
++    final_revision = edit_running_site(app, url, project / "design/site.json", expected_home_text, REFRESHED_HOME)
++    if not guest_heading_at(url, REFRESHED_HOME, timeout=15):
++        raise AssertionError("The changed Home was not served from the original guest address")
++    if PAGE_NAME not in guest_page(linked):
++        raise AssertionError("The published submenu page stopped resolving after refresh")
++    try:
++        click("Stop", timeout=5)
++    except AssertionError:
++        click("Stop live site")
++    address = urlsplit(url)
++
++    def stopped():
++        try:
++            with socket.create_connection((address.hostname, address.port), timeout=1):
++                return False
++        except ConnectionRefusedError:
++            return True
++
++    eventually(stopped, "that exact isolated native preview port stopped")
++    print("M1 native continuation: real guest WordPress served the updated Home and new menu page, then stopped.", flush=True)
++    return final_revision
++
++
++def gui_exports(pid, project, expected_home_text):
++    # File is a Wails/WebKit combo whose AT-SPI click action may be absent.
++    # Use the same real X pointer path already proven on the ribbon.
++    click_at_visible_bounds(pid, "File", MENU_ACTIONS)
++    # The exact accessible File menu name includes its visible CMS hint.
++    click_at_visible_bounds(pid, "Export… Choose a CMS", {"menu item"})
++    wait(lambda n: n.name == "Export as…" and visible(n), "native export dialog", timeout=12)
++    prefix = project.name
++    exports = project / "exports"
++    def versioned_output(kind):
++        candidates = list(exports.glob(f"{prefix}-{kind}-*.zip"))
++        if len(candidates) != 1:
++            raise AssertionError(f"Expected one {kind} archive, found {len(candidates)}")
++        return candidates[0]
++
++    def verify(kind, members):
++        archive = versioned_output(kind)
++        with ZipFile(archive) as bundle:
++            if bundle.testzip() is not None:
++                raise AssertionError(f"{kind} archive failed its integrity check")
++            return [bundle.read(name) for name in members]
++
++    for target, accessible_title, output in (
++        ("WordPress", "WordPressHome", "wordpress-content"),
++        ("Static HTML", "Static HTML", "html-site"),
++    ):
++        # GTK concatenates the WordPress Home badge and puts the
++        # description on a separate accessibility line.
++        radio = wait(lambda n: n.getRoleName() == "radio button" and visible(n)
++                     and (n.name or "").splitlines()[0:1] == [accessible_title],
++                     f"{target} export target", timeout=12)
++        if not radio.getState().contains(pyatspi.STATE_CHECKED):
++            click_at_visible_bounds(pid, radio.name, {"radio button"})
++        wait(lambda n: n.name == "Export" and n.getRoleName() in BUTTONS and visible(n)
++             and n.getState().contains(pyatspi.STATE_SENSITIVE), f"{target} compatibility enables export", timeout=20)
++        click_at_visible_bounds(pid, "Export", BUTTONS)
++        eventually(lambda: len(list(exports.glob(f"{prefix}-{output}-*.zip"))) == 1,
++                   f"actual {target} archive persisted after native button click", seconds=35)
++        if target == "Static HTML":
++            home, page = verify("html-site", [f"{prefix}/index.html", f"{prefix}/{PAGE_SLUG}/index.html"])
++            if expected_home_text not in home.decode("utf-8") or PAGE_SLUG not in home.decode("utf-8") or PAGE_NAME not in page.decode("utf-8"):
++                raise AssertionError("Static HTML archive lost the authored heading or menu page")
++        else:
++            verify("wordpress-theme", [f"{prefix}/theme.json", f"{prefix}/style.css"])
++            wxr, = verify("wordpress-content", [f"{prefix}-content/content.xml"])
++            ns = {"wp": "https://wordpress.org/export/1.2/", "content": "http://purl.org/rss/1.0/modules/content/"}
++            items = ElementTree.fromstring(wxr).findall("./channel/item")
++            kind = lambda item: item.findtext("wp:post_type", namespaces=ns)
++            body = lambda item: item.findtext("content:encoded", default="", namespaces=ns)
++            authored = [item for item in items if kind(item) == "page" and item.findtext("title") == PAGE_NAME
++                        and item.findtext("wp:post_name", namespaces=ns) == PAGE_SLUG
++                        and item.findtext("wp:status", namespaces=ns) == "publish"]
++            navigation = [body(item) for item in items if kind(item) == "wp_navigation"]
++            if len(authored) != 1 or not any(expected_home_text in body(item) for item in items if kind(item) == "page"):
++                raise AssertionError("WordPress portable content lost the published authored pages")
++            if not any("wp:navigation-submenu" in blocks and PAGE_SLUG in blocks for blocks in navigation):
++                raise AssertionError("WordPress portable content lost the authored submenu")
++    click("Close")
++    print("M1 native continuation: actual UI archives passed integrity, portable WordPress contents and static linked page.", flush=True)
++
++
++def continue_m1(app, project: Path, expected_home_text: str):
++    typed_page_and_menu(app, project)
++    revision = live_guest_and_stop(app, project, expected_home_text)
++    gui_exports(app.pid, project, REFRESHED_HOME)
++    return revision
+diff --git a/tests/native/m1_first_run.py b/tests/native/m1_first_run.py
+new file mode 100644
+index 0000000..86c6a46
+--- /dev/null
++++ b/tests/native/m1_first_run.py
+@@ -0,0 +1,195 @@
++"""Prove unseeded native project creation through the real folder chooser.
++
++The same native app also runs the authored page, preview and export
++journey before normal close. A clean stock import and manual run remain
++separate gates.
++"""
++
++import json
++import re
++from pathlib import Path
++import subprocess
++import sys
++
++import pyatspi
++from Xlib import display
++
++from close_smoke import click_at_visible_bounds, close_target, focus_x_window, send
++from smoke import click, info, visible, wait
++from m1_editor_leg import REFRESHED_HOME, PAGE_NAME, continue_m1, eventually, new_page
++
++
++NAME = "Studiora M1 Native Workshop"
++FOLDER_PROMPT = "Where should the project folder go?"
++SAVED_COPY = "A fresh native workshop from the actual folder chooser"
++ENTRIES = {"entry", "text", "password text"}
++
++
++def fill_named(pid, name, value):
++    control = wait(lambda n: n.name == name and n.getRoleName() in ENTRIES and visible(n), name, timeout=16)
++    focus_x_window(pid)
++    if not control.queryComponent().grabFocus():
++        click_at_visible_bounds(pid, name, ENTRIES)
++    send("key", "--clearmodifiers", "ctrl+a")
++    send("type", "--clearmodifiers", "--delay", "20", value)
++
++
++def choose_native_folder(parent):
++    click("Choose folder…")
++    wait(lambda n: n.name == FOLDER_PROMPT and visible(n) and n.getRoleName() in {"dialog", "file chooser", "frame"},
++         "native folder chooser with the Studiora title", timeout=20)
++    # GTK's portal owns this window, not the Wails app. Its shortcut did
++    # not realize the location entry in bare Xvfb. Navigate the actual
++    # chooser using its Home shortcut and the named directory row instead.
++    search = subprocess.check_output([
++        "xdotool", "search", "--onlyvisible", "--name", "^" + re.escape(FOLDER_PROMPT) + "$",
++    ], text=True, timeout=8).splitlines()
++    if len(search) != 1:
++        raise AssertionError("Expected exactly one visible OS folder chooser")
++    xid = int(search[0])
++    send("windowfocus", "--sync", str(xid))
++
++    def in_chooser(node):
++        current = node
++        while current is not None:
++            if current.name == FOLDER_PROMPT and current.getRoleName() in {"file chooser", "dialog", "frame"}:
++                return True
++            current = current.parent
++        return False
++
++    def point(name, roles):
++        control = wait(lambda n: n.name == name and n.getRoleName() in roles and visible(n) and in_chooser(n),
++                       f"{name} inside the native chooser", timeout=15)
++        box = control.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
++        d = display.Display()
++        try:
++            geometry = d.create_resource_object("window", xid).get_geometry()
++            x, y = box.x + box.width // 2, box.y + box.height // 2
++            if box.width <= 0 or box.height <= 0 or not (0 <= x < geometry.width and 0 <= y < geometry.height):
++                raise AssertionError(f"Native chooser control {name!r} has no usable bounds")
++            send("mousemove", str(geometry.x + geometry.border_width + x),
++                 str(geometry.y + geometry.border_width + y))
++            send("click", "1")
++        finally:
++            d.close()
++
++    point("Home", {"label", "push button", "list item"})
++    point(parent.name, {"table cell", "label", "text", "list item"})
++
++    def selected_row(node):
++        if node.name != parent.name or not visible(node) or not in_chooser(node):
++            return False
++        row = node
++        while row is not None and in_chooser(row):
++            if row.getState().contains(pyatspi.STATE_SELECTED):
++                return True
++            row = row.parent
++        return False
++
++    wait(selected_row, "the uniquely named sandbox directory is selected in GTK", timeout=12)
++    point("Open", {"push button", "button"})
++    wait(lambda n: n.name == "Change folder…" and visible(n),
++         "the wizard acknowledges a returned directory", timeout=20)
++    # WebKit does not reliably expose the adjacent static path span to
++    # AT-SPI. Verify the folder identity from actual output on disk below,
++    # not from that accessibility label or from a seeded fixture.
++
++
++def select_starter(pid):
++    roles = {"toggle button", "push button", "button", "disclosure triangle", "unknown"}
++    expanded = wait(lambda n: n.name.startswith("Platform and starter") and n.getRoleName() in roles and visible(n),
++                    "actionable platform and starter details", timeout=12)
++    click_at_visible_bounds(pid, expanded.name, roles)
++    field = wait(lambda n: n.name == "Starting point" and n.getRoleName() == "combo box" and visible(n),
++                 "native starter selector", timeout=12)
++    # WebKit's GTK combo takes keyboard selection directly and does not
++    # necessarily expose any popup option. The visible wizard summary
++    # identifies both the actual starter and target before creation.
++    def selected_summary(node):
++        return visible(node) and (node.name or "").startswith("Platform and starter") and "WordPress · Simple business" in info(node)
++
++    if not field.queryComponent().grabFocus():
++        click_at_visible_bounds(pid, "Starting point", {"combo box"})
++    send("key", "--clearmodifiers", "alt+Down")
++    wait(selected_summary, "wizard summary confirms WordPress and Simple business", timeout=12)
++
++
++def disk_check(project, phrase=SAVED_COPY):
++    design = json.loads((project / "design/site.json").read_text())
++    nodes = design.get("pages") or []
++    return int(design.get("revision", 0)), phrase in json.dumps(nodes, ensure_ascii=False)
++
++
++def main():
++    parent = Path(sys.argv[2]).resolve(strict=True)
++    if not parent.is_dir() or any(parent.iterdir()):
++        raise AssertionError("A new isolated empty folder is required")
++    with Path(sys.argv[3]).open("w", encoding="utf-8") as log:
++        app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
++        try:
++            click("New project")
++            fill_named(app.pid, "Project name", NAME)
++            choose_native_folder(parent)
++            print("M1 first run: GTK selected the named directory and the wizard acknowledged it.", flush=True)
++            select_starter(app.pid)
++            click("Create and open editor")
++            wait(lambda n: n.name == "What we do" and visible(n), "chosen starter in the real native canvas", timeout=25)
++            project = parent / "studiora-m1-native-workshop"
++            if not project.is_dir() or list(parent.iterdir()) != [project]:
++                raise AssertionError("First-run project was not created in the exact selected sandbox directory")
++            manifest = json.loads((project / "studiora.json").read_text())
++            if manifest.get("name") != NAME:
++                raise AssertionError(f"Unexpected native project name: {manifest.get('name')!r}")
++            rev, found = disk_check(project)
++            if found:
++                raise AssertionError("Fresh project contains the later edit")
++            # Select the app's actual native canvas heading, with the pointer
++            # against the accessible bounds, before using its inspector.
++            click_at_visible_bounds(app.pid, "What we do", {"heading", "text", "static"})
++            fill_named(app.pid, "Text", SAVED_COPY)
++            wait(lambda n: SAVED_COPY in info(n) and n.getRoleName() == "heading" and visible(n),
++                 "complete authored heading", timeout=15)
++            eventually(lambda: disk_check(project)[1], "first-run home edit saved before continuing")
++            print("M1 first run: exact folder, real starter and authored home edit are verified; continuing the same window.", flush=True)
++            edited_revision = continue_m1(app, project, SAVED_COPY)
++            d, window, event = close_target(app.pid)
++            try:
++                window.send_event(event, event_mask=0, propagate=False)
++                d.sync()
++            finally:
++                d.close()
++            if app.wait(timeout=30):
++                raise AssertionError("Native project did not close normally")
++            final_revision, saved = disk_check(project, REFRESHED_HOME)
++            if (not saved or final_revision < edited_revision or final_revision <= rev
++                    or (new_page(project) or {}).get("status") != "publish"):
++                raise AssertionError("The native new-project edit was not durably saved")
++            # Start a genuinely new native process against the same disposable profile.
++            app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
++            click(NAME, prefix=True)
++            click("Open Studio")
++            wait(lambda n: n.name == REFRESHED_HOME and n.getRoleName() == "heading" and visible(n),
++                 "updated Home restored after reopening", timeout=20)
++            click(PAGE_NAME)
++            wait(lambda n: n.name == PAGE_NAME and visible(n), "published child restored after reopening", timeout=15)
++            d, window, event = close_target(app.pid)
++            try:
++                window.send_event(event, event_mask=0, propagate=False)
++                d.sync()
++            finally:
++                d.close()
++            if app.wait(timeout=30):
++                raise AssertionError("The reopened native app did not close normally")
++            print("M1 first run: exact directory, live edit, normal close and fresh native reopen verified.", flush=True)
++        finally:
++            if app.poll() is None:
++                app.terminate()
++                try:
++                    app.wait(timeout=12)
++                except subprocess.TimeoutExpired:
++                    app.kill()
++                    app.wait()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/native/m1_stock_export.sh b/tests/native/m1_stock_export.sh
+new file mode 100644
+index 0000000..25ea73a
+--- /dev/null
++++ b/tests/native/m1_stock_export.sh
+@@ -0,0 +1,106 @@
++#!/usr/bin/env bash
++# Draft M1 stock verification. Run only on the isolated hosted job, after
++# the exact unseeded native process has made and verified its own archives.
++# No upload, environment credentials, companion plugin or third-party site.
++set -euo pipefail
++repo=$(cd -- "$(dirname -- "$0")/../.." && pwd)
++project_dir=$(realpath -- "$1")
++project=studiora-m1-native-workshop
++[[ $(basename -- "$project_dir") == "$project" ]]
++shopt -s nullglob
++themes=("$project_dir"/exports/"$project"-wordpress-theme-*.zip)
++contents=("$project_dir"/exports/"$project"-wordpress-content-*.zip)
++[[ ${#themes[@]} == 1 && ${#contents[@]} == 1 ]]
++work=$(mktemp -d)
++run_name="studiora-m1-stock-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-1}"
++export STUDIORA_EXPORT_ZIP="${themes[0]}"
++export STUDIORA_PLUGIN_DIR="$repo/internal/adapters/targets/wordpress/companion/studiora"
++export STUDIORA_FRESH_PORT=18089
++origin="http://127.0.0.1:$STUDIORA_FRESH_PORT"
++compose=(docker compose -p "$run_name" -f "$repo/tests/fresh/compose.yml")
++cleanup() {
++  "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || :
++  rm -rf -- "$work"
++}
++trap cleanup EXIT
++fail() { printf 'M1 fresh stock: %s\n' "$*" >&2; exit 1; }
++wp() { "${compose[@]}" run --rm -T cli wp "$@"; }
++python3 - "${contents[0]}" "$work" "$project" <<'PY'
++from pathlib import Path, PurePosixPath
++from shutil import copyfileobj
++from sys import argv
++from zipfile import ZipFile
++src, dest, project = argv[1:]
++root = PurePosixPath(project + "-content")
++destination = Path(dest)
++(destination / "media").mkdir(mode=0o755)
++with ZipFile(src) as z:
++    for i in z.infolist():
++        p = PurePosixPath(i.filename)
++        if p.is_absolute() or ".." in p.parts or i.flag_bits & 1:
++            raise ValueError(f"Unexpected archive path: {i.filename}")
++        if p == root / "content.xml":
++            target = destination / "content.xml"
++        elif len(p.parts) == 3 and p.parent == root / "media" and not i.is_dir():
++            target = destination / "media" / p.name
++        else:
++            continue
++        with z.open(i) as chunk, target.open("xb") as out:
++            copyfileobj(chunk, out)
++    if not (destination / "content.xml").is_file():
++        raise ValueError("Missing exact portable content payload")
++destination.chmod(0o755)
++PY
++
++"${compose[@]}" up -d --wait wordpress >/dev/null
++ready=0
++for _ in $(seq 1 60); do
++  if curl -fsS -o /dev/null "$origin/wp-admin/install.php"; then ready=1; break; fi
++  sleep 1
++done
++[[ $ready == 1 ]] || fail "isolated stock WordPress did not start"
++wp core install --url="$origin" --title='Native M1 import fixture' --admin_user=testadmin \
++  --admin_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(20))')" \
++  --admin_email=fixture@example.invalid --skip-email >/dev/null
++wp theme install /exports/export.zip --activate >/dev/null
++[[ $(wp eval 'echo wp_is_block_theme() ? "yes" : "no";') == yes ]] || fail "native export did not install as a stock block theme"
++wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null
++before=$(wp option get show_on_front)
++"${compose[@]}" run --rm -T -v "$work:/content:ro" cli wp import /content/content.xml \
++  --authors=skip --rewrite_urls --source-dir=/content/media
++[[ $(wp option get show_on_front) == "$before" ]] || fail "import altered the site's homepage preference"
++ids=$(wp eval '
++  $find = function ($slug) {
++    $posts = get_posts(["post_type" => "page", "post_status" => "publish", "name" => $slug]);
++    if (count($posts) !== 1) WP_CLI::error("Expected just one published page: " . $slug);
++    return $posts[0]->ID;
++  };
++  printf("%d %d", $find("home"), $find("visit-the-workshop"));
++')
++read -r home_id child_id <<<"$ids"
++[[ $home_id =~ ^[0-9]+$ && $child_id =~ ^[0-9]+$ ]] || fail "invalid native page IDs"
++wp option update page_on_front "$home_id" >/dev/null
++wp option update show_on_front page >/dev/null
++wp rewrite structure "/%postname%/" --hard >/dev/null
++child_url=$(wp eval "echo get_permalink((int) '$child_id');")
++nav_url=$(wp eval '
++  $matches = [];
++  foreach (get_posts(["post_type" => "wp_navigation", "post_status" => "publish", "numberposts" => -1]) as $nav) {
++    foreach (parse_blocks($nav->post_content) as $parent) {
++      if (($parent["blockName"] ?? "") !== "core/navigation-submenu" || ($parent["attrs"]["label"] ?? "") !== "About") continue;
++      foreach ($parent["innerBlocks"] as $child) {
++        if (($child["blockName"] ?? "") === "core/navigation-link" && ($child["attrs"]["label"] ?? "") === "Visit the workshop")
++          $matches[] = $child["attrs"]["url"] ?? "";
++      }
++    }
++  }
++  if (count($matches) !== 1) WP_CLI::error("expected one native About submenu link to the imported page");
++  echo $matches[0];
++')
++[[ $child_url == "$origin/"* && $nav_url == "$origin/"* && $nav_url != *studiora.invalid* ]] || fail "guest URLs did not stay on the isolated stock install"
++home=$(curl -fsSL "$origin/")
++child=$(curl -fsSL "$child_url")
++linked=$(curl -fsSL "$nav_url")
++[[ $home == *'Native workshop copy refreshed without restarting'* && $child == *'Visit the workshop'* && $linked == *'Visit the workshop'* ]] ||
++  fail "stock guest requests did not render the authored home and submenu page"
++printf 'M1 stock: native-window theme and portable content installed; authored Home and published About submenu rendered.\n'
+diff --git a/tests/native/smoke.py b/tests/native/smoke.py
+index 1c83d33..70d679c 100644
+--- a/tests/native/smoke.py
++++ b/tests/native/smoke.py
+@@ -104,13 +104,13 @@ def guest_heading_at(url, heading, timeout):
+         return response.status == 200 and has_guest_heading(response.read().decode("utf-8"), heading)
+ 
+ 
+-def edit_running_site(app, url):
++def edit_running_site(app, url, project=None, original="What we do",
++                      changed="Fresh copy saved while WordPress is running"):
+     from close_smoke import (editor_value, focus_editor, focus_x_window,
+                              prepare_x_clipboard, send)
+ 
+-    original = "What we do"
+-    changed = "Fresh copy saved while WordPress is running"
+-    project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery/design/site.json"
++    if project is None:
++        project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery/design/site.json"
+     baseline = json.loads(project.read_text(encoding="utf-8"))["revision"]
+     focus_x_window(app.pid)
+     find = wait(lambda n: n.name == "Find an element" and visible(n), "Structure search during live preview")
+@@ -140,7 +140,7 @@ def edit_running_site(app, url):
+                 visible_heading = False
+             if visible_heading:
+                 print(f"Native edit persisted revision {revision} and refreshed the original guest WordPress preview without restart.", flush=True)
+-                return
++                return revision
+         time.sleep(0.35)
+     raise AssertionError("The edited native Home heading did not reach disk and the original guest WordPress preview")
+ 
