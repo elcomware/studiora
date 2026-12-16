@@ -1,0 +1,312 @@
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index c0c1682..0404bdc 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -212,3 +212,33 @@ test("replacing a spacer retains real responsive heights after reopening", async
+     await expect(space).toHaveCSS("height",value);
+   }
+ });
++
++test("a shaped divider follows both neighbouring solid colours at each visitor breakpoint", async ({ browser, baseURL }) => {
++  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visitor = await context.newPage();
++    await visitor.goto("/__e2e__/shape-divider/");
++    const join = visitor.locator('[data-divider-shape="cloud"]');
++    await expect(join).toHaveAttribute("aria-hidden", "true");
++    await expect(join).not.toHaveAttribute("style", /background-image/);
++    for (const [width, upper, lower] of [
++      [390, "rgb(56, 88, 233)", "rgb(244, 244, 245)"],
++      [599, "rgb(56, 88, 233)", "rgb(244, 244, 245)"],
++      [600, "rgb(17, 17, 17)", "rgb(244, 244, 245)"],
++      [820, "rgb(17, 17, 17)", "rgb(244, 244, 245)"],
++      [1023, "rgb(17, 17, 17)", "rgb(244, 244, 245)"],
++      [1024, "rgb(17, 17, 17)", "rgb(56, 88, 233)"],
++      [1280, "rgb(17, 17, 17)", "rgb(56, 88, 233)"],
++    ] as const) {
++      await visitor.setViewportSize({ width, height: 800 });
++      await expect(visitor.locator("section#upper-surface")).toHaveCSS("background-color", upper);
++      await expect(visitor.locator("section#lower-surface")).toHaveCSS("background-color", lower);
++      await expect(join).toHaveCSS("background-color", upper);
++      await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").backgroundColor)).toBe(lower);
++      await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").clipPath)).toContain("polygon");
++    }
++    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await context.close();
++  }
++});
+diff --git a/internal/adapters/targets/html/divider.go b/internal/adapters/targets/html/divider.go
+index 45493be..42254c0 100644
+--- a/internal/adapters/targets/html/divider.go
++++ b/internal/adapters/targets/html/divider.go
+@@ -7,7 +7,7 @@ import (
+ 	"studiora/internal/domain/design"
+ )
+ 
+-func (r *renderer) divider(n design.Node, m, sc string, edge [2]string) {
++func (r *renderer) divider(n design.Node, m, sc string, edge []string) {
+ 	kind := n.Prop("dividerKind")
+ 	align := n.Prop("dividerAlign")
+ 	if align == "" {
+@@ -36,12 +36,7 @@ func (r *renderer) divider(n design.Node, m, sc string, edge [2]string) {
+ 	var custom []string
+ 	if kind == "shape" {
+ 		attrs += fmt.Sprintf(` data-divider-shape="%s"`, esc(n.Prop("dividerShape")))
+-		if edge[0] != "" {
+-			custom = append(custom, "--divider-before:"+edge[0])
+-		}
+-		if edge[1] != "" {
+-			custom = append(custom, "--divider-after:"+edge[1])
+-		}
++		custom = edge
+ 	} else if kind == "decorative" {
+ 		attrs += fmt.Sprintf(` data-divider-ornament="%s"`, esc(n.Prop("dividerOrnament")))
+ 	} else {
+@@ -62,12 +57,55 @@ func (r *renderer) divider(n design.Node, m, sc string, edge [2]string) {
+ 	r.w(`</div>`)
+ }
+ 
+-func (r *renderer) dividerNeighbor(nodes []design.Node, i int, fallback string) string {
++// dividerEdge uses only authored solid palette tokens on the immediate
++// neighbour. It does not sample images, gradients or destination CSS.
++func (r *renderer) dividerEdge(decls []string, nodes []design.Node, i int, property, fallback string) []string {
++	var neighbour design.Node
+ 	if i >= 0 && i < len(nodes) {
+-		slug := nodes[i].Prop("background")
+-		if _, ok := r.doc.Tokens.Color(slug); ok {
+-			return "var(--color-" + slug + ")"
++		neighbour = nodes[i]
++	}
++	add := func(device design.Device, fallback string) {
++		key, suffix := "background", ""
++		if device != "" {
++			key += "@" + string(device)
++			suffix = "-" + string(device)
++		}
++		value := fallback
++		if slug := neighbour.Prop(key); slug != "" {
++			if _, ok := r.doc.Tokens.Color(slug); ok {
++				value = "var(--color-" + slug + ")"
++			}
++		}
++		if value != "" {
++			decls = append(decls, property+suffix+":"+value)
+ 		}
+ 	}
+-	return fallback
++	add("", fallback)
++	add(design.DeviceMobile, "")
++	for _, bp := range design.Breakpoints {
++		add(bp.Device, "")
++	}
++	return decls
++}
++
++// Shape edges use the same mobile-only and cumulative device cascade as the
++// adjacent sections. The selector stays scoped to the existing shape element.
++func dividerEdgeCSS() string {
++	var css strings.Builder
++	const shape = ".studiora-divider.divider-kind-shape"
++	before, after := "var(--divider-before,transparent)", "var(--divider-after,currentColor)"
++	tier := func(property, device, fallback string) string {
++		return "var(" + property + "-" + device + "," + fallback + ")"
++	}
++	write := func(query, before, after string) {
++		fmt.Fprintf(&css, "@media %s { %s { background-color:%s; } %s::before { background-color:%s; } }\n", query, shape, before, shape, after)
++	}
++	phone := string(design.DeviceMobile)
++	write("(width < "+design.Breakpoints[0].MinWidth+")", tier("--divider-before", phone, before), tier("--divider-after", phone, after))
++	for _, bp := range design.Breakpoints {
++		device := string(bp.Device)
++		before, after = tier("--divider-before", device, before), tier("--divider-after", device, after)
++		write("(min-width: "+bp.MinWidth+")", before, after)
++	}
++	return css.String()
+ }
+diff --git a/internal/adapters/targets/html/divider_test.go b/internal/adapters/targets/html/divider_test.go
+index 30f90fe..54ee346 100644
+--- a/internal/adapters/targets/html/divider_test.go
++++ b/internal/adapters/targets/html/divider_test.go
+@@ -59,3 +59,29 @@ func TestDividerSpacerResolvesEditedTokenAndKeepsBreakpoints(t *testing.T) {
+ 	doc.Tokens.Spacing[len(doc.Tokens.Spacing)-1].Value = "42px"
+ 	check("42px")
+ }
++
++func TestShapeDividerTracksAdjacentResponsiveSolidPalette(t *testing.T) {
++	doc := loadStarter(t, "simple")
++	before := design.Node{Type: design.NodeGroup, Props: map[string]string{
++		"tag": "section", "background": "base", "background@mobile": "accent", "background@tablet": "contrast",
++	}}
++	after := design.Node{Type: design.NodeGroup, Props: map[string]string{
++		"tag": "section", "background": "contrast", "background@desktop": "accent",
++	}}
++	doc.Pages[0].Nodes = []design.Node{before, {Type: design.NodeSeparator, Props: map[string]string{
++		"dividerKind": "shape", "dividerShape": "cloud",
++	}}, after}
++	for _, preview := range []bool{false, true} {
++		b := compile(t, ports.Source{Design: doc, Preview: preview})
++		page := string(b.Files["site/index.html"])
++		for _, decl := range []string{
++			"--divider-before:var(--color-base)", "--divider-before-mobile:var(--color-accent)",
++			"--divider-before-tablet:var(--color-contrast)", "--divider-after:var(--color-contrast)",
++			"--divider-after-desktop:var(--color-accent)",
++		} {
++			if !strings.Contains(page, decl) {
++				t.Errorf("preview=%t: shaped join is missing adjacent palette %s", preview, decl)
++			}
++		}
++	}
++}
+diff --git a/internal/adapters/targets/html/posts.go b/internal/adapters/targets/html/posts.go
+index c7a581f..0519ab7 100644
+--- a/internal/adapters/targets/html/posts.go
++++ b/internal/adapters/targets/html/posts.go
+@@ -172,9 +172,9 @@ func (r *renderer) contentSlot() {
+ 		r.sampleArchiveList()
+ 	default:
+ 		before := r.lazyImages
+-		for i, node := range r.pageCur.Nodes {
++		for i := range r.pageCur.Nodes {
+ 			r.lazyImages = i > 0
+-			r.node(fmt.Sprintf("page:%s/%d", r.pageCur.ID, i), node)
++			r.sequenceNode("page:"+r.pageCur.ID, r.pageCur.Nodes, i)
+ 			r.b.WriteByte('\n')
+ 		}
+ 		r.lazyImages = before
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index f2cfe2f..ae0a6bc 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -230,7 +230,7 @@ body > :not(.skip-link) + *,
+ }
+ `)
+ 	if d.UsesDividerRecipes() {
+-		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.DividerRecipeCSS)
++		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
+ 	}
+ 	if usesGallery(d) {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, galleryCSS)
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 1674656..e453c01 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -409,20 +409,24 @@ func (r *renderer) mark(scopePath string) string {
+ }
+ 
+ func (r *renderer) nodes(base string, nodes []design.Node) {
+-	for i, n := range nodes {
+-		np := fmt.Sprintf("%s/%d", base, i)
+-		if n.Type == design.NodeSeparator && n.Prop("dividerKind") == "shape" {
+-			r.divider(n, r.nodeAttrs(np, n), styleClass(n), [2]string{
+-				r.dividerNeighbor(nodes, i-1, "transparent"),
+-				r.dividerNeighbor(nodes, i+1, ""),
+-			})
+-		} else {
+-			r.node(np, n)
+-		}
++	for i := range nodes {
++		r.sequenceNode(base, nodes, i)
+ 		r.b.WriteByte('\n')
+ 	}
+ }
+ 
++func (r *renderer) sequenceNode(base string, nodes []design.Node, i int) {
++	n := nodes[i]
++	np := fmt.Sprintf("%s/%d", base, i)
++	if n.Type == design.NodeSeparator && n.Prop("dividerKind") == "shape" {
++		edge := r.dividerEdge(nil, nodes, i-1, "--divider-before", "transparent")
++		edge = r.dividerEdge(edge, nodes, i+1, "--divider-after", "")
++		r.divider(n, r.nodeAttrs(np, n), styleClass(n), edge)
++		return
++	}
++	r.node(np, n)
++}
++
+ func (r *renderer) node(np string, n design.Node) {
+ 	m := r.nodeAttrs(np, n)
+ 	question := r.faq.nodes[np]
+@@ -602,7 +606,7 @@ func (r *renderer) node(np string, n design.Node) {
+ 		r.quote(n, m, sc)
+ 	case design.NodeSeparator:
+ 		if n.DividerRecipe() {
+-			r.divider(n, m, sc, [2]string{})
++			r.divider(n, m, sc, nil)
+ 		} else {
+ 			r.separator(n, m, sc)
+ 		}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 7d1832a..68579df 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -132,6 +132,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
++	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
+ 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
+ 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
+ 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
+diff --git a/tests/e2e/shape_divider_fixture_test.go b/tests/e2e/shape_divider_fixture_test.go
+new file mode 100644
+index 0000000..3bc1c1d
+--- /dev/null
++++ b/tests/e2e/shape_divider_fixture_test.go
+@@ -0,0 +1,57 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"encoding/json"
++	"net/http"
++	"strings"
++	"testing"
++
++	statichtml "studiora/internal/adapters/targets/html"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++	"studiora/starters"
++)
++
++func serveShapeDivider(t *testing.T) http.HandlerFunc {
++	t.Helper()
++	const name = "shape-divider"
++	raw, err := starters.Designs.ReadFile("designs/simple.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var doc design.Document
++	if err := json.Unmarshal(raw, &doc); err != nil {
++		t.Fatal(err)
++	}
++	doc.Pages[0].Nodes = []design.Node{
++		{Type: design.NodeGroup, Props: map[string]string{
++			"tag": "section", "anchor": "upper-surface", "background": "base", "background@mobile": "accent", "background@tablet": "contrast",
++		}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "An upper section"}}}},
++		{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "shape", "dividerShape": "cloud"}},
++		{Type: design.NodeGroup, Props: map[string]string{
++			"tag": "section", "anchor": "lower-surface", "background": "muted", "background@desktop": "accent",
++		}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "A lower section"}}}},
++	}
++	bundles, err := (statichtml.Target{}).Compile(ports.Source{Design: &doc, Slug: name, Kind: project.KindSite})
++	if err != nil || len(bundles) != 1 {
++		t.Fatalf("compile shape divider fixture: got %d bundles, %v", len(bundles), err)
++	}
++	return func(w http.ResponseWriter, r *http.Request) {
++		entry := strings.TrimPrefix(r.URL.Path, "/__e2e__/shape-divider/")
++		switch entry {
++		case "":
++			entry = "index.html"
++			w.Header().Set("Content-Type", "text/html; charset=utf-8")
++		case statichtml.Stylesheet:
++			w.Header().Set("Content-Type", "text/css; charset=utf-8")
++		default:
++			http.NotFound(w, r)
++			return
++		}
++		w.Header().Set("Cache-Control", "no-store")
++		_, _ = w.Write(bundles[0].Files[name+"/"+entry])
++	}
++}
