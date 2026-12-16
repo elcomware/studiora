@@ -258,7 +258,7 @@ index c4a6d25..a143b91 100644
  		w.raw("</tr>")
  	}
 diff --git a/internal/adapters/targets/wordpress/contentnodes_test.go b/internal/adapters/targets/wordpress/contentnodes_test.go
-index 2ff55db..88e419f 100644
+index 2ff55db..d84cd2e 100644
 --- a/internal/adapters/targets/wordpress/contentnodes_test.go
 +++ b/internal/adapters/targets/wordpress/contentnodes_test.go
 @@ -143,3 +143,60 @@ func TestWaveDividerExportsNativeBlock(t *testing.T) {
@@ -316,14 +316,14 @@ index 2ff55db..88e419f 100644
 +		t.Error("native core Table fallback must not claim to have a billing switch")
 +	}
 +	for _, issue := range (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}) {
-+		if issue.Code == "pricing-fixed-periods" && !issue.Blocking && strings.Contains(issue.Message, "Monthly and yearly") {
++		if issue.Disposition == "fallback" && !issue.Blocking && strings.Contains(issue.Message, "Monthly and yearly") {
 +			return
 +		}
 +	}
 +	t.Error("adapter did not report the native table billing fallback")
 +}
 diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
-index 5b195ec..a41c20e 100644
+index 5b195ec..058db3e 100644
 --- a/internal/adapters/targets/wordpress/target.go
 +++ b/internal/adapters/targets/wordpress/target.go
 @@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
@@ -331,7 +331,7 @@ index 5b195ec..a41c20e 100644
  			for i, n := range ns {
  				np := fmt.Sprintf("%s/%d", p, i)
 +				if _, ok := n.Pricing(); ok {
-+					out = append(out, design.Issue{Path: np, Code: "pricing-fixed-periods", Disposition: "fallback",
++					out = append(out, design.Issue{Path: np, Disposition: "fallback",
 +						Message: "Monthly and yearly prices are two labelled rows in an editable WordPress Table block; the billing switch is not exported."})
 +				}
  				if n.Type == design.NodeLanguageSwitcher {
