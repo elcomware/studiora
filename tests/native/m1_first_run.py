@@ -5,6 +5,7 @@ of the uninterrupted native live-preview/import journey or a manual run.
 """
 
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -34,10 +35,25 @@ def choose_native_folder(parent):
     click("Choose folder…")
     wait(lambda n: n.name == FOLDER_PROMPT and visible(n) and n.getRoleName() in {"dialog", "file chooser", "frame"},
          "native folder chooser with the Studiora title", timeout=20)
-    # The OS-owned chooser, not a hidden field in Studiora, takes input.
+    # On bare Xvfb there is no window manager to focus the separate
+    # xdg-desktop-portal-gtk process. Focus the actual titled chooser,
+    # then wait for a realized location field before typing.
+    search = subprocess.check_output([
+        "xdotool", "search", "--onlyvisible", "--name", "^" + re.escape(FOLDER_PROMPT) + "$",
+    ], text=True, timeout=8).splitlines()
+    if len(search) != 1:
+        raise AssertionError("Expected exactly one visible OS folder chooser")
+    send("windowfocus", "--sync", search[0])
     send("key", "--clearmodifiers", "ctrl+l")
+    wait(lambda n: n.getRoleName() == "entry" and visible(n) and n.getState().contains(pyatspi.STATE_FOCUSED),
+         "real focused chooser location entry", timeout=12)
+    send("key", "--clearmodifiers", "ctrl+a")
     send("type", "--clearmodifiers", "--delay", "15", str(parent))
+    wait(lambda n: n.getRoleName() == "entry" and visible(n)
+         and n.getState().contains(pyatspi.STATE_FOCUSED) and str(parent) in info(n),
+         "exact location typed in the real chooser", timeout=12)
     send("key", "--clearmodifiers", "Return")
+
     def returned(n):
         return n.name in {"Change folder…", str(parent)} and visible(n)
     wait(returned, "the exact selected folder returned to the native wizard", timeout=20)
@@ -45,7 +61,7 @@ def choose_native_folder(parent):
 
 
 def select_starter(pid):
-    roles = {"toggle button", "push button", "button", "disclosure triangle"}
+    roles = {"toggle button", "push button", "button", "disclosure triangle", "unknown"}
     expanded = wait(lambda n: n.name.startswith("Platform and starter") and n.getRoleName() in roles and visible(n),
                     "actionable platform and starter details", timeout=12)
     click_at_visible_bounds(pid, expanded.name, roles)

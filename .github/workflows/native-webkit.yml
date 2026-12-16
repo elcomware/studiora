@@ -52,6 +52,7 @@ jobs:
           trap 'sudo apparmor_parser -R "$profile"' EXIT
           # The first-run probe deliberately starts without a seeded Recent
           # entry. Scope its debug iteration to its own disposable PR branch.
+          m1_failed=0
           if [[ "${GITHUB_HEAD_REF:-}" == "dot/m1-native-probe" ]]; then
             wizard_root="$root/m1-first-run"
             mkdir -p "$wizard_root/empty"
@@ -59,7 +60,7 @@ jobs:
               xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
               /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-native" "$wizard_root/empty" "$wizard_root/app.log"; then
               cat "$wizard_root/app.log"
-              exit 1
+              m1_failed=1
             fi
           fi
           if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
@@ -78,7 +79,7 @@ jobs:
             xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
           )
-          failed=0
+          failed="$m1_failed"
           for name in writer close typed pointer failed-close section-library divider-gallery grid-picker nested-list signal-recovery queued-native-keys; do
             flags=()
             case "$name" in
