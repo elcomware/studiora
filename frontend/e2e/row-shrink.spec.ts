@@ -60,7 +60,7 @@ test("keeps empty-column changes immediate but asks before a custom layout moves
   await expect(columns).toHaveCount(2);
   await expect(confirmation).toHaveCount(0);
   await inspector.getByText("Custom columns", { exact: true }).click();
-  await inspector.getByRole("combobox", { name: "Number of columns", exact: true }).selectOption("1");
+  await inspector.getByRole("spinbutton", { name: "Number of columns", exact: true }).fill("1");
   const apply = inspector.getByRole("button", { name: "Apply column layout", exact: true });
   await apply.click();
   await expect(confirmation).toBeVisible();

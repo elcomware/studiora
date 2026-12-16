@@ -60,6 +60,7 @@ export function NodeInspector(props: {
   view: InspectorView;
   onView: (patch: Partial<InspectorView>) => void;
   onChange: (doc: Doc, select?: string) => void;
+  onDeleteColumn: (column: string) => void;
 }) {
   const { doc, path } = props;
   const { text, caption, number } = useText();
@@ -198,7 +199,7 @@ export function NodeInspector(props: {
         ))}
       </div>
       <p className="muted small">{text("inspector.cellsHelp")}</p>
-      <ColumnRatioField adding={false} onApply={chooseRowLayout} />
+      <ColumnRatioField adding={false} currentCount={node.children?.length ?? 0} onApply={chooseRowLayout} />
     </div>
   );
   const labels = {
@@ -397,7 +398,7 @@ export function NodeInspector(props: {
           <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
         <button onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
-        {node.props?.gridCell !== "true" && <button className="danger" onClick={() => props.onChange(remove(doc, path), "")}>
+        {node.props?.gridCell !== "true" && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
         </button>}
       </div>
