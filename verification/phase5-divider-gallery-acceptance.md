@@ -1,0 +1,9 @@
+# Divider gallery probe (test-only, after Gallery)
+
+The [Divider story set](../docs/USER-STORIES.md#110-dividers-and-separators) and [ADR 0016](../docs/adr/0016-tool-led-ribbon.md) place it in **Elements → Dividers**, not Components or a second ribbon home. Current Elements has direct Separator and Wave divider commands and an existing Spacer. Keep these fast paths. A separate gallery naturally uses the existing modal, button/focus and responsive preview patterns.
+
+The saved `phase5-divider-gallery-red.spec.txt` ran in real Chromium against the Gallery draft and failed as intended after opening Elements: the actual gallery command was absent, not the overflow helper. On verified Gallery main, repeat the RED and start a new isolated branch. No Divider product code has been added.
+
+- Define genuinely different permanent recipes in all six families (Lines, Icons, Text, Shapes, Space, Decorative); plan at least 60 distinct visual structures across them, not repeated labels/colours. Use live theme tokens and light/dark sample bands; count actual renderable recipes and inspect samples.
+- Prefer native separators/spacers with typed settings. Keep existing Separator and Wave documents compatible. Add width/thickness/alignment/tone for lines, actual centered or aligned icon/text/image content and gap, and responsive section edges that derive the adjacent surfaces. Preserve authored shared width/spacing/color on replacement with compatible variants. Authored decoration is hidden from accessibility unless it marks a true topic break. Never grant canvas script permission.
+- Test Cancel and keyboard compare without touching the document, one Insert/Apply action and Undo/Redo, real 1024/1366/1920 px behavior and French controls. After reopening, verify the selected semantic divider rather than only its preview card. Native CMS export must preserve each supported design or use its capability note, not turn an unrepresentable shape into a silent omission.
