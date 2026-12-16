@@ -88,6 +88,8 @@ var ListMarkers = []string{"disc", "circle", "square", "dash", "arrow", "chevron
 
 const MaxListLevels = 6
 
+var ListMarkerScales = []string{"", "compact", "large"}
+
 var ListNumberStyles = []string{"", "decimal", "decimal-leading-zero", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"}
 
 var alignItemsValues = []string{"", "start", "center", "end", "stretch"}
@@ -148,7 +150,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
 		Allowed: map[string][]string{"service": SocialServices}},
 	NodeCopyright: {Props: []string{"holder", "from"}},
-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
+	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
 		Children: NodeListItem},
 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich"}, Allowed: map[string][]string{"sectionSample": {"", "true"}}, Parent: NodeList},
 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},

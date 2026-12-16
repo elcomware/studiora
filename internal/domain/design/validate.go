@@ -398,6 +398,11 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "image src must be a safe URL or a file under assets/")
 		}
 	case NodeList:
+		if color := n.Prop("markerColor"); color != "" {
+			if _, ok := v.doc.Tokens.Color(color); !ok {
+				v.add(path, "markerColor must be a site palette token")
+			}
+		}
 		if v.listDepth >= MaxListLevels {
 			v.add(path, "lists may only nest six levels")
 		}

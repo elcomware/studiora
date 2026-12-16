@@ -109,3 +109,14 @@ func TestDrupalReportsFAQAsOmittedContent(t *testing.T) {
 	}
 	t.Fatal("Drupal omitted the FAQ content without naming its behavior or structured data")
 }
+
+func TestDrupalReportsThatAuthoredMarkerAppearanceIsThemeOnly(t *testing.T) {
+	n := design.Node{Type: design.NodeList, Props: map[string]string{"markerColor": "accent", "markerScale": "large"}}
+	d := &design.Document{Pages: []design.Page{{ID: "home", Nodes: []design.Node{n}}}}
+	for _, issue := range (Target{}).Compatibility(ports.Source{Kind: project.KindSite, Design: d}) {
+		if issue.Path == "page:home/0" && issue.Code == "list-marker-theme-only" && issue.Disposition == "omitted" {
+			return
+		}
+	}
+	t.Fatal("theme-only export did not disclose its omitted authored list appearance")
+}

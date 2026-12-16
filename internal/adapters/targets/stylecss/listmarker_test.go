@@ -24,3 +24,32 @@ func TestListMarkerCSSAndClass(t *testing.T) {
 		t.Fatal("only enumerated markers may become CSS classes")
 	}
 }
+
+func TestMarkerAppearanceCSSScopesToDirectItemsAndKeepsNativeNumbering(t *testing.T) {
+	tokens := design.Tokens{Colors: []design.Color{{Slug: "accent", Value: "#3858e9"}}}
+	n := design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "marker": "arrow", "markerColor": "accent", "markerScale": "large"}}
+	doc := &design.Document{Tokens: tokens, Pages: []design.Page{{ID: "home", Nodes: []design.Node{n}}}}
+	if class := ListMarkerAppearanceClass(n, tokens); class != "studiora-marker-color-accent studiora-marker-size-large" {
+		t.Fatalf("marker appearance class %q", class)
+	}
+	if ListMarkerClass(n) != "" {
+		t.Fatal("ordered list still must not get an unordered glyph")
+	}
+	css := ListMarkerAppearanceCSS(doc, func(token string) string { return "var(--palette-" + token + ")" })
+	for _, want := range []string{
+		".studiora-marker-color-accent > li::marker { color: var(--palette-accent); }",
+		".studiora-marker-size-large > li::marker { font-size: 1.25em; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("marker CSS missing %q: %s", want, css)
+		}
+	}
+	n.Props["markerColor"] = "wrong; }"
+	n.Props["markerScale"] = "unbounded"
+	if class := ListMarkerAppearanceClass(n, tokens); class != "" {
+		t.Fatalf("invalid marker class escaped validation: %q", class)
+	}
+	if css := ListMarkerAppearanceCSS(doc, func(token string) string { return "raw(" + token + ")" }); css != "" {
+		t.Fatalf("invalid or unset marker appearance emitted CSS: %s", css)
+	}
+}

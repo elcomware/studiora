@@ -1389,7 +1389,7 @@ export function tokenSlug(name: string, taken: Iterable<string>): string {
 // Which node props hold a slug of each token list. Spacing slugs are words
 // of a box value ("md 2rem").
 const tokenProps: Record<TokenList, string[]> = {
-  colors: ["background", "color", "borderColor"],
+  colors: ["background", "color", "borderColor", "markerColor"],
   fonts: ["fontFamily"],
   fontSizes: ["fontSize"],
   spacing: ["padding", "margin", "borderRadius"],

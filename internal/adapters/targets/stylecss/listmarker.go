@@ -2,6 +2,8 @@ package stylecss
 
 import (
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -33,6 +35,80 @@ func ListMarkerCSS() string {
 		fmt.Fprintf(&b, "ul.%s%s > li { list-style-type: %s; }\n", markerPrefix, marker, value)
 	}
 	b.WriteString("ul.studiora-marker-arrow:dir(rtl) > li { list-style-type: \"←  \"; }\nul.studiora-marker-chevron:dir(rtl) > li { list-style-type: \"‹  \"; }\n")
+	return b.String()
+}
+
+var markerToneSlug = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
+var markerSizes = map[string]string{"compact": "0.85em", "large": "1.25em"}
+
+func listMarkerTone(n design.Node, t design.Tokens) string {
+	if n.Type != design.NodeList {
+		return ""
+	}
+	slug := n.Prop("markerColor")
+	if _, ok := t.Color(slug); ok && markerToneSlug.MatchString(slug) {
+		return slug
+	}
+	return ""
+}
+
+func listMarkerSize(n design.Node) string {
+	if value := n.Prop("markerScale"); n.Type == design.NodeList && markerSizes[value] != "" {
+		return value
+	}
+	return ""
+}
+
+// ListMarkerAppearanceClass keeps native bullets/numbers and styles only
+// their presentation, independent of the list's text styles or glyph choice.
+func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
+	var classes []string
+	if tone := listMarkerTone(n, t); tone != "" {
+		classes = append(classes, markerPrefix+"color-"+tone)
+	}
+	if size := listMarkerSize(n); size != "" {
+		classes = append(classes, markerPrefix+"size-"+size)
+	}
+	return strings.Join(classes, " ")
+}
+
+// ListMarkerAppearanceCSS applies active token/preset rules deterministically.
+// A nested list only gains styles for its own settings, not its parent's.
+func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) string {
+	if d == nil {
+		return ""
+	}
+	tones, sizes := map[string]bool{}, map[string]bool{}
+	var inspect func([]design.Node)
+	inspect = func(nodes []design.Node) {
+		for _, n := range nodes {
+			if tone := listMarkerTone(n, d.Tokens); tone != "" {
+				tones[tone] = true
+			}
+			if size := listMarkerSize(n); size != "" {
+				sizes[size] = true
+			}
+			inspect(n.Children)
+		}
+	}
+	for _, p := range d.Pages {
+		inspect(p.Nodes)
+	}
+	for _, p := range d.Parts {
+		inspect(p.Nodes)
+	}
+	for _, p := range d.Templates {
+		inspect(p.Nodes)
+	}
+	var b strings.Builder
+	if palette != nil {
+		for _, tone := range slices.Sorted(maps.Keys(tones)) {
+			fmt.Fprintf(&b, ".%scolor-%s > li::marker { color: %s; }\n", markerPrefix, tone, palette(tone))
+		}
+	}
+	for _, size := range slices.Sorted(maps.Keys(sizes)) {
+		fmt.Fprintf(&b, ".%ssize-%s > li::marker { font-size: %s; }\n", markerPrefix, size, markerSizes[size])
+	}
 	return b.String()
 }
 

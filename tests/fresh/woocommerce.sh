@@ -77,6 +77,10 @@ pass "WooCommerce renders native Grid Groups in reading order"
 [[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
   fail "WooCommerce lost the nested list content or its reading order"
 pass "WooCommerce renders native nested lists in reading order"
+[[ $single == *'studiora-marker-color-accent studiora-marker-size-large'* ]] ||
+  fail "WooCommerce lost native marker colour or size in its theme"
+pass "WooCommerce storefront kept the authored native list marker styling"
+
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

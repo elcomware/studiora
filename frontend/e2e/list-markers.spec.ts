@@ -45,3 +45,40 @@ test("cosmetic markers stay editable without changing ordered list numbering", a
   await page.reload();
   await expect(bullets.getByRole("listitem").first()).toHaveCSS("list-style-type", '"✓  "');
 });
+
+test("palette and relative marker size do not restyle list copy or renumber an ordered list", async ({ page }) => {
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto("/");
+  await createProject(page, "Independent marker appearance");
+  await page.getByRole("tab", {name:"Elements",exact:true}).click();
+  await page.locator('[data-command="insert-list"]').click();
+  const inspector = page.getByRole("complementary", {name:"Inspector"});
+  const tabs = inspector.getByRole("tablist", {name:"Element properties"});
+  await tabs.getByRole("tab", {name:"Appearance",exact:true}).click();
+  const colour = inspector.getByRole("combobox", {name:"Marker colour",exact:true});
+  const size = inspector.getByRole("combobox", {name:"Marker size",exact:true});
+  await colour.selectOption("accent");
+  await size.selectOption("large");
+  const canvas = page.frameLocator("iframe.canvas");
+  const styled = canvas.locator("ul.studiora-marker-color-accent.studiora-marker-size-large");
+  const actual = (item: Element) => {
+    const text = getComputedStyle(item), marker = getComputedStyle(item, "::marker");
+    return {textColor:text.color, textSize:parseFloat(text.fontSize), markerColor:marker.color, markerSize:parseFloat(marker.fontSize)};
+  };
+  const content = styled.getByRole("listitem").first();
+  await expect(content).toBeVisible();
+  const css = await content.evaluate(actual);
+  expect(css.markerColor).toBe("rgb(56, 88, 233)");
+  expect(css.textColor).not.toBe(css.markerColor);
+  expect(css.markerSize).toBeCloseTo(css.textSize * 1.25, 1);
+  await tabs.getByRole("tab", {name:"Content",exact:true}).click();
+  await inspector.getByLabel("Numbered", {exact:true}).selectOption("true");
+  await inspector.getByLabel("Start at", {exact:true}).fill("7");
+  const numbered = canvas.locator("ol.studiora-marker-color-accent.studiora-marker-size-large");
+  await expect(numbered).toHaveAttribute("start","7");
+  await expect(numbered.getByRole("listitem").first()).toHaveCSS("list-style-type","decimal");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(numbered).toHaveAttribute("start","7");
+  expect((await numbered.getByRole("listitem").first().evaluate(actual)).markerColor).toBe(css.markerColor);
+});
