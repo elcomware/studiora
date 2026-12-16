@@ -1,0 +1,206 @@
+diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
+new file mode 100644
+index 0000000..a79fa19
+--- /dev/null
++++ b/frontend/e2e/hero-composition.spec.ts
+@@ -0,0 +1,44 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++test.use({ actionTimeout: 8_000 });
++
++test("hero composition previews native form or slider without writing and inserts the selected content once", async ({ page }) => {
++  await page.setViewportSize({ width: 1920, height: 1000 });
++  await page.goto("/");
++  await createProject(page, "Hero composition");
++  const appCanvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const tool = page.getByRole("dialog", { name: "Section library", exact: true });
++  const sample = tool.frameLocator("iframe.template-preview-frame");
++  const placed = appCanvas.locator(".section-category-hero");
++
++  const open = async () => {
++    await page.getByRole("tab", { name: "Components", exact: true }).click();
++    await page.locator('[data-command="section-library"]').press("Enter");
++    await tool.getByRole("combobox", { name: "Category", exact: true }).selectOption("hero");
++    await expect(tool.locator("iframe.template-preview-frame")).toHaveAttribute("sandbox", "allow-same-origin");
++  };
++  await open();
++  await tool.getByRole("combobox", { name: "Hero composition", exact: true }).selectOption("form");
++  await expect(sample.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++  await expect(sample.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
++  await expect(placed).toHaveCount(0);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await tool.getByRole("button", { name: "Insert section", exact: true }).click();
++  await expect(placed).toHaveCount(1);
++  await expect(placed.first().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++
++  await open();
++  await tool.getByRole("combobox", { name: "Hero composition", exact: true }).selectOption("slider");
++  await expect(sample.getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);
++  await expect(sample.getByRole("heading", { name: "Who you help" })).toBeAttached();
++  await expect(sample.getByRole("heading", { name: "What you do" })).toBeAttached();
++  await expect(placed).toHaveCount(1);
++  await tool.getByRole("button", { name: "Insert section", exact: true }).click();
++  await expect(placed).toHaveCount(2);
++  await expect(placed.nth(1).getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(placed.first().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
++  await expect(placed.nth(1).getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 3dc8d10..a2160c9 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -336,6 +336,10 @@ export const english = {
+   "containers.applyCustom": "Apply column layout",
+   "sections.title": "Section library",
+   "sections.category": "Category",
++  "sections.heroComposition": "Hero composition",
++  "sections.heroComposition.standard": "Standard",
++  "sections.heroComposition.form": "With a contact form",
++  "sections.heroComposition.slider": "With a slideshow",
+   "sections.faqBehavior": "Answer behavior",
+   "sections.faqMultiple": "Several answers can stay open",
+   "sections.faqSingle": "One answer open at a time",
+@@ -1315,6 +1319,10 @@ export const french: Record<Message, string> = {
+   "containers.applyCustom": "Appliquer la disposition",
+   "sections.title": "Bibliothèque de sections",
+   "sections.category": "Catégorie",
++  "sections.heroComposition": "Composition du bandeau",
++  "sections.heroComposition.standard": "Standard",
++  "sections.heroComposition.form": "Avec formulaire de contact",
++  "sections.heroComposition.slider": "Avec diaporama",
+   "sections.faqBehavior": "Ouverture des réponses",
+   "sections.faqMultiple": "Plusieurs réponses peuvent rester ouvertes",
+   "sections.faqSingle": "Une seule réponse ouverte à la fois",
+diff --git a/frontend/src/studio/SectionLibraryTool.tsx b/frontend/src/studio/SectionLibraryTool.tsx
+index e7e7b70..603413e 100644
+--- a/frontend/src/studio/SectionLibraryTool.tsx
++++ b/frontend/src/studio/SectionLibraryTool.tsx
+@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { Canvas } from "./Canvas";
+ import type { DNode, Doc } from "./doc";
+-import { sectionCategories, sectionFrames, type FAQMode, type SectionCategory, type SectionFrame } from "./sectionModel";
++import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
+ import { makeSection, sectionPreview } from "./sectionCatalog";
+ import "./section-library.css";
+ 
+@@ -19,15 +19,16 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
+   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
+   const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
++  const [heroComposition, setHeroComposition] = useState<HeroComposition>("standard");
+   const [phone, setPhone] = useState(false);
+   const [original, setOriginal] = useState(false);
+   const [failed, setFailed] = useState(false);
+   const preview = useMemo(() => {
+     const node = existing
+       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}) } }
+-      : makeSection(doc, pageId, category, frame, faqMode);
++      : makeSection(doc, pageId, category, frame, faqMode, heroComposition);
+     return sectionPreview(doc, pageId, node, original);
+-  }, [doc, pageId, existing, category, frame, faqMode, original]);
++  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, original]);
+ 
+   return <div className="section-library">
+     <aside className="section-library-options">
+@@ -47,6 +48,15 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+           <option value="single">{text("sections.faqSingle")}</option>
+         </select>
+       </label>}
++      {category === "hero" && !existing && <label className="section-library-category">
++        <span>{text("sections.heroComposition")}</span>
++        <select value={heroComposition} onChange={event => {
++          const next = heroCompositions.find(key => key === event.target.value);
++          if (next) setHeroComposition(next);
++        }}>
++          {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
++        </select>
++      </label>}
+       <fieldset className="section-library-frames">
+         <legend>{text("sections.layout")}</legend>
+         {sectionFrames.map(key => (
+@@ -80,7 +90,7 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+       <div className="section-library-actions">
+         <p>{text(existing ? "sections.preserve" : "sections.samples")}</p>
+         <button type="button" className="primary" disabled={!preview} onClick={() => setFailed(!onApply(frame,
+-          latest => makeSection(latest, pageId, category, frame, faqMode), category === "faq" ? faqMode : undefined))}>
++          latest => makeSection(latest, pageId, category, frame, faqMode, heroComposition), category === "faq" ? faqMode : undefined))}>
+           {text(existing ? "sections.apply" : "sections.insert")}
+         </button>
+       </div>
+diff --git a/frontend/src/studio/sectionCatalog.ts b/frontend/src/studio/sectionCatalog.ts
+index d608a9d..5d82c34 100644
+--- a/frontend/src/studio/sectionCatalog.ts
++++ b/frontend/src/studio/sectionCatalog.ts
+@@ -1,6 +1,6 @@
+ import { primaryLanguage, type DNode, type Doc, type Props } from "./doc";
+ import { heroDestination } from "./heroPatternModel";
+-import type { FAQMode, SectionCategory, SectionFrame } from "./sectionModel";
++import type { FAQMode, HeroComposition, SectionCategory, SectionFrame } from "./sectionModel";
+ 
+ type Pair = readonly [string, string];
+ const content: Record<SectionCategory, readonly [Pair, Pair, Pair, Pair, Pair]> = {
+@@ -35,7 +35,7 @@ function findLogo(nodes: DNode[] | null | undefined): DNode | undefined {
+   }
+ }
+ 
+-export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple"): DNode {
++export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard"): DNode {
+   const page = doc.pages?.find(p => p.id === pageId);
+   const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
+   const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
+@@ -66,7 +66,24 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
+       body = [photo()];
+       break;
+     case "hero":
+-      body = [paragraph(items[0]), paragraph(items[1])];
++      switch (heroComposition) {
++        case "form":
++          body = [{ type: "contact-form", props: {
++            nameLabel: french ? "Nom" : "Name",
++            emailLabel: french ? "Adresse e-mail" : "Email",
++            messageLabel: "Message",
++            submitLabel: french ? "Envoyer" : "Send",
++          } }];
++          break;
++        case "slider":
++          body = [{ type: "slideshow", props: { transition: "fade" },
++            children: items.slice(0, 2).map(name => ({ type: "slide", props: { minHeight: "14rem" },
++              children: [heading(name, "3"), paragraph(examples)],
++            })) }];
++          break;
++        default:
++          body = [paragraph(items[0]), paragraph(items[1])];
++      }
+       break;
+     case "testimonials":
+       body = items.map(citation => ({ type: "quote", props: { text: examples, cite: citation, sectionSample: "true" } }));
+diff --git a/frontend/src/studio/sectionModel.ts b/frontend/src/studio/sectionModel.ts
+index e7a92fb..cbbb611 100644
+--- a/frontend/src/studio/sectionModel.ts
++++ b/frontend/src/studio/sectionModel.ts
+@@ -5,6 +5,8 @@ export const sectionFrames = ["stack", "center", "left", "right", "panel", "band
+ export type SectionCategory = typeof sectionCategories[number];
+ export type SectionFrame = typeof sectionFrames[number];
+ export type FAQMode = "single" | "multiple";
++export const heroCompositions = ["standard", "form", "slider"] as const;
++export type HeroComposition = typeof heroCompositions[number];
+ 
+ export function sectionSelection(doc: Doc, path: string) {
+   const where = parsePath(path);
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 7337c16..65e2fab 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -91,7 +91,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	base := "http://" + ln.Addr().String()
+ 
+ 	spec := os.Getenv("STUDIORA_E2E_SPEC")
+-	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/faq-mode.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 	if spec != "" {
+ 		specs = []string{spec}
+ 	}
