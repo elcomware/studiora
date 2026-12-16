@@ -11,7 +11,7 @@ package design
 
 import "fmt"
 
-// SchemaVersion is the document format this build writes.
+// SchemaVersion is the document format for ordinary projects.
 const SchemaVersion = 1
 
 // Document is the content of design/site.json.
@@ -28,6 +28,8 @@ type Document struct {
 	Menus     []Menu     `json:"menus"`
 	// Site holds website-wide settings (S5). Optional.
 	Site *Site `json:"site,omitempty"`
+	// EditorTray stays in Studio saves and private history only.
+	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
 }
 
 // Site holds website-wide settings every target applies (S5, atlas
@@ -216,7 +218,7 @@ type Node struct {
 // CheckReadableSchema protects future fields before an older build can rewrite
 // the typed document. Older formats still follow their normal upgrade path.
 func (d Document) CheckReadableSchema() error {
-	if d.Schema > SchemaVersion {
+	if d.Schema > MaxReadableSchemaVersion {
 		return fmt.Errorf("this design was written by a newer Studiora (schema %d)", d.Schema)
 	}
 	return nil

@@ -192,7 +192,7 @@ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Do
 	if err != nil {
 		return Version{}, err
 	}
-	doc.Schema = design.SchemaVersion
+	doc = doc.ForWrite()
 	return s.keepKind(ctx, dir, files, doc, name, true, false)
 }
 
@@ -207,7 +207,7 @@ func (s *Service) KeepInterruptedDraft(ctx context.Context, dir, name string, do
 	if err != nil {
 		return Version{}, err
 	}
-	doc.Schema = design.SchemaVersion
+	doc = doc.ForWrite()
 	return s.keepKind(ctx, dir, files, doc, name, true, true)
 }
 

@@ -2,7 +2,9 @@ import { useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
 import { ToolDraftActions } from "./ToolDialog";
-import type { DNode, Doc } from "./doc";
+import { getNode, setProp, type DNode, type Doc } from "./doc";
+import { planParkHeroBody, planRestoreHeldBody } from "./editorTray";
+import type { TrayCommitOutcome } from "./trayCommit";
 import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
 import { heroSecondaryDestinations } from "./heroPatternModel";
@@ -14,13 +16,23 @@ import { activePricing, planCounts, pricingIsFrench, readPricing, resizePlans, s
 import "./section-library.css";
 
 const noSelection = () => {};
+type TrayStatus = Exclude<TrayCommitOutcome<unknown>["kind"], "committed"> | "save-first";
+function heldTitle(node: DNode): string | undefined {
+  if (node.props?.text?.trim()) return node.props.text.trim().slice(0, 80);
+  for (const child of node.children ?? []) {
+    const title = heldTitle(child);
+    if (title) return title;
+  }
+}
 
-export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns }: {
+export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
   doc: Doc; projectId: string; pageId: string;
-  existing?: { node: DNode; category: SectionCategory; frame: SectionFrame };
+  existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
   onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
   onClose: () => void;
   onOpenHeroPatterns: () => void;
+  trayBusy: boolean;
+  onCommitTray: (original: Doc, proposal: Doc) => Promise<TrayStatus | "committed">;
 }) {
   const { text } = useText();
   const radioName = useId();
@@ -50,6 +62,22 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [trayStatus, setTrayStatus] = useState<TrayStatus>();
+  const [parkBody, setParkBody] = useState(false);
+  const [entryID] = useState(() => "held-" + Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, "0")).join(""));
+  const activePage = doc.pages?.find(page => page.id === pageId);
+  const held = useMemo(() => (doc.editorTray ?? []).filter(entry => entry.pageId === pageId), [doc.editorTray, pageId]);
+  const parking = useMemo(() => retainingHero && existing
+    ? planParkHeroBody(doc, existing.anchor, existing.node, heroComposition, entryID) : null,
+    [retainingHero, existing, doc, heroComposition, entryID]);
+  const parkSelected = parkBody && !!parking;
+  const disableWhileSaving = (node: HTMLElement | null) => { if (node) node.inert = trayBusy; };
+  const commit = async (proposal: Doc | null) => {
+    setTrayStatus(undefined);
+    if (!proposal) { setTrayStatus("changed"); return; }
+    const result = await onCommitTray(doc, proposal);
+    if (result !== "committed") setTrayStatus(result);
+  };
   const secondaryDestinations = category === "hero" && !existing ? heroSecondaryDestinations(doc, pageId) : [];
   const validSecondary = !heroSecondary || secondaryDestinations.some(page => page.id === heroSecondary);
   const preview = useMemo(() => {
@@ -57,12 +85,14 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
           ...(pricingData ? { pricingData } : {}) } }
       : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
-    const composed = changingHero ? changeHeroCompositionKeepingAuthoredBody(doc, pageId, node, heroComposition) ?? node : node;
+    const parked = parkSelected && parking && existing ? getNode(parking, existing.anchor) : undefined;
+    const composed = parked ? { ...parked, props: node.props } :
+      changingHero ? changeHeroCompositionKeepingAuthoredBody(doc, pageId, node, heroComposition) ?? node : node;
     return sectionPreview(doc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
+  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original, parking, parkSelected]);
 
   return <div className="section-library">
-    <aside className="section-library-options">
+    <aside className="section-library-options" ref={disableWhileSaving}>
       <label className="section-library-category">
         <span>{text("sections.category")}</span>
         <select disabled={!!existing} value={category} onChange={(event) => {
@@ -84,14 +114,21 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
         <select value={heroComposition} disabled={heroLocked}
           aria-describedby={heroLocked || retainingHero ? `${radioName}-custom-hero` : undefined} onChange={event => {
           const next = heroCompositions.find(key => key === event.target.value);
-          if (next) setHeroComposition(next);
+          if (next) { setHeroComposition(next); setParkBody(false); setTrayStatus(undefined); }
         }}>
           {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
         </select>
       </label>}
       {(heroLocked || retainingHero) && <p id={`${radioName}-custom-hero`} className="section-library-note">
-        {text(retainingHero ? "sections.retainHeroBody" : "sections.customHeroBodyProtected")}
+        {text(parkSelected ? "sections.parkHeroHint" : retainingHero ? "sections.retainHeroBody" : "sections.customHeroBodyProtected")}
       </p>}
+      {parking && <label className="section-pricing-check">
+        <input type="checkbox" checked={parkSelected} onChange={event => {
+          setParkBody(event.target.checked);
+          setTrayStatus(undefined);
+        }} />
+        {text("sections.parkHeroBody")}
+      </label>}
       {category === "hero" && !existing && <>
         <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
         <p className="section-library-note">{text("sections.heroPatternsSeparate")}</p>
@@ -133,40 +170,62 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       </fieldset>
     </aside>
     <div className="section-library-detail">
-      <div className="section-library-toolbar">
-        <strong>{text(`sections.category.${category}`)}</strong>
-        <div className="section-library-preview-controls">
-          <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>{text("sections.desktop")}</button>
-          <button type="button" aria-pressed={phone} onClick={() => setPhone(true)}>{text("sections.phone")}</button>
-          <button type="button" aria-pressed={original} onClick={() => setOriginal(v => !v)}>{text("sections.original")}</button>
+      {activePage && held.length > 0 && <fieldset className="section-gallery-list" disabled={trayBusy}>
+        <legend>{text("sections.privateTray")}</legend>
+        <p className="section-library-note">{text("sections.privateTrayHint")}</p>
+        <ul className="section-gallery-order">
+          {held.map(entry => <li key={entry.id}>
+            <span id={`${radioName}-${entry.id}`}>{heldTitle(entry.body) ?? text("sections.heldHeroBody")}</span>{" "}
+            <button type="button" aria-describedby={`${radioName}-${entry.id}`}
+              onClick={() => void commit(planRestoreHeldBody(doc, activePage, entry.id))}>{text("sections.restoreHeldBody")}</button>
+          </li>)}
+        </ul>
+      </fieldset>}
+      <div ref={disableWhileSaving}>
+        <div className="section-library-toolbar">
+          <strong>{text(`sections.category.${category}`)}</strong>
+          <div className="section-library-preview-controls">
+            <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>{text("sections.desktop")}</button>
+            <button type="button" aria-pressed={phone} onClick={() => setPhone(true)}>{text("sections.phone")}</button>
+            <button type="button" aria-pressed={original} onClick={() => setOriginal(v => !v)}>{text("sections.original")}</button>
+          </div>
         </div>
+        <div className="section-library-preview">
+          {preview && <Canvas projectID={projectId} previewOnly previewLabel={text("sections.preview")} design={preview} pageId={pageId} view="" selected=""
+            issuePaths={[]} width={phone ? 390 : 1280} onSelect={noSelection} onKeyDown={event => {
+              // Escape in the frame does not reach the containing dialog.
+              if (event.key === "Escape" && !event.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+                onClose();
+              }
+            }} />}
+        </div>
+        {galleryActive && <GalleryFields draft={gallery} onChange={setGallery} />}
+        {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
+        {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
+        <p className="section-library-note">{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
       </div>
-      <div className="section-library-preview">
-        {preview && <Canvas projectID={projectId} previewOnly previewLabel={text("sections.preview")} design={preview} pageId={pageId} view="" selected=""
-          issuePaths={[]} width={phone ? 390 : 1280} onSelect={noSelection} onKeyDown={event => {
-            // Escape in the frame does not reach the containing dialog.
-            if (event.key === "Escape" && !event.isComposing) {
-              event.preventDefault();
-              event.stopPropagation();
-              onClose();
-            }
-          }} />}
-      </div>
-      {galleryActive && <GalleryFields draft={gallery} onChange={setGallery} />}
-      {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
-      {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
-      <p className="section-library-note">{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
       <ToolDraftActions>
-        <button type="button" className="primary" disabled={!preview || (galleryActive && !existing && !gallery.photos.length) || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
+        {trayBusy && <p className="section-library-note" role="status">{text("sections.traySaving")}</p>}
+        {trayStatus && <p className="section-library-error" role="alert">{text(`sections.tray.${trayStatus}`)}</p>}
+        <button type="button" className="primary" disabled={trayBusy || !preview || (galleryActive && !existing && !gallery.photos.length) || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => {
+          if (parkSelected && parking && existing) {
+            setFailed(false);
+            void commit(setProp(parking, existing.anchor, "sectionFrame", frame));
+            return;
+          }
+          setFailed(!onApply(frame,
           latest => {
             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
             return galleryActive ? writeGallery(node, gallery) : node;
           }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined, changingHero
-            ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined))}>
+            ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined));
+        }}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
       </ToolDraftActions>
-      {failed && <p className="section-library-error" role="alert">{text("sections.changed")}</p>}
+      {!trayStatus && failed && <p className="section-library-error" role="alert">{text("sections.changed")}</p>}
     </div>
   </div>;
 }

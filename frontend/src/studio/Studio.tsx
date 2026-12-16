@@ -230,6 +230,8 @@ export function Studio(props: StudioProps) {
   const projectID = ws?.manifest.id;
   const journalPrefix = projectID ? draftPrefix(props.dir, projectID) : "";
   const docRef = useRef<Doc | null>(null);
+  const trayWriting = useRef(false);
+  const [trayBusy, setTrayBusy] = useState(false);
   const designRef = useRef<Doc | null>(null);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
   // Refusing to close is not an autosave failure. A successful autosave
@@ -255,7 +257,7 @@ export function Studio(props: StudioProps) {
 
   const pendingClose = useCallback(() => {
     const state = statusRef.current;
-    return !!expandedWriting.current || (state === "recovered"
+    return trayWriting.current || !!expandedWriting.current || (state === "recovered"
       ? recoveredOriginal.current !== docRef.current : state !== "saved");
   }, [statusRef]);
   const keepBrowserDraft = useCallback((includeExpanded = true) => {
@@ -333,14 +335,14 @@ export function Studio(props: StudioProps) {
     const leaving = (event: BeforeUnloadEvent) => {
       if (!pendingClose()) return;
       keepBrowserDraft();
-      if (!expandedWriting.current && statusRef.current !== "recovered") requestSave();
+      if (!trayWriting.current && !expandedWriting.current && statusRef.current !== "recovered") requestSave();
       event.preventDefault();
       event.returnValue = true;
     };
     const hide = () => {
       if (document.visibilityState !== "hidden") return;
       keepBrowserDraft(false);
-      if (!expandedWriting.current && statusRef.current !== "recovered") requestSave();
+      if (!trayWriting.current && !expandedWriting.current && statusRef.current !== "recovered") requestSave();
     };
     window.addEventListener("beforeunload", leaving);
     const checkpoint = () => keepBrowserDraft();
@@ -375,6 +377,7 @@ export function Studio(props: StudioProps) {
     const canLeave = () => statusRef.current === "saved" ||
       (statusRef.current === "recovered" && recoveredOriginal.current === docRef.current);
     const preserveForShutdown = async () => {
+      if (trayWriting.current) { setCloseNotice(text("sections.traySaving")); return false; }
       const alreadyClosing = pending !== null;
       closePrompt?.abort();
       if (expandedWriting.current) {
@@ -416,10 +419,12 @@ export function Studio(props: StudioProps) {
           return false;
         }
       }
+      if (trayWriting.current) return false;
       cancelLiveCheck.current();
       return true;
     };
     const check = async (origin?: "native") => {
+      if (trayWriting.current) { setCloseNotice(text("sections.traySaving")); return false; }
       setCloseNotice("");
       const active = document.activeElement;
       const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
@@ -441,6 +446,7 @@ export function Studio(props: StudioProps) {
         const s = statusRef.current;
         if (s === "saved" || (s === "recovered" && recoveredOriginal.current === docRef.current)) {
           if (!nativeInput || !recent()) {
+            if (trayWriting.current) return false;
             cancelLiveCheck.current();
             return true;
           }
@@ -552,6 +558,48 @@ export function Studio(props: StudioProps) {
     setPast((items) => [...items.slice(-(HISTORY - 1)), previous]);
     setFuture([]);
     setIssues([]);
+  };
+
+  const dismissTool = () => { if (!trayWriting.current) setTool(null); };
+
+  const commitSectionTray = async (original: Doc, proposal: Doc) => {
+    if (trayWriting.current) return "changed" as const;
+    if (statusRef.current !== "saved") {
+      if (statusRef.current === "dirty" || statusRef.current === "saving") requestSave();
+      return "save-first" as const;
+    }
+    if (docRef.current !== original || expandedWriting.current) return "changed" as const;
+    trayWriting.current = true;
+    setTrayBusy(true);
+    let liveError = "";
+    try {
+      const { commitTrayPlan } = await import("./trayCommit");
+      const result = await commitTrayPlan(original, proposal, {
+        current: () => docRef.current,
+        write: async (draft) => {
+          const receipt = await Desktop.SaveDesign(props.dir, fromDoc(draft));
+          liveError = receipt.liveError ?? "";
+          return { ...receipt, design: toDoc(receipt.design), issues: receipt.issues ?? undefined };
+        },
+        read: async () => toDoc((await Desktop.LoadWorkspace(props.dir)).design),
+      });
+      if (result.kind === "committed") {
+        showRecovered(result.doc, original);
+        setSelected("");
+        resetSave();
+        setCloseNotice("");
+        setMessage(liveError);
+        setTool(null);
+      } else if (result.kind === "conflict") {
+        holdDraft(true);
+      }
+      return result.kind;
+    } catch {
+      return "unverified" as const;
+    } finally {
+      trayWriting.current = false;
+      setTrayBusy(false);
+    }
   };
 
   const openBrowserDraft = (draft: BrowserDraft) => {
@@ -685,6 +733,7 @@ export function Studio(props: StudioProps) {
   // edit records an undo step and schedules a save.
   const edit = useCallback(
     (next: Doc, select?: string) => {
+      if (trayWriting.current) return;
       const cur = docRef.current;
       if (cur) setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
       setFuture([]);
@@ -706,7 +755,7 @@ export function Studio(props: StudioProps) {
   // document saves on top of it rather than conflicting with it.
   const undo = useCallback(() => {
     const cur = docRef.current;
-    if (!past.length || !cur) return;
+    if (!past.length || !cur || trayWriting.current) return;
     setFuture((f) => [cur, ...f].slice(0, HISTORY));
     setPast(past.slice(0, -1));
     show({ ...past[past.length - 1], revision: cur.revision });
@@ -714,7 +763,7 @@ export function Studio(props: StudioProps) {
 
   const redo = useCallback(() => {
     const cur = docRef.current;
-    if (!future.length || !cur) return;
+    if (!future.length || !cur || trayWriting.current) return;
     setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
     setFuture(future.slice(1));
     show({ ...future[0], revision: cur.revision });
@@ -769,6 +818,7 @@ export function Studio(props: StudioProps) {
     setPrefs({ ribbonCollapsed: !getPrefs().ribbonCollapsed });
   }, []);
   const onKey = useCallback((e: KeyboardEvent) => {
+    if (trayWriting.current) return;
     const target = e.target as HTMLElement | null;
     if (e.key === "F1" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.defaultPrevented &&
       !e.isComposing && !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
@@ -992,6 +1042,21 @@ export function Studio(props: StudioProps) {
       addPage: createPage,
       deletePage: async () => {
         if (!page || page.home) return;
+        const protectedByTray = (latest: Doc) => {
+          const entries = latest.editorTray ?? [];
+          if (entries.some(entry => entry.pageId === page.id)) {
+            setMessage(text("sections.trayPageOwned"));
+            return true;
+          }
+          const linksPage = (node: DNode): boolean => node.props?.page === page.id ||
+            node.props?.privacyPage === page.id || (node.children ?? []).some(linksPage);
+          const linked = entries.find(entry => linksPage(entry.body));
+          if (!linked) return false;
+          const name = latest.pages?.find(owner => owner.id === linked.pageId)?.title ?? linked.pageId;
+          setMessage(text("sections.trayPageLinked", { name }));
+          return true;
+        };
+        if (!docRef.current || protectedByTray(docRef.current)) return;
         if (
           getPrefs().confirmDelete &&
           !(await askConfirm(text("studio.deletePageAsk", { name: page.title }), {
@@ -1000,8 +1065,12 @@ export function Studio(props: StudioProps) {
           }))
         )
           return;
-        edit(removePage(doc, page.id), "");
-        setPageId(doc.pages?.find((p) => p.home)?.id ?? "");
+        const latest = docRef.current;
+        if (!latest || trayWriting.current || protectedByTray(latest)) return;
+        const next = removePage(latest, page.id);
+        if (next === latest) return;
+        edit(next, "");
+        setPageId(next.pages?.find((p) => p.home)?.id ?? "");
       },
       insertElement: (type, overrides) => {
         if (type === "image" || type === "site-logo") {
@@ -1578,7 +1647,8 @@ export function Studio(props: StudioProps) {
               tool.panel === "shapes" ? text("shapes.hint") : undefined}
             draftActions={tool.panel === "section-library" || tool.panel === "divider-gallery"}
             focusId={tool.focusId}
-            onClose={() => setTool(null)}
+            onClose={dismissTool}
+            closeDisabled={trayBusy}
             status={tool.panel === "section-library" || tool.panel === "divider-gallery" ? undefined : (
               <>
                 <SaveBadge status={status} onReview={openConflict} />
@@ -1647,14 +1717,15 @@ export function Studio(props: StudioProps) {
                 return true;
               }} />
             ) : tool.panel === "section-library" ? (
-              tool.pageId && <SectionLibraryTool doc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
-                existing={tool.section} onClose={() => setTool(null)}
+              tool.pageId && <SectionLibraryTool doc={doc} projectId={ws.manifest.id} pageId={tool.pageId}
+                existing={tool.section} onClose={dismissTool}
+                trayBusy={trayBusy} onCommitTray={commitSectionTray}
                 onOpenHeroPatterns={() => {
                   if (!tool.section && tool.pageId && tool.pageId === page?.id)
                     setTool({ panel: "hero-patterns", pageId: tool.pageId });
                 }} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
                   const latest = docRef.current;
-                  if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                  if (trayWriting.current || !latest || !tool.pageId || tool.pageId !== page?.id) return false;
                   if (tool.section) {
                     const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode, pricingData, gallery, heroBody);
                     if (!result) return false;

@@ -57,7 +57,7 @@ func TestAlternateRecoveryCannotSaveToAMissingFolder(t *testing.T) {
 }
 
 func TestAlternateRecoveryRejectsFuturePayloadBeforeOpeningAFolderPicker(t *testing.T) {
-	path, err := (&API{}).SaveRecoveryElsewhere("Recovery", design.Document{Schema: design.SchemaVersion + 1})
+	path, err := (&API{}).SaveRecoveryElsewhere("Recovery", design.Document{Schema: design.MaxReadableSchemaVersion + 1})
 	if path != "" || err == nil || !strings.Contains(err.Error(), "newer Studiora") {
 		t.Fatalf("a future payload reached alternate recovery: %q, %v", path, err)
 	}

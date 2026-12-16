@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { clickRibbonCommand } from "./fixtures/ribbon";
 import type { DNode, Doc } from "../src/studio/doc";
 
 async function workspace(page: Page, name: string) {
@@ -129,3 +130,54 @@ for (const failPrimary of [false, true]) {
     }
   });
 }
+
+test("an editor-only text tray survives a normal save and remains absent from the canvas", async ({ page }) => {
+  const { call, getDesign, reload } = await workspace(page, "Private Tray Save");
+  const d = await getDesign();
+  const heldText = "Private held body stays out of the visitor page";
+  const pageID = d.pages!.find(p => p.home)!.id;
+  const editorTray = [{ id: "held-intro", pageId: pageID, body: {
+    type: "group", props: { sectionSlot: "body" },
+    children: [{ type: "paragraph", props: { text: heldText } }],
+  } }];
+  const seed = await call(2022586983, { ...d, editorTray });
+  expect(seed.saved).toBe(true);
+  expect(seed.design.schema).toBe(2);
+  await reload();
+  const canvas = page.frameLocator("iframe.canvas");
+  const liveHeading = canvas.getByRole("heading", { name: "What we do", exact: true });
+  await expect(liveHeading).toBeVisible();
+  await expect(canvas.getByText(heldText, { exact: true })).toHaveCount(0);
+  await liveHeading.click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Our revised public heading");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const saved = await getDesign();
+  expect(saved.schema).toBe(2);
+  expect(saved.editorTray).toEqual(editorTray);
+  await reload();
+  await expect(canvas.getByRole("heading", { name: "Our revised public heading", exact: true })).toBeVisible();
+  await expect(canvas.getByText(heldText, { exact: true })).toHaveCount(0);
+});
+
+test("protects a page's private tray from being orphaned by deleting the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const { call, getDesign, reload } = await workspace(page, "Private tray page ownership");
+  const original = await getDesign();
+  const about = original.pages!.find(item => item.title === "About")!;
+  const editorTray = [{ id: "held-about", pageId: about.id, body: {
+    type: "group", props: { sectionSlot: "body" },
+    children: [{ type: "paragraph", props: { text: "Existing private About text" } }],
+  } }];
+  expect((await call(2022586983, { ...original, editorTray })).saved).toBe(true);
+  await reload();
+  const held = await getDesign();
+  const outline = page.getByRole("complementary", { name: "Outline" });
+  await outline.getByRole("button", { name: "About", exact: true }).click();
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
+  await clickRibbonCommand(page, "delete-page", "Pages");
+  await expect(page.getByText("Restore this page’s private content from the Section Library before deleting the page.", { exact: true })).toBeVisible();
+  expect(await getDesign()).toEqual(held);
+  await expect(outline.getByRole("button", { name: "About", exact: true })).toBeVisible();
+});

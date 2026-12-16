@@ -24,6 +24,7 @@ export function ToolDialog(props: {
   stable?: boolean;
   focusId?: string;
   onClose: () => void;
+  closeDisabled?: boolean;
   status?: ReactNode;
   actions?: ReactNode;
   draftActions?: boolean;
@@ -49,7 +50,7 @@ export function ToolDialog(props: {
           <h2 id={`${id}-title`}>{props.title}</h2>
           {hint && <p id={`${id}-hint`}>{hint}</p>}
         </div>
-        <button id={`${id}-close`} className="studio-tool-close" type="button" aria-label={label} title={label} onClick={props.onClose}>
+        <button id={`${id}-close`} className="studio-tool-close" type="button" aria-label={label} title={label} disabled={props.closeDisabled} onClick={props.onClose}>
           <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="m4 4 8 8m0-8-8 8" />
           </svg>

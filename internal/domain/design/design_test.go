@@ -86,7 +86,7 @@ func TestValidateCatchesBrokenReferencesAndUnsafeValues(t *testing.T) {
 		}, "cannot have children"},
 		"bad enum":      {func(d *Document) { d.Templates[2].Nodes[1].Children[0].Props["level"] = "9" }, "not a valid level"},
 		"columns child": {func(d *Document) { d.Pages[0].Nodes[0].Children[0].Type = NodeGroup }, "only contain column"},
-		"newer schema":  {func(d *Document) { d.Schema = 2 }, "unsupported schema"},
+		"newer schema":  {func(d *Document) { d.Schema = MaxReadableSchemaVersion + 1 }, "unsupported schema"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -96,7 +96,13 @@ export interface SiteSettings {
   seo?: SiteSEO;
   storefront?: Partial<Record<StorefrontRole, string>> & { productFields?: ProductField[] };
 }
+export interface HeldSectionContent {
+  id: string;
+  pageId: string;
+  body: DNode;
+}
 export interface Doc {
+  editorTray?: HeldSectionContent[] | null;
   schema: number;
   revision: number;
   meta: { name: string; version: string; description: string; author: string };

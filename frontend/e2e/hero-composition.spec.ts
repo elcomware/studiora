@@ -359,3 +359,108 @@ test("an edited Hero body stays visible once when switching the main composition
     await expect(exports.getByText(artifact)).toBeVisible();
   }
 });
+
+test("explicit private Hero parking is durable and only a successful restore returns the body to the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Private hero tray");
+  const ribbon = page.getByRole("tab", { name: "Components", exact: true });
+  const modal = page.getByRole("dialog", { name: "Section library", exact: true });
+  const open = async (command = "section-library") => {
+    await ribbon.click();
+    await clickRibbonCommand(page, command, "Ready-made sections");
+  };
+  const saved = page.getByText("All changes saved", { exact: true });
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const hero = canvas.locator(".section-category-hero");
+  const title = "Notes for the print workshop";
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const disk = async () => {
+    const response = await page.request.post("/call/1548551897", { data: [dir] });
+    expect(response.ok()).toBe(true);
+    return (await response.json()).design;
+  };
+
+  await open();
+  await modal.getByRole("button", { name: "Insert section", exact: true }).press("Enter");
+  await hero.locator(".section-slot-body").getByText("Who you help", { exact: true }).click();
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill(title);
+  await expect(saved).toBeVisible();
+  const before = await disk();
+  await open("section-arrangement");
+  await modal.getByRole("combobox", { name: "Hero composition", exact: true }).selectOption("text");
+  const preview = modal.frameLocator("iframe.template-preview-frame");
+  const park = modal.getByRole("checkbox", { name: "Keep previous body in the private tray", exact: true });
+  await expect(park).not.toBeChecked();
+  await expect(preview.getByText(title, { exact: true })).toHaveCount(1);
+  await park.press("Space");
+  await expect(park).toBeChecked();
+  await expect(preview.getByText(title, { exact: true })).toHaveCount(0);
+  await expect(hero.getByText(title, { exact: true })).toHaveCount(1);
+  expect(await disk()).toEqual(before);
+  await modal.getByRole("radio", { name: "Lead on the left", exact: true }).check();
+  await modal.getByRole("button", { name: "Apply arrangement", exact: true }).press("Enter");
+  await expect(modal).toBeHidden();
+  await expect(hero).toHaveClass(/section-frame-left/);
+  await expect(canvas.getByText(title, { exact: true })).toHaveCount(0);
+  const parked = await disk();
+  expect(parked.revision).toBe(before.revision + 1);
+  expect(parked.schema).toBe(2);
+  expect(parked.editorTray).toHaveLength(1);
+  expect(JSON.stringify(parked.editorTray[0].body)).toContain(title);
+  expect(JSON.stringify(parked.pages)).not.toContain(title);
+
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(hero.getByText(title, { exact: true })).toHaveCount(1);
+  await expect(saved).toBeVisible();
+  expect((await disk()).schema).toBe(2);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(canvas.getByText(title, { exact: true })).toHaveCount(0);
+  await expect(saved).toBeVisible();
+  const held = await disk();
+  expect(held.editorTray).toEqual(parked.editorTray);
+  await page.reload();
+  await expect(canvas.getByText(title, { exact: true })).toHaveCount(0);
+  await open();
+  const tray = modal.getByRole("group", { name: "Private content tray", exact: true });
+  await expect(tray.getByText(title, { exact: true })).toBeVisible();
+  const restore = tray.getByRole("button", { name: "Restore to page", exact: true });
+  let attempted = 0;
+  await page.route("**/call/2022586983", route => { attempted++; return route.abort(); });
+  await restore.press("Enter");
+  await expect(modal.getByRole("alert")).toContainText("couldn’t verify");
+  expect(attempted).toBe(1);
+  await expect(restore).toBeEnabled();
+  await expect(canvas.getByText(title, { exact: true })).toHaveCount(0);
+  expect(await disk()).toEqual(held);
+  await page.unroute("**/call/2022586983");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/call/2022586983", async route => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await restore.press("Enter");
+    await expect(modal.getByRole("status")).toContainText("Saving the page and private tray");
+    await expect(modal.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeVisible();
+    await expect(restore).toBeDisabled();
+    await expect(canvas.getByText(title, { exact: true })).toHaveCount(0);
+    expect(await disk()).toEqual(held);
+  } finally {
+    release();
+  }
+  await expect(modal).toBeHidden();
+  await expect(canvas.getByText(title, { exact: true })).toHaveCount(1);
+  await expect(hero.getByText(title, { exact: true })).toHaveCount(0);
+  const restored = await disk();
+  expect(restored.revision).toBe(held.revision + 1);
+  expect(restored.schema).toBe(2);
+  expect(restored.editorTray ?? []).toEqual([]);
+  await page.reload();
+  await expect(canvas.getByText(title, { exact: true })).toHaveCount(1);
+  await open();
+  await expect(tray).toHaveCount(0);
+});

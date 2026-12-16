@@ -164,7 +164,7 @@ func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Documen
 	if !m.Kind.HasDesign() {
 		return SaveResult{}, ErrNoDesign
 	}
-	doc.Schema = design.SchemaVersion
+	doc = doc.ForWrite()
 	if err := doc.Validate(); err != nil {
 		return SaveResult{}, err
 	}
@@ -185,7 +185,8 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
 		if err != nil {
 			return src, err
 		}
-		src.Design = &d
+		active := d.PublishedDesign()
+		src.Design = &active
 		src.Version = d.Meta.Version
 		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
 			return src, err

@@ -15,6 +15,7 @@ export type {
     ContentLocale,
     Document,
     Font,
+    HeldSectionContent,
     Issue,
     Menu,
     MenuItem,
