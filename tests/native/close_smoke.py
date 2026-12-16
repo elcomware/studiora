@@ -57,24 +57,22 @@ def focus_x_window(pid):
         d.close()
 
 
-def click_ribbon_tab(pid, name):
-    tab = wait(lambda n: (n.name or "").casefold() == name.casefold()
-                        and n.getRoleName() in {"page tab", "tab", "button",
-                                                               "push button", "toggle button"}
-                        and visible(n), name + " ribbon tab", timeout=12)
-    # This custom ribbon tab is a visible WebKit AT-SPI object, but WebKit
-    # does not expose a working click action on it. Use the same real X
-    # pointer path as the editable-canvas acceptance case.
-    rect = tab.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+def click_at_visible_bounds(pid, name, roles):
+    control = wait(lambda n: (n.name or "").casefold() == name.casefold()
+                            and n.getRoleName() in roles and visible(n), name, timeout=12)
+    # WebKitGTK exposes the ribbon tab and dialog launcher to AT-SPI, but
+    # neither has a working accessibility click action in bare Xvfb. Use
+    # the real X pointer path with explicit client-to-window translation.
+    rect = control.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
     d, window, _ = close_target(pid)
     try:
         geometry = window.get_geometry()
         if rect.width <= 0 or rect.height <= 0:
-            raise AssertionError(f"{name} ribbon tab has no on-screen bounds: {rect}")
+            raise AssertionError(f"{name} has no on-screen bounds: {rect}")
         x = rect.x + rect.width // 2
         y = rect.y + rect.height // 2
         if not (0 <= x < geometry.width and 0 <= y < geometry.height):
-            raise AssertionError(f"{name} ribbon tab is outside the visible window: {rect}")
+            raise AssertionError(f"{name} is outside the visible window: {rect}")
         send("mousemove", str(geometry.x + geometry.border_width + x),
              str(geometry.y + geometry.border_width + y))
         send("click", "1")
@@ -170,7 +168,7 @@ def main():
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
             if "--section-library" in sys.argv[3:]:
-                click_ribbon_tab(app.pid, "Components")
+                click_at_visible_bounds(app.pid, "Components", BUTTONS | {"page tab", "tab", "toggle button"})
                 def matches():
                     return any((n.name or "").startswith("Section library") and visible(n) for n in tree())
                 if not matches():
@@ -179,15 +177,15 @@ def main():
                         click("More groups")
                     if has_fold("Ready-made sections"):
                         click("Ready-made sections")
-                click("Section library…", roles=BUTTONS | {"combo box", "toggle button"}, timeout=12)
+                click_at_visible_bounds(app.pid, "Section library…", BUTTONS | {"combo box", "toggle button"})
                 label = "Introduce your work"
                 heading = lambda n: n.name == label and n.getRoleName() == "heading" and visible(n)
                 wait(heading, "rendered ready-made hero preview")
                 if json.loads(project.read_text())["revision"] != baseline["revision"]:
                     raise AssertionError("Opening the section preview wrote to the project")
-                click("Phone preview", roles=BUTTONS | {"toggle button"}, timeout=12)
+                click_at_visible_bounds(app.pid, "Phone preview", BUTTONS | {"toggle button"})
                 wait(heading, "phone section preview")
-                click("Insert section")
+                click_at_visible_bounds(app.pid, "Insert section", BUTTONS)
                 def canvas_heading(n):
                     if not heading(n):
                         return False
