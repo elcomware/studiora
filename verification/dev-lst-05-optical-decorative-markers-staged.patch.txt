@@ -1,0 +1,477 @@
+diff --git a/frontend/e2e/list-markers.spec.ts b/frontend/e2e/list-markers.spec.ts
+index e4fef38..50f6683 100644
+--- a/frontend/e2e/list-markers.spec.ts
++++ b/frontend/e2e/list-markers.spec.ts
+@@ -131,3 +131,62 @@ test("marker gap moves list text inward without moving the list edge or renumber
+   await expect(list).toHaveClass(/studiora-marker-gap-wide/);
+   await expect(list).toHaveAttribute("start","7");
+ });
++
++test("centres an opted-in decorative arrow on the first line without replacing numbered markers", async ({ page }) => {
++  await page.setViewportSize({ width: 1440, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Optical arrow list");
++  await page.getByRole("tab", { name: "Elements", exact: true }).click();
++  await page.locator('[data-command="insert-list"]').click();
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  const tabs = inspector.getByRole("tablist", { name: "Element properties" });
++  await tabs.getByRole("tab", { name: "Appearance", exact: true }).click();
++  const marker = inspector.getByRole("combobox", { name: "Marker style", exact: true });
++  const alignment = inspector.getByRole("combobox", { name: "Marker alignment", exact: true });
++  await marker.selectOption("arrow");
++  await expect(alignment).toHaveValue("");
++  const canvas = page.frameLocator("iframe.canvas");
++  const list = canvas.locator("ul.studiora-marker-arrow");
++  const item = list.getByRole("listitem").first();
++  const measure = (element: Element) => {
++    const el = getComputedStyle(element), pseudo = getComputedStyle(element, "::before");
++    return { dir: el.direction, color: el.color, line: parseFloat(el.lineHeight), glyph: pseudo.backgroundColor,
++      start: parseFloat(pseudo.insetBlockStart), height: parseFloat(pseudo.height), transform: pseudo.transform,
++      native: getComputedStyle(element, "::marker").color, content: pseudo.content };
++  };
++  expect((await item.evaluate(measure)).content).toBe("none");
++  await inspector.getByRole("combobox", { name: "Marker colour", exact: true }).selectOption("accent");
++  await inspector.getByRole("combobox", { name: "Marker size", exact: true }).selectOption("large");
++  await alignment.press("ArrowDown");
++  await expect(list).toHaveClass(/studiora-marker-optical/);
++  await expect(list.getByRole("listitem")).toHaveText(["First point", "Second point"]);
++  const visible = await item.evaluate(measure);
++  expect(visible.native).toBe("rgba(0, 0, 0, 0)");
++  expect(visible.glyph).toBe("rgb(56, 88, 233)");
++  expect(visible.color).not.toBe(visible.glyph);
++  expect(visible.start + visible.height / 2).toBeCloseTo(visible.line / 2, 1);
++  await page.getByRole("tab", { name: "View", exact: true }).click();
++  await page.locator('[data-command="view-rtl"]').click();
++  await expect.poll(async () => (await item.evaluate(measure)).dir).toBe("rtl");
++  expect((await item.evaluate(measure)).transform).toBe("matrix(-1, 0, 0, 1, 0, 0)");
++  await page.emulateMedia({ forcedColors: "active" });
++  expect((await item.evaluate(measure)).content).toBe("none");
++  expect((await item.evaluate(measure)).native).not.toBe(visible.native);
++  await page.emulateMedia({ forcedColors: "none", media: "print" });
++  expect((await item.evaluate(measure)).content).toBe("none");
++  await page.emulateMedia({ media: "screen" });
++  await tabs.getByRole("tab", { name: "Content", exact: true }).click();
++  const numbered = inspector.getByLabel("Numbered", { exact: true });
++  await numbered.selectOption("true");
++  await inspector.getByLabel("Start at", { exact: true }).fill("7");
++  const numbers = canvas.locator("ol.list");
++  await expect(numbers).toHaveAttribute("start", "7");
++  await expect(numbers).not.toHaveClass(/studiora-marker-optical/);
++  await expect(numbers.getByRole("listitem").first()).toHaveCSS("list-style-type", "decimal");
++  await numbered.selectOption("");
++  await expect(list).toHaveClass(/studiora-marker-optical/);
++  await expect(page.getByText("All changes saved")).toBeVisible();
++  await page.reload();
++  await expect(list).toHaveClass(/studiora-marker-optical/);
++  await expect(list.getByRole("listitem")).toHaveText(["First point", "Second point"]);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 35dddfb..78f7e13 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -34,9 +34,26 @@ assert.match(postID, /^\d+$/);
+       assert.deepEqual(await plain.evaluate(check), ["rgba(0, 0, 0, 0)", "none"]);
+       assert.equal(await scrim.evaluate(el => getComputedStyle(el, "::after").backgroundColor), "rgba(23, 26, 31, 0.85)");
+     };
++    const assertOpticalMarker = async () => {
++      const list = visitor.locator("#fresh-optical-list");
++      await list.waitFor({state: "visible"});
++      const paint = await list.evaluate(el => {
++        const item = el.querySelector(":scope > li"), nested = el.querySelector("ol");
++        const ordinary = getComputedStyle(item), drawn = getComputedStyle(item, "::before");
++        return { marker: getComputedStyle(item, "::marker").color, ink: drawn.backgroundColor, ordinary: ordinary.color,
++          center: parseFloat(drawn.insetBlockStart) + parseFloat(drawn.height) / 2,
++          line: parseFloat(ordinary.lineHeight), ordered: [nested.start, nested.reversed, getComputedStyle(nested).listStyleType] };
++      });
++      assert.equal(paint.marker, "rgba(0, 0, 0, 0)");
++      assert.equal(paint.ink, "rgb(56, 88, 233)");
++      assert.notEqual(paint.ink, paint.ordinary);
++      assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
++      assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
++    };
+     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+     await assertMarkerAppearance();
+     await assertBehindTreatments();
++    await assertOpticalMarker();
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -143,6 +160,11 @@ assert.match(postID, /^\d+$/);
+       }
+       actions.updateBlockAttributes(firstCell.clientId, { content: rich("Edited first native grid cell body") });
+       const list = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-nested-list");
++      const opticalList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-optical-list");
++      if (!opticalList?.isValid || !opticalList.attributes.className?.includes("studiora-marker-optical") ||
++          opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
++        throw Error("Optical marker is not an ordinary native editable List");
++      }
+       const [listParent, listFollowing] = list?.innerBlocks ?? [];
+       const childList = listParent?.innerBlocks[0];
+       const [firstItem, secondItem] = childList?.innerBlocks ?? [];
+@@ -269,6 +291,8 @@ assert.match(postID, /^\d+$/);
+     await visitor.reload();
+     await assertMarkerAppearance();
+     await assertBehindTreatments();
++    await assertOpticalMarker();
++    console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
+     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
+   } finally {
+     await browser.close();
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index ede8e6c..f03b4ab 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -944,6 +944,9 @@ export const english = {
+   "list.marker.gap": "Space after marker",
+   "list.marker.gapSmall": "A little more",
+   "list.marker.gapWide": "More space",
++  "list.marker.alignment": "Marker alignment",
++  "list.marker.nativeAlignment": "Native alignment",
++  "list.marker.firstLine": "Centred on the first line",
+   "list.marker.default": "Theme default",
+   "list.marker.disc": "●  Filled dot",
+   "list.marker.circle": "○  Hollow circle",
+@@ -2127,6 +2130,9 @@ export const french: Record<Message, string> = {
+   "list.marker.gap": "Espace après le marqueur",
+   "list.marker.gapSmall": "Un peu plus",
+   "list.marker.gapWide": "Plus d’espace",
++  "list.marker.alignment": "Alignement du marqueur",
++  "list.marker.nativeAlignment": "Alignement natif",
++  "list.marker.firstLine": "Centré sur la première ligne",
+   "list.marker.default": "Par défaut (thème)",
+   "list.marker.disc": "●  Point plein",
+   "list.marker.circle": "○  Cercle vide",
+diff --git a/frontend/src/studio/ListMarkerField.tsx b/frontend/src/studio/ListMarkerField.tsx
+index c41fe9e..972ab9b 100644
+--- a/frontend/src/studio/ListMarkerField.tsx
++++ b/frontend/src/studio/ListMarkerField.tsx
+@@ -16,9 +16,9 @@ export const listMarkerOptions = [
+   ["diamond", "list.marker.diamond"],
+ ] as const;
+ 
+-export function ListMarkerField({ value, ordered, color, scale, gap, colors, onChange }: {
+-  value: string; ordered: boolean; color: string; scale: string; gap: string; colors: Doc["tokens"]["colors"];
+-  onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap", value: string) => void;
++export function ListMarkerField({ value, ordered, color, scale, gap, alignment, colors, onChange }: {
++  value: string; ordered: boolean; color: string; scale: string; gap: string; alignment: string; colors: Doc["tokens"]["colors"];
++  onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap" | "markerAlign", value: string) => void;
+ }) {
+   const id = useId();
+   const { text } = useText();
+@@ -56,5 +56,12 @@ export function ListMarkerField({ value, ordered, color, scale, gap, colors, onC
+         <option value="wide">{text("list.marker.gapWide")}</option>
+       </select>
+     </div>
++    {!ordered && (value === "arrow" || value === "chevron") && <div className="field compact">
++      <label htmlFor={`${id}-alignment`}>{text("list.marker.alignment")}</label>
++      <select id={`${id}-alignment`} value={alignment} onChange={event => onChange("markerAlign", event.currentTarget.value)}>
++        <option value="">{text("list.marker.nativeAlignment")}</option>
++        <option value="optical">{text("list.marker.firstLine")}</option>
++      </select>
++    </div>}
+   </>);
+ }
+diff --git a/frontend/src/studio/StyleEditor.tsx b/frontend/src/studio/StyleEditor.tsx
+index 996de88..1aacdf9 100644
+--- a/frontend/src/studio/StyleEditor.tsx
++++ b/frontend/src/studio/StyleEditor.tsx
+@@ -62,7 +62,7 @@ export function StyleEditor(props: {
+               onOpen={(open) => inspector.onView({ folds: { listMarker: open } })}>
+               <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
+                 color={node.props?.markerColor ?? ""} scale={node.props?.markerScale ?? ""}
+-                gap={node.props?.markerGap ?? ""} colors={doc.tokens.colors}
++                gap={node.props?.markerGap ?? ""} alignment={node.props?.markerAlign ?? ""} colors={doc.tokens.colors}
+                 onChange={(key, value) => props.onChange(setProp(doc, path, key, value))} />
+             </PropertySection>
+           ),
+diff --git a/internal/adapters/targets/html/list_appearance_test.go b/internal/adapters/targets/html/list_appearance_test.go
+index 2592e2c..8bce5ff 100644
+--- a/internal/adapters/targets/html/list_appearance_test.go
++++ b/internal/adapters/targets/html/list_appearance_test.go
+@@ -14,15 +14,19 @@ func TestListMarkerAppearanceIsPublishedOnNativeNumbers(t *testing.T) {
+ 		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"},
+ 		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Read my unstyled words"}}},
+ 	})
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
++		Type: design.NodeList, Props: map[string]string{"marker": "chevron", "markerAlign": "optical"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "My centred decorative marker"}}},
++	})
+ 	site := compile(t, ports.Source{Design: d})
+ 	page := string(site.Files["site/index.html"])
+ 	css := string(site.Files["site/studiora.css"])
+-	for _, want := range []string{`<ol class="list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide" start="7">`, ">Read my unstyled words</li>"} {
++	for _, want := range []string{`<ol class="list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide" start="7">`, ">Read my unstyled words</li>", `<ul class="list studiora-marker-chevron studiora-marker-optical">`, ">My centred decorative marker</li>"} {
+ 		if !strings.Contains(page, want) {
+ 			t.Errorf("export lost native markup %q", want)
+ 		}
+ 	}
+-	for _, want := range []string{".studiora-marker-color-accent > li::marker { color: var(--color-accent); }", ".studiora-marker-size-large > li::marker { font-size: 1.25em; }", ".studiora-marker-gap-wide > li { padding-inline-start: 0.5em; }"} {
++	for _, want := range []string{".studiora-marker-color-accent > li::marker { color: var(--color-accent); }", ".studiora-marker-size-large > li::marker { font-size: 1.25em; }", ".studiora-marker-gap-wide > li { padding-inline-start: 0.5em; }", "ul.studiora-marker-optical > li::before", "@media screen and (forced-colors: none)"} {
+ 		if !strings.Contains(css, want) {
+ 			t.Errorf("export lost scoped marker style %q", want)
+ 		}
+diff --git a/internal/adapters/targets/stylecss/listmarker.go b/internal/adapters/targets/stylecss/listmarker.go
+index bf59ada..6e9bcfc 100644
+--- a/internal/adapters/targets/stylecss/listmarker.go
++++ b/internal/adapters/targets/stylecss/listmarker.go
+@@ -67,6 +67,12 @@ func listMarkerGap(n design.Node) string {
+ 	return ""
+ }
+ 
++// Optical alignment is deliberately limited to two geometric decorators.
++func listMarkerOptical(n design.Node) bool {
++	return n.Type == design.NodeList && n.Prop("ordered") != "true" && n.Prop("markerAlign") == "optical" &&
++		(n.Prop("marker") == "arrow" || n.Prop("marker") == "chevron")
++}
++
+ // ListMarkerAppearanceClass keeps native bullets/numbers and styles only
+ // their presentation, independent of the list's text styles or glyph choice.
+ func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
+@@ -80,6 +86,9 @@ func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
+ 	if gap := listMarkerGap(n); gap != "" {
+ 		classes = append(classes, markerPrefix+"gap-"+gap)
+ 	}
++	if listMarkerOptical(n) {
++		classes = append(classes, markerPrefix+"optical")
++	}
+ 	return strings.Join(classes, " ")
+ }
+ 
+@@ -90,14 +99,24 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
+ 		return ""
+ 	}
+ 	tones, sizes, gaps := map[string]bool{}, map[string]bool{}, map[string]bool{}
++	opticalTones, opticalSizes := map[string]bool{}, map[string]bool{}
++	optical := false
+ 	var inspect func([]design.Node)
+ 	inspect = func(nodes []design.Node) {
+ 		for _, n := range nodes {
++			aligned := listMarkerOptical(n)
++			optical = optical || aligned
+ 			if tone := listMarkerTone(n, d.Tokens); tone != "" {
+ 				tones[tone] = true
++				if aligned {
++					opticalTones[tone] = true
++				}
+ 			}
+ 			if size := listMarkerSize(n); size != "" {
+ 				sizes[size] = true
++				if aligned {
++					opticalSizes[size] = true
++				}
+ 			}
+ 			if gap := listMarkerGap(n); gap != "" {
+ 				gaps[gap] = true
+@@ -128,9 +147,44 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
+ 	for _, gap := range slices.Sorted(maps.Keys(gaps)) {
+ 		fmt.Fprintf(&b, ".%sgap-%s > li { padding-inline-start: %s; }\n", markerPrefix, gap, markerGaps[gap])
+ 	}
++	if optical {
++		b.WriteString(opticalCSSStart)
++		if palette != nil {
++			for _, tone := range slices.Sorted(maps.Keys(opticalTones)) {
++				fmt.Fprintf(&b, ".studiora-marker-optical.studiora-marker-color-%s > li { --studiora-optical-ink: %s; }\n", tone, palette(tone))
++			}
++		}
++		for _, size := range slices.Sorted(maps.Keys(opticalSizes)) {
++			fmt.Fprintf(&b, ".studiora-marker-optical.studiora-marker-size-%s > li { --studiora-optical-size: %s; }\n", size, markerSizes[size])
++		}
++		b.WriteString("}\n}\n")
++	}
+ 	return b.String()
+ }
+ 
++// Keep the real list item/marker and let print, forced color, and older
++// browsers paint it natively. The screen-only pseudo-element is decorative.
++const opticalCSSStart = `
++@media screen and (forced-colors: none) {
++@supports (height: 1lh) and (clip-path: polygon(0 0, 100% 0, 100% 100%)) {
++ul.studiora-marker-optical > li { position: relative; --studiora-optical-size: 1em; --studiora-optical-ink: currentColor; }
++ul.studiora-marker-optical > li::marker { color: transparent; }
++ul.studiora-marker-optical > li::before {
++  content: ""; position: absolute; pointer-events: none;
++  background: var(--studiora-optical-ink);
++  inline-size: var(--studiora-optical-size); block-size: var(--studiora-optical-size);
++  inset-inline-start: calc(0px - var(--studiora-optical-size) - .25em);
++  inset-block-start: calc((1lh - var(--studiora-optical-size)) / 2);
++}
++ul.studiora-marker-optical.studiora-marker-arrow > li::before {
++  clip-path: polygon(0 44%, 60% 44%, 47% 25%, 59% 17%, 100% 50%, 59% 83%, 47% 75%, 60% 56%, 0 56%);
++}
++ul.studiora-marker-optical.studiora-marker-chevron > li::before {
++  clip-path: polygon(31% 23%, 40% 14%, 77% 50%, 40% 86%, 31% 77%, 58% 50%);
++}
++ul.studiora-marker-optical > li:dir(rtl)::before { transform: scaleX(-1); }
++`
++
+ // ListNumberStyle is a known CSS/Gutenberg numbering value, never author CSS.
+ func ListNumberStyle(n design.Node) string {
+ 	style := n.Prop("numberStyle")
+diff --git a/internal/adapters/targets/stylecss/listmarker_test.go b/internal/adapters/targets/stylecss/listmarker_test.go
+index f0ce30e..b779874 100644
+--- a/internal/adapters/targets/stylecss/listmarker_test.go
++++ b/internal/adapters/targets/stylecss/listmarker_test.go
+@@ -53,3 +53,51 @@ func TestMarkerAppearanceCSSScopesToDirectItemsAndKeepsNativeNumbering(t *testin
+ 		t.Fatalf("invalid or unset marker appearance emitted CSS: %s", css)
+ 	}
+ }
++
++func TestOpticalMarkerStylesAreExplicitAndNeverReplaceNumbers(t *testing.T) {
++	tokens := design.Tokens{Colors: []design.Color{{Slug: "accent", Value: "#3858e9"}}}
++	n := design.Node{Type: design.NodeList, Props: map[string]string{
++		"marker": "arrow", "markerAlign": "optical", "markerColor": "accent", "markerScale": "large",
++	}}
++	wantClass := "studiora-marker-color-accent studiora-marker-size-large studiora-marker-optical"
++	if got := ListMarkerAppearanceClass(n, tokens); got != wantClass {
++		t.Fatalf("explicit optical arrow class = %q, want %q", got, wantClass)
++	}
++	n.Props["marker"] = "chevron"
++	if got := ListMarkerAppearanceClass(n, tokens); got != wantClass {
++		t.Fatalf("explicit optical chevron class = %q, want %q", got, wantClass)
++	}
++	d := &design.Document{Tokens: tokens, Pages: []design.Page{{ID: "home", Nodes: []design.Node{n}}}}
++	css := ListMarkerAppearanceCSS(d, func(slug string) string { return "var(--palette-" + slug + ")" })
++	for _, part := range []string{
++		"@media screen and (forced-colors: none)", "(height: 1lh)",
++		"ul.studiora-marker-optical > li::marker", "ul.studiora-marker-optical > li::before",
++		"calc((1lh - var(--studiora-optical-size)) / 2)", "> li:dir(rtl)::before",
++		"studiora-marker-optical.studiora-marker-color-accent", "--studiora-optical-ink: var(--palette-accent)",
++		"studiora-marker-optical.studiora-marker-size-large", "--studiora-optical-size: 1.25em",
++	} {
++		if !strings.Contains(css, part) {
++			t.Errorf("missing opt-in CSS %q", part)
++		}
++	}
++	n.Props["ordered"] = "true"
++	n.Props["start"] = "7"
++	if class := ListMarkerAppearanceClass(n, tokens); strings.Contains(class, "optical") {
++		t.Errorf("ordered numbering gained an optical class: %s", class)
++	}
++	if css := ListMarkerAppearanceCSS(d, nil); strings.Contains(css, "optical") {
++		t.Error("a document with only opted-in ordered markers must keep native styles")
++	}
++	delete(n.Props, "ordered")
++	for _, value := range []string{"", "disc", "star", "unsafe"} {
++		n.Props["marker"] = value
++		if class := ListMarkerAppearanceClass(n, tokens); strings.Contains(class, "optical") {
++			t.Errorf("unexpected optical marker for %q", value)
++		}
++	}
++	n.Props["marker"] = "arrow"
++	delete(n.Props, "markerAlign")
++	if class := ListMarkerAppearanceClass(n, tokens); strings.Contains(class, "optical") {
++		t.Error("legacy arrows must not change without opting in")
++	}
++}
+diff --git a/internal/adapters/targets/wordpress/list_appearance_test.go b/internal/adapters/targets/wordpress/list_appearance_test.go
+index 724883a..2382f2f 100644
+--- a/internal/adapters/targets/wordpress/list_appearance_test.go
++++ b/internal/adapters/targets/wordpress/list_appearance_test.go
+@@ -1,6 +1,7 @@
+ package wordpress
+ 
+ import (
++	"encoding/json"
+ 	"encoding/xml"
+ 	"strings"
+ 	"testing"
+@@ -16,13 +17,25 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
+ 		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"},
+ 		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Keep my native list text"}}},
+ 	})
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
++		Type: design.NodeList, Props: map[string]string{"marker": "chevron", "markerAlign": "optical"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "My centred decorative marker"}}},
++	})
+ 	src := ports.Source{Kind: project.KindSite, Name: "Styled markers", Slug: "marker-site", Design: d}
+ 	bundles, err := (Target{}).Compile(src)
+ 	if err != nil || len(bundles) != 2 {
+ 		t.Fatalf("expected theme plus portable content: %v", err)
+ 	}
+-	css := string(bundles[0].Files["marker-site/theme.json"])
+-	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large", ".studiora-marker-gap-wide", "padding-inline-start: 0.5em"} {
++	var theme struct {
++		Styles struct {
++			CSS string `json:"css"`
++		} `json:"styles"`
++	}
++	if err := json.Unmarshal(bundles[0].Files["marker-site/theme.json"], &theme); err != nil {
++		t.Fatal(err)
++	}
++	css := theme.Styles.CSS
++	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large", ".studiora-marker-gap-wide", "padding-inline-start: 0.5em", "ul.studiora-marker-optical > li::before", "@media screen and (forced-colors: none)"} {
+ 		if !strings.Contains(css, want) {
+ 			t.Errorf("theme JSON lost scoped marker rule %q", want)
+ 		}
+@@ -44,7 +57,7 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
+ 	checkBlocks(t, "editable marker list", markup)
+ 	for _, want := range []string{
+ 		`"className":"studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide"`,
+-		"<!-- wp:list-item", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide">`,
++		"<!-- wp:list-item", `<ul class="wp-block-list studiora-marker-chevron studiora-marker-optical">`, "My centred decorative marker", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide">`,
+ 	} {
+ 		if !strings.Contains(markup, want) {
+ 			t.Errorf("editable native export lost %q", want)
+diff --git a/internal/domain/design/nested_list_test.go b/internal/domain/design/nested_list_test.go
+index 8e495e4..ffd9d2d 100644
+--- a/internal/domain/design/nested_list_test.go
++++ b/internal/domain/design/nested_list_test.go
+@@ -72,3 +72,17 @@ func TestMarkerGapRejectsUnboundedValues(t *testing.T) {
+ 		t.Fatalf("marker gap must validate a bounded preset: %v", err)
+ 	}
+ }
++
++func TestMarkerAlignmentIsAnEnumeratedPreference(t *testing.T) {
++	d := load(t, "simple")
++	list := listDepthFixture(2)
++	list.Props["markerAlign"] = "optical"
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	if err := d.Validate(); err != nil {
++		t.Fatalf("bounded preference should survive changing list type: %v", err)
++	}
++	list.Props["markerAlign"] = "translateY(99px)"
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "not a valid markerAlign") {
++		t.Fatalf("marker alignment must validate a bounded preset: %v", err)
++	}
++}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index d568d2f..78c3313 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -152,7 +152,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+ 		Allowed: map[string][]string{"service": SocialServices}},
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
++	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
+ 		Children: NodeListItem},
+ 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich"}, Allowed: map[string][]string{"sectionSample": {"", "true"}}, Parent: NodeList},
+ 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index fb22af9..a7dcefb 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -243,6 +243,7 @@ func portableContent(d *design.Document) []string {
+ 		dividerFixture(),
+ 		gridFixture(),
+ 		nestedListFixture(),
++		opticalListFixture(),
+ 	)
+ 	d.Pages[2].Title = "Private Studiora Draft"
+ 	d.Pages[2].Status = design.PageDraft
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index 5ffb108..f090018 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -15,3 +15,11 @@ func nestedListFixture() design.Node {
+ 		{Type: design.NodeListItem, Props: map[string]string{"text": "Following native list item"}},
+ 	}}
+ }
++
++func opticalListFixture() design.Node {
++	n := nestedListFixture()
++	n.Props["anchor"] = "fresh-optical-list"
++	n.Props["markerAlign"] = "optical"
++	n.Children[0].Props["text"] = "Optical chevron with editable text"
++	return n
++}
