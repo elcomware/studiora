@@ -1,0 +1,136 @@
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index f777930..036c0af 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -117,11 +117,13 @@ func (r *renderer) table(np string, n design.Node, m, sc, video string) {
+ 		rp := fmt.Sprintf("%s/%d", np, i)
+ 		r.w("<tr%s%s>", classAttr(styleClass(rows[i])), r.nodeAttrs(rp, rows[i]))
+ 		for j, c := range rows[i].Children {
+-			scope := ""
+-			if cellTag == "th" {
++			tag, scope := cellTag, ""
++			if tag == "th" {
+ 				scope = ` scope="col"`
++			} else if j == 0 && n.Prop("rowHeaders") == "true" {
++				tag, scope = "th", ` scope="row"`
+ 			}
+-			r.w("<%s%s%s%s>%s</%s>", cellTag, classAttr(alignClass(c), styleClass(c)), scope, r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c), richText(c), cellTag)
++			r.w("<%s%s%s%s>%s</%s>", tag, classAttr(alignClass(c), styleClass(c)), scope, r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c), richText(c), tag)
+ 		}
+ 		r.w("</tr>")
+ 	}
+diff --git a/internal/adapters/targets/html/contentnodes_test.go b/internal/adapters/targets/html/contentnodes_test.go
+index 75922bb..7f0d62c 100644
+--- a/internal/adapters/targets/html/contentnodes_test.go
++++ b/internal/adapters/targets/html/contentnodes_test.go
+@@ -129,3 +129,23 @@ func TestWaveDividerExport(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestOptInTableRowHeadersAreScopedInPreviewAndExport(t *testing.T) {
++	d := contentDoc(t)
++	table := d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1]
++	// Copy properties so the ordinary table must remain untouched.
++	table.Props = map[string]string{"caption": "Compare plans", "header": "true", "rowHeaders": "true"}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, table)
++	if err := d.Validate(); err != nil {
++		t.Fatalf("valid comparison table: %v", err)
++	}
++	for _, preview := range []bool{false, true} {
++		home := string(compile(t, ports.Source{Design: d, Preview: preview}).Files["site/index.html"])
++		if strings.Count(home, `scope="row"`) != 1 || strings.Count(home, `>Rye</td>`) != 1 || strings.Count(home, `>Rye</th>`) != 1 {
++			t.Errorf("preview=%v: only the table that opts in should expose Rye as a row header", preview)
++		}
++		if strings.Count(home, `scope="col"`) != 4 {
++			t.Errorf("preview=%v: both tables must retain their column headers", preview)
++		}
++	}
++}
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index c4a6d25..a143b91 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -176,12 +176,15 @@ func (w *blockWriter) table(n design.Node) {
+ 	header := n.Prop("header") == "true" && len(rows) > 0
+ 	row := func(r design.Node, tag string) {
+ 		w.raw("<tr>")
+-		for _, c := range r.Children {
+-			a := ""
++		for i, c := range r.Children {
++			cellTag, attrs := tag, ""
+ 			if al := c.Prop("align"); al != "" {
+-				a = ` class="has-text-align-` + al + `" data-align="` + al + `"`
++				attrs = ` class="has-text-align-` + al + `" data-align="` + al + `"`
+ 			}
+-			w.raw("<" + tag + a + ">" + richText(c) + "</" + tag + ">")
++			if tag == "td" && i == 0 && n.Prop("rowHeaders") == "true" {
++				cellTag, attrs = "th", attrs+` scope="row"`
++			}
++			w.raw("<" + cellTag + attrs + ">" + richText(c) + "</" + cellTag + ">")
+ 		}
+ 		w.raw("</tr>")
+ 	}
+diff --git a/internal/adapters/targets/wordpress/contentnodes_test.go b/internal/adapters/targets/wordpress/contentnodes_test.go
+index 2ff55db..0c66f31 100644
+--- a/internal/adapters/targets/wordpress/contentnodes_test.go
++++ b/internal/adapters/targets/wordpress/contentnodes_test.go
+@@ -143,3 +143,36 @@ func TestWaveDividerExportsNativeBlock(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestOptInTableRowHeadersStayInNativeTableBlocks(t *testing.T) {
++	d := loadStarter(t, "simple")
++	row := func(labels ...string) design.Node {
++		node := design.Node{Type: design.NodeTableRow}
++		for _, label := range labels {
++			node.Children = append(node.Children, design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": label}})
++		}
++		return node
++	}
++	rows := []design.Node{row("Feature", "Standard"), row("Registration", "Included")}
++	d.Templates[0].Nodes = append(d.Templates[0].Nodes,
++		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Ordinary", "header": "true"}, Children: rows},
++		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Compare plans", "header": "true", "rowHeaders": "true"}, Children: rows},
++	)
++	if err := d.Validate(); err != nil {
++		t.Fatalf("valid comparison table: %v", err)
++	}
++	b := compileStarterTheme(t, d)
++	html := string(b.Files[b.Root+"/templates/"+d.Templates[0].ID+".html"])
++	checkBlocks(t, "tables with and without row headers", html)
++	for _, want := range []string{
++		`<tbody><tr><td>Registration</td><td>Included</td></tr></tbody></table><figcaption class="wp-element-caption">Ordinary`,
++		`<tbody><tr><th scope="row">Registration</th><td>Included</td></tr></tbody></table><figcaption class="wp-element-caption">Compare plans`,
++	} {
++		if !strings.Contains(html, want) {
++			t.Errorf("native core/table output missing %q", want)
++		}
++	}
++	if strings.Count(html, "<!-- wp:table ") != 2 || strings.Count(html, `scope="row"`) != 1 {
++		t.Error("both tables must be core/table and only one must expose row headers")
++	}
++}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 0cfc0ed..c0e78c6 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -33,7 +33,7 @@ const (
+ 	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
+ 	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
+ 	NodeIcon      NodeType = "icon"       // one of Icons; props: name, size, label
+-	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header
++	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
+ 	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
+ 	NodeTableCell NodeType = "table-cell" // props: text, rich, align
+ 	// Batch S4
+@@ -149,7 +149,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeVideo: {Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
+ 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
+ 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
+-	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
++	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders"}, Allowed: map[string][]string{"header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
+ 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
+ 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
+ 	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots"},
