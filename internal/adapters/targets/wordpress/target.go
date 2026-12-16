@@ -47,7 +47,7 @@ func (Target) Info() ports.TargetInfo {
 
 // fileProps are the node props whose value is a file: an assets/ value there
 // must be a name the theme can ship.
-var fileProps = map[string]bool{"src": true, "poster": true}
+var fileProps = map[string]bool{"src": true, "poster": true, "dividerImage": true}
 
 // Compatibility reports design features WordPress output cannot carry yet.
 func (Target) Compatibility(src ports.Source) []design.Issue {
@@ -83,6 +83,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.DividerRecipe() {
+					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: dividerFallbackNote})
+				}
 				if n.GalleryLayout() != "" {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: galleryFallbackNote})
 				}

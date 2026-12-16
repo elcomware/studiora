@@ -69,6 +69,7 @@ export type TabContext = {
   viewGroups?: Group[];
   openHeroPatterns?: () => void;
   openSectionLibrary?: () => void;
+  openDividerGallery?: () => void;
   openSectionArrangement?: () => void;
   openShapes?: () => void;
   openTemplateGallery?: () => void;
@@ -923,6 +924,10 @@ function elementGroups(ctx: TabContext): Group[] {
       label: "Dividers",
       commands: [
         insertCmd(ctx, "separator", "separator"),
+        ...(ctx.openDividerGallery ? [{
+          id: "divider-gallery", label: "Dividers gallery", icon: "separator" as const,
+          opensDialog: true, keywords: "divider gallery rule ornament section edge spacer separator", run: ctx.openDividerGallery,
+        }] : []),
         {
           ...insertCmd(ctx, "separator", "separator"),
           id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",

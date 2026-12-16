@@ -21,6 +21,8 @@ import {
   moveTo,
   type MovePosition,
   postTemplate,
+  parentOf,
+  parsePath,
   remove,
   removePage,
   sameNode,
@@ -65,6 +67,7 @@ const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ Container
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
 const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
+const DividerGallery = lazy(() => import("./DividerGallery"));
 const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
@@ -133,7 +136,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "shapes"; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; dividerOriginal?: DNode; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -820,6 +823,14 @@ export function Studio(props: StudioProps) {
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
+      openDividerGallery: page && !postView ? () => {
+        const latest = docRef.current;
+        const at = parsePath(selected);
+        const anchor = at?.scope === "page" && at.id === page.id ? selected : "";
+        const current = latest && anchor ? getNode(latest, anchor) : undefined;
+        const dividerOriginal = current && (current.type === "separator" || current.type === "spacer") ? current : undefined;
+        setTool({ panel: "divider-gallery", pageId: page.id, anchor, dividerOriginal });
+      } : undefined,
       openSectionLibrary: page && !postView ? () => setTool({ panel: "section-library", pageId: page.id }) : undefined,
       openSectionArrangement: page && !postView && sectionSelection(doc, selected) ? () => {
         const latest = docRef.current;
@@ -1341,14 +1352,15 @@ export function Studio(props: StudioProps) {
           <ToolDialog
             key={tool.panel}
             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
-            size={["containers", "hero-patterns", "template-gallery", "section-library", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
+            size={["containers", "hero-patterns", "template-gallery", "section-library", "divider-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
             icon={tool.panel === "page-settings" ? "page" : (tool.panel === "template-gallery" || tool.panel === "section-library") ? "template" :
-              tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
+              tool.panel === "containers" ? "columns" : tool.panel === "divider-gallery" ? "separator" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :
               tool.panel === "section-library" ? text("sections.title") :
+              tool.panel === "divider-gallery" ? text("dividers.title") :
               tool.panel === "shapes" ? text("shapes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
             hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : tool.panel === "shapes" ? text("shapes.hint") : undefined}
@@ -1402,6 +1414,24 @@ export function Studio(props: StudioProps) {
                 setTool(null);
               }} />
               </Suspense>
+            ) : tool.panel === "divider-gallery" ? (
+              <DividerGallery doc={canvasDesign ?? doc} existing={tool.dividerOriginal} onApply={node => {
+                const latest = docRef.current;
+                if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                const anchor = tool.anchor ?? "";
+                let result;
+                if (tool.dividerOriginal) {
+                  const at = parsePath(anchor);
+                  if (!at?.indexes.length || getNode(latest, anchor) !== tool.dividerOriginal) return false;
+                  result = insert(remove(latest, anchor), parentOf(anchor), node, at.indexes[at.indexes.length - 1]);
+                } else {
+                  result = insertNear(latest, anchor, `page:${tool.pageId}`, node);
+                }
+                if (!result) return false;
+                edit(result.doc, result.path);
+                setTool(null);
+                return true;
+              }} />
             ) : tool.panel === "section-library" ? (
               tool.pageId && <SectionLibraryTool doc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
                 existing={tool.section} onClose={() => setTool(null)} onApply={(frame, create, faqMode, pricingData, gallery) => {

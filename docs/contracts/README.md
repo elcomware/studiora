@@ -55,6 +55,22 @@ destination capability reports WordPress/Woo editable ordered Image
 blocks without the Studio layouts, crops or viewer; the Drupal theme-only
 destination omits this content and names the omission.
 
+**Divider gallery (additive, DEV-DIV).** Existing Separator and Spacer
+nodes keep their old behavior. An authored Separator can opt into
+`dividerKind` (line, text, icon, image, shape, decorative) using the
+matching typed style/content options; mixing incompatible center values
+is rejected. Line styles are solid, dashed, dotted, double, groove and
+fade. A built-in icon or named local raster can occupy the center, with a
+spacing token or CSS length gap and logical start/center/end alignment.
+Edge shapes use neighboring authored background tokens where present.
+New divider recipes are decorative unless `dividerTopic: "true"` makes
+a structural separator. Gallery spacers store optional
+`dividerSpace`, `dividerSpaceTablet` and `dividerSpaceMobile` lengths or
+spacing tokens and are hatched only in preview. The canonical
+`element.dividerGallery` feature declares Static HTML support, native
+WordPress/Woo Separator and base Spacer plus separate center content
+fallback, and Drupal theme-only omission.
+
 ### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
 Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).
 

@@ -216,6 +216,9 @@ body > :not(.skip-link) + *,
 }
 }
 `)
+	if d.UsesDividerRecipes() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.DividerRecipeCSS)
+	}
 	if usesGallery(d) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, galleryCSS)
 	}

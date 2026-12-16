@@ -410,7 +410,15 @@ func (r *renderer) mark(scopePath string) string {
 
 func (r *renderer) nodes(base string, nodes []design.Node) {
 	for i, n := range nodes {
-		r.node(fmt.Sprintf("%s/%d", base, i), n)
+		np := fmt.Sprintf("%s/%d", base, i)
+		if n.Type == design.NodeSeparator && n.Prop("dividerKind") == "shape" {
+			r.divider(n, r.nodeAttrs(np, n), styleClass(n), [2]string{
+				r.dividerNeighbor(nodes, i-1, "transparent"),
+				r.dividerNeighbor(nodes, i+1, ""),
+			})
+		} else {
+			r.node(np, n)
+		}
 		r.b.WriteByte('\n')
 	}
 }
@@ -504,7 +512,25 @@ func (r *renderer) node(np string, n design.Node) {
 	case design.NodeContactForm:
 		r.contact(n, m, sc)
 	case design.NodeSpacer:
-		r.w("<div%s style=\"height:%s\" aria-hidden=\"true\"%s></div>", classAttr("spacer", sc), esc(n.Prop("height")), m)
+		if n.DividerRecipe() {
+			extra := ""
+			if r.src.Preview {
+				extra = "divider-space-preview"
+			}
+			height := n.Prop("dividerSpace")
+			if height == "" {
+				height = n.Prop("height")
+			}
+			sizes := []string{"--divider-space:" + design.DividerGap(r.doc.Tokens, height)}
+			for i, prop := range []string{"dividerSpaceTablet", "dividerSpaceMobile"} {
+				if value := n.Prop(prop); value != "" {
+					sizes = append(sizes, []string{"--divider-space-tablet:", "--divider-space-mobile:"}[i]+design.DividerGap(r.doc.Tokens, value))
+				}
+			}
+			r.w(`<div%s%s data-divider-style="space" aria-hidden="true"%s></div>`, classAttr("spacer", sc, extra), styleAttr(sizes), m)
+		} else {
+			r.w("<div%s style=\"height:%s\" aria-hidden=\"true\"%s></div>", classAttr("spacer", sc), esc(n.Prop("height")), m)
+		}
 	case design.NodeHeading:
 		level := n.Prop("level")
 		if level == "" {
@@ -568,7 +594,11 @@ func (r *renderer) node(np string, n design.Node) {
 	case design.NodeQuote:
 		r.quote(n, m, sc)
 	case design.NodeSeparator:
-		r.separator(n, m, sc)
+		if n.DividerRecipe() {
+			r.divider(n, m, sc, [2]string{})
+		} else {
+			r.separator(n, m, sc)
+		}
 	case design.NodeVideo:
 		r.video(n, m, sc)
 	case design.NodeMap, design.NodeEmbed:

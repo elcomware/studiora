@@ -67,7 +67,7 @@ jobs:
               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
           )
           failed=0
-          for name in writer close typed pointer failed-close section-library queued-native-keys; do
+          for name in writer close typed pointer failed-close section-library divider-gallery queued-native-keys; do
             flags=()
             case "$name" in
               writer) flags+=(--expanded-writer) ;;
@@ -75,6 +75,7 @@ jobs:
               pointer) flags+=(--canvas-pointer) ;;
               failed-close) flags+=(--failed-close) ;;
               section-library) flags+=(--section-library) ;;
+              divider-gallery) flags+=(--divider-gallery) ;;
               queued-native-keys) flags+=(--queued-native-keys) ;;
             esac
             if ! run_close_case "$name" "${flags[@]}"; then

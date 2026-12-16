@@ -30,6 +30,9 @@ export function authoredFeatures(doc: Doc): Set<string> {
   for (const props of Object.values(doc.tokens.elements ?? {})) styles(props);
   const visit = (node: DNode) => {
     result.add("node." + node.type);
+    if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
+      result.add("element.dividerGallery");
+    }
     if (node.type === "group" && node.props?.sectionCategory === "gallery" && node.props.sectionFrame &&
       galleryLayouts.some(layout => layout === node.props?.galleryLayout)) {
       result.add("section.gallery");

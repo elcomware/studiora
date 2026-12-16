@@ -418,6 +418,18 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if src := strings.ToLower(n.Prop("src")); !MissingMedia(src) && !videoRe.MatchString(src) {
 			v.add(path, "video src must be an .mp4, .webm or .ogv file; use a link for YouTube and similar")
 		}
+	case NodeSpacer:
+		for _, prop := range []string{"dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"} {
+			if value := n.Prop(prop); value != "" {
+				if n.Prop("dividerSpecimen") != "true" {
+					v.add(path, "%s requires a Divider gallery spacer", prop)
+				} else if reason := v.doc.Tokens.checkStyle(prop, StyleProp{Kind: KindSpacing}, value); reason != "" {
+					v.add(path, "%s", reason)
+				}
+			}
+		}
+	case NodeSeparator:
+		v.checkDivider(path, n)
 	case NodeIcon:
 		if name := n.Prop("name"); name != "" {
 			if _, ok := Icons[name]; !ok && !LocalIcon(name) {

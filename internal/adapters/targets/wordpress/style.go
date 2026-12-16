@@ -153,6 +153,9 @@ func customCSS(d *design.Document) string {
 		"--wp--style--global--content-size", "--wp--style--global--wide-size",
 	))
 	b.WriteString(stylecss.WaveDividerCSS(":root .wp-block-separator:where(.is-style-wave)"))
+	if d.UsesDividerRecipes() {
+		b.WriteString(stylecss.DividerRecipeCSS)
+	}
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
 	}

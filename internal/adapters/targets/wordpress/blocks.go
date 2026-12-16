@@ -119,6 +119,9 @@ func (w *blockWriter) node(n design.Node) {
 		w.contact(n)
 	case design.NodeSpacer:
 		h := n.Prop("height")
+		if n.DividerRecipe() && n.Prop("dividerSpace") != "" && w.doc != nil {
+			h = design.DividerGap(w.doc.Tokens, n.Prop("dividerSpace"))
+		}
 		attrs := map[string]any{"height": h}
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
