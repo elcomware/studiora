@@ -177,6 +177,14 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 				if props["alignItems"] == "" {
 					out = append(out, "align-items: center")
 				}
+			case "wrap":
+				out = append(out, "display: flex", "flex-direction: row", "flex-wrap: wrap")
+				if props["alignItems"] == "" {
+					out = append(out, "align-items: start")
+				}
+			case "grid":
+				// Static responsive grid and native WordPress fallback each own
+				// display; a generic property rule would override them.
 			case "stack":
 				out = append(out, "display: flex", "flex-direction: column", "flex-wrap: nowrap")
 				if props["alignItems"] == "" {

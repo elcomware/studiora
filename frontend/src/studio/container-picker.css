@@ -9,3 +9,25 @@
 .container-picker-layouts .container-picker-group { grid-template-columns: auto minmax(0, 1fr); }
 .container-picker-diagram { display: flex; gap: 3px; height: 15px; }
 .container-picker-diagram span { flex-basis: 0; border: 1px solid var(--muted); background: var(--bg); }
+
+.grid-size-picker { display: grid; justify-items: start; gap: .65rem; }
+.grid-size-picker h3, .grid-size-picker p { margin: 0; }
+.grid-size-picker p { color: var(--muted); }
+.grid-size-matrix { display: grid; gap: 2px; max-inline-size: 100%; overflow: auto; padding: 3px; }
+.grid-size-matrix [role="row"] { display: grid; grid-template-columns: repeat(12, 1.3rem); gap: 2px; }
+.grid-size-matrix [role="gridcell"] {
+  inline-size: 1.3rem; block-size: 1.3rem; min-width: 0; min-height: 0; padding: 0;
+  border: 1px solid var(--muted); border-radius: 2px; background: var(--bg); touch-action: none;
+}
+.grid-size-matrix [data-in-preview] { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); border-color: var(--accent); }
+.grid-size-matrix button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.grid-size-summary { font-weight: 650; font-variant-numeric: tabular-nums; }
+.grid-size-fields, .grid-size-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.grid-size-fields label { display: grid; gap: .2rem; }
+.grid-size-fields input { inline-size: 5.5rem; }
+
+.grid-structure-fields { display: grid; gap: .5rem; }
+.grid-structure-fields fieldset { display: flex; flex-wrap: wrap; gap: .4rem; min-inline-size: 0; }
+.grid-structure-fields fieldset > label { display: grid; }
+.grid-structure-fields fieldset input { inline-size: 4rem; }
+.grid-structure-fields > label { display: grid; gap: .2rem; }

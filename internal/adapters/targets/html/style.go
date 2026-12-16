@@ -87,11 +87,21 @@ body > :not(.skip-link) + *,
 .content > * + *,
 .column > * + *,
 .area > * + * { margin-block-start: var(--block-gap); }
-.group:not(.is-row, .is-stack) > * + *,
+.group:not(.is-row, .is-stack, .is-grid, .is-wrap) > * + *,
 .slide > * + * { margin-block-start: var(--gap); }
 ` + stylecss.OuterStripFlowCSS("body") + `:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
-.is-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+[data-studiora-grid] { display: grid; gap: var(--gap, var(--block-gap)); grid-template-columns: minmax(0,1fr); }
+[data-studiora-grid] > [data-grid-cell] { min-inline-size: 0; overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  [data-studiora-grid] { grid-template-columns: repeat(min(var(--studiora-grid-columns), 2), minmax(0,1fr)); }
+}
+@media (min-width: 64rem) {
+  [data-studiora-grid] { grid-template-columns: repeat(var(--studiora-grid-columns), minmax(0,1fr)); }
+}
+
+.is-row, .is-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+.is-wrap { align-items: start; }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
 .justify-start { justify-content: flex-start; }
 .justify-center { justify-content: center; }
@@ -230,7 +240,8 @@ body > :not(.skip-link) + *,
 	}
 	if preview {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, postCSS)
-		b.WriteString(`.studiora-media-placeholder { display: grid; place-items: center; min-block-size: 7rem; min-inline-size: 0; padding: .75rem; border: 1px dashed #8b99ab; border-radius: 4px; background: #f2f5f9; color: #263747; text-align: center; }
+		b.WriteString(`[data-studiora-grid] > [data-grid-cell] { min-block-size: 2.5rem; outline: 1px dashed color-mix(in srgb, currentColor 35%, transparent); outline-offset: -1px; }
+.studiora-media-placeholder { display: grid; place-items: center; min-block-size: 7rem; min-inline-size: 0; padding: .75rem; border: 1px dashed #8b99ab; border-radius: 4px; background: #f2f5f9; color: #263747; text-align: center; }
 .social-links .studiora-media-placeholder { min-block-size: 2.25rem; }
 `)
 	}

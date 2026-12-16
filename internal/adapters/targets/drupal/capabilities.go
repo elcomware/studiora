@@ -7,10 +7,13 @@ import (
 
 const galleryOmissionNote = "Drupal theme export does not install this gallery, its photo content, or its viewer."
 
+const gridOmissionNote = "The Drupal theme does not install this authored grid or the content in its cells."
+
 const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNone, Note: dividerOmissionNote},
 		{Feature: "section.gallery", Support: ports.CapabilityNone, Note: galleryOmissionNote},
 		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors will see the language configured in Drupal. Set the site's language in Drupal after installing the theme."},

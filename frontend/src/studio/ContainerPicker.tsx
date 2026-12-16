@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { GridSizePicker } from "./GridSizePicker";
+import type { GridSize } from "./gridShape";
 import { useText } from "../i18n/InterfaceLanguage";
 import { columnLayouts, getNode, parsePath, spec, type Doc } from "./doc";
 import type { ContainerPlacement } from "./containerPlacement";
@@ -6,9 +9,10 @@ import { Icon } from "./icons";
 import "./container-picker.css";
 
 export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
-  doc: Doc; target: ContainerPlacement | null; columnsOnly: boolean; onChoose: (choice: string) => void;
+  doc: Doc; target: ContainerPlacement | null; columnsOnly: boolean; onChoose: (choice: string, size?: GridSize) => void;
 }) {
   const { text, caption } = useText();
+  const [grid, setGrid] = useState(false);
   if (!target) return <p>{text("containers.noTarget")}</p>;
   const p = parsePath(target.anchor);
   const node = getNode(doc, target.anchor);
@@ -16,6 +20,7 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
     p?.scope === "template" ? doc.templates?.find((x) => x.id === p.id)?.name :
     doc.parts?.find((x) => x.id === p?.id)?.name;
   const name = node ? [scopeName, caption(spec(node.type)?.label ?? node.type)].filter(Boolean).join(" / ") : scopeName;
+  if (grid) return <GridSizePicker onConfirm={(size) => onChoose("grid", size)} onBack={() => setGrid(false)} />;
   return <div className="container-picker">
     <p>{text(target.relation === "inside" ? "containers.inside" :
       target.relation === "after" ? "containers.after" : "containers.end", { name: name ?? "" })}</p>
@@ -33,9 +38,11 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
           ["group", "containers.addGroup", "containers.groupHint"],
           ["group-row", "containers.addHorizontalGroup", "containers.horizontalGroupHint"],
           ["group-constrained", "containers.addConstrainedGroup", "containers.constrainedGroupHint"],
+          ["group-wrap", "containers.addWrap", "containers.wrapHint"],
+          ["grid", "containers.addGrid", "containers.gridHint"],
         ] as const).map(([id, label, hint]) => (
-          <button key={id} type="button" className="container-picker-group" data-container-choice={id} onClick={() => onChoose(id)}>
-            <Icon name="group" size={18} />
+          <button key={id} type="button" className="container-picker-group" data-container-choice={id} aria-label={id === "grid" ? text(label) : undefined} onClick={() => id === "grid" ? setGrid(true) : onChoose(id)}>
+            <Icon name={id === "grid" ? "table" : "group"} size={18} />
             <span><strong>{text(label)}</strong><small>{text(hint)}</small></span>
           </button>
         ))}

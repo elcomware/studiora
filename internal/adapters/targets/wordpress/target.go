@@ -83,6 +83,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if _, _, ok := n.GridSize(); ok {
+					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: gridFallbackNote})
+				}
 				if n.DividerRecipe() {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: dividerFallbackNote})
 				}

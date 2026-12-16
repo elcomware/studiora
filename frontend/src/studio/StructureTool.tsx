@@ -1,3 +1,4 @@
+import { gridSizeOf } from "./gridShape";
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { columnLayouts, layoutOf, type DNode, type Doc } from "./doc";
@@ -23,7 +24,10 @@ export function describeStructureNode(node: DNode, labels: Labels): string {
   const { text, caption, number } = labels;
   if (node.type === "group") {
     const layout = node.props?.layout;
-    const kind = layout === "row" ? text("inspector.kindRow") :
+    const grid = gridSizeOf(node);
+    if (grid) return `${text("containers.addGrid")} · ${number.format(grid.columns)} × ${number.format(grid.rows)}`;
+    if (node.props?.gridCell === "true") return text("containers.gridCell");
+    const kind = layout === "wrap" ? text("containers.addWrap") : layout === "row" ? text("inspector.kindRow") :
       layout === "constrained" ? text("inspector.kindConstrained") : text("inspector.kindStack");
     const tag = node.props?.tag;
     return [tag && tag !== "div" ? `<${tag}>` : "", kind, elementCount(node.children?.length ?? 0, labels)]

@@ -47,6 +47,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})
 			}
+			if _, _, ok := node.GridSize(); ok {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: gridOmissionNote})
+			}
 			if node.DividerRecipe() {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: dividerOmissionNote})
 			}

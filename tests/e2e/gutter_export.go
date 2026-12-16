@@ -18,11 +18,17 @@ func serveGutterExport(parent string) http.HandlerFunc {
 
 func serveStaticFixtureExport(parent, project, prefix, page string) http.HandlerFunc {
 	filename := filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip")
+	pageURL := prefix + "/"
+	pageEntry := project + "/index.html"
+	if page != "" {
+		pageURL += page + "/"
+		pageEntry = project + "/" + page + "/index.html"
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		var entry, contentType string
 		switch r.URL.Path {
-		case prefix + "/" + page + "/":
-			entry, contentType = project+"/"+page+"/index.html", "text/html; charset=utf-8"
+		case pageURL:
+			entry, contentType = pageEntry, "text/html; charset=utf-8"
 		case prefix + "/studiora.css":
 			entry, contentType = project+"/studiora.css", "text/css; charset=utf-8"
 		default:

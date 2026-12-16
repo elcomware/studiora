@@ -297,13 +297,13 @@ func (w *blockWriter) group(n design.Node) {
 	switch n.Prop("layout") {
 	case "constrained":
 		attrs["layout"] = map[string]any{"type": "constrained"}
-	case "row":
+	case "row", "wrap":
 		l := map[string]any{"type": "flex", "flexWrap": "wrap"}
 		if j := n.Prop("justify"); j != "" {
 			l["justifyContent"] = map[string]string{"start": "left", "center": "center", "end": "right", "space-between": "space-between"}[j]
 		}
 		attrs["layout"] = l
-	case "stack":
+	case "stack", "grid":
 		// In a vertical layout WordPress uses verticalAlignment for the
 		// main axis and justifyContent for the cross axis.
 		// No justify in the design means none here either: the canvas

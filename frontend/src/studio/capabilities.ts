@@ -1,3 +1,4 @@
+import { gridSizeOf } from "./gridShape";
 import type { DNode, Doc } from "./doc";
 import { galleryLayouts } from "./galleryModel";
 
@@ -30,6 +31,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
   for (const props of Object.values(doc.tokens.elements ?? {})) styles(props);
   const visit = (node: DNode) => {
     result.add("node." + node.type);
+    if (gridSizeOf(node)) result.add("container.grid");
     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
       result.add("element.dividerGallery");
     }

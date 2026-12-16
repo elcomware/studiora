@@ -515,3 +515,18 @@ are unchanged. Destination reports describe native WordPress/Woo
 Separator and base Spacer fallback with separately editable center
 content, and Drupal theme-only omission. Hosted and installed-alpha
 verification are separate.
+
+#### DEV-CON-03 candidate: portable Grid
+
+Container → Add container → Grid supports a 12 × 12 mouse/keyboard picker
+and exact labelled dimensions. Preview and Cancel do not change the
+document. Ordinary nodes live in normal selectable cells. The grid dimensions
+and Convert to controls live in the existing Layout inspector. Expanding
+keeps coordinates; shrinking populated or styled cells requires a choice
+and keeps their original wrappers in the nearest remaining cell. Undo
+retains the complete old structure. Static pages keep chronological
+reading order at mobile, tablet and desktop widths. WordPress and WooCommerce
+export an explicitly reported vertical stack of editable core Groups;
+Drupal does not install authored grid cells. Exact installed-alpha evidence
+is still separate. Existing row splitter snapping, cross-row drag and the
+unimplemented container families are not marked done by this feature.

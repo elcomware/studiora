@@ -466,6 +466,13 @@ func (r *renderer) node(np string, n design.Node) {
 		if g := n.Prop("gap"); g != "" {
 			style = append(style, "--gap:"+g)
 		}
+		if columns, _, ok := n.GridSize(); ok {
+			style = append(style, fmt.Sprintf("--studiora-grid-columns:%d", columns))
+			m += " data-studiora-grid"
+		}
+		if n.Prop("gridCell") == "true" {
+			m += " data-grid-cell"
+		}
 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
 		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
 			placed := false

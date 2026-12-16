@@ -270,6 +270,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [[ $imported == *'divider-style-double'* && $imported == *'id="fresh-double-rule"'* &&
      $imported == *'An authored divider caption'* && $imported == *'height:36px'* ]] ||
     fail "imported divider did not preserve its native separator, caption and base spacing"
+  [[ $imported == *'id="fresh-grid-layout"'*'First native grid cell body'*'Second native grid cell body'* ]] ||
+    fail "imported native grid groups did not preserve authored reading order"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -295,6 +297,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     [[ $edited == *'id="fresh-double-rule"'* && $edited == *'Edited native divider caption'* ]] ||
       fail "native divider caption did not survive WordPress edit"
     pass "native Divider separator, caption and spacer import and edit in WordPress"
+    [[ $edited == *'id="fresh-grid-layout"'*'Edited first native grid cell body'*'Second native grid cell body'* ]] ||
+      fail "native grid words or order were lost after WordPress editing"
+    pass "native Grid Groups import, edit, save and reopen in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"

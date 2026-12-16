@@ -1,3 +1,5 @@
+import { GridControls } from "./GridControls";
+import { gridSizeOf } from "./gridShape";
 import { EmbedSourceField } from "./EmbedSourceField";
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -29,6 +31,7 @@ import {
   scopeLabel,
   setProp,
   setRowLayout,
+  updateNode,
   spec,
   type Doc,
   type Field,
@@ -92,10 +95,11 @@ export function NodeInspector(props: {
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify")) ?? [];
   const contentFields = fieldsFor("content");
-  const layoutFields = fieldsFor("layout");
+  const gridSize = gridSizeOf(node);
+  const layoutFields = fieldsFor("layout").filter(field => !gridSize || field.key !== "layout");
   const appearanceFields = fieldsFor("appearance");
   const motionFields = fieldsFor("motion");
-  const layoutKind = node.type === "group" ? text(node.props?.layout === "row" ? "inspector.kindRow" :
+  const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
     node.props?.layout === "constrained" ? "inspector.kindConstrained" : "inspector.kindStack") : "";
   const kind = node.type === "group" && node.props?.tag && node.props.tag !== "div"
     ? `<${node.props.tag}> · ${layoutKind}` : layoutKind;
@@ -288,6 +292,8 @@ export function NodeInspector(props: {
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {widthPresets}
                   {layoutFields.map(renderField)}
+                  {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
+                    node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))} />}
                   {columnControls}
                   {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
                     onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
@@ -355,9 +361,9 @@ export function NodeInspector(props: {
           <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
         <button onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
-        <button className="danger" onClick={() => props.onChange(remove(doc, path), "")}>
+        {node.props?.gridCell !== "true" && <button className="danger" onClick={() => props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
-        </button>
+        </button>}
       </div>
       {adding && (
         <div className="palette" role="menu">
