@@ -167,16 +167,28 @@ def grid_nodes(value):
             yield from grid_nodes(nested)
 
 
+def open_ribbon_launcher(pid, launcher, group, roles):
+    # Wait for the real launcher or an actionable folded group. The
+    # simultaneously present toolbar landmarks and headings are not buttons.
+    folds = BUTTONS | {"toggle button"}
+    opened = set()
+    while True:
+        control = wait(lambda n: visible(n) and (
+            n.name == launcher and n.getRoleName() in roles or
+            n.name in {group, "More groups"} - opened and n.getRoleName() in folds),
+            f"{launcher} or its actionable folded group", timeout=12)
+        name = control.name
+        if name == launcher:
+            click_at_visible_bounds(pid, name, roles)
+            return
+        click_at_visible_bounds(pid, name, folds)
+        opened.add(name)
+
+
 def grid_picker_case(app, binary, log, project, baseline):
     roles = BUTTONS | {"toggle button", "combo box"}
     click_at_visible_bounds(app.pid, "Container", roles | {"page tab", "tab"})
-    if not named_visible(app, lambda name: name == "Add container…"):
-        if not named_visible(app, lambda name: name == "Layout boxes"):
-            if named_visible(app, lambda name: name == "More groups"):
-                click("More groups")
-        if named_visible(app, lambda name: name == "Layout boxes"):
-            click("Layout boxes")
-    click_at_visible_bounds(app.pid, "Add container…", roles)
+    open_ribbon_launcher(app.pid, "Add container…", "Layout boxes", roles)
     click_at_visible_bounds(app.pid, "Grid", roles)
     wait(lambda n: n.name == "Insert grid" and visible(n), "native grid picker", timeout=12)
     send("key", "Right", "Right", "Right", "Down", "Down", "Return")
@@ -405,13 +417,8 @@ def main():
                 return
             if "--section-library" in sys.argv[3:]:
                 click_at_visible_bounds(app.pid, "Components", BUTTONS | {"page tab", "tab", "toggle button"})
-                if not named_visible(app, lambda name: name.startswith("Section library")):
-                    has_fold = lambda label: named_visible(app, lambda name: name == label)
-                    if not has_fold("Ready-made sections") and has_fold("More groups"):
-                        click("More groups")
-                    if has_fold("Ready-made sections"):
-                        click("Ready-made sections")
-                click_at_visible_bounds(app.pid, "Section library…", BUTTONS | {"combo box", "toggle button"})
+                open_ribbon_launcher(app.pid, "Section library…", "Ready-made sections",
+                                     BUTTONS | {"combo box", "toggle button"})
                 label = "Introduce your work"
                 heading = lambda n: n.name == label and n.getRoleName() == "heading" and visible(n)
                 wait(heading, "rendered ready-made hero preview")
