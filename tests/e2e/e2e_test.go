@@ -132,6 +132,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
+	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))

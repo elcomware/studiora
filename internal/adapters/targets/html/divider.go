@@ -7,7 +7,7 @@ import (
 	"studiora/internal/domain/design"
 )
 
-func (r *renderer) divider(n design.Node, m, sc string, edge [2]string) {
+func (r *renderer) divider(n design.Node, m, sc string, edge []string) {
 	kind := n.Prop("dividerKind")
 	align := n.Prop("dividerAlign")
 	if align == "" {
@@ -36,12 +36,7 @@ func (r *renderer) divider(n design.Node, m, sc string, edge [2]string) {
 	var custom []string
 	if kind == "shape" {
 		attrs += fmt.Sprintf(` data-divider-shape="%s"`, esc(n.Prop("dividerShape")))
-		if edge[0] != "" {
-			custom = append(custom, "--divider-before:"+edge[0])
-		}
-		if edge[1] != "" {
-			custom = append(custom, "--divider-after:"+edge[1])
-		}
+		custom = edge
 	} else if kind == "decorative" {
 		attrs += fmt.Sprintf(` data-divider-ornament="%s"`, esc(n.Prop("dividerOrnament")))
 	} else {
@@ -62,12 +57,55 @@ func (r *renderer) divider(n design.Node, m, sc string, edge [2]string) {
 	r.w(`</div>`)
 }
 
-func (r *renderer) dividerNeighbor(nodes []design.Node, i int, fallback string) string {
+// dividerEdge uses only authored solid palette tokens on the immediate
+// neighbour. It does not sample images, gradients or destination CSS.
+func (r *renderer) dividerEdge(decls []string, nodes []design.Node, i int, property, fallback string) []string {
+	var neighbour design.Node
 	if i >= 0 && i < len(nodes) {
-		slug := nodes[i].Prop("background")
-		if _, ok := r.doc.Tokens.Color(slug); ok {
-			return "var(--color-" + slug + ")"
+		neighbour = nodes[i]
+	}
+	add := func(device design.Device, fallback string) {
+		key, suffix := "background", ""
+		if device != "" {
+			key += "@" + string(device)
+			suffix = "-" + string(device)
+		}
+		value := fallback
+		if slug := neighbour.Prop(key); slug != "" {
+			if _, ok := r.doc.Tokens.Color(slug); ok {
+				value = "var(--color-" + slug + ")"
+			}
+		}
+		if value != "" {
+			decls = append(decls, property+suffix+":"+value)
 		}
 	}
-	return fallback
+	add("", fallback)
+	add(design.DeviceMobile, "")
+	for _, bp := range design.Breakpoints {
+		add(bp.Device, "")
+	}
+	return decls
+}
+
+// Shape edges use the same mobile-only and cumulative device cascade as the
+// adjacent sections. The selector stays scoped to the existing shape element.
+func dividerEdgeCSS() string {
+	var css strings.Builder
+	const shape = ".studiora-divider.divider-kind-shape"
+	before, after := "var(--divider-before,transparent)", "var(--divider-after,currentColor)"
+	tier := func(property, device, fallback string) string {
+		return "var(" + property + "-" + device + "," + fallback + ")"
+	}
+	write := func(query, before, after string) {
+		fmt.Fprintf(&css, "@media %s { %s { background-color:%s; } %s::before { background-color:%s; } }\n", query, shape, before, shape, after)
+	}
+	phone := string(design.DeviceMobile)
+	write("(width < "+design.Breakpoints[0].MinWidth+")", tier("--divider-before", phone, before), tier("--divider-after", phone, after))
+	for _, bp := range design.Breakpoints {
+		device := string(bp.Device)
+		before, after = tier("--divider-before", device, before), tier("--divider-after", device, after)
+		write("(min-width: "+bp.MinWidth+")", before, after)
+	}
+	return css.String()
 }

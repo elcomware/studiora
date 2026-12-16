@@ -409,18 +409,22 @@ func (r *renderer) mark(scopePath string) string {
 }
 
 func (r *renderer) nodes(base string, nodes []design.Node) {
-	for i, n := range nodes {
-		np := fmt.Sprintf("%s/%d", base, i)
-		if n.Type == design.NodeSeparator && n.Prop("dividerKind") == "shape" {
-			r.divider(n, r.nodeAttrs(np, n), styleClass(n), [2]string{
-				r.dividerNeighbor(nodes, i-1, "transparent"),
-				r.dividerNeighbor(nodes, i+1, ""),
-			})
-		} else {
-			r.node(np, n)
-		}
+	for i := range nodes {
+		r.sequenceNode(base, nodes, i)
 		r.b.WriteByte('\n')
 	}
+}
+
+func (r *renderer) sequenceNode(base string, nodes []design.Node, i int) {
+	n := nodes[i]
+	np := fmt.Sprintf("%s/%d", base, i)
+	if n.Type == design.NodeSeparator && n.Prop("dividerKind") == "shape" {
+		edge := r.dividerEdge(nil, nodes, i-1, "--divider-before", "transparent")
+		edge = r.dividerEdge(edge, nodes, i+1, "--divider-after", "")
+		r.divider(n, r.nodeAttrs(np, n), styleClass(n), edge)
+		return
+	}
+	r.node(np, n)
 }
 
 func (r *renderer) node(np string, n design.Node) {
@@ -602,7 +606,7 @@ func (r *renderer) node(np string, n design.Node) {
 		r.quote(n, m, sc)
 	case design.NodeSeparator:
 		if n.DividerRecipe() {
-			r.divider(n, m, sc, [2]string{})
+			r.divider(n, m, sc, nil)
 		} else {
 			r.separator(n, m, sc)
 		}

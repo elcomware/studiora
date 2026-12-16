@@ -172,9 +172,9 @@ func (r *renderer) contentSlot() {
 		r.sampleArchiveList()
 	default:
 		before := r.lazyImages
-		for i, node := range r.pageCur.Nodes {
+		for i := range r.pageCur.Nodes {
 			r.lazyImages = i > 0
-			r.node(fmt.Sprintf("page:%s/%d", r.pageCur.ID, i), node)
+			r.sequenceNode("page:"+r.pageCur.ID, r.pageCur.Nodes, i)
 			r.b.WriteByte('\n')
 		}
 		r.lazyImages = before
