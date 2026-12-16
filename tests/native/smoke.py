@@ -104,13 +104,13 @@ def guest_heading_at(url, heading, timeout):
         return response.status == 200 and has_guest_heading(response.read().decode("utf-8"), heading)
 
 
-def edit_running_site(app, url):
+def edit_running_site(app, url, project=None, original="What we do",
+                      changed="Fresh copy saved while WordPress is running"):
     from close_smoke import (editor_value, focus_editor, focus_x_window,
                              prepare_x_clipboard, send)
 
-    original = "What we do"
-    changed = "Fresh copy saved while WordPress is running"
-    project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery/design/site.json"
+    if project is None:
+        project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery/design/site.json"
     baseline = json.loads(project.read_text(encoding="utf-8"))["revision"]
     focus_x_window(app.pid)
     find = wait(lambda n: n.name == "Find an element" and visible(n), "Structure search during live preview")
@@ -140,7 +140,7 @@ def edit_running_site(app, url):
                 visible_heading = False
             if visible_heading:
                 print(f"Native edit persisted revision {revision} and refreshed the original guest WordPress preview without restart.", flush=True)
-                return
+                return revision
         time.sleep(0.35)
     raise AssertionError("The edited native Home heading did not reach disk and the original guest WordPress preview")
 
