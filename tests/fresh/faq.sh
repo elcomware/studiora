@@ -2,10 +2,14 @@
 if [[ -n ${STUDIORA_FRESH_FAQ_VERSION:-} ]]; then
   [[ $(wp core version) == "$STUDIORA_FRESH_FAQ_VERSION" ]] || fail "unexpected WordPress minimum-version image"
 fi
-wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "stock importer did not activate for FAQ fixture"
-dc run --rm -T -v "$STUDIORA_FRESH_FAQ_DIR:/faq:ro" cli wp import /faq/content.xml --authors=skip >/dev/null ||
-  fail "FAQ native content did not import"
-wp plugin deactivate wordpress-importer >/dev/null
+if [[ ${faq_fixture_imported:-0} != 1 ]]; then
+  source "$here/faq-import.sh"
+fi
+if [[ ${STUDIORA_FRESH_FAQ_WOO:-0} = 1 ]]; then
+  wp plugin is-active woocommerce || fail "WooCommerce must be active during all FAQ assertions"
+  [[ $(wp eval 'echo function_exists("WC") ? WC()->version : "";') == 11.3.2 ]] ||
+    fail "wrong WooCommerce runtime version for FAQ acceptance"
+fi
 faq_ids=$(wp eval '
   $find = static function ($label, $status) {
     $p = get_posts(array("post_type" => "page", "post_status" => $status, "title" => $label));

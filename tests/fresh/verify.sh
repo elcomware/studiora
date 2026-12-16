@@ -35,6 +35,12 @@ wp theme install /exports/export.zip --activate >/dev/null || fail "theme zip di
 slug=$(wp theme list --status=active --field=name)
 pass "theme '$slug' installed and active without the companion plugin"
 
+# The stock WXR importer seeds the synthetic page before WooCommerce loads.
+# All public/editor checks below still run with WooCommerce installed and active.
+if [[ ${STUDIORA_FRESH_FAQ_WOO:-0} = 1 ]]; then
+  source "$here/faq-import.sh"
+fi
+
 if [[ ${STUDIORA_FRESH_WOOCOMMERCE:-0} = 1 || ${STUDIORA_FRESH_FAQ_WOO:-0} = 1 ]]; then
   # Templates intentionally contain WooCommerce blocks. Register them
   # before the standard template-vocabulary check below.
