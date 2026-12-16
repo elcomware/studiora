@@ -1,14 +1,20 @@
 """Drive the real Wails WebKitGTK window through Linux accessibility."""
 
+import json
+import os
+from pathlib import Path
 import re
 import socket
 import subprocess
 import sys
 import time
+from urllib.error import URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener
 
 import pyatspi
+
+from live_edit_probe import LoopbackRedirect, has_guest_heading, saved_heading_revision, same_loopback_origin
 
 DESKTOP = pyatspi.Registry.getDesktop(0)
 PROJECT = "Studiora Native Bakery"
@@ -87,6 +93,59 @@ def live_address(node):
     return found.group(0) if found else None
 
 
+def guest_heading_at(url, heading, timeout):
+    if not same_loopback_origin(url, url):
+        raise AssertionError("The disposable WordPress preview is not a loopback URL")
+    guest = Request(url, headers={"Cookie": "playground_auto_login_already_happened=1",
+                                  "Cache-Control": "no-cache"})
+    with build_opener(LoopbackRedirect()).open(guest, timeout=timeout) as response:
+        if not same_loopback_origin(url, response.geturl()):
+            raise AssertionError("The guest response moved away from the original preview address")
+        return response.status == 200 and has_guest_heading(response.read().decode("utf-8"), heading)
+
+
+def edit_running_site(app, url):
+    from close_smoke import (editor_value, focus_editor, focus_x_window,
+                             prepare_x_clipboard, send)
+
+    original = "What we do"
+    changed = "Fresh copy saved while WordPress is running"
+    project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery/design/site.json"
+    baseline = json.loads(project.read_text(encoding="utf-8"))["revision"]
+    focus_x_window(app.pid)
+    find = wait(lambda n: n.name == "Find an element" and visible(n), "Structure search during live preview")
+    focus_editor(find, "Structure search during live preview")
+    send("type", "--clearmodifiers", "--delay", "0", original)
+    wait(lambda n: n == find and original in info(n), "native Structure search result", timeout=5)
+    click("Heading: " + original)
+    editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
+                  "native editable heading while live", timeout=12)
+    focus_editor(editor, "native editor while live")
+    prepare_x_clipboard(changed)
+    send("key", "--clearmodifiers", "ctrl+a")
+    send("key", "--clearmodifiers", "ctrl+v")
+    wait(lambda n: n.name == "Text" and visible(n) and editor_value(n) == changed,
+         "whole pasted heading while live", timeout=8)
+    expiry = time.monotonic() + 45
+    while time.monotonic() < expiry:
+        if app.poll() is not None:
+            raise AssertionError("The native app exited during the running-site edit")
+        revision = saved_heading_revision(project, baseline, changed)
+        if revision is not None:
+            try:
+                # Read the original guest endpoint, without opening another
+                # session, pressing Restart or injecting into the live site.
+                visible_heading = guest_heading_at(url, changed, timeout=5)
+            except (URLError, TimeoutError):
+                visible_heading = False
+            if visible_heading:
+                print(f"Native edit persisted revision {revision} and refreshed the original guest WordPress preview without restart.", flush=True)
+                return
+        time.sleep(0.35)
+    raise AssertionError("The edited native Home heading did not reach disk and the original guest WordPress preview")
+
+
+
 def main():
     # Launch native binary without a server/web bridge or alternate frontend.
     with open(sys.argv[2], "w", encoding="utf-8") as log:
@@ -116,15 +175,12 @@ def main():
                 click("Live preview", roles=BUTTONS)
                 status = wait(live_address, "the live preview’s loopback address")
                 url = live_address(status)
+                click("Back")
             if not url:
                 raise AssertionError("Live preview stopped before its URL could be read")
-            # Match the app's own readiness probe: request the public
-            # front page without Playground trying to auto-log us in.
-            guest = Request(url, headers={"Cookie": "playground_auto_login_already_happened=1"})
-            with urlopen(guest, timeout=15) as response:
-                page = response.read().decode("utf-8")
-                if response.status != 200 or "What we do" not in page or 'id="wpadminbar"' in page:
-                    raise AssertionError("The guest WordPress front page did not render the seeded starter")
+            if not guest_heading_at(url, "What we do", timeout=15):
+                raise AssertionError("The guest WordPress front page did not render the seeded heading")
+            edit_running_site(app, url)
             try:
                 click("Stop", timeout=5)
             except AssertionError:
