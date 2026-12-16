@@ -254,7 +254,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     fail "imported image-with-text section lost its media, copy or layout"
   [[ $imported == *'id="fresh-image-text-behind"'* && $imported == *'image-text-behind'* &&
      $imported == *'image-text-opacity-85'* && $imported == *'image-text-side-end'* &&
-     $imported == *'image-text-focal-top-right'* ]] ||
+     $imported == *'image-text-focal-top-right'* && $imported == *'image-text-treatment-frosted'* &&
+     $imported == *'id="fresh-image-text-plain"'* && $imported == *'image-text-treatment-plain'* ]] ||
     fail "imported native behind-image layout lost its allowed style choices"
   [[ $imported == *'id="fresh-image-text-edge"'* && $imported == *'image-text-bleed'* ]] ||
     fail "imported full-width native composition lost its outer-edge opt-in"
@@ -300,6 +301,10 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     [[ $edited == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* &&
        $edited == *'<th scope="row">Yearly rates</th><td>110 €</td><td>200 €</td>'* ]] ||
       fail "pricing edits or shared table row semantics were lost after WordPress save"
+    [[ $edited == *'Edited frosted composition title'* && $edited == *'image-text-treatment-frosted'* &&
+       $edited == *'image-text-treatment-plain'* ]] ||
+      fail "native image-behind text treatments or edited title did not survive WordPress save"
+    pass "native behind-image scrim and frosted panel render before and after stock WordPress edit"
     pass "native image, disclosure, section, hero form and slideshow content edit, save and reopen in WordPress"
     pass "native pricing billing and shared scoped row headers edit, save and reopen in WordPress"
     [[ $edited == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Edited gallery pier"'*'Edited native gallery pier caption'* ]] ||

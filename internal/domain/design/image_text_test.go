@@ -54,14 +54,14 @@ func TestImageTextGroupRejectsUnsupportedValues(t *testing.T) {
 func TestImageTextBehindOptionsAreBounded(t *testing.T) {
 	d := load(t, "simple")
 	n := Node{Type: NodeGroup, Props: map[string]string{
-		"imageTextLayout": "behind", "imageTextOpacity": "85", "imageTextSide": "end", "imageTextFocal": "top-right",
+		"imageTextLayout": "behind", "imageTextOpacity": "85", "imageTextSide": "end", "imageTextFocal": "top-right", "imageTextTreatment": "frosted",
 	}}
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, n)
 	if got := issues(t, d); len(got) != 0 {
 		t.Fatalf("valid cover settings should allow an unfinished draft: %v", got)
 	}
 	for _, pair := range []struct{ key, bad string }{
-		{"imageTextOpacity", "1"}, {"imageTextSide", "left;display:none"}, {"imageTextFocal", "10px 17px"},
+		{"imageTextOpacity", "1"}, {"imageTextSide", "left;display:none"}, {"imageTextFocal", "10px 17px"}, {"imageTextTreatment", "paint()"},
 	} {
 		old := n.Props[pair.key]
 		n.Props[pair.key] = pair.bad

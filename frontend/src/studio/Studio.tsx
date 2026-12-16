@@ -1717,7 +1717,7 @@ export function Studio(props: StudioProps) {
                 return true;
               }} />
             ) : tool.panel === "section-library" ? (
-              tool.pageId && <SectionLibraryTool doc={doc} projectId={ws.manifest.id} pageId={tool.pageId}
+              tool.pageId && <SectionLibraryTool doc={doc} previewDoc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
                 existing={tool.section} onClose={dismissTool}
                 trayBusy={trayBusy} onCommitTray={commitSectionTray}
                 onOpenHeroPatterns={() => {

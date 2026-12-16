@@ -10,7 +10,7 @@ assert.match(postID, /^\d+$/);
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.STUDIORA_E2E_CHROMIUM });
   try {
-    const visitor = await browser.newPage();
+    const visitor = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const assertMarkerAppearance = async () => {
       const item = visitor.locator("#fresh-nested-list > li").first();
       await item.waitFor({ state: "visible" });
@@ -23,8 +23,20 @@ assert.match(postID, /^\d+$/);
       assert.ok(Math.abs(colors[2] - 1.25) < 0.01, "stock WordPress marker size must remain relative to normal text");
       assert.ok(Math.abs(colors[3] - 0.5) < 0.01, "stock WordPress adds the relative list marker gap without replacing native markers");
     };
+    const assertBehindTreatments = async () => {
+      const frosted = visitor.locator("#fresh-image-text-behind > .studiora-image-text-copy");
+      const plain = visitor.locator("#fresh-image-text-plain > .studiora-image-text-copy");
+      const scrim = visitor.locator("#fresh-image-text-plain > .studiora-image-text-media");
+      await frosted.waitFor({ state: "visible" });
+      await plain.waitFor({ state: "visible" });
+      const check = element => [getComputedStyle(element).backgroundColor, getComputedStyle(element).backdropFilter];
+      assert.deepEqual(await frosted.evaluate(check), ["rgba(23, 26, 31, 0.85)", "blur(9px)"]);
+      assert.deepEqual(await plain.evaluate(check), ["rgba(0, 0, 0, 0)", "none"]);
+      assert.equal(await scrim.evaluate(el => getComputedStyle(el, "::after").backgroundColor), "rgba(23, 26, 31, 0.85)");
+    };
     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
     await assertMarkerAppearance();
+    await assertBehindTreatments();
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -83,6 +95,15 @@ assert.match(postID, /^\d+$/);
       }
       const actions = wp.data.dispatch("core/block-editor");
       const rich = (text) => wp.richText?.RichTextData?.fromHTMLString(text) ?? text;
+      const frosted = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-image-text-behind");
+      const plain = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-image-text-plain");
+      const frostedHeading = frosted?.innerBlocks[1]?.innerBlocks.find(b => b.name === "core/heading");
+      if (!frosted?.isValid || !plain?.isValid || !frostedHeading?.isValid ||
+          !frosted.attributes.className?.includes("image-text-treatment-frosted") ||
+          !plain.attributes.className?.includes("image-text-treatment-plain")) {
+        throw Error("Photo overlay did not import as native editable text and image Groups");
+      }
+      actions.updateBlockAttributes(frostedHeading.clientId, { content: rich("Edited frosted composition title") });
       const pricing = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-pricing-comparison");
       const table = pricing?.innerBlocks.find((b) => b.name === "core/table");
       const [monthly, yearly, shared] = table?.attributes.body ?? [];
@@ -247,6 +268,7 @@ assert.match(postID, /^\d+$/);
     });
     await visitor.reload();
     await assertMarkerAppearance();
+    await assertBehindTreatments();
     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
   } finally {
     await browser.close();

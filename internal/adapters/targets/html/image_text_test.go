@@ -32,11 +32,13 @@ func TestImageTextLayoutMarkupAndStyles(t *testing.T) {
 
 func TestBehindImageControlsCompileWithSourceOrder(t *testing.T) {
 	d := loadStarter(t, "simple")
-	d.Pages[0].Nodes = append(d.Pages[0].Nodes, imagetext.Behind())
+	behind := imagetext.Behind()
+	behind.Props["imageTextTreatment"] = "plain"
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, behind)
 	out := compile(t, ports.Source{Design: d})
 	index := string(out.Files[out.Root+"/index.html"])
 	css := string(out.Files[out.Root+"/studiora.css"])
-	for _, class := range []string{"image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right"} {
+	for _, class := range []string{"image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right", "image-text-treatment-plain"} {
 		if !strings.Contains(index, class) || !strings.Contains(css, "."+class) {
 			t.Errorf("author's behind-image choice %s missing from static composition", class)
 		}
