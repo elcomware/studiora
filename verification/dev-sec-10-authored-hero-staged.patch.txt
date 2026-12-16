@@ -1,0 +1,388 @@
+diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
+index 667fee3..18e081d 100644
+--- a/frontend/e2e/hero-composition.spec.ts
++++ b/frontend/e2e/hero-composition.spec.ts
+@@ -283,3 +283,79 @@ test("a new Hero can open the cinematic gallery without uploading or inserting u
+   await expect(title).toHaveCount(1);
+   await expect(baseline).toBeVisible();
+ });
++
++test("an edited Hero body stays visible once when switching the main composition", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Custom hero retention");
++  const ribbon = page.getByRole("tab", { name: "Components", exact: true });
++  const modal = page.getByRole("dialog", { name: "Section library", exact: true });
++  const choice = modal.getByRole("combobox", { name: "Hero composition", exact: true });
++  await ribbon.click();
++  await clickRibbonCommand(page, "section-library", "Ready-made sections");
++  await modal.getByText("Badge and secondary action", { exact: true }).click();
++  await modal.getByRole("combobox", { name: "Secondary destination", exact: true }).selectOption("contact");
++  await modal.getByRole("button", { name: "Insert section", exact: true }).click();
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const hero = canvas.locator(".section-category-hero");
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  const body = hero.locator(".section-slot-body");
++  for (const [initial, value] of [["Who you help", "We serve the university workshops"], ["What you do", "Bring your own print samples"]]) {
++    await body.getByText(initial, { exact: true }).click();
++    await inspector.getByRole("textbox", { name: "Text", exact: true }).fill(value);
++    await expect(body.getByText(value, { exact: true })).toBeVisible();
++  }
++  const lead = hero.locator(".section-slot-lead");
++  for (const [initial, value] of [["Introduce your work", "The open print workshop"], ["A clear idea, close to the people it serves.", "Learn how locally made posters take shape."]]) {
++    await lead.getByText(initial, { exact: true }).click();
++    await inspector.getByRole("textbox", { name: "Text", exact: true }).fill(value);
++    await expect(lead.getByText(value, { exact: true })).toBeVisible();
++  }
++  const link = (name: string) => hero.getByRole("link", { name, exact: true });
++  await expect(link("Explore")).toHaveAttribute("href", /about/);
++  await expect(link("Contact")).toHaveAttribute("href", /contact/);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  let saves = 0;
++  page.on("request", req => {
++    if (req.method() === "POST" && new URL(req.url()).pathname.endsWith("/call/2022586983")) saves++;
++  });
++  await ribbon.click();
++  await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
++  await expect(choice).toBeEnabled();
++  await choice.selectOption("text");
++  const preview = modal.frameLocator("iframe.template-preview-frame").locator(".section-category-hero");
++  await expect(modal.getByText("Your existing content stays below the new composition.", { exact: true })).toBeVisible();
++  await expect(preview.getByText("We serve the university workshops", { exact: true })).toHaveCount(1);
++  await expect(preview.locator(".section-slot-body")).toHaveCount(0);
++  await expect(body.getByText("Bring your own print samples", { exact: true })).toBeVisible();
++  expect(saves).toBe(0);
++  await modal.getByRole("button", { name: "Apply arrangement", exact: true }).press("Enter");
++  const retained = hero.locator(":scope > :not(.section-slot-lead, .section-slot-body, .section-slot-action)");
++  await expect(body).toHaveCount(0);
++  await expect(retained.getByText("We serve the university workshops", { exact: true })).toHaveCount(1);
++  await expect(retained.getByText("Bring your own print samples", { exact: true })).toHaveCount(1);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  expect(saves).toBe(1);
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(body.getByText("Bring your own print samples", { exact: true })).toBeVisible();
++  await expect(retained).toHaveCount(0);
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(retained.getByText("Bring your own print samples", { exact: true })).toBeVisible();
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(body).toHaveCount(0);
++  await expect(retained.getByText("Bring your own print samples", { exact: true })).toHaveCount(1);
++  await expect(link("Explore")).toHaveAttribute("href", /about/);
++  await expect(link("Contact")).toHaveAttribute("href", /contact/);
++  await expect(retained).toHaveCSS("grid-column-start", "1");
++  await expect(retained).toHaveCSS("grid-column-end", "-1");
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exports = page.getByRole("dialog", { name: "Export as…" });
++  for (const [format, artifact] of [[/^WordPress/, /wordpress-content-.*\.zip/], [/^Static HTML/, /html-site-.*\.zip/]] as const) {
++    await exports.getByRole("radio", { name: format }).check();
++    await exports.getByRole("button", { name: "Export", exact: true }).click();
++    await expect(exports.getByText(artifact)).toBeVisible();
++  }
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 5671704..7b27669 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -367,6 +367,7 @@ export const english = {
+   "sections.openHeroPatterns": "Browse cinematic and other hero patterns",
+   "sections.heroPatternsSeparate": "Opens a separate gallery without inserting this draft.",
+   "sections.customHeroBodyProtected": "The body has custom content. You can change the arrangement without replacing that content.",
++  "sections.retainHeroBody": "Your existing content stays below the new composition.",
+   "sections.heroComposition.standard": "Standard",
+   "sections.heroComposition.text": "Text only",
+   "sections.heroComposition.form": "With a contact form",
+@@ -1495,6 +1496,7 @@ export const french: Record<Message, string> = {
+   "sections.openHeroPatterns": "Voir les bandeaux vidéo et autres modèles",
+   "sections.heroPatternsSeparate": "Ouvre une autre galerie sans insérer cette ébauche.",
+   "sections.customHeroBodyProtected": "Le corps contient du contenu personnalisé. Vous pouvez modifier la disposition sans le remplacer.",
++  "sections.retainHeroBody": "Votre contenu reste sous la nouvelle composition.",
+   "sections.heroComposition.standard": "Standard",
+   "sections.heroComposition.text": "Texte uniquement",
+   "sections.heroComposition.form": "Avec formulaire de contact",
+diff --git a/frontend/src/studio/SectionLibraryTool.tsx b/frontend/src/studio/SectionLibraryTool.tsx
+index 70cb7d3..59ccd33 100644
+--- a/frontend/src/studio/SectionLibraryTool.tsx
++++ b/frontend/src/studio/SectionLibraryTool.tsx
+@@ -4,7 +4,7 @@ import { Canvas } from "./Canvas";
+ import { ToolDraftActions } from "./ToolDialog";
+ import type { DNode, Doc } from "./doc";
+ import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
+-import { changeUnmodifiedHeroComposition, heroCompositionState, heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
++import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
+ import GalleryFields from "./GalleryFields";
+ import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
+ import PricingComparisonFields from "./PricingComparisonFields";
+@@ -27,7 +27,9 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+   const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
+   const currentHero = useMemo(() => existing?.category === "hero" ? heroCompositionState(doc, pageId, existing.node) : undefined, [doc, existing, pageId]);
+   const [heroComposition, setHeroComposition] = useState<HeroComposition>(() => currentHero?.composition ?? "standard");
+-  const changingHero = currentHero?.replaceable === true && currentHero.composition !== heroComposition;
++  const heroLocked = !!currentHero && !currentHero.replaceable && !currentHero.canKeepBody;
++  const changingHero = !!currentHero && !heroLocked && currentHero.composition !== heroComposition;
++  const retainingHero = changingHero && currentHero?.canKeepBody;
+   const [heroBadge, setHeroBadge] = useState("");
+   const [heroSecondary, setHeroSecondary] = useState("");
+   const [originalPricing] = useState(() => readPricing(existing?.node.props?.pricingData));
+@@ -53,7 +55,7 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
+           ...(pricingData ? { pricingData } : {}) } }
+       : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+-    const composed = changingHero ? changeUnmodifiedHeroComposition(doc, pageId, node, heroComposition) ?? node : node;
++    const composed = changingHero ? changeHeroCompositionKeepingAuthoredBody(doc, pageId, node, heroComposition) ?? node : node;
+     return sectionPreview(doc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
+   }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original]);
+ 
+@@ -77,16 +79,16 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+       </label>}
+       {category === "hero" && <label className="section-library-category">
+         <span>{text("sections.heroComposition")}</span>
+-        <select value={heroComposition} disabled={currentHero?.replaceable === false}
+-          aria-describedby={currentHero?.replaceable === false ? `${radioName}-custom-hero` : undefined} onChange={event => {
++        <select value={heroComposition} disabled={heroLocked}
++          aria-describedby={heroLocked || retainingHero ? `${radioName}-custom-hero` : undefined} onChange={event => {
+           const next = heroCompositions.find(key => key === event.target.value);
+           if (next) setHeroComposition(next);
+         }}>
+           {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
+         </select>
+       </label>}
+-      {currentHero?.replaceable === false && <p id={`${radioName}-custom-hero`} className="section-library-note">
+-        {text("sections.customHeroBodyProtected")}
++      {(heroLocked || retainingHero) && <p id={`${radioName}-custom-hero`} className="section-library-note">
++        {text(retainingHero ? "sections.retainHeroBody" : "sections.customHeroBodyProtected")}
+       </p>}
+       {category === "hero" && !existing && <>
+         <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
+@@ -173,7 +175,7 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
+             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+             return galleryActive ? writeGallery(node, gallery) : node;
+           }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined, changingHero
+-            ? (latest, current) => changeUnmodifiedHeroComposition(latest, pageId, current, heroComposition) : undefined))}>
++            ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined))}>
+           {text(existing ? "sections.apply" : "sections.insert")}
+         </button>
+       </ToolDraftActions>
+diff --git a/frontend/src/studio/sectionCatalog.ts b/frontend/src/studio/sectionCatalog.ts
+index 4f5b1fe..f94925f 100644
+--- a/frontend/src/studio/sectionCatalog.ts
++++ b/frontend/src/studio/sectionCatalog.ts
+@@ -157,17 +157,19 @@ function orderedValue(value: unknown): unknown {
+ }
+ const bodiesOf = (node: DNode) => (node.children ?? []).filter(child => child.props?.sectionSlot === "body");
+ 
+-export function heroCompositionState(doc: Doc, pageId: string, node: DNode): { composition: HeroComposition; replaceable: boolean } {
++export function heroCompositionState(doc: Doc, pageId: string, node: DNode): { composition: HeroComposition; replaceable: boolean; canKeepBody: boolean } {
+   const slots = bodiesOf(node);
+   const body = slots[0]?.children ?? [];
+   const composition = slots.length === 0 ? "text" : body.length === 1 && body[0].type === "contact-form" ? "form" :
+     body.length === 1 && body[0].type === "slideshow" ? "slider" : "standard";
+-  if (node.props?.sectionCategory !== "hero" || slots.length > 1 ||
+-      node.children?.filter(child => child.props?.sectionSlot === "lead").length !== 1) {
+-    return { composition, replaceable: false };
++  const leads = (node.children ?? []).filter(child => child.props?.sectionSlot === "lead");
++  if (node.type !== "group" || node.props?.sectionCategory !== "hero" || slots.length > 1 ||
++      (slots.length === 1 && slots[0].type !== "group") || leads.length !== 1 || leads[0].type !== "group") {
++    return { composition, replaceable: false, canKeepBody: false };
+   }
+   const expected = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", composition));
+-  return { composition, replaceable: JSON.stringify(orderedValue(slots)) === JSON.stringify(orderedValue(expected)) };
++  const replaceable = JSON.stringify(orderedValue(slots)) === JSON.stringify(orderedValue(expected));
++  return { composition, replaceable, canKeepBody: !replaceable && slots.length === 1 };
+ }
+ 
+ export function changeUnmodifiedHeroComposition(doc: Doc, pageId: string, node: DNode, choice: HeroComposition): DNode | null {
+@@ -182,6 +184,25 @@ export function changeUnmodifiedHeroComposition(doc: Doc, pageId: string, node:
+   return { ...node, children };
+ }
+ 
++/** Change the main preset while keeping an authored body as an editable,
++ * ordinary full-width child. Never distribute, duplicate or flatten its tree. */
++export function changeHeroCompositionKeepingAuthoredBody(doc: Doc, pageId: string, node: DNode, choice: HeroComposition): DNode | null {
++  const state = heroCompositionState(doc, pageId, node);
++  if (state.replaceable) return changeUnmodifiedHeroComposition(doc, pageId, node, choice);
++  if (!state.canKeepBody) return null;
++  if (state.composition === choice) return node;
++  const children = [...(node.children ?? [])];
++  const index = children.findIndex(child => child.props?.sectionSlot === "body");
++  const [authored] = children.splice(index, 1);
++  const props = { ...authored.props };
++  delete props.sectionSlot;
++  const lead = children.findIndex(child => child.props?.sectionSlot === "lead");
++  const [main] = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", choice));
++  if (main) children.splice(lead + 1, 0, main);
++  children.push({ ...authored, props });
++  return { ...node, children };
++}
++
+ export function sectionPreview(doc: Doc, pageId: string, node: DNode, original: boolean): Doc | undefined {
+   if (!doc.pages?.some(p => p.id === pageId)) return;
+   let templateId = "section-preview";
+diff --git a/frontend/src/studio/sectionModel.test.ts b/frontend/src/studio/sectionModel.test.ts
+index b2ceabd..bb3f372 100644
+--- a/frontend/src/studio/sectionModel.test.ts
++++ b/frontend/src/studio/sectionModel.test.ts
+@@ -1,7 +1,7 @@
+ import simple from "../../../starters/designs/simple.json?raw";
+ import { describe, expect, it } from "vitest";
+-import { getNode, setProp, type Doc } from "./doc";
+-import { changeUnmodifiedHeroComposition, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
++import { getNode, setProp, type DNode, type Doc } from "./doc";
++import { changeHeroCompositionKeepingAuthoredBody, changeUnmodifiedHeroComposition, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
+ import { applySectionFrame, insertSection, sectionCategories, sectionFrames, sectionSelection } from "./sectionModel";
+ 
+ describe("section presets use the site's editable content tree", () => {
+@@ -54,7 +54,7 @@ describe("section presets use the site's editable content tree", () => {
+     action.children![0].props!.url = "https://example.org/visit";
+     const extra = { type: "image", props: { src: "assets/unchanged.webp", caption: "Keep the authored image" } };
+     node.children!.push(extra);
+-    expect(heroCompositionState(doc, id, node)).toEqual({ composition: "form", replaceable: true });
++    expect(heroCompositionState(doc, id, node)).toEqual({ composition: "form", replaceable: true, canKeepBody: false });
+     const changed = changeUnmodifiedHeroComposition(doc, id, node, "text")!;
+     expect(changed.children).toEqual([lead, action, extra]);
+     expect(changed.children?.[0]).toBe(lead);
+@@ -71,13 +71,53 @@ describe("section presets use the site's editable content tree", () => {
+     const id = doc.pages![0].id;
+     const authored = makeSection(doc, id, "hero", "panel", "multiple", "form");
+     authored.children![1].children![0].props!.submitLabel = "Register as a mentor";
+-    expect(heroCompositionState(doc, id, authored)).toEqual({ composition: "form", replaceable: false });
++    expect(heroCompositionState(doc, id, authored)).toEqual({ composition: "form", replaceable: false, canKeepBody: true });
+     expect(changeUnmodifiedHeroComposition(doc, id, authored, "text")).toBeNull();
+     const duplicate = makeSection(doc, id, "hero", "panel", "multiple", "form");
+     duplicate.children!.push(duplicate.children![1]);
+     expect(changeUnmodifiedHeroComposition(doc, id, duplicate, "slider")).toBeNull();
+   });
+ 
++
++  it("retains a customized Hero body as one ordinary row and never accumulates copies", () => {
++    const doc = JSON.parse(simple) as Doc;
++    const id = doc.pages![0].id;
++    const node = makeSection(doc, id, "hero", "right", "multiple", "form", { secondaryPage: "contact" });
++    const [lead, body, actions] = node.children!;
++    body.props = { ...body.props, anchor: "keep-contact", background: "#204066" };
++    const form = body.children![0];
++    form.props!.submitLabel = "Send my own registration";
++    const photo: DNode = { type: "image", props: { src: "assets/real-supplied.webp", caption: "Our people" } };
++    body.children!.push(photo);
++    const extra: DNode = { type: "paragraph", props: { text: "Independent addition" } };
++    node.children!.push(extra);
++    expect(actions.children?.map(n => n.props?.page)).toEqual(["about", "contact"]);
++    const state = heroCompositionState(doc, id, node);
++    expect(state.canKeepBody).toBe(true);
++    expect(changeHeroCompositionKeepingAuthoredBody(doc, id, node, state.composition)).toBe(node);
++    const next = changeHeroCompositionKeepingAuthoredBody(doc, id, node, "text")!;
++    const [newLead, newActions, newExtra, retained] = next.children!;
++    expect(newLead).toBe(lead);
++    expect(newActions).toBe(actions);
++    expect(newExtra).toBe(extra);
++    expect(retained.props).toEqual({ anchor: "keep-contact", background: "#204066" });
++    expect(retained.children).toBe(body.children);
++    expect(retained.children?.[0]).toBe(form);
++    expect(retained.children?.[1]).toBe(photo);
++    expect(body.props.sectionSlot).toBe("body");
++    const again = changeHeroCompositionKeepingAuthoredBody(doc, id, next, "slider")!;
++    expect(again.children?.[1]?.children?.[0]?.type).toBe("slideshow");
++    expect(again.children?.filter(n => n.props?.anchor === "keep-contact")).toEqual([retained]);
++    expect(again.children?.[again.children.length - 1]).toBe(retained);
++
++    const added = insertSection(doc, id, node)!;
++    const stale = setProp(added.doc, added.path + "/1/0", "submitLabel", "Another newer registration");
++    expect(applySectionFrame(stale, added.path, node, "band", undefined, undefined, undefined,
++      (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, id, current, "text"))).toBeNull();
++    expect(changeHeroCompositionKeepingAuthoredBody(doc, id, { ...node, children: [...node.children!, body] }, "text")).toBeNull();
++    expect(changeHeroCompositionKeepingAuthoredBody(doc, id, { ...node, children: [lead, { ...body, type: "heading" }, actions] }, "text")).toBeNull();
++  });
++
+   it("defines eight separate frame identifiers for every category", () => {
+     const start = JSON.parse(simple) as Doc;
+     const id = start.pages![0].id;
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index a53fb55..ba61633 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -14,12 +14,14 @@ import (
+ 	"archive/zip"
+ 	"bytes"
+ 	"encoding/json"
++	"encoding/xml"
+ 	"io"
+ 	"net"
+ 	"net/http"
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
++	"regexp"
+ 	"runtime"
+ 	"strings"
+ 	"testing"
+@@ -133,6 +135,9 @@ func TestStudioInBrowser(t *testing.T) {
+ 	if spec == "" || spec == "e2e/menu-workspace.spec.ts" {
+ 		assertMenuArtworkExport(t, parent)
+ 	}
++	if matched, _ := regexp.MatchString(spec, "e2e/hero-composition.spec.ts"); matched {
++		assertRetainedHeroExports(t, parent)
++	}
+ 	// Alternate specs use the same entry point but do not own these files.
+ 	if spec != "" && spec != "e2e/studio.spec.ts" {
+ 		return
+@@ -244,3 +249,58 @@ func assertMenuArtworkExport(t *testing.T, parent string) {
+ 		}
+ 	}
+ }
++
++func assertRetainedHeroExports(t *testing.T, parent string) {
++	t.Helper()
++	const project = "custom-hero-retention"
++	artifact := func(glob, entry string) []byte {
++		t.Helper()
++		paths, err := filepath.Glob(filepath.Join(parent, project, "exports", project+"-"+glob))
++		if err != nil || len(paths) != 1 {
++			t.Fatalf("expected one %s artifact from the browser, found %v: %v", glob, paths, err)
++		}
++		z, err := zip.OpenReader(paths[0])
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer z.Close()
++		f, err := z.Open(entry)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer f.Close()
++		out, err := io.ReadAll(f)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return out
++	}
++	first, second := "We serve the university workshops", "Bring your own print samples"
++	html := string(artifact("html-site-*.zip", project+"/index.html"))
++	for _, line := range []string{first, second} {
++		if strings.Count(html, line) != 1 {
++			t.Fatalf("static export did not retain %q exactly once", line)
++		}
++	}
++	var feed struct {
++		Items []struct {
++			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
++		} `xml:"channel>item"`
++	}
++	if err := xml.Unmarshal(artifact("wordpress-content-*.zip", project+"-content/content.xml"), &feed); err != nil {
++		t.Fatal(err)
++	}
++	body := ""
++	for _, item := range feed.Items {
++		if strings.Contains(item.Content, first) {
++			if body != "" {
++				t.Fatal("retained authored text was duplicated across several WXR objects")
++			}
++			body = item.Content
++		}
++	}
++	if strings.Count(body, first) != 1 || strings.Count(body, second) != 1 ||
++		!strings.Contains(body, "<!-- wp:paragraph") || strings.Contains(body, "section-slot-body") {
++		t.Fatal("WordPress portable export did not preserve the two authored paragraphs once as editable native blocks")
++	}
++}
