@@ -35,6 +35,19 @@ for (const size of [300, 1000]) {
       expect(editBytes).toBeLessThan(100_000);
       console.log(`300-page typed edit request: ${editBytes} bytes`);
       await expect(canvas.getByRole("heading", { name: "Edited visible heading", exact: true })).toBeVisible();
+    } else {
+      const rows = page.locator(".editor-outline-pages").getByRole("listitem");
+      expect(await rows.count(), "only the visible outline window should have DOM rows").toBeLessThan(40);
+      const list = page.locator(".editor-outline-pages").getByRole("list");
+      const current = list.getByRole("button", { name: "Home", exact: true });
+      await current.focus();
+      await current.press("End");
+      const last = list.getByRole("button", { name: "bulk-999", exact: true });
+      await expect(last).toBeFocused();
+      await expect(last).toBeInViewport();
+      await expect(last.locator("..")).toHaveAttribute("aria-posinset", "1000");
+      await last.press("Enter");
+      await expect(canvas.locator("#remote-section")).toHaveText(/This belongs to another page/);
     }
   });
 }

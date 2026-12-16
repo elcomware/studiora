@@ -66,6 +66,9 @@
 .outline-shortcut .outline-tooltip::before {
   content: ""; position: absolute; inset-block-end: 100%; inset-inline: 0; block-size: 4px;
 }
+.outline-window-scroll { overflow-anchor: none; }
+.outline-window { position: relative; }
+.outline-window > .outline-row-card { position: absolute; inset-inline: 0; }
 .editor-outline-pages .tree { margin-block-end: 0; }
 .editor-outline-pages .tree .outline-page { border-inline-start: 0; padding-inline-end: 21px; }
 .editor-outline-pages .tree .outline-page.active { background: var(--hover); color: var(--text); }

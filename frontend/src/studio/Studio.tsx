@@ -749,16 +749,23 @@ export function Studio(props: StudioProps) {
     ] },
   ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
 
+  const selectOutlinePage = useCallback((id: string) => {
+    setPageId(id);
+    setPostViewState("");
+    setSelectedState("");
+  }, []);
+
   const createPage = useCallback(async () => {
-    if (!doc) return;
+    if (!docRef.current) return;
     const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-    if (!title) return;
-    const result = addPage(doc, title);
+    const latest = docRef.current;
+    if (!title || !latest) return;
+    const result = addPage(latest, title);
     edit(result.doc, "");
     setPageFilter("");
     setPageId(result.id);
     setPostViewState("");
-  }, [doc, edit, text]);
+  }, [edit, text]);
 
   const tabs = useMemo(() => {
     if (!doc) return [];
@@ -1007,11 +1014,7 @@ export function Studio(props: StudioProps) {
               activeId={page?.id}
               filter={pageFilter}
               onFind={setPageFilter}
-              onPage={(id) => {
-                setPageId(id);
-                setPostViewState("");
-                setSelected("");
-              }}
+              onPage={selectOutlinePage}
               onAdd={createPage}
             />
             {page && !postView && (
