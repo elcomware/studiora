@@ -55,6 +55,7 @@ const editorDefaultsCSS = `
 export function Canvas(props: {
   projectID: string;
   previewOnly?: boolean;
+  previewLabel?: string;
   design: Doc;
   pageId: string;
   view: PostView;
@@ -574,7 +575,7 @@ export function Canvas(props: {
             <iframe
               ref={frame}
               className={props.previewOnly ? "canvas template-preview-frame" : "canvas"}
-              title={text(props.previewOnly ? "templateGallery.actualCanvas" : "canvas.label")}
+              title={props.previewOnly ? props.previewLabel || text("templateGallery.actualCanvas") : text("canvas.label")}
               src={endpoint}
               sandbox="allow-same-origin"
               tabIndex={hostInput ? -1 : undefined}

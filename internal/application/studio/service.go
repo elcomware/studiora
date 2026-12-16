@@ -380,6 +380,9 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	}
 	for _, issue := range res.Issues {
 		if issue.Blocking {
+			if issue.Code == "section-sample-copy" {
+				return res, fmt.Errorf("review the sample copy before exporting: %s", issue.Error())
+			}
 			return res, fmt.Errorf("finish or remove unfinished media before exporting: %s", issue.Error())
 		}
 	}

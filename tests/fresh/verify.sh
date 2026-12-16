@@ -243,6 +243,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
   [[ $imported == *'image-text-right'* && $imported == *'image-text-share-59'* &&
      $imported == *'An existing caption'* && $imported == *'An existing heading'* ]] ||
     fail "imported image-with-text section lost its media, copy or layout"
+  [[ $imported == *'section-frame-editorial'* && $imported == *'Native ready-made section'* &&
+     $imported == *'An editable section answer.'* && $imported == *'Independent authored block.'* ]] ||
+    fail "imported section lost its native markup, arrangement or independent content"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -251,7 +254,10 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
       fail "block editor changes are missing from the published site"
     [[ $edited == *'Edited composition caption'* && $edited == *'Edited composition title'* ]] ||
       fail "image-with-text native block edits are missing from the published site"
-    pass "native image, disclosure and image-with-text content edit, save and reopen in WordPress"
+    [[ $edited == *'Edited native section title'* && $edited == *'Edited native section answer.'* &&
+       $edited == *'Independent authored block.'* && $edited == *'section-frame-editorial'* ]] ||
+      fail "native section edits or arrangement are missing after WordPress save and reopen"
+    pass "native image, disclosure, image-with-text, and section content edit, save and reopen in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"

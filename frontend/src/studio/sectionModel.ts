@@ -1,0 +1,30 @@
+import { formatPath, getNode, insert, parsePath, setProp, type DNode, type Doc } from "./doc";
+
+export const sectionCategories = ["hero", "image-text", "features", "cards", "gallery", "testimonials", "pricing", "team", "logos", "steps", "faq", "contact", "cta", "blog", "events", "footer"] as const;
+export const sectionFrames = ["stack", "center", "left", "right", "panel", "band", "compact", "editorial"] as const;
+export type SectionCategory = typeof sectionCategories[number];
+export type SectionFrame = typeof sectionFrames[number];
+
+export function sectionSelection(doc: Doc, path: string) {
+  const where = parsePath(path);
+  if (!where || where.scope !== "page") return;
+  for (let length = where.indexes.length; length > 0; length--) {
+    const anchor = formatPath({ ...where, indexes: where.indexes.slice(0, length) });
+    const node = getNode(doc, anchor);
+    const category = sectionCategories.find(key => key === node?.props?.sectionCategory);
+    const frame = sectionFrames.find(key => key === node?.props?.sectionFrame);
+    if (node?.type === "group" && category && frame) return { anchor, node, category, frame };
+  }
+}
+
+export function applySectionFrame(doc: Doc, anchor: string, original: DNode, frame: SectionFrame) {
+  // Autosave advances revision but preserves node reference. If anything
+  // relocated/replaced this path while the dialog was open, do not guess.
+  if (getNode(doc, anchor) !== original) return null;
+  return original.props?.sectionFrame === frame ? doc : setProp(doc, anchor, "sectionFrame", frame);
+}
+
+export function insertSection(doc: Doc, pageId: string, node: DNode) {
+  if (!doc.pages?.some(page => page.id === pageId)) return null;
+  return insert(doc, `page:${pageId}`, node);
+}

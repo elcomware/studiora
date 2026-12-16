@@ -104,6 +104,14 @@ func (r *renderer) reserveID(base string) string {
 }
 
 func (r *renderer) nodeAttrs(owner string, n design.Node) string {
+	sample := ""
+	if r.src.Preview && design.SectionSampleCopy(n) {
+		sample = ` data-studiora-sample="true"`
+	}
+	return sample + r.baseNodeAttrs(owner, n)
+}
+
+func (r *renderer) baseNodeAttrs(owner string, n design.Node) string {
 	attrs := r.mark(owner)
 	if anchor := r.nodeAnchor(n); anchor != "" {
 		return ` id="` + esc(anchor) + `"` + attrs

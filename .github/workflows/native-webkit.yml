@@ -64,13 +64,15 @@ jobs:
               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
           )
           failed=0
-          for name in writer close typed pointer failed-close; do
+          for name in writer close typed pointer failed-close section-library queued-native-keys; do
             flags=()
             case "$name" in
               writer) flags+=(--expanded-writer) ;;
               typed) flags+=(--typed-save) ;;
               pointer) flags+=(--canvas-pointer) ;;
               failed-close) flags+=(--failed-close) ;;
+              section-library) flags+=(--section-library) ;;
+              queued-native-keys) flags+=(--queued-native-keys) ;;
             esac
             if ! run_close_case "$name" "${flags[@]}"; then
               if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
@@ -87,6 +89,17 @@ jobs:
               failed=1
             fi
           done
+          # The retained AT-SPI proxy exposed stale partial text in the old
+          # paired diagnostic. Repeat the deterministic queued-input proof
+          # instead, without replacing any of the 20 unobserved stress rounds.
+          for round in $(seq 1 3); do
+            name="queued-key-close-$round"
+            echo "Queued-input native close round $round/3"
+            if ! run_close_case "$name" --queued-native-keys; then
+              if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
+              failed=1
+            fi
+          done
           exit "$failed"
       - name: Upload synthetic native editor diagnostics
         if: failure()
@@ -95,3 +108,69 @@ jobs:
           name: studiora-native-editor-diagnostics
           path: ${{ runner.temp }}/studiora-native-diagnostics/
           if-no-files-found: ignore
+
+  synthetic-close-input-trace:
+    if: ${{ github.event_name == 'pull_request' && github.head_ref == 'dot/phase5-sections' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+      - name: Install native test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip
+      - name: Trace only synthetic input in an isolated build
+        env:
+          GTK_A11Y: atspi
+          ACCESSIBILITY_ENABLED: "1"
+          GDK_BACKEND: x11
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d)"
+          mkdir -p "$root/src"
+          git archive HEAD | tar xf - -C "$root/src"
+          cd "$root/src"
+          /usr/bin/python3 tests/native/trace_close.py "$root/src"
+          (cd frontend && bun install --frozen-lockfile && bun run build)
+          go build -o "$RUNNER_TEMP/studiora-trace-only" .
+          # Keep the Go cache independent of each fresh synthetic project.
+          export GOCACHE="$(go env GOCACHE)"
+          go test -tags native_smoke -c -o "$root/synthetic-fixture" ./tests/native
+          profile="$root/studiora-apparmor"
+          cat >"$profile" <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile studiora-native-trace-ci "$RUNNER_TEMP/studiora-trace-only" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r "$profile"
+          trap 'sudo apparmor_parser -R "$profile"' EXIT
+          export XDG_CONFIG_HOME="$root/queued/config" XDG_CACHE_HOME="$root/queued/cache"
+          export STUDIORA_NATIVE_PROJECT_PARENT="$root/queued/projects"
+          mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
+          "$root/synthetic-fixture"
+          if xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+              /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-trace-only" "$root/queued.log" --queued-native-keys; then
+            echo 'Synthetic queued delivery succeeded in trace build.'
+          fi
+          grep '^STUDIORA_SYNTHETIC_NATIVE_TRACE ' "$root/queued.log" || cat "$root/queued.log"
+          found=0
+          for round in $(seq 1 20); do
+            echo "Synthetic native input instrumentation round $round/20"
+            export XDG_CONFIG_HOME="$root/$round/config" XDG_CACHE_HOME="$root/$round/cache"
+            export STUDIORA_NATIVE_PROJECT_PARENT="$root/$round/projects"
+            mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
+            "$root/synthetic-fixture"
+            if xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+                /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-trace-only" "$root/$round.log" --fast-close; then
+              if [ "$round" -eq 1 ]; then grep '^STUDIORA_SYNTHETIC_NATIVE_TRACE ' "$root/$round.log"; fi
+            else
+              grep '^STUDIORA_SYNTHETIC_NATIVE_TRACE ' "$root/$round.log" || cat "$root/$round.log"
+              found=1
+            fi
+          done
+          if [ "$found" -eq 0 ]; then echo 'No fast failure reproduced in diagnostic binary; this is not an acceptance result.'; fi

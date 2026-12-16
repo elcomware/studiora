@@ -43,6 +43,9 @@ func (w *blockWriter) list(n design.Node) {
 	w.open("list", attrs)
 	w.raw(fmt.Sprintf(`<%s%s class="%s"%s>`, tag, start, class, id))
 	for _, c := range n.Children {
+		if design.SectionSampleCopy(c) {
+			continue
+		}
 		a := map[string]any{}
 		cc := classed(c, a)
 		id := blockAnchor(c.Prop("anchor"), a)

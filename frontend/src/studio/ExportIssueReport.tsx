@@ -18,7 +18,7 @@ export function ExportIssueReport({ doc, target, issues, onJump }: {
 
   const rows = (entries: ReportEntry[]) => <ul className="export-report-entries">
     {entries.map(({ issue, count, locations }) => {
-      const message = issue.code && unfinishedMediaMessage[issue.code];
+      const message = issue.code === "section-sample-copy" ? "export.sectionSample" : issue.code && unfinishedMediaMessage[issue.code];
       const visibleLocations = locations.filter(({ path }) => !path.startsWith("target:"));
       return <li key={issue.code || issue.message}>
         <span>{message ? text(message) : issue.message}</span>
@@ -35,7 +35,9 @@ export function ExportIssueReport({ doc, target, issues, onJump }: {
   </ul>;
 
   return <section className="export-report" aria-label={text("export.report")}>
-    {issues.some((issue) => issue.blocking) && <p className="banner warn small" role="status">{text("export.finishMedia")}</p>}
+    {issues.some((issue) => issue.blocking) && <p className="banner warn small" role="status">{text(
+      issues.some((issue) => issue.blocking && issue.code === "section-sample-copy") ? "export.finishSample" : "export.finishMedia"
+    )}</p>}
     {!issues.length && <p className="banner ok small">{text("export.allIncluded")}</p>}
     {report.works.length > 0 && <details className="export-report-works">
       <summary>{text("export.reportWorks")}</summary>

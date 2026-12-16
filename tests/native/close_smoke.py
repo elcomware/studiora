@@ -57,6 +57,40 @@ def focus_x_window(pid):
         d.close()
 
 
+def click_at_visible_bounds(pid, name, roles):
+    control = wait(lambda n: (n.name or "").casefold() == name.casefold()
+                            and n.getRoleName() in roles and visible(n), name, timeout=12)
+    # WebKitGTK exposes the ribbon tab and dialog launcher to AT-SPI, but
+    # neither has a working accessibility click action in bare Xvfb. Use
+    # the real X pointer path with explicit client-to-window translation.
+    rect = control.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+    d, window, _ = close_target(pid)
+    try:
+        geometry = window.get_geometry()
+        if rect.width <= 0 or rect.height <= 0:
+            raise AssertionError(f"{name} has no on-screen bounds: {rect}")
+        x = rect.x + rect.width // 2
+        y = rect.y + rect.height // 2
+        if not (0 <= x < geometry.width and 0 <= y < geometry.height):
+            raise AssertionError(f"{name} is outside the visible window: {rect}")
+        send("mousemove", str(geometry.x + geometry.border_width + x),
+             str(geometry.y + geometry.border_width + y))
+        send("click", "1")
+    finally:
+        d.close()
+
+
+def fixture_headings(value):
+    if isinstance(value, dict):
+        if value.get("type") == "heading":
+            yield (value.get("props") or {}).get("text")
+        for child in value.values():
+            yield from fixture_headings(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from fixture_headings(child)
+
+
 def focus_editor(node, description):
     if not node.queryComponent().grabFocus():
         raise AssertionError(f"Could not focus the {description}")
@@ -133,6 +167,60 @@ def main():
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
+            if "--section-library" in sys.argv[3:]:
+                click_at_visible_bounds(app.pid, "Components", BUTTONS | {"page tab", "tab", "toggle button"})
+                def matches():
+                    return any((n.name or "").startswith("Section library") and visible(n) for n in tree())
+                if not matches():
+                    has_fold = lambda label: any(n.name == label and visible(n) for n in tree())
+                    if not has_fold("Ready-made sections") and has_fold("More groups"):
+                        click("More groups")
+                    if has_fold("Ready-made sections"):
+                        click("Ready-made sections")
+                click_at_visible_bounds(app.pid, "Section library…", BUTTONS | {"combo box", "toggle button"})
+                label = "Introduce your work"
+                heading = lambda n: n.name == label and n.getRoleName() == "heading" and visible(n)
+                wait(heading, "rendered ready-made hero preview")
+                if json.loads(project.read_text())["revision"] != baseline["revision"]:
+                    raise AssertionError("Opening the section preview wrote to the project")
+                click_at_visible_bounds(app.pid, "Phone preview", BUTTONS | {"toggle button"})
+                wait(heading, "phone section preview")
+                click_at_visible_bounds(app.pid, "Insert section", BUTTONS)
+                def canvas_heading(n):
+                    if not heading(n):
+                        return False
+                    parent = n.parent
+                    while parent is not None:
+                        if parent.getRoleName() == "document web" and parent.name == "Design canvas":
+                            return True
+                        parent = parent.parent
+                    return False
+                wait(canvas_heading, "section inserted into the real native design canvas", timeout=15)
+                d, window, event = close_target(app.pid)
+                try:
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                finally:
+                    d.close()
+                if app.wait(timeout=25):
+                    raise AssertionError("Native close did not persist the new section")
+                saved = json.loads(project.read_text())
+                if saved["revision"] <= baseline["revision"] or not any(
+                    (n.get("props") or {}).get("sectionCategory") == "hero" and label in json.dumps(n)
+                    for p in saved["pages"] for n in (p.get("nodes") or [])
+                ):
+                    raise AssertionError("No native ready-made section on disk after normal close")
+                app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+                click(PROJECT, prefix=True)
+                click("Open Studio")
+                search = wait(lambda n: n.name == "Find an element" and visible(n), "reopened Structure search")
+                focus_x_window(app.pid)
+                focus_editor(search, "reopened Structure search")
+                send("type", "--clearmodifiers", "--delay", "0", label)
+                click("Heading: " + label, timeout=12)
+                wait(canvas_heading, "ready-made section in reopened native canvas", timeout=15)
+                print("Native WebKit section library previewed without writing, inserted a hero, saved and reopened it.", flush=True)
+                return
             if pointer_only:
                 # Separate from the close proof. The physical X click must
                 # select a node in a preview whose sandbox still forbids scripts.
@@ -264,11 +352,46 @@ def main():
                     raise AssertionError("Applied expanded writing did not reach disk")
                 print("Native close protected unapplied expanded text, then saved it after Apply.")
                 return
+            if "--queued-native-keys" in sys.argv[3:]:
+                # Native input may still be in the GTK-to-WebKit dispatch
+                # queue after the window-manager close event reaches JS.
+                # The prefix is already saved: the guard must not mistake
+                # that acknowledgement for completion of the focused edit.
+                first = "Pending "
+                focus_editor(editor, "Inspector heading editor")
+                send("key", "--clearmodifiers", "ctrl+a")
+                send("type", "--clearmodifiers", "--delay", "0", first)
+                send("key", "--clearmodifiers", "ctrl+s")
+                deadline = monotonic() + 8
+                while True:
+                    written = json.loads(project.read_text())
+                    if written["revision"] > baseline["revision"] and first in fixture_headings(written):
+                        break
+                    if monotonic() >= deadline:
+                        raise AssertionError("Queued native key fixture could not acknowledge its exact prefix")
+                    sleep(0.02)
+                d, window, event = close_target(app.pid)
+                try:
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                    sleep(0.14)
+                    if app.poll() is not None:
+                        raise AssertionError("Native close exited before the queued remainder could reach the focused editor")
+                    send("type", "--clearmodifiers", "--delay", "0", TEXT[len(first):])
+                finally:
+                    d.close()
+                if app.wait(timeout=25):
+                    raise AssertionError("Native close failed after receiving the queued remainder")
+                final = json.loads(project.read_text())
+                if TEXT not in fixture_headings(final) or final["revision"] <= written["revision"]:
+                    raise AssertionError(f"Native close lost queued keyboard text: {list(fixture_headings(final))!r}")
+                print("Native close accepted queued keyboard text after dispatch and saved the complete heading.", flush=True)
+                return
             d, window, event = close_target(app.pid)
             try:
                 focus_editor(editor, "Inspector heading editor")
-                send("key", "--clearmodifiers", "ctrl+a")
                 fast = "--fast-close" in sys.argv[3:]
+                send("key", "--clearmodifiers", "ctrl+a")
                 if fast:
                     # Let immediate Save race the rest of the line. Preserve
                     # the paste-before-debounce case as a separate check.
@@ -311,8 +434,10 @@ def main():
                 raise
             final = json.loads(project.read_text())
             if TEXT not in json.dumps(final) or final["revision"] <= before_close["revision"]:
-                raise AssertionError(f"The pending native edit did not reach a newer disk revision "
-                                     f"({before_close['revision']} → {final['revision']})")
+                raise AssertionError(f"The native close did not persist the exact pending heading "
+                                     f"(revision {before_close['revision']} → {final['revision']}; "
+                                     f"headings before close={list(fixture_headings(before_close))[:8]!r}; "
+                                     f"headings after exit={list(fixture_headings(final))[:8]!r})")
             print(("Fast real keyboard input and " if fast else "") +
                   "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
                   f"(revision {before_close['revision']} → {final['revision']}).", flush=True)

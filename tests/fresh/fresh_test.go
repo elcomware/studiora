@@ -199,6 +199,19 @@ func portableContent(d *design.Document) []string {
 	composition.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		composition,
+		design.Node{Type: design.NodeGroup, Props: map[string]string{
+			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+		}, Children: []design.Node{
+			{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "lead"}, Children: []design.Node{
+				{Type: design.NodeHeading, Props: map[string]string{"text": "Native ready-made section"}},
+			}},
+			{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{
+				{Type: design.NodeDetails, Props: map[string]string{"summary": "An editable section question"}, Children: []design.Node{
+					{Type: design.NodeParagraph, Props: map[string]string{"text": "An editable section answer."}},
+				}},
+			}},
+			{Type: design.NodeParagraph, Props: map[string]string{"text": "Independent authored block."}},
+		}},
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
 		design.Node{Type: design.NodeList, Props: map[string]string{"marker": "check"}, Children: []design.Node{
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked list item"}},

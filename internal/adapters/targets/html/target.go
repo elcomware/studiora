@@ -49,7 +49,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Design == nil {
 		return nil
 	}
-	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedMedia()...)
+	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedContent()...)
 	for _, p := range src.Design.Pages {
 		if p.Status != design.PagePublished {
 			out = append(out, design.Issue{Disposition: "omitted", Path: "page:" + p.ID,
@@ -406,6 +406,9 @@ func (r *renderer) nodes(base string, nodes []design.Node) {
 
 func (r *renderer) node(np string, n design.Node) {
 	m := r.nodeAttrs(np, n)
+	if design.SectionSampleCopy(n) && !r.src.Preview {
+		return
+	}
 	sc := styleClass(n)
 	if code, message := design.MediaPlaceholder(n); code != "" {
 		if r.src.Preview {
@@ -424,7 +427,7 @@ func (r *renderer) node(np string, n design.Node) {
 		if tag == "" || tag == "main" {
 			tag = "div"
 		}
-		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video), stylecss.ImageTextClasses(n)}
+		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video), stylecss.ImageTextClasses(n), stylecss.SectionClasses(n)}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}

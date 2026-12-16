@@ -447,3 +447,16 @@ compile for WordPress/WooCommerce; Drupal's theme-only export reports
 authored page/part content as omitted, not as an installed composition.
 Fresh hosted, full browser and installed-alpha evidence are tracked
 separately.
+
+### Phase 5C candidate: ready-made sections
+
+Components → Section library previews native editable sections with the
+current site's styling, or compares an original palette without saving a
+change. Sixteen categories have eight common arrangements, shown at
+desktop and phone widths; they are not 128 specialized sliders, forms or
+collection behaviors. Inserts and rearrangements remain undoable. The
+arrangement preserves authored slot nodes and extras. Placeholder copy is
+editable, explicitly reviewable and identified before publication.
+The exact hosted native, compatible/unsupported target and stock CMS
+round-trip checks are the merge gate. DEV-SEC specialized, collection,
+advanced media and team-library stories are not counted complete by this.

@@ -47,6 +47,8 @@ const captions: Record<string, string> = {
   "Flag": "Drapeau",
   "Circle": "Cercle",
   "Diamond": "Losange",
+  "Section library…": "Bibliothèque de sections…",
+  "Change arrangement…": "Changer la disposition…",
   "Ready-made sections": "Sections prédéfinies",
   "Site parts": "Parties du site",
   "Header layouts…": "Modèles d’en-tête…",

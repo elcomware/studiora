@@ -511,3 +511,23 @@ A layout or share change edits the parent only. Without both unambiguous
 slots in source order, the group falls back to the ordinary layout and
 keeps its content. Missing image sources still follow the existing draft
 and publish behavior. Nothing changes for groups without these opt-ins.
+
+### Ready-made section arrangements (additive schema 1)
+
+A normal group may carry one allowlisted `sectionCategory` and one
+`sectionFrame` (`stack`, `center`, `left`, `right`, `panel`, `band`,
+`compact`, `editorial`). These select adaptive presentation, not a new
+content type. Ordinary child groups may use `sectionSlot` (`lead`, `body`,
+`action`). A layout change only replaces the parent's frame property; it
+does not regenerate, copy into slots, or remove authored nodes. Missing,
+moved, duplicate and unlabelled slots are preserved in document order and
+remain editable. Without the known layout and category, an ordinary group
+receives no section layout class.
+
+Heading, paragraph, quote, list item and disclosure sample copy may add
+`sectionSample: "true"`. A writer may edit the text or approve it explicitly.
+The design stays saveable and previews in Studio. Publication checks report
+the exact marked node; published work blocks export until review and a raw
+content renderer does not emit the marked copy. Project-specific colors,
+type and logo are never changed by comparing the library's original look.
+The existing theme-only target page omission remains reported.

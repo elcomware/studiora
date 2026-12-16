@@ -83,7 +83,7 @@ func (w *blockWriter) pageURL(id string) string {
 func esc(s string) string { return html.EscapeString(s) }
 
 func (w *blockWriter) node(n design.Node) {
-	if code, _ := design.MediaPlaceholder(n); code != "" {
+	if code, _ := design.MediaPlaceholder(n); code != "" || design.SectionSampleCopy(n) {
 		return
 	}
 	switch n.Type {
@@ -321,7 +321,7 @@ func (w *blockWriter) group(n design.Node) {
 	if c := classed(n, attrs); c != "" {
 		classes = append(classes, c)
 	}
-	if c := stylecss.ImageTextClasses(n); c != "" {
+	if c := strings.TrimSpace(join(stylecss.ImageTextClasses(n), stylecss.SectionClasses(n))); c != "" {
 		previous, _ := attrs["className"].(string)
 		attrs["className"] = strings.TrimSpace(join(previous, c))
 		classes = append(classes, c)

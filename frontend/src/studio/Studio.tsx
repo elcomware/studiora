@@ -37,6 +37,7 @@ import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive, type Live, type LiveProblem } from "./live";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
+import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
@@ -55,6 +56,8 @@ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) =
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
 const ExportDialog = lazy(() => import("./ExportDialog").then(({ ExportDialog }) => ({ default: ExportDialog })));
+import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
+
 const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
 const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
@@ -62,6 +65,7 @@ const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ Container
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
 const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
+const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
 
@@ -73,7 +77,7 @@ const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns })
 
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
-export type LeaveGuard = () => Promise<boolean>;
+export type LeaveGuard = (origin?: "native") => Promise<boolean>;
 export type StudioNav = "new" | "open" | { dir: string };
 type StudioProps = {
   dir: string;
@@ -129,7 +133,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "shapes"; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "shapes"; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -219,6 +223,7 @@ export function Studio(props: StudioProps) {
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+  const lastAuthoredAt = useRef(-Infinity);
   const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
   });
@@ -342,7 +347,15 @@ export function Studio(props: StudioProps) {
   const { guard } = props;
   useEffect(() => {
     let pending: Promise<boolean> | null = null;
-    const check = async () => {
+    const check = async (origin?: "native") => {
+      const active = document.activeElement;
+      const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
+      const nativeInput = origin === "native" && (recent() ||
+        (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable="true"]')));
+      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current))) {
+        setMessage(text("studio.nativeCloseWhileTyping"));
+        return false;
+      }
       if (expandedWriting.current) {
         setWritingExitBlocked(true);
         return false;
@@ -354,8 +367,12 @@ export function Studio(props: StudioProps) {
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
         if (s === "saved" || (s === "recovered" && recoveredOriginal.current === docRef.current)) {
-          cancelLiveCheck.current();
-          return true;
+          if (!nativeInput || !recent()) {
+            cancelLiveCheck.current();
+            return true;
+          }
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
         }
         if (failedWriteSerial.current !== firstFailure || (s !== "dirty" && s !== "saving")) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -383,7 +400,7 @@ export function Studio(props: StudioProps) {
         return false;
       }
     };
-    guard.current = () => pending ?? (pending = check().finally(() => {
+    guard.current = (origin) => pending ?? (pending = check(origin).finally(() => {
       pending = null;
       setSavingBeforeLeave(false);
     }));
@@ -519,6 +536,7 @@ export function Studio(props: StudioProps) {
   // show puts a document on screen and schedules its save.
   const show = useCallback((draft: Doc) => {
     const next = stageEditorDraft(docRef, draft);
+    lastAuthoredAt.current = performance.now();
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);
@@ -802,6 +820,12 @@ export function Studio(props: StudioProps) {
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
+      openSectionLibrary: page && !postView ? () => setTool({ panel: "section-library", pageId: page.id }) : undefined,
+      openSectionArrangement: page && !postView && sectionSelection(doc, selected) ? () => {
+        const latest = docRef.current;
+        const section = latest && sectionSelection(latest, selected);
+        if (section) setTool({ panel: "section-library", pageId: page.id, section });
+      } : undefined,
       openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
       addPage: createPage,
@@ -1317,13 +1341,14 @@ export function Studio(props: StudioProps) {
           <ToolDialog
             key={tool.panel}
             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
-            size={["containers", "hero-patterns", "template-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
+            size={["containers", "hero-patterns", "template-gallery", "section-library", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
-            icon={tool.panel === "page-settings" ? "page" : tool.panel === "template-gallery" ? "template" :
+            icon={tool.panel === "page-settings" ? "page" : (tool.panel === "template-gallery" || tool.panel === "section-library") ? "template" :
               tool.panel === "containers" ? "columns" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :
+              tool.panel === "section-library" ? text("sections.title") :
               tool.panel === "shapes" ? text("shapes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
             hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : tool.panel === "shapes" ? text("shapes.hint") : undefined}
@@ -1377,6 +1402,23 @@ export function Studio(props: StudioProps) {
                 setTool(null);
               }} />
               </Suspense>
+            ) : tool.panel === "section-library" ? (
+              tool.pageId && <SectionLibraryTool doc={doc} projectId={ws.manifest.id} pageId={tool.pageId}
+                existing={tool.section} onApply={(frame, create) => {
+                  const latest = docRef.current;
+                  if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                  if (tool.section) {
+                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame);
+                    if (!result) return false;
+                    if (result !== latest) edit(result);
+                  } else {
+                    const result = insertSection(latest, tool.pageId, create(latest));
+                    if (!result) return false;
+                    edit(result.doc, result.path);
+                  }
+                  setTool(null);
+                  return true;
+                }} />
             ) : tool.panel === "template-gallery" ? (
               <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
                 <TemplateLibraryTool doc={doc} latestDoc={() => docRef.current} projectId={ws.manifest.id}
