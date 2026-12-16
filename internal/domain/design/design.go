@@ -9,6 +9,8 @@
 // as unsupported through its compatibility check.
 package design
 
+import "fmt"
+
 // SchemaVersion is the document format this build writes.
 const SchemaVersion = 1
 
@@ -209,6 +211,15 @@ type Node struct {
 	Type     NodeType          `json:"type"`
 	Props    map[string]string `json:"props,omitempty"`
 	Children []Node            `json:"children,omitempty"`
+}
+
+// CheckReadableSchema protects future fields before an older build can rewrite
+// the typed document. Older formats still follow their normal upgrade path.
+func (d Document) CheckReadableSchema() error {
+	if d.Schema > SchemaVersion {
+		return fmt.Errorf("this design was written by a newer Studiora (schema %d)", d.Schema)
+	}
+	return nil
 }
 
 // Prop returns a prop value or "".

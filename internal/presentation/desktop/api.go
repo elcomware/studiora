@@ -242,6 +242,9 @@ func (a *API) LatestInterruptedDraft(ctx context.Context, dir string) (*studio.V
 // SaveRecoveryElsewhere opens a native folder picker and writes a separate
 // portable design snapshot. Cancellation returns an empty path.
 func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string, error) {
+	if err := doc.CheckReadableSchema(); err != nil {
+		return "", err
+	}
 	dir, err := a.Dialogs.ChooseFolder(title)
 	if err != nil || dir == "" {
 		return "", err

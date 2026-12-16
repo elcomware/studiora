@@ -3,6 +3,7 @@ package fsstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -191,6 +192,37 @@ func TestLoadDesignRefusesNewerSchema(t *testing.T) {
 	os.WriteFile(l.Design(), []byte(`{"schema": 99}`), 0o644)
 	if _, err := (&Store{}).LoadDesign(ctx, l); err == nil {
 		t.Fatal("newer schema accepted")
+	}
+}
+
+func TestSaveDesignRefusesBothFuturePayloadAndFutureOnDisk(t *testing.T) {
+	l := project.Layout{Root: t.TempDir()}
+	s := &Store{}
+	saved, err := s.SaveDesign(ctx, l, design.Document{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(l.Design())
+	if err != nil {
+		t.Fatal(err)
+	}
+	future := saved
+	future.Schema = design.SchemaVersion + 1
+	if _, err := s.SaveDesign(ctx, l, future); err == nil {
+		t.Fatal("future payload was normalized instead of refused")
+	}
+	if after, err := os.ReadFile(l.Design()); err != nil || string(after) != string(before) {
+		t.Fatalf("refused payload changed the current bytes: %v", err)
+	}
+	raw := []byte(fmt.Sprintf(`{"schema":%d,"revision":%d,"futureOnly":"preserve"}`, future.Schema, saved.Revision))
+	if err := os.WriteFile(l.Design(), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveDesign(ctx, l, saved); err == nil {
+		t.Fatal("compatible writer replaced a newer-format project")
+	}
+	if after, err := os.ReadFile(l.Design()); err != nil || string(after) != string(raw) {
+		t.Fatalf("older write changed future on-disk bytes: %v", err)
 	}
 }
 
