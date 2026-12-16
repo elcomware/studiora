@@ -135,7 +135,7 @@ index 58fc272..e385094 100644
    "studio.recovered": "Brouillon récupéré. Enregistrez-le pour l’appliquer.",
    "studio.browserDrafts": "Brouillons récupérés du navigateur",
 diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
-index 9fb5ff1..35b6e1e 100644
+index 9fb5ff1..1cb7121 100644
 --- a/frontend/src/studio/Studio.tsx
 +++ b/frontend/src/studio/Studio.tsx
 @@ -216,7 +216,8 @@ export function Studio(props: StudioProps) {
@@ -157,7 +157,7 @@ index 9fb5ff1..35b6e1e 100644
        if (statusRef.current !== "recovered") requestSave();
        for (let waited = 0; waited < 15_000; waited += 100) {
          const s = statusRef.current;
-@@ -352,11 +355,17 @@ export function Studio(props: StudioProps) {
+@@ -352,27 +355,38 @@ export function Studio(props: StudioProps) {
            cancelLiveCheck.current();
            return true;
          }
@@ -168,15 +168,20 @@ index 9fb5ff1..35b6e1e 100644
 +      setSavingBeforeLeave(false);
        const leave = await askConfirm(text("studio.closeDraftPrompt"), { ok: text("studio.keepDraftAndLeave") });
        if (!leave) return false;
++      // The ref may change again while the recovery write is in flight.
++      const isSaved = () => statusRef.current === "saved";
 +      // The normal retry can succeed while the author is reading the prompt.
-+      if (statusRef.current === "saved") {
++      if (isSaved()) {
 +        cancelLiveCheck.current();
 +        return true;
 +      }
        const latest = docRef.current;
        if (!latest) return false;
        try {
-@@ -366,13 +375,16 @@ export function Studio(props: StudioProps) {
+         await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+         // A later edit made while writing the copy needs its own protection.
+-        if (docRef.current !== latest && statusRef.current !== "saved") return false;
++        if (docRef.current !== latest && !isSaved()) return false;
          cancelLiveCheck.current();
          return true;
        } catch (cause) {
@@ -196,7 +201,7 @@ index 9fb5ff1..35b6e1e 100644
  
    const load = useCallback(async () => {
      try {
-@@ -965,6 +977,7 @@ export function Studio(props: StudioProps) {
+@@ -965,6 +979,7 @@ export function Studio(props: StudioProps) {
          />
          {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
          <LivePreparationDialog live={live} />
