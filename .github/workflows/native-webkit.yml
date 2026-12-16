@@ -30,6 +30,9 @@ jobs:
           GDK_BACKEND: x11
         run: |
           root="$(mktemp -d)"
+          # Reuse only Go's build cache. Every fixture still executes with
+          # -count=1 and a fresh app config, app cache, project and X/DBus session.
+          export GOCACHE="$(go env GOCACHE)"
           export STUDIORA_NATIVE_DIAGNOSTICS="$RUNNER_TEMP/studiora-native-diagnostics"
           export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
           export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
