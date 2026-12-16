@@ -51,7 +51,7 @@ export default function App() {
       if (!Number.isSafeInteger(token) || token < 1) return;
       let leave = viewRef.current.kind !== "studio";
       try {
-        if (leaveGuard.current) leave = await leaveGuard.current();
+        if (leaveGuard.current) leave = await leaveGuard.current("native");
       } catch (cause) {
         setError(errorMessage(cause));
         leave = false;

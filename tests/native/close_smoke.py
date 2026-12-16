@@ -390,8 +390,7 @@ def main():
             d, window, event = close_target(app.pid)
             try:
                 focus_editor(editor, "Inspector heading editor")
-                confirmed = "--confirmed-key-close" in sys.argv[3:]
-                fast = confirmed or "--fast-close" in sys.argv[3:]
+                fast = "--fast-close" in sys.argv[3:]
                 send("key", "--clearmodifiers", "ctrl+a")
                 if fast:
                     # Let immediate Save race the rest of the line. Preserve
@@ -404,17 +403,6 @@ def main():
                     # AT-SPI entry can lag the active WebKit input after rapid
                     # edits. Polling it before close also removes the race.
                     started = monotonic()
-                    if confirmed:
-                        # Paired control: independently see the entire keyboard edit in the
-                        # focused WebKit field, without waiting for it to reach disk. The
-                        # original 20-round stress test does not wait for this signal.
-                        expiry = started + 0.40
-                        seen = editor_value(editor)
-                        while seen != TEXT and monotonic() < expiry:
-                            sleep(0.005)
-                            seen = editor_value(editor)
-                        if seen != TEXT:
-                            raise AssertionError(f"WebKit did not expose the full keyboard edit before close: {seen!r}")
                     before_close = json.loads(project.read_text())
                     if TEXT in json.dumps(before_close):
                         raise AssertionError("The entire fast edit was already on disk before the close request")
@@ -433,10 +421,7 @@ def main():
                         raise AssertionError("The close fixture did not send its request before the normal autosave")
                 window.send_event(event, event_mask=0, propagate=False)
                 d.sync()
-                if confirmed:
-                    print(f"WebKit exposed exact keyboard text before pending native close at revision "
-                          f"{before_close['revision']} ({1000 * (monotonic() - started):.1f} ms after burst).", flush=True)
-                elif fast:
+                if fast:
                     print(f"Fast close sent with full text pending, disk revision {before_close['revision']}, "
                           f"{1000 * (monotonic() - started):.1f} ms after key burst.", flush=True)
             finally:
@@ -453,8 +438,7 @@ def main():
                                      f"(revision {before_close['revision']} → {final['revision']}; "
                                      f"headings before close={list(fixture_headings(before_close))[:8]!r}; "
                                      f"headings after exit={list(fixture_headings(final))[:8]!r})")
-            print(("WebKit-confirmed keyboard input and " if confirmed else
-                   "Fast real keyboard input and " if fast else "") +
+            print(("Fast real keyboard input and " if fast else "") +
                   "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
                   f"(revision {before_close['revision']} → {final['revision']}).", flush=True)
         finally:

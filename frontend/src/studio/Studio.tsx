@@ -37,6 +37,7 @@ import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive, type Live, type LiveProblem } from "./live";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
+import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
@@ -76,7 +77,7 @@ const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns })
 
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
-export type LeaveGuard = () => Promise<boolean>;
+export type LeaveGuard = (origin?: "native") => Promise<boolean>;
 export type StudioNav = "new" | "open" | { dir: string };
 type StudioProps = {
   dir: string;
@@ -222,6 +223,7 @@ export function Studio(props: StudioProps) {
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+  const lastAuthoredAt = useRef(-Infinity);
   const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
   });
@@ -345,7 +347,15 @@ export function Studio(props: StudioProps) {
   const { guard } = props;
   useEffect(() => {
     let pending: Promise<boolean> | null = null;
-    const check = async () => {
+    const check = async (origin?: "native") => {
+      const active = document.activeElement;
+      const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
+      const nativeInput = origin === "native" && (recent() ||
+        (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable="true"]')));
+      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current))) {
+        setMessage(text("studio.nativeCloseWhileTyping"));
+        return false;
+      }
       if (expandedWriting.current) {
         setWritingExitBlocked(true);
         return false;
@@ -357,8 +367,12 @@ export function Studio(props: StudioProps) {
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
         if (s === "saved" || (s === "recovered" && recoveredOriginal.current === docRef.current)) {
-          cancelLiveCheck.current();
-          return true;
+          if (!nativeInput || !recent()) {
+            cancelLiveCheck.current();
+            return true;
+          }
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
         }
         if (failedWriteSerial.current !== firstFailure || (s !== "dirty" && s !== "saving")) break;
         await new Promise((r) => setTimeout(r, 100));
@@ -386,7 +400,7 @@ export function Studio(props: StudioProps) {
         return false;
       }
     };
-    guard.current = () => pending ?? (pending = check().finally(() => {
+    guard.current = (origin) => pending ?? (pending = check(origin).finally(() => {
       pending = null;
       setSavingBeforeLeave(false);
     }));
@@ -522,6 +536,7 @@ export function Studio(props: StudioProps) {
   // show puts a document on screen and schedules its save.
   const show = useCallback((draft: Doc) => {
     const next = stageEditorDraft(docRef, draft);
+    lastAuthoredAt.current = performance.now();
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);

@@ -89,12 +89,13 @@ jobs:
               failed=1
             fi
           done
-          # Independent positive-control cases distinguish presented WebKit input
-          # from queued X keyboard events; keep all unobserved stress rounds above.
+          # The retained AT-SPI proxy exposed stale partial text in the old
+          # paired diagnostic. Repeat the deterministic queued-input proof
+          # instead, without replacing any of the 20 unobserved stress rounds.
           for round in $(seq 1 3); do
-            name="confirmed-key-close-$round"
-            echo "WebKit-confirmed native close round $round/3"
-            if ! run_close_case "$name" --confirmed-key-close; then
+            name="queued-key-close-$round"
+            echo "Queued-input native close round $round/3"
+            if ! run_close_case "$name" --queued-native-keys; then
               if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
               failed=1
             fi
