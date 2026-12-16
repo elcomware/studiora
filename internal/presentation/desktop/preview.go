@@ -30,6 +30,7 @@ type PreviewHandler struct {
 const previewCSP = "default-src 'none'; script-src 'none'; object-src 'none'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
 
 const canvasFile = ".studiora-canvas.html"
+const canvasDraftLimit = 8 << 20
 const canvasShell = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>`
 
 type canvasRequest struct {
@@ -132,13 +133,30 @@ func (h PreviewHandler) renderCanvas(w http.ResponseWriter, r *http.Request, id 
 		http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
 		return
 	}
-	const limit = 8 << 20
-	body := http.MaxBytesReader(w, r.Body, limit)
+	if r.ContentLength > canvasDraftLimit {
+		http.Error(w, "canvas draft too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	body := http.MaxBytesReader(w, r.Body, canvasDraftLimit)
 	defer body.Close()
 	d := json.NewDecoder(body)
 	var request canvasRequest
-	if d.Decode(&request) != nil || d.Decode(new(any)) != io.EOF {
-		http.Error(w, "invalid canvas request", http.StatusBadRequest)
+	err := d.Decode(&request)
+	if err == nil {
+		if trailing := d.Decode(new(any)); trailing != io.EOF {
+			err = trailing
+			if err == nil {
+				err = errors.New("unexpected second JSON value")
+			}
+		}
+	}
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "canvas draft too large", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "invalid canvas request", http.StatusBadRequest)
+		}
 		return
 	}
 	frame, err := h.Studio.RenderCanvas(r.Context(), id, request.Design, request.PageID, request.View)

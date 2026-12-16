@@ -575,7 +575,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.locator('[data-command="images"]').click();
   const clipTile = tool.getByRole("listitem").filter({ hasText: "hero-clip.webm" });
-  await expect(clipTile.locator("video")).toHaveCount(1);
+  // The inserted video above uses its actual file; the gallery remains lightweight.
+  await expect(clipTile.locator(".asset-placeholder")).toBeVisible();
+  await expect(clipTile.locator("video")).toHaveCount(0);
+  await expect(clipTile.getByRole("button", { name: "Insert hero-clip.webm" })).toBeVisible();
   await clipTile.getByRole("button", { name: "Delete hero-clip.webm" }).click();
   await page.getByRole("alertdialog", { name: "Delete hero-clip.webm?" }).getByRole("button", { name: "Delete" }).click();
   await expect(clipTile).toHaveCount(0);
