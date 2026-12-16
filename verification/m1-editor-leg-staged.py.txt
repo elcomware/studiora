@@ -157,7 +157,13 @@ def gui_exports(project, expected_home_text):
     prefix = project.name
     exports = project / "exports"
     for target, suffix in [("WordPress", "-wordpress-theme-0.1.0.zip"), ("Static HTML", "-html-site-0.1.0.zip")]:
-        click(target, roles={"radio button"}, prefix=True)
+        radio = wait(lambda n: n.getRoleName() == "radio button" and visible(n)
+                     and ((n.name or "") == target or (n.name or "").startswith(target + " ")),
+                     f"{target} export target", timeout=12)
+        action = radio.queryAction()
+        if not any(action.getName(i).lower() in {"click", "press", "activate", "select"} and action.doAction(i)
+                   for i in range(action.nActions)):
+            raise AssertionError(f"No native action for the {target} export target")
         click("Export")
         archive = exports / (prefix + suffix)
         eventually(archive.is_file, f"real UI-created {target} archive", seconds=25)
