@@ -1,0 +1,398 @@
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 5f2e48b..25a3d46 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -552,6 +552,14 @@ Empty values keep original behavior. These fields survive layout changes
+ but only affect Image behind. An explicit focal point crops the photograph
+ in a desktop cover; it does not crop captions or change the mobile stack.
+ 
++A group may also set `imageTextBleed: "true"`. The rendering option
++applies only to a full-width side-by-side image/text group at the direct
++page-content boundary on a wide viewport. The media uses its adjacent
++outside gutter, while the text stays within the wide reading rail. No
++resource is moved or duplicated. Narrow and nested arrangements retain
++their ordinary layout, including the option if the section is moved back.
++
++
+ 
+ ### Ready-made section arrangements (additive schema 1)
+ 
+diff --git a/frontend/e2e/image-with-text.spec.ts b/frontend/e2e/image-with-text.spec.ts
+index f73bb3c..d037d93 100644
+--- a/frontend/e2e/image-with-text.spec.ts
++++ b/frontend/e2e/image-with-text.spec.ts
+@@ -1,6 +1,7 @@
+ import { expect, test } from "@playwright/test";
+ import { createProject } from "./fixtures/create-project";
+ import { clickRibbonCommand } from "./fixtures/ribbon";
++import type { Doc } from "../src/studio/doc";
+ 
+ const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");
+ const modes = ["Image left", "Image right", "Image above", "Image below", "Image behind", "Image overlapping", "Text wraps image"];
+@@ -188,3 +189,109 @@ test("behind-image controls keep the authored picture and copy while positioning
+   await section.locator(".studiora-image-text-copy").getByRole("heading").click();
+   await expect(panel.getByRole("combobox", { name: "Image focal point", exact: true })).toHaveValue("top-right");
+ });
++
++test("a full-width side-by-side composition bleeds only its outer media edge", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 950 });
++  await page.goto("/");
++  await createProject(page, "Editorial outer edge");
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
++  await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
++  const bar = page.getByRole("group", { name: "Image and text layout" });
++  const bleed = bar.getByRole("checkbox", { name: "Image to outer edge", exact: true });
++  await expect(bleed).toBeDisabled();
++  await bar.getByRole("button", { name: "Use full section width", exact: true }).click();
++  await expect(bleed).toBeEnabled();
++  await bleed.check();
++
++  const canvas = page.frameLocator("iframe.canvas");
++  const section = canvas.locator(".studiora-image-text");
++  const bounds = () => section.evaluate(element => {
++    const r = element.getBoundingClientRect();
++    const media = element.querySelector(".studiora-image-text-media")!.getBoundingClientRect();
++    const copy = element.querySelector(".studiora-image-text-copy")!.getBoundingClientRect();
++    const root = element.ownerDocument.documentElement;
++    return { start: media.left - r.left, end: r.right - media.right,
++      copyStart: copy.left - r.left, copyEnd: r.right - copy.right, overflow: root.scrollWidth - root.clientWidth };
++  });
++  await expect.poll(async () => Math.abs((await bounds()).start)).toBeLessThanOrEqual(1);
++  expect((await bounds()).copyEnd).toBeGreaterThan(12);
++  expect((await bounds()).overflow).toBeLessThanOrEqual(1);
++  await bar.getByRole("button", { name: "Image right", exact: true }).click();
++  await expect(bleed).toBeChecked();
++  await expect.poll(async () => Math.abs((await bounds()).end)).toBeLessThanOrEqual(1);
++  expect((await bounds()).copyStart).toBeGreaterThan(12);
++  expect((await bounds()).overflow).toBeLessThanOrEqual(1);
++
++  await page.getByRole("group", { name: "Canvas width" }).getByRole("button", { name: "Mobile", exact: true }).click();
++  const media = section.locator(".studiora-image-text-media");
++  const copy = section.locator(".studiora-image-text-copy");
++  await expect.poll(async () => (await copy.boundingBox())!.y > (await media.boundingBox())!.y).toBe(true);
++  expect((await bounds()).overflow).toBeLessThanOrEqual(1);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await copy.getByRole("heading").click();
++  await expect(bleed).toBeChecked();
++});
++
++test("published RTL media bleeds to the correct edge without affecting nested groups", async ({ page, browser, baseURL }) => {
++  await page.goto("/");
++  await createProject(page, "RTL editorial edge");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const call = async (method: string, ...args: unknown[]) => {
++    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++    const response = await page.request.post(`/call/${key}`, { data: args });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const { design }: { design: Doc } = await call("LoadWorkspace", id);
++  design.site = { ...design.site, language: "ar", direction: "rtl" };
++  const example = (anchor: string) => ({
++    type: "group" as const, props: { tag: "section", anchor, imageTextLayout: "left", containerWidth: "full", imageTextBleed: "true", imageTextShare: "60" },
++    children: [
++      { type: "group" as const, props: { imageTextRole: "media" }, children: [
++        { type: "image" as const, props: { src: "https://example.com/cover.png", alt: "صورة", caption: "وصف الصورة" } },
++      ] },
++      { type: "group" as const, props: { imageTextRole: "copy" }, children: [
++        { type: "heading" as const, props: { text: "العنوان", level: "2" } },
++      ] },
++    ],
++  });
++  design.pages.find(p => p.id === "home")!.nodes = [
++    example("outer-edge"),
++    { type: "group", props: { containerWidth: "content" }, children: [example("nested-edge")] },
++  ];
++  const saved = await call("SaveDesign", id, design);
++  expect(saved.issues).toEqual([]);
++  expect(saved.saved).toBe(true);
++  const zip = await call("ExportAs", id, "html");
++  expect(zip.artifacts).toHaveLength(1);
++  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1366, height: 768 } });
++  try {
++    const site = await context.newPage();
++    await site.route("https://example.com/cover.png", route => route.fulfill({ contentType: "image/png", body: photo }));
++    await site.goto("/__e2e__/rtl-editorial-edge/");
++    const outer = site.locator("#outer-edge");
++    const nested = site.locator("#nested-edge");
++    await expect(site.locator("html")).toHaveAttribute("dir", "rtl");
++    await expect(outer).toHaveCSS("display", "grid");
++    await expect(nested).toHaveCSS("display", "flex");
++    await expect(outer.getByRole("img", { name: "صورة" })).toBeVisible();
++    await expect(outer.getByText("وصف الصورة", { exact: true })).toBeVisible();
++    const [container, image, text] = await Promise.all([
++      outer.boundingBox(), outer.locator(".studiora-image-text-media").boundingBox(),
++      outer.locator(".studiora-image-text-copy").boundingBox(),
++    ]);
++    expect(Math.abs(image!.x - container!.x)).toBeLessThanOrEqual(1);
++    expect(container!.x + container!.width - text!.x - text!.width).toBeGreaterThan(12);
++    expect(await outer.evaluate(el => el.ownerDocument.documentElement.scrollWidth - el.ownerDocument.documentElement.clientWidth)).toBeLessThanOrEqual(1);
++    // The pre-existing left:-9999px skip link made the RTL page overflow
++    // even when the composition fit. Keep it available on actual focus.
++    const skip = site.locator("a.skip-link");
++    await expect(skip).toHaveCSS("clip-path", "inset(50%)");
++    await site.keyboard.press("Tab");
++    await expect(skip).toBeFocused();
++    await expect(skip).toHaveCSS("clip-path", "none");
++    await expect(skip).toBeInViewport({ ratio: 1 });
++  } finally { await context.close(); }
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index cc3f865..282ed64 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -335,6 +335,9 @@ export const english = {
+   "containers.weightsHelp": "Separate whole numbers with colons. 1:4 gives 20% and 80%. Up to 12 columns.",
+   "containers.addCustom": "Add these columns",
+   "containers.applyCustom": "Apply column layout",
++  "imageBleed.toOuterEdge": "Image to outer edge",
++  "imageBleed.fullWidth": "Use full section width",
++  "imageBleed.boundaryHint": "Only the image reaches its outside edge on wide screens. Text stays within the site’s wide layout.",
+   "imageBehind.title": "Image-behind settings",
+   "imageBehind.opacity": "Copy panel opacity",
+   "imageBehind.defaultOpacity": "Default (95%)",
+@@ -1452,6 +1455,9 @@ export const french: Record<Message, string> = {
+   "containers.weightsHelp": "Séparez les nombres entiers par deux-points. 1:4 donne 20 % et 80 %. Jusqu’à 12 colonnes.",
+   "containers.addCustom": "Ajouter ces colonnes",
+   "containers.applyCustom": "Appliquer la disposition",
++  "imageBleed.toOuterEdge": "Image jusqu’au bord extérieur",
++  "imageBleed.fullWidth": "Utiliser toute la largeur de la section",
++  "imageBleed.boundaryHint": "Seule l’image atteint son bord extérieur sur un écran large. Le texte reste dans la largeur du site.",
+   "imageBehind.title": "Options de l’image en arrière-plan",
+   "imageBehind.opacity": "Opacité du fond du texte",
+   "imageBehind.defaultOpacity": "Par défaut (95 %)",
+diff --git a/frontend/src/studio/ImageTextLayout.tsx b/frontend/src/studio/ImageTextLayout.tsx
+index db415d5..3aacce6 100644
+--- a/frontend/src/studio/ImageTextLayout.tsx
++++ b/frontend/src/studio/ImageTextLayout.tsx
+@@ -37,9 +37,10 @@ const choicesForBehind = {
+   imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
+ } as const;
+ 
+-export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind }: {
++export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind, outerEdge }: {
+   mode: ImageTextMode; share: number; onMode: (mode: ImageTextMode) => void; onShare: (share: number) => void;
+   behind?: BehindFields; onBehind: (key: BehindChange, value: string) => void;
++  outerEdge?: { fullWidth: boolean; enabled: boolean; onFullWidth: () => void; onToggle: (value: boolean) => void };
+ }) {
+   const { caption, text } = useText();
+   const choices = useRef<HTMLDivElement>(null);
+@@ -81,6 +82,14 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
+         <output aria-hidden="true">{drag ?? share}%</output>
+       </label>
+     </div>}
++    {(mode === "left" || mode === "right") && outerEdge && <div className="image-text-outer-edge">
++      <label title={text("imageBleed.boundaryHint")}>
++        <input type="checkbox" disabled={!outerEdge.fullWidth} checked={outerEdge.enabled && outerEdge.fullWidth}
++          onChange={event => outerEdge.onToggle(event.target.checked)} />
++        {text("imageBleed.toOuterEdge")}
++      </label>
++      {!outerEdge.fullWidth && <button type="button" onClick={outerEdge.onFullWidth}>{text("imageBleed.fullWidth")}</button>}
++    </div>}
+     {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
+       <label>{text("imageBehind.opacity")}
+         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index e6cb6fc..5876758 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1021,6 +1021,8 @@ export function Studio(props: StudioProps) {
+   };
+ 
+   const imageText = imageTextSelection(doc, selected);
++  const imageTextPath = imageText ? parsePath(imageText.path) : undefined;
++  const imageTextProps = imageText ? getNode(doc, imageText.path)?.props ?? undefined : undefined;
+   const updateImageText = (key: string, value: string) => {
+     const latest = docRef.current;
+     if (!latest || !imageText) return;
+@@ -1234,7 +1236,13 @@ export function Studio(props: StudioProps) {
+             )}
+             {imageText && (
+               <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
+-                behind={getNode(doc, imageText.path)?.props ?? undefined} onBehind={updateImageText}
++                behind={imageTextProps} onBehind={updateImageText}
++                outerEdge={imageTextPath?.scope === "page" && imageTextPath.indexes.length === 1 ? {
++                  fullWidth: imageTextProps?.containerWidth === "full",
++                  enabled: imageTextProps?.imageTextBleed === "true",
++                  onFullWidth: () => updateImageText("containerWidth", "full"),
++                  onToggle: (value) => updateImageText("imageTextBleed", value ? "true" : ""),
++                } : undefined}
+                 onMode={(mode) => updateImageText("imageTextLayout", mode)}
+                 onShare={(share) => { if (share !== imageText.share) updateImageText("imageTextShare", String(share)); }} />
+             )}
+diff --git a/frontend/src/studio/image-text-layout.css b/frontend/src/studio/image-text-layout.css
+index 27b4a46..7830206 100644
+--- a/frontend/src/studio/image-text-layout.css
++++ b/frontend/src/studio/image-text-layout.css
+@@ -19,3 +19,7 @@
+ .image-text-behind-settings, .image-text-behind-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+ .image-text-behind-settings { gap: 5px 12px; }
+ .image-text-behind-settings select { width: auto; max-inline-size: 100%; min-block-size: 28px; font-size: inherit; }
++
++.image-text-outer-edge, .image-text-outer-edge label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
++.image-text-outer-edge input { margin: 0; accent-color: var(--accent); }
++.image-text-outer-edge button { font-size: inherit; color: var(--accent); }
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index f07f73b..16e4689 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -74,8 +74,11 @@ a { color: inherit; text-decoration: underline; }
+ 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
+ .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
+ .studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+-.skip-link { position: absolute; left: -9999px; }
+-.skip-link:focus { left: 1rem; top: 1rem; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
++.skip-link {
++  position: absolute; inset-inline-start: 1rem; inset-block-start: 1rem;
++  inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
++}
++.skip-link:focus { inline-size: auto; block-size: auto; overflow: visible; clip-path: none; white-space: normal; z-index: 100; padding: .5rem 1rem; background: #fff; color: #000; }
+ .group, .slide { --gap: var(--block-gap); }
+ .studiora-contact fieldset { display: grid; gap: .85rem; min-inline-size: 0; max-inline-size: 40rem; margin: 1rem 0; padding: 1rem; }
+ .studiora-contact label { display: grid; gap: .3em; }
+diff --git a/internal/adapters/targets/stylecss/image_text.go b/internal/adapters/targets/stylecss/image_text.go
+index 2f5ff4b..650374a 100644
+--- a/internal/adapters/targets/stylecss/image_text.go
++++ b/internal/adapters/targets/stylecss/image_text.go
+@@ -27,6 +27,10 @@ func ImageTextClasses(n design.Node) string {
+ 		if share := n.Prop("imageTextShare"); design.ValidImageTextShare(share) {
+ 			classes = append(classes, "image-text-share-"+share)
+ 		}
++
++		if (mode == "left" || mode == "right") && n.Prop("containerWidth") == "full" && n.Prop("imageTextBleed") == "true" {
++			classes = append(classes, "image-text-bleed")
++		}
+ 		if mode == "behind" {
+ 			for _, option := range [][2]string{{"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
+ 				if value := n.ImageTextBehindOption(option[0]); value != "" {
+@@ -74,7 +78,7 @@ func ImageTextCSS(d *design.Document) string {
+ 	}
+ 	sort.Ints(ordered)
+ 	for _, n := range ordered {
+-		fmt.Fprintf(&b, ".studiora-image-text.image-text-share-%d{--studiora-image-share:%d%%}\n", n, n)
++		fmt.Fprintf(&b, ".studiora-image-text.image-text-share-%d{--studiora-image-share:%d%%;--studiora-image-share-fraction:%.2f}\n", n, n, float64(n)/100)
+ 	}
+ 	return b.String()
+ }
+@@ -156,6 +160,28 @@ const imageTextCSS = `
+   }
+   .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: contents; }
+ }
++/* The shared desktop rail belongs to the full-width page section.
++   Logical grid tracks spend only the media-side gutter. No viewport units,
++   negative margins, DOM measurements, or overflow clipping are necessary. */
++@media (min-width:1024px) {
++  :is(.content,.wp-block-post-content) > .studiora-image-text.image-text-bleed {
++    --studiora-bleed-rail: var(--wide-width,var(--wp--style--global--wide-size,72rem));
++    --studiora-bleed-gutter: max(1rem,calc((100% - var(--studiora-bleed-rail)) / 2));
++    --studiora-bleed-inner: calc(100% - 2 * var(--studiora-bleed-gutter) - var(--studiora-image-gap));
++    --studiora-bleed-media: max(0px,min(calc(var(--studiora-bleed-inner) * var(--studiora-image-share-fraction,.5)),calc(var(--studiora-bleed-inner) - 16rem)));
++    display: grid; gap: 0; grid-template-rows: auto; grid-template-areas: none;
++  }
++  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-left:not(:dir(rtl)),.image-text-right:dir(rtl)) {
++    grid-template-columns: var(--studiora-bleed-gutter) var(--studiora-bleed-media) var(--studiora-image-gap) minmax(0,1fr) var(--studiora-bleed-gutter);
++  }
++  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) {
++    grid-template-columns: var(--studiora-bleed-gutter) minmax(0,1fr) var(--studiora-image-gap) var(--studiora-bleed-media) var(--studiora-bleed-gutter);
++  }
++  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-left:not(:dir(rtl)),.image-text-right:dir(rtl)) > .studiora-image-text-media { grid-area: 1 / 1 / 2 / 3; }
++  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-left:not(:dir(rtl)),.image-text-right:dir(rtl)) > .studiora-image-text-copy { grid-area: 1 / 4 / 2 / 5; }
++  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-media { grid-area: 1 / 4 / 2 / 6; }
++  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-copy { grid-area: 1 / 2 / 2 / 3; }
++}
+ @container studiora-image-text (max-width: 28.5rem) {
+   .studiora-image-text.image-text-behind[class*="image-text-focal-"] > .studiora-image-text-media img {
+     aspect-ratio: auto; object-fit: fill;
+diff --git a/internal/domain/design/image_text_test.go b/internal/domain/design/image_text_test.go
+index 5cad148..be643a5 100644
+--- a/internal/domain/design/image_text_test.go
++++ b/internal/domain/design/image_text_test.go
+@@ -39,6 +39,7 @@ func TestImageTextGroupRejectsUnsupportedValues(t *testing.T) {
+ 		{"imageTextShare", "29", "whole number from 30 to 70"},
+ 		{"imageTextShare", "71", "whole number from 30 to 70"},
+ 		{"imageTextShare", "35.8", "whole number from 30 to 70"},
++		{"imageTextBleed", "unexpected", "not a valid imageTextBleed"},
+ 	} {
+ 		d := load(t, "simple")
+ 		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup,
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index d1d1273..f425424 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -375,7 +375,7 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 				v.add(path, "%v", err)
+ 			}
+ 		}
+-		for _, key := range []string{"imageTextOpacity", "imageTextSide", "imageTextFocal"} {
++		for _, key := range []string{"imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed"} {
+ 			if n.Prop(key) != "" && n.Prop("imageTextLayout") == "" {
+ 				v.add(path, "%s belongs only to an image and text group", key)
+ 			}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 6549c93..1a1c059 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -103,7 +103,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
+ 		"imageTextLayout":  imageTextLayouts,
+ 		"imageTextOpacity": imageTextBehindOptions["imageTextOpacity"],
+ 		"imageTextSide":    imageTextBehindOptions["imageTextSide"],
+@@ -113,6 +113,7 @@ var Vocabulary = map[NodeType]Spec{
+ 		"sectionSlot":      sectionSlots,
+ 		"faqMode":          {"", "single", "multiple"},
+ 		"galleryLayout":    galleryLayouts,
++		"imageTextBleed":   {"", "true"},
+ 		"imageTextRole":    {"", "media", "copy"},
+ 		"tag":              {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+ 		"layout":           {"", "stack", "row", "constrained", "grid", "wrap"},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 6c4e016..a53fb55 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -80,6 +80,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
++	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
+ 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 21ad804..aabe010 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -200,9 +200,15 @@ func portableContent(d *design.Document) []string {
+ 	cover := imagetext.Behind()
+ 	cover.Props["anchor"] = "fresh-image-text-behind"
+ 	cover.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
++	edge := imagetext.Group("left")
++	edge.Props["anchor"] = "fresh-image-text-edge"
++	edge.Props["containerWidth"] = "full"
++	edge.Props["imageTextBleed"] = "true"
++	edge.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
+ 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
+ 		composition,
+ 		cover,
++		edge,
+ 		design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+ 		}, Children: []design.Node{
+diff --git a/tests/fresh/verify.sh b/tests/fresh/verify.sh
+index eb0a92c..62cf8ee 100755
+--- a/tests/fresh/verify.sh
++++ b/tests/fresh/verify.sh
+@@ -256,6 +256,8 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+      $imported == *'image-text-opacity-85'* && $imported == *'image-text-side-end'* &&
+      $imported == *'image-text-focal-top-right'* ]] ||
+     fail "imported native behind-image layout lost its allowed style choices"
++  [[ $imported == *'id="fresh-image-text-edge"'* && $imported == *'image-text-bleed'* ]] ||
++    fail "imported full-width native composition lost its outer-edge opt-in"
+   [[ $imported == *'section-frame-editorial'* && $imported == *'Native ready-made section'* &&
+      $imported == *'An editable section answer.'* && $imported == *'Independent authored block.'* ]] ||
+     fail "imported section lost its native markup, arrangement or independent content"
