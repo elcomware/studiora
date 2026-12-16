@@ -1,0 +1,60 @@
+diff --git a/.github/workflows/installed-alpha.yml b/.github/workflows/installed-alpha.yml
+index 75e7b55..6e46ab7 100644
+--- a/.github/workflows/installed-alpha.yml
++++ b/.github/workflows/installed-alpha.yml
+@@ -52,6 +52,12 @@ jobs:
+           set -euo pipefail
+           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+           printf 'source tree '; git rev-parse 'HEAD^{tree}'
++          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" TZ=UTC LC_ALL=C.UTF-8
++          printf 'Linux packaging source epoch %s\n' "$SOURCE_DATE_EPOCH"
++          gcc --version | sed -n '1p'
++          ld --version | sed -n '1p'
++          pkg-config --modversion gtk4 webkitgtk-6.0 glib-2.0
++          dpkg-query -W libgtk-4-dev libwebkitgtk-6.0-dev libc6
+           (cd frontend && bun install --frozen-lockfile && bun run build)
+           mkdir -p bin
+           CGO_ENABLED=1 GOARCH=amd64 go build -buildvcs=true -tags production -trimpath -ldflags="-s -w" -o bin/studiora .
+@@ -128,6 +134,16 @@ jobs:
+           $PSNativeCommandUseErrorActionPreference = $true
+           if ((git rev-parse HEAD) -ne $env:SOURCE_COMMIT) { throw 'checkout does not match the selected source SHA' }
+           Write-Output ('source tree ' + (git rev-parse 'HEAD^{tree}'))
++          # The Windows executable was reproduced using a clean CRLF checkout.
++          # This is an isolated runner checkout, not a user project directory.
++          git config --local core.autocrlf true
++          git checkout-index --all --force
++          $eol = git ls-files --eol -- main.go
++          if ($eol -notmatch 'w/crlf') { throw "Unexpected Windows checkout line endings: $eol" }
++          $epoch = [long](git show -s --format=%ct HEAD)
++          $env:SOURCE_DATE_EPOCH = $epoch.ToString([System.Globalization.CultureInfo]::InvariantCulture)
++          $packageTime = [DateTimeOffset]::FromUnixTimeSeconds($epoch).UtcDateTime
++          Write-Output "Windows packaging source epoch $epoch"
+           choco install nsis --version=3.12.0 --yes --no-progress
+           $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+           if (!(Test-Path -LiteralPath $nsis)) { throw "Missing NSIS at $nsis" }
+@@ -151,10 +167,24 @@ jobs:
+           if (!$build.Contains("vcs.revision=$env:SOURCE_COMMIT") -or !$build.Contains('vcs.modified=false')) { throw 'Missing clean exact build receipt' }
+           wails3 generate webview2bootstrapper -dir (Join-Path $PWD 'build/windows/nsis')
+           $payload = (Resolve-Path bin/studiora.exe).Path
++          $bootstrapper = (Resolve-Path build/windows/nsis/MicrosoftEdgeWebview2Setup.exe).Path
++          Get-FileHash -Algorithm SHA256 -LiteralPath $nsis,$payload,$bootstrapper | Format-List Hash, Path
++          # NSIS copies input file timestamps into the installer. Normalize
++          # the two bundled payloads and require two independent invocations
++          # to produce the same full setup hash before testing installation.
++          (Get-Item -LiteralPath $payload).LastWriteTimeUtc = $packageTime
++          (Get-Item -LiteralPath $bootstrapper).LastWriteTimeUtc = $packageTime
++          $setup = Join-Path $PWD 'bin/studiora-amd64-installer.exe'
++          $observed = @()
+           Push-Location build/windows/nsis
+           try {
+-            & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_AMD64_BINARY=$payload" project.nsi
++            for ($run = 1; $run -le 2; $run++) {
++              & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_AMD64_BINARY=$payload" project.nsi
++              $observed += (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash
++            }
+           } finally { Pop-Location }
++          if ($observed[0] -ne $observed[1]) { throw 'Two deterministic setup builds did not match' }
++          Write-Output "Repeated Windows setup SHA256: $($observed[0])"
+       - name: Verify per-user Windows install and actual WebView2 save and reopen
+         shell: pwsh
+         run: |
