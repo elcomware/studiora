@@ -13,7 +13,18 @@ test("a published fade hero removes inactive actions from the tab order without 
   await track.focus();
   await page.keyboard.press("Tab");
   await expect(first.getByRole("link", { name: "Read the story" })).toBeFocused();
+  await expect(second).toHaveCSS("visibility", "hidden");
+  // Observe the incoming slide in the same key event, without a settling
+  // frame. Tabbing immediately must not race the crossfade.
+  await second.evaluate(slide => {
+    document.addEventListener("keydown", function record(e) {
+      if (e.key !== "ArrowRight") return;
+      document.removeEventListener("keydown", record);
+      slide.setAttribute("data-visibility-on-arrow", getComputedStyle(slide).visibility);
+    });
+  });
   await page.keyboard.press("ArrowRight");
+  await expect(second).toHaveAttribute("data-visibility-on-arrow", "visible");
   await expect(second).toHaveClass(/is-current/);
   await expect(track).toBeFocused();
   await page.keyboard.press("Tab");
