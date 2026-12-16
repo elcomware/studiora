@@ -92,7 +92,7 @@ test("a bare Alt reveals tab letters, and a key tip opens the named tab", async 
   await page.keyboard.press("Alt");
   await expect(keyTip).toBeVisible();
   const key = await keyTip.textContent();
-  expect(key).toMatch(/^[A-Z]$/);
+  expect(key).toBe("I"); // The former Insert tab keeps its established key tip.
   await page.keyboard.press(key!.toLowerCase());
   await expect(insert).toHaveAttribute("aria-selected", "true");
   await expect(insert).toBeFocused();

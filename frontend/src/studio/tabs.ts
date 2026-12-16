@@ -1428,10 +1428,13 @@ function baseTabs(ctx: TabContext): Tab[] {
   ];
 
   if (node && p) {
+    const tableSelection = tableAt(doc, selected);
+    const insideTable = !!tableSelection && tableSelection.row >= 0;
     tabs.push({
       id: "format",
       label: "Format",
       contextual: true,
+      contextRelevant: !insideTable,
       groups: [
         {
           label: "Arrange",
@@ -1562,6 +1565,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         id: "editor",
         label: "Editor",
         contextual: true,
+        contextRelevant: !insideTable,
         groups: [
           {
             label: "Inline",
@@ -1621,8 +1625,8 @@ function baseTabs(ctx: TabContext): Tab[] {
         ],
       });
     }
-    const t = tableAt(doc, selected);
-    if (t) tabs.push(tableDesignTab(ctx, t.table), tableTab(ctx, t));
+    if (tableSelection) tabs.push(tableDesignTab(ctx, tableSelection.table),
+      { ...tableTab(ctx, tableSelection), contextRelevant: insideTable });
   }
   // Keep stable contextual tab IDs for the command finder. The ribbon
   // displays them only when the current element supports their controls.
@@ -2127,5 +2131,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
   ] };
   return [general, containerTab, content, premade, pageTab, postTab, get("menu"), regionsTab(ctx, selected),
     ...(ctx.viewGroups ? [{ id: "view", label: "View", groups: ctx.viewGroups }] : []),
-    ...regionEntries.map(([id]) => get(id)), ...["format", "editor", "table-design", "table"].map(get)];
+    ...["format", "table-design", "table"].map(get),
+    ...regionEntries.filter(([id]) => id !== "body").map(([id]) => get(id)),
+    get("editor"), get("body")];
 }

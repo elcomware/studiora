@@ -51,10 +51,18 @@ export type Tab = {
   empty?: string;
 };
 
-// Keep explicitly opened regions available. Selection-only placeholders
-// stay in the command finder but do not take space in the ribbon.
+// Tabs are supplied in contextual priority order. Keep an explicitly
+// opened context, then offer the most relevant remaining tools without
+// widening the ribbon. All commands remain in the command finder.
 export function visibleRibbonTabs(tabs: Tab[], active: string): Tab[] {
-  return tabs.filter((tab) => tab.contextRelevant !== false || (tab.id === active && !tab.empty));
+  const available = tabs.filter((tab) => tab.contextRelevant !== false || (tab.id === active && !tab.empty));
+  const contextual = available.filter((tab) => tab.contextual &&
+    tab.groups.some((group) => !group.hidden && group.commands.length > 0));
+  const current = contextual.find((tab) => tab.id === active);
+  const chosen = current
+    ? [current, ...contextual.filter((tab) => tab !== current).slice(0, 1)]
+    : contextual.slice(0, 2);
+  return available.filter((tab) => !tab.contextual || chosen.includes(tab));
 }
 
 export function Ribbon(props: {

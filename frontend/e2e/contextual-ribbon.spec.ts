@@ -67,6 +67,8 @@ test("reveals only applicable element tabs and returns to the workspace on desel
   await expect(format).toBeVisible();
   await expect(editor).toBeVisible();
   await expect(table).toHaveCount(0);
+  await expect(ribbon.locator('[role="tab"].contextual')).toHaveCount(2);
+  await expect(ribbon.getByRole("tab", { name: "General", exact: true })).toHaveAttribute("aria-selected", "true");
   await format.click();
   await page.getByRole("button", { name: "Clear selection" }).click();
   await expect(format).toHaveCount(0);
@@ -98,6 +100,9 @@ test("View controls the canvas directly and table design stays separate from str
   await command("insert-table").click();
   await canvas.getByRole("cell", { name: "Monday", exact: true }).click();
   await expect(tab("Table Design")).toBeVisible();
+  await expect(tab("Table Layout")).toBeVisible();
+  await expect(ribbon.locator('[role="tab"].contextual')).toHaveCount(2);
+  await expect(tab("Components")).toHaveAttribute("aria-selected", "true");
   await tab("Table Design").click();
   await expect(command("row-below")).toHaveCount(0);
   const headers = canvas.locator("figure.table th");
