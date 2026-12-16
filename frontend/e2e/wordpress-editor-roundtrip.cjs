@@ -45,15 +45,22 @@ assert.match(postID, /^\d+$/);
       const slider = sliderHero?.innerBlocks[1]?.innerBlocks.find((b) => b.name === "core/group" && b.attributes.className?.includes("studiora-slideshow"));
       const slides = slider?.innerBlocks[0]?.innerBlocks;
       const secondSlideTitle = slides?.[1]?.innerBlocks.find((b) => b.name === "core/heading");
+      // WordPress 7.2 keeps the imported Custom HTML fragment in the native
+      // block's raw markup, not necessarily in its local editing attribute.
+      const formMarkup = form ? wp.blocks.serialize([form]) : "";
       const validHero = Boolean(formHero?.isValid && sliderHero?.isValid && formTitle?.isValid && form?.isValid &&
         slider?.isValid && slides?.length === 2 && slides.every((b) => b.name === "core/group" && b.isValid) &&
-        secondSlideTitle?.isValid && form.attributes.content?.includes('data-name-label="Your full name"'));
+        secondSlideTitle?.isValid && formMarkup.includes('data-name-label="Your full name"'));
       const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
         presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
         preset.attributes.className?.includes("section-frame-editorial"));
       if (!image?.isValid || !details?.isValid || !nested?.isValid || !section?.isValid ||
           !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid || !validPreset || !validHero) {
-        throw Error("Imported native blocks, image-and-text slots or ready-made section was missing or invalid");
+        throw Error("Imported native block validation failed: " + JSON.stringify({
+          image: !!image?.isValid, details: !!details?.isValid, imageText: !!section?.isValid,
+          readyMadeSection: validPreset, hero: validHero, heroForm: !!form?.isValid,
+          formMarkupKept: formMarkup.includes('data-name-label="Your full name"'), heroSlides: slides?.length ?? 0,
+        }));
       }
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       if (html(image.attributes.caption) !== "Harbour at sunrise" || html(nested.attributes.content) !== "Ships in two days.") {
@@ -94,9 +101,12 @@ assert.match(postID, /^\d+$/);
       const slider = sliderHero?.innerBlocks[1]?.innerBlocks.find((b) => b.name === "core/group" && b.attributes.className?.includes("studiora-slideshow"));
       const slides = slider?.innerBlocks[0]?.innerBlocks;
       const secondSlideTitle = slides?.[1]?.innerBlocks.find((b) => b.name === "core/heading");
+      // WordPress 7.2 keeps the imported Custom HTML fragment in the native
+      // block's raw markup, not necessarily in its local editing attribute.
+      const formMarkup = form ? wp.blocks.serialize([form]) : "";
       const validHero = Boolean(formHero?.isValid && sliderHero?.isValid && formTitle?.isValid && form?.isValid &&
         slider?.isValid && slides?.length === 2 && slides.every((b) => b.name === "core/group" && b.isValid) &&
-        secondSlideTitle?.isValid && form.attributes.content?.includes('data-name-label="Your full name"'));
+        secondSlideTitle?.isValid && formMarkup.includes('data-name-label="Your full name"'));
       const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
         presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
         preset.attributes.className?.includes("section-frame-editorial"));
