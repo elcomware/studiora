@@ -67,6 +67,10 @@ pass "WooCommerce renders both pricing periods and the shared scoped feature row
 [[ $single == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Gallery pier"'*'Native gallery pier caption'* ]] ||
   fail "WooCommerce did not preserve the native gallery photos and captions in authored order"
 pass "WooCommerce renders the Gallery fallback photos and captions in authored order"
+[[ $single == *'divider-style-double'* && $single == *'id="fresh-double-rule"'* &&
+   $single == *'An authored divider caption'* ]] ||
+  fail "WooCommerce did not preserve the native divider and editable caption"
+pass "WooCommerce renders the native Divider fallback without an order"
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

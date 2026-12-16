@@ -224,6 +224,7 @@ func portableContent(d *design.Document) []string {
 		heroSliderFixture(),
 		pricingFixture(),
 		galleryFixture(),
+		dividerFixture(),
 	)
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft

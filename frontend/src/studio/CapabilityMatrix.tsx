@@ -19,6 +19,7 @@ const features: Record<string, Message> = {
   "tokens.scrollToTop": "export.capabilityBackToTop",
   "node.contact-form": "export.capabilityContact",
   "section.gallery": "export.capabilityGallery",
+  "element.dividerGallery": "dividers.title",
 };
 
 const states: Record<string, Message> = {

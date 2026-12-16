@@ -43,6 +43,7 @@ const captions: Record<string, string> = {
   "Shapes…": "Formes…",
   "Wave": "Vague",
   "Wave divider": "Séparateur ondulé",
+  "Dividers gallery": "Galerie de séparateurs",
   "wave": "Ondulé",
   "Flag": "Drapeau",
   "Circle": "Cercle",

@@ -85,7 +85,26 @@ func (w *blockWriter) quote(n design.Node) {
 func (w *blockWriter) separator(n design.Node) {
 	attrs := map[string]any{}
 	class := "wp-block-separator has-alpha-channel-opacity"
-	if s := n.Prop("style"); s != "" {
+	if n.DividerRecipe() {
+		kind := n.Prop("dividerKind")
+		// Keep authored center content in ordinary editable blocks if the
+		// destination cannot express the decorative composition.
+		switch kind {
+		case "text":
+			w.node(design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": n.Prop("dividerText")}})
+		case "icon":
+			w.node(design.Node{Type: design.NodeIcon, Props: map[string]string{"name": n.Prop("dividerIcon")}})
+		case "image":
+			w.node(design.Node{Type: design.NodeImage, Props: map[string]string{"src": n.Prop("dividerImage")}})
+		}
+		align := n.Prop("dividerAlign")
+		if align == "" {
+			align = "center"
+		}
+		extra := "studiora-divider divider-style-" + n.DividerStyle() + " divider-align-" + align
+		attrs["className"] = extra
+		class = join(class, extra)
+	} else if s := n.Prop("style"); s != "" {
 		attrs["className"] = "is-style-" + s
 		class += " is-style-" + s
 	}

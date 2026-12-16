@@ -1,0 +1,14 @@
+.divider-gallery { display: grid; gap: 10px; }
+.divider-gallery-filter, .divider-gallery-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); gap: 8px; }
+.divider-gallery-cards { display: grid; grid-template-columns: repeat(auto-fill,minmax(125px,1fr)); align-content: start; gap: 6px; max-block-size: 38vh; overflow: auto; padding: 4px; }
+.divider-gallery-cards button { display: grid; gap: 5px; padding: 5px; text-align: start; background: var(--surface); color: inherit; border: 1px solid var(--line); }
+.divider-gallery-cards button[aria-pressed="true"] { border-color: var(--pressed-line); background: var(--pressed); }
+.divider-gallery-cards button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.divider-card-swatches, .divider-selected-swatches { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.divider-swatch { display: grid; place-content: center stretch; overflow: hidden; padding: 5px; min-block-size: 25px; }
+.divider-swatch > .studiora-divider { min-inline-size: 0; }
+.divider-card-swatches .divider-swatch-space, .divider-card-swatches .divider-kind-shape { max-height: 20px; }
+.divider-swatch-space { width: 100%; min-height: 3px; max-height: 48px; }
+.divider-selected-swatches { gap: 4px; margin-block: 3px 8px; }
+.divider-selected-swatches .divider-swatch { min-block-size: 60px; padding: 8px; }
+.divider-gallery .divider-detail > label { align-content: start; }

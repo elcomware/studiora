@@ -148,3 +148,48 @@ func TestEveryRegisteredTargetDeclaresAndHandlesGallery(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryRegisteredTargetHandlesDividerRecipes(t *testing.T) {
+	for _, target := range registeredTargets(t) {
+		info := target.Info()
+		t.Run(info.ID, func(t *testing.T) {
+			src := source(t)
+			src.Live = false
+			p := &src.Design.Pages[0]
+			at := designPath(p, len(p.Nodes))
+			p.Nodes = append(p.Nodes,
+				design.Node{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "text", "dividerText": "Authored divider center"}},
+				design.Node{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "line", "dividerStyle": "double", "anchor": "portable-divider"}},
+			)
+			var support, note string
+			for _, cap := range info.Capabilities {
+				if cap.Feature == "element.dividerGallery" {
+					support, note = string(cap.Support), cap.Note
+				}
+			}
+			output := compile(t, target, src)
+			var disposition string
+			for _, issue := range compatibility(target, src) {
+				if issue.Path == at && issue.Message == note {
+					disposition = issue.Disposition
+				}
+			}
+			textRetained := strings.Contains(output.markup, "Authored divider center")
+			switch info.ID {
+			case "html":
+				if support != "native" || !textRetained || !strings.Contains(output.markup, `data-divider-style="double"`) || disposition != "" {
+					t.Fatal("Static must render the authored divider without a fallback")
+				}
+			case "wordpress", "woocommerce":
+				if support != "emulated" || !textRetained || !strings.Contains(output.markup, "wp:separator") ||
+					!strings.Contains(output.markup, "divider-style-double") || disposition != "fallback" {
+					t.Fatal("destination must preserve the rule, separately editable center content and fallback note")
+				}
+			case "drupal":
+				if support != "none" || textRetained || disposition != "omitted" {
+					t.Fatal("theme-only target must name the content omission")
+				}
+			}
+		})
+	}
+}

@@ -501,3 +501,17 @@ the authored scope appears as a single export capability. WordPress and
 WooCommerce keep editable native Images in order, without the five layouts,
 crop or viewer; Drupal reports the omitted gallery content. Stock exact
 candidate and native window checks are required before merge.
+
+
+#### DEV-DIV-01–05/08 candidate: Divider gallery
+
+Elements → Dividers offers sixty distinct site-coloured specimens in six
+families with light/dark samples and keyboard comparison. Cancel does not
+write. Insertion and replacement are undoable; compatible authored
+dimensions, margin and tones survive replacement. Static output includes
+native/decorative semantics, responsive spacing, shaped edges and typed
+text/icon/local-image centers without scripts. Old separators and waves
+are unchanged. Destination reports describe native WordPress/Woo
+Separator and base Spacer fallback with separately editable center
+content, and Drupal theme-only omission. Hosted and installed-alpha
+verification are separate.

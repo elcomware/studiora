@@ -10,6 +10,7 @@ import sys
 from time import monotonic, sleep
 
 import pyatspi
+from gi.repository import GLib
 from Xlib import X, display, protocol
 
 from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
@@ -78,6 +79,72 @@ def click_at_visible_bounds(pid, name, roles):
         send("click", "1")
     finally:
         d.close()
+
+
+
+def named_visible(app, check):
+    for node in tree():
+        try:
+            if check(node.name or "") and visible(node):
+                return True
+        except GLib.GError as error:
+            # Changing tabs may retire a WebKit accessibility object while
+            # the actual application remains alive. Never hide an app exit.
+            if app.poll() is not None or "The application no longer exists" not in str(error):
+                raise
+    return False
+
+
+def divider_gallery_case(app, binary, log, project, baseline):
+    roles = BUTTONS | {"combo box", "toggle button"}
+    click_at_visible_bounds(app.pid, "Elements", roles | {"page tab", "tab"})
+    if not named_visible(app, lambda name: name == "Dividers gallery"):
+        has = lambda label: named_visible(app, lambda name: name == label)
+        if not has("Dividers") and has("More groups"):
+            click("More groups")
+        if has("Dividers"):
+            click("Dividers")
+    click_at_visible_bounds(app.pid, "Dividers gallery", roles)
+    click_at_visible_bounds(app.pid, "Double rule", roles)
+    wait(lambda n: n.name == "Insert divider" and visible(n), "ready divider preview", timeout=12)
+    if json.loads(project.read_text())["revision"] != baseline["revision"]:
+        raise AssertionError("Previewing a divider unexpectedly wrote the project")
+    click_at_visible_bounds(app.pid, "Insert divider", roles)
+    expires = monotonic() + 12
+    while named_visible(app, lambda name: name == "Insert divider") and monotonic() < expires:
+        sleep(.15)
+    if named_visible(app, lambda name: name == "Insert divider"):
+        raise AssertionError("Applying the divider did not dismiss its gallery")
+    d, window, event = close_target(app.pid)
+    try:
+        window.send_event(event, event_mask=0, propagate=False)
+        d.sync()
+    finally:
+        d.close()
+    if app.wait(timeout=25):
+        raise AssertionError("Native close did not preserve the divider")
+    saved = json.loads(project.read_text())
+    if saved["revision"] <= baseline["revision"] or '"dividerStyle": "double"' not in json.dumps(saved):
+        raise AssertionError("No exact double divider on disk after normal close")
+    reopened = subprocess.Popen([binary], stdout=log, stderr=log)
+    try:
+        click(PROJECT, prefix=True)
+        click("Open Studio")
+        wait(lambda n: n.name == "Find an element" and visible(n), "reopened native Structure", timeout=15)
+        if reopened.poll() is not None:
+            raise AssertionError("The native project did not reopen")
+        restored = json.loads(project.read_text())
+        if '"dividerStyle": "double"' not in json.dumps(restored):
+            raise AssertionError("Divider changed on native reopen")
+    finally:
+        if reopened.poll() is None:
+            reopened.terminate()
+            try:
+                reopened.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                reopened.kill()
+                reopened.wait()
+    print("Native Divider gallery previewed without writing, inserted the double rule, and saved and reopened.", flush=True)
 
 
 def fixture_headings(value):
@@ -167,12 +234,13 @@ def main():
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
+            if "--divider-gallery" in sys.argv[3:]:
+                divider_gallery_case(app, sys.argv[1], log, project, baseline)
+                return
             if "--section-library" in sys.argv[3:]:
                 click_at_visible_bounds(app.pid, "Components", BUTTONS | {"page tab", "tab", "toggle button"})
-                def matches():
-                    return any((n.name or "").startswith("Section library") and visible(n) for n in tree())
-                if not matches():
-                    has_fold = lambda label: any(n.name == label and visible(n) for n in tree())
+                if not named_visible(app, lambda name: name.startswith("Section library")):
+                    has_fold = lambda label: named_visible(app, lambda name: name == label)
                     if not has_fold("Ready-made sections") and has_fold("More groups"):
                         click("More groups")
                     if has_fold("Ready-made sections"):

@@ -267,6 +267,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     fail "imported pricing lost editable billing rows or the semantic shared feature"
   [[ $imported == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Gallery pier"'*'Native gallery pier caption'* ]] ||
     fail "imported gallery did not preserve native photo order, alt or caption"
+  [[ $imported == *'divider-style-double'* && $imported == *'id="fresh-double-rule"'* &&
+     $imported == *'An authored divider caption'* && $imported == *'height:36px'* ]] ||
+    fail "imported divider did not preserve its native separator, caption and base spacing"
   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
       fail "native Image and Details blocks did not round-trip through the block editor"
@@ -289,6 +292,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     [[ $edited == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Edited gallery pier"'*'Edited native gallery pier caption'* ]] ||
       fail "gallery caption, alternative text or photo order did not survive WordPress edit"
     pass "native Gallery fallback images edit, save and reopen in WordPress"
+    [[ $edited == *'id="fresh-double-rule"'* && $edited == *'Edited native divider caption'* ]] ||
+      fail "native divider caption did not survive WordPress edit"
+    pass "native Divider separator, caption and spacer import and edit in WordPress"
   fi
   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
     fail "the imported draft is public"

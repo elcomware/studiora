@@ -6,6 +6,7 @@ Generated from the application registry. This describes the destination export, 
 
 | Feature | WordPress | Static HTML | WooCommerce | Drupal |
 | --- | --- | --- | --- | --- |
+| `element.dividerGallery` | emulated | native | emulated | none |
 | `node.area` | emulated | native | emulated | none |
 | `node.breadcrumbs` | emulated | native | emulated | none |
 | `node.button` | native | native | native | none |
