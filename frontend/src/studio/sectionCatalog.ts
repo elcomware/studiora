@@ -1,5 +1,5 @@
-import { alternateLanguage, primaryLanguage, type DNode, type Doc, type Props } from "./doc";
-import { heroDestination } from "./heroPatternModel";
+import { primaryLanguage, type DNode, type Doc, type Props } from "./doc";
+import { heroDestination, heroSecondaryDestinations, type HeroExtras } from "./heroPatternModel";
 import type { FAQMode, HeroComposition, SectionCategory, SectionFrame } from "./sectionModel";
 
 type Pair = readonly [string, string];
@@ -33,17 +33,6 @@ function findLogo(nodes: DNode[] | null | undefined): DNode | undefined {
     const nested = findLogo(node.children);
     if (nested) return nested;
   }
-}
-
-type HeroExtras = { badge?: string; secondaryPage?: string };
-
-export function heroSecondaryDestinations(doc: Doc, pageId: string) {
-  const active = doc.pages?.find(page => page.id === pageId);
-  if (!active) return [];
-  const locale = alternateLanguage(doc, active);
-  const primary = heroDestination(doc, pageId);
-  return (doc.pages ?? []).filter(page => page.id !== pageId && page.id !== primary?.id
-    && page.status === "publish" && alternateLanguage(doc, page) === locale);
 }
 
 export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string, gallery = false): DNode {

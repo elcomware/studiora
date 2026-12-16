@@ -163,3 +163,90 @@ test("the editor preserves authored heights on empty sections, matching the actu
     expect.soft(authored, anchor).toBeCloseTo(tall, 1);
   }
 });
+
+test("a cinematic Hero can take optional authored badge text and a distinct action without an early project write", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Cinematic badge and actions");
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const picker = page.getByRole("dialog", { name: "Hero patterns", exact: true });
+  const chooser = page.getByRole("dialog", { name: "Section library", exact: true });
+  let saves = 0;
+  let uploads = 0;
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && path.endsWith("/call/119752117")) uploads++;
+    if (request.method() === "POST" && path.endsWith("/call/2022586983")) saves++;
+  });
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "section-library", "Ready-made sections");
+  await chooser.getByRole("button", { name: "Browse cinematic and other hero patterns", exact: true }).press("Enter");
+  await picker.getByText("Badge and secondary action", { exact: true }).click();
+  await picker.getByRole("textbox", { name: "Badge text", exact: true }).fill("OPEN STUDIO WEEK");
+  const second = picker.getByRole("combobox", { name: "Secondary destination", exact: true });
+  await expect(second.getByRole("option", { name: "About", exact: true })).toHaveCount(0);
+  await second.selectOption("contact");
+  await expect(canvas.getByText("OPEN STUDIO WEEK", { exact: true })).toHaveCount(0);
+  expect({ uploads, saves }).toEqual({ uploads: 0, saves: 0 });
+
+  await picker.getByRole("button", { name: /^Cinematic video/ }).press("Enter");
+  await expect(picker).toBeHidden();
+  const hero = canvas.locator('section[data-studiora="page:home/0"]');
+  const badge = hero.getByText("OPEN STUDIO WEEK", { exact: true });
+  await expect(hero.getByRole("heading", { name: "Make space for what matters" })).toBeVisible();
+  await expect(badge).toHaveCount(1);
+  await expect(hero.getByText("A new perspective", { exact: true })).toHaveCount(0);
+  await expect(hero.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("href", /about/);
+  await expect(hero.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", /contact/);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect({ uploads, saves }).toEqual({ uploads: 2, saves: 1 });
+  await badge.click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("OPEN PRINT SESSIONS");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(hero.getByText("OPEN PRINT SESSIONS", { exact: true })).toHaveCount(1);
+  await expect(hero.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", /contact/);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  for (const [format, artifact] of [[/^WordPress/, /wordpress-content-.*\.zip/], [/^Static HTML/, /html-site-.*\.zip/]] as const) {
+    await exports.getByRole("radio", { name: format }).check();
+    await exports.getByRole("button", { name: "Export", exact: true }).click();
+    await expect(exports.getByText(artifact)).toBeVisible();
+  }
+});
+
+test("French Hero options fit and cancel by keyboard at laptop width", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Choix du bandeau");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const components = page.getByRole("tab", { name: "Composants", exact: true });
+  await page.keyboard.press("Alt");
+  await expect(components.locator("[data-ribbon-keytip]")).toHaveText("I");
+  await page.keyboard.press("i");
+  const command = page.locator('[data-command="hero-patterns"]');
+  if (!await command.isVisible()) {
+    const sections = page.getByRole("button", { name: "Sections prédéfinies", exact: true });
+    if (!await sections.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).press("Enter");
+    await sections.press("Enter");
+  }
+  await command.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Compositions de bannière", exact: true });
+  const controls = picker.getByRole("group", { name: "Badge et action secondaire", exact: true });
+  await picker.getByText("Badge et action secondaire", { exact: true }).press("Enter");
+  await expect(controls.getByRole("textbox", { name: "Texte du badge" })).toBeVisible();
+  await controls.getByRole("textbox", { name: "Texte du badge" }).fill("Portes ouvertes");
+  const options = controls.getByRole("combobox", { name: "Destination secondaire" });
+  await expect(options.getByRole("option", { name: "Aucune action secondaire" })).toHaveCount(1);
+  await options.selectOption("contact");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(page.frameLocator("iframe.canvas").getByText("Portes ouvertes", { exact: true })).toHaveCount(0);
+});

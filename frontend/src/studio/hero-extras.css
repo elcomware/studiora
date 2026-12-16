@@ -1,0 +1,10 @@
+.hero-extras { min-inline-size: 0; }
+.hero-extras > summary { cursor: pointer; font-weight: 600; }
+.hero-extras-fields {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr));
+  gap: 8px 12px; margin: 6px 0 0; padding: 0; border: 0; min-inline-size: 0;
+}
+.hero-extras-fields label { display: grid; gap: 4px; min-inline-size: 0; }
+.hero-extras-fields :is(select,input) { min-inline-size: 0; inline-size: 100%; }
+.hero-extras-warning { grid-column: 1 / -1; margin: 0; }
+.hero-pattern-picker > .hero-extras { margin-block-end: 12px; }

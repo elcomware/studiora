@@ -6,6 +6,23 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## M1 automated native desktop and stock import (16 December 2026)
+
+The [disposable Linux WebKitGTK run](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933)
+tested probe `a47c319` against `9e9ee1f`. One real desktop session chose
+the project folder through the OS picker, created a WordPress project with
+Simple business, edited Home, added and published a page under About,
+served both pages to a guest in live WordPress, stopped that preview,
+and exported portable WordPress and Static HTML files from File → Export.
+The same probe verified both archives and closed the editor normally.
+The runner then installed the actual native-exported theme and its separate
+content ZIP on a clean stock WordPress instance. The edited Home and the
+published About submenu rendered there without Studio or its companion.
+
+This is uninterrupted **automated desktop** evidence, not a human manual
+acceptance run, Windows evidence, or a check of the final installer bytes.
+The manual M1 criterion remains open.
+
 ## Step 0: draft authoring checkpoint (15 December 2026)
 
 - [Draft PR #19](https://github.com/elcomware/studiora/pull/19)

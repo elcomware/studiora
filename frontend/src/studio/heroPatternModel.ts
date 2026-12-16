@@ -3,6 +3,7 @@ import { alternateLanguage, primaryLanguage, type DNode, type Doc, type Props } 
 export const heroPatternIds = ["cinematic", "split", "editorial", "centered", "statement"] as const;
 export type HeroPatternId = (typeof heroPatternIds)[number];
 type HeroMedia = { poster?: string; video?: string };
+export type HeroExtras = { badge?: string; secondaryPage?: string };
 
 const examples = {
   en: {
@@ -85,14 +86,25 @@ export function heroDestination(doc: Doc, pageId: string) {
   return destination.find((page) => !page.home) ?? destination[0];
 }
 
+export function heroSecondaryDestinations(doc: Doc, pageId: string) {
+  const active = doc.pages?.find(page => page.id === pageId);
+  if (!active) return [];
+  const locale = alternateLanguage(doc, active);
+  const primary = heroDestination(doc, pageId);
+  return (doc.pages ?? []).filter(page => page.id !== pageId && page.id !== primary?.id
+    && page.status === "publish" && alternateLanguage(doc, page) === locale);
+}
+
 // Patterns are new ordinary design nodes. This function owns no document
 // mutations or upload; it receives project-local references after upload.
-export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, media: HeroMedia = {}): DNode {
+export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, media: HeroMedia = {}, extras: HeroExtras = {}): DNode {
   const active = doc.pages?.find(({ id }) => pageId === id);
   const language = active?.language || primaryLanguage(doc);
   const copy = language.split("-")[0].toLowerCase() === "fr" ? examples.fr : examples.en;
   const { overline, title, body } = copy[id];
   const target = heroDestination(doc, pageId);
+  const secondaryPage = extras.secondaryPage && heroSecondaryDestinations(doc, pageId).find(page => page.id === extras.secondaryPage);
+  const badge = extras.badge?.trim();
   const palette = (doc.tokens.colors ?? []).map((color) => ({ ...color, tone: luminance(color.value) })).sort((a, b) => a.tone - b.tone);
   const dark = palette[0], light = palette[palette.length - 1];
   const suitableTint = dark && light && light.tone > 0.70 && dark.tone < 0.12;
@@ -100,13 +112,14 @@ export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, med
   const foreground = suitableTint ? light.slug : undefined;
   const secondary = suitableTint ? [...palette].reverse().find(({ tone }) => tone < 0.12)?.slug ?? shadow : undefined;
   const content = group({ layout: "stack", gap: "1.05rem", maxWidth: id === "cinematic" ? "43rem" : "47rem" },
-    { type: "paragraph", props: { text: overline, fontSize: "0.78rem", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase" } },
+    { type: "paragraph", props: { text: badge || overline, fontSize: "0.78rem", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase" } },
     {
       type: "heading",
       props: { text: title, level: "2", fontSize: id === "editorial" ? "2.5rem" : "2.2rem", "fontSize@desktop": id === "editorial" ? "4.3rem" : "3.6rem", lineHeight: "1.08" },
     },
     { type: "paragraph", props: { text: body, fontSize: "1.05rem", lineHeight: "1.55", maxWidth: "33rem" } },
     { type: "button", props: { text: copy.cta, style: id === "cinematic" && suitableTint ? "outline" : "fill", ...(target ? { page: target.id } : { url: "#" }) } },
+    ...(secondaryPage ? [{ type: "button" as const, props: { text: secondaryPage.title, page: secondaryPage.id, style: "outline" } }] : []),
   );
   const section: Props = { tag: "section", layout: "stack", gap: "0", padding: "2.5rem 1.25rem", "padding@desktop": "4.75rem 3rem" };
   if (id === "cinematic") {
