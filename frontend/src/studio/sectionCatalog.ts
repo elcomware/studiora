@@ -89,6 +89,9 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
       break;
     case "hero":
       switch (heroComposition) {
+        case "text":
+          body = [];
+          break;
         case "form":
           body = [{ type: "contact-form", props: {
             nameLabel: french ? "Nom" : "Name",
@@ -135,8 +138,69 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
   }
   return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame,
     ...(category === "faq" ? { faqMode } : {}), ...(category === "pricing" && pricingData ? { pricingData } : {}) }, [
-    slot("lead", lead), slot("body", body), ...(link.length ? [slot("action", link)] : []),
+    slot("lead", lead),
+    ...(category === "hero" && heroComposition === "text" ? [] : [slot("body", body)]),
+    ...(link.length ? [slot("action", link)] : []),
   ]);
+}
+
+// Compare the entire slot with a fresh built-in, not just its node type
+// or a sample marker. Any changed text, asset, style, or extra node means
+// it belongs to the author and cannot be replaced here.
+function orderedValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(orderedValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, child]) => [key, orderedValue(child)]));
+  }
+  return value;
+}
+const bodiesOf = (node: DNode) => (node.children ?? []).filter(child => child.props?.sectionSlot === "body");
+
+export function heroCompositionState(doc: Doc, pageId: string, node: DNode): { composition: HeroComposition; replaceable: boolean; canKeepBody: boolean } {
+  const slots = bodiesOf(node);
+  const body = slots[0]?.children ?? [];
+  const composition = slots.length === 0 ? "text" : body.length === 1 && body[0].type === "contact-form" ? "form" :
+    body.length === 1 && body[0].type === "slideshow" ? "slider" : "standard";
+  const leads = (node.children ?? []).filter(child => child.props?.sectionSlot === "lead");
+  if (node.type !== "group" || node.props?.sectionCategory !== "hero" || slots.length > 1 ||
+      (slots.length === 1 && slots[0].type !== "group") || leads.length !== 1 || leads[0].type !== "group") {
+    return { composition, replaceable: false, canKeepBody: false };
+  }
+  const expected = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", composition));
+  const replaceable = JSON.stringify(orderedValue(slots)) === JSON.stringify(orderedValue(expected));
+  return { composition, replaceable, canKeepBody: !replaceable && slots.length === 1 };
+}
+
+export function changeUnmodifiedHeroComposition(doc: Doc, pageId: string, node: DNode, choice: HeroComposition): DNode | null {
+  const state = heroCompositionState(doc, pageId, node);
+  if (node.props?.sectionCategory !== "hero" || !state.replaceable) return null;
+  if (choice === state.composition) return node;
+  const [body] = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", choice));
+  const children = [...(node.children ?? [])];
+  const index = children.findIndex(child => child.props?.sectionSlot === "body");
+  const lead = children.findIndex(child => child.props?.sectionSlot === "lead");
+  children.splice(index < 0 ? lead + 1 : index, index < 0 ? 0 : 1, ...(body ? [body] : []));
+  return { ...node, children };
+}
+
+/** Change the main preset while keeping an authored body as an editable,
+ * ordinary full-width child. Never distribute, duplicate or flatten its tree. */
+export function changeHeroCompositionKeepingAuthoredBody(doc: Doc, pageId: string, node: DNode, choice: HeroComposition): DNode | null {
+  const state = heroCompositionState(doc, pageId, node);
+  if (state.replaceable) return changeUnmodifiedHeroComposition(doc, pageId, node, choice);
+  if (!state.canKeepBody) return null;
+  if (state.composition === choice) return node;
+  const children = [...(node.children ?? [])];
+  const index = children.findIndex(child => child.props?.sectionSlot === "body");
+  const [authored] = children.splice(index, 1);
+  const props = { ...authored.props };
+  delete props.sectionSlot;
+  const lead = children.findIndex(child => child.props?.sectionSlot === "lead");
+  const [main] = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", choice));
+  if (main) children.splice(lead + 1, 0, main);
+  children.push({ ...authored, props });
+  return { ...node, children };
 }
 
 export function sectionPreview(doc: Doc, pageId: string, node: DNode, original: boolean): Doc | undefined {

@@ -14,12 +14,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -133,6 +135,9 @@ func TestStudioInBrowser(t *testing.T) {
 	if spec == "" || spec == "e2e/menu-workspace.spec.ts" {
 		assertMenuArtworkExport(t, parent)
 	}
+	if matched, _ := regexp.MatchString(spec, "e2e/hero-composition.spec.ts"); matched {
+		assertRetainedHeroExports(t, parent)
+	}
 	// Alternate specs use the same entry point but do not own these files.
 	if spec != "" && spec != "e2e/studio.spec.ts" {
 		return
@@ -242,5 +247,60 @@ func assertMenuArtworkExport(t *testing.T, parent string) {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("Static HTML export lost %q", want)
 		}
+	}
+}
+
+func assertRetainedHeroExports(t *testing.T, parent string) {
+	t.Helper()
+	const project = "custom-hero-retention"
+	artifact := func(glob, entry string) []byte {
+		t.Helper()
+		paths, err := filepath.Glob(filepath.Join(parent, project, "exports", project+"-"+glob))
+		if err != nil || len(paths) != 1 {
+			t.Fatalf("expected one %s artifact from the browser, found %v: %v", glob, paths, err)
+		}
+		z, err := zip.OpenReader(paths[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer z.Close()
+		f, err := z.Open(entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		out, err := io.ReadAll(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	first, second := "We serve the university workshops", "Bring your own print samples"
+	html := string(artifact("html-site-*.zip", project+"/index.html"))
+	for _, line := range []string{first, second} {
+		if strings.Count(html, line) != 1 {
+			t.Fatalf("static export did not retain %q exactly once", line)
+		}
+	}
+	var feed struct {
+		Items []struct {
+			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+		} `xml:"channel>item"`
+	}
+	if err := xml.Unmarshal(artifact("wordpress-content-*.zip", project+"-content/content.xml"), &feed); err != nil {
+		t.Fatal(err)
+	}
+	body := ""
+	for _, item := range feed.Items {
+		if strings.Contains(item.Content, first) {
+			if body != "" {
+				t.Fatal("retained authored text was duplicated across several WXR objects")
+			}
+			body = item.Content
+		}
+	}
+	if strings.Count(body, first) != 1 || strings.Count(body, second) != 1 ||
+		!strings.Contains(body, "<!-- wp:paragraph") || strings.Contains(body, "section-slot-body") {
+		t.Fatal("WordPress portable export did not preserve the two authored paragraphs once as editable native blocks")
 	}
 }
