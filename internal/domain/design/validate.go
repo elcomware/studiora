@@ -357,6 +357,10 @@ func (v *validator) node(path string, n Node, sc scope) {
 		}
 	}
 	switch n.Type {
+	case NodeGroup:
+		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
+			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)
+		}
 	case NodePart:
 		if _, ok := v.doc.Part(n.Prop("ref")); !ok {
 			v.add(path, "unknown part %q", n.Prop("ref"))

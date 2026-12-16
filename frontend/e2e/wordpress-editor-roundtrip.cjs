@@ -28,7 +28,14 @@ assert.match(postID, /^\d+$/);
       const image = store.getBlocks().find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
       const details = store.getBlocks().find((b) => b.name === "core/details");
       const nested = details?.innerBlocks.find((b) => b.name === "core/paragraph");
-      if (!image?.isValid || !details?.isValid || !nested?.isValid) throw Error("Imported native blocks were missing or invalid");
+      const section = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.className?.split(/\s+/).includes("studiora-image-text"));
+      const [media, copy] = section?.innerBlocks ?? [];
+      const arrangedImage = media?.innerBlocks.find((b) => b.name === "core/image");
+      const arrangedTitle = copy?.innerBlocks.find((b) => b.name === "core/heading");
+      if (!image?.isValid || !details?.isValid || !nested?.isValid || !section?.isValid ||
+          !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid) {
+        throw Error("Imported native blocks or image-and-text slots were missing or invalid");
+      }
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       if (html(image.attributes.caption) !== "Harbour at sunrise" || html(nested.attributes.content) !== "Ships in two days.") {
         throw Error("Imported Image or Details content differed in the editor");
@@ -37,6 +44,8 @@ assert.match(postID, /^\d+$/);
       const rich = (text) => wp.richText?.RichTextData?.fromHTMLString(text) ?? text;
       actions.updateBlockAttributes(image.clientId, { caption: rich("Harbour after sunset") });
       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
+      actions.updateBlockAttributes(arrangedImage.clientId, { caption: rich("Edited composition caption") });
+      actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
       await wp.data.dispatch("core/editor").savePost();
     });
     await open();
@@ -45,13 +54,22 @@ assert.match(postID, /^\d+$/);
       const image = blocks.find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
       const details = blocks.find((b) => b.name === "core/details");
       const nested = details?.innerBlocks.find((b) => b.name === "core/paragraph");
+      const section = blocks.find((b) => b.name === "core/group" && b.attributes.className?.split(/\s+/).includes("studiora-image-text"));
+      const [media, copy] = section?.innerBlocks ?? [];
+      const arrangedImage = media?.innerBlocks.find((b) => b.name === "core/image");
+      const arrangedTitle = copy?.innerBlocks.find((b) => b.name === "core/heading");
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       return {
-        valid: Boolean(image?.isValid && details?.isValid && nested?.isValid),
+        valid: Boolean(image?.isValid && details?.isValid && nested?.isValid &&
+          section?.isValid && media?.isValid && copy?.isValid && arrangedImage?.isValid && arrangedTitle?.isValid),
         caption: html(image?.attributes.caption), body: html(nested?.attributes.content),
+        arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
       };
     });
-    assert.deepEqual(result, { valid: true, caption: "Harbour after sunset", body: "Ships in three days." });
+    assert.deepEqual(result, {
+      valid: true, caption: "Harbour after sunset", body: "Ships in three days.",
+      arrangedCaption: "Edited composition caption", arrangedTitle: "Edited composition title",
+    });
   } finally {
     await browser.close();
   }

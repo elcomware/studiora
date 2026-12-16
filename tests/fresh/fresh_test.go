@@ -40,6 +40,7 @@ import (
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	embedded "studiora/starters"
+	"studiora/tests/fidelity/fixtures/imagetext"
 	"studiora/tests/fidelity/fixtures/regionprobe"
 )
 
@@ -194,7 +195,10 @@ func portableContent(d *design.Document) []string {
 	d.Pages[0].Title = "Imported Studiora Home"
 	d.Pages[0].SEO = &design.PageSEO{Title: "Fresh launch search title", Description: "Native discovery description"}
 	d.Pages[1].SEO = &design.PageSEO{NoIndex: true}
+	composition := imagetext.Group("right")
+	composition.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
+		composition,
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "Portable Studiora content"}},
 		design.Node{Type: design.NodeList, Props: map[string]string{"marker": "check"}, Children: []design.Node{
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked list item"}},

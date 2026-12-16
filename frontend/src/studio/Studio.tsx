@@ -48,6 +48,8 @@ import { createDragMove } from "./dragMove";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
+import { ImageTextLayout } from "./ImageTextLayout";
+import { imageTextSelection } from "./imageTextModel";
 
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
@@ -896,6 +898,14 @@ export function Studio(props: StudioProps) {
     }
   };
 
+  const imageText = imageTextSelection(doc, selected);
+  const updateImageText = (key: string, value: string) => {
+    const latest = docRef.current;
+    if (!latest || !imageText) return;
+    const node = getNode(latest, imageText.path);
+    if (node?.props?.imageTextLayout && node.props[key] !== value) edit(setProp(latest, imageText.path, key, value), selected);
+  };
+
   return (
     <AssetsContext.Provider value={assets}>
       <div className="studio">
@@ -1088,6 +1098,11 @@ export function Studio(props: StudioProps) {
               />
             ) : (
               <p className="muted canvas-empty">{text("studio.addPageFirst")}</p>
+            )}
+            {imageText && (
+              <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
+                onMode={(mode) => updateImageText("imageTextLayout", mode)}
+                onShare={(share) => { if (share !== imageText.share) updateImageText("imageTextShare", String(share)); }} />
             )}
             <div className="device-tabs" role="group" aria-label={text("studio.canvasWidth")}>
               {devices.map((d) => (
