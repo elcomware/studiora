@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+import { clickRibbonCommand } from "./fixtures/ribbon";
+
+for (const fr of [false,true]) {
+  test(`Gallery keyboard and scriptless cancel at three widths (${fr ? "FR" : "EN"})`, async ({page}) => {
+    await page.goto("/");
+    await createProject(page, fr ? "Galerie clavier" : "Gallery keyboard");
+    if (fr) {
+      await page.getByRole("button", { name: "File", exact: true }).click();
+      await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+      await page.getByLabel("Interface language").selectOption("fr");
+      await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+    }
+    const tab = page.getByRole("tab", {name: fr ? "Composants":"Components", exact: true});
+    const panel = page.getByRole("dialog", {name: fr ? "Bibliothèque de sections":"Section library", exact:true});
+    const command = page.locator('[data-command="section-library"]');
+    const project = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+    for (const width of [1024,1366,1920]) {
+      await page.setViewportSize({width,height:900});
+      await page.keyboard.press("Alt");
+      const tip = tab.locator("[data-ribbon-keytip]");
+      await expect(tip).toBeVisible();
+      await page.keyboard.press((await tip.innerText()).toLowerCase());
+      await expect(tab).toBeFocused();
+      if (fr && !await command.isVisible()) {
+        const group = page.getByRole("button", {name:"Sections prédéfinies",exact:true});
+        if (!await group.isVisible()) await page.getByRole("button", {name:"Autres groupes",exact:true}).press("Enter");
+        await group.press("Enter");
+      }
+      if (await command.isVisible()) await command.press("Enter");
+      else await clickRibbonCommand(page,"section-library","Ready-made sections");
+      const category = panel.getByRole("combobox", {name:fr?"Catégorie":"Category",exact:true});
+      await category.selectOption("gallery");
+      const layout = panel.getByRole("combobox",{name:fr?"Disposition de la galerie":"Gallery layout",exact:true});
+      await expect(layout.getByRole("option")).toHaveCount(5);
+      await layout.focus();
+      await page.keyboard.press("End");
+      await expect(layout).toHaveValue("filmstrip");
+      await expect(panel.locator("iframe.template-preview-frame")).toHaveAttribute("sandbox","allow-same-origin");
+      await expect(panel.getByRole("button",{name:fr?"Insérer la section":"Insert section",exact:true})).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(project.locator("[data-gallery-layout]")).toHaveCount(0);
+    }
+  });
+}
