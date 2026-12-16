@@ -295,3 +295,46 @@ test("published RTL media bleeds to the correct edge without affecting nested gr
     await expect(skip).toBeInViewport({ ratio: 1 });
   } finally { await context.close(); }
 });
+
+test("alternates adjacent image sections with one undo and keeps authored content", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Alternating editorial sections");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  const canvas = page.frameLocator("iframe.canvas");
+  const sections = canvas.locator(".studiora-image-text");
+  const strip = page.getByRole("group", { name: "Image and text layout" });
+  const alternate = strip.getByRole("button", { name: "Alternate sides for 3 sections", exact: true });
+  for (let i = 0; i < 3; i++) {
+    await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
+    await expect(sections).toHaveCount(i + 1);
+  }
+  const heading = sections.nth(1).getByRole("heading");
+  await heading.click();
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill("Keep this photo caption and heading together");
+  await expect(sections.nth(1)).toHaveClass(/image-text-left/);
+  await alternate.press("Enter");
+  await expect(sections.nth(0)).toHaveClass(/image-text-left/);
+  await expect(sections.nth(1)).toHaveClass(/image-text-right/);
+  await expect(sections.nth(2)).toHaveClass(/image-text-left/);
+  await expect(heading).toHaveText("Keep this photo caption and heading together");
+  await expect(alternate).toBeDisabled();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(sections.nth(1)).toHaveClass(/image-text-left/);
+  await expect(heading).toHaveText("Keep this photo caption and heading together");
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(sections.nth(1)).toHaveClass(/image-text-right/);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(sections.nth(1)).toHaveClass(/image-text-right/);
+  await expect(heading).toHaveText("Keep this photo caption and heading together");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await heading.click();
+  const localized = page.getByRole("button", { name: "Alterner les côtés de 3 sections", exact: true });
+  await expect(localized).toBeInViewport();
+  await expect(localized).toBeDisabled();
+});
