@@ -64,6 +64,14 @@ export function retainDividerStyle(next: DNode, original?: DNode): DNode {
   // These properties describe shared dimensions and tokens rather than a
   // particular recipe's shape or center content.
   if (next.type === original.type) later.push("boxWidth", "boxHeight", "color", "borderColor", "borderWidth", "dividerTopic");
+  if (next.type === "separator" && original.type === "separator") {
+    const hasCenter = (kind: string | undefined) => kind === "icon" || kind === "text" || kind === "image";
+    if (next.props?.dividerKind && original.props?.dividerKind) later.push("dividerAlign");
+    if (hasCenter(next.props?.dividerKind) && hasCenter(original.props?.dividerKind)) later.push("dividerGap");
+  }
+  if (next.type === "spacer" && original.type === "spacer") {
+    later.push("height", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile");
+  }
   for (const [key,value] of Object.entries(original.props ?? {})) {
     if (later.includes(key.split("@")[0])) props[key] = value;
   }

@@ -20,3 +20,25 @@ it("retains shared author styling without leaking incompatible center content", 
   expect(replaced.props).toMatchObject({boxWidth:"40%", color:"ink", margin:"0.75rem",anchor:"chapter",dividerKind:"line"});
   expect(replaced.props?.dividerText).toBeUndefined();
 });
+
+it("keeps compatible divider spacing and alignment without carrying a previous ornament or asset", () => {
+  const before = { type: "separator", props: { dividerKind: "image", dividerImage: "assets/my-ornament.webp", dividerAlign: "end",
+    dividerGap: "wide-space", boxWidth: "66%", color: "accent", dividerTopic: "true" } };
+  const chapter = dividerNode(dividerRecipes.find(item => item.id === "text-chapter")!, false);
+  const changed = retainDividerStyle(chapter, before);
+  expect(changed.props).toEqual({ dividerKind: "text", dividerText: "Chapter I", dividerAlign: "end", dividerGap: "wide-space",
+    boxWidth: "66%", color: "accent", dividerTopic: "true" });
+  const line = retainDividerStyle(dividerNode(dividerRecipes[0], false), before);
+  expect(line.props?.dividerAlign).toBe("end");
+  expect(line.props?.dividerGap).toBeUndefined();
+  expect(line.props?.dividerImage).toBeUndefined();
+});
+
+it("keeps custom spacing at all breakpoints for spacer-to-spacer replacements only", () => {
+  const before = { type: "spacer", props: { dividerSpecimen: "true", height: "44px", dividerSpace: "room",
+    dividerSpaceTablet: "22px", dividerSpaceMobile: "12px", marginTop: "1rem" } };
+  const recipe = dividerNode(dividerRecipes.find(item => item.id === "space-tight")!, false);
+  expect(retainDividerStyle(recipe, before).props).toEqual(before.props);
+  const line = retainDividerStyle(dividerNode(dividerRecipes[0], false), before);
+  expect(line.props).toEqual({ dividerKind: "line", dividerStyle: "solid", marginTop: "1rem" });
+});
