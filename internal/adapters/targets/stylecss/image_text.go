@@ -32,7 +32,7 @@ func ImageTextClasses(n design.Node) string {
 			classes = append(classes, "image-text-bleed")
 		}
 		if mode == "behind" {
-			for _, option := range [][2]string{{"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
+			for _, option := range [][2]string{{"imageTextTreatment", "treatment"}, {"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
 				if value := n.ImageTextBehindOption(option[0]); value != "" {
 					classes = append(classes, "image-text-"+option[1]+"-"+value)
 				}
@@ -122,6 +122,18 @@ const imageTextCSS = `
     background: rgba(23,26,31,var(--studiora-behind-opacity,0.9490196)); color: white;
     justify-self: var(--studiora-behind-side,start);
   }
+  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-copy {
+    background: transparent;
+  }
+  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-media { position: relative; align-self: stretch; }
+  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-media::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: rgba(23,26,31,var(--studiora-behind-opacity,0.9490196));
+  }
+  .studiora-image-text.image-text-behind:where(.image-text-treatment-plain) > .studiora-image-text-media figcaption { position: relative; z-index: 1; }
+  .studiora-image-text.image-text-behind:where(.image-text-treatment-frosted) > .studiora-image-text-copy {
+    backdrop-filter: blur(9px);
+  }
   .image-text-behind.image-text-opacity-85 { --studiora-behind-opacity: 0.85; }
   .image-text-behind.image-text-opacity-90 { --studiora-behind-opacity: 0.9; }
   .image-text-behind.image-text-opacity-95 { --studiora-behind-opacity: 0.95; }
@@ -182,7 +194,19 @@ const imageTextCSS = `
   :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-media { grid-area: 1 / 4 / 2 / 6; }
   :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-copy { grid-area: 1 / 2 / 2 / 3; }
 }
+@media (forced-colors:active) and (min-width:782px) {
+  .studiora-image-text.image-text-behind > .studiora-image-text-copy {
+    background: Canvas; color: CanvasText; backdrop-filter: none;
+  }
+  .studiora-image-text.image-text-behind > .studiora-image-text-media::after { display: none; }
+}
 @container studiora-image-text (max-width: 28.5rem) {
+  .studiora-image-text.image-text-behind > .studiora-image-text-media { grid-area: 1 / 1; }
+  .studiora-image-text.image-text-behind > .studiora-image-text-copy {
+    grid-area: 2 / 1; margin: 0; max-inline-size: none; padding: 0;
+    background: transparent; color: inherit; justify-self: stretch; backdrop-filter: none;
+  }
+  .studiora-image-text.image-text-behind > .studiora-image-text-media::after { display: none; }
   .studiora-image-text.image-text-behind[class*="image-text-focal-"] > .studiora-image-text-media img {
     aspect-ratio: auto; object-fit: fill;
   }

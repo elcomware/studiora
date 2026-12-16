@@ -377,7 +377,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 				v.add(path, "%v", err)
 			}
 		}
-		for _, key := range []string{"imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed"} {
+		for _, key := range []string{"imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed"} {
 			if n.Prop(key) != "" && n.Prop("imageTextLayout") == "" {
 				v.add(path, "%s belongs only to an image and text group", key)
 			}

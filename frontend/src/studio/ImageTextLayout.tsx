@@ -29,9 +29,10 @@ function Diagram({ mode }: { mode: ImageTextMode }) {
   </svg>;
 }
 
-type BehindChange = "imageTextOpacity" | "imageTextSide" | "imageTextFocal";
+type BehindChange = "imageTextTreatment" | "imageTextOpacity" | "imageTextSide" | "imageTextFocal";
 type BehindFields = Partial<Record<BehindChange, string>>;
 const choicesForBehind = {
+  imageTextTreatment: ["", "plain", "frosted"],
   imageTextOpacity: ["", "85", "90", "95", "100"],
   imageTextSide: ["", "start", "center", "end"],
   imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
@@ -100,7 +101,12 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
       title={text("imageAlternate.keepHint")}
       onClick={continuation.toggle}>{text("imageAlternate.keep")}</button>}
     {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
-      <label>{text("imageBehind.opacity")}
+      <label>{text("imageBehind.treatment")}
+        <select value={behind.imageTextTreatment ?? ""} onChange={event => onBehind("imageTextTreatment", event.target.value)}>
+          {choicesForBehind.imageTextTreatment.map(value => <option key={value} value={value}>{text(`imageBehind.treatment.${value || "panel"}`)}</option>)}
+        </select>
+      </label>
+      <label>{text(behind.imageTextTreatment === "plain" ? "imageBehind.scrimOpacity" : "imageBehind.opacity")}
         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
           {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : text("imageBehind.defaultOpacity")}</option>)}
         </select>

@@ -199,7 +199,12 @@ func portableContent(d *design.Document) []string {
 	composition.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
 	cover := imagetext.Behind()
 	cover.Props["anchor"] = "fresh-image-text-behind"
+	cover.Props["imageTextTreatment"] = "frosted"
 	cover.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
+	plainCover := imagetext.Behind()
+	plainCover.Props["anchor"] = "fresh-image-text-plain"
+	plainCover.Props["imageTextTreatment"] = "plain"
+	plainCover.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
 	edge := imagetext.Group("left")
 	edge.Props["anchor"] = "fresh-image-text-edge"
 	edge.Props["containerWidth"] = "full"
@@ -208,6 +213,7 @@ func portableContent(d *design.Document) []string {
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		composition,
 		cover,
+		plainCover,
 		edge,
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
