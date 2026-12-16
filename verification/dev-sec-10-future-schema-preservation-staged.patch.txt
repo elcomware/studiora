@@ -1,0 +1,329 @@
+diff --git a/internal/adapters/fsstore/store.go b/internal/adapters/fsstore/store.go
+index 99b9312..917e76d 100644
+--- a/internal/adapters/fsstore/store.go
++++ b/internal/adapters/fsstore/store.go
+@@ -163,8 +163,8 @@ func loadDesign(root *os.Root) (design.Document, error) {
+ 	if err := json.Unmarshal(b, &d); err != nil {
+ 		return design.Document{}, fmt.Errorf("read %s: %w", project.DesignFile, err)
+ 	}
+-	if d.Schema > design.SchemaVersion {
+-		return design.Document{}, fmt.Errorf("%s was written by a newer Studiora (schema %d)", project.DesignFile, d.Schema)
++	if err := d.CheckReadableSchema(); err != nil {
++		return design.Document{}, fmt.Errorf("%s: %w", project.DesignFile, err)
+ 	}
+ 	return d, nil
+ }
+@@ -172,6 +172,9 @@ func loadDesign(root *os.Root) (design.Document, error) {
+ // SaveDesign writes doc when doc.Revision matches the stored revision and
+ // returns it with the next revision; otherwise ErrConflict.
+ func (s *Store) SaveDesign(_ context.Context, l project.Layout, doc design.Document) (design.Document, error) {
++	if err := doc.CheckReadableSchema(); err != nil {
++		return design.Document{}, err
++	}
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+ 	root, err := os.OpenRoot(l.Root)
+diff --git a/internal/adapters/fsstore/store_test.go b/internal/adapters/fsstore/store_test.go
+index b9f3e6b..6a99cc9 100644
+--- a/internal/adapters/fsstore/store_test.go
++++ b/internal/adapters/fsstore/store_test.go
+@@ -3,6 +3,7 @@ package fsstore
+ import (
+ 	"context"
+ 	"errors"
++	"fmt"
+ 	"io/fs"
+ 	"os"
+ 	"path/filepath"
+@@ -194,6 +195,37 @@ func TestLoadDesignRefusesNewerSchema(t *testing.T) {
+ 	}
+ }
+ 
++func TestSaveDesignRefusesBothFuturePayloadAndFutureOnDisk(t *testing.T) {
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	saved, err := s.SaveDesign(ctx, l, design.Document{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	before, err := os.ReadFile(l.Design())
++	if err != nil {
++		t.Fatal(err)
++	}
++	future := saved
++	future.Schema = design.SchemaVersion + 1
++	if _, err := s.SaveDesign(ctx, l, future); err == nil {
++		t.Fatal("future payload was normalized instead of refused")
++	}
++	if after, err := os.ReadFile(l.Design()); err != nil || string(after) != string(before) {
++		t.Fatalf("refused payload changed the current bytes: %v", err)
++	}
++	raw := []byte(fmt.Sprintf(`{"schema":%d,"revision":%d,"futureOnly":"preserve"}`, future.Schema, saved.Revision))
++	if err := os.WriteFile(l.Design(), raw, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := s.SaveDesign(ctx, l, saved); err == nil {
++		t.Fatal("compatible writer replaced a newer-format project")
++	}
++	if after, err := os.ReadFile(l.Design()); err != nil || string(after) != string(raw) {
++		t.Fatalf("older write changed future on-disk bytes: %v", err)
++	}
++}
++
+ func TestSafeRel(t *testing.T) {
+ 	for p, ok := range map[string]bool{"a": true, "a/b.css": true, "": false, "/a": false, "../a": false, "a/../b": false, `a\b`: false, "c:x": false, ".": false} {
+ 		if SafeRel(p) != ok {
+diff --git a/internal/application/studio/history.go b/internal/application/studio/history.go
+index f914d8a..ee1ff61 100644
+--- a/internal/application/studio/history.go
++++ b/internal/application/studio/history.go
+@@ -67,6 +67,9 @@ func visibleVersion(files map[string][]byte, id string) (versionFile, error) {
+ 	if !ok {
+ 		return versionFile{}, fmt.Errorf("version %q cannot be read", id)
+ 	}
++	if err := f.Design.CheckReadableSchema(); err != nil {
++		return versionFile{}, fmt.Errorf("version %q: %w", id, err)
++	}
+ 	return f, nil
+ }
+ 
+@@ -181,6 +184,9 @@ func (s *Service) SaveVersion(ctx context.Context, dir, name string) (Version, e
+ // KeepDraft preserves an unsaved copy without running design validation or
+ // changing the current revision. An unfinished draft must still be recoverable.
+ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
++	if err := doc.CheckReadableSchema(); err != nil {
++		return Version{}, err
++	}
+ 	defer s.lockProject(dir)()
+ 	files, err := s.history(ctx, dir)
+ 	if err != nil {
+@@ -193,6 +199,9 @@ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Do
+ // KeepInterruptedDraft preserves an uncommitted native shutdown draft in
+ // the existing private history. It neither rewrites nor validates the design.
+ func (s *Service) KeepInterruptedDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
++	if err := doc.CheckReadableSchema(); err != nil {
++		return Version{}, err
++	}
+ 	defer s.lockProject(dir)()
+ 	files, err := s.history(ctx, dir)
+ 	if err != nil {
+@@ -233,6 +242,9 @@ func (s *Service) LatestInterruptedDraft(ctx context.Context, dir string) (*Vers
+ 	if latest.ID == "" {
+ 		return nil, nil
+ 	}
++	if err := latest.Design.CheckReadableSchema(); err != nil {
++		return nil, fmt.Errorf("interrupted copy %q: %w", latest.Name, err)
++	}
+ 	current, err := s.Designs.LoadDesign(ctx, layout)
+ 	if err != nil {
+ 		return nil, err
+diff --git a/internal/application/studio/history_test.go b/internal/application/studio/history_test.go
+index 6488278..f2ef987 100644
+--- a/internal/application/studio/history_test.go
++++ b/internal/application/studio/history_test.go
+@@ -1,6 +1,8 @@
+ package studio
+ 
+ import (
++	"bytes"
++	"encoding/json"
+ 	"errors"
+ 	"os"
+ 	"path/filepath"
+@@ -8,6 +10,7 @@ import (
+ 	"sync"
+ 	"testing"
+ 
++	"studiora/internal/domain/design"
+ 	"studiora/internal/domain/project"
+ )
+ 
+@@ -329,3 +332,108 @@ func TestOrdinaryDraftDoesNotBecomeAnInterruptedRecovery(t *testing.T) {
+ 		t.Fatalf("ordinary draft announced as a native shutdown: %+v, %v", found, err)
+ 	}
+ }
++
++func TestFutureHistoryIsNotOpenedRestoredOrDeleted(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	layout := project.Layout{Root: dir}
++	before, err := os.ReadFile(layout.Design())
++	if err != nil {
++		t.Fatal(err)
++	}
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	older := *w.Design
++	older.Meta.Name = "Older compatible draft"
++	if _, err := e.studio.KeepInterruptedDraft(ctx, dir, "Older compatible draft", older); err != nil {
++		t.Fatal(err)
++	}
++	current, err := e.studio.KeepInterruptedDraft(ctx, dir, "Draft kept by a future build", *w.Design)
++	if err != nil {
++		t.Fatal(err)
++	}
++	filename := filepath.Join(layout.History(), current.ID+".json")
++	// A typed older client would silently discard this unknown future field.
++	var future struct {
++		Version
++		Design struct {
++			design.Document
++			FuturePayload string `json:"futurePayload"`
++		}
++	}
++	future.Version = current
++	future.Design.Document = *w.Design
++	future.Design.Schema = design.SchemaVersion + 1
++	future.Design.FuturePayload = "These exact bytes must survive an older editor"
++	raw, err := json.Marshal(future)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filename, raw, 0o600); err != nil {
++		t.Fatal(err)
++	}
++
++	expectNewer := func(op string, err error) {
++		t.Helper()
++		if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
++			t.Errorf("%s: wanted newer-build error, got %v", op, err)
++		}
++	}
++	_, err = e.studio.LatestInterruptedDraft(ctx, dir)
++	expectNewer("discover newest interrupted copy", err)
++	_, err = e.studio.ReadVersion(ctx, dir, current.ID)
++	expectNewer("read version", err)
++	_, err = e.studio.CompareVersion(ctx, dir, current.ID)
++	expectNewer("compare version", err)
++	_, err = e.studio.RestoreVersion(ctx, dir, current.ID)
++	expectNewer("restore version", err)
++	expectNewer("delete version", e.studio.DeleteVersion(ctx, dir, current.ID))
++
++	if after, err := os.ReadFile(layout.Design()); err != nil || !bytes.Equal(after, before) {
++		t.Fatalf("primary design changed: %v", err)
++	}
++	if after, err := os.ReadFile(filename); err != nil || !bytes.Equal(after, raw) {
++		t.Fatalf("future history changed: %v", err)
++	}
++	kept, err := e.studio.Versions(ctx, dir)
++	if err != nil || len(kept) != 2 || kept[0].ID != current.ID {
++		t.Fatalf("future version is not visible: %+v, %v", kept, err)
++	}
++}
++
++func TestFutureSavePayloadIsNotRewrittenAtTheCurrentSchema(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	layout := project.Layout{Root: dir}
++	before, err := os.ReadFile(layout.Design())
++	if err != nil {
++		t.Fatal(err)
++	}
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	future := *w.Design
++	future.Schema = design.SchemaVersion + 1
++	future.Meta.Name = "Unknown future format"
++	_, err = e.studio.KeepDraft(ctx, dir, "Future", future)
++	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
++		t.Errorf("keep draft accepted future payload: %v", err)
++	}
++	_, err = e.studio.KeepInterruptedDraft(ctx, dir, "Future interruption", future)
++	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
++		t.Errorf("keep interrupted accepted future payload: %v", err)
++	}
++	_, err = e.studio.SaveDesign(ctx, dir, future)
++	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
++		t.Errorf("save accepted future payload: %v", err)
++	}
++	if after, err := os.ReadFile(layout.Design()); err != nil || !bytes.Equal(after, before) {
++		t.Errorf("primary design changed: %v", err)
++	}
++	if kept, err := e.studio.Versions(ctx, dir); err != nil || len(kept) != 0 {
++		t.Errorf("future payload was saved into history: %+v, %v", kept, err)
++	}
++}
+diff --git a/internal/application/studio/service.go b/internal/application/studio/service.go
+index 55bedd2..8fcef62 100644
+--- a/internal/application/studio/service.go
++++ b/internal/application/studio/service.go
+@@ -154,6 +154,9 @@ func (s *Service) SaveDesign(ctx context.Context, dir string, doc design.Documen
+ 
+ // saveDesign is also used by a restore that already holds the project lock.
+ func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Document) (SaveResult, error) {
++	if err := doc.CheckReadableSchema(); err != nil {
++		return SaveResult{}, err
++	}
+ 	m, err := s.Store.Load(ctx, dir)
+ 	if err != nil {
+ 		return SaveResult{}, err
+diff --git a/internal/domain/design/design.go b/internal/domain/design/design.go
+index 827200d..5d72ed5 100644
+--- a/internal/domain/design/design.go
++++ b/internal/domain/design/design.go
+@@ -9,6 +9,8 @@
+ // as unsupported through its compatibility check.
+ package design
+ 
++import "fmt"
++
+ // SchemaVersion is the document format this build writes.
+ const SchemaVersion = 1
+ 
+@@ -211,6 +213,15 @@ type Node struct {
+ 	Children []Node            `json:"children,omitempty"`
+ }
+ 
++// CheckReadableSchema protects future fields before an older build can rewrite
++// the typed document. Older formats still follow their normal upgrade path.
++func (d Document) CheckReadableSchema() error {
++	if d.Schema > SchemaVersion {
++		return fmt.Errorf("this design was written by a newer Studiora (schema %d)", d.Schema)
++	}
++	return nil
++}
++
+ // Prop returns a prop value or "".
+ func (n Node) Prop(k string) string { return n.Props[k] }
+ 
+diff --git a/internal/presentation/desktop/api.go b/internal/presentation/desktop/api.go
+index df503c6..dbb0b18 100644
+--- a/internal/presentation/desktop/api.go
++++ b/internal/presentation/desktop/api.go
+@@ -242,6 +242,9 @@ func (a *API) LatestInterruptedDraft(ctx context.Context, dir string) (*studio.V
+ // SaveRecoveryElsewhere opens a native folder picker and writes a separate
+ // portable design snapshot. Cancellation returns an empty path.
+ func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string, error) {
++	if err := doc.CheckReadableSchema(); err != nil {
++		return "", err
++	}
+ 	dir, err := a.Dialogs.ChooseFolder(title)
+ 	if err != nil || dir == "" {
+ 		return "", err
+diff --git a/internal/presentation/desktop/recovery_file_test.go b/internal/presentation/desktop/recovery_file_test.go
+index b65fad7..dc2d556 100644
+--- a/internal/presentation/desktop/recovery_file_test.go
++++ b/internal/presentation/desktop/recovery_file_test.go
+@@ -5,6 +5,7 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"runtime"
++	"strings"
+ 	"testing"
+ 
+ 	"studiora/internal/domain/design"
+@@ -54,3 +55,10 @@ func TestAlternateRecoveryCannotSaveToAMissingFolder(t *testing.T) {
+ 		t.Fatalf("unexpected success in nonexistent folder: %q, %v", path, err)
+ 	}
+ }
++
++func TestAlternateRecoveryRejectsFuturePayloadBeforeOpeningAFolderPicker(t *testing.T) {
++	path, err := (&API{}).SaveRecoveryElsewhere("Recovery", design.Document{Schema: design.SchemaVersion + 1})
++	if path != "" || err == nil || !strings.Contains(err.Error(), "newer Studiora") {
++		t.Fatalf("a future payload reached alternate recovery: %q, %v", path, err)
++	}
++}
