@@ -64,14 +64,25 @@ jobs:
               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
           )
           failed=0
-          for name in writer close typed pointer; do
+          for name in writer close typed pointer failed-close; do
             flags=()
             case "$name" in
               writer) flags+=(--expanded-writer) ;;
               typed) flags+=(--typed-save) ;;
               pointer) flags+=(--canvas-pointer) ;;
+              failed-close) flags+=(--failed-close) ;;
             esac
             if ! run_close_case "$name" "${flags[@]}"; then
+              if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
+              failed=1
+            fi
+          done
+          # A single close did not catch the editor/acknowledgement race.
+          # Fresh project, access bus and native window each round.
+          for round in $(seq 1 20); do
+            name="fast-close-$round"
+            echo "Fast native close round $round/20"
+            if ! run_close_case "$name" --fast-close; then
               if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
               failed=1
             fi

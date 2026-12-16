@@ -90,6 +90,44 @@ substitute for them.
 - Reopened recovery copies stay uncommitted while edited until explicit Save. Browser tab close keeps an unapplied expanded-writing copy for recovery; normal desktop close asks the author to apply or cancel the pending writing. Chromium coverage passes.
 - These checks do not establish crash or power-cut durability or native Windows/macOS interaction.
 
+### Phase 1 follow-up: stale save acknowledgement (DATA-03, DATA-05; LOG-012)
+
+On `f4f2c727` an Inspector edit made from the previous React render could
+replace the newly acknowledged revision in the shared draft ref. Its next
+save then conflicted with Studio's own write. The focused regression stages
+an edit based on revision 13 after acknowledgment of 14 and failed with 13
+before the fix. Studio now stages the edit with revision 14, and Inspector
+text and normal fields build on the latest draft. Load, explicit recovery
+and external conflict checking keep their separate paths. The browser fixture
+checks successive successful disk revisions and preserves the final heading
+on reload. Native coverage separately retains the paste-before-debounce
+test and challenges fast keyboard input with an explicit save and real window
+close over twenty fresh Linux sessions. The independent LOG-013 close
+feedback and exit failure reports are not resolved by this change.
+
+The first hosted run retained the standard desktop checks, but the fast
+rounds stopped before sending the window-manager event: the retained AT-SPI
+input did not reflect the full value visible in a fresh accessibility tree.
+The stress fixture now issues native close immediately after the X key burst,
+requires the full typed text to still be pending at that boundary, and checks
+the complete exact text and a new revision after normal process exit. The
+separate paste-before-debounce check retains its pre-close editor assertion.
+
+### Phase 1 follow-up: leaving Studio during a failed write (DATA-05; LOG-013)
+
+The common native/editor navigation guard shows **Saving before leaving
+Studio…** while it flushes an edit. A definite failed write offers recovery
+immediately instead of waiting through normal autosave backoff; a dropped
+response that can be reconciled with the latest disk copy is still handled
+as success. If both normal save and recovery fail, the guard keeps the
+editor open and explains how to retry. The real browser fixtures hold a
+save response, verify the status and prompt, and prove that cancelling or
+failing to write recovery retains the full draft and permits saving it
+after the service is restored. The additional Linux native fixture tests a
+real window-manager request with an unwritable test design directory.
+Native OS shutdown/stop-signal behavior and the intermittent saved-but-open
+report remain separate checks; this is not a force-quit workaround.
+
 ## Phase 3 editor usability (draft)
 
 - **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading

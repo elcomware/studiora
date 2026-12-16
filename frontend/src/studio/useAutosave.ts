@@ -27,6 +27,19 @@ export function snapshotKey({ revision: _revision, ...doc }: Doc): string {
   });
 }
 
+// React can still dispatch an edit from the preceding render after the
+// save hook has acknowledged a newer disk revision. Stage the authored
+// content, but keep that acknowledgement so we cannot conflict with ourselves.
+// Reload, recovery and explicit conflict choices replace this ref separately.
+export function stageEditorDraft(docRef: SaveOptions["docRef"], next: Doc): Doc {
+  const saved = docRef.current;
+  const draft = saved && saved.revision > next.revision
+    ? { ...next, schema: saved.schema, revision: saved.revision }
+    : next;
+  docRef.current = draft;
+  return draft;
+}
+
 export function useAutosave(options: SaveOptions) {
   const { dir, delay } = options;
   const latest = useRef(options);
@@ -43,6 +56,9 @@ export function useAutosave(options: SaveOptions) {
   const epoch = useRef(0);
   const nextDelay = useRef<number>();
   const failures = useRef(0);
+  // A closing editor can offer recovery after a definite failed write,
+  // independently of the ordinary background retry budget.
+  const failedWriteSerial = useRef(0);
 
   const reset = useCallback(() => {
     ++epoch.current;
@@ -123,6 +139,7 @@ export function useAutosave(options: SaveOptions) {
           return;
         }
         const newer = docRef.current !== snapshot;
+        ++failedWriteSerial.current;
         const backoff = retryDelays[failures.current++];
         if (newer || nextDelay.current === 0 || backoff !== undefined) {
           if (nextDelay.current !== 0) nextDelay.current = newer ? undefined : backoff;
@@ -142,5 +159,5 @@ export function useAutosave(options: SaveOptions) {
     return () => clearTimeout(timer);
   }, [delay, dir, status, work, setStatus, wake]);
 
-  return { status, statusRef, edit, reset, holdDraft, requestSave };
+  return { status, statusRef, failedWriteSerial, edit, reset, holdDraft, requestSave };
 }

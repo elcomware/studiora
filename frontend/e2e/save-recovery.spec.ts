@@ -141,3 +141,45 @@ test("File Save recovers the last edit after the automatic retry budget is exhau
   await page.reload();
   await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: draft, exact: true })).toBeVisible();
 });
+
+test("typing over a successful in-flight save saves the complete newer text", async ({ page }) => {
+  const text = await openHeading(page, "Overlapping successful saves");
+  const tail = "Second complete version from the Inspector";
+  let release!: () => void;
+  let report!: (revision: number) => void;
+  let fail!: (cause: unknown) => void;
+  const firstSaved = new Promise<number>((resolve, reject) => { report = resolve; fail = reject; });
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(saveDesign, async (route) => {
+    try {
+      const response = await route.fetch();
+      const data = await response.json();
+      expect(data.saved).toBe(true);
+      report(data.design.revision);
+      await held;
+      await route.fulfill({ response });
+    } catch (cause) {
+      fail(cause);
+      await route.abort();
+    }
+  }, { times: 1 });
+  const responses: Promise<{ saved: boolean; design: { revision: number } }>[] = [];
+  page.on("response", (response) => {
+    if (response.url().endsWith("/call/2022586983")) responses.push(response.json());
+  });
+  let revision: number;
+  try {
+    await text.fill("First version while the save starts");
+    revision = await firstSaved;
+    await text.fill(tail);
+    await expect(text).toHaveText(tail);
+    expect(responses).toHaveLength(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+  const writes = await Promise.all(responses);
+  expect(writes.map((write) => [write.saved, write.design.revision])).toEqual([[true, revision], [true, revision + 1]]);
+  await page.reload();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: tail, exact: true })).toBeVisible();
+});

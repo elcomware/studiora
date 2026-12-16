@@ -16,6 +16,7 @@ from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
 
 TEXT = "Pending native edit saved on window close"
 TYPED = "Native keyboard writing keeps the whole line"
+FAILED_CLOSE = "Full text retained after the close write fails"
 EXPANDED = "Unapplied expanded writing survives a native close attempt"
 BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
 
@@ -183,6 +184,37 @@ def main():
             click("Heading: What we do")
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
+            if "--failed-close" in sys.argv[3:]:
+                focus_editor(editor, "Inspector heading editor for failed close")
+                prepare_x_clipboard(FAILED_CLOSE)
+                mode = project.parent.stat().st_mode & 0o777
+                d, window, event = close_target(app.pid)
+                try:
+                    project.parent.chmod(mode & ~0o222)
+                    send("key", "--clearmodifiers", "ctrl+a")
+                    send("key", "--clearmodifiers", "ctrl+v")
+                    if editor_value(editor) != FAILED_CLOSE:
+                        wait(lambda n: n.name == "Text" and editor_value(n) == FAILED_CLOSE,
+                             "full native draft before close", timeout=2)
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                    wait(lambda n: visible(n) and "Some edits could not be saved" in info(n),
+                         "prompt after first failed close write", timeout=3)
+                    click("Cancel")
+                    if app.poll() is not None or json.loads(project.read_text())["revision"] != baseline["revision"]:
+                        raise AssertionError("The failed close mutated the file or quit")
+                    wait(lambda n: n.name == "Text" and editor_value(n) == FAILED_CLOSE,
+                         "full retained edit after Cancel", timeout=3)
+                    project.parent.chmod(mode)
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
+                finally:
+                    project.parent.chmod(mode)
+                    d.close()
+                if app.wait(timeout=25) or FAILED_CLOSE not in project.read_text():
+                    raise AssertionError("Normal close after restoring permissions did not save the draft")
+                print("A failed native close offered early recovery, kept the full draft on Cancel, and saved on retry.")
+                return
             if "--typed-save" in sys.argv[3:]:
                 focus_editor(editor, "Inspector keyboard editor")
                 send("key", "--clearmodifiers", "ctrl+a")
@@ -236,21 +268,39 @@ def main():
             try:
                 focus_editor(editor, "Inspector heading editor")
                 send("key", "--clearmodifiers", "ctrl+a")
-                prepare_x_clipboard(TEXT)
-                started = monotonic()
-                send("key", "--clearmodifiers", "ctrl+v")
-                while monotonic() - started < 0.45 and editor_value(editor) != TEXT:
-                    sleep(0.01)
-                if editor_value(editor) != TEXT:
-                    receipt(project, "Plain close did not get the complete text", TEXT)
-                    raise AssertionError("Expected the complete edit in the Inspector before requesting close")
-                # The default debounce is 600 ms. Fail instead of claiming
-                # a close-save if this runner let ordinary autosave finish.
-                before_close = json.loads(project.read_text())
-                if before_close["revision"] != baseline["revision"] or monotonic() - started >= 0.55:
-                    raise AssertionError("The close fixture did not send its request before the normal autosave")
+                fast = "--fast-close" in sys.argv[3:]
+                if fast:
+                    # Let immediate Save race the rest of the line. Preserve
+                    # the paste-before-debounce case as a separate check.
+                    first = "Pending "
+                    send("type", "--clearmodifiers", "--delay", "0", first)
+                    send("key", "--clearmodifiers", "ctrl+s")
+                    send("type", "--clearmodifiers", "--delay", "0", TEXT[len(first):])
+                    # Close as soon as the X keyboard burst ends. A retained
+                    # AT-SPI entry can lag the active WebKit input after rapid
+                    # edits. Polling it before close also removes the race.
+                    started = monotonic()
+                    before_close = json.loads(project.read_text())
+                    if TEXT in json.dumps(before_close):
+                        raise AssertionError("The entire fast edit was already on disk before the close request")
+                else:
+                    prepare_x_clipboard(TEXT)
+                    started = monotonic()
+                    send("key", "--clearmodifiers", "ctrl+v")
+                    while monotonic() - started < 0.45 and editor_value(editor) != TEXT:
+                        sleep(0.01)
+                    if editor_value(editor) != TEXT:
+                        receipt(project, "Plain close did not get the complete text", TEXT)
+                        raise AssertionError("Expected the complete edit in the Inspector before requesting close")
+                    # The ordinary paste check must beat its 600 ms debounce.
+                    before_close = json.loads(project.read_text())
+                    if before_close["revision"] != baseline["revision"] or monotonic() - started >= 0.55:
+                        raise AssertionError("The close fixture did not send its request before the normal autosave")
                 window.send_event(event, event_mask=0, propagate=False)
                 d.sync()
+                if fast:
+                    print(f"Fast close sent with full text pending, disk revision {before_close['revision']}, "
+                          f"{1000 * (monotonic() - started):.1f} ms after key burst.", flush=True)
             finally:
                 d.close()
             try:
@@ -260,9 +310,12 @@ def main():
                 receipt(project, "Native close request did not finish", TEXT)
                 raise
             final = json.loads(project.read_text())
-            if TEXT not in json.dumps(final) or final["revision"] <= baseline["revision"]:
-                raise AssertionError("The pending native edit did not reach disk")
-            print("Normal native WM_DELETE_WINDOW saved the pending heading before exit.")
+            if TEXT not in json.dumps(final) or final["revision"] <= before_close["revision"]:
+                raise AssertionError(f"The pending native edit did not reach a newer disk revision "
+                                     f"({before_close['revision']} → {final['revision']})")
+            print(("Fast real keyboard input and " if fast else "") +
+                  "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
+                  f"(revision {before_close['revision']} → {final['revision']}).", flush=True)
         finally:
             if app.poll() is None:
                 app.terminate()

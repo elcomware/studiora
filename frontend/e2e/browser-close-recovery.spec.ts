@@ -110,3 +110,64 @@ test("closing the browser with unapplied expanded writing keeps a recoverable co
   await expect(reopened.frameLocator("iframe.canvas").getByRole("heading", { name: "Text left in the expanded writer", exact: true })).toBeVisible();
   await expect(reopened.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
 });
+
+test("leaving Studio shows a pending save and offers safe recovery after a failed write", async ({ page }) => {
+  await openBrowserProject(page, "Exit Save Feedback");
+  const url = page.url();
+  const expected = "A complete draft that must stay recoverable";
+  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true }).click();
+  const textbox = page.getByRole("textbox", { name: "Text", exact: true });
+  const endpoint = "**/call/2022586983";
+  let requestStarted!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => { requestStarted = resolve; });
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(endpoint, async (route) => {
+    requestStarted();
+    await held;
+    await route.abort("failed");
+  }, { times: 1 });
+  await textbox.fill(expected);
+  await page.getByRole("button", { name: "← Projects", exact: true }).click();
+  try {
+    await started;
+    await expect(page.getByRole("status").filter({ hasText: "Saving before leaving Studio…" })).toBeVisible({ timeout: 1_000 });
+  } finally {
+    release();
+  }
+  const recovery = page.getByRole("alertdialog", { name: /Some edits could not be saved/ });
+  await expect(recovery).toBeVisible({ timeout: 1_500 });
+  await recovery.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page).toHaveURL(url);
+  await expect(textbox).toHaveText(expected);
+  await textbox.press("Control+s");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: expected, exact: true })).toBeVisible();
+});
+
+test("if the close recovery copy cannot be written, Studio stays open with the full edit", async ({ page }) => {
+  await openBrowserProject(page, "Close Recovery Write Failure");
+  const url = page.url();
+  const dir = new URL(url).searchParams.get("studio");
+  const expected = "Retained even when the recovery write fails";
+  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true }).click();
+  const textbox = page.getByRole("textbox", { name: "Text", exact: true });
+  const gate = (block: boolean) => page.request.post("/__e2e__/save-gate", { data: { dir, block } });
+  expect((await gate(true)).ok()).toBe(true);
+  await page.route("**/call/2166232248", (route) => route.abort("failed"), { times: 1 });
+  await textbox.fill(expected);
+  await page.getByRole("button", { name: "← Projects", exact: true }).click();
+  await page.getByRole("alertdialog", { name: /Some edits could not be saved/ })
+    .getByRole("button", { name: "Keep draft and leave", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Could not keep a recovery copy. Studio is still open and your edits are here." })).toBeVisible();
+  await expect(page).toHaveURL(url);
+  await expect(textbox).toHaveText(expected);
+  const disk = await page.request.post("/call/1548551897", { data: [dir] });
+  expect(JSON.stringify((await disk.json()).design)).not.toContain(expected);
+  expect((await gate(false)).ok()).toBe(true);
+  await textbox.press("Control+s");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: expected, exact: true })).toBeVisible();
+});
