@@ -1,0 +1,676 @@
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 96880b4..e758e76 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -39,28 +39,32 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 	issues := []design.Issue{
+ 		{Path: "target:drupal", Message: "Install the theme on Drupal 11 and assign the site's existing menu and blocks to the theme's regions. This file does not install Drupal or import content."},
+ 	}
+-	var reportFAQ func(string, []design.Node)
+-	reportFAQ = func(base string, nodes []design.Node) {
++	var reportSections func(string, []design.Node)
++	reportSections = func(base string, nodes []design.Node) {
+ 		for i, node := range nodes {
+ 			at := fmt.Sprintf("%s/%d", base, i)
+ 			if node.FAQMode() != "" {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
+ 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})
+ 			}
+-			reportFAQ(at, node.Children)
++			if _, ok := node.Pricing(); ok {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "pricing-theme-only",
++					Message: "Drupal theme export does not install this pricing comparison or its billing switch."})
++			}
++			reportSections(at, node.Children)
+ 		}
+ 	}
+ 	for _, page := range src.Design.Pages {
+ 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "page:" + page.ID, Message: "Drupal theme export does not install page content."})
+-		reportFAQ("page:"+page.ID, page.Nodes)
++		reportSections("page:"+page.ID, page.Nodes)
+ 	}
+ 	for _, part := range src.Design.Parts {
+ 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "part:" + part.ID, Message: "Drupal uses its native block regions; the authored region content is not installed."})
+-		reportFAQ("part:"+part.ID, part.Nodes)
++		reportSections("part:"+part.ID, part.Nodes)
+ 	}
+ 	for _, tpl := range src.Design.Templates {
+ 		issues = append(issues, design.Issue{Disposition: "omitted", Path: "template:" + tpl.ID, Message: "Drupal export uses its native page regions; the authored template is not itself installed."})
+-		reportFAQ("template:"+tpl.ID, tpl.Nodes)
++		reportSections("template:"+tpl.ID, tpl.Nodes)
+ 	}
+ 	issues = append(issues, (Target{}).Info().UnsupportedSettings(src.Design)...)
+ 	for _, issue := range src.Design.UnfinishedContent() {
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index f777930..6cdb252 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -107,6 +107,18 @@ func (r *renderer) icon(n design.Node, m, sc string) {
+ }
+ 
+ func (r *renderer) table(np string, n design.Node, m, sc, video string) {
++	r.tableMarkup(np, n, m, sc, video, false)
++}
++
++func (r *renderer) pricing(p design.PricingComparison) {
++	name := r.reserveID("studiora-pricing-period")
++	r.w(`<div class="studiora-pricing"><fieldset class="pricing-billing"><legend>%s</legend><label><input type="radio" name="%s" value="monthly" checked> %s</label><label><input type="radio" name="%s" value="yearly"> %s</label></fieldset>`,
++		esc(p.BillingLabel), esc(name), esc(p.MonthlyLabel), esc(name), esc(p.YearlyLabel))
++	r.tableMarkup("", p.Table(), "", "", "", true)
++	r.w("</div>")
++}
++
++func (r *renderer) tableMarkup(np string, n design.Node, m, sc, video string, pricing bool) {
+ 	r.w("<figure%s%s><table>", classAttr("table", sc, backgroundVideoClass(video)), m)
+ 	if c := n.Prop("caption"); c != "" {
+ 		r.w("<caption>%s</caption>", esc(c))
+@@ -115,13 +127,29 @@ func (r *renderer) table(np string, n design.Node, m, sc, video string) {
+ 	header := n.Prop("header") == "true" && len(rows) > 0
+ 	row := func(i int, cellTag string) {
+ 		rp := fmt.Sprintf("%s/%d", np, i)
+-		r.w("<tr%s%s>", classAttr(styleClass(rows[i])), r.nodeAttrs(rp, rows[i]))
++		attrs, extraClass := "", ""
++		if pricing {
++			if i == 1 {
++				extraClass = "pricing-monthly"
++			} else if i == 2 {
++				extraClass = "pricing-yearly"
++			}
++		} else {
++			attrs = r.nodeAttrs(rp, rows[i])
++		}
++		r.w("<tr%s%s>", classAttr(styleClass(rows[i]), extraClass), attrs)
+ 		for j, c := range rows[i].Children {
+-			scope := ""
+-			if cellTag == "th" {
++			tag, scope := cellTag, ""
++			if tag == "th" {
+ 				scope = ` scope="col"`
++			} else if j == 0 && n.Prop("rowHeaders") == "true" {
++				tag, scope = "th", ` scope="row"`
++			}
++			attrs := ""
++			if !pricing {
++				attrs = r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c)
+ 			}
+-			r.w("<%s%s%s%s>%s</%s>", cellTag, classAttr(alignClass(c), styleClass(c)), scope, r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c), richText(c), cellTag)
++			r.w("<%s%s%s%s>%s</%s>", tag, classAttr(alignClass(c), styleClass(c)), scope, attrs, richText(c), tag)
+ 		}
+ 		r.w("</tr>")
+ 	}
+diff --git a/internal/adapters/targets/html/contentnodes_test.go b/internal/adapters/targets/html/contentnodes_test.go
+index 75922bb..44b825f 100644
+--- a/internal/adapters/targets/html/contentnodes_test.go
++++ b/internal/adapters/targets/html/contentnodes_test.go
+@@ -129,3 +129,53 @@ func TestWaveDividerExport(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestOptInTableRowHeadersAreScopedInPreviewAndExport(t *testing.T) {
++	d := contentDoc(t)
++	table := d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1]
++	// Copy properties so the ordinary table must remain untouched.
++	table.Props = map[string]string{"caption": "Compare plans", "header": "true", "rowHeaders": "true"}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, table)
++	if err := d.Validate(); err != nil {
++		t.Fatalf("valid comparison table: %v", err)
++	}
++	for _, preview := range []bool{false, true} {
++		home := string(compile(t, ports.Source{Design: d, Preview: preview}).Files["site/index.html"])
++		if strings.Count(home, `scope="row"`) != 1 || strings.Count(home, `>Rye</td>`) != 1 || strings.Count(home, `>Rye</th>`) != 1 {
++			t.Errorf("preview=%v: only the table that opts in should expose Rye as a row header", preview)
++		}
++		if strings.Count(home, `scope="col"`) != 4 {
++			t.Errorf("preview=%v: both tables must retain their column headers", preview)
++		}
++	}
++}
++
++func TestSectionPricingProjectsOneTableWithNativeBillingChoice(t *testing.T) {
++	d := loadStarter(t, "simple")
++	payload := `{"caption":"Compare offers","featureLabel":"Feature","billingLabel":"Billing period","monthlyLabel":"Monthly","yearlyLabel":"Yearly","featuredLabel":"Recommended","yesLabel":"Included","noLabel":"Not included","unsetLabel":"Not specified","featuredPlan":"plus","plans":[{"id":"start","name":"Start","monthly":"10 €","yearly":"100 €","includes":[]},{"id":"plus","name":"Plus","includes":["support"]}],"features":[{"id":"support","name":"Support & advice"}]}`
++	group := design.Node{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "sectionCategory": "pricing", "sectionFrame": "stack", "pricingData": payload}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, group, group)
++	if err := d.Validate(); err != nil {
++		t.Fatal(err)
++	}
++	for _, preview := range []bool{false, true} {
++		f := compile(t, ports.Source{Design: d, Preview: preview}).Files
++		html := string(f["site/index.html"])
++		for _, want := range []string{`<legend>Billing period</legend>`, `value="monthly" checked`, `value="yearly"`, `<caption>Compare offers</caption>`, `Plus (Recommended)`, `scope="row">Support &amp; advice</th><td>Not included</td><td>Included</td>`, `class="pricing-monthly"`, `class="pricing-yearly"`} {
++			if strings.Count(html, want) != 2 {
++				t.Errorf("preview=%v: expected two independent sections with %q", preview, want)
++			}
++		}
++		if strings.Count(html, `name="studiora-pricing-period"`) != 2 || strings.Count(html, `name="studiora-pricing-period-2"`) != 2 {
++			t.Error("billing radios are not isolated per comparison")
++		}
++		if !strings.Contains(string(f["site/"+Stylesheet]), "@supports selector(:has(*))") {
++			t.Error("no capability guard for optional billing switch")
++		}
++	}
++	group.Props["pricingData"] = strings.Replace(payload, `"featuredPlan"`, `"sample":true,"featuredPlan"`, 1)
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, group)
++	if issues := d.UnfinishedContent(); len(issues) == 0 || issues[len(issues)-1].Code != "pricing-sample-copy" {
++		t.Error("sample comparison was not identified as unfinished")
++	}
++}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index c291773..20a7884 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -196,6 +196,17 @@ body > :not(.skip-link) + *,
+ .table table { width: 100%; border-collapse: collapse; }
+ .table th, .table td { padding: .5em; border: 1px solid currentColor; }
+ .table caption { caption-side: bottom; font-size: var(--size-small, .875rem); padding-top: .5rem; }
++.studiora-pricing { min-inline-size: 0; max-inline-size: 100%; }
++.studiora-pricing > .pricing-billing { display: none; border: 0; padding: 0; margin: 0 0 .75rem; }
++.studiora-pricing .pricing-billing legend { font-weight: 600; margin-block-end: .25rem; }
++.studiora-pricing .pricing-billing label { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: 1em; }
++.studiora-pricing .table caption { caption-side: top; text-align: start; padding: .25rem 0 .65rem; font-weight: 600; }
++.studiora-pricing .table th[scope="row"] { text-align: start; }
++@supports selector(:has(*)) {
++  .studiora-pricing > .pricing-billing { display: block; }
++  .studiora-pricing:has(> .pricing-billing input[value="monthly"]:checked) > figure .pricing-yearly,
++  .studiora-pricing:has(> .pricing-billing input[value="yearly"]:checked) > figure .pricing-monthly { display: none; }
++}
+ .part.is-sticky { position: sticky; top: 0; z-index: 20; background: var(--color-` + t.Base.Background + `); }
+ .studiora-header-overlay { position: relative; height: 0; overflow: visible; z-index: 20; }
+ .studiora-header-overlay.is-sticky { position: sticky; top: 0; }
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index dd11ae3..993aba2 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -451,7 +451,22 @@ func (r *renderer) node(np string, n design.Node) {
+ 			style = append(style, "--gap:"+g)
+ 		}
+ 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
+-		r.nodes(np, n.Children)
++		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
++			placed := false
++			for i, child := range n.Children {
++				if !placed && child.SectionSlot() == "action" {
++					r.pricing(pricing)
++					placed = true
++				}
++				r.node(fmt.Sprintf("%s/%d", np, i), child)
++				r.b.WriteByte('\n')
++			}
++			if !placed {
++				r.pricing(pricing)
++			}
++		} else {
++			r.nodes(np, n.Children)
++		}
+ 		r.writeBackgroundVideo(video)
+ 		r.w("</%s>", tag)
+ 	case design.NodeColumns:
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 0688112..8911f04 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -359,7 +359,21 @@ func (w *blockWriter) group(n design.Node) {
+ 		styleAttr = ` style="` + esc(strings.Join(styles, ";")) + `"`
+ 	}
+ 	w.raw(fmt.Sprintf(`<%s class="%s"%s%s>`, tag, strings.Join(classes, " "), styleAttr, id))
+-	w.nodes(n.Children)
++	if pricing, ok := n.Pricing(); ok && !pricing.Sample {
++		placed := false
++		for _, child := range n.Children {
++			if !placed && child.SectionSlot() == "action" {
++				w.table(pricing.Table())
++				placed = true
++			}
++			w.node(child)
++		}
++		if !placed {
++			w.table(pricing.Table())
++		}
++	} else {
++		w.nodes(n.Children)
++	}
+ 	w.raw("</" + tag + ">")
+ 	w.close("group")
+ }
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index c4a6d25..a143b91 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -176,12 +176,15 @@ func (w *blockWriter) table(n design.Node) {
+ 	header := n.Prop("header") == "true" && len(rows) > 0
+ 	row := func(r design.Node, tag string) {
+ 		w.raw("<tr>")
+-		for _, c := range r.Children {
+-			a := ""
++		for i, c := range r.Children {
++			cellTag, attrs := tag, ""
+ 			if al := c.Prop("align"); al != "" {
+-				a = ` class="has-text-align-` + al + `" data-align="` + al + `"`
++				attrs = ` class="has-text-align-` + al + `" data-align="` + al + `"`
+ 			}
+-			w.raw("<" + tag + a + ">" + richText(c) + "</" + tag + ">")
++			if tag == "td" && i == 0 && n.Prop("rowHeaders") == "true" {
++				cellTag, attrs = "th", attrs+` scope="row"`
++			}
++			w.raw("<" + cellTag + attrs + ">" + richText(c) + "</" + cellTag + ">")
+ 		}
+ 		w.raw("</tr>")
+ 	}
+diff --git a/internal/adapters/targets/wordpress/contentnodes_test.go b/internal/adapters/targets/wordpress/contentnodes_test.go
+index 2ff55db..88e419f 100644
+--- a/internal/adapters/targets/wordpress/contentnodes_test.go
++++ b/internal/adapters/targets/wordpress/contentnodes_test.go
+@@ -143,3 +143,60 @@ func TestWaveDividerExportsNativeBlock(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestOptInTableRowHeadersStayInNativeTableBlocks(t *testing.T) {
++	d := loadStarter(t, "simple")
++	row := func(labels ...string) design.Node {
++		node := design.Node{Type: design.NodeTableRow}
++		for _, label := range labels {
++			node.Children = append(node.Children, design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": label}})
++		}
++		return node
++	}
++	rows := []design.Node{row("Feature", "Standard"), row("Registration", "Included")}
++	d.Templates[0].Nodes = append(d.Templates[0].Nodes,
++		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Ordinary", "header": "true"}, Children: rows},
++		design.Node{Type: design.NodeTable, Props: map[string]string{"caption": "Compare plans", "header": "true", "rowHeaders": "true"}, Children: rows},
++	)
++	if err := d.Validate(); err != nil {
++		t.Fatalf("valid comparison table: %v", err)
++	}
++	b := compileStarterTheme(t, d)
++	html := string(b.Files[b.Root+"/templates/"+d.Templates[0].ID+".html"])
++	checkBlocks(t, "tables with and without row headers", html)
++	for _, want := range []string{
++		`<tbody><tr><td>Registration</td><td>Included</td></tr></tbody></table><figcaption class="wp-element-caption">Ordinary`,
++		`<tbody><tr><th scope="row">Registration</th><td>Included</td></tr></tbody></table><figcaption class="wp-element-caption">Compare plans`,
++	} {
++		if !strings.Contains(html, want) {
++			t.Errorf("native core/table output missing %q", want)
++		}
++	}
++	if strings.Count(html, "<!-- wp:table ") != 2 || strings.Count(html, `scope="row"`) != 1 {
++		t.Error("both tables must be core/table and only one must expose row headers")
++	}
++}
++
++func TestSectionPricingUsesEditableCoreTableWithTwoPeriods(t *testing.T) {
++	d := loadStarter(t, "simple")
++	raw := `{"caption":"Compare plans","featureLabel":"Feature","billingLabel":"Billing period","monthlyLabel":"Monthly","yearlyLabel":"Yearly","featuredLabel":"Recommended","yesLabel":"Included","noLabel":"Not included","unsetLabel":"Not specified","featuredPlan":"plus","plans":[{"id":"start","name":"Start","monthly":"10 €","yearly":"100 €"},{"id":"plus","name":"Plus","includes":["support"]}],"features":[{"id":"support","name":"Support & advice"}]}`
++	d.Templates[0].Nodes = append(d.Templates[0].Nodes, design.Node{Type: design.NodeGroup,
++		Props: map[string]string{"tag": "section", "sectionCategory": "pricing", "sectionFrame": "stack", "pricingData": raw}})
++	b := compileStarterTheme(t, d)
++	html := string(b.Files[b.Root+"/templates/"+d.Templates[0].ID+".html"])
++	checkBlocks(t, "editable pricing", html)
++	for _, want := range []string{`<!-- wp:table {"hasFixedLayout":false}`, `Plus (Recommended)`, `<th scope="row">Monthly</th><td>10 €</td><td>Not specified</td>`, `<th scope="row">Yearly</th><td>100 €</td><td>Not specified</td>`, `<th scope="row">Support &amp; advice</th><td>Not included</td><td>Included</td>`} {
++		if !strings.Contains(html, want) {
++			t.Errorf("native pricing missing %q", want)
++		}
++	}
++	if strings.Contains(html, `type="radio"`) {
++		t.Error("native core Table fallback must not claim to have a billing switch")
++	}
++	for _, issue := range (Target{}).Compatibility(ports.Source{Kind: project.KindTheme, Design: d}) {
++		if issue.Code == "pricing-fixed-periods" && !issue.Blocking && strings.Contains(issue.Message, "Monthly and yearly") {
++			return
++		}
++	}
++	t.Error("adapter did not report the native table billing fallback")
++}
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 5b195ec..a41c20e 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 		visit = func(p string, ns []design.Node) {
+ 			for i, n := range ns {
+ 				np := fmt.Sprintf("%s/%d", p, i)
++				if _, ok := n.Pricing(); ok {
++					out = append(out, design.Issue{Path: np, Code: "pricing-fixed-periods", Disposition: "fallback",
++						Message: "Monthly and yearly prices are two labelled rows in an editable WordPress Table block; the billing switch is not exported."})
++				}
+ 				if n.Type == design.NodeLanguageSwitcher {
+ 					out = append(out, design.Issue{Path: np, Message: "The language-switcher renders on the live site once Polylang has linked published translations."})
+ 				}
+diff --git a/internal/domain/design/pricing_section.go b/internal/domain/design/pricing_section.go
+new file mode 100644
+index 0000000..048b880
+--- /dev/null
++++ b/internal/domain/design/pricing_section.go
+@@ -0,0 +1,173 @@
++package design
++
++import (
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"regexp"
++	"slices"
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++type PricingFeature struct {
++	ID   string `json:"id"`
++	Name string `json:"name"`
++}
++
++type PricingPlan struct {
++	ID       string   `json:"id"`
++	Name     string   `json:"name"`
++	Monthly  string   `json:"monthly"`
++	Yearly   string   `json:"yearly"`
++	Includes []string `json:"includes"`
++}
++
++// PricingComparison is the editable source, not the rendered grid. Inclusion
++// belongs to a feature ID regardless of the display order of rows or plans.
++type PricingComparison struct {
++	Caption       string           `json:"caption"`
++	FeatureLabel  string           `json:"featureLabel"`
++	BillingLabel  string           `json:"billingLabel"`
++	MonthlyLabel  string           `json:"monthlyLabel"`
++	YearlyLabel   string           `json:"yearlyLabel"`
++	FeaturedLabel string           `json:"featuredLabel"`
++	YesLabel      string           `json:"yesLabel"`
++	NoLabel       string           `json:"noLabel"`
++	UnsetLabel    string           `json:"unsetLabel"`
++	Sample        bool             `json:"sample,omitempty"`
++	FeaturedPlan  string           `json:"featuredPlan,omitempty"`
++	Plans         []PricingPlan    `json:"plans"`
++	Features      []PricingFeature `json:"features"`
++}
++
++const (
++	PricingMinPlans    = 2
++	PricingMaxPlans    = 5
++	PricingMaxFeatures = 24
++	PricingMaxText     = 120
++)
++
++var pricingID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,35}$`)
++
++func ParsePricingComparison(raw string) (PricingComparison, error) {
++	var p PricingComparison
++	if len(raw) > 32<<10 || !utf8.ValidString(raw) {
++		return p, errors.New("pricing comparison exceeds the supported size or encoding")
++	}
++	decoder := json.NewDecoder(strings.NewReader(raw))
++	decoder.DisallowUnknownFields()
++	if err := decoder.Decode(&p); err != nil {
++		return PricingComparison{}, fmt.Errorf("invalid pricing comparison: %w", err)
++	}
++	var extra any
++	if decoder.Decode(&extra) != io.EOF {
++		return PricingComparison{}, errors.New("pricing comparison must be one object")
++	}
++	if err := p.validate(); err != nil {
++		return PricingComparison{}, err
++	}
++	return p, nil
++}
++
++func (p PricingComparison) validate() error {
++	if len(p.Plans) < PricingMinPlans || len(p.Plans) > PricingMaxPlans {
++		return errors.New("pricing comparison needs two to five plans")
++	}
++	if len(p.Features) < 1 || len(p.Features) > PricingMaxFeatures {
++		return errors.New("pricing comparison needs one to 24 shared features")
++	}
++	for _, label := range []string{p.Caption, p.FeatureLabel, p.BillingLabel, p.MonthlyLabel, p.YearlyLabel, p.FeaturedLabel, p.YesLabel, p.NoLabel, p.UnsetLabel} {
++		if !pricingText(label, true) {
++			return errors.New("pricing labels must be nonempty plain text of at most 120 characters")
++		}
++	}
++	if p.MonthlyLabel == p.YearlyLabel || p.YesLabel == p.NoLabel {
++		return errors.New("pricing period and comparison state labels must be distinct")
++	}
++	features, plans := map[string]bool{}, map[string]bool{}
++	for _, f := range p.Features {
++		if !pricingID.MatchString(f.ID) || features[f.ID] || !pricingText(f.Name, true) {
++			return errors.New("pricing features need unique IDs and a plain-text name")
++		}
++		features[f.ID] = true
++	}
++	for _, plan := range p.Plans {
++		if !pricingID.MatchString(plan.ID) || plans[plan.ID] || !pricingText(plan.Name, true) {
++			return errors.New("pricing plans need unique IDs and a plain-text name")
++		}
++		plans[plan.ID] = true
++		if !pricingText(plan.Monthly, false) || !pricingText(plan.Yearly, false) {
++			return errors.New("prices must be plain display text of at most 120 characters")
++		}
++		seen := map[string]bool{}
++		for _, id := range plan.Includes {
++			if !features[id] || seen[id] {
++				return errors.New("pricing inclusion must reference a shared feature once")
++			}
++			seen[id] = true
++		}
++	}
++	if p.FeaturedPlan != "" && !plans[p.FeaturedPlan] {
++		return errors.New("pricing highlight must reference a plan in this comparison")
++	}
++	return nil
++}
++
++func pricingText(s string, required bool) bool {
++	return (!required || strings.TrimSpace(s) != "") &&
++		utf8.RuneCountInString(s) <= PricingMaxText &&
++		!strings.ContainsFunc(s, unicode.IsControl)
++}
++
++// Pricing returns no comparison for legacy preset groups or invalid data.
++func (n Node) Pricing() (PricingComparison, bool) {
++	cat, _ := n.SectionLayout()
++	if cat != "pricing" || n.Prop("pricingData") == "" {
++		return PricingComparison{}, false
++	}
++	p, err := ParsePricingComparison(n.Prop("pricingData"))
++	return p, err == nil
++}
++
++// Table derives one portable grid. It never mutates authoring state, computes
++// money, or invents values when a period has not been supplied.
++func (p PricingComparison) Table() Node {
++	value := func(s string) string {
++		if strings.TrimSpace(s) == "" {
++			return p.UnsetLabel
++		}
++		return s
++	}
++	row := func(label string, planText func(PricingPlan) string) Node {
++		cell := func(s string) Node {
++			return Node{Type: NodeTableCell, Props: map[string]string{"text": s}}
++		}
++		r := Node{Type: NodeTableRow, Children: []Node{cell(label)}}
++		for _, plan := range p.Plans {
++			r.Children = append(r.Children, cell(planText(plan)))
++		}
++		return r
++	}
++	t := Node{Type: NodeTable, Props: map[string]string{"caption": p.Caption, "header": "true", "rowHeaders": "true"}, Children: []Node{
++		row(p.FeatureLabel, func(plan PricingPlan) string {
++			if plan.ID == p.FeaturedPlan {
++				return plan.Name + " (" + p.FeaturedLabel + ")"
++			}
++			return plan.Name
++		}),
++		row(p.MonthlyLabel, func(plan PricingPlan) string { return value(plan.Monthly) }),
++		row(p.YearlyLabel, func(plan PricingPlan) string { return value(plan.Yearly) }),
++	}}
++	for _, feature := range p.Features {
++		t.Children = append(t.Children, row(feature.Name, func(plan PricingPlan) string {
++			if slices.Contains(plan.Includes, feature.ID) {
++				return p.YesLabel
++			}
++			return p.NoLabel
++		}))
++	}
++	return t
++}
+diff --git a/internal/domain/design/pricing_section_test.go b/internal/domain/design/pricing_section_test.go
+new file mode 100644
+index 0000000..fe0f24a
+--- /dev/null
++++ b/internal/domain/design/pricing_section_test.go
+@@ -0,0 +1,88 @@
++package design
++
++import (
++	"encoding/json"
++	"strings"
++	"testing"
++)
++
++const examplePricing = `{"caption":"Compare plans","featureLabel":"Feature","billingLabel":"Billing period","monthlyLabel":"Monthly","yearlyLabel":"Yearly","featuredLabel":"Recommended","yesLabel":"Included","noLabel":"Not included","unsetLabel":"Not specified","featuredPlan":"plus","plans":[{"id":"start","name":"Starter","monthly":"10 €","yearly":"100 €","includes":["storage"]},{"id":"plus","name":"Plus","monthly":"","yearly":"Prix sur demande","includes":["support"]}],"features":[{"id":"storage","name":"Storage"},{"id":"support","name":"Support"}]}`
++
++func TestPricingProjectionKeepsStableIdentitiesAfterReorderAndReload(t *testing.T) {
++	p, err := ParsePricingComparison(examplePricing)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if p.Table().Prop("rowHeaders") != "true" || p.Table().Prop("caption") != "Compare plans" {
++		t.Fatal("pricing must project a named comparison table with real row headers")
++	}
++	p.Plans[0], p.Plans[1] = p.Plans[1], p.Plans[0]
++	p.Features[0], p.Features[1] = p.Features[1], p.Features[0]
++	encoded, err := json.Marshal(p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	p, err = ParsePricingComparison(string(encoded))
++	if err != nil {
++		t.Fatal(err)
++	}
++	got := p.Table().Children
++	want := [][]string{
++		{"Feature", "Plus (Recommended)", "Starter"},
++		{"Monthly", "Not specified", "10 €"},
++		{"Yearly", "Prix sur demande", "100 €"},
++		{"Support", "Included", "Not included"},
++		{"Storage", "Not included", "Included"},
++	}
++	if len(got) != len(want) {
++		t.Fatalf("got %d rows, want %d", len(got), len(want))
++	}
++	for i, row := range want {
++		if len(got[i].Children) != len(row) {
++			t.Fatalf("row %d: got %d cells, want %d", i, len(got[i].Children), len(row))
++		}
++		for j, wantText := range row {
++			if text := got[i].Children[j].Prop("text"); text != wantText {
++				t.Errorf("cell %d/%d = %q, want %q", i, j, text, wantText)
++			}
++		}
++	}
++}
++
++func TestPricingValidationRejectsInvalidAuthoringData(t *testing.T) {
++	plus := `{"id":"plus","name":"Plus","monthly":"","yearly":"Prix sur demande","includes":["support"]}`
++	for name, raw := range map[string]string{
++		"one plan":           strings.Replace(examplePricing, ","+plus, "", 1),
++		"six plans":          strings.Replace(examplePricing, plus, plus+`,{"id":"p3","name":"3"},{"id":"p4","name":"4"},{"id":"p5","name":"5"},{"id":"p6","name":"6"}`, 1),
++		"duplicate plan":     strings.Replace(examplePricing, `"id":"plus"`, `"id":"start"`, 1),
++		"duplicate feature":  strings.Replace(examplePricing, `"id":"support"`, `"id":"storage"`, 1),
++		"unknown highlight":  strings.Replace(examplePricing, `"featuredPlan":"plus"`, `"featuredPlan":"missing"`, 1),
++		"unknown check":      strings.Replace(examplePricing, `"includes":["support"]`, `"includes":["missing"]`, 1),
++		"duplicate check":    strings.Replace(examplePricing, `"includes":["support"]`, `"includes":["support","support"]`, 1),
++		"unknown field":      strings.Replace(examplePricing, `"featuredPlan":"plus"`, `"featuredPlan":"plus","rawHTML":"<h2>Unsafe assumption</h2>"`, 1),
++		"trailing JSON":      examplePricing + ` {}`,
++		"undescribed switch": strings.Replace(examplePricing, `"monthlyLabel":"Monthly"`, `"monthlyLabel":""`, 1),
++	} {
++		t.Run(name, func(t *testing.T) {
++			if _, err := ParsePricingComparison(raw); err == nil {
++				t.Fatalf("accepted invalid %s", name)
++			}
++		})
++	}
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup, Props: map[string]string{"tag": "section", "sectionCategory": "faq", "sectionFrame": "stack"}})
++	group := &d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1]
++	group.Props["pricingData"] = examplePricing
++	if err := d.Validate(); err == nil {
++		t.Fatal("pricing payload accepted on unrelated FAQ section")
++	}
++	group.Props["sectionCategory"] = "pricing"
++	delete(group.Props, "faqMode")
++	if err := d.Validate(); err != nil {
++		t.Fatalf("valid pricing payload refused: %v", err)
++	}
++	delete(group.Props, "pricingData")
++	if err := d.Validate(); err != nil {
++		t.Fatalf("old pricing group must remain valid: %v", err)
++	}
++}
+diff --git a/internal/domain/design/unfinished.go b/internal/domain/design/unfinished.go
+index 04d7ed2..e4c7203 100644
+--- a/internal/domain/design/unfinished.go
++++ b/internal/domain/design/unfinished.go
+@@ -69,6 +69,9 @@ func (d Document) unfinishedContent(includeCopy bool) []Issue {
+ 			} else if includeCopy && SectionSampleCopy(node) {
+ 				out = append(out, Issue{Path: path, Message: "Replace or approve this section’s sample copy.", Code: "section-sample-copy", Blocking: blocks})
+ 			}
++			if pricing, ok := node.Pricing(); includeCopy && ok && pricing.Sample {
++				out = append(out, Issue{Path: path, Message: "Replace or approve this pricing comparison’s sample plans and features.", Code: "pricing-sample-copy", Blocking: blocks})
++			}
+ 			walk(path, node.Children, blocks)
+ 		}
+ 	}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 448b351..2a91c17 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -358,6 +358,14 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	}
+ 	switch n.Type {
+ 	case NodeGroup:
++		if raw := n.Prop("pricingData"); raw != "" {
++			cat, _ := n.SectionLayout()
++			if cat != "pricing" {
++				v.add(path, "pricingData belongs only to a configured pricing section")
++			} else if _, err := ParsePricingComparison(raw); err != nil {
++				v.add(path, "%v", err)
++			}
++		}
+ 		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
+ 			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)
+ 		}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 0cfc0ed..ba3366f 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -33,7 +33,7 @@ const (
+ 	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
+ 	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
+ 	NodeIcon      NodeType = "icon"       // one of Icons; props: name, size, label
+-	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header
++	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
+ 	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
+ 	NodeTableCell NodeType = "table-cell" // props: text, rich, align
+ 	// Batch S4
+@@ -99,7 +99,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode"}, Allowed: map[string][]string{
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData"}, Allowed: map[string][]string{
+ 		"imageTextLayout": imageTextLayouts,
+ 		"sectionCategory": sectionCategories,
+ 		"sectionFrame":    sectionFrames,
+@@ -149,7 +149,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeVideo: {Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
+ 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
+ 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
+-	NodeTable:     {Container: true, Props: []string{"caption", "header"}, Allowed: map[string][]string{"header": {"", "true"}}, Children: NodeTableRow},
++	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders"}, Allowed: map[string][]string{"header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
+ 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
+ 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
+ 	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots"},
