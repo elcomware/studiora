@@ -1,3 +1,4 @@
+import { gridSizeOf } from "./gridShape";
 import { maxColumns, weightedColumns } from "./columnWidths";
 import glyphs from "../../../internal/domain/design/icons.json";
 // Pure helpers over the design document (design/site.json). Every edit in
@@ -216,21 +217,9 @@ function updateNodeOwners<T extends { id: string; nodes: DNode[] | null }>(
   return next;
 }
 
-export function setProp(doc: Doc, path: string, key: string, value: string): Doc {
+export function updateNode(doc: Doc, path: string, update: (node: DNode) => DNode): Doc {
   const where = parsePath(path);
   if (!where?.indexes.length) return doc;
-  const update = (node: DNode): DNode => {
-    const props: Props = { ...(node.props ?? {}) };
-    if ((key === "text" || key === "summary") && (props[key] ?? "") !== value) delete props.sectionSample;
-    if (value === "") delete props[key];
-    else {
-      props[key] = value;
-      // The button always links to one destination.
-      if (node.type === "button" && key === "page") delete props.url;
-      if (node.type === "button" && key === "url") delete props.page;
-    }
-    return { ...node, props };
-  };
   switch (where.scope) {
     case "page": {
       const pages = updateNodeOwners(doc.pages, where, update);
@@ -247,12 +236,29 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
   }
 }
 
+export function setProp(doc: Doc, path: string, key: string, value: string): Doc {
+  return updateNode(doc, path, node => {
+    if (key === "layout" && gridSizeOf(node)) return node;
+    const props: Props = { ...(node.props ?? {}) };
+    if ((key === "text" || key === "summary") && (props[key] ?? "") !== value) delete props.sectionSample;
+    if (value === "") delete props[key];
+    else {
+      props[key] = value;
+      // The button always links to one destination.
+      if (node.type === "button" && key === "page") delete props.url;
+      if (node.type === "button" && key === "url") delete props.page;
+    }
+    return { ...node, props };
+  });
+}
+
 // insert adds node into a container (path of a node) or a scope root
 // ("page:home") at index (default: end). Returns the new doc and the
 // inserted node's path, or null when the target cannot hold children.
 export function insert(doc: Doc, into: string, node: DNode, index?: number): { doc: Doc; path: string } | null {
   const p = parsePath(into);
-  if (!p) return null;
+  if (!p || node.props?.gridCell === "true") return null;
+  if (gridSizeOf(getNode(doc, into))) return insert(doc, into + "/0", node);
   const next = clone(doc);
   let list: DNode[] | null;
   if (p.indexes.length === 0) {
@@ -273,7 +279,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
 
 export function remove(doc: Doc, path: string): Doc {
   const p = parsePath(path);
-  if (!p || p.indexes.length === 0) return doc;
+  if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true") return doc;
   const next = clone(doc);
   const list = siblingsOf(next, p);
   const i = p.indexes[p.indexes.length - 1];
@@ -303,6 +309,8 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   const into = position === "inside" ? target : parentOf(target);
   const parent = getNode(doc, into);
   if (parent && !spec(parent.type)?.container) return null;
+  if (node.props?.gridCell === "true" && into !== fromParent) return null;
+  if (gridSizeOf(parent) && node.props?.gridCell !== "true") return null;
   if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
   const sourceParent = getNode(doc, fromParent);
   if (into !== fromParent && sourceParent?.type === "slideshow" && sourceParent.children?.length === 1) return null;
@@ -1527,7 +1535,7 @@ export const specs: Spec[] = [
         kind: "select",
         options: opts("", "div", "header", "footer", "main", "section", "aside", "nav"),
       },
-      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained") },
+      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained", "wrap") },
       { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between") },
       length("gap", "Gap"),
     ],

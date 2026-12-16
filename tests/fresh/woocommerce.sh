@@ -71,6 +71,9 @@ pass "WooCommerce renders the Gallery fallback photos and captions in authored o
    $single == *'An authored divider caption'* ]] ||
   fail "WooCommerce did not preserve the native divider and editable caption"
 pass "WooCommerce renders the native Divider fallback without an order"
+[[ $single == *'id="fresh-grid-layout"'*'First native grid cell body'*'Second native grid cell body'* ]] ||
+  fail "WooCommerce lost the grid content or its reading order"
+pass "WooCommerce renders native Grid Groups in reading order"
 
 woocommerce_jar=$(mktemp)
 if ! curl -fsSL --cookie-jar "$woocommerce_jar" --cookie "$woocommerce_jar" \

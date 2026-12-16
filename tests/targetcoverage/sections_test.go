@@ -193,3 +193,53 @@ func TestEveryRegisteredTargetHandlesDividerRecipes(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryRegisteredTargetHandlesPortableGrid(t *testing.T) {
+	for _, target := range registeredTargets(t) {
+		info := target.Info()
+		t.Run(info.ID, func(t *testing.T) {
+			src := source(t)
+			src.Live = false
+			page := &src.Design.Pages[0]
+			at := designPath(page, len(page.Nodes))
+			cells := []design.Node{}
+			for _, body := range []string{"First grid cell body", "Second grid cell body"} {
+				cells = append(cells, design.Node{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"},
+					Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": body}}}})
+			}
+			page.Nodes = append(page.Nodes, design.Node{Type: design.NodeGroup,
+				Props: map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1"}, Children: cells})
+			var support, note string
+			for _, cap := range info.Capabilities {
+				if cap.Feature == "container.grid" {
+					support, note = string(cap.Support), cap.Note
+				}
+			}
+			output := compile(t, target, src)
+			var disposition string
+			for _, issue := range compatibility(target, src) {
+				if issue.Path == at && issue.Message == note {
+					disposition = issue.Disposition
+				}
+			}
+			a := strings.Index(output.markup, "First grid cell body")
+			b := strings.Index(output.markup, "Second grid cell body")
+			switch info.ID {
+			case "html":
+				if support != "native" || a < 0 || b <= a || !strings.Contains(output.markup, "data-studiora-grid") ||
+					!strings.Contains(output.markup, "--studiora-grid-columns:2") || !strings.Contains(output.css, "grid-template-columns: repeat(var(--studiora-grid-columns)") || disposition != "" {
+					t.Fatal("static must retain the CSS tracks and authored order")
+				}
+			case "wordpress", "woocommerce":
+				if support != "emulated" || a < 0 || b <= a || !strings.Contains(output.markup, "wp:group") ||
+					!strings.Contains(output.markup, `"orientation":"vertical"`) || strings.Contains(output.markup, "data-studiora-grid") || disposition != "fallback" {
+					t.Fatal("native editable Groups must retain the reading order and report the fallback")
+				}
+			case "drupal":
+				if support != "none" || a >= 0 || b >= 0 || disposition != "omitted" {
+					t.Fatal("theme-only destination must report the grid omission")
+				}
+			}
+		})
+	}
+}

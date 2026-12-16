@@ -84,7 +84,8 @@ type validator struct {
 	issues []Issue
 	// parent is the type of the node whose children are being checked
 	// ("" at the top of a scope).
-	parent NodeType
+	parent     NodeType
+	parentGrid bool
 	// anchors holds the anchors seen in each scope (page:home, part:…),
 	// which must be unique there (S6b).
 	anchors map[string]map[string]bool
@@ -358,6 +359,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 	}
 	switch n.Type {
 	case NodeGroup:
+		v.grid(path, n)
 		if n.Prop("galleryLayout") != "" {
 			category, _ := n.SectionLayout()
 			if category != "gallery" {
@@ -534,8 +536,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if len(n.Children) > 0 && !spec.Container {
 		v.add(path, "%s cannot have children", n.Type)
 	}
-	outer := v.parent
+	outer, outerGrid := v.parent, v.parentGrid
 	v.parent = n.Type
+	_, _, v.parentGrid = n.GridSize()
 	if n.Type == NodePostList {
 		v.postList++
 	}
@@ -545,7 +548,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if n.Type == NodePostList {
 		v.postList--
 	}
-	v.parent = outer
+	v.parent, v.parentGrid = outer, outerGrid
 }
 
 // props checks every property: content props the type accepts, style

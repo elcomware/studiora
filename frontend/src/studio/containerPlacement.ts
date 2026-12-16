@@ -1,3 +1,4 @@
+import { makeGrid, type GridSize } from "./gridShape";
 import { columnWidths, getNode, insert, insertable, makeRow, parentOf, parsePath, spec, type Doc } from "./doc";
 
 export type ContainerPlacement = { into: string; relation: "inside" | "after" | "end"; anchor: string; index?: number };
@@ -30,10 +31,10 @@ export function containerPlacement(doc: Doc, selected: string, fallback: string,
   return allowed(fallback) ? { into: fallback, relation: "end", anchor: fallback } : null;
 }
 
-export function insertContainer(doc: Doc, target: ContainerPlacement, choice: string) {
+export function insertContainer(doc: Doc, target: ContainerPlacement, choice: string, size?: GridSize) {
   const layout = choice === "group" || choice === "section" ? "stack" : choice === "group-row" ? "row" :
-    choice === "group-constrained" ? "constrained" : "";
+    choice === "group-constrained" ? "constrained" : choice === "group-wrap" ? "wrap" : "";
   const node = layout ? { ...spec("group")!.make(doc), props: { layout, ...(choice === "section" ? { tag: "section" } : {}) } } :
-    columnWidths(choice) ? makeRow(choice, true) : null;
+    choice === "grid" && size ? makeGrid(size) : columnWidths(choice) ? makeRow(choice, true) : null;
   return node ? insert(doc, target.into, node, target.index) : null;
 }

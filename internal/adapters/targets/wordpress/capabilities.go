@@ -7,10 +7,13 @@ import (
 
 const galleryFallbackNote = "Gallery photos, order and captions stay in editable WordPress Image blocks. The Studio layouts, crop settings and full-screen viewer are available in Static HTML only."
 
+const gridFallbackNote = "Each grid cell exports as an editable Group in a vertical stack in reading order. Rows and column counts do not carry over."
+
 const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Center text, images and icons stay available as separate content; edge shapes and decorative compositions are simplified, Spacer height is not responsive, and separator semantics follow the destination."
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityEmulated, Note: dividerFallbackNote},
 		{Feature: "section.gallery", Support: ports.CapabilityEmulated, Note: galleryFallbackNote},
 		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors see the language set on the live site. Set the language in WordPress Settings → General → Site Language."},

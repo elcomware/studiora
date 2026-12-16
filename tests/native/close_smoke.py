@@ -147,6 +147,80 @@ def divider_gallery_case(app, binary, log, project, baseline):
     print("Native Divider gallery previewed without writing, inserted the double rule, and saved and reopened.", flush=True)
 
 
+def grid_nodes(value):
+    if isinstance(value, dict):
+        props = value.get("props") or {}
+        if props.get("layout") == "grid" and value.get("type") == "group":
+            yield value
+        for nested in value.values():
+            yield from grid_nodes(nested)
+    elif isinstance(value, list):
+        for nested in value:
+            yield from grid_nodes(nested)
+
+
+def grid_picker_case(app, binary, log, project, baseline):
+    roles = BUTTONS | {"toggle button", "combo box"}
+    click_at_visible_bounds(app.pid, "Container", roles | {"page tab", "tab"})
+    if not named_visible(app, lambda name: name == "Add container…"):
+        if not named_visible(app, lambda name: name == "Layout boxes"):
+            if named_visible(app, lambda name: name == "More groups"):
+                click("More groups")
+        if named_visible(app, lambda name: name == "Layout boxes"):
+            click("Layout boxes")
+    click_at_visible_bounds(app.pid, "Add container…", roles)
+    click_at_visible_bounds(app.pid, "Grid", roles)
+    wait(lambda n: n.name == "Insert grid" and visible(n), "native grid picker", timeout=12)
+    send("key", "Right", "Right", "Right", "Down", "Down", "Return")
+    wait(lambda n: n.name == "4 × 3" and visible(n), "native 4 × 3 choice", timeout=12)
+    if json.loads(project.read_text())["revision"] != baseline["revision"]:
+        raise AssertionError("Choosing grid dimensions must not write to disk")
+    click_at_visible_bounds(app.pid, "Insert grid", roles)
+    expires = monotonic() + 12
+    while named_visible(app, lambda name: name == "Insert grid") and monotonic() < expires:
+        sleep(.15)
+    if named_visible(app, lambda name: name == "Insert grid"):
+        raise AssertionError("Inserting the grid did not dismiss the picker")
+    d, window, event = close_target(app.pid)
+    try:
+        window.send_event(event, event_mask=0, propagate=False)
+        d.sync()
+    finally:
+        d.close()
+    if app.wait(timeout=25):
+        raise AssertionError("Native close did not preserve the grid")
+
+    def verify():
+        saved = json.loads(project.read_text())
+        grids = list(grid_nodes(saved))
+        if saved["revision"] <= baseline["revision"] or len(grids) != 1:
+            raise AssertionError("Exactly one new native grid must be saved")
+        cell_props = [node.get("props", {}) for node in grids[0].get("children", [])]
+        if grids[0]["props"].get("gridColumns") != "4" or grids[0]["props"].get("gridRows") != "3" or (
+            len(cell_props) != 12 or any(p.get("gridCell") != "true" for p in cell_props)
+        ):
+            raise AssertionError("The native grid did not retain the twelve selected positions")
+
+    verify()
+    reopened = subprocess.Popen([binary], stdout=log, stderr=log)
+    try:
+        click(PROJECT, prefix=True)
+        click("Open Studio")
+        wait(lambda n: n.name == "Find an element" and visible(n), "reopened native Structure", timeout=15)
+        if reopened.poll() is not None:
+            raise AssertionError("The native project did not reopen")
+        verify()
+    finally:
+        if reopened.poll() is None:
+            reopened.terminate()
+            try:
+                reopened.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                reopened.kill()
+                reopened.wait()
+    print("Native keyboard grid preview wrote nothing; all twelve grid cells survived close and reopen.", flush=True)
+
+
 def fixture_headings(value):
     if isinstance(value, dict):
         if value.get("type") == "heading":
@@ -234,6 +308,9 @@ def main():
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
+            if "--grid-picker" in sys.argv[3:]:
+                grid_picker_case(app, sys.argv[1], log, project, baseline)
+                return
             if "--divider-gallery" in sys.argv[3:]:
                 divider_gallery_case(app, sys.argv[1], log, project, baseline)
                 return

@@ -562,3 +562,19 @@ the exact marked node; published work blocks export until review and a raw
 content renderer does not emit the marked copy. Project-specific colors,
 type and logo are never changed by comparing the library's original look.
 The existing theme-only target page omission remains reported.
+
+### Portable content grid (additive schema 1)
+
+A Group with `layout: "grid"` has canonical decimal string values
+`gridColumns` and `gridRows` from 1 through 12. It contains exactly that
+many ordinary child Groups, in row-major order, marked `gridCell: "true"`.
+Each cell contains normal editable nodes. The grid is not a data table
+or an ARIA interaction pattern in published content. Static HTML uses
+CSS tracks and narrows them on smaller screens without changing document
+order. WordPress and WooCommerce use editable Groups in a vertical stack,
+omitting the track layout; Drupal reports a theme-only omission. The
+`container.grid` capability and the exact node report distinguish these.
+The editor offers an undoable resize. It never truncates populated/styled
+cells: the author can cancel or retain displaced cells nested in their
+nearest remaining cell. Conversion to an ordinary Group layout removes
+only grid markers/dimensions and keeps the nested authored content.

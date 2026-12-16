@@ -253,7 +253,8 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
   const hasChildren = Boolean(node.children?.some((_, index) => !paths || paths.has(`${path}/${index}`)));
   const activeDescendant = selected.startsWith(`${path}/`);
   const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
-  const kind = caption(spec(node.type)?.label ?? node.type);
+  const kind = node.type === "group" && node.props?.layout === "grid" ? text("containers.addGrid") :
+    node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") : caption(spec(node.type)?.label ?? node.type);
   const content = nodeContent(node);
   const label = content ? `${kind}: ${content.slice(0, 100)}` : kind;
   const details = renderNodeDetails?.(node);

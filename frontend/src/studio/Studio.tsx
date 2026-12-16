@@ -1378,12 +1378,13 @@ export function Studio(props: StudioProps) {
             }
           >
             {tool.panel === "containers" ? (
-              <ContainerPicker doc={doc} target={containerTarget} columnsOnly={!!tool.columnsOnly} onChoose={(choice) => {
-                const added = containerTarget && insertContainer(doc, containerTarget, choice);
+              <ContainerPicker doc={doc} target={containerTarget} columnsOnly={!!tool.columnsOnly} onChoose={(choice, size) => {
+                const added = containerTarget && insertContainer(doc, containerTarget, choice, size);
                 if (!added) return;
                 edit(added.doc, added.path);
                 setShowInspector(true);
                 setTool(null);
+                if (choice === "grid") updateInspectorView({ tab: "layout", folds: { structure: true } });
                 if (getNode(added.doc, added.path)?.type === "columns") {
                   updateInspectorView({ tab: "layout", folds: { structure: true } });
                   requestAnimationFrame(() => document.getElementById("row-layout")?.focus());

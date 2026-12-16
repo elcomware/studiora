@@ -96,6 +96,16 @@ assert.match(postID, /^\d+$/);
         throw Error("Divider fallback did not import native editable separator, caption and base spacer");
       }
       actions.updateBlockAttributes(label.clientId, { content: rich("Edited native divider caption") });
+      const grid = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-grid-layout");
+      const cells = grid?.innerBlocks ?? [];
+      const [firstCell, secondCell] = cells.map(cell => cell.innerBlocks[0]);
+      if (!grid?.isValid || grid.attributes.layout?.orientation !== "vertical" || cells.length !== 2 ||
+          cells.some(cell => cell.name !== "core/group" || !cell.isValid || cell.innerBlocks.length !== 1) ||
+          firstCell?.name !== "core/paragraph" || !firstCell.isValid || secondCell?.name !== "core/paragraph" || !secondCell.isValid ||
+          html(firstCell.attributes.content) !== "First native grid cell body" || html(secondCell.attributes.content) !== "Second native grid cell body") {
+        throw Error("Grid fallback did not produce a stack of native editable Groups");
+      }
+      actions.updateBlockAttributes(firstCell.clientId, { content: rich("Edited first native grid cell body") });
 
       actions.updateBlockAttributes(image.clientId, { caption: rich("Harbour after sunset") });
       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
@@ -147,6 +157,13 @@ assert.match(postID, /^\d+$/);
         arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
         sectionTitle: html(presetTitle?.attributes.content), sectionAnswer: html(answer?.attributes.content), extra: html(extra?.attributes.content),
         heroTitle: html(formTitle?.attributes.content), slideTitle: html(secondSlideTitle?.attributes.content),
+        grid: (() => {
+          const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-grid-layout");
+          const cells = group?.innerBlocks ?? [];
+          return { valid: Boolean(group?.isValid && group.attributes.layout?.orientation === "vertical" && cells.length === 2 &&
+            cells.every(cell => cell.name === "core/group" && cell.isValid && cell.innerBlocks[0]?.isValid)),
+            bodies: cells.map(cell => html(cell.innerBlocks[0]?.attributes.content)) };
+        })(),
         dividers: (() => {
           const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-dividers");
           const rule = group?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-double-rule");
@@ -179,6 +196,7 @@ assert.match(postID, /^\d+$/);
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
       dividers: { valid: true, caption: "Edited native divider caption" },
+      grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
