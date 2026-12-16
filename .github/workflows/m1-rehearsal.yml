@@ -1,0 +1,79 @@
+name: Isolated native M1 rehearsal
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  unseeded-native-and-stock-import:
+    if: github.head_ref == 'dot/m1-final-rehearsal' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      DIAGNOSTIC_HEAD: ${{ github.event.pull_request.head.sha }}
+      DIAGNOSTIC_BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm an exact diagnostic-only checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DIAGNOSTIC_HEAD"
+          git diff --exit-code "$DIAGNOSTIC_BASE" HEAD -- . ':(exclude)tests/native/**' ':(exclude).github/workflows/m1-rehearsal.yml'
+          printf 'M1 diagnostic source: '; git rev-parse HEAD 'HEAD^{tree}'
+          printf 'M1 corresponding product base: '; git rev-parse "$DIAGNOSTIC_BASE" "$DIAGNOSTIC_BASE^{tree}"
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.4.5" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Install native dependencies for the disposable runner
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip
+      - name: Verify anonymous stock image access
+        run: bash scripts/ci-public-images.sh mysql:8.4 wordpress:php8.3-apache
+      - name: Build the native app, without publishing output
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd frontend && bun install --frozen-lockfile && bun run build)
+          go build -buildvcs=true -tags production -trimpath -o "$RUNNER_TEMP/studiora-m1-rehearsal" .
+          go version -m "$RUNNER_TEMP/studiora-m1-rehearsal" | grep -F "vcs.revision=$DIAGNOSTIC_HEAD"
+          go version -m "$RUNNER_TEMP/studiora-m1-rehearsal" | grep -F 'vcs.modified=false'
+      - name: Create, edit, refresh, export, close and reopen in one native author session
+        env:
+          STUDIORA_PLAYGROUND_ENGINE: node
+          GTK_A11Y: atspi
+          ACCESSIBILITY_ENABLED: "1"
+          GDK_BACKEND: x11
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d "$RUNNER_TEMP/studiora-m1.XXXXXX")"
+          parent="$root/home/M1-Selected-Project-Parent"
+          mkdir -p "$parent"
+          export HOME="$root/home" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
+          export npm_config_cache="$root/npm"
+          export GOCACHE="$(go env GOCACHE)"
+          profile="$root/studiora-m1-apparmor"
+          cat >"$profile" <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile studiora-m1-rehearsal "$RUNNER_TEMP/studiora-m1-rehearsal" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r "$profile"
+          trap 'sudo apparmor_parser -R "$profile"' EXIT
+          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-m1-rehearsal" "$parent" "$root/app.log"
+          project="$parent/studiora-m1-native-workshop"
+          # No artifact upload. The exact UI-made archives are tested here.
+          find "$project/exports" -maxdepth 1 -type f -name '*.zip' -print0 | sort -z | xargs -0 sha256sum
+          bash tests/native/m1_stock_export.sh "$project"
