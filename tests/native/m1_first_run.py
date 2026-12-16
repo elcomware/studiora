@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 import pyatspi
+from Xlib import display
 
 from close_smoke import click_at_visible_bounds, close_target, focus_x_window, send
 from smoke import BUTTONS, click, info, visible, wait
@@ -35,24 +36,44 @@ def choose_native_folder(parent):
     click("Choose folder…")
     wait(lambda n: n.name == FOLDER_PROMPT and visible(n) and n.getRoleName() in {"dialog", "file chooser", "frame"},
          "native folder chooser with the Studiora title", timeout=20)
-    # On bare Xvfb there is no window manager to focus the separate
-    # xdg-desktop-portal-gtk process. Focus the actual titled chooser,
-    # then wait for a realized location field before typing.
+    # GTK's portal owns this window, not the Wails app. Its shortcut did
+    # not realize the location entry in bare Xvfb. Navigate the actual
+    # chooser using its Home shortcut and the named directory row instead.
     search = subprocess.check_output([
         "xdotool", "search", "--onlyvisible", "--name", "^" + re.escape(FOLDER_PROMPT) + "$",
     ], text=True, timeout=8).splitlines()
     if len(search) != 1:
         raise AssertionError("Expected exactly one visible OS folder chooser")
-    send("windowfocus", "--sync", search[0])
-    send("key", "--clearmodifiers", "ctrl+l")
-    wait(lambda n: n.getRoleName() == "entry" and visible(n) and n.getState().contains(pyatspi.STATE_FOCUSED),
-         "real focused chooser location entry", timeout=12)
-    send("key", "--clearmodifiers", "ctrl+a")
-    send("type", "--clearmodifiers", "--delay", "15", str(parent))
-    wait(lambda n: n.getRoleName() == "entry" and visible(n)
-         and n.getState().contains(pyatspi.STATE_FOCUSED) and str(parent) in info(n),
-         "exact location typed in the real chooser", timeout=12)
-    send("key", "--clearmodifiers", "Return")
+    xid = int(search[0])
+    send("windowfocus", "--sync", str(xid))
+
+    def in_chooser(node):
+        current = node
+        while current is not None:
+            if current.name == FOLDER_PROMPT and current.getRoleName() in {"file chooser", "dialog", "frame"}:
+                return True
+            current = current.parent
+        return False
+
+    def point(name, roles):
+        control = wait(lambda n: n.name == name and n.getRoleName() in roles and visible(n) and in_chooser(n),
+                       f"{name} inside the native chooser", timeout=15)
+        box = control.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+        d = display.Display()
+        try:
+            geometry = d.create_resource_object("window", xid).get_geometry()
+            x, y = box.x + box.width // 2, box.y + box.height // 2
+            if box.width <= 0 or box.height <= 0 or not (0 <= x < geometry.width and 0 <= y < geometry.height):
+                raise AssertionError(f"Native chooser control {name!r} has no usable bounds")
+            send("mousemove", str(geometry.x + geometry.border_width + x),
+                 str(geometry.y + geometry.border_width + y))
+            send("click", "1")
+        finally:
+            d.close()
+
+    point("Home", {"label", "push button", "list item"})
+    point(parent.name, {"table cell", "label", "text", "list item"})
+    point("Open", {"push button", "button"})
 
     def returned(n):
         return n.name in {"Change folder…", str(parent)} and visible(n)

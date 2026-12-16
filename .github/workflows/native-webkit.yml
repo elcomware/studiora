@@ -55,10 +55,10 @@ jobs:
           m1_failed=0
           if [[ "${GITHUB_HEAD_REF:-}" == "dot/m1-native-probe" ]]; then
             wizard_root="$root/m1-first-run"
-            mkdir -p "$wizard_root/empty"
-            if ! XDG_CONFIG_HOME="$wizard_root/config" XDG_CACHE_HOME="$wizard_root/cache" \
+            mkdir -p "$wizard_root/home/M1-Selected-Project-Parent"
+            if ! HOME="$wizard_root/home" XDG_CONFIG_HOME="$wizard_root/config" XDG_CACHE_HOME="$wizard_root/cache" \
               xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
-              /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-native" "$wizard_root/empty" "$wizard_root/app.log"; then
+              /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-native" "$wizard_root/home/M1-Selected-Project-Parent" "$wizard_root/app.log"; then
               cat "$wizard_root/app.log"
               m1_failed=1
             fi
