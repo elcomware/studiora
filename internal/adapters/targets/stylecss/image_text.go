@@ -133,5 +133,12 @@ const imageTextCSS = `
   .studiora-image-text:is(.image-text-left,.image-text-right) > :is(.studiora-image-text-media,.studiora-image-text-copy) { flex-basis: 100%; }
   .studiora-image-text.image-text-wrap > .studiora-image-text-media { float: none; inline-size: 100%; margin-inline-end: 0; }
   .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: block; }
+  .studiora-image-text.image-text-overlap > .studiora-image-text-media {
+    grid-area: 1 / 1; inline-size: 100%; justify-self: stretch;
+  }
+  .studiora-image-text.image-text-overlap > .studiora-image-text-copy {
+    grid-area: 2 / 1; inline-size: auto; min-inline-size: 0; margin-block-end: 0;
+    padding: 0; background: transparent; color: inherit; justify-self: stretch;
+  }
 }
 `

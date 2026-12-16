@@ -66,6 +66,13 @@ test("rearranges an authored image and copy with seven layouts without replacing
     if (codes[i] === "top") await expect.poll(async () => { const b = await boxes(); return b.media.y < b.copy.y; }).toBe(true);
     if (codes[i] === "bottom") await expect.poll(async () => { const b = await boxes(); return b.media.y > b.copy.y; }).toBe(true);
     if (codes[i] === "behind" || codes[i] === "overlap") await expect.poll(overlaps).toBe(true);
+    if (codes[i] === "overlap") {
+      // A section constrained by its editor container must also stack on
+      // a wide viewport; the viewport breakpoint alone is not enough.
+      await section.evaluate((el) => el.style.inlineSize = "225px");
+      await expect.poll(async () => { const b = await boxes(); return b.copy.y >= b.media.y + b.media.height - 1; }).toBe(true);
+      await section.evaluate((el) => el.style.removeProperty("inline-size"));
+    }
     if (codes[i] === "wrap") await expect.poll(() => media.evaluate((el) => getComputedStyle(el).float)).toMatch(/left|inline-start/);
   }
   await page.getByRole("button", { name: "Undo", exact: true }).click();
