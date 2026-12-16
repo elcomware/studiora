@@ -50,6 +50,21 @@ jobs:
           PROFILE
           sudo apparmor_parser -r "$profile"
           trap 'sudo apparmor_parser -R "$profile"' EXIT
+          # The first-run probe deliberately starts without a seeded Recent
+          # entry. Scope its debug iteration to its own disposable PR branch.
+          m1_failed=0
+          if [[ "${GITHUB_HEAD_REF:-}" == "dot/m1-native-probe" ]]; then
+            wizard_root="$root/m1-first-run"
+            mkdir -p "$wizard_root/home/M1-Selected-Project-Parent"
+            if ! HOME="$wizard_root/home" XDG_CONFIG_HOME="$wizard_root/config" XDG_CACHE_HOME="$wizard_root/cache" \
+              xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
+              /usr/bin/python3 tests/native/m1_first_run.py "$RUNNER_TEMP/studiora-native" "$wizard_root/home/M1-Selected-Project-Parent" "$wizard_root/app.log"; then
+              cat "$wizard_root/app.log"
+              m1_failed=1
+            elif ! bash tests/native/m1_stock_export.sh "$wizard_root/home/M1-Selected-Project-Parent/studiora-m1-native-workshop"; then
+              m1_failed=1
+            fi
+          fi
           if ! xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
             /usr/bin/python3 tests/native/smoke.py "$RUNNER_TEMP/studiora-native" "$root/app.log"; then
             cat "$root/app.log"
@@ -66,7 +81,7 @@ jobs:
             xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
           )
-          failed=0
+          failed="$m1_failed"
           for name in writer close typed pointer failed-close section-library divider-gallery grid-picker nested-list signal-recovery queued-native-keys; do
             flags=()
             case "$name" in
