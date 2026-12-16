@@ -83,8 +83,8 @@ def click_ribbon_tab(pid, name):
 
 def fixture_headings(value):
     if isinstance(value, dict):
-        if value.get("kind") == "heading":
-            yield (value.get("id"), value.get("props"))
+        if value.get("type") == "heading":
+            yield (value.get("props") or {}).get("text")
         for child in value.values():
             yield from fixture_headings(child)
     elif isinstance(value, list):
