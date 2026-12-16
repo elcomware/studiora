@@ -1,0 +1,285 @@
+diff --git a/.github/workflows/native-webkit.yml b/.github/workflows/native-webkit.yml
+index 9128dd9..f440ca4 100644
+--- a/.github/workflows/native-webkit.yml
++++ b/.github/workflows/native-webkit.yml
+@@ -64,12 +64,13 @@ jobs:
+               /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
+           )
+           failed=0
+-          for name in writer close typed pointer; do
++          for name in writer close typed pointer failed-close; do
+             flags=()
+             case "$name" in
+               writer) flags+=(--expanded-writer) ;;
+               typed) flags+=(--typed-save) ;;
+               pointer) flags+=(--canvas-pointer) ;;
++              failed-close) flags+=(--failed-close) ;;
+             esac
+             if ! run_close_case "$name" "${flags[@]}"; then
+               if [ -f "$root/$name.log" ]; then cat "$root/$name.log"; fi
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 4819831..3549769 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -105,6 +105,21 @@ test and challenges fast keyboard input with an explicit save and real window
+ close over twenty fresh Linux sessions. The independent LOG-013 close
+ feedback and exit failure reports are not resolved by this change.
+ 
++### Phase 1 follow-up: leaving Studio during a failed write (DATA-05; LOG-013)
++
++The common native/editor navigation guard shows **Saving before leaving
++Studio…** while it flushes an edit. A definite failed write offers recovery
++immediately instead of waiting through normal autosave backoff; a dropped
++response that can be reconciled with the latest disk copy is still handled
++as success. If both normal save and recovery fail, the guard keeps the
++editor open and explains how to retry. The real browser fixtures hold a
++save response, verify the status and prompt, and prove that cancelling or
++failing to write recovery retains the full draft and permits saving it
++after the service is restored. The additional Linux native fixture tests a
++real window-manager request with an unwritable test design directory.
++Native OS shutdown/stop-signal behavior and the intermittent saved-but-open
++report remain separate checks; this is not a force-quit workaround.
++
+ ## Phase 3 editor usability (draft)
+ 
+ - **UX-05 / DEV-CAN-03:** A real pointer click in the center of the heading
+diff --git a/frontend/e2e/browser-close-recovery.spec.ts b/frontend/e2e/browser-close-recovery.spec.ts
+index c5669fb..78e809e 100644
+--- a/frontend/e2e/browser-close-recovery.spec.ts
++++ b/frontend/e2e/browser-close-recovery.spec.ts
+@@ -110,3 +110,64 @@ test("closing the browser with unapplied expanded writing keeps a recoverable co
+   await expect(reopened.frameLocator("iframe.canvas").getByRole("heading", { name: "Text left in the expanded writer", exact: true })).toBeVisible();
+   await expect(reopened.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+ });
++
++test("leaving Studio shows a pending save and offers safe recovery after a failed write", async ({ page }) => {
++  await openBrowserProject(page, "Exit Save Feedback");
++  const url = page.url();
++  const expected = "A complete draft that must stay recoverable";
++  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true }).click();
++  const textbox = page.getByRole("textbox", { name: "Text", exact: true });
++  const endpoint = "**/call/2022586983";
++  let requestStarted!: () => void;
++  let release!: () => void;
++  const started = new Promise<void>((resolve) => { requestStarted = resolve; });
++  const held = new Promise<void>((resolve) => { release = resolve; });
++  await page.route(endpoint, async (route) => {
++    requestStarted();
++    await held;
++    await route.abort("failed");
++  }, { times: 1 });
++  await textbox.fill(expected);
++  await page.getByRole("button", { name: "← Projects", exact: true }).click();
++  try {
++    await started;
++    await expect(page.getByRole("status").filter({ hasText: "Saving before leaving Studio…" })).toBeVisible({ timeout: 1_000 });
++  } finally {
++    release();
++  }
++  const recovery = page.getByRole("alertdialog", { name: /Some edits could not be saved/ });
++  await expect(recovery).toBeVisible({ timeout: 1_500 });
++  await recovery.getByRole("button", { name: "Cancel", exact: true }).click();
++  await expect(page).toHaveURL(url);
++  await expect(textbox).toHaveText(expected);
++  await textbox.press("Control+s");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: expected, exact: true })).toBeVisible();
++});
++
++test("if the close recovery copy cannot be written, Studio stays open with the full edit", async ({ page }) => {
++  await openBrowserProject(page, "Close Recovery Write Failure");
++  const url = page.url();
++  const dir = new URL(url).searchParams.get("studio");
++  const expected = "Retained even when the recovery write fails";
++  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true }).click();
++  const textbox = page.getByRole("textbox", { name: "Text", exact: true });
++  const gate = (block: boolean) => page.request.post("/__e2e__/save-gate", { data: { dir, block } });
++  expect((await gate(true)).ok()).toBe(true);
++  await page.route("**/call/2166232248", (route) => route.abort("failed"), { times: 1 });
++  await textbox.fill(expected);
++  await page.getByRole("button", { name: "← Projects", exact: true }).click();
++  await page.getByRole("alertdialog", { name: /Some edits could not be saved/ })
++    .getByRole("button", { name: "Keep draft and leave", exact: true }).click();
++  await expect(page.getByRole("status").filter({ hasText: "Could not keep a recovery copy. Studio is still open and your edits are here." })).toBeVisible();
++  await expect(page).toHaveURL(url);
++  await expect(textbox).toHaveText(expected);
++  const disk = await page.request.post("/call/1548551897", { data: [dir] });
++  expect(JSON.stringify((await disk.json()).design)).not.toContain(expected);
++  expect((await gate(false)).ok()).toBe(true);
++  await textbox.press("Control+s");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: expected, exact: true })).toBeVisible();
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 58fc272..e385094 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -461,6 +461,8 @@ export const english = {
+   "studio.conflictLocalCopy": "Recovered local draft",
+   "studio.closeDraftPrompt": "Some edits could not be saved. Keep a recovery copy in History and leave Studio?",
+   "studio.keepDraftAndLeave": "Keep draft and leave",
++  "studio.savingBeforeLeave": "Saving before leaving Studio…",
++  "studio.closeRecoveryFailed": "Could not keep a recovery copy. Studio is still open and your edits are here. Try saving again. {reason}",
+   "studio.conflictSavedCopy": "Before replacing the saved design",
+   "studio.recovered": "Recovered draft. Save to apply.",
+   "studio.browserDrafts": "Browser recovery drafts",
+@@ -1394,6 +1396,8 @@ export const french: Record<Message, string> = {
+   "studio.conflictLocalCopy": "Brouillon local récupéré",
+   "studio.closeDraftPrompt": "Certaines modifications n’ont pas été enregistrées. Conserver une copie dans l’historique et quitter Studio ?",
+   "studio.keepDraftAndLeave": "Conserver le brouillon et quitter",
++  "studio.savingBeforeLeave": "Enregistrement avant de quitter Studio…",
++  "studio.closeRecoveryFailed": "Impossible de conserver une copie de récupération. Studio reste ouvert et vos modifications sont toujours là. Réessayez d’enregistrer. {reason}",
+   "studio.conflictSavedCopy": "Avant remplacement du design enregistré",
+   "studio.recovered": "Brouillon récupéré. Enregistrez-le pour l’appliquer.",
+   "studio.browserDrafts": "Brouillons récupérés du navigateur",
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 9fb5ff1..35b6e1e 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -216,7 +216,8 @@ export function Studio(props: StudioProps) {
+   const journalPrefix = projectID ? draftPrefix(props.dir, projectID) : "";
+   const docRef = useRef<Doc | null>(null);
+   const designRef = useRef<Doc | null>(null);
+-  const { status, statusRef, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
++  const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
++  const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
+     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
+   });
+   const home = ws?.targets?.find((t) => t.home);
+@@ -345,6 +346,8 @@ export function Studio(props: StudioProps) {
+         return false;
+       }
+       if (finishCanvasWriting.current?.() === false) return false;
++      const firstFailure = failedWriteSerial.current;
++      if (statusRef.current === "dirty" || statusRef.current === "saving") setSavingBeforeLeave(true);
+       if (statusRef.current !== "recovered") requestSave();
+       for (let waited = 0; waited < 15_000; waited += 100) {
+         const s = statusRef.current;
+@@ -352,11 +355,17 @@ export function Studio(props: StudioProps) {
+           cancelLiveCheck.current();
+           return true;
+         }
+-        if (s !== "dirty" && s !== "saving") break;
++        if (failedWriteSerial.current !== firstFailure || (s !== "dirty" && s !== "saving")) break;
+         await new Promise((r) => setTimeout(r, 100));
+       }
++      setSavingBeforeLeave(false);
+       const leave = await askConfirm(text("studio.closeDraftPrompt"), { ok: text("studio.keepDraftAndLeave") });
+       if (!leave) return false;
++      // The normal retry can succeed while the author is reading the prompt.
++      if (statusRef.current === "saved") {
++        cancelLiveCheck.current();
++        return true;
++      }
+       const latest = docRef.current;
+       if (!latest) return false;
+       try {
+@@ -366,13 +375,16 @@ export function Studio(props: StudioProps) {
+         cancelLiveCheck.current();
+         return true;
+       } catch (cause) {
+-        setMessage(errorMessage(cause));
++        setMessage(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
+         return false;
+       }
+     };
+-    guard.current = () => pending ?? (pending = check().finally(() => { pending = null; }));
++    guard.current = () => pending ?? (pending = check().finally(() => {
++      pending = null;
++      setSavingBeforeLeave(false);
++    }));
+     return () => { guard.current = null; };
+-  }, [guard, props.dir, requestSave, statusRef, text]);
++  }, [failedWriteSerial, guard, props.dir, requestSave, statusRef, text]);
+ 
+   const load = useCallback(async () => {
+     try {
+@@ -965,6 +977,7 @@ export function Studio(props: StudioProps) {
+         />
+         {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
+         <LivePreparationDialog live={live} />
++        {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
+         {message && (
+           <p className="banner warn strip" role="status">
+             {message}
+diff --git a/frontend/src/studio/useAutosave.ts b/frontend/src/studio/useAutosave.ts
+index cd46cd7..3db4ef9 100644
+--- a/frontend/src/studio/useAutosave.ts
++++ b/frontend/src/studio/useAutosave.ts
+@@ -56,6 +56,9 @@ export function useAutosave(options: SaveOptions) {
+   const epoch = useRef(0);
+   const nextDelay = useRef<number>();
+   const failures = useRef(0);
++  // A closing editor can offer recovery after a definite failed write,
++  // independently of the ordinary background retry budget.
++  const failedWriteSerial = useRef(0);
+ 
+   const reset = useCallback(() => {
+     ++epoch.current;
+@@ -136,6 +139,7 @@ export function useAutosave(options: SaveOptions) {
+           return;
+         }
+         const newer = docRef.current !== snapshot;
++        ++failedWriteSerial.current;
+         const backoff = retryDelays[failures.current++];
+         if (newer || nextDelay.current === 0 || backoff !== undefined) {
+           if (nextDelay.current !== 0) nextDelay.current = newer ? undefined : backoff;
+@@ -155,5 +159,5 @@ export function useAutosave(options: SaveOptions) {
+     return () => clearTimeout(timer);
+   }, [delay, dir, status, work, setStatus, wake]);
+ 
+-  return { status, statusRef, edit, reset, holdDraft, requestSave };
++  return { status, statusRef, failedWriteSerial, edit, reset, holdDraft, requestSave };
+ }
+diff --git a/tests/native/close_smoke.py b/tests/native/close_smoke.py
+index d55709b..4cc6fd3 100644
+--- a/tests/native/close_smoke.py
++++ b/tests/native/close_smoke.py
+@@ -16,6 +16,7 @@ from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
+ 
+ TEXT = "Pending native edit saved on window close"
+ TYPED = "Native keyboard writing keeps the whole line"
++FAILED_CLOSE = "Full text retained after the close write fails"
+ EXPANDED = "Unapplied expanded writing survives a native close attempt"
+ BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
+ 
+@@ -183,6 +184,37 @@ def main():
+             click("Heading: What we do")
+             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
+                           "editable heading field")
++            if "--failed-close" in sys.argv[3:]:
++                focus_editor(editor, "Inspector heading editor for failed close")
++                prepare_x_clipboard(FAILED_CLOSE)
++                mode = project.parent.stat().st_mode & 0o777
++                d, window, event = close_target(app.pid)
++                try:
++                    project.parent.chmod(mode & ~0o222)
++                    send("key", "--clearmodifiers", "ctrl+a")
++                    send("key", "--clearmodifiers", "ctrl+v")
++                    if editor_value(editor) != FAILED_CLOSE:
++                        wait(lambda n: n.name == "Text" and editor_value(n) == FAILED_CLOSE,
++                             "full native draft before close", timeout=2)
++                    window.send_event(event, event_mask=0, propagate=False)
++                    d.sync()
++                    wait(lambda n: visible(n) and "Some edits could not be saved" in info(n),
++                         "prompt after first failed close write", timeout=3)
++                    click("Cancel")
++                    if app.poll() is not None or json.loads(project.read_text())["revision"] != baseline["revision"]:
++                        raise AssertionError("The failed close mutated the file or quit")
++                    wait(lambda n: n.name == "Text" and editor_value(n) == FAILED_CLOSE,
++                         "full retained edit after Cancel", timeout=3)
++                    project.parent.chmod(mode)
++                    window.send_event(event, event_mask=0, propagate=False)
++                    d.sync()
++                finally:
++                    project.parent.chmod(mode)
++                    d.close()
++                if app.wait(timeout=25) or FAILED_CLOSE not in project.read_text():
++                    raise AssertionError("Normal close after restoring permissions did not save the draft")
++                print("A failed native close offered early recovery, kept the full draft on Cancel, and saved on retry.")
++                return
+             if "--typed-save" in sys.argv[3:]:
+                 focus_editor(editor, "Inspector keyboard editor")
+                 send("key", "--clearmodifiers", "ctrl+a")
