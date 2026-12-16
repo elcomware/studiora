@@ -1,0 +1,47 @@
+--- a/frontend/e2e/section-library.spec.ts
++++ b/frontend/e2e/section-library.spec.ts
+@@ -55,3 +55,44 @@
+   await expect(section).toHaveClass(/section-frame-left/);
+   await expect(section.getByRole("heading", { name: "Our updated questions" })).toBeVisible();
+ });
++
++test("opens the localized section library by keyboard at laptop widths without committing a preview", async ({ page }) => {
++  await page.goto("/");
++  await createProject(page, "Bibliothèque de sections");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++
++  const components = page.getByRole("tab", { name: "Composants", exact: true });
++  const dialog = page.getByRole("dialog", { name: "Bibliothèque de sections", exact: true });
++  const preview = dialog.locator("iframe.template-preview-frame");
++  const main = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  for (const width of [1024, 1366, 1920]) {
++    await page.setViewportSize({ width, height: 900 });
++    await page.keyboard.press("Alt");
++    await expect(components.locator("[data-ribbon-keytip]")).toHaveText("I");
++    await page.keyboard.press("i");
++    await expect(components).toBeFocused();
++    const command = page.locator('[data-command="section-library"]');
++    if (!await command.isVisible()) {
++      const sections = page.getByRole("button", { name: "Sections prédéfinies", exact: true });
++      if (!await sections.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).press("Enter");
++      await sections.press("Enter");
++    }
++    await command.press("Enter");
++    await expect(dialog).toBeVisible();
++    const category = dialog.getByRole("combobox", { name: "Catégorie", exact: true });
++    await expect(category.getByRole("option")).toHaveCount(16);
++    await category.selectOption("faq");
++    const phone = dialog.getByRole("button", { name: "Aperçu sur téléphone", exact: true });
++    await phone.press("Enter");
++    await expect(preview).toHaveCount(1);
++    await expect(preview).toHaveCSS("width", "390px");
++    await expect(preview).toHaveAttribute("sandbox", "allow-same-origin");
++    await expect(preview.contentFrame().locator("details")).toHaveCount(3);
++    await page.keyboard.press("Escape");
++    await expect(dialog).toBeHidden();
++    await expect(main.locator(".studiora-section")).toHaveCount(0);
++  }
++});
