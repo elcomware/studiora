@@ -67,6 +67,12 @@ func listMarkerGap(n design.Node) string {
 	return ""
 }
 
+// Optical alignment is deliberately limited to two geometric decorators.
+func listMarkerOptical(n design.Node) bool {
+	return n.Type == design.NodeList && n.Prop("ordered") != "true" && n.Prop("markerAlign") == "optical" &&
+		(n.Prop("marker") == "arrow" || n.Prop("marker") == "chevron")
+}
+
 // ListMarkerAppearanceClass keeps native bullets/numbers and styles only
 // their presentation, independent of the list's text styles or glyph choice.
 func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
@@ -80,6 +86,9 @@ func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
 	if gap := listMarkerGap(n); gap != "" {
 		classes = append(classes, markerPrefix+"gap-"+gap)
 	}
+	if listMarkerOptical(n) {
+		classes = append(classes, markerPrefix+"optical")
+	}
 	return strings.Join(classes, " ")
 }
 
@@ -90,14 +99,24 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
 		return ""
 	}
 	tones, sizes, gaps := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	opticalTones, opticalSizes := map[string]bool{}, map[string]bool{}
+	optical := false
 	var inspect func([]design.Node)
 	inspect = func(nodes []design.Node) {
 		for _, n := range nodes {
+			aligned := listMarkerOptical(n)
+			optical = optical || aligned
 			if tone := listMarkerTone(n, d.Tokens); tone != "" {
 				tones[tone] = true
+				if aligned {
+					opticalTones[tone] = true
+				}
 			}
 			if size := listMarkerSize(n); size != "" {
 				sizes[size] = true
+				if aligned {
+					opticalSizes[size] = true
+				}
 			}
 			if gap := listMarkerGap(n); gap != "" {
 				gaps[gap] = true
@@ -128,8 +147,43 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
 	for _, gap := range slices.Sorted(maps.Keys(gaps)) {
 		fmt.Fprintf(&b, ".%sgap-%s > li { padding-inline-start: %s; }\n", markerPrefix, gap, markerGaps[gap])
 	}
+	if optical {
+		b.WriteString(opticalCSSStart)
+		if palette != nil {
+			for _, tone := range slices.Sorted(maps.Keys(opticalTones)) {
+				fmt.Fprintf(&b, ".studiora-marker-optical.studiora-marker-color-%s > li { --studiora-optical-ink: %s; }\n", tone, palette(tone))
+			}
+		}
+		for _, size := range slices.Sorted(maps.Keys(opticalSizes)) {
+			fmt.Fprintf(&b, ".studiora-marker-optical.studiora-marker-size-%s > li { --studiora-optical-size: %s; }\n", size, markerSizes[size])
+		}
+		b.WriteString("}\n}\n")
+	}
 	return b.String()
 }
+
+// Keep the real list item/marker and let print, forced color, and older
+// browsers paint it natively. The screen-only pseudo-element is decorative.
+const opticalCSSStart = `
+@media screen and (forced-colors: none) {
+@supports (height: 1lh) and (clip-path: polygon(0 0, 100% 0, 100% 100%)) {
+ul.studiora-marker-optical > li { position: relative; --studiora-optical-size: 1em; --studiora-optical-ink: currentColor; }
+ul.studiora-marker-optical > li::marker { color: transparent; }
+ul.studiora-marker-optical > li::before {
+  content: ""; position: absolute; pointer-events: none;
+  background: var(--studiora-optical-ink);
+  inline-size: var(--studiora-optical-size); block-size: var(--studiora-optical-size);
+  inset-inline-start: calc(0px - var(--studiora-optical-size) - .25em);
+  inset-block-start: calc((1lh - var(--studiora-optical-size)) / 2);
+}
+ul.studiora-marker-optical.studiora-marker-arrow > li::before {
+  clip-path: polygon(0 44%, 60% 44%, 47% 25%, 59% 17%, 100% 50%, 59% 83%, 47% 75%, 60% 56%, 0 56%);
+}
+ul.studiora-marker-optical.studiora-marker-chevron > li::before {
+  clip-path: polygon(31% 23%, 40% 14%, 77% 50%, 40% 86%, 31% 77%, 58% 50%);
+}
+ul.studiora-marker-optical > li:dir(rtl)::before { transform: scaleX(-1); }
+`
 
 // ListNumberStyle is a known CSS/Gutenberg numbering value, never author CSS.
 func ListNumberStyle(n design.Node) string {

@@ -72,3 +72,17 @@ func TestMarkerGapRejectsUnboundedValues(t *testing.T) {
 		t.Fatalf("marker gap must validate a bounded preset: %v", err)
 	}
 }
+
+func TestMarkerAlignmentIsAnEnumeratedPreference(t *testing.T) {
+	d := load(t, "simple")
+	list := listDepthFixture(2)
+	list.Props["markerAlign"] = "optical"
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
+	if err := d.Validate(); err != nil {
+		t.Fatalf("bounded preference should survive changing list type: %v", err)
+	}
+	list.Props["markerAlign"] = "translateY(99px)"
+	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "not a valid markerAlign") {
+		t.Fatalf("marker alignment must validate a bounded preset: %v", err)
+	}
+}

@@ -62,7 +62,7 @@ export function StyleEditor(props: {
               onOpen={(open) => inspector.onView({ folds: { listMarker: open } })}>
               <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
                 color={node.props?.markerColor ?? ""} scale={node.props?.markerScale ?? ""}
-                gap={node.props?.markerGap ?? ""} colors={doc.tokens.colors}
+                gap={node.props?.markerGap ?? ""} alignment={node.props?.markerAlign ?? ""} colors={doc.tokens.colors}
                 onChange={(key, value) => props.onChange(setProp(doc, path, key, value))} />
             </PropertySection>
           ),

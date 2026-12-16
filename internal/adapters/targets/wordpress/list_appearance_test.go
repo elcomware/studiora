@@ -1,6 +1,7 @@
 package wordpress
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"strings"
 	"testing"
@@ -16,13 +17,25 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
 		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"},
 		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Keep my native list text"}}},
 	})
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
+		Type: design.NodeList, Props: map[string]string{"marker": "chevron", "markerAlign": "optical"},
+		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "My centred decorative marker"}}},
+	})
 	src := ports.Source{Kind: project.KindSite, Name: "Styled markers", Slug: "marker-site", Design: d}
 	bundles, err := (Target{}).Compile(src)
 	if err != nil || len(bundles) != 2 {
 		t.Fatalf("expected theme plus portable content: %v", err)
 	}
-	css := string(bundles[0].Files["marker-site/theme.json"])
-	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large", ".studiora-marker-gap-wide", "padding-inline-start: 0.5em"} {
+	var theme struct {
+		Styles struct {
+			CSS string `json:"css"`
+		} `json:"styles"`
+	}
+	if err := json.Unmarshal(bundles[0].Files["marker-site/theme.json"], &theme); err != nil {
+		t.Fatal(err)
+	}
+	css := theme.Styles.CSS
+	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large", ".studiora-marker-gap-wide", "padding-inline-start: 0.5em", "ul.studiora-marker-optical > li::before", "@media screen and (forced-colors: none)"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("theme JSON lost scoped marker rule %q", want)
 		}
@@ -44,7 +57,7 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
 	checkBlocks(t, "editable marker list", markup)
 	for _, want := range []string{
 		`"className":"studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide"`,
-		"<!-- wp:list-item", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide">`,
+		"<!-- wp:list-item", `<ul class="wp-block-list studiora-marker-chevron studiora-marker-optical">`, "My centred decorative marker", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide">`,
 	} {
 		if !strings.Contains(markup, want) {
 			t.Errorf("editable native export lost %q", want)
