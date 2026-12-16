@@ -5,6 +5,7 @@ import struct
 import zlib
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 from time import monotonic, sleep
@@ -98,12 +99,19 @@ def named_visible(app, check):
 def divider_gallery_case(app, binary, log, project, baseline):
     roles = BUTTONS | {"combo box", "toggle button"}
     click_at_visible_bounds(app.pid, "Elements", roles | {"page tab", "tab"})
-    if not named_visible(app, lambda name: name == "Dividers gallery"):
-        has = lambda label: named_visible(app, lambda name: name == label)
-        if not has("Dividers") and has("More groups"):
-            click("More groups")
-        if has("Dividers"):
-            click("Dividers")
+    def visible_control(node, labels):
+        return node.name in labels and node.getRoleName() in roles and visible(node)
+
+    # Wait for an actionable control after the tab paints, not merely the
+    # group landmark with the same name. Compact ribbons may use a drawer.
+    entry = wait(lambda n: visible_control(n, {"Dividers gallery", "Dividers", "More groups"}),
+                 "a visible Divider command or group", timeout=12).name
+    if entry == "More groups":
+        click_at_visible_bounds(app.pid, entry, roles)
+        entry = wait(lambda n: visible_control(n, {"Dividers gallery", "Dividers"}),
+                     "the Divider command or compact group", timeout=12).name
+    if entry == "Dividers":
+        click_at_visible_bounds(app.pid, entry, roles)
     click_at_visible_bounds(app.pid, "Dividers gallery", roles)
     click_at_visible_bounds(app.pid, "Double rule", roles)
     wait(lambda n: n.name == "Insert divider" and visible(n), "ready divider preview", timeout=12)
@@ -490,7 +498,13 @@ def main():
             click("Heading: What we do")
             editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
                           "editable heading field")
-            if "--failed-close" in sys.argv[3:]:
+            if "--failed-close" in sys.argv[3:] or "--signal-recovery" in sys.argv[3:]:
+                forced_stop = "--signal-recovery" in sys.argv[3:]
+                history = project.parent / "history"
+                if forced_stop:
+                    # Preserve an available private recovery directory while
+                    # denying only replacement of the current design file.
+                    history.mkdir(exist_ok=True)
                 focus_editor(editor, "Inspector heading editor for failed close")
                 prepare_x_clipboard(FAILED_CLOSE)
                 mode = project.parent.stat().st_mode & 0o777
@@ -506,6 +520,20 @@ def main():
                     d.sync()
                     wait(lambda n: visible(n) and "Some edits could not be saved" in info(n),
                          "prompt after first failed close write", timeout=3)
+                    if forced_stop:
+                        app.send_signal(signal.SIGTERM)
+                        try:
+                            if app.wait(timeout=8) != 0:
+                                raise AssertionError("Normal SIGTERM did not produce a clean recovery shutdown")
+                        except subprocess.TimeoutExpired as exc:
+                            raise AssertionError("Normal SIGTERM ignored while the recovery dialog was visible") from exc
+                        copies = [json.loads(path.read_text()) for path in history.glob("*.json")]
+                        if not any(version.get("draft") is True and FAILED_CLOSE in list(fixture_headings(version.get("design"))) for version in copies):
+                            raise AssertionError("No durable, complete recovery copy was written before exit")
+                        if json.loads(project.read_text())["revision"] != baseline["revision"]:
+                            raise AssertionError("Recovery replaced the protected primary design")
+                        print("Normal SIGTERM while prompting exited with the complete private recovery copy.", flush=True)
+                        return
                     click("Cancel")
                     if app.poll() is not None or json.loads(project.read_text())["revision"] != baseline["revision"]:
                         raise AssertionError("The failed close mutated the file or quit")

@@ -229,6 +229,16 @@ func (a *API) KeepDraft(ctx context.Context, dir, name string, doc design.Docume
 	return a.Studio.KeepDraft(ctx, dir, name, doc)
 }
 
+// SaveRecoveryElsewhere opens a native folder picker and writes a separate
+// portable design snapshot. Cancellation returns an empty path.
+func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string, error) {
+	dir, err := a.Dialogs.ChooseFolder(title)
+	if err != nil || dir == "" {
+		return "", err
+	}
+	return writeRecoveryCopy(dir, doc)
+}
+
 // ReadVersion opens a kept version for inspection, not for publication.
 func (a *API) ReadVersion(ctx context.Context, dir, id string) (design.Document, error) {
 	return a.Studio.ReadVersion(ctx, dir, id)

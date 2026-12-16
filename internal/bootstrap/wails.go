@@ -3,6 +3,9 @@ package bootstrap
 import (
 	"errors"
 	"io/fs"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -14,7 +17,12 @@ const UniqueID = "app.studiora.desktop"
 
 const nativeCloseEvent = "studiora:close-request"
 
-func init() { application.RegisterEvent[int]("studiora:close-request") }
+const nativeShutdownEvent = "studiora:shutdown-request"
+
+func init() {
+	application.RegisterEvent[int](nativeCloseEvent)
+	application.RegisterEvent[int](nativeShutdownEvent)
+}
 
 // Run builds the app and blocks until it quits.
 //
@@ -51,6 +59,9 @@ func Run(assets fs.FS) error {
 		opts.Server.WriteTimeout = 22 * time.Minute
 	}
 	if !browserShell {
+		// A system stop is not an interactive modal answer. Receive it
+		// separately rather than sending it through Wails' same Quit hook.
+		opts.DisableDefaultSignalHandler = true
 		svc.API.ArmClose = ui.close.arm
 		svc.API.AnswerClose = func(token int, leave bool) {
 			if ui.close.answer(token, leave) {
@@ -90,6 +101,8 @@ func Run(assets fs.FS) error {
 				event.Cancel()
 			}
 		})
+		stopSignals := ui.listenForShutdown()
+		defer stopSignals()
 	}
 	return runThenStop(app, svc)
 }
@@ -121,6 +134,32 @@ func (u *wailsUI) requestClose() bool {
 		u.app.Event.Emit(nativeCloseEvent, token)
 	}
 	return allowed
+}
+
+// listenForShutdown owns only the native shell's signal subscription.
+func (u *wailsUI) listenForShutdown() func() {
+	incoming := make(chan os.Signal, 1)
+	done := make(chan struct{})
+	signal.Notify(incoming, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			case <-incoming:
+				allowed, token := u.close.requestShutdown()
+				if token != 0 {
+					u.app.Event.Emit(nativeShutdownEvent, token)
+				} else if allowed {
+					u.app.Quit()
+				}
+			}
+		}
+	}()
+	return func() {
+		signal.Stop(incoming)
+		close(done)
+	}
 }
 
 // OpenBrowser opens url in the default browser.

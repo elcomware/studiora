@@ -224,6 +224,14 @@ export function SaveToLibrary(dir: string, name: string, node: design$0.Node): $
 }
 
 /**
+ * SaveRecoveryElsewhere opens a native folder picker and writes a separate
+ * portable design snapshot. Cancellation returns an empty path.
+ */
+export function SaveRecoveryElsewhere(title: string, doc: design$0.Document): $CancellablePromise<string> {
+    return $Call.ByID(2595204466, title, doc);
+}
+
+/**
  * SaveVersion keeps the saved design under a name the user chose.
  */
 export function SaveVersion(dir: string, name: string): $CancellablePromise<studio$0.Version> {

@@ -46,12 +46,11 @@ export default function App() {
   }, [refresh]);
 
   useEffect(() => {
-    const unsubscribe = Events.On("studiora:close-request", async (event) => {
-      const token = event.data;
-      if (!Number.isSafeInteger(token) || token < 1) return;
+    const respond = async (token: unknown, origin: "native" | "shutdown") => {
+      if (typeof token !== "number" || !Number.isSafeInteger(token) || token < 1) return;
       let leave = viewRef.current.kind !== "studio";
       try {
-        if (leaveGuard.current) leave = await leaveGuard.current("native");
+        if (leaveGuard.current) leave = await leaveGuard.current(origin);
       } catch (cause) {
         setError(errorMessage(cause));
         leave = false;
@@ -61,12 +60,14 @@ export default function App() {
       } catch (cause) {
         setError(errorMessage(cause));
       }
-    });
+    };
+    const unsubscribe = Events.On("studiora:close-request", (event) => { void respond(event.data, "native"); });
+    const unsubscribeShutdown = Events.On("studiora:shutdown-request", (event) => { void respond(event.data, "shutdown"); });
     let active = true;
     void shell().then((info) => {
       if (active && !info.browser) return Desktop.NativeCloseReady();
     }).catch((cause) => { if (active) setError(errorMessage(cause)); });
-    return () => { active = false; unsubscribe(); };
+    return () => { active = false; unsubscribe(); unsubscribeShutdown(); };
   }, []);
 
   const openStudio = useCallback((dir: string) => {
