@@ -73,12 +73,24 @@ def choose_native_folder(parent):
 
     point("Home", {"label", "push button", "list item"})
     point(parent.name, {"table cell", "label", "text", "list item"})
-    point("Open", {"push button", "button"})
 
-    def returned(n):
-        return n.name in {"Change folder…", str(parent)} and visible(n)
-    wait(returned, "the exact selected folder returned to the native wizard", timeout=20)
-    wait(lambda n: n.name == str(parent) and visible(n), "selected native directory displayed in Studiora", timeout=12)
+    def selected_row(node):
+        if node.name != parent.name or not visible(node) or not in_chooser(node):
+            return False
+        row = node
+        while row is not None and in_chooser(row):
+            if row.getState().contains(pyatspi.STATE_SELECTED):
+                return True
+            row = row.parent
+        return False
+
+    wait(selected_row, "the uniquely named sandbox directory is selected in GTK", timeout=12)
+    point("Open", {"push button", "button"})
+    wait(lambda n: n.name == "Change folder…" and visible(n),
+         "the wizard acknowledges a returned directory", timeout=20)
+    # WebKit does not reliably expose the adjacent static path span to
+    # AT-SPI. Verify the folder identity from actual output on disk below,
+    # not from that accessibility label or from a seeded fixture.
 
 
 def select_starter(pid):
@@ -112,11 +124,13 @@ def main():
             click("New project")
             fill_named(app.pid, "Project name", NAME)
             choose_native_folder(parent)
-            print("M1 first run: selected the isolated existing folder in the actual native chooser.", flush=True)
+            print("M1 first run: GTK selected the named directory and the wizard acknowledged it.", flush=True)
             select_starter(app.pid)
             click("Create and open editor")
             wait(lambda n: n.name == "What we do" and visible(n), "chosen starter in the real native canvas", timeout=25)
-            (project,) = tuple(path for path in parent.iterdir() if path.is_dir())
+            project = parent / "studiora-m1-native-workshop"
+            if not project.is_dir() or list(parent.iterdir()) != [project]:
+                raise AssertionError("First-run project was not created in the exact selected sandbox directory")
             manifest = json.loads((project / "studiora.json").read_text())
             if manifest.get("name") != NAME:
                 raise AssertionError(f"Unexpected native project name: {manifest.get('name')!r}")
@@ -140,7 +154,7 @@ def main():
             final_revision, saved = disk_check(project)
             if not saved or final_revision <= rev:
                 raise AssertionError("The native new-project edit was not durably saved")
-            print("M1 first run: native wizard created the selected starter; a real typed edit survived normal close.", flush=True)
+            print("M1 first run: exact directory, native starter and complete edit verified after normal close.", flush=True)
         finally:
             if app.poll() is None:
                 app.terminate()
