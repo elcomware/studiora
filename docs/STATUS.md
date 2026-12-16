@@ -351,3 +351,33 @@ distribution, the owner's machine, or other native operating systems.
 - The validator joined child node paths with `.` while preview marks used `/`; issues could not select their node. One scheme now, with a test.
 - Plugin starter personalisation corrupted block.json when a name contained a double quote. Fixed earlier, with a test.
 - Zips were mode 0600. Now 0644, with a test.
+
+
+## Phase 4 speed checkpoint (draft #25, 16 December 2026)
+
+- **PERF-01/05/07:** metadata-only inventory and canvas ranges (`cdb44e2`),
+  streamed ZIP/folder exports (`6525798`), stable live media (`39724f0`)
+  and content-addressed bounded thumbnails (`0861b81`). The real browser
+  reopened Media without transferring thumbnail bytes and still inserted
+  the untouched original.
+- **PERF-02/03/04:** the visible-draft projection (`7d05dea`), immutable
+  property edits (`174504f`), windowed page outline (`95db305`) and
+  separate ribbon presentation/actions preserve routes, keyboard navigation
+  and undo. The 300-page typed request is 28,220 bytes. The 1,000-page
+  fixture displayed its heading in 607 ms locally.
+- **PERF-06:** static output (`7d705d5`) declares intrinsic dimensions and
+  emits responsive source alternatives. A 390 px/DPR2 Chromium visitor
+  loaded ten images in 884,714 encoded bytes. Theme image dimensions
+  (`1fc36f7`) were verified against actual Node/WordPress guest output
+  without changing editable blocks or WordPress's native attachment behavior.
+  The hosted static crawl checks dimensions of supported shipped formats.
+- **PERF-08:** run `wails3 task verify:perf`. Latest strict local evidence
+  includes 171,391 gzip JS bytes at startup with the ribbon
+  snapshot and sidebar eligibility changes, an 11.2 ms visible/17.1 ms render response peak across
+  12 real Inspector inputs with no Chromium long task (50 ms or longer), and 9.83/12.14/11.75 MB of isolated Go
+  process RSS for editor/export/live on the 478 MiB fixture. The two
+  required CI paths test compressed startup and backend memory and serial browser
+  responsiveness respectively. These are not installed GUI memory figures.
+- The in-progress Phase 4 branch requires the exact hosted functional,
+  fresh CMS and native checks before either merging or claiming alpha
+  readiness. Windows/macOS compile checks are not clean installation tests.

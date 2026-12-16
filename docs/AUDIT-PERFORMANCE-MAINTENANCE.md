@@ -24,7 +24,7 @@ Studiora is fast and well built for small sites: it opens in under a second and 
 
 ## State on the active branch
 
-Phase 1 rows record #21 and #22 verification. Other rows preserve the last audit at `f93b8e0`; “Open” means the issue was reproduced or the relevant code was unchanged at that audit.
+Phase 1 rows record #21 and #22 verification; Phase 2 records #23. Phase 4 rows below record local evidence on draft #25, pending its exact hosted acceptance. The baseline descriptions further down are historical, not the current branch.
 
 | ID | State | Where it is on the active branch |
 |---|---|---|
@@ -36,13 +36,18 @@ Phase 1 rows record #21 and #22 verification. Other rows preserve the last audit
 | DATA-06 | **Fixed in #21.** All six concurrent keeps survive, and named versions are outside the rebuildable cache. | Application history regressions and `docs/PROJECT-FORMAT.md` |
 | DATA-07 | **Merged in #23 (`e18a828`).** The guard uses all four available adapters, and Drupal names site settings that require setup or are left out. | `tests/targetcoverage` uses the application registry and checks every Site and Tokens field; a temporary added field failed on all targets. Exact hosted fresh CMS gates passed. |
 | DATA-08 | **Merged in #23 (`e18a828`).** Incomplete media saves with selectable placeholders; actual export reports exact paths and never emits broken sources. | Go domain/application/all-target tests and Chromium image/video export workflow |
-| PERF-01 | **Open.** 11 MB before, 1,449 MB after opening the media project | unchanged |
-| PERF-02 | **Open.** 2.6 MB per keystroke at 300 pages | `Canvas.tsx:321`, `:392` |
-| PERF-03 | **Open.** Blank canvas at 1,000 pages | `internal/presentation/desktop/preview.go:98` |
-| PERF-04 | **Better, still open.** Longest block 141 ms, was 176 ms | `Studio.tsx` is now 1,247 lines |
-| PERF-05 to PERF-07, PERF-09, PERF-10 | **Open** by reading the code; not measured again | images in `internal/adapters/targets/html/target.go:473` |
-| PERF-08 | **Open, and more urgent.** App code grew from 143 to 176 KB compressed, in one piece, and the build warns about it | |
-| MNT-01 to MNT-08 | **Open.** `tabs.ts` now has 2,075 lines and `doc.ts` 1,953 | `wizard.ts:20`, `:30` still prefer one CMS by name |
+| PERF-01 | **Backend verified in #25.** Inventory and canvas rendering read no media contents; a range request opens only the requested file. ZIP/folder publishing streams the media. | 478 MiB fixture: editor 9.83 MB and export 12.14 MB peak backend RSS; whole installed desktop memory is not inferred. |
+| PERF-02 | **Browser verified in #25.** Visible draft, resolved layout and route summaries only; full persisted document is untouched. | 300-page typed payload 28,220 bytes, completed canvas response 17.1 ms peak in strict local replay. |
+| PERF-03 | **Browser verified in #25.** 1,000-page visible outline and canvas render, not a truncated request. | 89,119 bytes, heading visible at 607 ms in an isolated browser test. Truly oversized scenes return localized 413 feedback. |
+| PERF-04 | **Browser verified in #25.** Immutable node-path edits, windowed page outline and selective ribbon snapshots; sidebar eligibility no longer clones the project during render. Actions resolve against the latest commit. | Fewer than 40 DOM page rows at 1,000; End/Enter opens page 1,000, and 12 inputs peaked at 11.2 ms to a visible update opportunity locally, with no Chromium long task (50 ms or longer). |
+| PERF-05 | **Backend verified in #25.** Warm text edits compare by metadata and do not read or replace unchanged managed media. | Fresh test process recorded 5.49 ms text save plus build for the 478 MiB fixture, and verifies a changed asset is copied once. |
+| PERF-06 | **Static and real preview verified in #25.** Local sizes and static 480/960/1,600 renditions; native CMS loading and attachment behavior preserved. | Ten distinct images transferred 884,714 encoded bytes in a DPR2 mobile browser. Local supported images get intrinsic dimensions; remote/unsupported unknown sizes are not guessed. |
+| PERF-07 | **Browser verified in #25.** Separate cache-backed 320px image previews, without downloads of originals on tile reopening. | 84 synthetic thumbnails totalled 2,226,196 body bytes; browser reopen reported zero transfer. |
+| PERF-08 | **Local gates green in #25.** `task verify:perf` reproduces graph-wide startup gzip, backend RSS and serial browser budgets. | Required pull-request checks include startup/memory in Task check and serial real browser measurements after the e2e suite. |
+| PERF-09 | **Still open.** Uploads still use base64 request bodies. | Separate from inventory, export and preview streaming. |
+| PERF-10 | **Narrowed.** The older preview compiles generated pages, but does not keep original media bytes in its cache. | The current editor uses only the bounded visible-draft endpoint. |
+| MNT-01 | **Merged in #23.** Home capabilities and reports use the registry declarations, not shared CMS labels. | See DATA-07 and the coverage guard. |
+| MNT-02 to MNT-08 | **Historical audit remains.** The status here is not a claim that all maintenance findings were closed in Phase 4. | See the individual findings below. |
 | MNT-09 | **New** | see below |
 
 | Project, on the active branch | Keystroke to screen, typical / worst | Canvas update | Browser memory |

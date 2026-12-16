@@ -643,6 +643,12 @@ export function copyPageLayout(doc: Doc, pageId: string, name?: string): { doc: 
 const hasType = (nodes: DNode[] | null | undefined, type: string): boolean =>
   (nodes ?? []).some((n) => n.type === type || hasType(n.children, type));
 
+// Check toolbar availability without cloning the document.
+export function canAddSidebar(doc: Doc, templateId: string): boolean {
+  const template = doc.templates?.find((item) => item.id === templateId);
+  return !!template && !template.sidebar && hasType(template.nodes, "content");
+}
+
 // addSidebar gives a template a sidebar on the right, making a sidebar
 // part first when the design has none. null when the template has no
 // content slot to sit beside.

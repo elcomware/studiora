@@ -53,6 +53,12 @@ tasks:
     cmds:
       - bun run build
       - bun run verify:bundle
+  verify:perf:
+    summary: Verifies startup weight, 478 MiB media budgets, and isolated browser responsiveness
+    cmds:
+      - task: verify:bundle
+      - task: verify:media-memory
+      - STUDIORA_STRICT_PERF=1 STUDIORA_E2E_SPEC=e2e/perf-budgets.spec.ts go test -tags 'server e2e' -count=1 -v ./tests/e2e/
   verify:media-memory:
     summary: Enforces editor/export backend RSS and warm live refresh on the 478 MiB fixture
     platforms: [linux, darwin]

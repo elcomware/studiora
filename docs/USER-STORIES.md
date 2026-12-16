@@ -1109,9 +1109,10 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-MED-02** · Must · Every adapter · **Missing**  
   As a developer, when I place an image, I want crop, focal point, fit, shape and ratio controls on the image itself, so that faces are not cut off on phones.  
   *How it works:* The original is never changed, and the focal point is kept at every size.
-- [ ] **DEV-MED-03** · Must · Every adapter · **Missing**  
+- [ ] **DEV-MED-03** · Must · Every adapter · **Partly built**
   As a developer, when I publish a page with images, I want modern formats and several sizes made by themselves, so that pages load fast with no effort from me.  
   *How it works:* The browser gets the right size, with width and height set so nothing jumps.
+  *Evidence:* PERF-06 builds responsive variants for supported local images in static output; the WordPress target preserves native attachment sizing and supplies intrinsic ratios for its own theme assets. Modern encoding and complete cross-adapter coverage are not claimed.
 - [ ] **DEV-MED-04** · Should · Every adapter · **Missing**  
   As a developer, when I set a different image for phones, I want an image per breakpoint, so that portrait screens get a suitable picture.  
   *How it works:* The unused one is not downloaded.

@@ -15,6 +15,21 @@ test("profiles real Inspector typing and canvas render at 300 pages", async ({ p
   await expect(field).toBeVisible();
   await field.focus();
   await field.press("End");
+  await page.evaluate(() => new Promise<void>((resolve, reject) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!PerformanceObserver.supportedEntryTypes.includes("longtask")) {
+      reject(new Error("The typing budget requires Chromium long-task instrumentation."));
+      return;
+    }
+    const context = window as Window & { canvasTypingBlocks?: number[]; canvasBlockObserver?: PerformanceObserver };
+    const durations: number[] = [];
+    const observer = new PerformanceObserver((entries) => {
+      durations.push(...entries.getEntries().map((entry) => entry.duration));
+    });
+    observer.observe({ entryTypes: ["longtask"] });
+    context.canvasTypingBlocks = durations;
+    context.canvasBlockObserver = observer;
+    resolve();
+  }))));
   const results: Timing[] = [];
   for (let i = 0; i < 12; i++) {
     await page.evaluate(() => {
@@ -59,14 +74,22 @@ test("profiles real Inspector typing and canvas render at 300 pages", async ({ p
     results.push(await page.evaluate(() =>
       (window as Window & { canvasTypingSample: Promise<Timing> }).canvasTypingSample));
   }
+  const longTasks = await page.evaluate(() => {
+    const context = window as Window & { canvasTypingBlocks: number[]; canvasBlockObserver: PerformanceObserver };
+    const pending = context.canvasBlockObserver.takeRecords().map((entry) => entry.duration);
+    context.canvasBlockObserver.disconnect();
+    return [...context.canvasTypingBlocks, ...pending];
+  });
   const peak = {
     visible: Math.max(...results.map((x) => x.visible)),
     render: Math.max(...results.map((x) => x.render)),
+    mainThread: Math.max(0, ...longTasks),
   };
   console.log(`300-page typing (12 input events): ${JSON.stringify({ peak, results })}`);
   if (process.env.STUDIORA_STRICT_PERF === "1") {
     expect(peak.visible, "input to visible edit").toBeLessThanOrEqual(50);
     expect(peak.render, "input to completed canvas response").toBeLessThanOrEqual(60);
+    expect(peak.mainThread, "longest main-thread block during typing").toBeLessThanOrEqual(50);
   }
 });
 

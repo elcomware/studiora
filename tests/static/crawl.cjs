@@ -218,12 +218,26 @@ async function crawl(browser, mount, entry, report) {
       return;
     }
 
+    // Validate every shipped image, not only what a lazy-loading browser
+    // downloads above the fold. Restore the authored loading attribute
+    // after the test fetch; the separate phone test verifies real selection.
+    await page.locator("img").evaluateAll(async images => {
+      await Promise.all(images.map(async image => {
+        const original = image.getAttribute("loading");
+        if (original === "lazy") image.loading = "eager";
+        try { await image.decode(); } catch { /* The references check reports it. */ }
+        finally { if (original === "lazy") image.loading = original; }
+      }));
+    });
+
     report.references = await page.locator("a, link[rel~='stylesheet'], img").evaluateAll(elements =>
       elements.map(element => ({
         kind: element.localName,
         raw: element.getAttribute(element.localName === "img" ? "src" : "href"),
         href: element.localName === "img" ? element.currentSrc || element.src : element.href,
         loaded: element.localName === "img" ? element.complete && element.naturalWidth > 0 : undefined,
+        ownedImage: element.localName === "img" ? element.src : undefined,
+        intrinsicSize: element.localName === "img" ? [element.getAttribute("width"), element.getAttribute("height")] : undefined,
         consentFallback: element.matches("a[data-studiora-consent-link]") || undefined,
       })));
     if (!report.references.some(ref => ref.kind === "link" && ref.href === origin + mount + "studiora.css")) {
@@ -234,6 +248,15 @@ async function crawl(browser, mount, entry, report) {
     }
     for (const ref of report.references) {
       if (ref.kind === "img" && !ref.loaded) errors.push(`Chromium could not decode image ${ref.raw}`);
+      // No guessed dimensions for remote or unsupported formats. Every
+      // supported local image in these actual exports must declare its ratio.
+      if (ref.ownedImage) {
+        const source = new URL(ref.ownedImage);
+        if (inMount(source, mount) && /\.(?:png|jpe?g|gif|webp|svg)$/i.test(source.pathname) &&
+            !ref.intrinsicSize.every(value => Number.isInteger(Number(value)) && Number(value) > 0)) {
+          errors.push(`Owned image ${ref.raw} does not declare intrinsic width and height`);
+        }
+      }
       // These exact outbound links are verified as inert hrefs by the S6b
       // oracle. Checking them must not contact the providers.
       if (ref.consentFallback && entry.s6bProbe?.consent.some(item => item.fallback === ref.href)) continue;

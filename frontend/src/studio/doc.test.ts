@@ -1,7 +1,7 @@
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
-import { copyPageLayout } from "./doc";
+import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
 import { describe, expect, it } from "vitest";
 import { ready } from "./ready";
 import {
@@ -678,4 +678,24 @@ it("copies only the edited node path, preserving unrelated pages and undo snapsh
   expect(edited.parts).toBe(d.parts);
   expect(edited.tokens).toBe(d.tokens);
   expect(setProp(d, "page:missing/0", "text", "nothing")).toBe(d);
+});
+
+
+it("checks sidebar availability without traversing the page payload", () => {
+  let pageReads = 0;
+  const doc = {
+    ...JSON.parse(simpleJSON),
+    templates: [
+      { id: "nested", name: "Nested", nodes: [{ type: "group", children: [{ type: "content" }] }] },
+      { id: "existing", name: "Existing", sidebar: { part: "sidebar", side: "right" }, nodes: [{ type: "content" }] },
+      { id: "static", name: "Static", nodes: [{ type: "paragraph" }] },
+    ],
+    pages: [{ id: "unrelated", get nodes() { pageReads++; return []; } }],
+  };
+  expect(canAddSidebar(doc, "nested")).toBe(true);
+  expect(canAddSidebar(doc, "existing")).toBe(false);
+  expect(canAddSidebar(doc, "static")).toBe(false);
+  expect(canAddSidebar(doc, "missing")).toBe(false);
+  expect(pageReads).toBe(0);
+  expect(addSidebar(doc, "nested")?.templates?.[0].sidebar?.side).toBe("right");
 });
