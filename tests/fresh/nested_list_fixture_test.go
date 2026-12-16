@@ -15,3 +15,11 @@ func nestedListFixture() design.Node {
 		{Type: design.NodeListItem, Props: map[string]string{"text": "Following native list item"}},
 	}}
 }
+
+func opticalListFixture() design.Node {
+	n := nestedListFixture()
+	n.Props["anchor"] = "fresh-optical-list"
+	n.Props["markerAlign"] = "optical"
+	n.Children[0].Props["text"] = "Optical chevron with editable text"
+	return n
+}

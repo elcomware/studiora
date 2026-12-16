@@ -34,9 +34,26 @@ assert.match(postID, /^\d+$/);
       assert.deepEqual(await plain.evaluate(check), ["rgba(0, 0, 0, 0)", "none"]);
       assert.equal(await scrim.evaluate(el => getComputedStyle(el, "::after").backgroundColor), "rgba(23, 26, 31, 0.85)");
     };
+    const assertOpticalMarker = async () => {
+      const list = visitor.locator("#fresh-optical-list");
+      await list.waitFor({state: "visible"});
+      const paint = await list.evaluate(el => {
+        const item = el.querySelector(":scope > li"), nested = el.querySelector("ol");
+        const ordinary = getComputedStyle(item), drawn = getComputedStyle(item, "::before");
+        return { marker: getComputedStyle(item, "::marker").color, ink: drawn.backgroundColor, ordinary: ordinary.color,
+          center: parseFloat(drawn.insetBlockStart) + parseFloat(drawn.height) / 2,
+          line: parseFloat(ordinary.lineHeight), ordered: [nested.start, nested.reversed, getComputedStyle(nested).listStyleType] };
+      });
+      assert.equal(paint.marker, "rgba(0, 0, 0, 0)");
+      assert.equal(paint.ink, "rgb(56, 88, 233)");
+      assert.notEqual(paint.ink, paint.ordinary);
+      assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
+      assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
+    };
     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
     await assertMarkerAppearance();
     await assertBehindTreatments();
+    await assertOpticalMarker();
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -143,6 +160,11 @@ assert.match(postID, /^\d+$/);
       }
       actions.updateBlockAttributes(firstCell.clientId, { content: rich("Edited first native grid cell body") });
       const list = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-nested-list");
+      const opticalList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-optical-list");
+      if (!opticalList?.isValid || !opticalList.attributes.className?.includes("studiora-marker-optical") ||
+          opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
+        throw Error("Optical marker is not an ordinary native editable List");
+      }
       const [listParent, listFollowing] = list?.innerBlocks ?? [];
       const childList = listParent?.innerBlocks[0];
       const [firstItem, secondItem] = childList?.innerBlocks ?? [];
@@ -269,6 +291,8 @@ assert.match(postID, /^\d+$/);
     await visitor.reload();
     await assertMarkerAppearance();
     await assertBehindTreatments();
+    await assertOpticalMarker();
+    console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
   } finally {
     await browser.close();

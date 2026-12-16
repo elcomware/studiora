@@ -16,9 +16,9 @@ export const listMarkerOptions = [
   ["diamond", "list.marker.diamond"],
 ] as const;
 
-export function ListMarkerField({ value, ordered, color, scale, gap, colors, onChange }: {
-  value: string; ordered: boolean; color: string; scale: string; gap: string; colors: Doc["tokens"]["colors"];
-  onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap", value: string) => void;
+export function ListMarkerField({ value, ordered, color, scale, gap, alignment, colors, onChange }: {
+  value: string; ordered: boolean; color: string; scale: string; gap: string; alignment: string; colors: Doc["tokens"]["colors"];
+  onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap" | "markerAlign", value: string) => void;
 }) {
   const id = useId();
   const { text } = useText();
@@ -56,5 +56,12 @@ export function ListMarkerField({ value, ordered, color, scale, gap, colors, onC
         <option value="wide">{text("list.marker.gapWide")}</option>
       </select>
     </div>
+    {!ordered && (value === "arrow" || value === "chevron") && <div className="field compact">
+      <label htmlFor={`${id}-alignment`}>{text("list.marker.alignment")}</label>
+      <select id={`${id}-alignment`} value={alignment} onChange={event => onChange("markerAlign", event.currentTarget.value)}>
+        <option value="">{text("list.marker.nativeAlignment")}</option>
+        <option value="optical">{text("list.marker.firstLine")}</option>
+      </select>
+    </div>}
   </>);
 }

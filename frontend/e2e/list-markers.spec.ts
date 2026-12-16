@@ -131,3 +131,62 @@ test("marker gap moves list text inward without moving the list edge or renumber
   await expect(list).toHaveClass(/studiora-marker-gap-wide/);
   await expect(list).toHaveAttribute("start","7");
 });
+
+test("centres an opted-in decorative arrow on the first line without replacing numbered markers", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/");
+  await createProject(page, "Optical arrow list");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="insert-list"]').click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const tabs = inspector.getByRole("tablist", { name: "Element properties" });
+  await tabs.getByRole("tab", { name: "Appearance", exact: true }).click();
+  const marker = inspector.getByRole("combobox", { name: "Marker style", exact: true });
+  const alignment = inspector.getByRole("combobox", { name: "Marker alignment", exact: true });
+  await marker.selectOption("arrow");
+  await expect(alignment).toHaveValue("");
+  const canvas = page.frameLocator("iframe.canvas");
+  const list = canvas.locator("ul.studiora-marker-arrow");
+  const item = list.getByRole("listitem").first();
+  const measure = (element: Element) => {
+    const el = getComputedStyle(element), pseudo = getComputedStyle(element, "::before");
+    return { dir: el.direction, color: el.color, line: parseFloat(el.lineHeight), glyph: pseudo.backgroundColor,
+      start: parseFloat(pseudo.insetBlockStart), height: parseFloat(pseudo.height), transform: pseudo.transform,
+      native: getComputedStyle(element, "::marker").color, content: pseudo.content };
+  };
+  expect((await item.evaluate(measure)).content).toBe("none");
+  await inspector.getByRole("combobox", { name: "Marker colour", exact: true }).selectOption("accent");
+  await inspector.getByRole("combobox", { name: "Marker size", exact: true }).selectOption("large");
+  await alignment.press("ArrowDown");
+  await expect(list).toHaveClass(/studiora-marker-optical/);
+  await expect(list.getByRole("listitem")).toHaveText(["First point", "Second point"]);
+  const visible = await item.evaluate(measure);
+  expect(visible.native).toBe("rgba(0, 0, 0, 0)");
+  expect(visible.glyph).toBe("rgb(56, 88, 233)");
+  expect(visible.color).not.toBe(visible.glyph);
+  expect(visible.start + visible.height / 2).toBeCloseTo(visible.line / 2, 1);
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  await page.locator('[data-command="view-rtl"]').click();
+  await expect.poll(async () => (await item.evaluate(measure)).dir).toBe("rtl");
+  expect((await item.evaluate(measure)).transform).toBe("matrix(-1, 0, 0, 1, 0, 0)");
+  await page.emulateMedia({ forcedColors: "active" });
+  expect((await item.evaluate(measure)).content).toBe("none");
+  expect((await item.evaluate(measure)).native).not.toBe(visible.native);
+  await page.emulateMedia({ forcedColors: "none", media: "print" });
+  expect((await item.evaluate(measure)).content).toBe("none");
+  await page.emulateMedia({ media: "screen" });
+  await tabs.getByRole("tab", { name: "Content", exact: true }).click();
+  const numbered = inspector.getByLabel("Numbered", { exact: true });
+  await numbered.selectOption("true");
+  await inspector.getByLabel("Start at", { exact: true }).fill("7");
+  const numbers = canvas.locator("ol.list");
+  await expect(numbers).toHaveAttribute("start", "7");
+  await expect(numbers).not.toHaveClass(/studiora-marker-optical/);
+  await expect(numbers.getByRole("listitem").first()).toHaveCSS("list-style-type", "decimal");
+  await numbered.selectOption("");
+  await expect(list).toHaveClass(/studiora-marker-optical/);
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(list).toHaveClass(/studiora-marker-optical/);
+  await expect(list.getByRole("listitem")).toHaveText(["First point", "Second point"]);
+});
