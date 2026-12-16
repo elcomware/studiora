@@ -1446,10 +1446,14 @@ export function Studio(props: StudioProps) {
               tool.panel === "divider-gallery" ? text("dividers.title") :
               tool.panel === "shapes" ? text("shapes.title") :
               tool.panel === "page-settings" ? text("tool.pageSettings") : caption(panelTitles[tool.panel])}
-            hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") : tool.panel === "shapes" ? text("shapes.hint") : undefined}
+            hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") :
+              tool.panel === "section-library" ? text(tool.section ? "sections.noChangesUntilApply" : "sections.noChangesUntilInsert") :
+              tool.panel === "divider-gallery" ? text("dividers.previewOnly") :
+              tool.panel === "shapes" ? text("shapes.hint") : undefined}
+            draftActions={tool.panel === "section-library" || tool.panel === "divider-gallery"}
             focusId={tool.focusId}
             onClose={() => setTool(null)}
-            status={
+            status={tool.panel === "section-library" || tool.panel === "divider-gallery" ? undefined : (
               <>
                 <SaveBadge status={status} onReview={openConflict} />
                 {status === "invalid" && issues.length > 0 && (
@@ -1458,7 +1462,7 @@ export function Studio(props: StudioProps) {
                   </ul>
                 )}
               </>
-            }
+            )}
           >
             {tool.panel === "containers" ? (
               <ContainerPicker doc={doc} target={containerTarget} columnsOnly={!!tool.columnsOnly} onChoose={(choice, size) => {

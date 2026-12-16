@@ -8,6 +8,10 @@ test("hero composition previews native form or slider without writing and insert
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/");
   await createProject(page, "Hero composition");
+  let saves = 0;
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname.endsWith("/call/2022586983")) saves++;
+  });
   const appCanvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
   const tool = page.getByRole("dialog", { name: "Section library", exact: true });
   const sample = tool.frameLocator("iframe.template-preview-frame");
@@ -24,10 +28,13 @@ test("hero composition previews native form or slider without writing and insert
   await expect(sample.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
   await expect(sample.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
   await expect(placed).toHaveCount(0);
-  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await expect(tool).toHaveAccessibleDescription("Nothing changes on the page until you insert the section.");
+  expect(saves).toBe(0);
   await tool.getByRole("button", { name: "Insert section", exact: true }).click();
   await expect(placed).toHaveCount(1);
   await expect(placed.first().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect(saves).toBe(1);
 
   await open();
   await tool.getByRole("combobox", { name: "Hero composition", exact: true }).selectOption("slider");
@@ -39,6 +46,7 @@ test("hero composition previews native form or slider without writing and insert
   await expect(placed).toHaveCount(2);
   await expect(placed.nth(1).getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect(saves).toBe(2);
   await page.reload();
   await expect(placed.first().getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
   await expect(placed.nth(1).getByRole("region", { name: "Slideshow", exact: true }).locator(".slide")).toHaveCount(2);

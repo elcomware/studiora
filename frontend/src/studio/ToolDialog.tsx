@@ -1,8 +1,18 @@
-import { useId, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ModalSurface } from "../ModalSurface";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon, type IconName } from "./icons";
 import "./tool-dialog.css";
+
+const DraftActions = createContext<HTMLDivElement | null>(null);
+
+// Staged tool content owns its validation and Apply handler. The shell
+// owns the fixed footer so scrolling the preview cannot hide that action.
+export function ToolDraftActions({ children }: { children: ReactNode }) {
+  const target = useContext(DraftActions);
+  return target ? createPortal(children, target) : null;
+}
 
 // The shell distinguishes a quick question from a settings form or a gallery.
 // Only the body scrolls: the title, dismissal and any status or actions remain available.
@@ -16,9 +26,11 @@ export function ToolDialog(props: {
   onClose: () => void;
   status?: ReactNode;
   actions?: ReactNode;
+  draftActions?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
+  const [draftActions, setDraftActions] = useState<HTMLDivElement | null>(null);
   const { text } = useText();
   const hint = props.hint ?? (props.status ? text("tool.autosave") : undefined);
   const label = text("common.close");
@@ -43,11 +55,13 @@ export function ToolDialog(props: {
           </svg>
         </button>
       </header>
-      <div className="studio-tool-body">{props.children}</div>
-      {(props.status || props.actions) && (
+      <div className="studio-tool-body">
+        <DraftActions.Provider value={draftActions}>{props.children}</DraftActions.Provider>
+      </div>
+      {(props.status || props.actions || props.draftActions) && (
         <footer className="studio-tool-footer">
           {props.status && <div className="studio-tool-status">{props.status}</div>}
-          {props.actions && <div className="studio-tool-actions">{props.actions}</div>}
+          {(props.actions || props.draftActions) && <div className="studio-tool-actions" ref={props.draftActions ? setDraftActions : undefined}>{props.actions}</div>}
         </footer>
       )}
     </ModalSurface>

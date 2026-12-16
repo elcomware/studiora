@@ -232,13 +232,27 @@ def grid_picker_case(app, binary, log, project, baseline):
 def nested_list_case(app, binary, log, project, baseline):
     roles = BUTTONS | {"toggle button", "combo box"}
     tabs = roles | {"page tab", "tab"}
-    click_at_visible_bounds(app.pid, "Elements", tabs)
-    if not named_visible(app, lambda name: name.casefold() == "add list"):
-        if not named_visible(app, lambda name: name == "Lists and quotes") and named_visible(app, lambda name: name == "More groups"):
-            click("More groups")
-        if named_visible(app, lambda name: name == "Lists and quotes"):
-            click("Lists and quotes")
-    click_at_visible_bounds(app.pid, "Add List", roles)
+    def open_ribbon_command(tab, group, name):
+        click_at_visible_bounds(app.pid, tab, tabs)
+
+        def actionable(node, labels):
+            return (node.name in labels and node.getRoleName() in roles and visible(node)
+                    and node.getState().contains(pyatspi.STATE_SENSITIVE))
+
+        # The WebKit tree may expose the group landmark and heading before
+        # its commands paint. A label match alone is not an actionable menu.
+        entry = wait(lambda n: actionable(n, {name, group, "More groups"}),
+                     f"a visible {name} command or its compact group", timeout=12).name
+        if entry == "More groups":
+            click_at_visible_bounds(app.pid, entry, roles)
+            entry = wait(lambda n: actionable(n, {name, group}),
+                         f"{name} or its group in compact overflow", timeout=12).name
+        if entry == group:
+            click_at_visible_bounds(app.pid, entry, roles)
+        wait(lambda n: actionable(n, {name}), f"actionable {name}", timeout=12)
+        click_at_visible_bounds(app.pid, name, roles)
+
+    open_ribbon_command("Elements", "Lists and quotes", "Add List")
     wait(lambda n: (n.name or "") in {"Second point", "Expand List", "List item: Second point"} and visible(n),
          "new list visible in the native editor", timeout=12)
     if not named_visible(app, lambda name: name == "List item: Second point") and named_visible(app, lambda name: name == "Expand List"):
@@ -247,13 +261,7 @@ def nested_list_case(app, binary, log, project, baseline):
         click_at_visible_bounds(app.pid, "List item: Second point", roles)
     else:
         click_at_visible_bounds(app.pid, "Second point", {"list item", "text", "static", "paragraph"})
-    click_at_visible_bounds(app.pid, "Format", tabs)
-    if not named_visible(app, lambda name: name == "Indent list item"):
-        if not named_visible(app, lambda name: name == "List nesting") and named_visible(app, lambda name: name == "More groups"):
-            click("More groups")
-        if named_visible(app, lambda name: name == "List nesting"):
-            click("List nesting")
-    click_at_visible_bounds(app.pid, "Indent list item", roles)
+    open_ribbon_command("Format", "List nesting", "Indent list item")
     wait(lambda n: n.name == "Outdent list item" and visible(n) and n.getState().contains(pyatspi.STATE_SENSITIVE),
          "activated native Outdent", timeout=12)
 

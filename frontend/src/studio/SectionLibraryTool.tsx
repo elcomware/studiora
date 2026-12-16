@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
+import { ToolDraftActions } from "./ToolDialog";
 import type { DNode, Doc } from "./doc";
 import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { heroSecondaryDestinations, makeSection, sectionPreview } from "./sectionCatalog";
@@ -153,8 +154,8 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
       {galleryActive && <GalleryFields draft={gallery} onChange={setGallery} />}
       {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
       {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
-      <div className="section-library-actions">
-        <p>{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
+      <p className="section-library-note">{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
+      <ToolDraftActions>
         <button type="button" className="primary" disabled={!preview || (galleryActive && !existing && !gallery.photos.length) || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => setFailed(!onApply(frame,
           latest => {
             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
@@ -162,7 +163,7 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
           }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined))}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
-      </div>
+      </ToolDraftActions>
       {failed && <p className="section-library-error" role="alert">{text("sections.changed")}</p>}
     </div>
   </div>;
