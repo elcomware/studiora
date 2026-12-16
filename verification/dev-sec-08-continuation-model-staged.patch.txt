@@ -1,1 +1,230 @@
-ZGlmZiAtLWdpdCBhL2Zyb250ZW5kL3NyYy9zdHVkaW8vaW1hZ2VUZXh0TW9kZWwudGVzdC50cyBiL2Zyb250ZW5kL3NyYy9zdHVkaW8vaW1hZ2VUZXh0TW9kZWwudGVzdC50cwppbmRleCA5MDM4YmM2Li43NGY0NTFkIDEwMDY0NAotLS0gYS9mcm9udGVuZC9zcmMvc3R1ZGlvL2ltYWdlVGV4dE1vZGVsLnRlc3QudHMKKysrIGIvZnJvbnRlbmQvc3JjL3N0dWRpby9pbWFnZVRleHRNb2RlbC50ZXN0LnRzCkBAIC0xLDcgKzEsNyBAQAogaW1wb3J0IHNpbXBsZUpTT04gZnJvbSAiLi4vLi4vLi4vc3RhcnRlcnMvZGVzaWducy9zaW1wbGUuanNvbj9yYXciOwogaW1wb3J0IHsgZGVzY3JpYmUsIGV4cGVjdCwgaXQgfSBmcm9tICJ2aXRlc3QiOwogaW1wb3J0IHsgZ2V0Tm9kZSwgc2V0UHJvcCwgdHlwZSBETm9kZSwgdHlwZSBEb2MgfSBmcm9tICIuL2RvYyI7Ci1pbXBvcnQgeyBhbHRlcm5hdGVJbWFnZVRleHRSdW4sIGltYWdlVGV4dFJ1biwgaW1hZ2VUZXh0U2VsZWN0aW9uLCBpbWFnZVRleHRTaGFyZSwgaW5zZXJ0SW1hZ2VUZXh0LCBtYWtlSW1hZ2VUZXh0IH0gZnJvbSAiLi9pbWFnZVRleHRNb2RlbCI7CitpbXBvcnQgeyBhbHRlcm5hdGVJbWFnZVRleHRSdW4sIGltYWdlVGV4dFJ1biwgaW1hZ2VUZXh0U2VsZWN0aW9uLCBpbWFnZVRleHRTaGFyZSwgaW5zZXJ0SW1hZ2VUZXh0LCBtYWtlSW1hZ2VUZXh0LCBzZXRJbWFnZVRleHRDb250aW51YXRpb24gfSBmcm9tICIuL2ltYWdlVGV4dE1vZGVsIjsKIAogZGVzY3JpYmUoImVkaXRhYmxlIGltYWdlIGFuZCB0ZXh0IiwgKCkgPT4gewogICBpdCgiY2hhbmdlcyBvbmx5IGNvbXBvc2l0aW9uIHByb3BlcnRpZXMsIHdoaWxlIGJvdGggY29udGVudCBzdWJ0cmVlcyByZXRhaW4gaWRlbnRpdHkiLCAoKSA9PiB7CkBAIC02NSwzICs2NSw2MyBAQCBkZXNjcmliZSgiZWRpdGFibGUgaW1hZ2UgYW5kIHRleHQiLCAoKSA9PiB7CiAgICAgZXhwZWN0KGdldE5vZGUoc2Vjb25kLmRvYywgZmlyc3QucGF0aCkpLnRvRXF1YWwoc3RvcmVkKTsKICAgfSk7CiB9KTsKKworaXQoIm9ubHkgY29udGludWVzIHRoZSBleHBsaWNpdGx5IG1hcmtlZCBkaXJlY3QtcGFnZSB0YWlsLCBpbmNsdWRpbmcgYWZ0ZXIgcmVvcGVuIiwgKCkgPT4geworICBjb25zdCBkb2MgPSBKU09OLnBhcnNlKHNpbXBsZUpTT04pIGFzIERvYzsKKyAgY29uc3QgaG9tZSA9IGRvYy5wYWdlcyFbMF07CisgIGNvbnN0IHNjb3BlID0gYHBhZ2U6JHtob21lLmlkfWA7CisgIGNvbnN0IHNlcGFyYXRvcjogRE5vZGUgPSB7IHR5cGU6ICJwYXJhZ3JhcGgiLCBwcm9wczogeyB0ZXh0OiAiU2VwYXJhdGUgcnVucyIgfSB9OworICBob21lLm5vZGVzID0gW21ha2VJbWFnZVRleHQoZmFsc2UpLCBtYWtlSW1hZ2VUZXh0KGZhbHNlKSwgc2VwYXJhdG9yLCBtYWtlSW1hZ2VUZXh0KGZhbHNlKSwgbWFrZUltYWdlVGV4dChmYWxzZSldOworICBjb25zdCBhID0gIjEiLnJlcGVhdCgzMiksIGIgPSAiMiIucmVwZWF0KDMyKTsKKyAgY29uc3QgZmlyc3QgPSBzZXRJbWFnZVRleHRDb250aW51YXRpb24oZG9jLCBgJHtzY29wZX0vMC8xLzBgLCBhKTsKKyAgZXhwZWN0KGZpcnN0LnBhZ2VzIVswXS5ub2RlcyFbMl0pLnRvQmUoc2VwYXJhdG9yKTsKKyAgZXhwZWN0KGZpcnN0LnBhZ2VzIVswXS5ub2RlcyFbMF0uY2hpbGRyZW4pLnRvQmUoaG9tZS5ub2Rlc1swXS5jaGlsZHJlbik7CisgIGNvbnN0IGVuYWJsZWQgPSBzZXRJbWFnZVRleHRDb250aW51YXRpb24oZmlyc3QsIGAke3Njb3BlfS8zYCwgYik7CisgIGNvbnN0IGJldHdlZW4gPSBpbnNlcnRJbWFnZVRleHQoZW5hYmxlZCwgaG9tZSwgYCR7c2NvcGV9LzBgKSE7CisgIGV4cGVjdChnZXROb2RlKGJldHdlZW4uZG9jLCBiZXR3ZWVuLnBhdGgpPy5wcm9wcz8uaW1hZ2VUZXh0U2VxdWVuY2UpLnRvQmVVbmRlZmluZWQoKTsKKyAgY29uc3QgYXBwZW5kZWQgPSBpbnNlcnRJbWFnZVRleHQoZW5hYmxlZCwgaG9tZSwgYCR7c2NvcGV9LzEvMS8wYCkhOworICBleHBlY3QoZ2V0Tm9kZShhcHBlbmRlZC5kb2MsIGFwcGVuZGVkLnBhdGgpPy5wcm9wcykudG9NYXRjaE9iamVjdCh7IGltYWdlVGV4dExheW91dDogInJpZ2h0IiwgaW1hZ2VUZXh0U2VxdWVuY2U6IGEgfSk7CisgIGV4cGVjdChnZXROb2RlKGFwcGVuZGVkLmRvYywgYCR7c2NvcGV9LzRgKT8ucHJvcHM/LmltYWdlVGV4dFNlcXVlbmNlKS50b0JlKGIpOworICBjb25zdCByZW9wZW5lZCA9IEpTT04ucGFyc2UoSlNPTi5zdHJpbmdpZnkoYXBwZW5kZWQuZG9jKSkgYXMgRG9jOworICBjb25zdCBuZXh0ID0gaW5zZXJ0SW1hZ2VUZXh0KHJlb3BlbmVkLCBob21lLCBhcHBlbmRlZC5wYXRoKSE7CisgIGV4cGVjdChnZXROb2RlKG5leHQuZG9jLCBuZXh0LnBhdGgpPy5wcm9wcykudG9NYXRjaE9iamVjdCh7IGltYWdlVGV4dExheW91dDogImxlZnQiLCBpbWFnZVRleHRTZXF1ZW5jZTogYSB9KTsKKyAgY29uc3Qgc3RvcHBlZCA9IHNldEltYWdlVGV4dENvbnRpbnVhdGlvbihuZXh0LmRvYywgbmV4dC5wYXRoLCBudWxsKTsKKyAgZXhwZWN0KGdldE5vZGUoc3RvcHBlZCwgYXBwZW5kZWQucGF0aCk/LnByb3BzKS50b01hdGNoT2JqZWN0KHsgaW1hZ2VUZXh0TGF5b3V0OiAicmlnaHQiIH0pOworICBjb25zdCBhZnRlclN0b3AgPSBpbnNlcnRJbWFnZVRleHQoc3RvcHBlZCwgaG9tZSwgbmV4dC5wYXRoKSE7CisgIGV4cGVjdChnZXROb2RlKGFmdGVyU3RvcC5kb2MsIGFmdGVyU3RvcC5wYXRoKT8ucHJvcHM/LmltYWdlVGV4dFNlcXVlbmNlKS50b0JlVW5kZWZpbmVkKCk7Cit9KTsKKworaXQoImRvZXMgbm90IG9wdCBpbiBuZXN0ZWQsIG1hbGZvcm1lZCwgc2luZ2xldG9uIG9yIGFscmVhZHkgbWFya2VkIHJ1bnMiLCAoKSA9PiB7CisgIGNvbnN0IGRvYyA9IEpTT04ucGFyc2Uoc2ltcGxlSlNPTikgYXMgRG9jOworICBjb25zdCBob21lID0gZG9jLnBhZ2VzIVswXTsKKyAgY29uc3Qgc2NvcGUgPSBgcGFnZToke2hvbWUuaWR9YDsKKyAgY29uc3QgaW5jb21wbGV0ZSA9IG1ha2VJbWFnZVRleHQoZmFsc2UpOworICBpbmNvbXBsZXRlLmNoaWxkcmVuIS5wb3AoKTsKKyAgaG9tZS5ub2RlcyA9IFttYWtlSW1hZ2VUZXh0KGZhbHNlKSwgaW5jb21wbGV0ZSwgeyB0eXBlOiAiZ3JvdXAiLCBjaGlsZHJlbjogW21ha2VJbWFnZVRleHQoZmFsc2UpLCBtYWtlSW1hZ2VUZXh0KGZhbHNlKV0gfV07CisgIGNvbnN0IHRva2VuID0gIjMiLnJlcGVhdCgzMik7CisgIGZvciAoY29uc3QgcGF0aCBvZiBbYCR7c2NvcGV9LzBgLCBgJHtzY29wZX0vMWAsIGAke3Njb3BlfS8yLzBgXSkKKyAgICBleHBlY3Qoc2V0SW1hZ2VUZXh0Q29udGludWF0aW9uKGRvYywgcGF0aCwgdG9rZW4pKS50b0JlKGRvYyk7CisgIGhvbWUubm9kZXMgPSBbbWFrZUltYWdlVGV4dChmYWxzZSksIG1ha2VJbWFnZVRleHQoZmFsc2UpXTsKKyAgZXhwZWN0KHNldEltYWdlVGV4dENvbnRpbnVhdGlvbihkb2MsIGAke3Njb3BlfS8wYCwgImJhZCB0b2tlbiIpKS50b0JlKGRvYyk7CisgIGNvbnN0IGVuYWJsZWQgPSBzZXRJbWFnZVRleHRDb250aW51YXRpb24oZG9jLCBgJHtzY29wZX0vMGAsIHRva2VuKTsKKyAgZXhwZWN0KHNldEltYWdlVGV4dENvbnRpbnVhdGlvbihlbmFibGVkLCBgJHtzY29wZX0vMWAsICI0Ii5yZXBlYXQoMzIpKSkudG9CZShlbmFibGVkKTsKK30pOworCitpdCgidHJlYXRzIGludmFsaWQgYW5kIHNlcGFyYXRlbHkgbWFya2VkIG5laWdoYm9ycyBhcyBib3VuZGFyaWVzIiwgKCkgPT4geworICBjb25zdCBkb2MgPSBKU09OLnBhcnNlKHNpbXBsZUpTT04pIGFzIERvYzsKKyAgY29uc3QgaG9tZSA9IGRvYy5wYWdlcyFbMF07CisgIGNvbnN0IHNjb3BlID0gYHBhZ2U6JHtob21lLmlkfWA7CisgIGNvbnN0IG1hcmtlZCA9IG1ha2VJbWFnZVRleHQoZmFsc2UpOworICBtYXJrZWQucHJvcHMhLmltYWdlVGV4dFNlcXVlbmNlID0gIjUiLnJlcGVhdCgzMik7CisgIGNvbnN0IHVucmVsYXRlZCA9IG1ha2VJbWFnZVRleHQoZmFsc2UpOworICB1bnJlbGF0ZWQucHJvcHMhLmltYWdlVGV4dFNlcXVlbmNlID0gImludmFsaWQiOworICBob21lLm5vZGVzID0gW21ha2VJbWFnZVRleHQoZmFsc2UpLCBtYWtlSW1hZ2VUZXh0KGZhbHNlKSwgbWFya2VkLCB1bnJlbGF0ZWQsIG1ha2VJbWFnZVRleHQoZmFsc2UpXTsKKyAgY29uc3QgdG9rZW4gPSAiNiIucmVwZWF0KDMyKTsKKyAgY29uc3QgZW5hYmxlZCA9IHNldEltYWdlVGV4dENvbnRpbnVhdGlvbihkb2MsIGAke3Njb3BlfS8xYCwgdG9rZW4pOworICBleHBlY3QoZW5hYmxlZC5wYWdlcyFbMF0ubm9kZXMhWzJdKS50b0JlKG1hcmtlZCk7CisgIGV4cGVjdChlbmFibGVkLnBhZ2VzIVswXS5ub2RlcyFbM10pLnRvQmUodW5yZWxhdGVkKTsKKyAgZXhwZWN0KHNldEltYWdlVGV4dENvbnRpbnVhdGlvbihlbmFibGVkLCBgJHtzY29wZX0vM2AsIHRva2VuKSkudG9CZShlbmFibGVkKTsKKyAgY29uc3QgcmVhcnJhbmdlZCA9IGFsdGVybmF0ZUltYWdlVGV4dFJ1bihlbmFibGVkLCBgJHtzY29wZX0vMWApOworICBleHBlY3QocmVhcnJhbmdlZC5wYWdlcyFbMF0ubm9kZXMhWzJdKS50b0JlKG1hcmtlZCk7CisgIGV4cGVjdChyZWFycmFuZ2VkLnBhZ2VzIVswXS5ub2RlcyFbM10pLnRvQmUodW5yZWxhdGVkKTsKK30pOwpkaWZmIC0tZ2l0IGEvZnJvbnRlbmQvc3JjL3N0dWRpby9pbWFnZVRleHRNb2RlbC50cyBiL2Zyb250ZW5kL3NyYy9zdHVkaW8vaW1hZ2VUZXh0TW9kZWwudHMKaW5kZXggZTEwYTkzNi4uZTYxYzFmZiAxMDA2NDQKLS0tIGEvZnJvbnRlbmQvc3JjL3N0dWRpby9pbWFnZVRleHRNb2RlbC50cworKysgYi9mcm9udGVuZC9zcmMvc3R1ZGlvL2ltYWdlVGV4dE1vZGVsLnRzCkBAIC0xLDQgKzEsNCBAQAotaW1wb3J0IHsgZ2V0Tm9kZSwgaW5zZXJ0LCBwYXJlbnRPZiwgcGFyc2VQYXRoLCBwcmltYXJ5TGFuZ3VhZ2UsIHVwZGF0ZU5vZGUsIHR5cGUgRE5vZGUsIHR5cGUgRG9jLCB0eXBlIFBhZ2UgfSBmcm9tICIuL2RvYyI7CitpbXBvcnQgeyBnZXROb2RlLCBpbnNlcnQsIHBhcmVudE9mLCBwYXJzZVBhdGgsIHByaW1hcnlMYW5ndWFnZSwgc2V0UHJvcCwgdXBkYXRlTm9kZSwgdHlwZSBETm9kZSwgdHlwZSBEb2MsIHR5cGUgUGFnZSB9IGZyb20gIi4vZG9jIjsKIAogZXhwb3J0IGNvbnN0IGltYWdlVGV4dE1vZGVzID0gWyJsZWZ0IiwgInJpZ2h0IiwgInRvcCIsICJib3R0b20iLCAiYmVoaW5kIiwgIm92ZXJsYXAiLCAid3JhcCJdIGFzIGNvbnN0OwogZXhwb3J0IHR5cGUgSW1hZ2VUZXh0TW9kZSA9ICh0eXBlb2YgaW1hZ2VUZXh0TW9kZXMpW251bWJlcl07CkBAIC0zMSw2ICszMSw1MCBAQCBmdW5jdGlvbiBzaWRlKG5vZGU6IEROb2RlKTogImxlZnQiIHwgInJpZ2h0IiB8IHVuZGVmaW5lZCB7CiAgIHJldHVybiB2YWx1ZTsKIH0KIAorY29uc3QgdmFsaWRTZXF1ZW5jZSA9IC9eWzAtOWEtZl17MzJ9JC87CisKK2Z1bmN0aW9uIHNlcXVlbmNlT2Yobm9kZTogRE5vZGUpOiBzdHJpbmcgeworICBjb25zdCB0b2tlbiA9IG5vZGUucHJvcHM/LmltYWdlVGV4dFNlcXVlbmNlID8/ICIiOworICByZXR1cm4gdmFsaWRTZXF1ZW5jZS50ZXN0KHRva2VuKSA/IHRva2VuIDogIiI7Cit9CisKK2Z1bmN0aW9uIHNlcXVlbmNlUmFuZ2Uoc2libGluZ3M6IEROb2RlW10sIGluZGV4OiBudW1iZXIpIHsKKyAgY29uc3QgcGlja2VkID0gc2libGluZ3NbaW5kZXhdOworICBpZiAoIXBpY2tlZCB8fCAhc2lkZShwaWNrZWQpKSByZXR1cm47CisgIGNvbnN0IHRva2VuID0gc2VxdWVuY2VPZihwaWNrZWQpOworICBpZiAocGlja2VkLnByb3BzPy5pbWFnZVRleHRTZXF1ZW5jZSAmJiAhdG9rZW4pIHJldHVybjsKKyAgY29uc3QgYmVsb25ncyA9IChub2RlOiBETm9kZSkgPT4gISFzaWRlKG5vZGUpICYmIChub2RlLnByb3BzPy5pbWFnZVRleHRTZXF1ZW5jZSA/PyAiIikgPT09IHRva2VuOworICBsZXQgZmlyc3QgPSBpbmRleCwgZW5kID0gaW5kZXggKyAxOworICB3aGlsZSAoZmlyc3QgPiAwICYmIGJlbG9uZ3Moc2libGluZ3NbZmlyc3QgLSAxXSkpIGZpcnN0LS07CisgIHdoaWxlIChlbmQgPCBzaWJsaW5ncy5sZW5ndGggJiYgYmVsb25ncyhzaWJsaW5nc1tlbmRdKSkgZW5kKys7CisgIHJldHVybiB7IGZpcnN0LCBlbmQsIHRva2VuIH07Cit9CisKK2Z1bmN0aW9uIHBhZ2VTZXF1ZW5jZShkb2M6IERvYywgYW5jaG9yOiBzdHJpbmcpIHsKKyAgY29uc3Qgc2VsZWN0ZWQgPSBpbWFnZVRleHRTZWxlY3Rpb24oZG9jLCBhbmNob3IpOworICBjb25zdCBwYXRoID0gc2VsZWN0ZWQgJiYgcGFyc2VQYXRoKHNlbGVjdGVkLnBhdGgpOworICBpZiAocGF0aD8uc2NvcGUgIT09ICJwYWdlIiB8fCBwYXRoLmluZGV4ZXMubGVuZ3RoICE9PSAxKSByZXR1cm47CisgIGNvbnN0IHBhZ2UgPSBkb2MucGFnZXM/LmZpbmQob3duZXIgPT4gb3duZXIuaWQgPT09IHBhdGguaWQpOworICBpZiAoIXBhZ2U/Lm5vZGVzKSByZXR1cm47CisgIGNvbnN0IGluZGV4ID0gcGF0aC5pbmRleGVzWzBdOworICBjb25zdCByYW5nZSA9IHNlcXVlbmNlUmFuZ2UocGFnZS5ub2RlcywgaW5kZXgpOworICByZXR1cm4gcmFuZ2UgJiYgeyAuLi5yYW5nZSwgcGFnZSwgbm9kZXM6IHBhZ2Uubm9kZXMsIGluZGV4IH07Cit9CisKK2V4cG9ydCBmdW5jdGlvbiBzZXRJbWFnZVRleHRDb250aW51YXRpb24oZG9jOiBEb2MsIGFuY2hvcjogc3RyaW5nLCB0b2tlbjogc3RyaW5nIHwgbnVsbCk6IERvYyB7CisgIGNvbnN0IHJ1biA9IHBhZ2VTZXF1ZW5jZShkb2MsIGFuY2hvcik7CisgIGlmICghcnVuIHx8ICh0b2tlbiA9PT0gbnVsbCA/ICFydW4udG9rZW4gOgorICAgICF2YWxpZFNlcXVlbmNlLnRlc3QodG9rZW4pIHx8ICEhcnVuLnRva2VuIHx8IHJ1bi5lbmQgLSBydW4uZmlyc3QgPCAyIHx8IHJ1bi5ub2Rlcy5zb21lKG5vZGUgPT4gc2VxdWVuY2VPZihub2RlKSA9PT0gdG9rZW4pKSkgcmV0dXJuIGRvYzsKKyAgY29uc3Qgbm9kZXMgPSBydW4ubm9kZXMubWFwKChub2RlLCBpbmRleCkgPT4geworICAgIGlmIChpbmRleCA8IHJ1bi5maXJzdCB8fCBpbmRleCA+PSBydW4uZW5kKSByZXR1cm4gbm9kZTsKKyAgICBjb25zdCBwcm9wcyA9IHsgLi4ubm9kZS5wcm9wcyB9OworICAgIGlmICh0b2tlbiA9PT0gbnVsbCkgZGVsZXRlIHByb3BzLmltYWdlVGV4dFNlcXVlbmNlOworICAgIGVsc2UgcHJvcHMuaW1hZ2VUZXh0U2VxdWVuY2UgPSB0b2tlbjsKKyAgICByZXR1cm4geyAuLi5ub2RlLCBwcm9wcyB9OworICB9KTsKKyAgcmV0dXJuIHsgLi4uZG9jLCBwYWdlczogZG9jLnBhZ2VzIS5tYXAocGFnZSA9PiBwYWdlID09PSBydW4ucGFnZSA/IHsgLi4ucGFnZSwgbm9kZXMgfSA6IHBhZ2UpIH07Cit9CisKIGZ1bmN0aW9uIHBsYW5JbWFnZVRleHRSdW4oZG9jOiBEb2MsIGFuY2hvcjogc3RyaW5nKSB7CiAgIGNvbnN0IHNlbGVjdGlvbiA9IGltYWdlVGV4dFNlbGVjdGlvbihkb2MsIGFuY2hvcik7CiAgIGlmICghc2VsZWN0aW9uKSByZXR1cm47CkBAIC00MywxMiArODcsOSBAQCBmdW5jdGlvbiBwbGFuSW1hZ2VUZXh0UnVuKGRvYzogRG9jLCBhbmNob3I6IHN0cmluZykgewogICBjb25zdCBzaWJsaW5ncyA9IG5lc3RlZCA/IGdldE5vZGUoZG9jLCBwYXJlbnQpPy5jaGlsZHJlbiA6IHBhZ2Uubm9kZXM7CiAgIGlmICghc2libGluZ3MpIHJldHVybjsKIAotICBsZXQgZmlyc3QgPSBwYXRoLmluZGV4ZXNbcGF0aC5pbmRleGVzLmxlbmd0aCAtIDFdOwotICBsZXQgZW5kID0gZmlyc3QgKyAxOwotICBpZiAoIXNpYmxpbmdzW2ZpcnN0XSB8fCAhc2lkZShzaWJsaW5nc1tmaXJzdF0pKSByZXR1cm47Ci0gIHdoaWxlIChmaXJzdCA+IDAgJiYgc2lkZShzaWJsaW5nc1tmaXJzdCAtIDFdKSkgZmlyc3QtLTsKLSAgd2hpbGUgKGVuZCA8IHNpYmxpbmdzLmxlbmd0aCAmJiBzaWRlKHNpYmxpbmdzW2VuZF0pKSBlbmQrKzsKLSAgaWYgKGVuZCAtIGZpcnN0IDwgMikgcmV0dXJuOworICBjb25zdCByYW5nZSA9IHNlcXVlbmNlUmFuZ2Uoc2libGluZ3MsIHBhdGguaW5kZXhlc1twYXRoLmluZGV4ZXMubGVuZ3RoIC0gMV0pOworICBpZiAoIXJhbmdlIHx8IHJhbmdlLmVuZCAtIHJhbmdlLmZpcnN0IDwgMikgcmV0dXJuOworICBjb25zdCB7IGZpcnN0LCBlbmQgfSA9IHJhbmdlOwogCiAgIGNvbnN0IGluaXRpYWwgPSBzaWRlKHNpYmxpbmdzW2ZpcnN0XSkhOwogICBjb25zdCBvcHBvc2l0ZSA9IGluaXRpYWwgPT09ICJsZWZ0IiA/ICJyaWdodCIgOiAibGVmdCI7CkBAIC05OCw1ICsxMzksMTIgQEAgZXhwb3J0IGZ1bmN0aW9uIGluc2VydEltYWdlVGV4dChkb2M6IERvYywgcGFnZTogUGFnZSwgc2VsZWN0ZWQ6IHN0cmluZykgewogICBjb25zdCBwID0gcGFyc2VQYXRoKHNlbGVjdGVkKTsKICAgY29uc3QgdGFyZ2V0ID0gYHBhZ2U6JHtwYWdlLmlkfWA7CiAgIGNvbnN0IGFmdGVyID0gcD8uc2NvcGUgPT09ICJwYWdlIiAmJiBwLmlkID09PSBwYWdlLmlkICYmIHAuaW5kZXhlcy5sZW5ndGggPyBwLmluZGV4ZXNbMF0gKyAxIDogdW5kZWZpbmVkOwotICByZXR1cm4gaW5zZXJ0KGRvYywgdGFyZ2V0LCBtYWtlSW1hZ2VUZXh0KC9eZnIoPzotfCQpL2kudGVzdChwYWdlLmxhbmd1YWdlIHx8IHByaW1hcnlMYW5ndWFnZShkb2MpKSksIGFmdGVyKTsKKyAgY29uc3QgcnVuID0gYWZ0ZXIgPT09IHVuZGVmaW5lZCA/IHVuZGVmaW5lZCA6IHBhZ2VTZXF1ZW5jZShkb2MsIHNlbGVjdGVkKTsKKyAgY29uc3QgY29udGludWluZyA9IHJ1biAmJiBydW4udG9rZW4gJiYgcnVuLmVuZCAtIHJ1bi5maXJzdCA+PSAyICYmIHJ1bi5pbmRleCA9PT0gcnVuLmVuZCAtIDE7CisgIGNvbnN0IG5vZGUgPSBtYWtlSW1hZ2VUZXh0KC9eZnIoPzotfCQpL2kudGVzdChwYWdlLmxhbmd1YWdlIHx8IHByaW1hcnlMYW5ndWFnZShkb2MpKSk7CisgIGlmIChjb250aW51aW5nICYmIG5vZGUucHJvcHMpIG5vZGUucHJvcHMuaW1hZ2VUZXh0TGF5b3V0ID0gc2lkZShydW4ubm9kZXNbcnVuLmluZGV4XSkgPT09ICJsZWZ0IiA/ICJyaWdodCIgOiAibGVmdCI7CisgIGNvbnN0IHJlc3VsdCA9IGluc2VydChkb2MsIHRhcmdldCwgbm9kZSwgYWZ0ZXIpOworICAvLyBBc3NpZ24gbWVtYmVyc2hpcCBvbmx5IGFmdGVyIHRoZSBpbnRlbnRpb25hbCBpbnNlcnRpb24uIEdlbmVyaWMKKyAgLy8gaW5zZXJ0aW9uIGFuZCByZXVzYWJsZSBjb250ZW50IG11c3QgbmV2ZXIgaW5oZXJpdCB0aGlzIHJ1biB0b2tlbi4KKyAgcmV0dXJuIHJlc3VsdCAmJiBjb250aW51aW5nID8geyAuLi5yZXN1bHQsIGRvYzogc2V0UHJvcChyZXN1bHQuZG9jLCByZXN1bHQucGF0aCwgImltYWdlVGV4dFNlcXVlbmNlIiwgcnVuLnRva2VuKSB9IDogcmVzdWx0OwogfQo=
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 58c24bb..1301d35 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -240,6 +240,7 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
+   return updateNode(doc, path, node => {
+     if (key === "layout" && gridSizeOf(node)) return node;
+     const props: Props = { ...(node.props ?? {}) };
++    if (key === "imageTextLayout" && value !== "left" && value !== "right") delete props.imageTextSequence;
+     if ((key === "text" || key === "summary") && (props[key] ?? "") !== value) delete props.sectionSample;
+     if (value === "") delete props[key];
+     else {
+@@ -266,6 +267,13 @@ export function listDepthAt(doc: Doc, path: string): number {
+   return depth;
+ }
+ 
++// Reusing or relocating a subtree must not carry a page-local editor run.
++function detachImageTextSequence(node: DNode): DNode {
++  if (node.props) delete node.props.imageTextSequence;
++  node.children?.forEach(detachImageTextSequence);
++  return node;
++}
++
+ // insert adds node into a container (path of a node) or a scope root
+ // ("page:home") at index (default: end). Returns the new doc and the
+ // inserted node's path, or null when the target cannot hold children.
+@@ -290,7 +298,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
+   }
+   if (!list) return null;
+   const at = index === undefined ? list.length : Math.max(0, Math.min(index, list.length));
+-  list.splice(at, 0, clone(node));
++  list.splice(at, 0, detachImageTextSequence(clone(node)));
+   return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes, at] }) };
+ }
+ 
+@@ -374,7 +382,7 @@ export function moveTo(doc: Doc, source: string, target: string, position: MoveP
+   const parent = getNode(next, into);
+   const toList = parent ? (parent.children ??= []) : rootOf(next, parentPath.scope, parentPath.id)!;
+   const [node] = fromList.splice(fromIndex, 1);
+-  toList.splice(adjusted, 0, node);
++  toList.splice(adjusted, 0, detachImageTextSequence(node));
+   const parentIndexes = [...parentPath.indexes];
+   const level = from.indexes.length - 1;
+   // The destination branch may have been a later sibling of the source.
+diff --git a/frontend/src/studio/imageTextModel.test.ts b/frontend/src/studio/imageTextModel.test.ts
+index 9038bc6..dfbb576 100644
+--- a/frontend/src/studio/imageTextModel.test.ts
++++ b/frontend/src/studio/imageTextModel.test.ts
+@@ -1,7 +1,7 @@
+ import simpleJSON from "../../../starters/designs/simple.json?raw";
+ import { describe, expect, it } from "vitest";
+-import { getNode, setProp, type DNode, type Doc } from "./doc";
+-import { alternateImageTextRun, imageTextRun, imageTextSelection, imageTextShare, insertImageText, makeImageText } from "./imageTextModel";
++import { duplicate, getNode, moveTo, setProp, type DNode, type Doc } from "./doc";
++import { alternateImageTextRun, imageTextRun, imageTextSelection, imageTextShare, insertImageText, makeImageText, setImageTextContinuation } from "./imageTextModel";
+ 
+ describe("editable image and text", () => {
+   it("changes only composition properties, while both content subtrees retain identity", () => {
+@@ -65,3 +65,80 @@ describe("editable image and text", () => {
+     expect(getNode(second.doc, first.path)).toEqual(stored);
+   });
+ });
++
++it("only continues the explicitly marked direct-page tail, including after reopen", () => {
++  const doc = JSON.parse(simpleJSON) as Doc;
++  const home = doc.pages![0];
++  const scope = `page:${home.id}`;
++  const separator: DNode = { type: "paragraph", props: { text: "Separate runs" } };
++  home.nodes = [makeImageText(false), makeImageText(false), separator, makeImageText(false), makeImageText(false)];
++  const a = "1".repeat(32), b = "2".repeat(32);
++  const first = setImageTextContinuation(doc, `${scope}/0/1/0`, a);
++  expect(first.pages![0].nodes![2]).toBe(separator);
++  expect(first.pages![0].nodes![0].children).toBe(home.nodes[0].children);
++  const enabled = setImageTextContinuation(first, `${scope}/3`, b);
++  const between = insertImageText(enabled, home, `${scope}/0`)!;
++  expect(getNode(between.doc, between.path)?.props?.imageTextSequence).toBeUndefined();
++  const appended = insertImageText(enabled, home, `${scope}/1/1/0`)!;
++  expect(getNode(appended.doc, appended.path)?.props).toMatchObject({ imageTextLayout: "right", imageTextSequence: a });
++  expect(getNode(appended.doc, `${scope}/4`)?.props?.imageTextSequence).toBe(b);
++  const reopened = JSON.parse(JSON.stringify(appended.doc)) as Doc;
++  const next = insertImageText(reopened, home, appended.path)!;
++  expect(getNode(next.doc, next.path)?.props).toMatchObject({ imageTextLayout: "left", imageTextSequence: a });
++  const stopped = setImageTextContinuation(next.doc, next.path, null);
++  expect(getNode(stopped, appended.path)?.props).toMatchObject({ imageTextLayout: "right" });
++  const afterStop = insertImageText(stopped, home, next.path)!;
++  expect(getNode(afterStop.doc, afterStop.path)?.props?.imageTextSequence).toBeUndefined();
++});
++
++it("does not opt in nested, malformed, singleton or already marked runs", () => {
++  const doc = JSON.parse(simpleJSON) as Doc;
++  const home = doc.pages![0];
++  const scope = `page:${home.id}`;
++  const incomplete = makeImageText(false);
++  incomplete.children!.pop();
++  home.nodes = [makeImageText(false), incomplete, { type: "group", children: [makeImageText(false), makeImageText(false)] }];
++  const token = "3".repeat(32);
++  for (const path of [`${scope}/0`, `${scope}/1`, `${scope}/2/0`])
++    expect(setImageTextContinuation(doc, path, token)).toBe(doc);
++  home.nodes = [makeImageText(false), makeImageText(false)];
++  expect(setImageTextContinuation(doc, `${scope}/0`, "bad token")).toBe(doc);
++  const enabled = setImageTextContinuation(doc, `${scope}/0`, token);
++  expect(setImageTextContinuation(enabled, `${scope}/1`, "4".repeat(32))).toBe(enabled);
++});
++
++it("treats invalid and separately marked neighbors as boundaries", () => {
++  const doc = JSON.parse(simpleJSON) as Doc;
++  const home = doc.pages![0];
++  const scope = `page:${home.id}`;
++  const marked = makeImageText(false);
++  marked.props!.imageTextSequence = "5".repeat(32);
++  const unrelated = makeImageText(false);
++  unrelated.props!.imageTextSequence = "invalid";
++  home.nodes = [makeImageText(false), makeImageText(false), marked, unrelated, makeImageText(false)];
++  const token = "6".repeat(32);
++  const enabled = setImageTextContinuation(doc, `${scope}/1`, token);
++  expect(enabled.pages![0].nodes![2]).toBe(marked);
++  expect(enabled.pages![0].nodes![3]).toBe(unrelated);
++  expect(setImageTextContinuation(enabled, `${scope}/3`, token)).toBe(enabled);
++  const rearranged = alternateImageTextRun(enabled, `${scope}/1`);
++  expect(rearranged.pages![0].nodes![2]).toBe(marked);
++  expect(rearranged.pages![0].nodes![3]).toBe(unrelated);
++});
++
++it("keeps copied or relocated sections independent and clears intent when leaving horizontal layout", () => {
++  const doc = JSON.parse(simpleJSON) as Doc;
++  const home = doc.pages![0];
++  home.nodes = [makeImageText(false), makeImageText(false), { type: "paragraph", props: { text: "Break" } }];
++  const scope = `page:${home.id}`;
++  const token = "7".repeat(32);
++  const enabled = setImageTextContinuation(doc, `${scope}/0`, token);
++  const copied = duplicate(enabled, `${scope}/1`)!;
++  expect(getNode(copied.doc, copied.path)?.props?.imageTextSequence).toBeUndefined();
++  expect(getNode(copied.doc, `${scope}/1`)?.props?.imageTextSequence).toBe(token);
++  const moved = moveTo(enabled, `${scope}/1`, `${scope}/2`, "after")!;
++  expect(getNode(moved.doc, moved.path)?.props?.imageTextSequence).toBeUndefined();
++  const changed = setProp(enabled, `${scope}/1`, "imageTextLayout", "behind");
++  expect(getNode(changed, `${scope}/1`)?.props?.imageTextSequence).toBeUndefined();
++  expect(getNode(changed, `${scope}/0`)?.props?.imageTextSequence).toBe(token);
++});
+diff --git a/frontend/src/studio/imageTextModel.ts b/frontend/src/studio/imageTextModel.ts
+index e10a936..e61c1ff 100644
+--- a/frontend/src/studio/imageTextModel.ts
++++ b/frontend/src/studio/imageTextModel.ts
+@@ -1,4 +1,4 @@
+-import { getNode, insert, parentOf, parsePath, primaryLanguage, updateNode, type DNode, type Doc, type Page } from "./doc";
++import { getNode, insert, parentOf, parsePath, primaryLanguage, setProp, updateNode, type DNode, type Doc, type Page } from "./doc";
+ 
+ export const imageTextModes = ["left", "right", "top", "bottom", "behind", "overlap", "wrap"] as const;
+ export type ImageTextMode = (typeof imageTextModes)[number];
+@@ -31,6 +31,50 @@ function side(node: DNode): "left" | "right" | undefined {
+   return value;
+ }
+ 
++const validSequence = /^[0-9a-f]{32}$/;
++
++function sequenceOf(node: DNode): string {
++  const token = node.props?.imageTextSequence ?? "";
++  return validSequence.test(token) ? token : "";
++}
++
++function sequenceRange(siblings: DNode[], index: number) {
++  const picked = siblings[index];
++  if (!picked || !side(picked)) return;
++  const token = sequenceOf(picked);
++  if (picked.props?.imageTextSequence && !token) return;
++  const belongs = (node: DNode) => !!side(node) && (node.props?.imageTextSequence ?? "") === token;
++  let first = index, end = index + 1;
++  while (first > 0 && belongs(siblings[first - 1])) first--;
++  while (end < siblings.length && belongs(siblings[end])) end++;
++  return { first, end, token };
++}
++
++function pageSequence(doc: Doc, anchor: string) {
++  const selected = imageTextSelection(doc, anchor);
++  const path = selected && parsePath(selected.path);
++  if (path?.scope !== "page" || path.indexes.length !== 1) return;
++  const page = doc.pages?.find(owner => owner.id === path.id);
++  if (!page?.nodes) return;
++  const index = path.indexes[0];
++  const range = sequenceRange(page.nodes, index);
++  return range && { ...range, page, nodes: page.nodes, index };
++}
++
++export function setImageTextContinuation(doc: Doc, anchor: string, token: string | null): Doc {
++  const run = pageSequence(doc, anchor);
++  if (!run || (token === null ? !run.token :
++    !validSequence.test(token) || !!run.token || run.end - run.first < 2 || run.nodes.some(node => sequenceOf(node) === token))) return doc;
++  const nodes = run.nodes.map((node, index) => {
++    if (index < run.first || index >= run.end) return node;
++    const props = { ...node.props };
++    if (token === null) delete props.imageTextSequence;
++    else props.imageTextSequence = token;
++    return { ...node, props };
++  });
++  return { ...doc, pages: doc.pages!.map(page => page === run.page ? { ...page, nodes } : page) };
++}
++
+ function planImageTextRun(doc: Doc, anchor: string) {
+   const selection = imageTextSelection(doc, anchor);
+   if (!selection) return;
+@@ -43,12 +87,9 @@ function planImageTextRun(doc: Doc, anchor: string) {
+   const siblings = nested ? getNode(doc, parent)?.children : page.nodes;
+   if (!siblings) return;
+ 
+-  let first = path.indexes[path.indexes.length - 1];
+-  let end = first + 1;
+-  if (!siblings[first] || !side(siblings[first])) return;
+-  while (first > 0 && side(siblings[first - 1])) first--;
+-  while (end < siblings.length && side(siblings[end])) end++;
+-  if (end - first < 2) return;
++  const range = sequenceRange(siblings, path.indexes[path.indexes.length - 1]);
++  if (!range || range.end - range.first < 2) return;
++  const { first, end } = range;
+ 
+   const initial = side(siblings[first])!;
+   const opposite = initial === "left" ? "right" : "left";
+@@ -98,5 +139,12 @@ export function insertImageText(doc: Doc, page: Page, selected: string) {
+   const p = parsePath(selected);
+   const target = `page:${page.id}`;
+   const after = p?.scope === "page" && p.id === page.id && p.indexes.length ? p.indexes[0] + 1 : undefined;
+-  return insert(doc, target, makeImageText(/^fr(?:-|$)/i.test(page.language || primaryLanguage(doc))), after);
++  const run = after === undefined ? undefined : pageSequence(doc, selected);
++  const continuing = run && run.token && run.end - run.first >= 2 && run.index === run.end - 1;
++  const node = makeImageText(/^fr(?:-|$)/i.test(page.language || primaryLanguage(doc)));
++  if (continuing && node.props) node.props.imageTextLayout = side(run.nodes[run.index]) === "left" ? "right" : "left";
++  const result = insert(doc, target, node, after);
++  // Assign membership only after the intentional insertion. Generic
++  // insertion and reusable content must never inherit this run token.
++  return result && continuing ? { ...result, doc: setProp(result.doc, result.path, "imageTextSequence", run.token) } : result;
+ }
