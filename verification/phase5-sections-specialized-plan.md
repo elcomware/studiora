@@ -1,0 +1,15 @@
+# Phase 5C follow-up: audit specialized sections separately
+
+The foundation draft proves neutral editable content, layout identity, sixteen category entry points and eight shared arrangements. These shared arrangements are not specialized modes. Keep the owner order: all ready-made section behavior deemed in scope before advancing the divider gallery. Verify the foundation on exact #30 before starting a product branch for the next section finding.
+
+| Story | Acceptance still needed after the foundation | Safe first probe |
+| --- | --- | --- |
+| DEV-SEC-01/02 | Category-specific layouts that truly differ; applicable configured-logo proof, actual project palette and fonts, independent phone preview | Count native structures/arrangements, not thumbnails; check an identity-bearing footer against a fixture with a known logo. |
+| DEV-SEC-06–08 | Overlay, focal point, external bleed and alternating composition remain beyond the existing seven-position image-with-text work | Audit actual available Inspector controls; don't mark a style text as a working control. |
+| DEV-SEC-09 | Hero form and slider, optional badge, second button when chosen | Reuse typed Contact Form and Slideshow only where the target actually supports them; explicit omit/report elsewhere. |
+| DEV-SEC-10/28 | Real authored links/captions, extras and stale paths survive arrangement; sample affects publication until authored/reviewed | Foundation proves the guard and design identity; add browser proof for media/caption/extras and verify all publishing paths, not just service report. |
+| DEV-SEC-11 | 2–5 comparable plans, highlighted plan, shared feature rows and monthly/yearly choice | Validate authored plan count, linked common row IDs, visible keyboard control, non-colour-only emphasis, and truthful target fallback. Do not invent pricing amounts or a working cart. |
+| DEV-SEC-16 | FAQ open-one vs open-many and factual structured data | Derive scoped single-open identity from the editable section. Explore native disclosure grouping without canvas scripts. Compare actual keyboard/pointer behavior and released output, not a CSS screenshot. Structured data must contain only real published answers and no sample or private draft content. Explicit per-target reporting if the CMS cannot express the behavior. |
+| DEV-SEC-22 | Gallery grid, masonry, mosaic, slider, filmstrip, accessible viewer and batch captions/crop/order | Start from existing uploaded media and native image nodes. Prove a reorder preserves individual identity/captions and the viewer has a keyboard close and restores focus. Never claim a carousel merely from a horizontal row. |
+
+Use ordinary nodes and explicit capabilities where possible. Extra specialized behavior needs its own neutral schema, before/after test, native Studio control EN/FR, all-target compile/report proof and evidence in STATUS. Read DEV-SEC-12–15, 17–21, 23–27 as introduced; no claims about collections, cross-site updates, external services or release. Record a scoped deferral if an optional capability cannot honestly fit the offline architecture. No hidden external script, raw CMS markup or paid dependency.
