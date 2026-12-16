@@ -116,6 +116,8 @@ assert.match(postID, /^\d+$/);
           childList?.name !== "core/list" || !childList.isValid || !childList.attributes.ordered ||
           childList.attributes.start !== 4 || !childList.attributes.reversed || childList.attributes.type !== "upper-roman" ||
           !firstItem?.isValid || !secondItem?.isValid || childList.innerBlocks.length !== 2 ||
+          html(listParent.attributes.content).replace(/\n$/, "") !== "Parent native list item" ||
+          html(listFollowing.attributes.content) !== "Following native list item" ||
           html(firstItem.attributes.content) !== "First nested native item" || html(secondItem.attributes.content) !== "Second nested native item") {
         throw Error("Nested List did not import as valid editable native blocks with intact numbering, order and text");
       }
@@ -176,8 +178,11 @@ assert.match(postID, /^\d+$/);
           const [parent, following] = list?.innerBlocks ?? [];
           const inner = parent?.innerBlocks[0];
           const [first, second] = inner?.innerBlocks ?? [];
-          return { valid: Boolean(list?.isValid && parent?.isValid && following?.isValid && inner?.isValid && first?.isValid && second?.isValid),
-            words: [parent, first, second, following].map(b => html(b?.attributes.content)),
+          return { valid: Boolean(list?.isValid && parent?.isValid && following?.isValid && inner?.isValid && first?.isValid && second?.isValid &&
+              list.innerBlocks.length === 2 && parent.innerBlocks.length === 1 && inner.innerBlocks.length === 2),
+            // Gutenberg adds a single block-separator newline after the
+            // parent's rich text on save; no other text or node is ignored.
+            words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
         })(),
         grid: (() => {
