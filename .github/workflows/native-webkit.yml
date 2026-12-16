@@ -107,6 +107,13 @@ jobs:
               failed=1
             fi
           done
+          # Run the opt-in reopen diagnostic only in its disposable draft.
+          if [[ "${GITHUB_HEAD_REF:-}" == "dot/native-recovery-reopen" ]]; then
+            if ! run_close_case recovery-reopen --signal-recovery --reopen-recovery-notice; then
+              if [ -f "$root/recovery-reopen.log" ]; then cat "$root/recovery-reopen.log"; fi
+              failed=1
+            fi
+          fi
           exit "$failed"
       - name: Upload synthetic native editor diagnostics
         if: failure()
