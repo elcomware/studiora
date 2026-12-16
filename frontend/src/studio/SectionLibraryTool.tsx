@@ -25,8 +25,8 @@ function heldTitle(node: DNode): string | undefined {
   }
 }
 
-export default function SectionLibraryTool({ doc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
-  doc: Doc; projectId: string; pageId: string;
+export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
+  doc: Doc; previewDoc: Doc; projectId: string; pageId: string;
   existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
   onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
   onClose: () => void;
@@ -80,16 +80,20 @@ export default function SectionLibraryTool({ doc, projectId, pageId, existing, o
   };
   const secondaryDestinations = category === "hero" && !existing ? heroSecondaryDestinations(doc, pageId) : [];
   const validSecondary = !heroSecondary || secondaryDestinations.some(page => page.id === heroSecondary);
+  // The rendered canvas snapshot changes on an edit, not a save receipt.
+  // Keep the live Doc for exact tray writes without rebuilding this preview.
   const preview = useMemo(() => {
     const node = existing
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
           ...(pricingData ? { pricingData } : {}) } }
-      : makeSection(doc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
-    const parked = parkSelected && parking && existing ? getNode(parking, existing.anchor) : undefined;
+      : makeSection(previewDoc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+    const proposed = parkSelected && existing
+      ? planParkHeroBody(previewDoc, existing.anchor, existing.node, heroComposition, entryID) : null;
+    const parked = proposed && existing ? getNode(proposed, existing.anchor) : undefined;
     const composed = parked ? { ...parked, props: node.props } :
-      changingHero ? changeHeroCompositionKeepingAuthoredBody(doc, pageId, node, heroComposition) ?? node : node;
-    return sectionPreview(doc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
-  }, [doc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original, parking, parkSelected]);
+      changingHero ? changeHeroCompositionKeepingAuthoredBody(previewDoc, pageId, node, heroComposition) ?? node : node;
+    return sectionPreview(previewDoc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
+  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original, entryID, parkSelected]);
 
   return <div className="section-library">
     <aside className="section-library-options" ref={disableWhileSaving}>
