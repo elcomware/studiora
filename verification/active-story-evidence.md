@@ -2,7 +2,7 @@
 
 Read this with the canonical 1,114 story IDs in [USER-STORIES](../docs/USER-STORIES.md) and the [delivery map](story-delivery-map.md). This file overrides only the evidence status of the IDs named below; all other stories retain the catalogue’s starting label and remain in their delivery lane. Catalogue Stages 0–4/Beta, delivery Phases 1–5, and roadmap M0–M11 are separate. Must is a 1.0 story priority, not by itself a private-alpha requirement. [The release checklist](private-alpha-release-checklist.md) tracks the agreed release gate separately.
 
-Updated 16 Dec, 20:12 UTC. “Partial” includes local-only, adapter fallback, or an acceptance detail still missing. No row can be marked Done without exact behavioral proof at its stated scope.
+Updated 16 Dec, 21:04 UTC. “Partial” includes local-only, adapter fallback, or an acceptance detail still missing. No row can be marked Done without exact behavioral proof at its stated scope.
 
 | Story ID | Delivery | Status | Verified slice | Remaining acceptance |
 |---|---|---|---|---|
@@ -20,7 +20,7 @@ Updated 16 Dec, 20:12 UTC. “Partial” includes local-only, adapter fallback, 
 | DEV-DIV-08 | 5D | Partial | #48 merged retention of compatible gap, alignment, width, color and spacer sizes with one apply, undo, redo and reopen. | Staged comparison is not live mutation of committed canvas content. |
 | DEV-CON-03 | 5E | Partial | #36 merged real keyboard 12×12 grid with real native save/reopen; later tests preserve populated cells and narrow order. | Audit mouse drag/numeric exact-size flow and supported output targets, not just a 4×3 keyboard fixture. |
 | DEV-LST-04 | 5F | Partial | #37 and subsequent exact stock tests verify six levels, native editable WP list items and no change to ordered counts when changing marker styles. | Whole frame/shortcut and target-specific fallbacks still require final criteria review. |
-| DEV-LST-05 | 5F | Partial | #49 merged separate palette and relative marker size, on real browser plus stock editable WordPress and Drupal. | Gap and optical vertical alignment remain open. |
+| DEV-LST-05 | 5F | Partial | #49 merged separate palette and relative marker size, on real browser plus stock editable WordPress and Drupal. | Added scoped local gap adjustment with LTR/RTL authored edit/reopen; hosted WordPress and Drupal gates for the new gap are pending. Optical vertical alignment is not included. |
 | DEV-ROW-04 | 5E / M2 | Partial | #50 merged 1–12 typed/step counts, staged until Apply, and populated-cell confirmation. Both hosted browsers visibly ran the numeric and shrink scenarios. | Broader row-layout acceptance remains. |
 | DEV-ROW-05 | 5E / M2 | Partial | #50 merged selected-column merge, explicit move/delete, keyboard cancel and undo; both hosted browser suites included the actual test cases. #49 covered resize safety. | Keep full release and cross-target acceptance separate. |
 
@@ -30,3 +30,4 @@ Updated 16 Dec, 20:12 UTC. “Partial” includes local-only, adapter fallback, 
 - #50 merged at 6df94ac885743f0311840c09e1a5b3fbba918ca3, exact tree 3e7aa086795d126d7efc7d5b545e60005c3941bd. Both hosted suites 141 browser + 2 strict and the six missing row cases are now exercised. Both stock jobs completed actual editable WordPress and Woo guest checkout with no order. Native and release checks passed.
 
 - #51 merged at 0d9c16840ab413b7a765cf15fb3ffb9c301ce5a1 after both exact browser suites (142 plus 2 strict each), actual WordPress/Woo, Drupal, native and release checks. This is not a production alpha or a completed private tray.
+- #52 merged at ebb98fe2fa9b2580e38e56decc70642e341aecc3, verified exact tree 8bf8379cf5f4c5bc483caf33fee449df79f112b4. Both 144+2 browser receipts checked bounded shutdown save and the private fallback, actual native SIGTERM recovery and queues passed, and both stock WordPress/Woo/Nginx suites passed with only public Docker client configuration isolated. No forced quit, release or installed alpha evidence.
