@@ -229,6 +229,16 @@ func (a *API) KeepDraft(ctx context.Context, dir, name string, doc design.Docume
 	return a.Studio.KeepDraft(ctx, dir, name, doc)
 }
 
+// KeepInterruptedDraft stores the native shutdown fallback in private history.
+func (a *API) KeepInterruptedDraft(ctx context.Context, dir, name string, doc design.Document) (studio.Version, error) {
+	return a.Studio.KeepInterruptedDraft(ctx, dir, name, doc)
+}
+
+// LatestInterruptedDraft checks for distinct native recovery without opening it.
+func (a *API) LatestInterruptedDraft(ctx context.Context, dir string) (*studio.Version, error) {
+	return a.Studio.LatestInterruptedDraft(ctx, dir)
+}
+
 // SaveRecoveryElsewhere opens a native folder picker and writes a separate
 // portable design snapshot. Cancellation returns an empty path.
 func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string, error) {

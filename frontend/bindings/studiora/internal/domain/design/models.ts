@@ -304,7 +304,7 @@ export enum NodeType {
     NodeIcon = "icon",
 
     /**
-     * children must be table-row nodes; props: caption, header
+     * children must be table-row nodes; props: caption, header, rowHeaders
      */
     NodeTable = "table",
 

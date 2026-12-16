@@ -232,6 +232,10 @@ export function Studio(props: StudioProps) {
   // Refusing to close is not an autosave failure. A successful autosave
   // must not erase the reason the window stayed open.
   const [closeNotice, setCloseNotice] = useState("");
+  type InterruptedDraft = NonNullable<Awaited<ReturnType<typeof Desktop.LatestInterruptedDraft>>>;
+  const [interrupted, setInterrupted] = useState<{ dir: string; record: InterruptedDraft } | null>(null);
+  const recoveryDismissKey = projectID ? `studiora.interrupted.${projectID}:${props.dir}` : "";
+  const [reviewingInterrupted, setReviewingInterrupted] = useState(false);
   const lastAuthoredAt = useRef(-Infinity);
   const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
@@ -381,7 +385,7 @@ export function Studio(props: StudioProps) {
         const latest = docRef.current;
         if (!latest) return false;
         try {
-          await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+          await Desktop.KeepInterruptedDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
         } catch (cause) {
           if (!canLeave()) {
             setCloseNotice(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
@@ -506,6 +510,21 @@ export function Studio(props: StudioProps) {
     load();
   }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    if (browser !== false || ws?.dir !== props.dir || !recoveryDismissKey) return;
+    void Desktop.LatestInterruptedDraft(props.dir).then((record) => {
+      if (!active) return;
+      let dismissed = false;
+      try { dismissed = !!record && localStorage.getItem(recoveryDismissKey) === record.id; }
+      catch { /* Unavailable storage must not hide a recoverable draft. */ }
+      setInterrupted(record && !dismissed ? { dir: props.dir, record } : null);
+    }).catch((cause) => {
+      if (active) setMessage(errorMessage(cause));
+    });
+    return () => { active = false; };
+  }, [browser, props.dir, recoveryDismissKey, ws?.dir]);
+
   const showRecovered = (next: Doc, previous: Doc) => {
     docRef.current = next;
     designRef.current = next;
@@ -526,19 +545,44 @@ export function Studio(props: StudioProps) {
     setBrowserDraftsOpen(false);
   };
 
-  const openRecoveredVersion = async (id: string) => {
+  const openRecoveredVersion = async (id: string, checkInterruptedRevision = false) => {
     const current = docRef.current;
-    if (!current || statusRef.current !== "saved") return;
+    if (!current || statusRef.current !== "saved") return false;
     try {
       const recovered = toDoc(await Desktop.ReadVersion(props.dir, id));
-      if (!recovered || docRef.current !== current || statusRef.current !== "saved") return;
-      const held = { ...recovered, revision: current.revision };
+      if (!recovered || docRef.current !== current || statusRef.current !== "saved") return false;
+      const requiresReview = checkInterruptedRevision && recovered.revision !== current.revision;
+      // Keep the older base token until an explicit conflict choice. A
+      // second interruption must not turn the old copy into a same-base draft.
+      const held = requiresReview ? recovered : { ...recovered, revision: current.revision };
       recoveredOriginal.current = held;
       showRecovered(held, current);
-      holdDraft();
+      holdDraft(requiresReview);
+      if (requiresReview) {
+        setConflictError("");
+        setConflictReview(current);
+      }
+      return true;
     } catch (cause) {
       setMessage(errorMessage(cause));
+      return false;
     }
+  };
+  const reviewInterrupted = async () => {
+    if (!interrupted || interrupted.dir !== props.dir || reviewingInterrupted) return;
+    const id = interrupted.record.id;
+    setReviewingInterrupted(true);
+    try {
+      if (await openRecoveredVersion(id, true)) setInterrupted((current) => current?.record.id === id ? null : current);
+    } finally {
+      setReviewingInterrupted(false);
+    }
+  };
+  const dismissInterrupted = () => {
+    if (!interrupted || interrupted.dir !== props.dir) return;
+    try { localStorage.setItem(recoveryDismissKey, interrupted.record.id); }
+    catch { /* The dismissal can still apply to this open editor. */ }
+    setInterrupted(null);
   };
 
   const openConflict = async () => {
@@ -1102,6 +1146,15 @@ export function Studio(props: StudioProps) {
         <LivePreparationDialog live={live} />
         {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
         {closeNotice && <p className="banner warn strip" role="status">{closeNotice}</p>}
+        {interrupted?.dir === props.dir && (
+          <div className="banner warn strip">
+            <span role="status">{text(interrupted.record.revision === doc.revision
+              ? "studio.interruptedCopyFound" : "studio.interruptedCopyNewerSaved")}</span>
+            <button type="button" className="link" disabled={status !== "saved" || reviewingInterrupted}
+              onClick={() => { void reviewInterrupted(); }}>{text("studio.reviewInterrupted")}</button>
+            <button type="button" className="link" onClick={dismissInterrupted}>{text("studio.dismissInterrupted")}</button>
+          </div>
+        )}
         {message && (
           <p className="banner warn strip" role="status">
             {message}

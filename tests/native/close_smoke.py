@@ -541,7 +541,32 @@ def main():
                         if json.loads(project.read_text())["revision"] != baseline["revision"]:
                             raise AssertionError("Recovery replaced the protected primary design")
                         print("Normal SIGTERM while prompting exited with the complete private recovery copy.", flush=True)
-                        return
+                        # Restore ordinary permissions for the reopened app;
+                        # the preserved bytes are safe, but must be discoverable.
+                        project.parent.chmod(mode)
+                        app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+                        click(PROJECT, prefix=True)
+                        click("Open Studio")
+                        wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
+                             "old saved heading is still visible, no automatic replacement", timeout=12)
+                        wait(lambda n: n.name == "Review recovery copy" and n.getRoleName() in BUTTONS and visible(n),
+                             "the latest interrupted native recovery is announced on reopen", timeout=14)
+                        click_at_visible_bounds(app.pid, "Review recovery copy", BUTTONS)
+                        wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == FAILED_CLOSE,
+                             "complete recovery is available to review in the real native canvas", timeout=12)
+                        reviewed = json.loads(project.read_text())
+                        if reviewed["revision"] != baseline["revision"] or FAILED_CLOSE in list(fixture_headings(reviewed)):
+                            raise AssertionError("Review wrote the primary design without an explicit save")
+                        focus_x_window(app.pid)
+                        send("key", "--clearmodifiers", "ctrl+s")
+                        end = monotonic() + 12
+                        while monotonic() < end:
+                            final = json.loads(project.read_text())
+                            if final["revision"] > baseline["revision"] and FAILED_CLOSE in list(fixture_headings(final)):
+                                print("Native recovery was announced, reviewed without writing, and applied only on Save.", flush=True)
+                                return
+                            sleep(.12)
+                        raise AssertionError("Explicit native save did not apply the complete recovery")
                     click("Cancel")
                     if app.poll() is not None or json.loads(project.read_text())["revision"] != baseline["revision"]:
                         raise AssertionError("The failed close mutated the file or quit")

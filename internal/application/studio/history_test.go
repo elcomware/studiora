@@ -260,3 +260,72 @@ func TestKeepDraftDoesNotReplaceTheSavedDesign(t *testing.T) {
 		t.Fatalf("durable design was modified: pages=%d revision=%d, %v", len(stillSaved.Pages), stillSaved.Revision, err)
 	}
 }
+
+func TestLatestInterruptedDraftIsExplicitReadOnlyAndIgnoresAlreadySavedCopy(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	layout := project.Layout{Root: dir}
+	saved, err := e.studio.Designs.LoadDesign(ctx, layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := saved
+	older.Meta.Name = "An older interrupted edit"
+	first, err := e.studio.KeepInterruptedDraft(ctx, dir, "First private copy", older)
+	if err != nil || !first.Draft || !first.Interrupted {
+		t.Fatalf("first interrupted copy = %+v, %v", first, err)
+	}
+	draft := saved
+	draft.Meta.Name = "Print workshop after unexpected shutdown"
+	v, err := e.studio.KeepInterruptedDraft(ctx, dir, "Most recent private copy", draft)
+	if err != nil || !v.Draft || !v.Interrupted {
+		t.Fatalf("most recent interrupted copy = %+v, %v", v, err)
+	}
+	if _, err := e.studio.KeepDraft(ctx, dir, "A normal kept draft", saved); err != nil {
+		t.Fatal(err)
+	}
+	found, err := e.studio.LatestInterruptedDraft(ctx, dir)
+	if err != nil || found == nil || found.ID != v.ID {
+		t.Fatalf("reopen found %+v, want %q, %v", found, v.ID, err)
+	}
+	stillSaved, err := e.studio.Designs.LoadDesign(ctx, layout)
+	if err != nil || stillSaved.Revision != saved.Revision || stillSaved.Meta.Name != saved.Meta.Name {
+		t.Fatalf("discovery changed the project: %+v, %v", stillSaved.Meta, err)
+	}
+	olderSaved := saved
+	olderSaved.Meta.Name = "An independent newer saved edit"
+	out, err := e.studio.SaveDesign(ctx, dir, olderSaved)
+	if err != nil || out.Design.Revision <= saved.Revision {
+		t.Fatalf("could not write independent saved edit: %+v, %v", out, err)
+	}
+	found, err = e.studio.LatestInterruptedDraft(ctx, dir)
+	if err != nil || found == nil || found.ID != v.ID || found.Revision >= out.Design.Revision {
+		t.Fatalf("an independent newer save hid recoverable text: %+v, %v", found, err)
+	}
+	draft.Revision = out.Design.Revision
+	if restored, err := e.studio.SaveDesign(ctx, dir, draft); err != nil || restored.Design.Meta.Name != draft.Meta.Name {
+		t.Fatalf("explicitly saving the recovered contents: %+v, %v", restored, err)
+	}
+	if found, err := e.studio.LatestInterruptedDraft(ctx, dir); err != nil || found != nil {
+		t.Fatalf("already saved newest copy offered an older recovery: %+v, %v", found, err)
+	}
+	if copy, err := e.studio.ReadVersion(ctx, dir, first.ID); err != nil || copy.Meta.Name != older.Meta.Name {
+		t.Fatalf("older copy was not left in history: %+v, %v", copy.Meta, err)
+	}
+}
+
+func TestOrdinaryDraftDoesNotBecomeAnInterruptedRecovery(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	draft, err := e.studio.Designs.LoadDesign(ctx, project.Layout{Root: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Meta.Name = "Ordinary history edit"
+	if _, err := e.studio.KeepDraft(ctx, dir, "Private draft kept by author", draft); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := e.studio.LatestInterruptedDraft(ctx, dir); found != nil || err != nil {
+		t.Fatalf("ordinary draft announced as a native shutdown: %+v, %v", found, err)
+	}
+}
