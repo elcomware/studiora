@@ -1,0 +1,181 @@
+"""Second leg of an uninterrupted scripted native M1 journey.
+
+Call only after the same unseeded Wails process has created the chosen
+starter in the exact disposable folder and typed the expected home text.
+No project seed, fake HTTP bridge, exporter shortcut, or paid purchases.
+"""
+
+import json
+import socket
+import time
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+from urllib.request import Request, urlopen
+from zipfile import ZipFile
+
+from close_smoke import click_at_visible_bounds, focus_x_window, send
+from smoke import BUTTONS, click, live_address, visible, wait
+
+
+PAGE_NAME = "Visit the workshop"
+PAGE_SLUG = "visit-the-workshop"
+TABS = {"page tab", "tab", "push button", "button"}
+MENU_ACTIONS = BUTTONS | {"combo box"}
+OPTIONS = {"menu item", "list item", "option", "radio button"}
+
+
+def eventually(predicate, label, seconds=18):
+    stop = time.monotonic() + seconds
+    while time.monotonic() < stop:
+        if predicate():
+            return
+        time.sleep(0.2)
+    raise AssertionError(f"Timed out waiting for {label}")
+
+
+def click_tab(pid, name):
+    click_at_visible_bounds(pid, name, TABS)
+
+
+def choose(pid, label, option):
+    click_at_visible_bounds(pid, label, {"combo box"})
+    choice = wait(lambda n: n.name == option and n.getRoleName() in OPTIONS and visible(n),
+                  f"{option} option in {label}", timeout=12)
+    action = choice.queryAction()
+    for i in range(action.nActions):
+        if action.getName(i).lower() in {"click", "press", "activate", "jump", "select"} and action.doAction(i):
+            return
+    raise AssertionError(f"No native action for {option} in {label}")
+
+
+def typed_page_and_menu(app, project):
+    click_tab(app.pid, "Pages")
+    click("Add page")
+    name = wait(lambda n: n.name == "Page title" and n.getRoleName() in {"entry", "text"} and visible(n),
+                "new page title field", timeout=12)
+    focus_x_window(app.pid)
+    if not name.queryComponent().grabFocus():
+        click_at_visible_bounds(app.pid, "Page title", {"entry", "text"})
+    send("type", "--clearmodifiers", "--delay", "25", PAGE_NAME)
+    send("key", "--clearmodifiers", "Return")
+    wait(lambda n: n.name == PAGE_NAME and visible(n), "new page selected in editor", timeout=15)
+    click_tab(app.pid, "Pages")
+    click("Page settings")
+    choose(app.pid, "Status", "Published")
+    click_tab(app.pid, "Navigation menus")
+    choose(app.pid, "Place under", "About")
+    click("Add to menu")
+
+    def persisted():
+        raw = json.loads((project / "design/site.json").read_text())
+        page = next((p for p in raw.get("pages", []) if p.get("title") == PAGE_NAME and p.get("slug") == PAGE_SLUG
+                     and p.get("status") == "publish"), None)
+        if not page:
+            return False
+        for menu in raw.get("menus", []):
+            for item in menu.get("items", []):
+                if (item.get("label") == "About" or item.get("page") == "about") and any(
+                    child.get("page") == page["id"] for child in item.get("items", [])):
+                    return True
+        return False
+
+    eventually(persisted, "published page persisted as a child of About in the authored menu")
+    click("Close")
+    print("M1 native continuation: new page published and saved in the About submenu.", flush=True)
+
+
+class NavigationLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.hrefs = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.hrefs.append(href)
+
+
+def guest_page(url):
+    with urlopen(Request(url, headers={"Cookie": "playground_auto_login_already_happened=1"}), timeout=15) as response:
+        result = response.read().decode("utf-8")
+        if response.status != 200 or 'id="wpadminbar"' in result:
+            raise AssertionError("Expected an actual guest WordPress page")
+    return result
+
+
+def live_guest_and_stop(expected_home_text):
+    click("Live preview")
+    startup = wait(lambda n: n.name in {"Open live site", "Download now"} and visible(n),
+                   "real preview startup progress/use", timeout=370)
+    if startup.name == "Download now":
+        click("Download now")
+    opened = wait(lambda n: n.name == "Open live site" and visible(n),
+                  "native live WordPress actions", timeout=370)
+    url = live_address(opened)
+    if not url:
+        click("File", roles=MENU_ACTIONS)
+        click("Live preview")
+        url = live_address(wait(live_address, "visible loopback address"))
+    if not url:
+        raise AssertionError("No real preview address")
+    home = guest_page(url)
+    if expected_home_text not in home:
+        raise AssertionError("The first-run authored home text never reached WordPress")
+    links = NavigationLinks()
+    links.feed(home)
+    for href in links.hrefs:
+        linked = urljoin(url, href)
+        if urlsplit(linked).netloc == urlsplit(url).netloc and urlsplit(linked).path.rstrip("/").endswith("/" + PAGE_SLUG):
+            if PAGE_NAME not in guest_page(linked):
+                raise AssertionError("The new WordPress page did not load from its generated menu link")
+            break
+    else:
+        raise AssertionError("The first-run author's new submenu link is missing from live WordPress")
+    try:
+        click("Stop", timeout=5)
+    except AssertionError:
+        click("Stop live site")
+    address = urlsplit(url)
+
+    def stopped():
+        try:
+            with socket.create_connection((address.hostname, address.port), timeout=1):
+                return False
+        except ConnectionRefusedError:
+            return True
+
+    eventually(stopped, "that exact isolated native preview port stopped")
+    print("M1 native continuation: real guest WordPress served the authored homepage and new menu page, then stopped.", flush=True)
+
+
+def gui_exports(project, expected_home_text):
+    click("File", roles=MENU_ACTIONS)
+    click("Export…")
+    wait(lambda n: n.name == "Export as…" and visible(n), "native export dialog", timeout=12)
+    prefix = project.name
+    exports = project / "exports"
+    for target, suffix in [("WordPress", "-wordpress-theme-0.1.0.zip"), ("Static HTML", "-html-site-0.1.0.zip")]:
+        click(target, roles={"radio button"}, prefix=True)
+        click("Export")
+        archive = exports / (prefix + suffix)
+        eventually(archive.is_file, f"real UI-created {target} archive", seconds=25)
+        with ZipFile(archive) as bundle:
+            if bundle.testzip() is not None:
+                raise AssertionError(f"{target} archive failed its integrity check")
+            if target == "Static HTML":
+                home = bundle.read(prefix + "/index.html").decode("utf-8")
+                if expected_home_text not in home or PAGE_SLUG not in home:
+                    raise AssertionError("Static HTML archive lost the authored heading or menu page")
+                bundle.getinfo(prefix + "/" + PAGE_SLUG + "/index.html")
+            else:
+                bundle.getinfo(prefix + "/theme.json")
+    click("Close")
+    print("M1 native continuation: both UI exports passed integrity; static home and linked page are present.", flush=True)
+
+
+def continue_m1(app, project: Path, expected_home_text: str):
+    typed_page_and_menu(app, project)
+    live_guest_and_stop(expected_home_text)
+    gui_exports(project, expected_home_text)
