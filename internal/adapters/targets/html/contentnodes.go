@@ -98,7 +98,7 @@ func (r *renderer) icon(n design.Node, m, sc string) {
 	name, label := n.Prop("name"), n.Prop("label")
 	body := design.IconSVG(name, label)
 	if design.LocalIcon(name) {
-		body = fmt.Sprintf(`<img src="%s" alt="%s" style="width:1em;height:1em;object-fit:contain">`, esc(r.assetSrc(name)), esc(label))
+		body = fmt.Sprintf(`<img src="%s" alt="%s" style="width:1em;height:1em;object-fit:contain"%s>`, esc(r.assetSrc(name)), esc(label), r.imageAttrs(name, r.lazyImages))
 	}
 	r.w("<span%s%s%s>%s</span>", classAttr("icon", sc), style, m, body)
 }

@@ -4,12 +4,9 @@ import { askConfirm, askText } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, readClipboard } from "./clipboard";
-import { PrefsDialog } from "../PrefsDialog";
-import { LibraryDialog } from "./LibraryDialog";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
-import { ImageSourceDialog } from "./ImageSourceDialog";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import { Canvas, type Guides } from "./Canvas";
 import { moveWorkspaceFocus } from "./workspaceFocus";
@@ -33,12 +30,9 @@ import {
   type DNode,
   type PostView,
 } from "./doc";
-import { ExportDialog } from "./ExportDialog";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
-import { NodeInspector } from "./Inspector";
-import { ElementSource } from "./ElementSource";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive, type Live, type LiveProblem } from "./live";
@@ -46,19 +40,26 @@ import { snapshotKey, useAutosave, type SaveState } from "./useAutosave";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
-import { SitePanel, panelTitles } from "./panels";
+import { panelTitles } from "./panelCatalog";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
-import { MoveDialog } from "./MoveDialog";
 import { createDragMove } from "./dragMove";
-import { ShapePicker } from "./ShapePicker";
-import { ContainerPicker } from "./ContainerPicker";
 import { containerPlacement, insertContainer } from "./containerPlacement";
-import { PageSettings } from "./PageSettings";
 import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
 
+const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
+const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
+const ExportDialog = lazy(() => import("./ExportDialog").then(({ ExportDialog }) => ({ default: ExportDialog })));
+const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
+const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
+const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
+const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
+const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
+const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
+const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
 
@@ -749,16 +750,23 @@ export function Studio(props: StudioProps) {
     ] },
   ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
 
+  const selectOutlinePage = useCallback((id: string) => {
+    setPageId(id);
+    setPostViewState("");
+    setSelectedState("");
+  }, []);
+
   const createPage = useCallback(async () => {
-    if (!doc) return;
+    if (!docRef.current) return;
     const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-    if (!title) return;
-    const result = addPage(doc, title);
+    const latest = docRef.current;
+    if (!title || !latest) return;
+    const result = addPage(latest, title);
     edit(result.doc, "");
     setPageFilter("");
     setPageId(result.id);
     setPostViewState("");
-  }, [doc, edit, text]);
+  }, [edit, text]);
 
   const tabs = useMemo(() => {
     if (!doc) return [];
@@ -1007,11 +1015,7 @@ export function Studio(props: StudioProps) {
               activeId={page?.id}
               filter={pageFilter}
               onFind={setPageFilter}
-              onPage={(id) => {
-                setPageId(id);
-                setPostViewState("");
-                setSelected("");
-              }}
+              onPage={selectOutlinePage}
               onAdd={createPage}
             />
             {page && !postView && (
@@ -1189,6 +1193,7 @@ export function Studio(props: StudioProps) {
               </div>
             </div>
             {selected && getNode(doc, selected) ? (
+              <Suspense fallback={<p className="muted" role="status">{text("project.loading")}</p>}>
               <NodeInspector
                 key={selected}
                 doc={doc}
@@ -1206,6 +1211,7 @@ export function Studio(props: StudioProps) {
                 onView={updateInspectorView}
                 onChange={edit}
               />
+              </Suspense>
             ) : (
               <div className="inspector-empty">
                 {page && <h3>{page.title}</h3>}
@@ -1238,6 +1244,7 @@ export function Studio(props: StudioProps) {
             closeExpandedWriter();
           }} />}
         {moveRequest && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
             onClose={() => setMoveRequest(null)} status={null}>
             {moveRevision.current?.design === moveRequest.design && moveRevision.current.view === moveRequest.view ?
@@ -1245,9 +1252,11 @@ export function Studio(props: StudioProps) {
                 if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
               }} /> : <p role="alert">{text("move.invalid")}</p>}
           </ToolDialog>
+          </Suspense>
         )}
 
         {imageInsert && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ImageSourceDialog onClose={() => setImageInsert(null)} onInsert={(src) => {
             const current = docRef.current;
             const node = { type: imageInsert.type ?? "image", props: { src } };
@@ -1261,14 +1270,18 @@ export function Studio(props: StudioProps) {
             setImageInsert(null);
             return true;
           }} />
+          </Suspense>
         )}
 
         {source && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ElementSource projectId={ws.manifest.id} {...source} onClose={() => setSource(null)}
             onEditCode={ready.siteSettings ? (focusId) => { setSource(null); setTool({ panel: "site", focusId }); } : undefined} />
+          </Suspense>
         )}
 
         {tool && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ToolDialog
             key={tool.panel}
             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
@@ -1365,15 +1378,20 @@ export function Studio(props: StudioProps) {
               />
             )}
           </ToolDialog>
+          </Suspense>
         )}
-        {prefsOpen && <PrefsDialog onClose={() => setPrefsOpen(false)} />}
+        {prefsOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <PrefsDialog onClose={() => setPrefsOpen(false)} />
+        </Suspense>}
         {libraryOpen && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <LibraryDialog
             dir={props.dir}
             canInsert={page || selected ? undefined : text("studio.noPageToInsert")}
             onInsert={insertNode}
             onClose={() => setLibraryOpen(false)}
           />
+          </Suspense>
         )}
         {browserDraftsOpen && (
           <ToolDialog title={text("studio.browserDrafts")} hint={text("studio.browserDraftsHint")} icon="file"
@@ -1394,6 +1412,7 @@ export function Studio(props: StudioProps) {
             onClose={() => { if (!resolving.current) setConflictReview(null); }} />
         )}
         {exporting && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ExportDialog
             dir={props.dir}
             targets={ws.targets ?? []}
@@ -1411,6 +1430,7 @@ export function Studio(props: StudioProps) {
             }}
             onClose={() => setExporting(false)}
           />
+          </Suspense>
         )}
       </div>
     </AssetsContext.Provider>
@@ -1536,7 +1556,9 @@ function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
         <p>{text("studio.pluginHelp", { path: ws.dir + "/plugin", cms: home?.name ?? "CMS" })}</p>
         <p className="muted">{text("studio.pluginRoadmap")}</p>
       </main>
-      {exporting && <ExportDialog dir={ws.dir} targets={ws.targets ?? []} dirty={false} onClose={() => setExporting(false)} />}
+      {exporting && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+        <ExportDialog dir={ws.dir} targets={ws.targets ?? []} dirty={false} onClose={() => setExporting(false)} />
+      </Suspense>}
     </div>
   );
 }

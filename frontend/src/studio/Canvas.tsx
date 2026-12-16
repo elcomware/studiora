@@ -5,6 +5,7 @@ import { getNode, type Doc, type PostView } from "./doc";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
+import { canvasPayload, type CanvasDraft } from "./canvasDraft";
 import { measureElement, type RenderedElement } from "./measurements";
 import { usesItemMargin } from "./spacingModel";
 import type { DragMove } from "./dragMove";
@@ -12,10 +13,6 @@ import "./canvas-view.css";
 import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
 import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
-
-// The iframe is a persistent, scriptless canvas. Go renders the current
-// in-memory design, independently of autosave, using the HTML target.
-type CanvasDraft = { design: Doc; pageId: string; view: PostView };
 
 // Grid spacing is in document pixels, just like rulers and guides.
 const GRID_STEP = 24;
@@ -107,7 +104,7 @@ export function Canvas(props: {
   current.current = props;
   const [document, setDocument] = useState<Document | null>(null);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"too-large" | "unavailable" | null>(null);
   const [retry, setRetry] = useState(0);
   const [context, setContext] = useState<CanvasContext | null>(null);
   const [scrollY, setScrollY] = useState(0);
@@ -347,7 +344,7 @@ export function Canvas(props: {
       async (draft, signal) => {
         const res = await fetch(endpoint, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(draft), signal,
+          body: JSON.stringify(canvasPayload(draft)), signal,
         });
         if (!res.ok) throw new Error(String(res.status));
         return (await res.json()) as CanvasMarkup;
@@ -369,13 +366,14 @@ export function Canvas(props: {
         revealNext.current = false;
         requestMeasure.current?.();
         track();
-        setFailed(false);
+        setFailed(null);
         setReady(true);
       },
       (error) => {
         // Invalid intermediate drafts are reported by autosave. The last
         // valid canvas can stay visible; unavailable transport needs feedback.
-        setFailed(!(error instanceof Error && error.message === "422" && appliedView.current));
+        const status = error instanceof Error ? error.message : "";
+        setFailed(status === "413" ? "too-large" : status === "422" && appliedView.current ? null : "unavailable");
       },
     );
     return () => {
@@ -676,8 +674,8 @@ export function Canvas(props: {
             {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
             {failed && (
               <div className="canvas-status" role="status">
-                <span>{text("canvas.unavailable")}</span>
-                <button className="link" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
+                <span>{text(failed === "too-large" ? "canvas.tooLarge" : "canvas.unavailable")}</span>
+                <button className="link" onClick={() => { setFailed(null); setRetry((n) => n + 1); }}>{text("canvas.retry")}</button>
               </div>
             )}
           </div>

@@ -75,6 +75,8 @@ func TestStudioInBrowser(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/__e2e__/save-gate", gated.control(parent))
 	mux.Handle(httpbridge.Prefix, httpbridge.New(svc.API))
+	mux.HandleFunc("/__e2e__/large-canvas", largeCanvasSeed(parent, svc.API))
+	mux.HandleFunc(responsivePhotosURL, responsivePhotos(parent, svc.API))
 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
@@ -89,21 +91,37 @@ func TestStudioInBrowser(t *testing.T) {
 	base := "http://" + ln.Addr().String()
 
 	spec := os.Getenv("STUDIORA_E2E_SPEC")
-	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
 	if spec != "" {
 		specs = []string{spec}
 	}
-	if localChromium != "" {
-		t.Setenv("BASE_URL", base)
-		t.Setenv("CI", "1")
-		t.Setenv("PW_OUTPUT_DIR", "test-results/e2e")
-		run(t, frontend, "bun", append([]string{"x", "playwright", "test"}, specs...)...)
-	} else {
-		args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
+	runBrowser := func(t *testing.T, files []string, strict bool) {
+		args := []string{"test"}
+		if strict {
+			args = append(args, "--workers=1")
+			t.Setenv("STUDIORA_STRICT_PERF", "1")
+		}
+		args = append(args, files...)
+		if localChromium != "" {
+			t.Setenv("BASE_URL", base)
+			t.Setenv("CI", "1")
+			t.Setenv("PW_OUTPUT_DIR", "test-results/e2e")
+			run(t, frontend, "bun", append([]string{"x", "playwright"}, args...)...)
+			return
+		}
+		dockerArgs := []string{"run", "--rm", "--network", "host", "--ipc", "host",
 			"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1", "-e", "PW_OUTPUT_DIR=test-results/e2e",
-			"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test"}
-		run(t, root, "docker", append(args, specs...)...)
+			"-e", "STUDIORA_STRICT_PERF",
+			"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright"}
+		run(t, root, "docker", append(dockerArgs, args...)...)
 	}
+	runBrowser(t, specs, spec == "e2e/perf-budgets.spec.ts" && os.Getenv("STUDIORA_STRICT_PERF") == "1")
+	if spec == "" {
+		t.Run("strict_browser_performance", func(t *testing.T) {
+			runBrowser(t, []string{"e2e/perf-budgets.spec.ts"}, true)
+		})
+	}
+
 	if spec == "" || spec == "e2e/phosphor-pack.spec.ts" {
 		assertPhosphorPackExports(t, parent, filepath.Join(frontend, "e2e", "fixtures", "phosphor-pack"))
 	}

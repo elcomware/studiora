@@ -186,21 +186,64 @@ function siblingsOf(doc: Doc, p: Path): DNode[] | null {
   return parent.children;
 }
 
-export function setProp(doc: Doc, path: string, key: string, value: string): Doc {
-  const next = clone(doc);
-  const n = getNode(next, path);
-  if (!n) return doc;
-  const props: Props = { ...(n.props ?? {}) };
-  if (value === "") delete props[key];
-  else {
-    props[key] = value;
-    // The button always links to one destination. Picking a page replaces
-    // the default URL (and typing a URL replaces the selected page).
-    if (n.type === "button" && key === "page") delete props.url;
-    if (n.type === "button" && key === "url") delete props.page;
-  }
-  n.props = props;
+// A property edit is on the typing hot path. Copy only the owner, ancestors
+// and edited leaf so undo snapshots remain immutable without cloning the site.
+function updateNodeOwners<T extends { id: string; nodes: DNode[] | null }>(
+  owners: T[] | null, where: Path, update: (node: DNode) => DNode,
+): T[] | null {
+  const ownerIndex = owners?.findIndex((owner) => owner.id === where.id) ?? -1;
+  if (!owners || ownerIndex < 0) return null;
+  const patchPath = (nodes: DNode[] | null | undefined, depth: number): DNode[] | null => {
+    const index = where.indexes[depth];
+    const node = nodes?.[index];
+    if (!node || !nodes) return null;
+    let next: DNode;
+    if (depth + 1 === where.indexes.length) next = update(node);
+    else {
+      const children = patchPath(node.children, depth + 1);
+      if (!children) return null;
+      next = { ...node, children };
+    }
+    const siblings = nodes.slice();
+    siblings[index] = next;
+    return siblings;
+  };
+  const owner = owners[ownerIndex];
+  const nodes = patchPath(owner.nodes, 0);
+  if (!nodes) return null;
+  const next = owners.slice();
+  next[ownerIndex] = { ...owner, nodes };
   return next;
+}
+
+export function setProp(doc: Doc, path: string, key: string, value: string): Doc {
+  const where = parsePath(path);
+  if (!where?.indexes.length) return doc;
+  const update = (node: DNode): DNode => {
+    const props: Props = { ...(node.props ?? {}) };
+    if (value === "") delete props[key];
+    else {
+      props[key] = value;
+      // The button always links to one destination.
+      if (node.type === "button" && key === "page") delete props.url;
+      if (node.type === "button" && key === "url") delete props.page;
+    }
+    return { ...node, props };
+  };
+  switch (where.scope) {
+    case "page": {
+      const pages = updateNodeOwners(doc.pages, where, update);
+      return pages ? { ...doc, pages } : doc;
+    }
+    case "part": {
+      const parts = updateNodeOwners(doc.parts, where, update);
+      return parts ? { ...doc, parts } : doc;
+    }
+    case "template": {
+      const templates = updateNodeOwners(doc.templates, where, update);
+      return templates ? { ...doc, templates } : doc;
+    }
+  }
 }
 
 // insert adds node into a container (path of a node) or a scope root
@@ -599,6 +642,12 @@ export function copyPageLayout(doc: Doc, pageId: string, name?: string): { doc: 
 
 const hasType = (nodes: DNode[] | null | undefined, type: string): boolean =>
   (nodes ?? []).some((n) => n.type === type || hasType(n.children, type));
+
+// Check toolbar availability without cloning the document.
+export function canAddSidebar(doc: Doc, templateId: string): boolean {
+  const template = doc.templates?.find((item) => item.id === templateId);
+  return !!template && !template.sidebar && hasType(template.nodes, "content");
+}
 
 // addSidebar gives a template a sidebar on the right, making a sidebar
 // part first when the design has none. null when the template has no

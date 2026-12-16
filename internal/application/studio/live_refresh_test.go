@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
@@ -20,12 +21,12 @@ type refreshStore struct {
 	hook   func(context.Context, int32) error
 }
 
-func (s *refreshStore) WriteTree(ctx context.Context, dir string, files map[string][]byte) error {
+func (s *refreshStore) WriteBuild(ctx context.Context, dir string, files export.Bundle) error {
 	n := s.writes.Add(1)
 	if err := s.hook(ctx, n); err != nil {
 		return err
 	}
-	return s.ProjectStore.WriteTree(ctx, dir, files)
+	return s.ProjectStore.WriteBuild(ctx, dir, files)
 }
 
 func waitRefresh(t *testing.T, svc *Service, dir string) ports.Site {

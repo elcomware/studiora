@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -17,13 +18,16 @@ import (
 	"sync"
 
 	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
 
 // Store implements ports.ProjectStore and ports.DesignStore.
 type Store struct {
-	mu sync.Mutex // serialises design saves so the revision check is atomic
+	mu           sync.Mutex // serialises design saves so the revision check is atomic
+	buildMediaMu sync.Mutex
+	buildMedia   map[string]map[string]mediaStamp
 }
 
 var (
@@ -135,82 +139,9 @@ func (s *Store) ReadTree(ctx context.Context, dir string) (map[string][]byte, er
 	return files, err
 }
 
-// WriteTree makes dir hold exactly files. It syncs in place, each file
-// through temp file and rename, rather than swapping the folder, because a
-// running CMS may have the folder mounted.
+// WriteTree is the byte-only form of WriteBuild.
 func (s *Store) WriteTree(ctx context.Context, dir string, files map[string][]byte) error {
-	for p := range files {
-		if !SafeRel(p) {
-			return fmt.Errorf("unsafe path %q", p)
-		}
-	}
-	target := filepath.Base(dir)
-	build := filepath.Dir(dir)
-	state := filepath.Dir(build)
-	if !filepath.IsAbs(dir) || !SafeRel(target) || !filepath.IsLocal(target) ||
-		filepath.Base(build) != "build" || filepath.Base(state) != ".studiora" ||
-		filepath.Clean(dir) != dir {
-		return fmt.Errorf("tree replacement requires a managed build folder: %q", dir)
-	}
-	projectRoot, err := openTree(filepath.Dir(state))
-	if err != nil {
-		return err
-	}
-	defer projectRoot.Close()
-	root, err := openDirectory(projectRoot, ".studiora/build/"+target, true)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	for _, p := range sortedKeys(files) {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		target := filepath.FromSlash(p)
-		if old, err := readRootRegular(root, target); err == nil && string(old) == string(files[p]) {
-			continue
-		}
-		if err := writeRootAtomic(root, target, files[p]); err != nil {
-			return err
-		}
-	}
-	// Remove what is no longer part of the tree, deepest first.
-	var stale []string
-	err = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || p == "." {
-			return err
-		}
-		rel := p
-		if d.IsDir() {
-			if !hasPrefixDir(files, rel) {
-				stale = append(stale, p)
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if _, keep := files[rel]; !keep {
-			stale = append(stale, p)
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for i := len(stale) - 1; i >= 0; i-- {
-		if err := root.RemoveAll(filepath.FromSlash(stale[i])); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func hasPrefixDir(files map[string][]byte, dir string) bool {
-	for p := range files {
-		if strings.HasPrefix(p, dir+"/") {
-			return true
-		}
-	}
-	return false
+	return s.WriteBuild(ctx, dir, export.Bundle{Files: files})
 }
 
 // LoadDesign reads design/site.json.
@@ -293,6 +224,14 @@ func readRootRegular(root *os.Root, name string) ([]byte, error) {
 
 // writeRootAtomic keeps the temporary file and rename inside the open root.
 func writeRootAtomic(root *os.Root, name string, data []byte) error {
+	return writeRootStream(root, name, func(w io.Writer) (bool, error) {
+		_, err := w.Write(data)
+		return true, err
+	})
+}
+
+// writeRootStream finishes or discards the temporary file before returning.
+func writeRootStream(root *os.Root, name string, write func(io.Writer) (bool, error)) error {
 	dir := filepath.Dir(name)
 	if err := root.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -308,9 +247,13 @@ func writeRootAtomic(root *os.Root, name string, data []byte) error {
 		return err
 	}
 	defer parent.Remove(temp)
-	if _, err := file.Write(data); err != nil {
-		file.Close()
-		return err
+	publish, err := write(file)
+	if err != nil || !publish {
+		closeErr := file.Close()
+		if err != nil {
+			return err
+		}
+		return closeErr
 	}
 	if err := file.Chmod(0o644); err != nil {
 		file.Close()

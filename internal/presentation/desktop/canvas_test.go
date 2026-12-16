@@ -56,6 +56,7 @@ func TestCanvasTransportIsAReadOnlyDraftView(t *testing.T) {
 		{"text/plain", "same-origin", payload, http.StatusUnsupportedMediaType},
 		{"application/json", "cross-site", payload, http.StatusForbidden},
 		{"application/json", "same-origin", []byte("{}{}"), http.StatusBadRequest},
+		{"application/json", "same-origin", append(bytes.Clone(payload), bytes.Repeat([]byte(" "), canvasDraftLimit)...), http.StatusRequestEntityTooLarge},
 	} {
 		if rec := post(req.contentType, req.site, req.body); rec.Code != req.code {
 			t.Errorf("status %d, want %d", rec.Code, req.code)

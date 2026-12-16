@@ -198,7 +198,7 @@ func styleIssues(src ports.Source) []design.Issue {
 				out = append(out, design.Issue{Path: path, Message: fmt.Sprintf("%s is unavailable on a WordPress %s block; put it on a group around the block.", k, node)})
 				continue
 			}
-			if _, problem := backgroundVideoSource(props[k], src.Assets); problem != "" {
+			if _, problem := backgroundVideoSource(props[k], src.AssetSize); problem != "" {
 				out = append(out, design.Issue{Path: path, Message: k + ": " + problem + "."})
 			}
 		}

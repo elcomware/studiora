@@ -13,6 +13,7 @@ import (
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
+	"studiora/internal/ports"
 )
 
 // Design assets on WordPress (ADR 0014). The theme ships the design's files
@@ -186,10 +187,11 @@ type themeFeatures struct {
 	ToTop       bool // the back-to-top button (R2), printed in the footer
 	Site        siteThemeFiles
 	Videos      themeVideos
+	ImageHooks  string
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.ToTop || f.Site.any() || f.Videos.any()
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.ToTop || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -229,6 +231,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	}
 	f.Site.writeHooks(&b, slug, f.CSS)
 	f.Videos.writeHooks(&b)
+	b.WriteString(f.ImageHooks)
 	if f.Anchors {
 		writeAnchorHook(&b)
 	}
@@ -239,11 +242,11 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 }
 
 // shipAssets copies the design's asset files into the theme.
-func shipAssets(put func(string, []byte), assets map[string][]byte) {
-	for name, data := range assets {
+func shipAssets(b *export.Bundle, src ports.Source) {
+	for _, name := range src.AssetNames() {
 		if export.Excluded(name) || themeAsset("assets/"+name) == "" || path.Base(name) != name {
 			continue
 		}
-		put("assets/"+name, data)
+		src.ShipAsset(b, path.Join(b.Root, "assets", name), name)
 	}
 }

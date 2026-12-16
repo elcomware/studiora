@@ -90,6 +90,7 @@ func portableMedia(name string) bool {
 func compilePortableContent(src ports.Source) (export.Bundle, error) {
 	root := ContentRoot(src.Slug)
 	files := map[string][]byte{}
+	bundle := export.Bundle{Kind: export.KindContent, Root: root, Files: files}
 	mediaURLs := map[string]string{}
 	omitted := []string{}
 	year := src.Year
@@ -109,7 +110,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		})
 		return &entries[len(entries)-1]
 	}
-	for _, name := range sortedKeys(src.Assets) {
+	for _, name := range src.AssetNames() {
 		if themeAsset("assets/"+name) == "" || export.Excluded(name) {
 			continue
 		}
@@ -119,7 +120,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		}
 		fileURL := portableOrigin + "/media/" + name
 		mediaURLs[name] = fileURL
-		files[path.Join(root, "media", name)] = src.Assets[name]
+		src.ShipAsset(&bundle, path.Join(root, "media", name), name)
 		i := add(strings.TrimSuffix(name, path.Ext(name)), name, fileURL, "attachment", "inherit", "")
 		i.Attachment = fileURL
 	}
@@ -185,7 +186,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		readme += portableLocaleInstructions
 	}
 	files[path.Join(root, "README.md")] = []byte(readme)
-	return export.Bundle{Kind: export.KindContent, Root: root, Files: files}, nil
+	return bundle, nil
 }
 
 func portableInstructions(front string, omitted []string, hasMedia bool) string {

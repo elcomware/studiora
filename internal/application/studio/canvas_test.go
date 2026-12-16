@@ -2,6 +2,9 @@ package studio
 
 import (
 	"context"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,6 +48,7 @@ func TestCanvasRendersUnsavedDesignWithoutWritingIt(t *testing.T) {
 type countedCanvasStore struct {
 	ports.ProjectStore
 	reads int
+	opens int
 }
 
 func (s *countedCanvasStore) ReadTree(ctx context.Context, dir string) (map[string][]byte, error) {
@@ -52,25 +56,43 @@ func (s *countedCanvasStore) ReadTree(ctx context.Context, dir string) (map[stri
 	return s.ProjectStore.ReadTree(ctx, dir)
 }
 
-func TestAssetListingAndCanvasShareOneMediaRead(t *testing.T) {
+func (s *countedCanvasStore) OpenMedia(ctx context.Context, l project.Layout, name string) (io.ReadSeekCloser, error) {
+	s.opens++
+	return s.ProjectStore.OpenMedia(ctx, l, name)
+}
+
+func TestAssetListingAndCanvasDoNotReadMediaContents(t *testing.T) {
 	e := newEnv()
 	dir := e.create(t, project.KindSite, "simple")
+	const size = 32 << 20
+	clip, err := os.Create(filepath.Join((project.Layout{Root: dir}).Assets(), "long-clip.mp4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = clip.Truncate(size)
+	closeErr := clip.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("prepare sparse media: %v, %v", err, closeErr)
+	}
 	w, err := e.studio.Load(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	store := &countedCanvasStore{ProjectStore: e.studio.Store}
 	e.studio.Store = store
-	if _, err := e.studio.Assets(ctx, dir); err != nil {
-		t.Fatal(err)
+	list, err := e.studio.Assets(ctx, dir)
+	if err != nil || len(list) != 1 || list[0].Name != "long-clip.mp4" || list[0].Size != size || list[0].Kind != "video" {
+		t.Fatalf("media inventory = %+v, %v", list, err)
 	}
-	if _, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *w.Design, w.Design.Pages[0].ID, ""); err != nil {
-		t.Fatal(err)
+	doc := *w.Design
+	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{
+		Type: design.NodeVideo, Props: map[string]string{"src": "assets/long-clip.mp4"},
+	})
+	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, doc.Pages[0].ID, "")
+	if err != nil || !strings.Contains(frame.Body, "assets/long-clip.mp4") {
+		t.Fatalf("canvas did not render the project's media reference: %v", err)
 	}
-	if _, err := e.studio.Assets(ctx, dir); err != nil {
-		t.Fatal(err)
-	}
-	if store.reads != 1 {
-		t.Fatalf("listed and rendered a single project with %d media reads, want 1", store.reads)
+	if store.reads != 0 || store.opens != 0 {
+		t.Fatalf("listing and draft canvas performed %d bulk reads and %d media opens; want neither", store.reads, store.opens)
 	}
 }

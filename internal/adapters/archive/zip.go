@@ -49,7 +49,7 @@ func (Zip) Zip(ctx context.Context, b export.Bundle, dest string) (int64, error)
 		h.SetMode(0o644)
 		w, err := zw.CreateHeader(h)
 		if err == nil {
-			_, err = w.Write(b.Files[p])
+			_, err = b.WriteFile(ctx, p, w)
 		}
 		if err != nil {
 			tmp.Close()
@@ -66,6 +66,9 @@ func (Zip) Zip(ctx context.Context, b export.Bundle, dest string) (int64, error)
 	// CreateTemp makes 0600 files; an export is handed to other programs
 	// (a browser upload, a CMS, a file share), so give it normal bits.
 	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return 0, err
+	}
+	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	if err := os.Rename(tmp.Name(), dest); err != nil {
@@ -92,13 +95,18 @@ func (z Zip) ZipNew(ctx context.Context, b export.Bundle, dest string) (int64, e
 
 // checkBundle refuses an empty bundle or one with a file outside its root.
 func checkBundle(b export.Bundle) error {
-	if b.Root == "" || len(b.Files) == 0 {
+	if b.Root == "" || len(b.Files)+len(b.Media) == 0 {
 		return fmt.Errorf("empty %s bundle", b.Kind)
 	}
 	if !portableComponent(b.Root) {
 		return fmt.Errorf("bundle root %q is not a plain folder name", b.Root)
 	}
-	for p := range b.Files {
+	for p := range b.Media {
+		if _, ok := b.Files[p]; ok {
+			return fmt.Errorf("bundle file %q has two sources", p)
+		}
+	}
+	for _, p := range b.Paths() {
 		c := path.Clean(p)
 		if c != p || !strings.HasPrefix(p, b.Root+"/") {
 			return fmt.Errorf("bundle file %q is outside %s/", p, b.Root)
@@ -174,12 +182,24 @@ func (Zip) Folder(ctx context.Context, b export.Bundle, parent string, mkdir boo
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			return "", 0, err
 		}
-		if err := os.WriteFile(file, b.Files[p], 0o644); err != nil {
+		out, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
 			return "", 0, err
 		}
-		n += int64(len(b.Files[p]))
+		count, writeErr := b.WriteFile(ctx, p, out)
+		closeErr := out.Close()
+		if writeErr != nil {
+			return "", 0, writeErr
+		}
+		if closeErr != nil {
+			return "", 0, closeErr
+		}
+		n += count
 	}
 	if err := os.Chmod(filepath.Join(tmp, b.Root), 0o755); err != nil {
+		return "", 0, err
+	}
+	if err := ctx.Err(); err != nil {
 		return "", 0, err
 	}
 	if err := os.Rename(filepath.Join(tmp, b.Root), dest); err != nil {

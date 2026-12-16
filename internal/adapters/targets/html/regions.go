@@ -24,7 +24,7 @@ func hasAsset(src ports.Source, ref string) bool {
 		return false
 	}
 	name, local := strings.CutPrefix(u.Path, "assets/")
-	_, exists := src.Assets[name]
+	_, exists := src.AssetSize(name)
 	return local && exists && safeRel(name) && !export.Excluded(name)
 }
 

@@ -1,7 +1,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { NodeOutline, PageOutline } from "./Outline";
+import { NodeOutline, PageOutline, samePageRows } from "./Outline";
 import type { Page } from "./doc";
 
 const home: Page = {
@@ -57,4 +57,14 @@ it("reveals only matching branches and preserves the original canvas path", () =
   }));
   expect(markup).toContain('data-outline-path="page:home/0/1"');
   expect(markup).not.toContain("Unrelated copy");
+});
+
+it("keeps page navigation stable on prose edits while noticing visible page metadata", () => {
+  const home: Page = { id: "home", slug: "home", title: "Home", home: true, status: "publish", nodes: [] };
+  const about: Page = { id: "about", slug: "about", title: "About", status: "draft", nodes: [] };
+  const before = [home, about];
+  expect(samePageRows(before, [{ ...home, nodes: [{ type: "paragraph", props: { text: "Edited" } }] }, about])).toBe(true);
+  expect(samePageRows(before, [home, { ...about, title: "About us" }])).toBe(false);
+  expect(samePageRows(before, [home, { ...about, status: "publish" }])).toBe(false);
+  expect(samePageRows(before, [about, home])).toBe(false);
 });

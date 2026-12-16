@@ -16,6 +16,7 @@ import (
 
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
+	"studiora/internal/ports"
 )
 
 // Design assets (R13): images, videos and fonts in design/assets that props
@@ -33,10 +34,11 @@ const MaxFontSize = 2 << 20
 
 // Asset describes one file in design/assets.
 type Asset struct {
-	Name string `json:"name"` // file name, as referenced: assets/<name>
-	Size int    `json:"size"`
-	Uses int    `json:"uses"` // references in the design
-	Kind string `json:"kind"` // "image", "video" or "font"
+	Name         string `json:"name"` // file name, as referenced: assets/<name>
+	Size         int64  `json:"size"`
+	Uses         int    `json:"uses"` // references in the design
+	Kind         string `json:"kind"` // "image", "video" or "font"
+	ThumbnailKey string `json:"thumbnailKey,omitempty"`
 }
 
 var (
@@ -181,8 +183,8 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 	}
 	counts := d.AssetUseCounts()
 	out := make([]Asset, 0, len(files))
-	for name, data := range files {
-		out = append(out, Asset{Name: name, Size: len(data), Uses: counts[name], Kind: assetKind(name)})
+	for name, info := range files {
+		out = append(out, Asset{Name: name, Size: info.Size, Uses: counts[name], Kind: assetKind(name), ThumbnailKey: thumbnailVersion(name, info)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -192,7 +194,7 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 // canvas shows it at once: the preview is rebuilt.
 func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (Asset, error) {
 	defer s.lockProject(dir)()
-	l, _, files, err := s.assetState(ctx, dir)
+	l, _, files, err := s.assetInventory(ctx, dir)
 	if err != nil {
 		return Asset{}, err
 	}
@@ -217,7 +219,7 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 		return Asset{}, err
 	}
 	s.assetsChanged(ctx, dir)
-	return Asset{Name: clean, Size: len(data), Kind: assetKind(clean)}, nil
+	return Asset{Name: clean, Size: int64(len(data)), Kind: assetKind(clean)}, nil
 }
 
 // createAsset selects a different name if another writer claimed the original
@@ -243,7 +245,7 @@ func simpleAsset(name string) bool {
 // RemoveAsset deletes an asset the design no longer uses.
 func (s *Service) RemoveAsset(ctx context.Context, dir, name string) error {
 	defer s.lockProject(dir)()
-	l, d, files, err := s.assetState(ctx, dir)
+	l, d, files, err := s.assetInventory(ctx, dir)
 	if err != nil {
 		return err
 	}
@@ -260,26 +262,37 @@ func (s *Service) RemoveAsset(ctx context.Context, dir, name string) error {
 	return nil
 }
 
-// assetState loads what every asset operation needs. Only design
-// projects have assets.
+// assetInventory is enough for safe naming and in-use checks.
+func (s *Service) assetInventory(ctx context.Context, dir string) (project.Layout, design.Document, map[string]ports.MediaInfo, error) {
+	l, doc, err := s.assetDocument(ctx, dir)
+	if err != nil {
+		return l, doc, nil, err
+	}
+	files, err := s.Store.ListMedia(ctx, l)
+	return l, doc, files, err
+}
+
+// assetState also loads contents for legacy reusable-library copies.
 func (s *Service) assetState(ctx context.Context, dir string) (project.Layout, design.Document, map[string][]byte, error) {
+	l, doc, err := s.assetDocument(ctx, dir)
+	if err != nil {
+		return l, doc, nil, err
+	}
+	files, err := s.Store.ReadTree(ctx, l.Assets())
+	return l, doc, files, err
+}
+
+func (s *Service) assetDocument(ctx context.Context, dir string) (project.Layout, design.Document, error) {
 	l := project.Layout{Root: dir}
 	m, err := s.Store.Load(ctx, dir)
 	if err != nil {
-		return l, design.Document{}, nil, err
+		return l, design.Document{}, err
 	}
 	if !m.Kind.HasDesign() {
-		return l, design.Document{}, nil, ErrNoDesign
+		return l, design.Document{}, ErrNoDesign
 	}
-	d, err := s.Designs.LoadDesign(ctx, l)
-	if err != nil {
-		return l, d, nil, err
-	}
-	files, err := s.Store.ReadTree(ctx, l.Assets())
-	if files == nil {
-		files = map[string][]byte{}
-	}
-	return l, d, files, err
+	doc, err := s.Designs.LoadDesign(ctx, l)
+	return l, doc, err
 }
 
 // assetsChanged makes the next preview request rebuild with the new files.

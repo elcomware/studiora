@@ -9,6 +9,9 @@ package ports
 import (
 	"context"
 	"errors"
+	"io"
+	"maps"
+	"slices"
 	"time"
 
 	"studiora/internal/domain/design"
@@ -87,7 +90,10 @@ type Source struct {
 	Version   string
 	Design    *design.Document  // site and theme projects
 	Files     map[string][]byte // plugin projects, paths relative to plugin/
-	Assets    map[string][]byte // design/assets, paths relative to assets/
+	Assets    map[string][]byte // bounded prepared media, or in-memory sources
+	// AssetMetadata carries a persisted media inventory without holding bytes.
+	AssetMetadata  map[string]MediaInfo
+	PreparedImages map[string]export.Image
 	// Preview asks for output meant for the Studio canvas: targets that
 	// support it mark every node with data-studiora="<scope>/<path>" and
 	// include draft pages. Exports never set it.
@@ -206,7 +212,62 @@ type SiteRuntime interface {
 	StopAll(ctx context.Context) error
 }
 
+// AssetSize reports whether the source contains the named asset and its size.
+// The canvas supplies metadata; byte-backed export sources supply actual files.
+func (s Source) AssetSize(name string) (int64, bool) {
+	if s.AssetMetadata != nil {
+		file, ok := s.AssetMetadata[name]
+		return file.Size, ok
+	}
+	data, ok := s.Assets[name]
+	return int64(len(data)), ok
+}
+
+// AssetNames returns the source inventory in a stable order.
+func (s Source) AssetNames() []string {
+	if s.AssetMetadata != nil {
+		return slices.Sorted(maps.Keys(s.AssetMetadata))
+	}
+	return slices.Sorted(maps.Keys(s.Assets))
+}
+
+// ShipAsset selects a file to publish without opening it. A caller supplying
+// an in-memory source still gets a standalone bundle with inline file bytes.
+func (s Source) ShipAsset(b *export.Bundle, dest, name string) {
+	if s.AssetMetadata != nil {
+		if f, ok := s.AssetMetadata[name]; ok {
+			if b.Media == nil {
+				b.Media = map[string]export.MediaRef{}
+			}
+			b.Media[dest] = export.MediaRef{Name: name, Size: f.Size, Modified: f.Modified}
+		}
+	} else if data, ok := s.Assets[name]; ok {
+		if b.Files == nil {
+			b.Files = map[string][]byte{}
+		}
+		b.Files[dest] = data
+	}
+}
+
+// InlineMediaTarget declares the small special-case media inputs needed by
+// a pure compiler (such as an icon check or screenshot conversion).
+type InlineMediaTarget interface {
+	InlineMediaNames(Source) []string
+}
+
+// ImageExportTarget declares the preparation needed for published images.
+// A nil width list requests dimensions without generating derivatives.
+type ImageExportTarget interface {
+	ImageExportWidths() []int
+}
+
 // ---- Storage ----------------------------------------------------------------
+
+// MediaInfo describes one regular file without reading the content.
+type MediaInfo struct {
+	Size     int64
+	Modified time.Time
+}
 
 // ProjectStore persists projects on disk.
 type ProjectStore interface {
@@ -218,15 +279,23 @@ type ProjectStore interface {
 	// ReadTree reads every file under a folder, paths relative to it.
 	// A missing folder is an empty tree.
 	ReadTree(ctx context.Context, dir string) (map[string][]byte, error)
+	// ListMedia inventories regular design/assets files without opening media.
+	ListMedia(ctx context.Context, layout project.Layout) (map[string]MediaInfo, error)
+	// OpenMedia opens one regular design/assets file; caller closes it.
+	OpenMedia(ctx context.Context, layout project.Layout, name string) (io.ReadSeekCloser, error)
+	// Thumbnail cache entries are derived, small project-local data.
+	ReadThumbnailCache(ctx context.Context, layout project.Layout, key string) ([]byte, error)
+	WriteThumbnailCache(ctx context.Context, layout project.Layout, key string, data []byte) error
+	OpenResponsiveCache(ctx context.Context, layout project.Layout, name string) (io.ReadSeekCloser, error)
+	WriteResponsiveCache(ctx context.Context, layout project.Layout, name string, data []byte) error
 	// WriteFile exclusively publishes one regular relative path in root.
 	// It returns an error matching fs.ErrExist without replacing a leaf.
 	WriteFile(ctx context.Context, root, name string, data []byte) error
 	// RemoveFile deletes one regular relative path in root, not a tree.
 	RemoveFile(ctx context.Context, root, name string) error
-	// WriteTree makes a managed build folder hold exactly files: changed files are
-	// replaced atomically one by one, stale ones removed. The folder itself
-	// stays, because a running CMS may have it mounted.
-	WriteTree(ctx context.Context, dir string, files map[string][]byte) error
+	// WriteBuild updates the contents of a mounted, managed build folder.
+	// Changed files are replaced atomically, and stale ones are removed.
+	WriteBuild(ctx context.Context, dir string, output export.Bundle) error
 }
 
 // DesignStore loads and saves design documents with revision checks.

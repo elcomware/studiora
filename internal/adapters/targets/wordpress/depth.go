@@ -41,11 +41,11 @@ func backgroundVideoBlock(node design.NodeType) string {
 	return ""
 }
 
-func backgroundVideoSource(value string, assets map[string][]byte) (source, problem string) {
+func backgroundVideoSource(value string, assetSize func(string) (int64, bool)) (source, problem string) {
 	if !strings.HasPrefix(value, design.AssetPrefix) {
 		return value, ""
 	}
-	name, problem := availableThemeAsset(value, assets)
+	name, problem := availableThemeAsset(value, assetSize)
 	if problem != "" {
 		return "", problem
 	}
@@ -53,11 +53,11 @@ func backgroundVideoSource(value string, assets map[string][]byte) (source, prob
 }
 
 func collectThemeVideos(src ports.Source) themeVideos {
-	body, _ := backgroundVideoSource(src.Design.Tokens.Body["backgroundVideo"], src.Assets)
+	body, _ := backgroundVideoSource(src.Design.Tokens.Body["backgroundVideo"], src.AssetSize)
 	out := themeVideos{body: body}
 	for _, styled := range stylecss.Collect(src.Design) {
 		block := backgroundVideoBlock(styled.Node.Type)
-		source, _ := backgroundVideoSource(styled.Node.Prop("backgroundVideo"), src.Assets)
+		source, _ := backgroundVideoSource(styled.Node.Prop("backgroundVideo"), src.AssetSize)
 		if block != "" && source != "" {
 			out.regions = append(out.regions, videoRegion{class: styled.Class, block: block, source: source})
 		}

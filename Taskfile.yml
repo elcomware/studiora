@@ -42,9 +42,28 @@ tasks:
   check:
     summary: Every fast check. Run before each commit.
     cmds:
-      - task: test:go
       - task: test:frontend
+      - task: verify:bundle
+      - task: verify:media-memory
+      - task: test:go
       - task: test:php
+  verify:bundle:
+    summary: Builds production assets and enforces the compressed startup JavaScript budget
+    dir: frontend
+    cmds:
+      - bun run build
+      - bun run verify:bundle
+  verify:perf:
+    summary: Verifies startup weight, 478 MiB media budgets, and isolated browser responsiveness
+    cmds:
+      - task: verify:bundle
+      - task: verify:media-memory
+      - STUDIORA_STRICT_PERF=1 STUDIORA_E2E_SPEC=e2e/perf-budgets.spec.ts go test -tags 'server e2e' -count=1 -v ./tests/e2e/
+  verify:media-memory:
+    summary: Enforces editor/export backend RSS and warm live refresh on the 478 MiB fixture
+    platforms: [linux, darwin]
+    cmds:
+      - python3 scripts/check-media-memory.py
   verify:fresh:
     summary: Compiles every WordPress starter and proves the exports install on a stock WordPress (Docker, ~12-20 min for the nine cases)
     cmds:

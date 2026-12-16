@@ -13,6 +13,7 @@ import {
   spec,
   updatePart,
   addSidebar,
+  canAddSidebar,
   setSidebar,
   templateFor,
   pageTitleOf,
@@ -46,7 +47,7 @@ import type { Command, Group, Tab } from "./Ribbon";
 import { containerPlacement } from "./containerPlacement";
 import { addMenu, addItem } from "./menus";
 import type { IconName } from "./icons";
-import type { Panel } from "./panels";
+import type { Panel } from "./panelCatalog";
 import { ready } from "./ready";
 import { inspectorStyleTab, wholeProps, type InspectorTab } from "./styles";
 import { richCommand, richTypes, type RichCommand } from "./richtext";
@@ -549,7 +550,7 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
   const tpl = activeTemplate(ctx);
   const side = tpl?.sidebar;
   const none = !tpl ? "Add a page first" : side ? undefined : "Add a sidebar first";
-  const add = tpl ? addSidebar(ctx.doc, tpl.id) : null;
+  const canAdd = tpl ? canAddSidebar(ctx.doc, tpl.id) : false;
   const sidePart = side ? `part:${side.part}` : "";
   const main: Command[] = [
     side
@@ -569,8 +570,11 @@ function sidebarCmds(ctx: TabContext): { main: Command[]; placement: Command[] }
           label: "Add sidebar",
           icon: "sidebar",
           keywords: "aside column",
-          disabled: !tpl ? "Add a page first" : add ? undefined : `The ${tpl.name} template has no content slot`,
-          run: () => { if (add) ctx.edit(add, regionBox({ ...ctx, doc: add }, "sidebar")); },
+          disabled: !tpl ? "Add a page first" : canAdd ? undefined : `The ${tpl.name} template has no content slot`,
+          run: () => {
+            const next = tpl && canAdd ? addSidebar(ctx.doc, tpl.id) : null;
+            if (next) ctx.edit(next, regionBox({ ...ctx, doc: next }, "sidebar"));
+          },
         },
   ];
   const placement: Command[] = [

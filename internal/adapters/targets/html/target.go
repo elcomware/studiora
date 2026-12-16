@@ -57,7 +57,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 	}
 	out = append(out, seoCompatibility(src)...)
-	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
+	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.AssetSize)...)
 	out = append(out, regionIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
 	out = append(out, contactIssues(src.Design)...)
@@ -91,13 +91,15 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			files[path.Join(root, customScript)] = []byte(site.CustomJS)
 		}
 	}
-	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview, src.Assets))
-	for name, data := range src.Assets {
+	files[path.Join(root, Stylesheet)] = []byte(stylesheet(src.Design, src.Preview, src.AssetSize))
+	bundle := export.Bundle{Kind: export.KindSite, Root: root, Files: files}
+	for _, name := range src.AssetNames() {
 		if export.Excluded(name) || !safeRel(name) {
 			continue
 		}
-		files[path.Join(root, "assets", name)] = data
+		src.ShipAsset(&bundle, path.Join(root, "assets", name), name)
 	}
+	addRenditions(src, &bundle)
 	r := renderer{src: src, doc: src.Design, locales: localeGroups(src.Design, src.Preview)}
 	for _, p := range src.Design.Pages {
 		if !r.included(p) {
@@ -118,7 +120,8 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	if version == "" {
 		version = src.Design.Meta.Version
 	}
-	return []export.Bundle{{Kind: export.KindSite, Root: root, Version: version, Files: files}}, nil
+	bundle.Version = version
+	return []export.Bundle{bundle}, nil
 }
 
 // safeRel reports whether a relative path stays inside its folder.
@@ -144,6 +147,7 @@ type renderer struct {
 	fragmentIDs    map[string]string
 	hasConsent     bool
 	megaDisclosure bool
+	lazyImages     bool
 	b              strings.Builder
 }
 
@@ -191,6 +195,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
 	r.hasConsent = false
 	r.megaDisclosure = false
+	r.lazyImages = false
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
@@ -477,20 +482,19 @@ func (r *renderer) node(np string, n design.Node) {
 		}
 		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, esc(n.Prop("text")))
 	case design.NodeImage:
-		src := n.Prop("src")
-		if strings.HasPrefix(src, "assets/") {
-			src = r.rel() + src
-		}
+		ref := n.Prop("src")
+		src := r.assetSrc(ref)
+		attrs := r.imageAttrs(ref, r.lazyImages)
 		width := ""
 		if w := n.Prop("width"); w != "" {
 			width = styleAttr([]string{"width:" + w})
 		}
 		if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
 			r.w("<figure%s%s>", classAttr("studiora-image-figure", sc), m)
-			r.w("<img src=\"%s\" alt=\"%s\"%s>", esc(src), esc(n.Prop("alt")), width)
+			r.w("<img src=\"%s\" alt=\"%s\"%s%s>", esc(src), esc(n.Prop("alt")), width, attrs)
 			r.w("<figcaption>%s</figcaption></figure>", esc(caption))
 		} else {
-			r.w("<img%s src=\"%s\" alt=\"%s\"%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, m)
+			r.w("<img%s src=\"%s\" alt=\"%s\"%s%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, attrs, m)
 		}
 	case design.NodeLanguageSwitcher:
 		r.languageSwitcher(n, m, sc)
@@ -609,7 +613,11 @@ func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, 
 	}
 	r.w("<ul%s>", classAttr(class))
 	if design.MenuPanelImage(panelImage) && r.hasMenuAsset(panelImage) {
-		r.w(`<li class="studiora-mega-art" aria-hidden="true"><img src="%s" alt="" decoding="async" loading="lazy"></li>`, esc(r.assetSrc(panelImage)))
+		attrs := r.imageAttrs(panelImage, true)
+		if attrs == "" {
+			attrs = ` decoding="async" loading="lazy"`
+		}
+		r.w(`<li class="studiora-mega-art" aria-hidden="true"><img src="%s" alt=""%s></li>`, esc(r.assetSrc(panelImage)), attrs)
 	}
 	for _, it := range items {
 		r.menuItem(it, click, mega)
@@ -670,14 +678,14 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 
 func (r *renderer) hasMenuAsset(ref string) bool {
 	name, ok := strings.CutPrefix(ref, design.AssetPrefix)
-	_, available := r.src.Assets[name]
+	_, available := r.src.AssetSize(name)
 	return ok && available
 }
 
 func (r *renderer) menuLinkLabel(icon, escapedLabel string) string {
 	body := design.IconSVG(icon, "")
 	if design.LocalIcon(icon) && !strings.Contains(icon, "..") && r.hasMenuAsset(icon) {
-		body = fmt.Sprintf(`<img src="%s" alt="">`, esc(r.assetSrc(icon)))
+		body = fmt.Sprintf(`<img src="%s" alt=""%s>`, esc(r.assetSrc(icon)), r.imageAttrs(icon, false))
 	}
 	if body == "" {
 		return escapedLabel

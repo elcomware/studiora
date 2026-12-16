@@ -2,7 +2,10 @@ package studio
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"path"
 	"strings"
 
@@ -44,12 +47,12 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
 	}
 	return renderer.RenderCanvas(ports.Source{
 		ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: true,
-		Design: &doc, Assets: assets, Year: s.Clock.Now().Year(),
+		Design: &doc, AssetMetadata: assets, Year: s.Clock.Now().Year(),
 	}, pageID, view)
 }
 
 // CanvasAsset serves the same media as the renderer without compiling pages.
-func (s *Service) CanvasAsset(ctx context.Context, projectID, name string) ([]byte, error) {
+func (s *Service) CanvasAsset(ctx context.Context, projectID, name string) (io.ReadSeekCloser, error) {
 	dir, ok := s.Dir(projectID)
 	if !ok {
 		return nil, ports.ErrNotAProject
@@ -59,20 +62,16 @@ func (s *Service) CanvasAsset(ctx context.Context, projectID, name string) ([]by
 		assetKind(name) == "" || export.Excluded(name) {
 		return nil, errNotFound
 	}
-	files, err := s.canvasFiles(ctx, projectID, dir)
-	if err != nil {
-		return nil, err
-	}
-	data, ok := files[name]
-	if !ok {
+	file, err := s.Store.OpenMedia(ctx, project.Layout{Root: dir}, name)
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, errNotFound
 	}
-	return data, nil
+	return file, err
 }
 
 // Only the last active asset set stays here. Draft renders reuse immutable
-// bytes; refresh and asset operations invalidate the cache.
-func (s *Service) canvasFiles(ctx context.Context, id, dir string) (map[string][]byte, error) {
+// metadata; refresh and asset operations invalidate the cache.
+func (s *Service) canvasFiles(ctx context.Context, id, dir string) (map[string]ports.MediaInfo, error) {
 	s.mu.Lock()
 	if s.canvasAssetID == id && s.canvasAssetDir == dir {
 		files := s.canvasAssetFiles
@@ -81,7 +80,7 @@ func (s *Service) canvasFiles(ctx context.Context, id, dir string) (map[string][
 	}
 	generation := s.canvasAssetGeneration
 	s.mu.Unlock()
-	files, err := s.Store.ReadTree(ctx, (project.Layout{Root: dir}).Assets())
+	files, err := s.Store.ListMedia(ctx, project.Layout{Root: dir})
 	if err != nil {
 		return nil, err
 	}

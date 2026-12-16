@@ -55,7 +55,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		issue.Disposition = "omitted"
 		issues = append(issues, issue)
 	}
-	return append(issues, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
+	return append(issues, stylecss.FontIssues(src.Design.Tokens.Fonts, src.AssetSize)...)
 }
 
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
@@ -96,7 +96,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	if version == "" {
 		version = src.Design.Meta.Version
 	}
-	return []export.Bundle{{Kind: export.KindTheme, Root: root, Version: version, Files: theme}}, nil
+	return []export.Bundle{{Kind: export.KindTheme, Root: root, Version: version, Files: theme, Media: styles[0].Media}}, nil
 }
 
 func machineName(slug string) string {

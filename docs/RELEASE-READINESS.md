@@ -43,8 +43,11 @@ a local clip, holds the save, inserts a paragraph immediately before the
 clip, and verifies the same clip element and playhead survive both the edit
 and the save. Ambiguous duplicate media and deliberate movement across
 different containers still do not have persistent content IDs.
-The media catalogue and the canvas also share one media read, and the
-catalogue counts references in one pass.
+The catalogue and draft canvas share **metadata** without reading media
+contents. A media request opens only its file. Performance regression gates
+cover compressed startup JavaScript, isolated Go backend memory with a
+478 MiB fixture, visible typing response and a 1,000-page browser canvas.
+Run `wails3 task verify:perf`; installed desktop resource use is separate.
 
 ## Reference study
 

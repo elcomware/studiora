@@ -11,8 +11,9 @@ import { useText } from "../i18n/InterfaceLanguage";
 export type Assets = {
   list: Asset[];
   error: string;
-  // url is where the canvas serves an asset (for thumbnails).
+  // Full-size media for the canvas or an explicitly selected asset.
   url: (name: string) => string;
+  thumbnail: (asset: Asset) => string | undefined;
   upload: (file: File) => Promise<Asset | null>;
   remove: (name: string) => Promise<void>;
   refresh: () => Promise<void>;
@@ -61,7 +62,6 @@ function readBase64(file: File): Promise<string> {
 export function useAssets(dir: string, projectId: string, revision: number): Assets {
   const [list, setList] = useState<Asset[]>([]);
   const [error, setError] = useState("");
-  const [bust, setBust] = useState(0);
   const listing = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -84,7 +84,6 @@ export function useAssets(dir: string, projectId: string, revision: number): Ass
       try {
         const a = await Desktop.AddAsset(dir, file.name, await readBase64(file));
         await refresh();
-        setBust((b) => b + 1);
         return a;
       } catch (e) {
         setError(`${file.name}: ${errorMessage(e)}`);
@@ -107,11 +106,15 @@ export function useAssets(dir: string, projectId: string, revision: number): Ass
     [dir, refresh],
   );
 
-  const url = useCallback(
-    (name: string) => `/preview/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(name)}?b=${bust}`,
-    [projectId, bust],
+  const root = `/preview/${encodeURIComponent(projectId)}`;
+  const url = useCallback((name: string) => `${root}/assets/${encodeURIComponent(name)}`, [root]);
+  const thumbnail = useCallback(
+    (asset: Asset) => projectId && asset.thumbnailKey
+      ? `${root}/thumbnails/${encodeURIComponent(asset.name)}?v=${asset.thumbnailKey}`
+      : undefined,
+    [projectId, root],
   );
-  return { list, error, url, upload, remove, refresh };
+  return { list, error, url, thumbnail, upload, remove, refresh };
 }
 
 // UploadButton opens the file chooser and uploads the chosen files.
@@ -176,6 +179,14 @@ export function UploadButton(props: { onUploaded?: (a: Asset) => void; label?: s
 
 // AssetsPanel (Elements › Images): every image and video in the project,
 // with upload, insert and delete.
+function TileThumbnail(props: { url?: string; video: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (!props.url || failed) {
+    return <span className="asset-placeholder" aria-hidden="true"><Icon name={props.video ? "video" : "image"} size={22} /></span>;
+  }
+  return <img src={props.url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+}
+
 export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: MediaKind) => void }) {
   const assets = useAssetsContext();
   const { text, number } = useText();
@@ -202,11 +213,7 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
             <li key={a.name}>
               {a.kind === "font" ? (
                 <span className="muted">{text("asset.woff2")}</span>
-              ) : isVideo(a) ? (
-                <video src={assets.url(a.name)} muted preload="metadata" aria-hidden="true" />
-              ) : (
-                <img src={assets.url(a.name)} alt="" loading="lazy" />
-              )}
+              ) : <TileThumbnail key={a.thumbnailKey} url={assets.thumbnail(a)} video={isVideo(a)} />}
               <span className="asset-name" title={a.name}>
                 {a.name}
               </span>
@@ -276,6 +283,8 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
   };
   const video = props.kind === "video";
   const sharing = props.kind === "sharing-image";
+  const selected = assets?.list.find((a) => a.name === current);
+  const selectedThumbnail = selected && assets?.thumbnail(selected);
   return (
     <div className="image-field">
       {current &&
@@ -283,7 +292,12 @@ function MediaField(props: { id: string; value: string; onChange: (v: string) =>
         (video ? (
           <video className="image-thumb" src={assets.url(current)} muted preload="metadata" aria-hidden="true" />
         ) : (
-          <img className="image-thumb" src={assets.url(current)} alt="" />
+          <img className="image-thumb" src={selectedThumbnail ?? assets.url(current)} alt=""
+            onError={(e) => {
+              const original = assets.url(current);
+              if (e.currentTarget.getAttribute("src") !== original) e.currentTarget.src = original;
+            }}
+          />
         ))}
       <select
         id={props.id}

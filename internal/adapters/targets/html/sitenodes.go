@@ -41,7 +41,7 @@ func (r *renderer) siteLogo(n design.Node, m, sc string) {
 		width = styleAttr([]string{"width:" + w})
 	}
 	r.w("<a%s href=\"%s\"%s><img src=\"%s\" alt=\"%s\"%s></a>", classAttr("site-logo", sc), r.home(), m,
-		esc(r.assetSrc(n.Prop("src"))), esc(alt), width)
+		esc(r.assetSrc(n.Prop("src"))), esc(alt), width+r.imageAttrs(n.Prop("src"), false))
 }
 
 func (r *renderer) siteTagline(n design.Node, m, sc string) {

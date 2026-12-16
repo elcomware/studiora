@@ -1,11 +1,12 @@
 import type { CapabilityAdvisory } from "./capabilities";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { BackArrow } from "./BackArrow";
 import { useText } from "../i18n/InterfaceLanguage";
 import { commandMatcher } from "../i18n/ribbon";
 import { useRovingButtons } from "./rovingButtons";
 import { useRibbonKeyTips } from "./ribbonKeyTips";
+import { reconcileRibbon, runRibbonCommand, type CommandRoute } from "./ribbonSnapshot";
 import "./ribbon-collapse.css";
 import "./ribbon-responsive.css";
 
@@ -81,9 +82,14 @@ export function Ribbon(props: {
   const row = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState("");
-  const tabs = visibleRibbonTabs(props.tabs, props.active);
+  const committed = useRef({ commands: props.tabs, view: [] as Tab[] });
+  const dispatch = useCallback((route: CommandRoute) => runRibbonCommand(committed.current.commands, route), []);
+  const view = useMemo(() => reconcileRibbon(committed.current.view, props.tabs, dispatch), [props.tabs, dispatch]);
+  useLayoutEffect(() => { committed.current = { commands: props.tabs, view }; }, [props.tabs, view]);
+  const tabs = useMemo(() => visibleRibbonTabs(view, props.active), [view, props.active]);
   const tab = tabs.find((t) => t.id === props.active) ?? tabs[0];
-  const groups = tab.groups.filter((group) => !group.hidden);
+  const groups = useMemo(() => tab.groups.filter((group) => !group.hidden), [tab.groups]);
+  const overflow = useMemo(() => groups.filter((_, index) => fit[index] === "x"), [groups, fit]);
   const showingPeek = props.collapsed && peek && !props.fileOpen && !props.palette;
   const showingPanel = !props.collapsed || showingPeek;
   useRovingButtons(row, ":scope > .ribbon-group .cmd, :scope > .ribbon-compact-group > .ribbon-group-trigger",
@@ -196,7 +202,7 @@ export function Ribbon(props: {
         )}
         {props.fileOpen && props.fileMenu}
       </div>
-      {props.palette && <CommandSearch tabs={props.tabs} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
+      {props.palette && <CommandSearch tabs={view} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
       <div className={showingPeek ? "ribbon-dock ribbon-dock-peek" : "ribbon-dock"}>
         <div
           className="ribbon-panel"
@@ -223,7 +229,7 @@ export function Ribbon(props: {
             {groups.map((group, i) => fit[i] === "x" ? null : fit[i] === "c"
               ? <GroupPopup key={group.label} group={group} />
               : <FullGroup key={group.label} group={group} />)}
-            {fit.includes("x") && <GroupPopup more={groups.filter((_, i) => fit[i] === "x")} />}
+            {overflow.length > 0 && <GroupPopup more={overflow} />}
           </div>
         </div>
         <button
@@ -269,7 +275,7 @@ function fitGroups(full: number[], compact: number, available: number): string {
   return modes.join("");
 }
 
-function FullGroup({ group, measuring = false }: { group: Group; measuring?: boolean }) {
+const FullGroup = memo(function FullGroup({ group, measuring = false }: { group: Group; measuring?: boolean }) {
   const { caption } = useText();
   return <section className="ribbon-group" aria-label={measuring ? undefined : caption(group.label)}>
     <div className="ribbon-commands">
@@ -281,9 +287,9 @@ function FullGroup({ group, measuring = false }: { group: Group; measuring?: boo
     </div>
     <h4>{caption(group.label)}</h4>
   </section>;
-}
+});
 
-function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
+const GroupPopup = memo(function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
   const { text, caption } = useText();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -384,7 +390,7 @@ function GroupPopup({ group, more }: { group?: Group; more?: Group[] }) {
       </div>}
     </section>}
   </div>;
-}
+});
 
 // layout groups runs of small commands into stacks of up to three.
 function layout(commands: Command[]): (Command | Command[])[] {

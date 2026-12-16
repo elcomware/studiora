@@ -65,7 +65,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		out = append(out, design.Issue{Path: "site.locales", Message: message})
 	}
 	if src.Kind == project.KindSite && !src.Live {
-		for _, name := range sortedKeys(src.Assets) {
+		for _, name := range src.AssetNames() {
 			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && !portableMedia(name) {
 				out = append(out, design.Issue{Path: "assets/" + name,
 					Message: fmt.Sprintf("%s stays in the theme, not in the WordPress Media Library import.", name)})
@@ -132,7 +132,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out = append(out, styleIssues(src)...)
 	out = append(out, siteIssues(src)...)
 	out = append(out, seoIssues(src)...)
-	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.Assets)...)
+	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.AssetSize)...)
 	out = append(out, anchorCollisions(src)...)
 	out = append(out, menuArtworkIssues(src.Design)...)
 	out = append(out, postIssues(src.Design)...)
@@ -188,7 +188,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 
 	put("style.css", []byte(styleCSS(src)))
 	videos := collectThemeVideos(src)
-	tj, err := themeJSON(d, src.Assets, videos.any())
+	tj, err := themeJSON(d, src.AssetSize, videos.any())
 	if err != nil {
 		return export.Bundle{}, err
 	}
@@ -230,7 +230,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 			writer().nodes(p.Nodes)
 		}
 	}
-	shipAssets(put, src.Assets)
+	bundle := export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}
+	shipAssets(&bundle, src)
 	css := assetStylesheet(d)
 	if css != "" {
 		put(assetCSS, []byte(css))
@@ -249,6 +250,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
 		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
+		ImageHooks: themeImageSizesPHP(src.PreparedImages),
 	}
 	if f.Locales {
 		put("studiora-locales.php", localeView)
@@ -266,7 +268,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	for name, data := range patterns {
 		put(name, data)
 	}
-	return export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}, nil
+	return bundle, nil
 }
 
 func themeVersion(src ports.Source) string {
@@ -298,7 +300,7 @@ Text Domain: %s
 }
 
 // themeJSON maps design tokens onto theme.json version 3.
-func themeJSON(d *design.Document, assets map[string][]byte, hasBackgroundVideo bool) ([]byte, error) {
+func themeJSON(d *design.Document, assetSize func(string) (int64, bool), hasBackgroundVideo bool) ([]byte, error) {
 	t := d.Tokens
 	palette := []map[string]string{}
 	for _, c := range t.Colors {
@@ -307,7 +309,7 @@ func themeJSON(d *design.Document, assets map[string][]byte, hasBackgroundVideo 
 	fonts := []map[string]any{}
 	for _, f := range t.Fonts {
 		family := map[string]any{"slug": f.Slug, "name": f.Name, "fontFamily": f.Stack}
-		if face, ok := stylecss.FontSource(f, assets); ok {
+		if face, ok := stylecss.FontSourceBySize(f, assetSize); ok {
 			family["fontFamily"] = face.Stack(f.Stack)
 			family["fontFace"] = []map[string]any{{
 				"fontFamily": face.Family, "fontStyle": "normal", "fontWeight": "400",

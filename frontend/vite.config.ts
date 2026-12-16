@@ -16,6 +16,6 @@ export default defineConfig(({ mode }) => ({
     mode === "e2e"
       ? { alias: { "@wailsio/runtime": new URL("./src/e2e/wails-runtime.ts", import.meta.url).pathname } }
       : undefined,
-  build: mode === "e2e" ? { outDir: "dist-e2e" } : undefined,
+  build: mode === "e2e" ? { outDir: "dist-e2e" } : { manifest: mode === "production" },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 }));

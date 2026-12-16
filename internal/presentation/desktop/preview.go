@@ -30,6 +30,7 @@ type PreviewHandler struct {
 const previewCSP = "default-src 'none'; script-src 'none'; object-src 'none'; img-src 'self' https: data:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
 
 const canvasFile = ".studiora-canvas.html"
+const canvasDraftLimit = 8 << 20
 const canvasShell = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>`
 
 type canvasRequest struct {
@@ -58,11 +59,47 @@ func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if name, ok := strings.CutPrefix(file, "thumbnails/"); ok {
+		digest, data, err := h.Studio.AssetThumbnail(r.Context(), id, name, r.URL.Query().Get("v"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if digest != "" {
+			previewHeaders(w, "thumbnail.jpg")
+			if r.URL.Query().Get("v") != "" {
+				w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+			}
+			http.Redirect(w, r, PreviewURL(id, "thumb-cache/"+digest+".jpg"), http.StatusTemporaryRedirect)
+			return
+		}
+		previewHeaders(w, "thumbnail.jpg")
+		http.ServeContent(w, r, "thumbnail.jpg", time.Time{}, bytes.NewReader(data))
+		return
+	}
+	if slug, ok := strings.CutPrefix(file, "thumb-cache/"); ok {
+		digest, hasExt := strings.CutSuffix(slug, ".jpg")
+		if !hasExt {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := h.Studio.CachedThumbnail(r.Context(), id, digest)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		w.Header().Set("ETag", `"`+digest+`"`)
+		previewHeaders(w, "thumbnail.jpg")
+		http.ServeContent(w, r, "thumbnail.jpg", time.Time{}, bytes.NewReader(data))
+		return
+	}
 	var data []byte
+	var media io.ReadSeekCloser
 	var err error
 	isAsset := strings.HasPrefix(file, "assets/")
 	if isAsset {
-		data, err = h.Studio.CanvasAsset(r.Context(), id, strings.TrimPrefix(file, "assets/"))
+		media, err = h.Studio.CanvasAsset(r.Context(), id, strings.TrimPrefix(file, "assets/"))
 	} else {
 		data, err = h.Studio.PreviewFile(r.Context(), id, file)
 	}
@@ -77,8 +114,9 @@ func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isAsset {
+		defer media.Close()
 		previewHeaders(w, file)
-		http.ServeContent(w, r, path.Base(file), time.Time{}, bytes.NewReader(data))
+		http.ServeContent(w, r, path.Base(file), time.Time{}, media)
 		return
 	}
 	servePreview(w, file, data)
@@ -95,13 +133,30 @@ func (h PreviewHandler) renderCanvas(w http.ResponseWriter, r *http.Request, id 
 		http.Error(w, "expected application/json", http.StatusUnsupportedMediaType)
 		return
 	}
-	const limit = 8 << 20
-	body := http.MaxBytesReader(w, r.Body, limit)
+	if r.ContentLength > canvasDraftLimit {
+		http.Error(w, "canvas draft too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	body := http.MaxBytesReader(w, r.Body, canvasDraftLimit)
 	defer body.Close()
 	d := json.NewDecoder(body)
 	var request canvasRequest
-	if d.Decode(&request) != nil || d.Decode(new(any)) != io.EOF {
-		http.Error(w, "invalid canvas request", http.StatusBadRequest)
+	err := d.Decode(&request)
+	if err == nil {
+		if trailing := d.Decode(new(any)); trailing != io.EOF {
+			err = trailing
+			if err == nil {
+				err = errors.New("unexpected second JSON value")
+			}
+		}
+	}
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "canvas draft too large", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "invalid canvas request", http.StatusBadRequest)
+		}
 		return
 	}
 	frame, err := h.Studio.RenderCanvas(r.Context(), id, request.Design, request.PageID, request.View)
