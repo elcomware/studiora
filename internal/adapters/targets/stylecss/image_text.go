@@ -160,9 +160,12 @@ const imageTextCSS = `
   .studiora-image-text.image-text-overlap > :is(.studiora-image-text-media,.studiora-image-text-copy) { grid-area: overlap; }
   .studiora-image-text.image-text-overlap > .studiora-image-text-media { inline-size: min(80%,calc(var(--studiora-image-share) + 10%)); justify-self: start; }
   .studiora-image-text.image-text-overlap > .studiora-image-text-copy {
-    box-sizing: border-box; z-index: 1; min-inline-size: min(16rem,100%);
-    inline-size: clamp(16rem,calc(110% - var(--studiora-image-share)),80%);
-    justify-self: end; align-self: end; margin-block-end: 1.25rem; padding: 1.25rem;
+    /* Reserve 16rem for the actual copy, not for copy plus panel padding. */
+    --studiora-overlap-pad: 1.25rem;
+    --studiora-overlap-min: calc(16rem + 2 * var(--studiora-overlap-pad));
+    box-sizing: border-box; z-index: 1; min-inline-size: min(var(--studiora-overlap-min),100%);
+    inline-size: clamp(var(--studiora-overlap-min),calc(110% - var(--studiora-image-share)),80%);
+    justify-self: end; align-self: end; margin-block-end: 1.25rem; padding: var(--studiora-overlap-pad);
     background: var(--color-neutral-light,Canvas); color: CanvasText;
   }
   .studiora-image-text.image-text-wrap { display: flow-root; }
