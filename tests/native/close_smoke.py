@@ -236,21 +236,39 @@ def main():
             try:
                 focus_editor(editor, "Inspector heading editor")
                 send("key", "--clearmodifiers", "ctrl+a")
-                prepare_x_clipboard(TEXT)
-                started = monotonic()
-                send("key", "--clearmodifiers", "ctrl+v")
-                while monotonic() - started < 0.45 and editor_value(editor) != TEXT:
-                    sleep(0.01)
-                if editor_value(editor) != TEXT:
-                    receipt(project, "Plain close did not get the complete text", TEXT)
-                    raise AssertionError("Expected the complete edit in the Inspector before requesting close")
-                # The default debounce is 600 ms. Fail instead of claiming
-                # a close-save if this runner let ordinary autosave finish.
-                before_close = json.loads(project.read_text())
-                if before_close["revision"] != baseline["revision"] or monotonic() - started >= 0.55:
-                    raise AssertionError("The close fixture did not send its request before the normal autosave")
+                fast = "--fast-close" in sys.argv[3:]
+                if fast:
+                    # Let immediate Save race the rest of the line. Preserve
+                    # the paste-before-debounce case as a separate check.
+                    first = "Pending "
+                    send("type", "--clearmodifiers", "--delay", "0", first)
+                    send("key", "--clearmodifiers", "ctrl+s")
+                    send("type", "--clearmodifiers", "--delay", "0", TEXT[len(first):])
+                    # Close as soon as the X keyboard burst ends. A retained
+                    # AT-SPI entry can lag the active WebKit input after rapid
+                    # edits. Polling it before close also removes the race.
+                    started = monotonic()
+                    before_close = json.loads(project.read_text())
+                    if TEXT in json.dumps(before_close):
+                        raise AssertionError("The entire fast edit was already on disk before the close request")
+                else:
+                    prepare_x_clipboard(TEXT)
+                    started = monotonic()
+                    send("key", "--clearmodifiers", "ctrl+v")
+                    while monotonic() - started < 0.45 and editor_value(editor) != TEXT:
+                        sleep(0.01)
+                    if editor_value(editor) != TEXT:
+                        receipt(project, "Plain close did not get the complete text", TEXT)
+                        raise AssertionError("Expected the complete edit in the Inspector before requesting close")
+                    # The ordinary paste check must beat its 600 ms debounce.
+                    before_close = json.loads(project.read_text())
+                    if before_close["revision"] != baseline["revision"] or monotonic() - started >= 0.55:
+                        raise AssertionError("The close fixture did not send its request before the normal autosave")
                 window.send_event(event, event_mask=0, propagate=False)
                 d.sync()
+                if fast:
+                    print(f"Fast close sent with full text pending, disk revision {before_close['revision']}, "
+                          f"{1000 * (monotonic() - started):.1f} ms after key burst.", flush=True)
             finally:
                 d.close()
             try:
@@ -260,9 +278,12 @@ def main():
                 receipt(project, "Native close request did not finish", TEXT)
                 raise
             final = json.loads(project.read_text())
-            if TEXT not in json.dumps(final) or final["revision"] <= baseline["revision"]:
-                raise AssertionError("The pending native edit did not reach disk")
-            print("Normal native WM_DELETE_WINDOW saved the pending heading before exit.")
+            if TEXT not in json.dumps(final) or final["revision"] <= before_close["revision"]:
+                raise AssertionError(f"The pending native edit did not reach a newer disk revision "
+                                     f"({before_close['revision']} → {final['revision']})")
+            print(("Fast real keyboard input and " if fast else "") +
+                  "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
+                  f"(revision {before_close['revision']} → {final['revision']}).", flush=True)
         finally:
             if app.poll() is None:
                 app.terminate()

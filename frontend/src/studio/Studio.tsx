@@ -36,7 +36,7 @@ import { Icon, type IconName } from "./icons";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive, type Live, type LiveProblem } from "./live";
-import { snapshotKey, useAutosave, type SaveState } from "./useAutosave";
+import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
@@ -501,8 +501,8 @@ export function Studio(props: StudioProps) {
   };
 
   // show puts a document on screen and schedules its save.
-  const show = useCallback((next: Doc) => {
-    docRef.current = next;
+  const show = useCallback((draft: Doc) => {
+    const next = stageEditorDraft(docRef, draft);
     setDocState(next);
     designRef.current = next;
     setCanvasDesign(next);
@@ -1199,6 +1199,8 @@ export function Studio(props: StudioProps) {
                 doc={doc}
                 path={selected}
                 onCanvasText={() => canvasText.current?.(selected)}
+                onWritingChange={(text, rich) => applyText(selected, { text, rich })}
+                latestDoc={() => docRef.current}
                 onExpandText={() => {
                   const node = getNode(doc, selected);
                   if (node && richTypes.has(node.type)) setTextDraft({ path: selected, node });

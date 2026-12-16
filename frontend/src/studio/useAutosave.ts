@@ -27,6 +27,19 @@ export function snapshotKey({ revision: _revision, ...doc }: Doc): string {
   });
 }
 
+// React can still dispatch an edit from the preceding render after the
+// save hook has acknowledged a newer disk revision. Stage the authored
+// content, but keep that acknowledgement so we cannot conflict with ourselves.
+// Reload, recovery and explicit conflict choices replace this ref separately.
+export function stageEditorDraft(docRef: SaveOptions["docRef"], next: Doc): Doc {
+  const saved = docRef.current;
+  const draft = saved && saved.revision > next.revision
+    ? { ...next, schema: saved.schema, revision: saved.revision }
+    : next;
+  docRef.current = draft;
+  return draft;
+}
+
 export function useAutosave(options: SaveOptions) {
   const { dir, delay } = options;
   const latest = useRef(options);

@@ -44,6 +44,8 @@ export function NodeInspector(props: {
   doc: Doc;
   path: string;
   onCanvasText: () => void;
+  onWritingChange: (text: string, rich: string) => void;
+  latestDoc: () => Doc | null;
   onExpandText: () => void;
   issues: { path: string; message: string }[];
   onInsertImage: (into: string, index: number | undefined, type: "image" | "site-logo") => void;
@@ -110,7 +112,7 @@ export function NodeInspector(props: {
         text={node.props?.text ?? ""}
         rich={node.props?.rich ?? ""}
         colours={doc.tokens.colors ?? []}
-        onChange={(text, rich) => props.onChange(setProp(setProp(doc, path, "text", text), path, "rich", rich))}
+        onChange={props.onWritingChange}
       />
       <div className="writing-launch">
         {inlineTextTypes.has(node.type) && <button type="button" onClick={props.onCanvasText}>{text("writing.canvas")}</button>}
@@ -125,8 +127,11 @@ export function NodeInspector(props: {
       value={node.props?.[f.key] ?? ""}
       onChange={(v) => {
         // Plain edits replace formatted text, which must hold the same words.
-        const next = setProp(doc, path, f.key, v);
-        props.onChange(f.key === "text" && node.props?.rich ? setProp(next, path, "rich", "") : next);
+        const latest = props.latestDoc();
+        const current = latest && getNode(latest, path);
+        if (!latest || !current || current.type !== node.type) return;
+        const next = setProp(latest, path, f.key, v);
+        props.onChange(f.key === "text" && current.props?.rich ? setProp(next, path, "rich", "") : next);
       }}
     />
   );
