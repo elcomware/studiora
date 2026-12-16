@@ -9,6 +9,7 @@ import { RichText, richTypes } from "./richtext";
 import { StyleEditor } from "./StyleEditor";
 import { MeasurementInput } from "./MeasurementInput";
 import { ColumnRatioField } from "./ColumnRatioField";
+import { ToolDialog } from "./ToolDialog";
 import { IconField } from "./IconField";
 import type { RenderedElement } from "./measurements";
 import { inheritedStyle, inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
@@ -21,6 +22,7 @@ import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentContr
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
 import {
   columnLayouts,
+  columnWidths,
   getNode,
   insert,
   insertable,
@@ -33,6 +35,7 @@ import {
   setRowLayout,
   updateNode,
   spec,
+  type DNode,
   type Doc,
   type Field,
 } from "./doc";
@@ -66,6 +69,7 @@ export function NodeInspector(props: {
   const { tab } = props.view;
   const setTab = (tab: InspectorTab) => props.onView({ tab });
   const [advancedCSS, setAdvancedCSS] = useState(false);
+  const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
@@ -156,6 +160,24 @@ export function NodeInspector(props: {
       )}</p>
     </div>
   );
+  const chooseRowLayout = (layout: string) => {
+    const current = props.latestDoc();
+    const row = current && getNode(current, path);
+    const widths = columnWidths(layout);
+    if (!current || row?.type !== "columns" || !widths) return;
+    if ((row.children ?? []).slice(widths.length).some(cell => (cell.children?.length ?? 0) > 0)) {
+      setRowLayoutDraft({ row, layout });
+      return;
+    }
+    props.onChange(setRowLayout(current, path, layout));
+  };
+  const confirmRowLayout = () => {
+    if (!rowLayoutDraft) return;
+    const current = props.latestDoc();
+    if (!current || getNode(current, path) !== rowLayoutDraft.row) return;
+    props.onChange(setRowLayout(current, path, rowLayoutDraft.layout));
+    setRowLayoutDraft(null);
+  };
   const columnControls = node.type === "columns" && (
     <div className="field">
       <span id="row-layout-label">{text("inspector.cells")}</span>
@@ -169,14 +191,14 @@ export function NodeInspector(props: {
             aria-label={caption(l.label)}
             title={caption(l.label)}
             data-layout={l.id}
-            onClick={() => props.onChange(setRowLayout(doc, path, l.id))}
+            onClick={() => chooseRowLayout(l.id)}
           >
             {l.widths.map((w, i) => <span key={i} style={w ? { flex: `0 0 ${w}` } : undefined} />)}
           </button>
         ))}
       </div>
       <p className="muted small">{text("inspector.cellsHelp")}</p>
-      <ColumnRatioField adding={false} onApply={(layout) => props.onChange(setRowLayout(doc, path, layout))} />
+      <ColumnRatioField adding={false} onApply={chooseRowLayout} />
     </div>
   );
   const labels = {
@@ -186,6 +208,19 @@ export function NodeInspector(props: {
 
   return (
     <div className="inspector-body">
+      {rowLayoutDraft && (
+        <ToolDialog title={text("inspector.mergeColumnsTitle")} hint={text("inspector.mergeColumnsHint")}
+          size="compact" icon="columns" focusId={`${id}-cancel-columns`} onClose={() => setRowLayoutDraft(null)}
+          actions={<>
+            <button id={`${id}-cancel-columns`} type="button" onClick={() => setRowLayoutDraft(null)}>{text("common.cancel")}</button>
+            <button className="primary" type="button" disabled={node !== rowLayoutDraft.row}
+              onClick={confirmRowLayout}>{text("inspector.mergeColumns")}</button>
+          </>}>
+          {node !== rowLayoutDraft.row
+            ? <p role="alert">{text("inspector.mergeColumnsStale")}</p>
+            : <p className="muted small">{text("inspector.mergeColumnsUndo")}</p>}
+        </ToolDialog>
+      )}
       <details className="editor-inspector-context">
         <summary className="inspector-selection">
           <Icon name={structureIcon(node)} size={16} />
