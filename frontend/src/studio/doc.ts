@@ -252,20 +252,37 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
   });
 }
 
+export const MAX_LIST_LEVELS = 6;
+
+export function listHeight(node: DNode): number {
+  return (node.type === "list" ? 1 : 0) + Math.max(0, ...(node.children ?? []).map(listHeight));
+}
+
+export function listDepthAt(doc: Doc, path: string): number {
+  let depth = 0;
+  for (let cursor = path; cursor.includes("/"); cursor = parentOf(cursor)) {
+    if (getNode(doc, cursor)?.type === "list") depth++;
+  }
+  return depth;
+}
+
 // insert adds node into a container (path of a node) or a scope root
 // ("page:home") at index (default: end). Returns the new doc and the
 // inserted node's path, or null when the target cannot hold children.
 export function insert(doc: Doc, into: string, node: DNode, index?: number): { doc: Doc; path: string } | null {
   const p = parsePath(into);
   if (!p || node.props?.gridCell === "true") return null;
-  if (gridSizeOf(getNode(doc, into))) return insert(doc, into + "/0", node);
+  const target = getNode(doc, into);
+  if (node.type === "list-item" && target?.type !== "list") return null;
+  if (target?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
+  if (gridSizeOf(target)) return insert(doc, into + "/0", node);
   const next = clone(doc);
   let list: DNode[] | null;
   if (p.indexes.length === 0) {
     list = rootOf(next, p.scope, p.id);
   } else {
     const parent = getNode(next, into);
-    if (!parent || !spec(parent.type)?.container) return null;
+    if (!parent || !spec(parent.type)?.container || parent.type === "list-item") return null;
     const only = specs.find((s) => s.parent === parent.type)?.type;
     if (only && node.type !== only) return null;
     if (!parent.children) parent.children = [];
@@ -309,6 +326,7 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   const into = position === "inside" ? target : parentOf(target);
   const parent = getNode(doc, into);
   if (parent && !spec(parent.type)?.container) return null;
+  if (parent?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
   if (node.props?.gridCell === "true" && into !== fromParent) return null;
   if (gridSizeOf(parent) && node.props?.gridCell !== "true") return null;
   if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
@@ -1717,6 +1735,12 @@ export const specs: Spec[] = [
         ],
       },
       { key: "start", label: "Start at", kind: "text" },
+      { key: "numberStyle", label: "Number style", kind: "select", options: [
+        { value: "", label: "1, 2, 3" }, { value: "decimal-leading-zero", label: "01, 02, 03" },
+        { value: "lower-alpha", label: "a, b, c" }, { value: "upper-alpha", label: "A, B, C" },
+        { value: "lower-roman", label: "i, ii, iii" }, { value: "upper-roman", label: "I, II, III" },
+      ] },
+      { key: "reversed", label: "Reverse numbering", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
     ],
     make: () => ({
       type: "list",
@@ -1968,6 +1992,7 @@ export function spec(type: string): Spec | undefined {
 // to point at; column only goes inside columns.
 export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
   // Some containers hold only one child type (social-links: social-link).
+  if (parentType === "list-item") return [];
   if (parentType && specs.some((s) => s.parent === parentType)) return specs.filter((s) => s.parent === parentType && !s.pending);
   return specs.filter((s) => {
     if (s.parent || s.pending) return false;

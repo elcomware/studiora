@@ -6,7 +6,7 @@ import { ToolDialog } from "./ToolDialog";
 import "./text-writing.css";
 
 export type WritingValue = { text: string; rich: string };
-export const inlineTextTypes = new Set(["heading", "paragraph"]);
+export const inlineTextTypes = new Set(["heading", "paragraph", "list-item"]);
 export type WritingCommand = "bold" | "italic" | "link";
 
 export function WritingTools({ onCommand }: { onCommand: (command: WritingCommand) => void }) {

@@ -13,6 +13,7 @@ const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Cen
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "element.nestedList", Support: ports.CapabilityNative},
 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityEmulated, Note: dividerFallbackNote},
 		{Feature: "section.gallery", Support: ports.CapabilityEmulated, Note: galleryFallbackNote},

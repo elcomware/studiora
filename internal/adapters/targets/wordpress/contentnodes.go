@@ -29,10 +29,19 @@ func (w *blockWriter) list(n design.Node) {
 	if n.Prop("ordered") == "true" {
 		attrs["ordered"] = true
 		tag = "ol"
-		if s := n.Prop("start"); s != "" && s != "1" {
-			attrs["start"] = atoi(s)
-			start = ` start="` + esc(s) + `"`
+		if n.Prop("reversed") == "true" {
+			start = " reversed"
+			attrs["reversed"] = true
 		}
+		if s := n.Prop("start"); s != "" && (s != "1" || n.Prop("reversed") == "true") {
+			attrs["start"] = atoi(s)
+			start += ` start="` + esc(s) + `"`
+		}
+	}
+	style := ""
+	if numberStyle := stylecss.ListNumberStyle(n); numberStyle != "" {
+		attrs["type"] = numberStyle
+		style = ` style="list-style-type:` + esc(numberStyle) + `"`
 	}
 	marker := stylecss.ListMarkerClass(n)
 	if marker != "" {
@@ -41,7 +50,7 @@ func (w *blockWriter) list(n design.Node) {
 	class := join(join("wp-block-list", marker), classed(n, attrs))
 	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("list", attrs)
-	w.raw(fmt.Sprintf(`<%s%s class="%s"%s>`, tag, start, class, id))
+	w.raw(fmt.Sprintf(`<%s%s class="%s"%s%s>`, tag, start, class, id, style))
 	for _, c := range n.Children {
 		if design.SectionSampleCopy(c) {
 			continue
@@ -51,10 +60,14 @@ func (w *blockWriter) list(n design.Node) {
 		id := blockAnchor(c.Prop("anchor"), a)
 		w.open("list-item", a)
 		if cc != "" {
-			w.raw(`<li class="` + cc + `"` + id + `>` + richText(c) + `</li>`)
+			w.raw(`<li class="` + cc + `"` + id + `>` + richText(c))
 		} else {
-			w.raw(`<li` + id + `>` + richText(c) + `</li>`)
+			w.raw(`<li` + id + `>` + richText(c))
 		}
+		if len(c.Children) > 0 {
+			w.nodes(c.Children)
+		}
+		w.raw(`</li>`)
 		w.close("list-item")
 	}
 	w.raw(fmt.Sprintf(`</%s>`, tag))

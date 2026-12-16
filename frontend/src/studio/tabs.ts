@@ -1,3 +1,4 @@
+import { canChangeListLevel, changeListLevel, type ListLevelDirection } from "./listEditing";
 import { insertImageText } from "./imageTextModel";
 import { advisoryFor, type CapabilityEntry } from "./capabilities";
 import { inspectorFieldTab } from "./inspectorCapabilities";
@@ -1444,6 +1445,19 @@ function baseTabs(ctx: TabContext): Tab[] {
       contextual: true,
       contextRelevant: !insideTable,
       groups: [
+        ...(node.type === "list-item" ? [{
+          label: "List nesting",
+          commands: (["indent", "outdent"] as const).map((direction: ListLevelDirection): Command => ({
+            id: `list-item-${direction}`,
+            label: direction === "indent" ? "Indent list item" : "Outdent list item",
+            icon: direction === "indent" ? "forward" : "back",
+            disabled: canChangeListLevel(doc, selected, direction) ? undefined : "Choose a valid list level",
+            run: () => {
+              const result = changeListLevel(doc, selected, direction);
+              if (result) ctx.edit(result.doc, result.path);
+            },
+          })),
+        }] : []),
         {
           label: "Arrange",
           commands: [

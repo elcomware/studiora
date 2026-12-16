@@ -92,7 +92,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
       if (!finished) { event.preventDefault(); event.stopPropagation(); }
     };
     const writing: Session = {
-      element, path, initial: element.innerHTML, original: serialize(element), required: kind === "heading", composing: false,
+      element, path, initial: element.innerHTML, original: serialize(element), required: kind === "heading" || kind === "list-item", composing: false,
       dispose: () => {
         doc.removeEventListener("selectionchange", remember);
         element.removeEventListener("paste", paste);

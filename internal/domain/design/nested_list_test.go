@@ -1,0 +1,43 @@
+package design
+
+import (
+	"strings"
+	"testing"
+)
+
+func listDepthFixture(levels int) Node {
+	list := Node{Type: NodeList, Props: map[string]string{"marker": "dash"},
+		Children: []Node{{Type: NodeListItem, Props: map[string]string{"text": "Plain words"}}}}
+	if levels > 1 {
+		list.Children[0].Children = []Node{listDepthFixture(levels - 1)}
+	}
+	return list
+}
+
+func TestNativeListNestingAndIndicatorVocabulary(t *testing.T) {
+	d := load(t, "simple")
+	at := len(d.Pages[0].Nodes)
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, listDepthFixture(6))
+	if err := d.Validate(); err != nil {
+		t.Fatalf("six native levels, default text and dash indicators must work: %v", err)
+	}
+	d.Pages[0].Nodes[at] = listDepthFixture(7)
+	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "six levels") {
+		t.Fatalf("seventh level must be rejected: %v", err)
+	}
+	d.Pages[0].Nodes[at] = listDepthFixture(1)
+	root := &d.Pages[0].Nodes[at]
+	root.Children[0].Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Wrong child"}}}
+	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "only contain list nodes") {
+		t.Fatalf("an item must not accept arbitrary rich block children: %v", err)
+	}
+	root.Children[0].Children = nil
+	root.Props = map[string]string{"ordered": "true", "start": "4", "numberStyle": "upper-roman", "reversed": "true"}
+	if err := d.Validate(); err != nil {
+		t.Fatalf("valid native numbering was rejected: %v", err)
+	}
+	root.Props["numberStyle"] = "url(evil)"
+	if err := d.Validate(); err == nil {
+		t.Fatal("arbitrary style injection must be rejected")
+	}
+}

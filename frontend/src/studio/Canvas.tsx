@@ -1,3 +1,4 @@
+import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -20,7 +21,7 @@ const GRID_STEP = 24;
 const overlayCSS = `
 @media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
 [data-studiora] { cursor: pointer; }
-[data-studiora][data-canvas-writing], [data-studiora][data-canvas-writing] * { cursor: text; }
+[data-canvas-writing], [data-canvas-writing] * { cursor: text; }
 [data-studiora]:hover, [data-studiora-host-hovered] { outline: 1px dashed #3858e9; outline-offset: 1px; }
 [data-studiora-selected] { outline: 2px solid #3858e9 !important; outline-offset: 2px; }
 [data-move-target="inside"] { outline: 3px solid #3858e9 !important; outline-offset: -2px; }
@@ -70,6 +71,7 @@ export function Canvas(props: {
   placeGuide?: MutableRefObject<((axis: keyof Guides) => void) | undefined>;
   onSelect: (path: string) => void;
   onCommitText?: (path: string, value: WritingValue) => void;
+  onListLevel?: (path: string, direction: ListLevelDirection) => string | undefined;
   onOpenWriting?: (path: string) => void;
   textCommand?: CanvasTextCommand;
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
@@ -113,6 +115,7 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const continueListWriting = useRef("");
   const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
   const writingRef = useRef(writing);
   writingRef.current = writing;
@@ -121,9 +124,10 @@ export function Canvas(props: {
     const shown = appliedView.current;
     if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view) return;
     const node = getNode(live.design, path), rendered = getNode(shown.design, path);
-    const el = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
+    const host = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
+    const el = node?.type === "list-item" ? host?.querySelector<HTMLElement>(":scope > [data-studiora-list-copy]") : host;
     if (!el || !node || node.type !== rendered?.type || node.props?.text !== rendered.props?.text ||
-      node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6")) return;
+      node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6,[data-studiora-list-copy]")) return;
     setContext(null);
     if (hostInput) live.onOpenWriting?.(path);
     else writingRef.current.begin(el, path, node.type, text("writing.text"), at);
@@ -288,8 +292,19 @@ export function Canvas(props: {
       openContext(path, event.clientX, event.clientY);
     };
     const shortcut = (event: KeyboardEvent) => {
-      if (writingRef.current.session.current) {
-        if (event.key === "Escape" && !event.isComposing && !writingRef.current.session.current.composing) {
+      const session = writingRef.current.session.current;
+      if (session) {
+        if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing && !session.composing) {
+          const live = current.current;
+          const direction = event.shiftKey ? "outdent" : "indent";
+          if (live.onListLevel && canChangeListLevel(live.design, session.path, direction)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (writingRef.current.finish()) continueListWriting.current = live.onListLevel(session.path, direction) ?? "";
+            return;
+          }
+        }
+        if (event.key === "Escape" && !event.isComposing && !session.composing) {
           event.preventDefault();
           event.stopPropagation();
           writingRef.current.finish(true, true);
@@ -365,6 +380,11 @@ export function Canvas(props: {
         applyDirection(doc);
         if (previous && (previous.pageId !== draft.pageId || previous.view !== draft.view)) win.scrollTo(0, 0);
         appliedView.current = draft;
+        if (continueListWriting.current) {
+          const path = continueListWriting.current;
+          continueListWriting.current = "";
+          if (path === next.selected) startRef.current(path);
+        }
         mark(doc, revealNext.current);
         revealNext.current = false;
         requestMeasure.current?.();
@@ -411,7 +431,8 @@ export function Canvas(props: {
     const before = getNode(previous.design, path), after = getNode(design, path);
     if (!after || before?.type !== after.type || !["heading", "paragraph", "list-item"].includes(after.type) ||
       before.props?.rich || after.props?.rich || before.props?.text === after.props?.text) return;
-    const el = document.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
+    const original = document.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
+    const el = after.type === "list-item" ? original?.querySelector(":scope > [data-studiora-list-copy]") : original;
     if (el && !el.children.length) {
       el.textContent = after.props?.text ?? "";
       requestMeasure.current?.();

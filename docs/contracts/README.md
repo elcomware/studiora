@@ -578,3 +578,20 @@ The editor offers an undoable resize. It never truncates populated/styled
 cells: the author can cancel or retain displaced cells nested in their
 nearest remaining cell. Conversion to an ordinary Group layout removes
 only grid markers/dimensions and keeps the nested authored content.
+
+### Nested list nodes and indicators
+
+A List still contains only List Item children. A List Item may additionally
+contain one or more List nodes, rendered after that item's own rich text and
+inside its native `li`. The complete tree is capped at six List levels.
+Indent/outdent move authored nodes rather than serializing a second copy of
+their text; outdent keeps following nested siblings in reading order. The
+canvas edits only the selected item's inline text, not its nested content.
+Ordinary Tab navigation outside an active canvas writing session is unchanged.
+
+Unordered Lists may choose one of the allowlisted native or fixed glyph
+markers. Arrow and chevron follow the inline direction. Ordered Lists may
+store a typed numbering style, start and reversal without a script;
+unordered lists may retain numbering preferences without rendering them.
+WordPress/WooCommerce use nested editable core List/List Item blocks,
+including native numbering; Drupal reports the authored list as omitted.

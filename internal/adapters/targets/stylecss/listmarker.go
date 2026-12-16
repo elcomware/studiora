@@ -24,7 +24,7 @@ func ListMarkerClass(n design.Node) string {
 // custom markup, external icon font, asset, script, or user-provided CSS.
 func ListMarkerCSS() string {
 	var b strings.Builder
-	glyphs := map[string]string{"arrow": "→", "check": "✓", "star": "★", "diamond": "◆"}
+	glyphs := map[string]string{"arrow": "→", "check": "✓", "star": "★", "diamond": "◆", "dash": "–", "chevron": "›", "cross": "×"}
 	for _, marker := range design.ListMarkers {
 		value := marker
 		if glyph := glyphs[marker]; glyph != "" {
@@ -32,6 +32,15 @@ func ListMarkerCSS() string {
 		}
 		fmt.Fprintf(&b, "ul.%s%s > li { list-style-type: %s; }\n", markerPrefix, marker, value)
 	}
-	b.WriteString("ul.studiora-marker-arrow:dir(rtl) > li { list-style-type: \"←  \"; }\n")
+	b.WriteString("ul.studiora-marker-arrow:dir(rtl) > li { list-style-type: \"←  \"; }\nul.studiora-marker-chevron:dir(rtl) > li { list-style-type: \"‹  \"; }\n")
 	return b.String()
+}
+
+// ListNumberStyle is a known CSS/Gutenberg numbering value, never author CSS.
+func ListNumberStyle(n design.Node) string {
+	style := n.Prop("numberStyle")
+	if n.Type != design.NodeList || n.Prop("ordered") != "true" || style == "decimal" || !slices.Contains(design.ListNumberStyles, style) {
+		return ""
+	}
+	return style
 }

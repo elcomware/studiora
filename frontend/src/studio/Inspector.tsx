@@ -93,7 +93,8 @@ export function NodeInspector(props: {
   const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
-    !(ready.boxStyles && node.type === "group" && field.key === "justify")) ?? [];
+    !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
+    !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
   const gridSize = gridSizeOf(node);
   const layoutFields = fieldsFor("layout").filter(field => !gridSize || field.key !== "layout");

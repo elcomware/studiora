@@ -29,8 +29,14 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 	tag, start := "ul", ""
 	if n.Prop("ordered") == "true" {
 		tag = "ol"
-		if s := n.Prop("start"); s != "" && s != "1" {
-			start = ` start="` + esc(s) + `"`
+		if n.Prop("reversed") == "true" {
+			start = " reversed"
+		}
+		if numberStyle := stylecss.ListNumberStyle(n); numberStyle != "" {
+			start += ` style="list-style-type:` + esc(numberStyle) + `"`
+		}
+		if s := n.Prop("start"); s != "" && (s != "1" || n.Prop("reversed") == "true") {
+			start += ` start="` + esc(s) + `"`
 		}
 	}
 	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n)), start, m)
@@ -38,7 +44,17 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 		if design.SectionSampleCopy(c) && !r.src.Preview {
 			continue
 		}
-		r.w("<li%s%s>%s</li>", classAttr(styleClass(c)), r.nodeAttrs(fmt.Sprintf("%s/%d", np, i), c), richText(c))
+		at := fmt.Sprintf("%s/%d", np, i)
+		r.w("<li%s%s>", classAttr(styleClass(c)), r.nodeAttrs(at, c))
+		if r.src.Preview {
+			r.w("<span data-studiora-list-copy>%s</span>", richText(c))
+		} else {
+			r.w("%s", richText(c))
+		}
+		if len(c.Children) > 0 {
+			r.nodes(at, c.Children)
+		}
+		r.w("</li>")
 	}
 	r.w("</%s>", tag)
 }

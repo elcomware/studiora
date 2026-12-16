@@ -1,3 +1,4 @@
+import { changeListLevel } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
@@ -8,7 +9,7 @@ import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } fro
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
-import { Canvas, type Guides } from "./Canvas";
+import type { Guides } from "./Canvas";
 import { moveWorkspaceFocus } from "./workspaceFocus";
 import { useRovingButtons } from "./rovingButtons";
 import { sameMeasurement, type RenderedElement } from "./measurements";
@@ -63,6 +64,7 @@ import { applySectionFrame, insertSection, sectionSelection } from "./sectionMod
 const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
 const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
+const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
 const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
@@ -1113,6 +1115,7 @@ export function Studio(props: StudioProps) {
               </div>
             )}
             {page ? (
+              <Suspense fallback={<p className="muted canvas-empty" role="status">{text("project.loading")}</p>}>
               <Canvas
                 key={ws.manifest.id}
                 projectID={ws.manifest.id}
@@ -1127,6 +1130,13 @@ export function Studio(props: StudioProps) {
                 placeGuide={placeGuide}
                 onSelect={setSelected}
                 onCommitText={applyText}
+                onListLevel={(path, direction) => {
+                  const current = docRef.current;
+                  const result = current && changeListLevel(current, path, direction);
+                  if (!result) return;
+                  edit(result.doc, result.path);
+                  return result.path;
+                }}
                 onOpenWriting={(path) => {
                   const node = docRef.current && getNode(docRef.current, path);
                   if (node && richTypes.has(node.type)) setTextDraft({ path, node });
@@ -1146,6 +1156,7 @@ export function Studio(props: StudioProps) {
                 onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
                 rtl={rtlPreview}
               />
+              </Suspense>
             ) : (
               <p className="muted canvas-empty">{text("studio.addPageFirst")}</p>
             )}
