@@ -27,6 +27,13 @@ func ImageTextClasses(n design.Node) string {
 		if share := n.Prop("imageTextShare"); design.ValidImageTextShare(share) {
 			classes = append(classes, "image-text-share-"+share)
 		}
+		if mode == "behind" {
+			for _, option := range [][2]string{{"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
+				if value := n.ImageTextBehindOption(option[0]); value != "" {
+					classes = append(classes, "image-text-"+option[1]+"-"+value)
+				}
+			}
+		}
 	}
 	return strings.Join(classes, " ")
 }
@@ -106,9 +113,29 @@ const imageTextCSS = `
   .studiora-image-text.image-text-behind > .studiora-image-text-media,
   .studiora-image-text.image-text-behind > .studiora-image-text-copy { grid-area: cover; }
   .studiora-image-text.image-text-behind > .studiora-image-text-copy {
-    z-index: 1; justify-self: start; margin: 1rem 1rem 2.5rem;
+    z-index: 1; margin: 1rem 1rem 2.5rem;
     max-inline-size: min(34rem,calc(100% - 2rem)); padding: 1rem 1.25rem;
-    background: #171a1ff2; color: white;
+    background: rgba(23,26,31,var(--studiora-behind-opacity,0.9490196)); color: white;
+    justify-self: var(--studiora-behind-side,start);
+  }
+  .image-text-behind.image-text-opacity-85 { --studiora-behind-opacity: 0.85; }
+  .image-text-behind.image-text-opacity-90 { --studiora-behind-opacity: 0.9; }
+  .image-text-behind.image-text-opacity-95 { --studiora-behind-opacity: 0.95; }
+  .image-text-behind.image-text-opacity-100 { --studiora-behind-opacity: 1; }
+  .image-text-behind.image-text-side-start { --studiora-behind-side: start; }
+  .image-text-behind.image-text-side-center { --studiora-behind-side: center; }
+  .image-text-behind.image-text-side-end { --studiora-behind-side: end; }
+  .image-text-behind.image-text-focal-center { --studiora-behind-focal: center center; }
+  .image-text-behind.image-text-focal-top-left { --studiora-behind-focal: left top; }
+  .image-text-behind.image-text-focal-top { --studiora-behind-focal: center top; }
+  .image-text-behind.image-text-focal-top-right { --studiora-behind-focal: right top; }
+  .image-text-behind.image-text-focal-left { --studiora-behind-focal: left center; }
+  .image-text-behind.image-text-focal-right { --studiora-behind-focal: right center; }
+  .image-text-behind.image-text-focal-bottom-left { --studiora-behind-focal: left bottom; }
+  .image-text-behind.image-text-focal-bottom { --studiora-behind-focal: center bottom; }
+  .image-text-behind.image-text-focal-bottom-right { --studiora-behind-focal: right bottom; }
+  .studiora-image-text.image-text-behind[class*="image-text-focal-"] > .studiora-image-text-media img {
+    aspect-ratio: 16 / 9; object-fit: cover; object-position: var(--studiora-behind-focal,center);
   }
   .studiora-image-text.image-text-behind > .studiora-image-text-copy :is(h1,h2,h3,h4,p,a:not(.wp-block-button__link)) { color: inherit; }
   .studiora-image-text.image-text-overlap {
@@ -130,6 +157,10 @@ const imageTextCSS = `
   .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: contents; }
 }
 @container studiora-image-text (max-width: 28.5rem) {
+  .studiora-image-text.image-text-behind[class*="image-text-focal-"] > .studiora-image-text-media img {
+    aspect-ratio: auto; object-fit: fill;
+  }
+
   .studiora-image-text:is(.image-text-left,.image-text-right) > :is(.studiora-image-text-media,.studiora-image-text-copy) { flex-basis: 100%; }
   .studiora-image-text.image-text-wrap > .studiora-image-text-media { float: none; inline-size: 100%; margin-inline-end: 0; }
   .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: block; }

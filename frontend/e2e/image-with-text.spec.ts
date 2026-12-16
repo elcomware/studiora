@@ -87,12 +87,29 @@ test("rearranges an authored image and copy with seven layouts without replacing
   await share.press("ArrowLeft");
   await expect(share).toHaveValue("59");
 
+  // A real pointer drag is one edit, not an undo entry for every movement.
+  const handle = (await share.boundingBox())!;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(handle.x + handle.width * 0.725, y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width * 0.95, y, { steps: 10 });
+  await page.mouse.up();
+  const dragged = Number(await share.inputValue());
+  expect(dragged).toBeGreaterThanOrEqual(64);
+  expect(dragged).toBeLessThanOrEqual(70);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(share).toHaveValue("59");
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(share).toHaveValue(String(dragged));
+
   await page.getByRole("tab", { name: "View", exact: true }).click();
   await clickRibbonCommand(page, "view-device-mobile", "Preview sizes");
   await expect.poll(async () => (await copy.boundingBox())!.y > (await media.boundingBox())!.y).toBe(true);
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(section).toHaveClass(/image-text-right/);
+  await heading.click();
+  await expect(share).toHaveValue(String(dragged));
   await expect(image).toHaveAttribute("src", "https://example.com/feature.png");
   await expect(media.getByText("The same caption", { exact: true })).toBeVisible();
   await expect(heading).toHaveText("An authored heading");
@@ -120,5 +137,54 @@ test("the French layout strip and keyboard remain usable at laptop widths", asyn
     await wrap.press("Enter");
     await expect(section).toHaveClass(/image-text-wrap/);
     await expect(strip.getByRole("slider", { name: "Proportion de l’image", exact: true })).toBeEnabled();
+    await strip.getByRole("button", { name: "Image en arrière-plan", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const behind = strip.getByRole("group", { name: "Options de l’image en arrière-plan", exact: true });
+    await expect(behind.getByRole("combobox", { name: "Opacité du fond du texte" })).toBeInViewport();
+    await expect(behind.getByRole("combobox", { name: "Position du texte" })).toBeInViewport();
+    const focal = behind.getByRole("combobox", { name: "Point focal de l’image" });
+    await expect(focal).toBeInViewport();
+    await focal.selectOption("center");
   }
+});
+
+test("behind-image controls keep the authored picture and copy while positioning a readable overlay", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await page.route("https://example.com/cover.png", route => route.fulfill({ contentType: "image/png", body: photo }));
+  await createProject(page, "Behind-image controls");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
+  const bar = page.getByRole("group", { name: "Image and text layout" });
+  const panel = bar.getByRole("group", { name: "Image-behind settings", exact: true });
+  await expect(panel).toHaveCount(0);
+  const canvas = page.frameLocator("iframe.canvas");
+  const section = canvas.locator(".studiora-image-text");
+  const cover = section.locator(".studiora-image-text-media");
+  await cover.locator('[data-studiora-placeholder="missing-picture"]').click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Image", exact: true }).selectOption("__url");
+  await inspector.getByRole("textbox", { name: "Image web address" }).fill("https://example.com/cover.png");
+  await inspector.getByRole("textbox", { name: "Alternative text", exact: true }).fill("Unchanged cover image");
+  await inspector.getByRole("textbox", { name: "Caption", exact: true }).fill("Uncropped caption");
+  const image = cover.getByRole("img", { name: "Unchanged cover image" });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveCSS("object-fit", "fill");
+  await bar.getByRole("button", { name: "Image behind", exact: true }).click();
+  await expect(panel.getByRole("combobox", { name: "Copy panel opacity", exact: true })).toHaveValue("");
+  await panel.getByRole("combobox", { name: "Copy panel opacity", exact: true }).selectOption("85");
+  await panel.getByRole("combobox", { name: "Text placement", exact: true }).selectOption("end");
+  await panel.getByRole("combobox", { name: "Image focal point", exact: true }).selectOption("top-right");
+  await expect(section.locator(".studiora-image-text-copy")).toHaveCSS("justify-self", "end");
+  await expect(section.locator(".studiora-image-text-copy")).toHaveCSS("background-color", "rgba(23, 26, 31, 0.85)");
+  await expect(image).toHaveCSS("object-fit", "cover");
+  await expect(image).toHaveCSS("object-position", "100% 0%");
+  await expect(cover.getByText("Uncropped caption")).toBeVisible();
+  await page.getByRole("group", { name: "Canvas width" }).getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(image).toHaveCSS("object-fit", "fill");
+  await expect(cover.getByText("Uncropped caption")).toBeVisible();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await section.locator(".studiora-image-text-copy").getByRole("heading").click();
+  await expect(panel.getByRole("combobox", { name: "Image focal point", exact: true })).toHaveValue("top-right");
 });

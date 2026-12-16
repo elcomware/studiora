@@ -7,6 +7,22 @@ import (
 
 var imageTextLayouts = []string{"", "left", "right", "top", "bottom", "behind", "overlap", "wrap"}
 
+var imageTextBehindOptions = map[string][]string{
+	"imageTextOpacity": {"", "85", "90", "95", "100"},
+	"imageTextSide":    {"", "start", "center", "end"},
+	"imageTextFocal":   {"", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"},
+}
+
+// ImageTextBehindOption returns a nonempty allowlisted value from the
+// existing design. Renderers call it before forming a CSS class.
+func (n Node) ImageTextBehindOption(key string) string {
+	raw := n.Prop(key)
+	if raw == "" || !slices.Contains(imageTextBehindOptions[key], raw) {
+		return ""
+	}
+	return raw
+}
+
 func ValidImageTextShare(raw string) bool {
 	n, err := strconv.Atoi(raw)
 	return err == nil && n >= 30 && n <= 70 && strconv.Itoa(n) == raw

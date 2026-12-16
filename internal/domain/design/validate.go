@@ -375,6 +375,11 @@ func (v *validator) node(path string, n Node, sc scope) {
 				v.add(path, "%v", err)
 			}
 		}
+		for _, key := range []string{"imageTextOpacity", "imageTextSide", "imageTextFocal"} {
+			if n.Prop(key) != "" && n.Prop("imageTextLayout") == "" {
+				v.add(path, "%s belongs only to an image and text group", key)
+			}
+		}
 		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
 			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)
 		}

@@ -29,3 +29,19 @@ func TestImageTextLayoutMarkupAndStyles(t *testing.T) {
 		}
 	}
 }
+
+func TestBehindImageControlsCompileWithSourceOrder(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, imagetext.Behind())
+	out := compile(t, ports.Source{Design: d})
+	index := string(out.Files[out.Root+"/index.html"])
+	css := string(out.Files[out.Root+"/studiora.css"])
+	for _, class := range []string{"image-text-opacity-85", "image-text-side-end", "image-text-focal-top-right"} {
+		if !strings.Contains(index, class) || !strings.Contains(css, "."+class) {
+			t.Errorf("author's behind-image choice %s missing from static composition", class)
+		}
+	}
+	if img, copy := strings.Index(index, "An existing image"), strings.Index(index, "An existing heading"); img < 0 || copy < 0 || img >= copy {
+		t.Fatal("static behind-image content is missing or reordered")
+	}
+}

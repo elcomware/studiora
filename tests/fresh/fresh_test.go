@@ -197,8 +197,12 @@ func portableContent(d *design.Document) []string {
 	d.Pages[1].SEO = &design.PageSEO{NoIndex: true}
 	composition := imagetext.Group("right")
 	composition.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
+	cover := imagetext.Behind()
+	cover.Props["anchor"] = "fresh-image-text-behind"
+	cover.Children[0].Children[0].Props["src"] = "assets/studiora-fixture.png"
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		composition,
+		cover,
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{
