@@ -1,0 +1,408 @@
+diff --git a/frontend/e2e/list-markers.spec.ts b/frontend/e2e/list-markers.spec.ts
+index e5bf9a4..e4fef38 100644
+--- a/frontend/e2e/list-markers.spec.ts
++++ b/frontend/e2e/list-markers.spec.ts
+@@ -82,3 +82,52 @@ test("palette and relative marker size do not restyle list copy or renumber an o
+   await expect(numbered).toHaveAttribute("start","7");
+   expect((await numbered.getByRole("listitem").first().evaluate(actual)).markerColor).toBe(css.markerColor);
+ });
++
++test("marker gap moves list text inward without moving the list edge or renumbering in LTR and RTL", async ({ page }) => {
++  await page.setViewportSize({width:1440,height:960});
++  await page.goto("/");
++  await createProject(page, "Independent marker gap");
++  await page.getByRole("tab", {name:"Elements",exact:true}).click();
++  await page.locator('[data-command="insert-list"]').click();
++  const inspector = page.getByRole("complementary", {name:"Inspector"});
++  const tabs = inspector.getByRole("tablist", {name:"Element properties"});
++  await tabs.getByRole("tab", {name:"Content",exact:true}).click();
++  await inspector.getByLabel("Numbered", {exact:true}).selectOption("true");
++  await inspector.getByLabel("Start at", {exact:true}).fill("7");
++  await tabs.getByRole("tab", {name:"Appearance",exact:true}).click();
++  const gap = inspector.getByRole("combobox", {name:"Space after marker",exact:true});
++  const canvas = page.frameLocator("iframe.canvas");
++  const list = canvas.locator("ol.list");
++  const item = list.getByRole("listitem").first();
++  const measure = (el: Element) => {
++    const style = getComputedStyle(el), itemBox = el.getBoundingClientRect();
++    const range = el.ownerDocument.createRange();
++    range.selectNodeContents(el);
++    const text = range.getBoundingClientRect();
++    return { font: parseFloat(style.fontSize), inward: style.direction === "rtl" ? itemBox.right - text.right : text.left - itemBox.left,
++      direction:style.direction, left: itemBox.left, right: itemBox.right };
++  };
++  await expect(gap).toBeVisible();
++  const baseline = await item.evaluate(measure);
++  await gap.selectOption("wide");
++  await expect(list).toHaveClass(/studiora-marker-gap-wide/);
++  await expect(list).toHaveAttribute("start","7");
++  const spaced = await item.evaluate(measure);
++  expect(spaced.left).toBeCloseTo(baseline.left,1);
++  expect(spaced.inward - baseline.inward).toBeCloseTo(baseline.font * 0.5,1);
++  expect(spaced.font).toBe(baseline.font);
++  await page.getByRole("tab", {name:"View",exact:true}).click();
++  await page.locator('[data-command="view-rtl"]').click();
++  await expect.poll(async () => (await item.evaluate(measure)).direction).toBe("rtl");
++  const spacedRTL = await item.evaluate(measure);
++  await gap.selectOption("");
++  await expect(list).not.toHaveClass(/studiora-marker-gap-/);
++  const normalRTL = await item.evaluate(measure);
++  expect(spacedRTL.right).toBeCloseTo(normalRTL.right,1);
++  expect(spacedRTL.inward - normalRTL.inward).toBeCloseTo(normalRTL.font * 0.5,1);
++  await gap.selectOption("wide");
++  await expect(page.getByText("All changes saved")).toBeVisible();
++  await page.reload();
++  await expect(list).toHaveClass(/studiora-marker-gap-wide/);
++  await expect(list).toHaveAttribute("start","7");
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 8e41327..01b5db1 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -16,11 +16,12 @@ assert.match(postID, /^\d+$/);
+       await item.waitFor({ state: "visible" });
+       const colors = await item.evaluate((element) => {
+         const copy = getComputedStyle(element), marker = getComputedStyle(element, "::marker");
+-        return [copy.color, marker.color, parseFloat(marker.fontSize) / parseFloat(copy.fontSize)];
++        return [copy.color, marker.color, parseFloat(marker.fontSize) / parseFloat(copy.fontSize), parseFloat(copy.paddingInlineStart) / parseFloat(copy.fontSize)];
+       });
+       assert.notEqual(colors[0], colors[1], "normal text must not inherit the marker colour");
+       assert.equal(colors[1], "rgb(56, 88, 233)", "stock WordPress marker must use the theme palette");
+       assert.ok(Math.abs(colors[2] - 1.25) < 0.01, "stock WordPress marker size must remain relative to normal text");
++      assert.ok(Math.abs(colors[3] - 0.5) < 0.01, "stock WordPress adds the relative list marker gap without replacing native markers");
+     };
+     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+     await assertMarkerAppearance();
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 6877e46..ba412ec 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -922,6 +922,9 @@ export const english = {
+   "list.marker.normalSize": "Normal",
+   "list.marker.compact": "Compact",
+   "list.marker.large": "Large",
++  "list.marker.gap": "Space after marker",
++  "list.marker.gapSmall": "A little more",
++  "list.marker.gapWide": "More space",
+   "list.marker.default": "Theme default",
+   "list.marker.disc": "●  Filled dot",
+   "list.marker.circle": "○  Hollow circle",
+@@ -2083,6 +2086,9 @@ export const french: Record<Message, string> = {
+   "list.marker.normalSize": "Normale",
+   "list.marker.compact": "Compacte",
+   "list.marker.large": "Grande",
++  "list.marker.gap": "Espace après le marqueur",
++  "list.marker.gapSmall": "Un peu plus",
++  "list.marker.gapWide": "Plus d’espace",
+   "list.marker.default": "Par défaut (thème)",
+   "list.marker.disc": "●  Point plein",
+   "list.marker.circle": "○  Cercle vide",
+diff --git a/frontend/src/studio/ListMarkerField.tsx b/frontend/src/studio/ListMarkerField.tsx
+index 55a5e3d..c41fe9e 100644
+--- a/frontend/src/studio/ListMarkerField.tsx
++++ b/frontend/src/studio/ListMarkerField.tsx
+@@ -16,9 +16,9 @@ export const listMarkerOptions = [
+   ["diamond", "list.marker.diamond"],
+ ] as const;
+ 
+-export function ListMarkerField({ value, ordered, color, scale, colors, onChange }: {
+-  value: string; ordered: boolean; color: string; scale: string; colors: Doc["tokens"]["colors"];
+-  onChange: (key: "marker" | "markerColor" | "markerScale", value: string) => void;
++export function ListMarkerField({ value, ordered, color, scale, gap, colors, onChange }: {
++  value: string; ordered: boolean; color: string; scale: string; gap: string; colors: Doc["tokens"]["colors"];
++  onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap", value: string) => void;
+ }) {
+   const id = useId();
+   const { text } = useText();
+@@ -48,5 +48,13 @@ export function ListMarkerField({ value, ordered, color, scale, colors, onChange
+         <option value="large">{text("list.marker.large")}</option>
+       </select>
+     </div>
++    <div className="field compact">
++      <label htmlFor={`${id}-gap`}>{text("list.marker.gap")}</label>
++      <select id={`${id}-gap`} value={gap} onChange={event => onChange("markerGap", event.currentTarget.value)}>
++        <option value="">{text("list.marker.default")}</option>
++        <option value="small">{text("list.marker.gapSmall")}</option>
++        <option value="wide">{text("list.marker.gapWide")}</option>
++      </select>
++    </div>
+   </>);
+ }
+diff --git a/frontend/src/studio/StyleEditor.tsx b/frontend/src/studio/StyleEditor.tsx
+index d666847..996de88 100644
+--- a/frontend/src/studio/StyleEditor.tsx
++++ b/frontend/src/studio/StyleEditor.tsx
+@@ -61,7 +61,8 @@ export function StyleEditor(props: {
+               open={inspector.view.folds.listMarker ?? true}
+               onOpen={(open) => inspector.onView({ folds: { listMarker: open } })}>
+               <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
+-                color={node.props?.markerColor ?? ""} scale={node.props?.markerScale ?? ""} colors={doc.tokens.colors}
++                color={node.props?.markerColor ?? ""} scale={node.props?.markerScale ?? ""}
++                gap={node.props?.markerGap ?? ""} colors={doc.tokens.colors}
+                 onChange={(key, value) => props.onChange(setProp(doc, path, key, value))} />
+             </PropertySection>
+           ),
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 6ca18c5..2db3256 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -47,9 +47,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
+ 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})
+ 			}
+-			if node.Type == design.NodeList && (node.Prop("markerColor") != "" || node.Prop("markerScale") != "") {
++			if node.Type == design.NodeList && (node.Prop("markerColor") != "" || node.Prop("markerScale") != "" || node.Prop("markerGap") != "") {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-marker-theme-only",
+-					Message: "Drupal theme export does not install this authored list or its marker colour and size."})
++					Message: "Drupal theme export does not install this authored list or its marker colour, size and spacing."})
+ 			}
+ 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
+diff --git a/internal/adapters/targets/drupal/target_test.go b/internal/adapters/targets/drupal/target_test.go
+index 312bc79..ba3cedf 100644
+--- a/internal/adapters/targets/drupal/target_test.go
++++ b/internal/adapters/targets/drupal/target_test.go
+@@ -111,10 +111,10 @@ func TestDrupalReportsFAQAsOmittedContent(t *testing.T) {
+ }
+ 
+ func TestDrupalReportsThatAuthoredMarkerAppearanceIsThemeOnly(t *testing.T) {
+-	n := design.Node{Type: design.NodeList, Props: map[string]string{"markerColor": "accent", "markerScale": "large"}}
++	n := design.Node{Type: design.NodeList, Props: map[string]string{"markerGap": "wide"}}
+ 	d := &design.Document{Pages: []design.Page{{ID: "home", Nodes: []design.Node{n}}}}
+ 	for _, issue := range (Target{}).Compatibility(ports.Source{Kind: project.KindSite, Design: d}) {
+-		if issue.Path == "page:home/0" && issue.Code == "list-marker-theme-only" && issue.Disposition == "omitted" {
++		if issue.Path == "page:home/0" && issue.Code == "list-marker-theme-only" && issue.Disposition == "omitted" && strings.Contains(issue.Message, "spacing") {
+ 			return
+ 		}
+ 	}
+diff --git a/internal/adapters/targets/html/list_appearance_test.go b/internal/adapters/targets/html/list_appearance_test.go
+index 3eb4890..2592e2c 100644
+--- a/internal/adapters/targets/html/list_appearance_test.go
++++ b/internal/adapters/targets/html/list_appearance_test.go
+@@ -11,18 +11,18 @@ import (
+ func TestListMarkerAppearanceIsPublishedOnNativeNumbers(t *testing.T) {
+ 	d := loadStarter(t, "simple")
+ 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
+-		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large"},
++		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"},
+ 		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Read my unstyled words"}}},
+ 	})
+ 	site := compile(t, ports.Source{Design: d})
+ 	page := string(site.Files["site/index.html"])
+ 	css := string(site.Files["site/studiora.css"])
+-	for _, want := range []string{`<ol class="list studiora-marker-color-accent studiora-marker-size-large" start="7">`, ">Read my unstyled words</li>"} {
++	for _, want := range []string{`<ol class="list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide" start="7">`, ">Read my unstyled words</li>"} {
+ 		if !strings.Contains(page, want) {
+ 			t.Errorf("export lost native markup %q", want)
+ 		}
+ 	}
+-	for _, want := range []string{".studiora-marker-color-accent > li::marker { color: var(--color-accent); }", ".studiora-marker-size-large > li::marker { font-size: 1.25em; }"} {
++	for _, want := range []string{".studiora-marker-color-accent > li::marker { color: var(--color-accent); }", ".studiora-marker-size-large > li::marker { font-size: 1.25em; }", ".studiora-marker-gap-wide > li { padding-inline-start: 0.5em; }"} {
+ 		if !strings.Contains(css, want) {
+ 			t.Errorf("export lost scoped marker style %q", want)
+ 		}
+diff --git a/internal/adapters/targets/stylecss/listmarker.go b/internal/adapters/targets/stylecss/listmarker.go
+index 59c01b1..bf59ada 100644
+--- a/internal/adapters/targets/stylecss/listmarker.go
++++ b/internal/adapters/targets/stylecss/listmarker.go
+@@ -40,6 +40,7 @@ func ListMarkerCSS() string {
+ 
+ var markerToneSlug = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
+ var markerSizes = map[string]string{"compact": "0.85em", "large": "1.25em"}
++var markerGaps = map[string]string{"small": "0.25em", "wide": "0.5em"}
+ 
+ func listMarkerTone(n design.Node, t design.Tokens) string {
+ 	if n.Type != design.NodeList {
+@@ -59,6 +60,13 @@ func listMarkerSize(n design.Node) string {
+ 	return ""
+ }
+ 
++func listMarkerGap(n design.Node) string {
++	if value := n.Prop("markerGap"); n.Type == design.NodeList && markerGaps[value] != "" {
++		return value
++	}
++	return ""
++}
++
+ // ListMarkerAppearanceClass keeps native bullets/numbers and styles only
+ // their presentation, independent of the list's text styles or glyph choice.
+ func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
+@@ -69,6 +77,9 @@ func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
+ 	if size := listMarkerSize(n); size != "" {
+ 		classes = append(classes, markerPrefix+"size-"+size)
+ 	}
++	if gap := listMarkerGap(n); gap != "" {
++		classes = append(classes, markerPrefix+"gap-"+gap)
++	}
+ 	return strings.Join(classes, " ")
+ }
+ 
+@@ -78,7 +89,7 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
+ 	if d == nil {
+ 		return ""
+ 	}
+-	tones, sizes := map[string]bool{}, map[string]bool{}
++	tones, sizes, gaps := map[string]bool{}, map[string]bool{}, map[string]bool{}
+ 	var inspect func([]design.Node)
+ 	inspect = func(nodes []design.Node) {
+ 		for _, n := range nodes {
+@@ -88,6 +99,9 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
+ 			if size := listMarkerSize(n); size != "" {
+ 				sizes[size] = true
+ 			}
++			if gap := listMarkerGap(n); gap != "" {
++				gaps[gap] = true
++			}
+ 			inspect(n.Children)
+ 		}
+ 	}
+@@ -109,6 +123,11 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
+ 	for _, size := range slices.Sorted(maps.Keys(sizes)) {
+ 		fmt.Fprintf(&b, ".%ssize-%s > li::marker { font-size: %s; }\n", markerPrefix, size, markerSizes[size])
+ 	}
++	// Native outside markers keep their position; only the item's text
++	// content moves inward. Logical padding mirrors correctly in RTL.
++	for _, gap := range slices.Sorted(maps.Keys(gaps)) {
++		fmt.Fprintf(&b, ".%sgap-%s > li { padding-inline-start: %s; }\n", markerPrefix, gap, markerGaps[gap])
++	}
+ 	return b.String()
+ }
+ 
+diff --git a/internal/adapters/targets/wordpress/list_appearance_test.go b/internal/adapters/targets/wordpress/list_appearance_test.go
+index 509e83a..724883a 100644
+--- a/internal/adapters/targets/wordpress/list_appearance_test.go
++++ b/internal/adapters/targets/wordpress/list_appearance_test.go
+@@ -13,7 +13,7 @@ import (
+ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
+ 	d := loadStarter(t, "simple")
+ 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
+-		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large"},
++		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"},
+ 		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Keep my native list text"}}},
+ 	})
+ 	src := ports.Source{Kind: project.KindSite, Name: "Styled markers", Slug: "marker-site", Design: d}
+@@ -22,7 +22,7 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
+ 		t.Fatalf("expected theme plus portable content: %v", err)
+ 	}
+ 	css := string(bundles[0].Files["marker-site/theme.json"])
+-	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large"} {
++	for _, want := range []string{".studiora-marker-color-accent", "var(--wp--preset--color--accent)", ".studiora-marker-size-large", ".studiora-marker-gap-wide", "padding-inline-start: 0.5em"} {
+ 		if !strings.Contains(css, want) {
+ 			t.Errorf("theme JSON lost scoped marker rule %q", want)
+ 		}
+@@ -43,8 +43,8 @@ func TestListMarkerAppearanceInEditableWordPressContentAndTheme(t *testing.T) {
+ 	}
+ 	checkBlocks(t, "editable marker list", markup)
+ 	for _, want := range []string{
+-		`"className":"studiora-marker-color-accent studiora-marker-size-large"`,
+-		"<!-- wp:list-item", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large">`,
++		`"className":"studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide"`,
++		"<!-- wp:list-item", `<ol start="7" class="wp-block-list studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide">`,
+ 	} {
+ 		if !strings.Contains(markup, want) {
+ 			t.Errorf("editable native export lost %q", want)
+diff --git a/internal/domain/design/nested_list_test.go b/internal/domain/design/nested_list_test.go
+index 9760c98..8e495e4 100644
+--- a/internal/domain/design/nested_list_test.go
++++ b/internal/domain/design/nested_list_test.go
+@@ -47,6 +47,7 @@ func TestListMarkerPaletteAndScaleAreIndependentValidatedSettings(t *testing.T)
+ 	list := listDepthFixture(2)
+ 	list.Props["markerColor"] = "accent"
+ 	list.Props["markerScale"] = "large"
++	list.Props["markerGap"] = "wide"
+ 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
+ 	if err := d.Validate(); err != nil {
+ 		t.Fatalf("valid independent marker appearance: %v", err)
+@@ -61,3 +62,13 @@ func TestListMarkerPaletteAndScaleAreIndependentValidatedSettings(t *testing.T)
+ 		t.Fatalf("unbounded marker sizing must be rejected: %v", err)
+ 	}
+ }
++
++func TestMarkerGapRejectsUnboundedValues(t *testing.T) {
++	d := load(t, "simple")
++	list := listDepthFixture(2)
++	list.Props["markerGap"] = "100vw"
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "not a valid markerGap") {
++		t.Fatalf("marker gap must validate a bounded preset: %v", err)
++	}
++}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 12d8b2f..29d42ce 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -89,6 +89,7 @@ var ListMarkers = []string{"disc", "circle", "square", "dash", "arrow", "chevron
+ const MaxListLevels = 6
+ 
+ var ListMarkerScales = []string{"", "compact", "large"}
++var ListMarkerGaps = []string{"", "small", "wide"}
+ 
+ var ListNumberStyles = []string{"", "decimal", "decimal-leading-zero", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"}
+ 
+@@ -150,7 +151,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+ 		Allowed: map[string][]string{"service": SocialServices}},
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
++	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
+ 		Children: NodeListItem},
+ 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich"}, Allowed: map[string][]string{"sectionSample": {"", "true"}}, Parent: NodeList},
+ 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index f300550..5ffb108 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -5,7 +5,7 @@ package fresh
+ import "studiora/internal/domain/design"
+ 
+ func nestedListFixture() design.Node {
+-	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-nested-list", "marker": "chevron", "markerColor": "accent", "markerScale": "large"}, Children: []design.Node{
++	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-nested-list", "marker": "chevron", "markerColor": "accent", "markerScale": "large", "markerGap": "wide"}, Children: []design.Node{
+ 		{Type: design.NodeListItem, Props: map[string]string{"text": "Parent native list item"}, Children: []design.Node{
+ 			{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true", "numberStyle": "upper-roman"}, Children: []design.Node{
+ 				{Type: design.NodeListItem, Props: map[string]string{"text": "First nested native item"}},
+diff --git a/tests/fresh/verify.sh b/tests/fresh/verify.sh
+index 1de1751..d5cff75 100755
+--- a/tests/fresh/verify.sh
++++ b/tests/fresh/verify.sh
+@@ -280,9 +280,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+     fail "imported native grid groups did not preserve authored reading order"
+   [[ $imported == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
+     fail "imported native nested lists did not preserve authored reading order"
+-  [[ $imported == *'studiora-marker-color-accent studiora-marker-size-large'* ]] ||
+-    fail "the actual portable import lost native list marker colour or size"
+-  pass "native list marker colour and size survived portable import"
++  [[ $imported == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
++    fail "the actual portable import lost native list marker colour, size or spacing"
++  pass "native list marker colour, size and spacing survived portable import"
+   if [[ ${STUDIORA_WP_EDITOR_BROWSER:-0} == 1 ]]; then
+     node "$here/../../frontend/e2e/wordpress-editor-roundtrip.cjs" "http://127.0.0.1:$port" "$imported_id" ||
+       fail "native Image and Details blocks did not round-trip through the block editor"
+@@ -313,9 +313,9 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+     pass "native Grid Groups import, edit, save and reopen in WordPress"
+     [[ $edited == *'id="fresh-nested-list"'*'Parent native list item'*'Edited first nested native item'*'Second nested native item'*'Following native list item'* ]] ||
+       fail "native list words or nesting were lost after WordPress editing"
+-    [[ $edited == *'studiora-marker-color-accent studiora-marker-size-large'* ]] ||
+-      fail "native list marker colour and size did not survive block editor save"
+-    pass "marker colour and size survived actual WordPress block editor save and reopen"
++    [[ $edited == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
++      fail "native list marker colour, size and spacing did not survive block editor save"
++    pass "marker colour, size and spacing survived actual WordPress block editor save and reopen"
+     pass "native nested List and List Item blocks import, edit, save and reopen in WordPress"
+   fi
+   [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
+diff --git a/tests/fresh/woocommerce.sh b/tests/fresh/woocommerce.sh
+index 1345900..c307119 100644
+--- a/tests/fresh/woocommerce.sh
++++ b/tests/fresh/woocommerce.sh
+@@ -77,8 +77,8 @@ pass "WooCommerce renders native Grid Groups in reading order"
+ [[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
+   fail "WooCommerce lost the nested list content or its reading order"
+ pass "WooCommerce renders native nested lists in reading order"
+-[[ $single == *'studiora-marker-color-accent studiora-marker-size-large'* ]] ||
+-  fail "WooCommerce lost native marker colour or size in its theme"
++[[ $single == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
++  fail "WooCommerce lost native marker colour, size or spacing in its theme"
+ pass "WooCommerce storefront kept the authored native list marker styling"
+ 
+ 
