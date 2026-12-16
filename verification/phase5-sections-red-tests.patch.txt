@@ -1,0 +1,103 @@
+diff --git a/frontend/e2e/section-library.spec.ts b/frontend/e2e/section-library.spec.ts
+new file mode 100644
+index 0000000..a212e73
+--- /dev/null
++++ b/frontend/e2e/section-library.spec.ts
+@@ -0,0 +1,57 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import { clickRibbonCommand } from "./fixtures/ribbon";
++
++test.use({ actionTimeout: 8000 });
++
++test("previews a real section without saving, then rearranges it without replacing its edits", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 1000 });
++  await page.goto("/");
++  await createProject(page, "Studio section library");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const ribbon = page.getByRole("tab", { name: "Components", exact: true });
++  await ribbon.click();
++  await clickRibbonCommand(page, "section-library", "Ready-made sections");
++  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
++  const category = dialog.getByRole("combobox", { name: "Category" });
++  await category.selectOption("faq");
++  await dialog.getByRole("radio", { name: "Wide stack", exact: true }).check();
++  const preview = dialog.locator("iframe.template-preview-frame");
++  await expect(preview).toHaveAttribute("sandbox", "allow-same-origin");
++  await expect(preview.contentFrame().getByRole("heading", { name: "Frequently asked questions" })).toBeVisible();
++  await expect(canvas.getByRole("heading", { name: "Frequently asked questions" })).toHaveCount(0);
++  await dialog.getByRole("button", { name: "Phone preview", exact: true }).click();
++  await expect(preview).toHaveCSS("width", "390px");
++  await dialog.getByRole("button", { name: "Original colors", exact: true }).click();
++  await expect(dialog.getByRole("button", { name: "Original colors", exact: true })).toHaveAttribute("aria-pressed", "true");
++  await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
++  await expect(dialog).toBeHidden();
++
++  const section = canvas.locator(".studiora-section");
++  const heading = section.getByRole("heading", { name: "Frequently asked questions" });
++  await expect(heading).toBeVisible();
++  await expect(section.locator("details")).toHaveCount(3);
++  await heading.click();
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Our updated questions");
++  await expect(section.getByRole("heading", { name: "Our updated questions" })).toBeVisible();
++
++  await ribbon.click();
++  await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
++  await expect(dialog).toBeVisible();
++  await dialog.getByRole("radio", { name: "Lead on the left", exact: true }).check();
++  await expect(preview.contentFrame().getByRole("heading", { name: "Our updated questions" })).toBeVisible();
++  await dialog.getByRole("button", { name: "Apply arrangement", exact: true }).click();
++  await expect(section).toHaveClass(/section-frame-left/);
++  await expect(section.locator("details")).toHaveCount(3);
++  await expect(section.getByRole("heading", { name: "Our updated questions" })).toBeVisible();
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(section).toHaveClass(/section-frame-stack/);
++  await expect(section.getByRole("heading", { name: "Our updated questions" })).toBeVisible();
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(section).toHaveClass(/section-frame-left/);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(section).toHaveClass(/section-frame-left/);
++  await expect(section.getByRole("heading", { name: "Our updated questions" })).toBeVisible();
++});
+diff --git a/internal/domain/design/section_preset_test.go b/internal/domain/design/section_preset_test.go
+new file mode 100644
+index 0000000..8e21aff
+--- /dev/null
++++ b/internal/domain/design/section_preset_test.go
+@@ -0,0 +1,34 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestSectionPresetMetadataIsNeutralAndAdditive(t *testing.T) {
++	for _, frame := range []string{"stack", "center", "left", "right", "panel", "band", "compact", "editorial"} {
++		d := load(t, "simple")
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup, Props: map[string]string{
++			"tag": "section", "sectionCategory": "faq", "sectionFrame": frame,
++		}, Children: []Node{
++			{Type: NodeGroup, Props: map[string]string{"sectionSlot": "lead"}, Children: []Node{
++				{Type: NodeHeading, Props: map[string]string{"text": "Editable heading"}},
++			}},
++			{Type: NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []Node{
++				{Type: NodeParagraph, Props: map[string]string{"text": "Editable body"}},
++			}},
++			{Type: NodeGroup, Props: map[string]string{"sectionSlot": "action"}},
++			{Type: NodeParagraph, Props: map[string]string{"text": "An extra block the author added"}},
++		}})
++		if got := issues(t, d); len(got) != 0 {
++			t.Errorf("frame %s was not editable: %v", frame, got)
++		}
++	}
++	for _, key := range []string{"sectionCategory", "sectionFrame", "sectionSlot"} {
++		d := load(t, "simple")
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup, Props: map[string]string{key: "nav>p"}})
++		if got := strings.Join(issues(t, d), " "); !strings.Contains(got, "not a valid "+key) {
++			t.Errorf("invalid %s was not identified: %s", key, got)
++		}
++	}
++}
