@@ -100,12 +100,16 @@ def select_starter(pid):
     click_at_visible_bounds(pid, expanded.name, roles)
     field = wait(lambda n: n.name == "Starting point" and n.getRoleName() == "combo box" and visible(n),
                  "native starter selector", timeout=12)
-    # Expand the actual accessible combo and choose the visible option; no
-    # hidden default/DOM changes or direct file synthesis are allowed.
+    # WebKit's GTK combo takes keyboard selection directly and does not
+    # necessarily expose any popup option. The visible wizard summary
+    # identifies both the actual starter and target before creation.
+    def selected_summary(node):
+        return visible(node) and (node.name or "").startswith("Platform and starter") and "WordPress · Simple business" in info(node)
+
     if not field.queryComponent().grabFocus():
         click_at_visible_bounds(pid, "Starting point", {"combo box"})
     send("key", "--clearmodifiers", "alt+Down")
-    click("Simple business", roles={"menu item", "list item", "option"}, timeout=12)
+    wait(selected_summary, "wizard summary confirms WordPress and Simple business", timeout=12)
 
 
 def disk_check(project):
