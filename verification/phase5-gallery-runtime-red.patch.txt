@@ -1,0 +1,190 @@
+diff --git a/frontend/e2e/gallery-layout.spec.ts b/frontend/e2e/gallery-layout.spec.ts
+new file mode 100644
+index 0000000..880412c
+--- /dev/null
++++ b/frontend/e2e/gallery-layout.spec.ts
+@@ -0,0 +1,110 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import { clickRibbonCommand } from "./fixtures/ribbon";
++
++test.use({ actionTimeout: 8_000 });
++
++test("gallery manages thirty photos and exports a keyboard-operable viewer", async ({ page, context, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1440, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Gallery editorial fixture");
++  const filenames = ["gallery-alpha.png", "gallery-beta.png", "gallery-gamma.png",
++    ...Array.from({ length: 27 }, (_, index) => `gallery-photo-${String(index + 4).padStart(2, "0")}.png`)];
++  const images = await page.evaluate(count => Array.from({ length: count }, (_, index) => {
++    const c = document.createElement("canvas");
++    c.width = 120 + (index % 4) * 26; c.height = 190 - (index % 4) * 25;
++    const context = c.getContext("2d")!;
++    context.fillStyle = `hsl(${index * 37 % 360} 45% 52%)`;
++    context.fillRect(0, 0, c.width, c.height);
++    return c.toDataURL("image/png").split(",")[1]!;
++  }), filenames.length);
++  await page.getByRole("tab", { name: "Elements", exact: true }).click();
++  await page.locator('[data-command="images"]').click();
++  const media = page.getByRole("dialog", { name: "Images and videos" });
++  await media.getByLabel("Image or video files").setInputFiles(images.map((data, index) => ({
++    name: filenames[index], mimeType: "image/png", buffer: Buffer.from(data, "base64"),
++  })));
++  for (const item of filenames) await expect(media.getByRole("listitem").filter({ hasText: item })).toBeVisible();
++  await media.getByRole("button", { name: "Close" }).click();
++  const components = page.getByRole("tab", { name: "Components", exact: true });
++  await components.click();
++  await clickRibbonCommand(page, "section-library", "Ready-made sections");
++  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
++  await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("gallery");
++  const layout = dialog.getByRole("combobox", { name: "Gallery layout", exact: true });
++  await expect(layout.getByRole("option")).toHaveCount(5);
++  for (const name of ["Grid", "Masonry", "Mosaic", "Slider", "Filmstrip"]) await expect(layout.getByRole("option", { name, exact: true })).toHaveCount(1);
++  for (const item of ["alpha", "beta", "gamma"]) {
++    await dialog.getByRole("checkbox", { name: `gallery-${item}.png`, exact: true }).check();
++  }
++  const first = dialog.getByRole("group", { name: "gallery-alpha.png", exact: true });
++  await first.getByRole("textbox", { name: "Caption", exact: true }).fill("A walk in the harbour");
++  await first.getByRole("combobox", { name: "Crop", exact: true }).selectOption("square");
++  await first.getByRole("button", { name: "Move down", exact: true }).click();
++  for (const item of filenames.slice(3)) {
++    await dialog.getByRole("checkbox", { name: item, exact: true }).check();
++  }
++  const preview = dialog.frameLocator("iframe.template-preview-frame");
++  const main = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  for (const [id, label] of [["grid", "Grid"], ["masonry", "Masonry"], ["mosaic", "Mosaic"], ["slider", "Slider"], ["filmstrip", "Filmstrip"]]) {
++    await layout.selectOption({ label });
++    const gallery = preview.locator(`[data-gallery-layout="${id}"]`);
++    await expect(gallery.getByRole("img", { includeHidden: true })).toHaveCount(30);
++    await expect(gallery.locator('[data-gallery-item] img').nth(1)).toHaveAttribute("src", /gallery-alpha\.png/);
++    const photo = gallery.locator('[data-gallery-item]').nth(1);
++    await expect(photo).toHaveAttribute("data-gallery-crop", "square");
++    await expect(photo.getByText("A walk in the harbour", { exact: true })).toHaveCount(1);
++    await expect(main.locator("[data-gallery-layout]")).toHaveCount(0);
++  }
++  await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  const gallery = main.locator('[data-gallery-layout="filmstrip"]');
++  await expect(gallery.locator('[data-gallery-item]').nth(1)).toHaveAttribute("data-gallery-crop", "square");
++  await expect(gallery.locator('[data-gallery-item]').nth(1).getByText("A walk in the harbour", { exact: true })).toBeVisible();
++  await expect(gallery.locator('[data-gallery-item]')).toHaveCount(30);
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…" });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "gallery-editorial-fixture-html-site-0.1.0.zip" })).toBeVisible();
++  const visitor = await context.newPage();
++  await visitor.setViewportSize({ width: 390, height: 840 });
++  await visitor.emulateMedia({ reducedMotion: "reduce" });
++  await visitor.goto("/__e2e__/gallery-export/");
++  const filmstrip = visitor.locator('[data-gallery-layout="filmstrip"]');
++  const trigger = filmstrip.locator("[data-gallery-item]").nth(1).getByRole("link");
++  await expect(trigger).toHaveAccessibleName(/harbour/i);
++  await trigger.focus();
++  await visitor.keyboard.press("Enter");
++  const viewer = visitor.getByRole("dialog");
++  await expect(viewer).toBeVisible();
++  await expect(viewer.locator("img")).toHaveAttribute("src", /gallery-alpha\.png/);
++  await expect(viewer.getByText("A walk in the harbour", { exact: true })).toBeVisible();
++  await visitor.keyboard.press("ArrowRight");
++  await expect(viewer.locator("img")).toHaveAttribute("src", /gallery-gamma\.png/);
++  await expect(viewer.getByText("A walk in the harbour", { exact: true })).toHaveCount(0);
++  await viewer.getByRole("button", { name: /previous/i }).click();
++  await expect(viewer.getByText("A walk in the harbour", { exact: true })).toBeVisible();
++  await visitor.keyboard.press("Escape");
++  await expect(viewer).toBeHidden();
++  await expect(trigger).toBeFocused();
++  await visitor.close();
++
++  const fallback = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const guest = await fallback.newPage();
++    await guest.goto("/__e2e__/gallery-export/");
++    const pictures = guest.locator('[data-gallery-layout="filmstrip"] [data-gallery-item]');
++    await expect(pictures).toHaveCount(30);
++    const photo = pictures.nth(1);
++    await expect(photo.getByText("A walk in the harbour", { exact: true })).toBeVisible();
++    const raw = await photo.getByRole("link").getAttribute("href");
++    expect(raw).toMatch(/gallery-alpha\.png/);
++    expect((await guest.request.get(new URL(raw!, guest.url()).href)).ok()).toBe(true);
++  } finally {
++    await fallback.close();
++  }
++});
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 2fed447..b9d61f2 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -80,6 +80,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
++	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
+ 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
+ 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
+ 	ln, err := net.Listen("tcp", "127.0.0.1:0")
+diff --git a/tests/e2e/gallery_export_test.go b/tests/e2e/gallery_export_test.go
+new file mode 100644
+index 0000000..a3e7c87
+--- /dev/null
++++ b/tests/e2e/gallery_export_test.go
+@@ -0,0 +1,56 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"archive/zip"
++	"io"
++	"net/http"
++	"path/filepath"
++	"regexp"
++	"strings"
++)
++
++// This serves only the controlled browser fixture's exported HTML, CSS,
++// progressive script and generated test images. It never mounts a directory.
++func serveGalleryArchive(parent string) http.HandlerFunc {
++	const root = "gallery-editorial-fixture"
++	path := filepath.Join(parent, root, "exports", root+"-html-site-0.1.0.zip")
++	raster := regexp.MustCompile(`^assets/gallery-(alpha|beta|gamma|photo-[0-9]{2})(-[0-9]+w)?\.(png|webp)$`)
++	return func(w http.ResponseWriter, r *http.Request) {
++		if r.Method != http.MethodGet {
++			w.WriteHeader(http.StatusMethodNotAllowed)
++			return
++		}
++		entry := strings.TrimPrefix(r.URL.Path, "/__e2e__/gallery-export/")
++		var contentType string
++		switch {
++		case entry == "":
++			entry, contentType = "index.html", "text/html; charset=utf-8"
++		case entry == "studiora.css":
++			contentType = "text/css; charset=utf-8"
++		case entry == "studiora-gallery.js":
++			contentType = "text/javascript; charset=utf-8"
++		case raster.MatchString(entry):
++			contentType = "image/" + strings.TrimPrefix(filepath.Ext(entry), ".")
++		default:
++			http.NotFound(w, r)
++			return
++		}
++		a, err := zip.OpenReader(path)
++		if err != nil {
++			http.NotFound(w, r)
++			return
++		}
++		defer a.Close()
++		f, err := a.Open(root + "/" + entry)
++		if err != nil {
++			http.NotFound(w, r)
++			return
++		}
++		defer f.Close()
++		w.Header().Set("Content-Type", contentType)
++		w.Header().Set("Cache-Control", "no-store")
++		_, _ = io.Copy(w, f)
++	}
++}
