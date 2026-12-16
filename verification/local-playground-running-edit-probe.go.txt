@@ -1,0 +1,62 @@
+//go:build server
+
+package native
+
+import (
+ "context"
+ "io"
+ "net/http"
+ "os"
+ "path/filepath"
+ "strings"
+ "testing"
+ "time"
+ "studiora/internal/application/projects"
+ "studiora/internal/bootstrap"
+ "studiora/internal/domain/design"
+ "studiora/internal/domain/project"
+)
+
+func TestLocalDisposableWordPressRunningUpdate(t *testing.T) {
+ const orig="What we do"
+ const changed="Fresh copy saved while WordPress is running"
+ root:=t.TempDir()
+ parent:=filepath.Join(root,"projects")
+ if err:=os.MkdirAll(parent,0755);err!=nil{t.Fatal(err)}
+ ctx,cancel:=context.WithTimeout(context.Background(),5*time.Minute);defer cancel()
+ svc,err:=bootstrap.Build(bootstrap.Paths{Config:filepath.Join(root,"cfg"),Cache:filepath.Join(root,"cache")},nil,nil)
+ if err!=nil{t.Fatal(err)};defer svc.Shutdown()
+ _,err=svc.API.Create(ctx,projects.CreateRequest{Kind:project.KindSite,Name:"Studiora Native Bakery",Target:"wordpress",StarterID:"simple",ParentDir:parent})
+ if err!=nil{t.Fatal(err)}
+ dir:=filepath.Join(parent,"studiora-native-bakery")
+ live,err:=svc.API.StartLive(ctx,dir)
+ if err!=nil{t.Fatal(err)}
+ t.Log("actual Playground guest site started")
+ get:=func(want string) bool {
+  req,err:=http.NewRequestWithContext(ctx,"GET",live.URL,nil);if err!=nil{t.Fatal(err)}
+  req.Header.Set("Cookie","playground_auto_login_already_happened=1"); req.Header.Set("Cache-Control","no-cache")
+  resp,err:=(&http.Client{Timeout:5*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}).Do(req)
+  if err!=nil{return false};defer resp.Body.Close()
+  data,err:=io.ReadAll(resp.Body)
+  return err==nil&&resp.StatusCode==200&&strings.Contains(string(data),">"+want+"</h2>")&&!strings.Contains(string(data),`id="wpadminbar"`)
+ }
+ if !get(orig){t.Fatal("initial guest heading not found")}
+ w,err:=svc.API.LoadWorkspace(ctx,dir)
+ if err!=nil{t.Fatal(err)}
+ doc:=*w.Design; baseline:=doc.Revision
+ var replace func([]design.Node) bool
+ replace=func(nodes []design.Node) bool {
+  for i:=range nodes {n:=&nodes[i];if n.Type==design.NodeHeading&&n.Prop("text")==orig{n.Props["text"]=changed;return true};if replace(n.Children){return true}}
+  return false
+ }
+ if !replace(doc.Pages[0].Nodes){t.Fatal("no Home heading to edit")}
+ saved,err:=svc.API.SaveDesign(ctx,dir,doc)
+ if err!=nil||!saved.Saved||saved.Design.Revision<=baseline{t.Fatalf("save: %v %+v",err,saved.Issues)}
+ until:=time.Now().Add(45*time.Second)
+ for !get(changed){if time.Now().After(until){t.Fatal("no changed heading at same preview address")};time.Sleep(350*time.Millisecond)}
+ current,err:=svc.API.LiveStatus(ctx,dir)
+ if err!=nil||current.URL!=live.URL{t.Fatalf("live address changed: %v",err)}
+ if err:=svc.API.StopLive(ctx,dir);err!=nil{t.Fatal(err)}
+ if get(changed){t.Fatal("preview still responds after stop")}
+ t.Logf("real guest WordPress served saved revision %d without restarting and stopped",saved.Design.Revision)
+}
