@@ -208,13 +208,13 @@ def main():
                         click("More groups")
                     if has_fold("Ready-made sections"):
                         click("Ready-made sections")
-                click("Section library…", roles=BUTTONS | {"toggle button"}, timeout=12)
+                click("Section library…", roles=BUTTONS | {"combo box", "toggle button"}, timeout=12)
                 label = "Introduce your work"
                 heading = lambda n: n.name == label and n.getRoleName() == "heading" and visible(n)
                 wait(heading, "rendered ready-made hero preview")
                 if json.loads(project.read_text())["revision"] != baseline["revision"]:
                     raise AssertionError("Opening the section preview wrote to the project")
-                click("Phone preview")
+                click("Phone preview", roles=BUTTONS | {"toggle button"}, timeout=12)
                 wait(heading, "phone section preview")
                 click("Insert section")
                 def canvas_heading(n):
@@ -238,7 +238,7 @@ def main():
                 saved = json.loads(project.read_text())
                 if saved["revision"] <= baseline["revision"] or not any(
                     (n.get("props") or {}).get("sectionCategory") == "hero" and label in json.dumps(n)
-                    for p in saved["pages"] for n in p.get("nodes", [])
+                    for p in saved["pages"] for n in (p.get("nodes") or [])
                 ):
                     raise AssertionError("No native ready-made section on disk after normal close")
                 app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
