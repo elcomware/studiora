@@ -1,5 +1,8 @@
 .divider-gallery { display: grid; gap: 10px; }
 .divider-gallery-filter, .divider-gallery-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); gap: 8px; }
+.divider-gallery :is(.divider-gallery-filter, .divider-gallery-fields) > .section-library-category { display: grid; gap: 4px; font-weight: 600; min-inline-size: 0; }
+.divider-gallery-filter .section-library-category { grid-template-rows: auto 32px; align-content: start; }
+.divider-gallery-filter .section-library-category :is(select,input) { box-sizing: border-box; block-size: 32px; inline-size: 100%; min-inline-size: 0; margin: 0; font: inherit; font-weight: 400; padding-inline: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); }
 .divider-gallery-cards { display: grid; grid-template-columns: repeat(auto-fill,minmax(125px,1fr)); align-content: start; gap: 6px; max-block-size: 38vh; overflow: auto; padding: 4px; }
 .divider-gallery-cards button { display: grid; gap: 5px; padding: 5px; text-align: start; background: var(--surface); color: inherit; border: 1px solid var(--line); }
 .divider-gallery-cards button[aria-pressed="true"] { border-color: var(--pressed-line); background: var(--pressed); }
@@ -7,6 +10,10 @@
 .divider-card-swatches, .divider-selected-swatches { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 .divider-swatch { display: grid; place-content: center stretch; overflow: hidden; padding: 5px; min-block-size: 25px; }
 .divider-swatch > .studiora-divider { min-inline-size: 0; }
+/* A half-width thumbnail still needs room for the whole center word.
+   The selected specimen and the exported divider use the authored sizes. */
+.divider-card-swatches .divider-kind-text { --divider-gap: 3px; font-size: 11px; }
+.divider-card-swatches .divider-kind-text .divider-center { overflow-wrap: normal; }
 .divider-card-swatches .divider-swatch-space, .divider-card-swatches .divider-kind-shape { max-height: 20px; }
 .divider-swatch-space { width: 100%; min-height: 3px; max-height: 48px; }
 .divider-selected-swatches { gap: 4px; margin-block: 3px 8px; }

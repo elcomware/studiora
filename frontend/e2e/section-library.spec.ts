@@ -101,6 +101,8 @@ test("opens the localized section library by keyboard at laptop widths without c
     }
     await command.press("Enter");
     await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription("La page ne change pas tant que vous n’insérez pas la section.");
+    await expect(dialog.locator("footer").getByRole("button", { name: "Insérer la section", exact: true })).toBeInViewport({ ratio: 1 });
     const category = dialog.getByRole("combobox", { name: "Catégorie", exact: true });
     await expect(category.getByRole("option")).toHaveCount(16);
     await category.selectOption("faq");

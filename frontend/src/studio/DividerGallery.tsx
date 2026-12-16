@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type ComponentProps } from "react
 import { useText } from "../i18n/InterfaceLanguage";
 import { assetOf, assetRef, useAssetsContext } from "./assets";
 import { Glyph } from "./IconField";
+import { ToolDraftActions } from "./ToolDialog";
 import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
 import type { DNode, Doc, Props } from "./doc";
 import "../../../internal/adapters/targets/stylecss/divider.css";
@@ -164,12 +165,11 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
     </div>}
     {badLength && <p role="status">{text("dividers.invalidLength")}</p>}
     {failed && <p role="alert">{text("dividers.changed")}</p>}
-    <div className="section-library-actions">
-      <p>{text("dividers.previewOnly")}</p>
+    <ToolDraftActions>
       <button className="primary" type="button" disabled={!draft || incomplete}
         onClick={() => { if (draft) setFailed(!onApply(draft)); }}>
         {text(existing ? "dividers.replace" : "dividers.insert")}
       </button>
-    </div>
+    </ToolDraftActions>
   </section>;
 }

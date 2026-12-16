@@ -24,12 +24,12 @@
 .section-library-sketch[data-frame="band"] { background: var(--hover); }
 .section-library-sketch[data-frame="compact"] { min-block-size: 16px; }
 .section-library-detail { min-width: 0; }
-.section-library-toolbar, .section-library-actions, .section-library-preview-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.section-library-toolbar, .section-library-actions { justify-content: space-between; }
+.section-library-toolbar, .section-library-preview-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.section-library-toolbar { justify-content: space-between; }
 .section-library-preview-controls button[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); color: var(--accent); }
 .section-library-preview { display: flex; min-inline-size: 0; block-size: clamp(235px,49vh,466px); margin-block: 9px; border: 1px solid var(--line); background: var(--hover); }
 .section-library-preview .canvas-stage { padding: 0; }
-.section-library-actions p { margin: 0; font-size: 12px; color: var(--muted); }
+.section-library-note { margin: 0; font-size: 12px; color: var(--muted); }
 .section-library-error { margin-block: 5px; }
 @media (max-width: 620px) {
   .section-library { grid-template-columns: minmax(0,1fr); gap: 8px; }

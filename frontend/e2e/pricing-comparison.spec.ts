@@ -5,9 +5,13 @@ import { clickRibbonCommand } from "./fixtures/ribbon";
 test.use({ actionTimeout: 8_000 });
 
 test("pricing compares two to five plans against one shared feature row", async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   await createProject(page, "Pricing comparison fixture");
+  let saves = 0;
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname.endsWith("/call/2022586983")) saves++;
+  });
   const toolbar = page.getByRole("tab", { name: "Components", exact: true });
   const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
   const preview = dialog.frameLocator("iframe.template-preview-frame");
@@ -17,6 +21,11 @@ test("pricing compares two to five plans against one shared feature row", async 
   await toolbar.click();
   await clickRibbonCommand(page, "section-library", "Ready-made sections");
   await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("pricing");
+  const insert = dialog.getByRole("button", { name: "Insert section", exact: true });
+  await expect(insert).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator("footer").getByRole("button", { name: "Insert section", exact: true })).toBeVisible();
+  await expect(dialog).not.toContainText("Changes apply to the canvas and save automatically.");
+  await expect(dialog).not.toContainText("All changes saved");
   const count = dialog.getByRole("combobox", { name: "Number of plans", exact: true });
   await expect(count.getByRole("option")).toHaveCount(4);
   await expect(count.getByRole("option", { name: "6", exact: true })).toHaveCount(0);
@@ -33,12 +42,13 @@ test("pricing compares two to five plans against one shared feature row", async 
   await expect(feature).toHaveCount(1);
   await expect(feature.getByRole("cell")).toHaveCount(5);
   await expect(section).toHaveCount(0);
-  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect(saves).toBe(0);
 
   await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
   const placed = section.getByRole("table", { name: "Compare plans", exact: true });
   await expect(placed.getByRole("columnheader", { name: /^Plan [1-5]$/ })).toHaveCount(5);
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect(saves).toBe(1);
   await page.reload();
   await expect(placed.getByRole("columnheader", { name: /^Plan [1-5]$/ })).toHaveCount(5);
   const shared = placed.getByRole("row", { name: /Shared feature/ });
