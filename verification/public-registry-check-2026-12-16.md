@@ -1,0 +1,12 @@
+# Stock image registry access — 16 December 2026
+
+At exact #52 head 6e1c48332772cf20506c42581454d1ee47c3f829, push and PR stock/locales/Nginx jobs failed while asking Docker Hub for public manifests; they did not reach the affected test assertions. The first PR attempt reported too many failed logins; the unchanged targeted retry and push logs included authentication rejection. This is not proof of an ordinary pull quota, of a personal credential error, or of a product regression. `ci.yml` had no explicit Docker login.
+
+Read-only Dot Cloud control: anonymous, short-lived pull-scope token endpoint and official manifest HEAD both returned HTTP 200 for each (no personal/repo credentials, image pull or token printed).
+- mysql:8.4 — sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+- wordpress:php8.3-apache — sha256:4970ecc8fd82e1372e52efe925e438ab9dbe53059778a1607954802c07cf4b5b
+- nginx:alpine — sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+
+Different network and tool path; this proves the official public tags were available to this control, not that any hosted runner or test passed. References: [Registry auth](https://docs.docker.com/reference/api/registry/auth/), [manifest HEAD](https://docs.docker.com/reference/api/registry/latest/operations/HeadImageManifest/), [Docker CLI configuration loader](https://github.com/docker/cli/blob/master/cli/config/config.go).
+
+Candidate #52 56b45e5f3cfb73835f9a23143d99f8ac59977dd9, tree 8bf8379cf5f4c5bc483caf33fee449df79f112b4, gives only those affected jobs a new runner-local `DOCKER_CONFIG` with an explicitly empty Docker Hub auth entry, and preflights exact currently failing public image references before setup/test, with bounded commands. It neither reads nor alters existing credentials. The new config is exported to the unchanged mandatory tests only after preflight successes. No image changed, no login, no missing green allowed, no retry-on-error behavior. Shell syntax, fixture-driven stub (isolated config and file modes, exact refs, existing fixture config untouched, abort and no propagation when manifest fails) and parsed workflow equivalence for every original test step all passed locally. Hosted end-to-end verification of the new head remains mandatory. A preflight pass alone never satisfies a gate. If it fails even with empty auth, preserve evidence rather than queue more full matrices. No installers or releases.
