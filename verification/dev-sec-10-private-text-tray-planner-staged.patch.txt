@@ -1,0 +1,243 @@
+diff --git a/frontend/e2e/interrupted-recovery.spec.ts b/frontend/e2e/interrupted-recovery.spec.ts
+index 3027816..312e680 100644
+--- a/frontend/e2e/interrupted-recovery.spec.ts
++++ b/frontend/e2e/interrupted-recovery.spec.ts
+@@ -129,3 +129,33 @@ for (const failPrimary of [false, true]) {
+     }
+   });
+ }
++
++test("an editor-only text tray survives a normal save and remains absent from the canvas", async ({ page }) => {
++  const { call, getDesign, reload } = await workspace(page, "Private Tray Save");
++  const d = await getDesign();
++  const heldText = "Private held body stays out of the visitor page";
++  const pageID = d.pages!.find(p => p.home)!.id;
++  const editorTray = [{ id: "held-intro", pageId: pageID, body: {
++    type: "group", props: { sectionSlot: "body" },
++    children: [{ type: "paragraph", props: { text: heldText } }],
++  } }];
++  const seed = await call(2022586983, { ...d, editorTray });
++  expect(seed.saved).toBe(true);
++  expect(seed.design.schema).toBe(2);
++  await reload();
++  const canvas = page.frameLocator("iframe.canvas");
++  const liveHeading = canvas.getByRole("heading", { name: "What we do", exact: true });
++  await expect(liveHeading).toBeVisible();
++  await expect(canvas.getByText(heldText, { exact: true })).toHaveCount(0);
++  await liveHeading.click();
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Our revised public heading");
++  await page.keyboard.press("Control+s");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  const saved = await getDesign();
++  expect(saved.schema).toBe(2);
++  expect(saved.editorTray).toEqual(editorTray);
++  await reload();
++  await expect(canvas.getByRole("heading", { name: "Our revised public heading", exact: true })).toBeVisible();
++  await expect(canvas.getByText(heldText, { exact: true })).toHaveCount(0);
++});
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 1301d35..7e4da7b 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -96,7 +96,13 @@ export interface SiteSettings {
+   seo?: SiteSEO;
+   storefront?: Partial<Record<StorefrontRole, string>> & { productFields?: ProductField[] };
+ }
++export interface HeldSectionContent {
++  id: string;
++  pageId: string;
++  body: DNode;
++}
+ export interface Doc {
++  editorTray?: HeldSectionContent[] | null;
+   schema: number;
+   revision: number;
+   meta: { name: string; version: string; description: string; author: string };
+diff --git a/frontend/src/studio/editorTray.test.ts b/frontend/src/studio/editorTray.test.ts
+new file mode 100644
+index 0000000..a8cf6f6
+--- /dev/null
++++ b/frontend/src/studio/editorTray.test.ts
+@@ -0,0 +1,76 @@
++import simple from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import { getNode, insert, setProp, type DNode, type Doc } from "./doc";
++import { makeSection } from "./sectionCatalog";
++import { planParkHeroBody, planRestoreHeldBody } from "./editorTray";
++
++function ready() {
++  const doc = JSON.parse(simple) as Doc;
++  const page = doc.pages![0];
++  const hero = makeSection(doc, page.id, "hero", "stack", "multiple", "form");
++  hero.children![1].props = { ...hero.children![1].props, anchor: "kept-form", background: "#204066" };
++  hero.children![1].children![0].props!.submitLabel = "Our actual registration form";
++  hero.children!.push({ type: "paragraph", props: { text: "Unrelated visible addition" } });
++  return { ...insert(doc, `page:${page.id}`, hero)!, pageId: page.id };
++}
++
++describe("private text tray transaction planning", () => {
++  it("parks a byte-equivalent authored body without publishing it or replacing other slots", () => {
++    const { doc, path, pageId } = ready();
++    const original = getNode(doc, path)!;
++    const originalSnapshot = JSON.stringify(doc);
++    const next = planParkHeroBody(doc, path, original, "slider", "held-a")!;
++    expect(next.schema).toBe(2);
++    expect(next.editorTray).toEqual([{ id: "held-a", pageId, body: original.children![1] }]);
++    expect(next.editorTray![0].body).toBe(original.children![1]);
++    expect(getNode(next, path)?.children?.[0]).toBe(original.children![0]);
++    expect(getNode(next, path)?.children?.[1]?.children?.[0]?.type).toBe("slideshow");
++    expect(getNode(next, path)?.children?.[2]).toBe(original.children![2]);
++    expect(getNode(next, path)?.children?.[3]).toBe(original.children![3]);
++    expect(JSON.stringify(next.pages)).not.toContain("Our actual registration form");
++    expect(JSON.stringify(doc)).toBe(originalSnapshot);
++  });
++
++  it("leaves stale, duplicate, media-bearing or unchanged variations untouched", () => {
++    const { doc, path } = ready();
++    const original = getNode(doc, path)!;
++    expect(planParkHeroBody(setProp(doc,path,"sectionFrame","band"), path, original, "slider", "held-a")).toBeNull();
++    expect(planParkHeroBody(doc,path,original,"form","held-a")).toBeNull();
++    expect(planParkHeroBody(doc,path,original,"slider","invalid id")).toBeNull();
++    const body = original.children![1];
++    for (const media of [
++      { type:"image", props:{ src:"assets/risk.webp" } },
++      { type:"button", props:{ text:"A local file", url:"/asset%73/risk.webp" } },
++    ]) {
++      body.children!.push(media);
++      expect(planParkHeroBody(doc,path,original,"text","held-a")).toBeNull();
++      body.children!.pop();
++    }
++    original.children!.push(body);
++    expect(planParkHeroBody(doc,path,original,"slider","held-a")).toBeNull();
++  });
++
++  it("restores on the owning page only, preserves the complete body and detects anchor conflicts", () => {
++    const { doc, path, pageId } = ready();
++    const original = getNode(doc, path)!;
++    const next = planParkHeroBody(doc,path,original,"text","held-a")!;
++    const page = next.pages!.find(p => p.id===pageId)!;
++    const conflict = insert(next,`page:${pageId}`, { type:"paragraph", props:{ anchor:"kept-form", text:"New owner" } })!.doc;
++    expect(planRestoreHeldBody(conflict, conflict.pages!.find(p=>p.id===pageId)!, "held-a")).toBeNull();
++    expect(conflict.editorTray).toHaveLength(1);
++    const other = next.pages!.find(p => p.id!==pageId);
++    expect(other).toBeDefined();
++    expect(planRestoreHeldBody(next, other!, "held-a")).toBeNull();
++    expect(planRestoreHeldBody(next, { ...page }, "held-a")).toBeNull();
++    const restored = planRestoreHeldBody(next,page,"held-a")!;
++    expect(restored.schema).toBe(2);
++    expect(restored.editorTray).toHaveLength(0);
++    const restoredNodes = restored.pages!.find(p=>p.id===pageId)!.nodes!;
++    const body: DNode = restoredNodes[restoredNodes.length - 1];
++    expect(body.props?.sectionSlot).toBeUndefined();
++    expect(body.props).toMatchObject({anchor:"kept-form",background:"#204066"});
++    expect(body.children).toBe(original.children![1].children);
++    expect(JSON.stringify(restored.pages).match(/Our actual registration form/g)).toHaveLength(1);
++    expect(next.editorTray).toHaveLength(1);
++  });
++});
+diff --git a/frontend/src/studio/editorTray.ts b/frontend/src/studio/editorTray.ts
+new file mode 100644
+index 0000000..07898f8
+--- /dev/null
++++ b/frontend/src/studio/editorTray.ts
+@@ -0,0 +1,99 @@
++import { getNode, parsePath, updateNode, type DNode, type Doc, type Page } from "./doc";
++import { heroCompositionState, makeSection } from "./sectionCatalog";
++import type { HeroComposition } from "./sectionModel";
++
++const entryID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
++const textTrayTypes = new Set([
++  "group", "paragraph", "heading", "button", "quote", "details",
++  "list", "list-item", "contact-form", "slideshow", "slide",
++]);
++const bytes = new TextEncoder();
++
++// The Go validator stays authoritative. Keep this planning check fail-closed:
++// no media-bearing body can be offered as private while its assets are public.
++function supportedBodyBytes(body: DNode): number | undefined {
++  let total = 0, count = 0;
++  const check = (node: DNode, depth: number): boolean => {
++    if (++count > 256 || depth >= 16 || !textTrayTypes.has(node.type)) return false;
++    for (const [key, value] of Object.entries(node.props ?? {})) {
++      if (value === undefined) continue;
++      const valueBytes = bytes.encode(value).length;
++      total += bytes.encode(key).length + valueBytes;
++      if (valueBytes > 48 * 1024 || total > 512 * 1024) return false;
++      let canonical = value;
++      try { canonical = decodeURIComponent(value); } catch { /* Check the unescaped value. */ }
++      canonical = canonical.toLowerCase().replace(/\\/g, "/");
++      if (canonical.includes("assets/") || canonical.includes("data:image/") ||
++        (value !== "" && (key.startsWith("backgroundImage") || key.startsWith("backgroundVideo") ||
++          ["src", "poster", "icon"].includes(key)))) return false;
++    }
++    return (node.children ?? []).every(child => check(child, depth + 1));
++  };
++  if (body.type !== "group" || body.props?.sectionSlot !== "body" || !check(body, 0)) return;
++  return total;
++}
++
++// Propose both edits together. The UI must save the revision and verify the
++// acknowledgement before treating this as a durable private move.
++export function planParkHeroBody(doc: Doc, anchor: string, original: DNode, choice: HeroComposition, id: string): Doc | null {
++  const path = parsePath(anchor);
++  if (doc.schema > 2 || path?.scope !== "page" || path.indexes.length !== 1 ||
++      getNode(doc, anchor) !== original || !entryID.test(id)) return null;
++  const tray = doc.editorTray ?? [];
++  if (tray.length >= 16 || tray.some(entry => entry.id === id)) return null;
++  const state = heroCompositionState(doc, path.id, original);
++  if (!state.canKeepBody || state.composition === choice) return null;
++
++  const children = [...(original.children ?? [])];
++  const bodyIndex = children.findIndex(node => node.props?.sectionSlot === "body");
++  if (bodyIndex < 0) return null;
++  const [body] = children.splice(bodyIndex, 1);
++  const size = supportedBodyBytes(body);
++  if (size === undefined) return null;
++  let total = size;
++  for (const entry of tray) {
++    const heldSize = supportedBodyBytes(entry.body);
++    if (heldSize === undefined) return null;
++    total += heldSize;
++  }
++  if (total > 512 * 1024) return null;
++  const lead = children.findIndex(node => node.props?.sectionSlot === "lead");
++  if (lead < 0) return null;
++  const nextBody = makeSection(doc, path.id, "hero", "stack", "multiple", choice)
++    .children?.find(node => node.props?.sectionSlot === "body");
++  if (nextBody) children.splice(lead + 1, 0, nextBody);
++  const next = updateNode(doc, anchor, () => ({ ...original, children }));
++  return { ...next, schema: 2, editorTray: [...tray, { id, pageId: path.id, body }] };
++}
++
++function collectAnchors(nodes: DNode[], found: Set<string>): boolean {
++  for (const node of nodes) {
++    const hook = node.props?.anchor;
++    if (hook) {
++      if (found.has(hook)) return false;
++      found.add(hook);
++    }
++    if (!collectAnchors(node.children ?? [], found)) return false;
++  }
++  return true;
++}
++
++// The owning page and the entry are not mutated. As with parking, this
++// proposal must not consume the durable entry on validation or save failure.
++export function planRestoreHeldBody(doc: Doc, page: Page, id: string): Doc | null {
++  const tray = doc.editorTray ?? [];
++  const matches = tray.filter(entry => entry.id === id);
++  if (!doc.pages?.includes(page) || doc.schema !== 2 || matches.length !== 1 || matches[0].pageId !== page.id) return null;
++  const { body } = matches[0];
++  if (supportedBodyBytes(body) === undefined) return null;
++  const anchors = new Set<string>();
++  if (!collectAnchors(page.nodes ?? [], anchors) || !collectAnchors([body], anchors)) return null;
++  const props = { ...body.props };
++  delete props.sectionSlot;
++  const restored = { ...body, props };
++  return {
++    ...doc,
++    pages: doc.pages.map(p => p === page ? { ...p, nodes: [...(p.nodes ?? []), restored] } : p),
++    editorTray: tray.filter(entry => entry !== matches[0]),
++  };
++}
