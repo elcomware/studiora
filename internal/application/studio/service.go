@@ -383,14 +383,20 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 			return res, fmt.Errorf("finish or remove unfinished media before exporting: %s", issue.Error())
 		}
 	}
+	layout := project.Layout{Root: dir}
+	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
+		return res, err
+	}
 	bundles, err := target.Compile(src)
 	if err != nil {
 		return res, err
 	}
-	layout := project.Layout{Root: dir}
 	inExports := out == layout.Exports()
 	for _, b := range bundles {
 		b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
+			if rendition, ok := strings.CutPrefix(name, export.ResponsiveMediaPrefix); ok {
+				return s.Store.OpenResponsiveCache(ctx, layout, rendition)
+			}
 			return s.Store.OpenMedia(ctx, layout, name)
 		}
 		if opt.Folder {

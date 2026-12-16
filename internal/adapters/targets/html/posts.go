@@ -171,7 +171,13 @@ func (r *renderer) contentSlot() {
 	case r.postView.fallback:
 		r.sampleArchiveList()
 	default:
-		r.nodes("page:"+r.pageCur.ID, r.pageCur.Nodes)
+		before := r.lazyImages
+		for i, node := range r.pageCur.Nodes {
+			r.lazyImages = i > 0
+			r.node(fmt.Sprintf("page:%s/%d", r.pageCur.ID, i), node)
+			r.b.WriteByte('\n')
+		}
+		r.lazyImages = before
 	}
 }
 

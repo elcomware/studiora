@@ -38,6 +38,23 @@ type MediaRef struct {
 	Modified time.Time
 }
 
+// Image describes an original's intrinsic display size and optional
+// cache-backed derivatives prepared before a pure target compile.
+type Image struct {
+	Width, Height int
+	Variants      []ImageVariant
+}
+
+// ImageVariant is a generated static rendition, stored under its cache name.
+type ImageVariant struct {
+	Name  string
+	Width int
+	Size  int64
+}
+
+// ResponsiveMediaPrefix distinguishes generated cache media from project assets.
+const ResponsiveMediaPrefix = "responsive:"
+
 // Bundle is one compiled output, file paths are slash-separated and include
 // the bundle's top folder (e.g. "acme/style.css").
 type Bundle struct {

@@ -92,7 +92,8 @@ type Source struct {
 	Files     map[string][]byte // plugin projects, paths relative to plugin/
 	Assets    map[string][]byte // bounded prepared media, or in-memory sources
 	// AssetMetadata carries a persisted media inventory without holding bytes.
-	AssetMetadata map[string]MediaInfo
+	AssetMetadata  map[string]MediaInfo
+	PreparedImages map[string]export.Image
 	// Preview asks for output meant for the Studio canvas: targets that
 	// support it mark every node with data-studiora="<scope>/<path>" and
 	// include draft pages. Exports never set it.
@@ -254,6 +255,12 @@ type InlineMediaTarget interface {
 	InlineMediaNames(Source) []string
 }
 
+// ImageExportTarget declares the preparation needed for published images.
+// A nil width list requests dimensions without generating derivatives.
+type ImageExportTarget interface {
+	ImageExportWidths() []int
+}
+
 // ---- Storage ----------------------------------------------------------------
 
 // MediaInfo describes one regular file without reading the content.
@@ -279,6 +286,8 @@ type ProjectStore interface {
 	// Thumbnail cache entries are derived, small project-local data.
 	ReadThumbnailCache(ctx context.Context, layout project.Layout, key string) ([]byte, error)
 	WriteThumbnailCache(ctx context.Context, layout project.Layout, key string, data []byte) error
+	OpenResponsiveCache(ctx context.Context, layout project.Layout, name string) (io.ReadSeekCloser, error)
+	WriteResponsiveCache(ctx context.Context, layout project.Layout, name string, data []byte) error
 	// WriteFile exclusively publishes one regular relative path in root.
 	// It returns an error matching fs.ErrExist without replacing a leaf.
 	WriteFile(ctx context.Context, root, name string, data []byte) error
