@@ -53,7 +53,7 @@ import { containerPlacement, insertContainer } from "./containerPlacement";
 import { StructureTool, describeStructureNode } from "./StructureTool";
 import { studioTabs, type Panel } from "./tabs";
 import { ImageTextLayout } from "./ImageTextLayout";
-import { imageTextSelection } from "./imageTextModel";
+import { alternateImageTextRun, imageTextRun, imageTextSelection } from "./imageTextModel";
 
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
@@ -1023,6 +1023,7 @@ export function Studio(props: StudioProps) {
   const imageText = imageTextSelection(doc, selected);
   const imageTextPath = imageText ? parsePath(imageText.path) : undefined;
   const imageTextProps = imageText ? getNode(doc, imageText.path)?.props ?? undefined : undefined;
+  const imageRun = imageText ? imageTextRun(doc, imageText.path) : undefined;
   const updateImageText = (key: string, value: string) => {
     const latest = docRef.current;
     if (!latest || !imageText) return;
@@ -1237,6 +1238,12 @@ export function Studio(props: StudioProps) {
             {imageText && (
               <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
                 behind={imageTextProps} onBehind={updateImageText}
+                alternate={imageRun ? { ...imageRun, apply: () => {
+                  const latest = docRef.current;
+                  if (!latest) return;
+                  const next = alternateImageTextRun(latest, selected);
+                  if (next !== latest) edit(next, selected);
+                } } : undefined}
                 outerEdge={imageTextPath?.scope === "page" && imageTextPath.indexes.length === 1 ? {
                   fullWidth: imageTextProps?.containerWidth === "full",
                   enabled: imageTextProps?.imageTextBleed === "true",

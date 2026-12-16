@@ -37,10 +37,11 @@ const choicesForBehind = {
   imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
 } as const;
 
-export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind, outerEdge }: {
+export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind, outerEdge, alternate }: {
   mode: ImageTextMode; share: number; onMode: (mode: ImageTextMode) => void; onShare: (share: number) => void;
   behind?: BehindFields; onBehind: (key: BehindChange, value: string) => void;
   outerEdge?: { fullWidth: boolean; enabled: boolean; onFullWidth: () => void; onToggle: (value: boolean) => void };
+  alternate?: { count: number; needsChange: boolean; apply: () => void };
 }) {
   const { caption, text } = useText();
   const choices = useRef<HTMLDivElement>(null);
@@ -90,6 +91,10 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
       </label>
       {!outerEdge.fullWidth && <button type="button" onClick={outerEdge.onFullWidth}>{text("imageBleed.fullWidth")}</button>}
     </div>}
+    {alternate && <button type="button" disabled={!alternate.needsChange}
+      aria-label={text("imageAlternate.applyTo", { count: alternate.count })}
+      title={text(alternate.needsChange ? "imageAlternate.hint" : "imageAlternate.ready")}
+      onClick={alternate.apply}>{text("imageAlternate.action")}</button>}
     {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
       <label>{text("imageBehind.opacity")}
         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
