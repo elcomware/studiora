@@ -1,0 +1,61 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+import { clickRibbonCommand } from "./fixtures/ribbon";
+
+test.use({ actionTimeout: 8_000 });
+
+test("gallery switches layout without changing uploaded image identity, caption, crop or order", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Gallery editorial fixture");
+  const images = await page.evaluate(() => ["#24354e", "#d69561", "#45684b"].map((color, index) => {
+    const c = document.createElement("canvas");
+    c.width = 240 + index * 60; c.height = 260 - index * 30;
+    const context = c.getContext("2d")!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, c.width, c.height);
+    return c.toDataURL("image/png").split(",")[1]!;
+  }));
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="images"]').click();
+  const media = page.getByRole("dialog", { name: "Images and videos" });
+  const filenames = ["Gallery Alpha", "Gallery Beta", "Gallery Gamma"];
+  await media.getByLabel("Image or video files").setInputFiles(images.map((data, index) => ({
+    name: filenames[index] + ".png", mimeType: "image/png", buffer: Buffer.from(data, "base64"),
+  })));
+  for (const item of filenames) await expect(media.getByRole("listitem").filter({ hasText: item.toLowerCase().replace(" ", "-") + ".png" })).toBeVisible();
+  await media.getByRole("button", { name: "Close" }).click();
+  const components = page.getByRole("tab", { name: "Components", exact: true });
+  await components.click();
+  await clickRibbonCommand(page, "section-library", "Ready-made sections");
+  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
+  await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("gallery");
+  const layout = dialog.getByRole("combobox", { name: "Gallery layout", exact: true });
+  await expect(layout.getByRole("option")).toHaveCount(5);
+  for (const name of ["Grid", "Masonry", "Mosaic", "Slider", "Filmstrip"]) await expect(layout.getByRole("option", { name, exact: true })).toHaveCount(1);
+  for (const item of ["alpha", "beta", "gamma"]) {
+    await dialog.getByRole("checkbox", { name: `gallery-${item}.png`, exact: true }).check();
+  }
+  const first = dialog.getByRole("group", { name: "gallery-alpha.png", exact: true });
+  await first.getByRole("textbox", { name: "Caption", exact: true }).fill("A walk in the harbour");
+  await first.getByRole("combobox", { name: "Crop", exact: true }).selectOption("square");
+  await first.getByRole("button", { name: "Move down", exact: true }).click();
+  const preview = dialog.frameLocator("iframe.template-preview-frame");
+  const main = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  for (const [id, label] of [["grid", "Grid"], ["masonry", "Masonry"], ["mosaic", "Mosaic"], ["slider", "Slider"], ["filmstrip", "Filmstrip"]]) {
+    await layout.selectOption({ label });
+    const gallery = preview.locator(`[data-gallery-layout="${id}"]`);
+    await expect(gallery.getByRole("img", { includeHidden: true })).toHaveCount(3);
+    await expect(gallery.locator('[data-gallery-item] img').nth(1)).toHaveAttribute("src", /gallery-alpha\.png/);
+    const photo = gallery.locator('[data-gallery-item]').nth(1);
+    await expect(photo).toHaveAttribute("data-gallery-crop", "square");
+    await expect(photo.getByText("A walk in the harbour", { exact: true })).toHaveCount(1);
+    await expect(main.locator("[data-gallery-layout]")).toHaveCount(0);
+  }
+  await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  const gallery = main.locator('[data-gallery-layout="filmstrip"]');
+  await expect(gallery.locator('[data-gallery-item]').nth(1)).toHaveAttribute("data-gallery-crop", "square");
+  await expect(gallery.locator('[data-gallery-item]').nth(1).getByText("A walk in the harbour", { exact: true })).toBeVisible();
+});
