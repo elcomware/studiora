@@ -58,7 +58,8 @@ def focus_x_window(pid):
 
 
 def click_ribbon_tab(pid, name):
-    tab = wait(lambda n: n.name == name and n.getRoleName() in {"page tab", "tab", "button",
+    tab = wait(lambda n: (n.name or "").casefold() == name.casefold()
+                        and n.getRoleName() in {"page tab", "tab", "button",
                                                                "push button", "toggle button"}
                         and visible(n), name + " ribbon tab", timeout=12)
     # This custom ribbon tab is a visible WebKit AT-SPI object, but WebKit
