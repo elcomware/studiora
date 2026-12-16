@@ -1,0 +1,28 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+test("indents an authored list item into the previous item and outdents it without losing the text", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Nested list proof");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="insert-list"]').click();
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const list = canvas.locator("ul.list").filter({ hasText: "Second point" });
+  await expect(list.locator(":scope > li")).toHaveCount(2);
+  await list.getByText("Second point", { exact: true }).click();
+  await page.getByRole("tab", { name: "Format", exact: true }).click();
+  const indent = page.locator('[data-command="list-item-indent"]');
+  await expect(indent).toBeVisible();
+  await indent.click();
+  await expect(list.locator(":scope > li")).toHaveCount(1);
+  const nested = list.locator(":scope > li > ul > li");
+  await expect(nested).toHaveText("Second point");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(nested).toHaveText("Second point");
+  await nested.click();
+  await page.getByRole("tab", { name: "Format", exact: true }).click();
+  await page.locator('[data-command="list-item-outdent"]').click();
+  await expect(list.locator(":scope > li")).toHaveText(["First point", "Second point"]);
+});
