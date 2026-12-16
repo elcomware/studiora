@@ -35,17 +35,18 @@ func (e *ValidationError) Error() string {
 }
 
 var (
-	slugRe     = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
-	hexRe      = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-	lenRe      = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
-	cssBad     = regexp.MustCompile(`[;{}<>\\]`)
-	pageRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
-	idRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	yearRe     = regexp.MustCompile(`^[12][0-9]{3}$`)
-	intervalRe = regexp.MustCompile(`^([2-9]|[12][0-9]|30)$`)
-	startRe    = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
-	videoRe    = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
-	schemes    = []string{"mailto:", "tel:", "/", "#"}
+	imageTextSequenceRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	slugRe              = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
+	hexRe               = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	lenRe               = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
+	cssBad              = regexp.MustCompile(`[;{}<>\\]`)
+	pageRe              = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	idRe                = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	yearRe              = regexp.MustCompile(`^[12][0-9]{3}$`)
+	intervalRe          = regexp.MustCompile(`^([2-9]|[12][0-9]|30)$`)
+	startRe             = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+	videoRe             = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
+	schemes             = []string{"mailto:", "tel:", "/", "#"}
 )
 
 // SafeURL reports whether u is a link every target may emit: http(s),
@@ -379,6 +380,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 			if n.Prop(key) != "" && n.Prop("imageTextLayout") == "" {
 				v.add(path, "%s belongs only to an image and text group", key)
 			}
+		}
+		if sequence := n.Prop("imageTextSequence"); sequence != "" && !imageTextSequenceRe.MatchString(sequence) {
+			v.add(path, "imageTextSequence must be 32 lowercase hex digits")
 		}
 		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
 			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)

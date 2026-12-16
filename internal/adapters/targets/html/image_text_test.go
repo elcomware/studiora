@@ -45,3 +45,23 @@ func TestBehindImageControlsCompileWithSourceOrder(t *testing.T) {
 		t.Fatal("static behind-image content is missing or reordered")
 	}
 }
+
+func TestImageTextSequenceStaysInTheEditor(t *testing.T) {
+	d := loadStarter(t, "simple")
+	const token = "abababababababababababababababab"
+	for _, side := range []string{"left", "right"} {
+		n := imagetext.Group(side)
+		n.Props["imageTextSequence"] = token
+		d.Pages[0].Nodes = append(d.Pages[0].Nodes, n)
+	}
+	compiled := compile(t, ports.Source{Design: d})
+	markup := string(compiled.Files[compiled.Root+"/index.html"])
+	if strings.Contains(markup, token) || strings.Contains(markup, "imageTextSequence") {
+		t.Fatal("export leaked editor-only run metadata")
+	}
+	for _, part := range []string{"image-text-left", "image-text-right", "<section", "An existing heading", "https://example.com/about"} {
+		if !strings.Contains(markup, part) {
+			t.Errorf("export missing %q", part)
+		}
+	}
+}

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
 	"studiora/tests/fidelity/fixtures/imagetext"
 )
 
@@ -23,5 +25,28 @@ func TestImageTextLayoutUsesNativeEditableBlocks(t *testing.T) {
 	css := string(bundle.Files[bundle.Root+"/theme.json"])
 	if !strings.Contains(css, ".image-text-behind") || !strings.Contains(css, "--studiora-image-share:59%") || !strings.Contains(css, "--studiora-behind-focal: right top") {
 		t.Errorf("theme JSON does not carry the layout and ratio")
+	}
+}
+
+func TestImageTextSequenceStaysInTheEditor(t *testing.T) {
+	d := loadStarter(t, "simple")
+	const token = "abababababababababababababababab"
+	for _, side := range []string{"left", "right"} {
+		n := imagetext.Group(side)
+		n.Props["imageTextSequence"] = token
+		d.Pages[0].Nodes = append(d.Pages[0].Nodes, n)
+	}
+	bundles, err := (Target{}).Compile(ports.Source{Kind: project.KindSite, Name: "Editorial", Slug: "editorial", Design: d})
+	if err != nil || len(bundles) != 2 {
+		t.Fatalf("compile editorial content: %v (bundles %d)", err, len(bundles))
+	}
+	markup := string(bundles[1].Files[bundles[1].Root+"/content.xml"])
+	if strings.Contains(markup, token) || strings.Contains(markup, "imageTextSequence") {
+		t.Fatal("export leaked editor-only run metadata")
+	}
+	for _, part := range []string{"image-text-left", "image-text-right", "<!-- wp:group", "<!-- wp:image", "<!-- wp:heading", "An existing heading"} {
+		if !strings.Contains(markup, part) {
+			t.Errorf("export missing %q", part)
+		}
 	}
 }

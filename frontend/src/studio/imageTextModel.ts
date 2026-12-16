@@ -1,4 +1,4 @@
-import { getNode, insert, parentOf, parsePath, primaryLanguage, updateNode, type DNode, type Doc, type Page } from "./doc";
+import { getNode, insert, parentOf, parsePath, primaryLanguage, setProp, updateNode, type DNode, type Doc, type Page } from "./doc";
 
 export const imageTextModes = ["left", "right", "top", "bottom", "behind", "overlap", "wrap"] as const;
 export type ImageTextMode = (typeof imageTextModes)[number];
@@ -31,6 +31,56 @@ function side(node: DNode): "left" | "right" | undefined {
   return value;
 }
 
+const validSequence = /^[0-9a-f]{32}$/;
+
+function sequenceOf(node: DNode): string {
+  const token = node.props?.imageTextSequence ?? "";
+  return validSequence.test(token) ? token : "";
+}
+
+function sequenceRange(siblings: DNode[], index: number) {
+  const picked = siblings[index];
+  if (!picked || !side(picked)) return;
+  const token = sequenceOf(picked);
+  if (picked.props?.imageTextSequence && !token) return;
+  const belongs = (node: DNode) => !!side(node) && (node.props?.imageTextSequence ?? "") === token;
+  let first = index, end = index + 1;
+  while (first > 0 && belongs(siblings[first - 1])) first--;
+  while (end < siblings.length && belongs(siblings[end])) end++;
+  return { first, end, token };
+}
+
+function pageSequence(doc: Doc, anchor: string) {
+  const selected = imageTextSelection(doc, anchor);
+  const path = selected && parsePath(selected.path);
+  if (path?.scope !== "page" || path.indexes.length !== 1) return;
+  const page = doc.pages?.find(owner => owner.id === path.id);
+  if (!page?.nodes) return;
+  const index = path.indexes[0];
+  const range = sequenceRange(page.nodes, index);
+  return range && { ...range, page, nodes: page.nodes, index };
+}
+
+export function imageTextContinuation(doc: Doc, anchor: string) {
+  const run = pageSequence(doc, anchor);
+  if (!run || (!run.token && run.end - run.first < 2)) return;
+  return { enabled: !!run.token };
+}
+
+export function setImageTextContinuation(doc: Doc, anchor: string, token: string | null): Doc {
+  const run = pageSequence(doc, anchor);
+  if (!run || (token === null ? !run.token :
+    !validSequence.test(token) || !!run.token || run.end - run.first < 2 || run.nodes.some(node => sequenceOf(node) === token))) return doc;
+  const nodes = run.nodes.map((node, index) => {
+    if (index < run.first || index >= run.end) return node;
+    const props = { ...node.props };
+    if (token === null) delete props.imageTextSequence;
+    else props.imageTextSequence = token;
+    return { ...node, props };
+  });
+  return { ...doc, pages: doc.pages!.map(page => page === run.page ? { ...page, nodes } : page) };
+}
+
 function planImageTextRun(doc: Doc, anchor: string) {
   const selection = imageTextSelection(doc, anchor);
   if (!selection) return;
@@ -43,12 +93,9 @@ function planImageTextRun(doc: Doc, anchor: string) {
   const siblings = nested ? getNode(doc, parent)?.children : page.nodes;
   if (!siblings) return;
 
-  let first = path.indexes[path.indexes.length - 1];
-  let end = first + 1;
-  if (!siblings[first] || !side(siblings[first])) return;
-  while (first > 0 && side(siblings[first - 1])) first--;
-  while (end < siblings.length && side(siblings[end])) end++;
-  if (end - first < 2) return;
+  const range = sequenceRange(siblings, path.indexes[path.indexes.length - 1]);
+  if (!range || range.end - range.first < 2) return;
+  const { first, end } = range;
 
   const initial = side(siblings[first])!;
   const opposite = initial === "left" ? "right" : "left";
@@ -98,5 +145,12 @@ export function insertImageText(doc: Doc, page: Page, selected: string) {
   const p = parsePath(selected);
   const target = `page:${page.id}`;
   const after = p?.scope === "page" && p.id === page.id && p.indexes.length ? p.indexes[0] + 1 : undefined;
-  return insert(doc, target, makeImageText(/^fr(?:-|$)/i.test(page.language || primaryLanguage(doc))), after);
+  const run = after === undefined ? undefined : pageSequence(doc, selected);
+  const continuing = run && run.token && run.end - run.first >= 2 && run.index === run.end - 1;
+  const node = makeImageText(/^fr(?:-|$)/i.test(page.language || primaryLanguage(doc)));
+  if (continuing && node.props) node.props.imageTextLayout = side(run.nodes[run.index]) === "left" ? "right" : "left";
+  const result = insert(doc, target, node, after);
+  // Assign membership only after the intentional insertion. Generic
+  // insertion and reusable content must never inherit this run token.
+  return result && continuing ? { ...result, doc: setProp(result.doc, result.path, "imageTextSequence", run.token) } : result;
 }
