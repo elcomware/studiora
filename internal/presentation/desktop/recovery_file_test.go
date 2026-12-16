@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"studiora/internal/domain/design"
@@ -52,5 +53,12 @@ func TestAlternateRecoveryNeverReplacesAnExistingDesign(t *testing.T) {
 func TestAlternateRecoveryCannotSaveToAMissingFolder(t *testing.T) {
 	if path, err := writeRecoveryCopy(filepath.Join(t.TempDir(), "missing"), design.Document{}); err == nil || path != "" {
 		t.Fatalf("unexpected success in nonexistent folder: %q, %v", path, err)
+	}
+}
+
+func TestAlternateRecoveryRejectsFuturePayloadBeforeOpeningAFolderPicker(t *testing.T) {
+	path, err := (&API{}).SaveRecoveryElsewhere("Recovery", design.Document{Schema: design.SchemaVersion + 1})
+	if path != "" || err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+		t.Fatalf("a future payload reached alternate recovery: %q, %v", path, err)
 	}
 }

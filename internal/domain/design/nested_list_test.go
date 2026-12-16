@@ -47,6 +47,7 @@ func TestListMarkerPaletteAndScaleAreIndependentValidatedSettings(t *testing.T) 
 	list := listDepthFixture(2)
 	list.Props["markerColor"] = "accent"
 	list.Props["markerScale"] = "large"
+	list.Props["markerGap"] = "wide"
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
 	if err := d.Validate(); err != nil {
 		t.Fatalf("valid independent marker appearance: %v", err)
@@ -59,5 +60,15 @@ func TestListMarkerPaletteAndScaleAreIndependentValidatedSettings(t *testing.T) 
 	list.Props["markerScale"] = "100vh"
 	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "markerScale") {
 		t.Fatalf("unbounded marker sizing must be rejected: %v", err)
+	}
+}
+
+func TestMarkerGapRejectsUnboundedValues(t *testing.T) {
+	d := load(t, "simple")
+	list := listDepthFixture(2)
+	list.Props["markerGap"] = "100vw"
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
+	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "not a valid markerGap") {
+		t.Fatalf("marker gap must validate a bounded preset: %v", err)
 	}
 }

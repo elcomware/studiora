@@ -154,6 +154,9 @@ func (s *Service) SaveDesign(ctx context.Context, dir string, doc design.Documen
 
 // saveDesign is also used by a restore that already holds the project lock.
 func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Document) (SaveResult, error) {
+	if err := doc.CheckReadableSchema(); err != nil {
+		return SaveResult{}, err
+	}
 	m, err := s.Store.Load(ctx, dir)
 	if err != nil {
 		return SaveResult{}, err

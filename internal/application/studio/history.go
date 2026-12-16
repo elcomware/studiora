@@ -67,6 +67,9 @@ func visibleVersion(files map[string][]byte, id string) (versionFile, error) {
 	if !ok {
 		return versionFile{}, fmt.Errorf("version %q cannot be read", id)
 	}
+	if err := f.Design.CheckReadableSchema(); err != nil {
+		return versionFile{}, fmt.Errorf("version %q: %w", id, err)
+	}
 	return f, nil
 }
 
@@ -181,6 +184,9 @@ func (s *Service) SaveVersion(ctx context.Context, dir, name string) (Version, e
 // KeepDraft preserves an unsaved copy without running design validation or
 // changing the current revision. An unfinished draft must still be recoverable.
 func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
+	if err := doc.CheckReadableSchema(); err != nil {
+		return Version{}, err
+	}
 	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
@@ -193,6 +199,9 @@ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Do
 // KeepInterruptedDraft preserves an uncommitted native shutdown draft in
 // the existing private history. It neither rewrites nor validates the design.
 func (s *Service) KeepInterruptedDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
+	if err := doc.CheckReadableSchema(); err != nil {
+		return Version{}, err
+	}
 	defer s.lockProject(dir)()
 	files, err := s.history(ctx, dir)
 	if err != nil {
@@ -232,6 +241,9 @@ func (s *Service) LatestInterruptedDraft(ctx context.Context, dir string) (*Vers
 	}
 	if latest.ID == "" {
 		return nil, nil
+	}
+	if err := latest.Design.CheckReadableSchema(); err != nil {
+		return nil, fmt.Errorf("interrupted copy %q: %w", latest.Name, err)
 	}
 	current, err := s.Designs.LoadDesign(ctx, layout)
 	if err != nil {

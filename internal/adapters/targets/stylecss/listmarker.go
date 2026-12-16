@@ -40,6 +40,7 @@ func ListMarkerCSS() string {
 
 var markerToneSlug = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
 var markerSizes = map[string]string{"compact": "0.85em", "large": "1.25em"}
+var markerGaps = map[string]string{"small": "0.25em", "wide": "0.5em"}
 
 func listMarkerTone(n design.Node, t design.Tokens) string {
 	if n.Type != design.NodeList {
@@ -59,6 +60,13 @@ func listMarkerSize(n design.Node) string {
 	return ""
 }
 
+func listMarkerGap(n design.Node) string {
+	if value := n.Prop("markerGap"); n.Type == design.NodeList && markerGaps[value] != "" {
+		return value
+	}
+	return ""
+}
+
 // ListMarkerAppearanceClass keeps native bullets/numbers and styles only
 // their presentation, independent of the list's text styles or glyph choice.
 func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
@@ -69,6 +77,9 @@ func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
 	if size := listMarkerSize(n); size != "" {
 		classes = append(classes, markerPrefix+"size-"+size)
 	}
+	if gap := listMarkerGap(n); gap != "" {
+		classes = append(classes, markerPrefix+"gap-"+gap)
+	}
 	return strings.Join(classes, " ")
 }
 
@@ -78,7 +89,7 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
 	if d == nil {
 		return ""
 	}
-	tones, sizes := map[string]bool{}, map[string]bool{}
+	tones, sizes, gaps := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	var inspect func([]design.Node)
 	inspect = func(nodes []design.Node) {
 		for _, n := range nodes {
@@ -87,6 +98,9 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
 			}
 			if size := listMarkerSize(n); size != "" {
 				sizes[size] = true
+			}
+			if gap := listMarkerGap(n); gap != "" {
+				gaps[gap] = true
 			}
 			inspect(n.Children)
 		}
@@ -108,6 +122,11 @@ func ListMarkerAppearanceCSS(d *design.Document, palette func(string) string) st
 	}
 	for _, size := range slices.Sorted(maps.Keys(sizes)) {
 		fmt.Fprintf(&b, ".%ssize-%s > li::marker { font-size: %s; }\n", markerPrefix, size, markerSizes[size])
+	}
+	// Native outside markers keep their position; only the item's text
+	// content moves inward. Logical padding mirrors correctly in RTL.
+	for _, gap := range slices.Sorted(maps.Keys(gaps)) {
+		fmt.Fprintf(&b, ".%sgap-%s > li { padding-inline-start: %s; }\n", markerPrefix, gap, markerGaps[gap])
 	}
 	return b.String()
 }

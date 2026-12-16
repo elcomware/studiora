@@ -1,6 +1,8 @@
 package studio
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -8,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 )
 
@@ -327,5 +330,110 @@ func TestOrdinaryDraftDoesNotBecomeAnInterruptedRecovery(t *testing.T) {
 	}
 	if found, err := e.studio.LatestInterruptedDraft(ctx, dir); found != nil || err != nil {
 		t.Fatalf("ordinary draft announced as a native shutdown: %+v, %v", found, err)
+	}
+}
+
+func TestFutureHistoryIsNotOpenedRestoredOrDeleted(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	layout := project.Layout{Root: dir}
+	before, err := os.ReadFile(layout.Design())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := *w.Design
+	older.Meta.Name = "Older compatible draft"
+	if _, err := e.studio.KeepInterruptedDraft(ctx, dir, "Older compatible draft", older); err != nil {
+		t.Fatal(err)
+	}
+	current, err := e.studio.KeepInterruptedDraft(ctx, dir, "Draft kept by a future build", *w.Design)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filename := filepath.Join(layout.History(), current.ID+".json")
+	// A typed older client would silently discard this unknown future field.
+	var future struct {
+		Version
+		Design struct {
+			design.Document
+			FuturePayload string `json:"futurePayload"`
+		}
+	}
+	future.Version = current
+	future.Design.Document = *w.Design
+	future.Design.Schema = design.SchemaVersion + 1
+	future.Design.FuturePayload = "These exact bytes must survive an older editor"
+	raw, err := json.Marshal(future)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filename, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	expectNewer := func(op string, err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+			t.Errorf("%s: wanted newer-build error, got %v", op, err)
+		}
+	}
+	_, err = e.studio.LatestInterruptedDraft(ctx, dir)
+	expectNewer("discover newest interrupted copy", err)
+	_, err = e.studio.ReadVersion(ctx, dir, current.ID)
+	expectNewer("read version", err)
+	_, err = e.studio.CompareVersion(ctx, dir, current.ID)
+	expectNewer("compare version", err)
+	_, err = e.studio.RestoreVersion(ctx, dir, current.ID)
+	expectNewer("restore version", err)
+	expectNewer("delete version", e.studio.DeleteVersion(ctx, dir, current.ID))
+
+	if after, err := os.ReadFile(layout.Design()); err != nil || !bytes.Equal(after, before) {
+		t.Fatalf("primary design changed: %v", err)
+	}
+	if after, err := os.ReadFile(filename); err != nil || !bytes.Equal(after, raw) {
+		t.Fatalf("future history changed: %v", err)
+	}
+	kept, err := e.studio.Versions(ctx, dir)
+	if err != nil || len(kept) != 2 || kept[0].ID != current.ID {
+		t.Fatalf("future version is not visible: %+v, %v", kept, err)
+	}
+}
+
+func TestFutureSavePayloadIsNotRewrittenAtTheCurrentSchema(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	layout := project.Layout{Root: dir}
+	before, err := os.ReadFile(layout.Design())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	future := *w.Design
+	future.Schema = design.SchemaVersion + 1
+	future.Meta.Name = "Unknown future format"
+	_, err = e.studio.KeepDraft(ctx, dir, "Future", future)
+	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+		t.Errorf("keep draft accepted future payload: %v", err)
+	}
+	_, err = e.studio.KeepInterruptedDraft(ctx, dir, "Future interruption", future)
+	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+		t.Errorf("keep interrupted accepted future payload: %v", err)
+	}
+	_, err = e.studio.SaveDesign(ctx, dir, future)
+	if err == nil || !strings.Contains(err.Error(), "newer Studiora") {
+		t.Errorf("save accepted future payload: %v", err)
+	}
+	if after, err := os.ReadFile(layout.Design()); err != nil || !bytes.Equal(after, before) {
+		t.Errorf("primary design changed: %v", err)
+	}
+	if kept, err := e.studio.Versions(ctx, dir); err != nil || len(kept) != 0 {
+		t.Errorf("future payload was saved into history: %+v, %v", kept, err)
 	}
 }

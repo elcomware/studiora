@@ -163,8 +163,8 @@ func loadDesign(root *os.Root) (design.Document, error) {
 	if err := json.Unmarshal(b, &d); err != nil {
 		return design.Document{}, fmt.Errorf("read %s: %w", project.DesignFile, err)
 	}
-	if d.Schema > design.SchemaVersion {
-		return design.Document{}, fmt.Errorf("%s was written by a newer Studiora (schema %d)", project.DesignFile, d.Schema)
+	if err := d.CheckReadableSchema(); err != nil {
+		return design.Document{}, fmt.Errorf("%s: %w", project.DesignFile, err)
 	}
 	return d, nil
 }
@@ -172,6 +172,9 @@ func loadDesign(root *os.Root) (design.Document, error) {
 // SaveDesign writes doc when doc.Revision matches the stored revision and
 // returns it with the next revision; otherwise ErrConflict.
 func (s *Store) SaveDesign(_ context.Context, l project.Layout, doc design.Document) (design.Document, error) {
+	if err := doc.CheckReadableSchema(); err != nil {
+		return design.Document{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	root, err := os.OpenRoot(l.Root)
