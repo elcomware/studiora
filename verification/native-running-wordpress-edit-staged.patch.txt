@@ -1,0 +1,263 @@
+diff --git a/.github/workflows/native-webkit.yml b/.github/workflows/native-webkit.yml
+index 3759a6d..0414e1e 100644
+--- a/.github/workflows/native-webkit.yml
++++ b/.github/workflows/native-webkit.yml
+@@ -18,6 +18,8 @@ jobs:
+         run: |
+           sudo apt-get update
+           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip
++      - name: Check native live-edit receipt helpers
++        run: /usr/bin/python3 tests/native/test_live_edit_probe.py
+       - name: Build the production desktop binary
+         run: |
+           (cd frontend && bun install --frozen-lockfile && bun run build)
+diff --git a/tests/native/live_edit_probe.py b/tests/native/live_edit_probe.py
+new file mode 100644
+index 0000000..ba13081
+--- /dev/null
++++ b/tests/native/live_edit_probe.py
+@@ -0,0 +1,81 @@
++"""Evidence helpers for the disposable native running-site edit regression."""
++
++from html.parser import HTMLParser
++import json
++from urllib.parse import urlsplit
++from urllib.request import HTTPRedirectHandler
++
++_HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
++
++
++class _GuestPage(HTMLParser):
++    def __init__(self):
++        super().__init__()
++        self.headings = []
++        self.admin_toolbar = False
++        self._current = None
++        self._text = []
++
++    def handle_starttag(self, tag, attrs):
++        if ("id", "wpadminbar") in attrs:
++            self.admin_toolbar = True
++        if tag in _HEADINGS:
++            self._current = tag
++            self._text = []
++
++    def handle_data(self, data):
++        if self._current:
++            self._text.append(data)
++
++    def handle_endtag(self, tag):
++        if self._current and tag == self._current:
++            self.headings.append(" ".join("".join(self._text).split()))
++            self._current = None
++
++
++def has_guest_heading(markup, heading):
++    page = _GuestPage()
++    page.feed(markup)
++    page.close()
++    if page.admin_toolbar:
++        raise AssertionError("An administrator toolbar was visible in the guest WordPress preview")
++    return heading in page.headings
++
++
++def same_loopback_origin(before, after):
++    def origin(address):
++        try:
++            url = urlsplit(address)
++            if (url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost"}
++                    and url.port and url.username is None and url.password is None):
++                return url.hostname, url.port
++        except ValueError:
++            pass
++        return None
++
++    initial = origin(before)
++    return initial is not None and initial == origin(after)
++
++
++class LoopbackRedirect(HTTPRedirectHandler):
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        if not same_loopback_origin(req.full_url, newurl):
++            raise AssertionError("The guest response tried to leave the original preview address")
++        return super().redirect_request(req, fp, code, msg, headers, newurl)
++
++
++
++def saved_heading_revision(path, baseline, heading):
++    def includes(nodes):
++        return any((node.get("type") == "heading" and node.get("props", {}).get("text") == heading)
++                   or includes(node.get("children") or []) for node in nodes)
++
++    try:
++        doc = json.loads(path.read_text(encoding="utf-8"))
++    except (FileNotFoundError, json.JSONDecodeError):
++        return None
++    revision = doc.get("revision")
++    if isinstance(revision, int) and revision > baseline:
++        if any(p.get("id") == "home" and includes(p.get("nodes") or []) for p in doc.get("pages") or []):
++            return revision
++    return None
+diff --git a/tests/native/smoke.py b/tests/native/smoke.py
+index e6ce861..1c83d33 100644
+--- a/tests/native/smoke.py
++++ b/tests/native/smoke.py
+@@ -1,15 +1,21 @@
+ """Drive the real Wails WebKitGTK window through Linux accessibility."""
+ 
++import json
++import os
++from pathlib import Path
+ import re
+ import socket
+ import subprocess
+ import sys
+ import time
++from urllib.error import URLError
+ from urllib.parse import urlsplit
+-from urllib.request import Request, urlopen
++from urllib.request import Request, build_opener
+ 
+ import pyatspi
+ 
++from live_edit_probe import LoopbackRedirect, has_guest_heading, saved_heading_revision, same_loopback_origin
++
+ DESKTOP = pyatspi.Registry.getDesktop(0)
+ PROJECT = "Studiora Native Bakery"
+ LOOPBACK = re.compile(r"http://(?:127\.0\.0\.1|localhost):[0-9]+/?")
+@@ -87,6 +93,59 @@ def live_address(node):
+     return found.group(0) if found else None
+ 
+ 
++def guest_heading_at(url, heading, timeout):
++    if not same_loopback_origin(url, url):
++        raise AssertionError("The disposable WordPress preview is not a loopback URL")
++    guest = Request(url, headers={"Cookie": "playground_auto_login_already_happened=1",
++                                  "Cache-Control": "no-cache"})
++    with build_opener(LoopbackRedirect()).open(guest, timeout=timeout) as response:
++        if not same_loopback_origin(url, response.geturl()):
++            raise AssertionError("The guest response moved away from the original preview address")
++        return response.status == 200 and has_guest_heading(response.read().decode("utf-8"), heading)
++
++
++def edit_running_site(app, url):
++    from close_smoke import (editor_value, focus_editor, focus_x_window,
++                             prepare_x_clipboard, send)
++
++    original = "What we do"
++    changed = "Fresh copy saved while WordPress is running"
++    project = Path(os.environ["STUDIORA_NATIVE_PROJECT_PARENT"]) / "studiora-native-bakery/design/site.json"
++    baseline = json.loads(project.read_text(encoding="utf-8"))["revision"]
++    focus_x_window(app.pid)
++    find = wait(lambda n: n.name == "Find an element" and visible(n), "Structure search during live preview")
++    focus_editor(find, "Structure search during live preview")
++    send("type", "--clearmodifiers", "--delay", "0", original)
++    wait(lambda n: n == find and original in info(n), "native Structure search result", timeout=5)
++    click("Heading: " + original)
++    editor = wait(lambda n: n.name == "Text" and visible(n) and n.getState().contains(pyatspi.STATE_EDITABLE),
++                  "native editable heading while live", timeout=12)
++    focus_editor(editor, "native editor while live")
++    prepare_x_clipboard(changed)
++    send("key", "--clearmodifiers", "ctrl+a")
++    send("key", "--clearmodifiers", "ctrl+v")
++    wait(lambda n: n.name == "Text" and visible(n) and editor_value(n) == changed,
++         "whole pasted heading while live", timeout=8)
++    expiry = time.monotonic() + 45
++    while time.monotonic() < expiry:
++        if app.poll() is not None:
++            raise AssertionError("The native app exited during the running-site edit")
++        revision = saved_heading_revision(project, baseline, changed)
++        if revision is not None:
++            try:
++                # Read the original guest endpoint, without opening another
++                # session, pressing Restart or injecting into the live site.
++                visible_heading = guest_heading_at(url, changed, timeout=5)
++            except (URLError, TimeoutError):
++                visible_heading = False
++            if visible_heading:
++                print(f"Native edit persisted revision {revision} and refreshed the original guest WordPress preview without restart.", flush=True)
++                return
++        time.sleep(0.35)
++    raise AssertionError("The edited native Home heading did not reach disk and the original guest WordPress preview")
++
++
++
+ def main():
+     # Launch native binary without a server/web bridge or alternate frontend.
+     with open(sys.argv[2], "w", encoding="utf-8") as log:
+@@ -116,15 +175,12 @@ def main():
+                 click("Live preview", roles=BUTTONS)
+                 status = wait(live_address, "the live preview’s loopback address")
+                 url = live_address(status)
++                click("Back")
+             if not url:
+                 raise AssertionError("Live preview stopped before its URL could be read")
+-            # Match the app's own readiness probe: request the public
+-            # front page without Playground trying to auto-log us in.
+-            guest = Request(url, headers={"Cookie": "playground_auto_login_already_happened=1"})
+-            with urlopen(guest, timeout=15) as response:
+-                page = response.read().decode("utf-8")
+-                if response.status != 200 or "What we do" not in page or 'id="wpadminbar"' in page:
+-                    raise AssertionError("The guest WordPress front page did not render the seeded starter")
++            if not guest_heading_at(url, "What we do", timeout=15):
++                raise AssertionError("The guest WordPress front page did not render the seeded heading")
++            edit_running_site(app, url)
+             try:
+                 click("Stop", timeout=5)
+             except AssertionError:
+diff --git a/tests/native/test_live_edit_probe.py b/tests/native/test_live_edit_probe.py
+new file mode 100644
+index 0000000..b467e36
+--- /dev/null
++++ b/tests/native/test_live_edit_probe.py
+@@ -0,0 +1,50 @@
++import json
++from pathlib import Path
++import tempfile
++import unittest
++from urllib.request import Request
++
++from live_edit_probe import LoopbackRedirect, has_guest_heading, saved_heading_revision, same_loopback_origin
++
++
++class LiveEditProbeTest(unittest.TestCase):
++    def test_only_actual_heading_is_receipt(self):
++        self.assertTrue(has_guest_heading('<h2 class="wp-block-heading">Fresh <em>&amp; live</em></h2>', 'Fresh & live'))
++        self.assertFalse(has_guest_heading('<script>Fresh &amp; live</script><p>Fresh &amp; live</p>', 'Fresh & live'))
++        self.assertFalse(has_guest_heading('<h2>Fresh &amp; live extra</h2>', 'Fresh & live'))
++        with self.assertRaisesRegex(AssertionError, 'administrator'):
++            has_guest_heading("<div id='wpadminbar'></div><h2>Fresh &amp; live</h2>", 'Fresh & live')
++
++    def test_origin_must_stay_on_the_original_disposable_port(self):
++        original = 'http://127.0.0.1:42123/'
++        self.assertTrue(same_loopback_origin(original, original + '?check=1'))
++        self.assertFalse(same_loopback_origin(original, 'http://127.0.0.1:42124/'))
++        self.assertFalse(same_loopback_origin(original, 'https://example.test/'))
++        self.assertFalse(same_loopback_origin('https://example.test/', 'https://example.test/'))
++        self.assertFalse(same_loopback_origin(original, 'http://user@127.0.0.1:42123/'))
++
++    def test_redirect_rejects_a_different_port_before_request(self):
++        original = Request('http://127.0.0.1:42123/')
++        redirect = LoopbackRedirect()
++        ok = redirect.redirect_request(original, None, 302, 'Found', {}, original.full_url + '?check=1')
++        self.assertEqual(ok.full_url, original.full_url + '?check=1')
++        with self.assertRaisesRegex(AssertionError, 'leave the original'):
++            redirect.redirect_request(original, None, 302, 'Found', {}, 'http://127.0.0.1:42124/')
++
++    def test_disk_receipt_requires_new_revision_and_home_heading(self):
++        heading = {'type': 'heading', 'props': {'text': 'Fresh & live'}}
++        ordinary = {'type': 'paragraph', 'props': {'text': 'Fresh & live'}}
++        with tempfile.TemporaryDirectory() as root:
++            path = Path(root) / 'site.json'
++            def write(revision, node):
++                path.write_text(json.dumps({'revision': revision, 'pages': [{'id': 'home', 'nodes': [node]}]}))
++            write(8, heading)
++            self.assertIsNone(saved_heading_revision(path, 8, 'Fresh & live'))
++            write(9, ordinary)
++            self.assertIsNone(saved_heading_revision(path, 8, 'Fresh & live'))
++            write(10, {'type': 'group', 'children': [heading]})
++            self.assertEqual(saved_heading_revision(path, 8, 'Fresh & live'), 10)
++
++
++if __name__ == '__main__':
++    unittest.main()
