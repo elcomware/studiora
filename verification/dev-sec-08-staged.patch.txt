@@ -1,0 +1,268 @@
+diff --git a/frontend/e2e/image-with-text.spec.ts b/frontend/e2e/image-with-text.spec.ts
+index d037d93..19c9b9a 100644
+--- a/frontend/e2e/image-with-text.spec.ts
++++ b/frontend/e2e/image-with-text.spec.ts
+@@ -295,3 +295,46 @@ test("published RTL media bleeds to the correct edge without affecting nested gr
+     await expect(skip).toBeInViewport({ ratio: 1 });
+   } finally { await context.close(); }
+ });
++
++test("alternates adjacent image sections with one undo and keeps authored content", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Alternating editorial sections");
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
++  const canvas = page.frameLocator("iframe.canvas");
++  const sections = canvas.locator(".studiora-image-text");
++  const strip = page.getByRole("group", { name: "Image and text layout" });
++  const alternate = strip.getByRole("button", { name: "Alternate sides for 3 sections", exact: true });
++  for (let i = 0; i < 3; i++) {
++    await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
++    await expect(sections).toHaveCount(i + 1);
++  }
++  const heading = sections.nth(1).getByRole("heading");
++  await heading.click();
++  await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill("Keep this photo caption and heading together");
++  await expect(sections.nth(1)).toHaveClass(/image-text-left/);
++  await alternate.press("Enter");
++  await expect(sections.nth(0)).toHaveClass(/image-text-left/);
++  await expect(sections.nth(1)).toHaveClass(/image-text-right/);
++  await expect(sections.nth(2)).toHaveClass(/image-text-left/);
++  await expect(heading).toHaveText("Keep this photo caption and heading together");
++  await expect(alternate).toBeDisabled();
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(sections.nth(1)).toHaveClass(/image-text-left/);
++  await expect(heading).toHaveText("Keep this photo caption and heading together");
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(sections.nth(1)).toHaveClass(/image-text-right/);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(sections.nth(1)).toHaveClass(/image-text-right/);
++  await expect(heading).toHaveText("Keep this photo caption and heading together");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  await page.setViewportSize({ width: 1024, height: 768 });
++  await heading.click();
++  const localized = page.getByRole("button", { name: "Alterner les côtés de 3 sections", exact: true });
++  await expect(localized).toBeInViewport();
++  await expect(localized).toBeDisabled();
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 282ed64..4eb3dda 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -335,6 +335,10 @@ export const english = {
+   "containers.weightsHelp": "Separate whole numbers with colons. 1:4 gives 20% and 80%. Up to 12 columns.",
+   "containers.addCustom": "Add these columns",
+   "containers.applyCustom": "Apply column layout",
++  "imageAlternate.action": "Alternate sides",
++  "imageAlternate.applyTo": "Alternate sides for {count} sections",
++  "imageAlternate.hint": "Alternate adjacent image-and-text sections, starting with the first section’s current side.",
++  "imageAlternate.ready": "These image-and-text sections already alternate sides.",
+   "imageBleed.toOuterEdge": "Image to outer edge",
+   "imageBleed.fullWidth": "Use full section width",
+   "imageBleed.boundaryHint": "Only the image reaches its outside edge on wide screens. Text stays within the site’s wide layout.",
+@@ -1455,6 +1459,10 @@ export const french: Record<Message, string> = {
+   "containers.weightsHelp": "Séparez les nombres entiers par deux-points. 1:4 donne 20 % et 80 %. Jusqu’à 12 colonnes.",
+   "containers.addCustom": "Ajouter ces colonnes",
+   "containers.applyCustom": "Appliquer la disposition",
++  "imageAlternate.action": "Alterner les côtés",
++  "imageAlternate.applyTo": "Alterner les côtés de {count} sections",
++  "imageAlternate.hint": "Alternez les sections image et texte voisines, sans modifier le côté de la première.",
++  "imageAlternate.ready": "Ces sections image et texte alternent déjà les côtés.",
+   "imageBleed.toOuterEdge": "Image jusqu’au bord extérieur",
+   "imageBleed.fullWidth": "Utiliser toute la largeur de la section",
+   "imageBleed.boundaryHint": "Seule l’image atteint son bord extérieur sur un écran large. Le texte reste dans la largeur du site.",
+diff --git a/frontend/src/studio/ImageTextLayout.tsx b/frontend/src/studio/ImageTextLayout.tsx
+index 3aacce6..7b216b1 100644
+--- a/frontend/src/studio/ImageTextLayout.tsx
++++ b/frontend/src/studio/ImageTextLayout.tsx
+@@ -37,10 +37,11 @@ const choicesForBehind = {
+   imageTextFocal: ["", "center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"],
+ } as const;
+ 
+-export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind, outerEdge }: {
++export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onBehind, outerEdge, alternate }: {
+   mode: ImageTextMode; share: number; onMode: (mode: ImageTextMode) => void; onShare: (share: number) => void;
+   behind?: BehindFields; onBehind: (key: BehindChange, value: string) => void;
+   outerEdge?: { fullWidth: boolean; enabled: boolean; onFullWidth: () => void; onToggle: (value: boolean) => void };
++  alternate?: { count: number; needsChange: boolean; apply: () => void };
+ }) {
+   const { caption, text } = useText();
+   const choices = useRef<HTMLDivElement>(null);
+@@ -90,6 +91,10 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
+       </label>
+       {!outerEdge.fullWidth && <button type="button" onClick={outerEdge.onFullWidth}>{text("imageBleed.fullWidth")}</button>}
+     </div>}
++    {alternate && <button type="button" disabled={!alternate.needsChange}
++      aria-label={text("imageAlternate.applyTo", { count: alternate.count })}
++      title={text(alternate.needsChange ? "imageAlternate.hint" : "imageAlternate.ready")}
++      onClick={alternate.apply}>{text("imageAlternate.action")}</button>}
+     {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
+       <label>{text("imageBehind.opacity")}
+         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 5876758..e6d8d5d 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -53,7 +53,7 @@ import { containerPlacement, insertContainer } from "./containerPlacement";
+ import { StructureTool, describeStructureNode } from "./StructureTool";
+ import { studioTabs, type Panel } from "./tabs";
+ import { ImageTextLayout } from "./ImageTextLayout";
+-import { imageTextSelection } from "./imageTextModel";
++import { alternateImageTextRun, imageTextRun, imageTextSelection } from "./imageTextModel";
+ 
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+ const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
+@@ -1023,6 +1023,7 @@ export function Studio(props: StudioProps) {
+   const imageText = imageTextSelection(doc, selected);
+   const imageTextPath = imageText ? parsePath(imageText.path) : undefined;
+   const imageTextProps = imageText ? getNode(doc, imageText.path)?.props ?? undefined : undefined;
++  const imageRun = imageText ? imageTextRun(doc, imageText.path) : undefined;
+   const updateImageText = (key: string, value: string) => {
+     const latest = docRef.current;
+     if (!latest || !imageText) return;
+@@ -1237,6 +1238,12 @@ export function Studio(props: StudioProps) {
+             {imageText && (
+               <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
+                 behind={imageTextProps} onBehind={updateImageText}
++                alternate={imageRun ? { ...imageRun, apply: () => {
++                  const latest = docRef.current;
++                  if (!latest) return;
++                  const next = alternateImageTextRun(latest, selected);
++                  if (next !== latest) edit(next, selected);
++                } } : undefined}
+                 outerEdge={imageTextPath?.scope === "page" && imageTextPath.indexes.length === 1 ? {
+                   fullWidth: imageTextProps?.containerWidth === "full",
+                   enabled: imageTextProps?.imageTextBleed === "true",
+diff --git a/frontend/src/studio/imageTextModel.test.ts b/frontend/src/studio/imageTextModel.test.ts
+index 604ca47..9038bc6 100644
+--- a/frontend/src/studio/imageTextModel.test.ts
++++ b/frontend/src/studio/imageTextModel.test.ts
+@@ -1,7 +1,7 @@
+ import simpleJSON from "../../../starters/designs/simple.json?raw";
+ import { describe, expect, it } from "vitest";
+-import { getNode, setProp, type Doc } from "./doc";
+-import { imageTextSelection, imageTextShare, insertImageText } from "./imageTextModel";
++import { getNode, setProp, type DNode, type Doc } from "./doc";
++import { alternateImageTextRun, imageTextRun, imageTextSelection, imageTextShare, insertImageText, makeImageText } from "./imageTextModel";
+ 
+ describe("editable image and text", () => {
+   it("changes only composition properties, while both content subtrees retain identity", () => {
+@@ -16,6 +16,44 @@ describe("editable image and text", () => {
+     expect(imageTextShare("105")).toBe(50);
+   });
+ 
++
++  it("alternates the selected run, without crossing a different sibling or replacing authored children", () => {
++    const base = JSON.parse(simpleJSON) as Doc;
++    const home = base.pages![0];
++    const breakBlock: DNode = { type: "paragraph", props: { text: "Between two runs" } };
++    const trailing = makeImageText(false);
++    const nested = [makeImageText(false), makeImageText(false), makeImageText(false)];
++    nested[0].props!.imageTextLayout = "right";
++    nested[1].children![1].children![0].props!.text = "Authored text to retain";
++    home.nodes = [{ type: "group", children: [...nested, breakBlock, trailing] }];
++    const path = `page:${home.id}/0/1/1/0`;
++    expect(imageTextRun(base, path)).toEqual({ count: 3, needsChange: true });
++    const next = alternateImageTextRun(base, path);
++    const contents = next.pages![0].nodes![0].children!;
++    expect(contents.slice(0, 3).map(node => node.props!.imageTextLayout)).toEqual(["right", "left", "right"]);
++    expect(contents[3]).toBe(breakBlock);
++    expect(contents[4]).toBe(trailing);
++    expect(contents[1].children).toBe(nested[1].children);
++    expect(base.pages![0].nodes![0].children![2]).toBe(nested[2]);
++    expect(alternateImageTextRun(next, path)).toBe(next);
++    expect(imageTextRun(base, `page:${home.id}/0/4`)).toBeUndefined();
++  });
++
++  it("leaves incomplete and non-horizontal arrangements as boundaries", () => {
++    const base = JSON.parse(simpleJSON) as Doc;
++    const home = base.pages![0];
++    const broken = makeImageText(false);
++    broken.children!.pop();
++    const behind = makeImageText(false);
++    behind.props!.imageTextLayout = "behind";
++    home.nodes = [makeImageText(false), broken, makeImageText(false), behind, makeImageText(false)];
++    for (const idx of [0, 1, 2, 3, 4]) {
++      const path = `page:${home.id}/${idx}`;
++      expect(imageTextRun(base, path)).toBeUndefined();
++      expect(alternateImageTextRun(base, path)).toBe(base);
++    }
++  });
++
+   it("inserts an independent, localized section after the selected page block", () => {
+     const base = JSON.parse(simpleJSON) as Doc;
+     const home = base.pages![0];
+diff --git a/frontend/src/studio/imageTextModel.ts b/frontend/src/studio/imageTextModel.ts
+index 149b33b..e10a936 100644
+--- a/frontend/src/studio/imageTextModel.ts
++++ b/frontend/src/studio/imageTextModel.ts
+@@ -1,4 +1,4 @@
+-import { getNode, insert, parentOf, parsePath, primaryLanguage, type DNode, type Doc, type Page } from "./doc";
++import { getNode, insert, parentOf, parsePath, primaryLanguage, updateNode, type DNode, type Doc, type Page } from "./doc";
+ 
+ export const imageTextModes = ["left", "right", "top", "bottom", "behind", "overlap", "wrap"] as const;
+ export type ImageTextMode = (typeof imageTextModes)[number];
+@@ -22,6 +22,59 @@ export function imageTextSelection(doc: Doc, anchor: string) {
+   return undefined;
+ }
+ 
++function side(node: DNode): "left" | "right" | undefined {
++  const value = node.props?.imageTextLayout;
++  if (node.type !== "group" || (value !== "left" && value !== "right")) return;
++  if (node.children?.length !== 2 ||
++      node.children[0].type !== "group" || node.children[0].props?.imageTextRole !== "media" ||
++      node.children[1].type !== "group" || node.children[1].props?.imageTextRole !== "copy") return;
++  return value;
++}
++
++function planImageTextRun(doc: Doc, anchor: string) {
++  const selection = imageTextSelection(doc, anchor);
++  if (!selection) return;
++  const path = parsePath(selection.path);
++  if (path?.scope !== "page" || !path.indexes.length) return;
++  const page = doc.pages?.find(item => item.id === path.id);
++  if (!page) return;
++  const nested = path.indexes.length > 1;
++  const parent = parentOf(selection.path);
++  const siblings = nested ? getNode(doc, parent)?.children : page.nodes;
++  if (!siblings) return;
++
++  let first = path.indexes[path.indexes.length - 1];
++  let end = first + 1;
++  if (!siblings[first] || !side(siblings[first])) return;
++  while (first > 0 && side(siblings[first - 1])) first--;
++  while (end < siblings.length && side(siblings[end])) end++;
++  if (end - first < 2) return;
++
++  const initial = side(siblings[first])!;
++  const opposite = initial === "left" ? "right" : "left";
++  const intended = (i: number) => (i - first) % 2 ? opposite : initial;
++  const needsChange = siblings.slice(first, end).some((node, index) => side(node) !== intended(first + index));
++  return { page, parent, nested, siblings, first, end, intended, needsChange };
++}
++
++export function imageTextRun(doc: Doc, anchor: string) {
++  const run = planImageTextRun(doc, anchor);
++  return run ? { count: run.end - run.first, needsChange: run.needsChange } : undefined;
++}
++
++// Apply once to the contiguous sibling run. Only differing layout props
++// are edited; text, media, slots, links, and sibling order are preserved.
++export function alternateImageTextRun(doc: Doc, anchor: string): Doc {
++  const run = planImageTextRun(doc, anchor);
++  if (!run?.needsChange) return doc;
++  const nodes = run.siblings.map((node, i) =>
++    i < run.first || i >= run.end || side(node) === run.intended(i)
++      ? node : { ...node, props: { ...node.props, imageTextLayout: run.intended(i) } });
++  if (run.nested) return updateNode(doc, run.parent, node => ({ ...node, children: nodes }));
++  if (!doc.pages) return doc;
++  return { ...doc, pages: doc.pages.map(page => page === run.page ? { ...page, nodes } : page) };
++}
++
+ export function makeImageText(fr: boolean): DNode {
+   return {
+     type: "group", props: { tag: "section", imageTextLayout: "left" },
