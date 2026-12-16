@@ -1,0 +1,89 @@
+diff --git a/internal/domain/design/image_text_test.go b/internal/domain/design/image_text_test.go
+index be643a5..592162b 100644
+--- a/internal/domain/design/image_text_test.go
++++ b/internal/domain/design/image_text_test.go
+@@ -75,3 +75,27 @@ func TestImageTextBehindOptionsAreBounded(t *testing.T) {
+ 		t.Errorf("switching away from Behind must preserve inactive choices: %v", got)
+ 	}
+ }
++
++func TestImageTextSequenceValidatesSavedEditorMetadata(t *testing.T) {
++	token := strings.Repeat("ab", 16)
++	for _, tc := range []struct {
++		value string
++		valid bool
++	}{
++		{"", true}, {token, true},
++		{strings.ToUpper(token), false}, {token[:31], false}, {token + "a", false}, {token[:31] + "g", false},
++	} {
++		d := load(t, "simple")
++		// An orphaned token on an unfinished layout must not prevent saving.
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup,
++			Props: map[string]string{"imageTextLayout": "left", "imageTextSequence": tc.value},
++		})
++		got := issues(t, d)
++		if tc.valid && len(got) != 0 {
++			t.Errorf("token %q prevented saving an incomplete draft: %v", tc.value, got)
++		}
++		if !tc.valid && !strings.Contains(strings.Join(got, "\n"), "32 lowercase hex digits") {
++			t.Errorf("malformed token %q was not rejected by the sequence validation: %v", tc.value, got)
++		}
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 2fadc8f..2ee8d4d 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -35,17 +35,18 @@ func (e *ValidationError) Error() string {
+ }
+ 
+ var (
+-	slugRe     = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
+-	hexRe      = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+-	lenRe      = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
+-	cssBad     = regexp.MustCompile(`[;{}<>\\]`)
+-	pageRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+-	idRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+-	yearRe     = regexp.MustCompile(`^[12][0-9]{3}$`)
+-	intervalRe = regexp.MustCompile(`^([2-9]|[12][0-9]|30)$`)
+-	startRe    = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+-	videoRe    = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
+-	schemes    = []string{"mailto:", "tel:", "/", "#"}
++	imageTextSequenceRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
++	slugRe              = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
++	hexRe               = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
++	lenRe               = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
++	cssBad              = regexp.MustCompile(`[;{}<>\\]`)
++	pageRe              = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
++	idRe                = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
++	yearRe              = regexp.MustCompile(`^[12][0-9]{3}$`)
++	intervalRe          = regexp.MustCompile(`^([2-9]|[12][0-9]|30)$`)
++	startRe             = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
++	videoRe             = regexp.MustCompile(`\.(mp4|webm|ogv)([?#].*)?$`)
++	schemes             = []string{"mailto:", "tel:", "/", "#"}
+ )
+ 
+ // SafeURL reports whether u is a link every target may emit: http(s),
+@@ -380,6 +381,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 				v.add(path, "%s belongs only to an image and text group", key)
+ 			}
+ 		}
++		if sequence := n.Prop("imageTextSequence"); sequence != "" && !imageTextSequenceRe.MatchString(sequence) {
++			v.add(path, "imageTextSequence must be 32 lowercase hex digits")
++		}
+ 		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
+ 			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)
+ 		}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 7c1f63b..12d8b2f 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -105,7 +105,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
+ 		"imageTextLayout":  imageTextLayouts,
+ 		"imageTextOpacity": imageTextBehindOptions["imageTextOpacity"],
+ 		"imageTextSide":    imageTextBehindOptions["imageTextSide"],
