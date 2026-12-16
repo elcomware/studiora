@@ -1,0 +1,53 @@
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index 108036f..fcfde80 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -4,7 +4,7 @@ import { createProject } from "./fixtures/create-project";
+ test.use({ actionTimeout: 8_000 });
+ 
+ test("browses real divider specimens by family without committing a preview", async ({ page }) => {
+-  await page.setViewportSize({ width: 1920, height: 900 });
++  await page.setViewportSize({ width: 1366, height: 768 });
+   await page.goto("/");
+   await createProject(page, "Divider specimen fixture");
+   await page.getByRole("tab", { name: "Elements", exact: true }).click();
+@@ -26,6 +26,14 @@ test("browses real divider specimens by family without committing a preview", as
+   const rule = picker.getByRole("button", { name: "Double rule", exact: true });
+   await rule.focus();
+   await page.keyboard.press("Enter");
++  const insert = picker.getByRole("button", { name: "Insert divider", exact: true });
++  await expect(insert).toBeInViewport({ ratio: 1 });
++  await expect(picker.locator("footer").getByRole("button", { name: "Insert divider", exact: true })).toBeVisible();
++  await expect(picker).not.toContainText("Changes apply to the canvas and save automatically.");
++  await expect(picker).not.toContainText("All changes saved");
++  const familyBox = await family.boundingBox();
++  const searchBox = await picker.getByRole("searchbox").boundingBox();
++  expect(Math.abs(familyBox!.y - searchBox!.y)).toBeLessThanOrEqual(1);
+   await expect(picker.locator('[data-divider-preview="light"]')).toBeVisible();
+   await expect(picker.locator('[data-divider-preview="dark"]')).toBeVisible();
+   await expect(picker.locator('[data-divider-preview="dark"] hr')).toHaveCSS("border-top-style", "double");
+diff --git a/frontend/e2e/pricing-comparison.spec.ts b/frontend/e2e/pricing-comparison.spec.ts
+index ff922a3..f96b1ae 100644
+--- a/frontend/e2e/pricing-comparison.spec.ts
++++ b/frontend/e2e/pricing-comparison.spec.ts
+@@ -5,7 +5,7 @@ import { clickRibbonCommand } from "./fixtures/ribbon";
+ test.use({ actionTimeout: 8_000 });
+ 
+ test("pricing compares two to five plans against one shared feature row", async ({ page }) => {
+-  await page.setViewportSize({ width: 1366, height: 900 });
++  await page.setViewportSize({ width: 1366, height: 768 });
+   await page.goto("/");
+   await createProject(page, "Pricing comparison fixture");
+   const toolbar = page.getByRole("tab", { name: "Components", exact: true });
+@@ -17,6 +17,11 @@ test("pricing compares two to five plans against one shared feature row", async
+   await toolbar.click();
+   await clickRibbonCommand(page, "section-library", "Ready-made sections");
+   await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("pricing");
++  const insert = dialog.getByRole("button", { name: "Insert section", exact: true });
++  await expect(insert).toBeInViewport({ ratio: 1 });
++  await expect(dialog.locator("footer").getByRole("button", { name: "Insert section", exact: true })).toBeVisible();
++  await expect(dialog).not.toContainText("Changes apply to the canvas and save automatically.");
++  await expect(dialog).not.toContainText("All changes saved");
+   const count = dialog.getByRole("combobox", { name: "Number of plans", exact: true });
+   await expect(count.getByRole("option")).toHaveCount(4);
+   await expect(count.getByRole("option", { name: "6", exact: true })).toHaveCount(0);
