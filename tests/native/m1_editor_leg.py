@@ -209,9 +209,11 @@ def live_guest_and_stop(expected_home_text):
     print("M1 native continuation: real guest WordPress served the authored homepage and new menu page, then stopped.", flush=True)
 
 
-def gui_exports(project, expected_home_text):
-    click("File", roles=MENU_ACTIONS)
-    click("Export…")
+def gui_exports(pid, project, expected_home_text):
+    # File is a Wails/WebKit combo whose AT-SPI click action may be absent.
+    # Use the same real X pointer path already proven on the ribbon.
+    click_at_visible_bounds(pid, "File", MENU_ACTIONS)
+    click_at_visible_bounds(pid, "Export…", MENU_ACTIONS)
     wait(lambda n: n.name == "Export as…" and visible(n), "native export dialog", timeout=12)
     prefix = project.name
     exports = project / "exports"
@@ -266,4 +268,4 @@ def gui_exports(project, expected_home_text):
 def continue_m1(app, project: Path, expected_home_text: str):
     typed_page_and_menu(app, project)
     live_guest_and_stop(expected_home_text)
-    gui_exports(project, expected_home_text)
+    gui_exports(app.pid, project, expected_home_text)
