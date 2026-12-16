@@ -41,6 +41,7 @@ import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
 import { useLive, type Live, type LiveProblem } from "./live";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
 import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
+import { giveShutdownSaveOpportunity } from "./shutdownSave";
 import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
@@ -374,6 +375,7 @@ export function Studio(props: StudioProps) {
     const canLeave = () => statusRef.current === "saved" ||
       (statusRef.current === "recovered" && recoveredOriginal.current === docRef.current);
     const preserveForShutdown = async () => {
+      const alreadyClosing = pending !== null;
       closePrompt?.abort();
       if (expandedWriting.current) {
         setWritingExitBlocked(true);
@@ -381,6 +383,21 @@ export function Studio(props: StudioProps) {
       }
       if (!(await settleNativeInput(() => lastAuthoredAt.current)) || finishCanvasWriting.current?.() === false) {
         setCloseNotice(text("studio.nativeCloseWhileTyping"));
+        return false;
+      }
+      await giveShutdownSaveOpportunity(
+        () => ({ state: statusRef.current, failureSerial: failedWriteSerial.current }),
+        requestSave, alreadyClosing,
+      );
+      // Late keystrokes can arrive while the attempted write is in flight.
+      // Never exit or snapshot a still-active editing session.
+      if (performance.now() - lastAuthoredAt.current < nativeInputQuietMs &&
+          (!(await settleNativeInput(() => lastAuthoredAt.current)) || finishCanvasWriting.current?.() === false)) {
+        setCloseNotice(text("studio.nativeCloseWhileTyping"));
+        return false;
+      }
+      if (expandedWriting.current) {
+        setWritingExitBlocked(true);
         return false;
       }
       if (!canLeave()) {

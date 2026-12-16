@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -48,6 +49,52 @@ func run(t *testing.T, dir, name string, args ...string) {
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("%s %v: %v", name, args, err)
+	}
+}
+
+const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+
+var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+
+// Use a fail-closed inventory rather than silently ignoring new scenarios.
+// Strict budgets have a separate one-worker run; the server suite owns its
+// native Wails fixture; look captures are invoked explicitly for visual review.
+func TestBrowserSpecRegistration(t *testing.T) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the frontend browser specs")
+	}
+	frontend := filepath.Join(filepath.Dir(file), "..", "..", "frontend")
+	registered := make(map[string]bool)
+	for _, name := range append(append([]string(nil), defaultBrowserSpecs...),
+		strictBrowserSpec, "e2e/server.spec.ts", "e2e/look.spec.ts") {
+		if _, exists := registered[name]; exists {
+			t.Errorf("browser spec registered more than once: %s", name)
+		}
+		registered[name] = false
+	}
+	err := filepath.WalkDir(filepath.Join(frontend, "e2e"), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(entry.Name(), ".spec.ts") {
+			return err
+		}
+		name, err := filepath.Rel(frontend, path)
+		if err != nil {
+			return err
+		}
+		name = filepath.ToSlash(name)
+		if _, known := registered[name]; !known {
+			t.Errorf("browser spec is not registered in a test suite: %s", name)
+		}
+		registered[name] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, exists := range registered {
+		if !exists {
+			t.Errorf("registered browser spec does not exist: %s", name)
+		}
 	}
 }
 
@@ -98,7 +145,7 @@ func TestStudioInBrowser(t *testing.T) {
 	base := "http://" + ln.Addr().String()
 
 	spec := os.Getenv("STUDIORA_E2E_SPEC")
-	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+	specs := defaultBrowserSpecs
 	if spec != "" {
 		specs = []string{spec}
 	}
@@ -122,10 +169,10 @@ func TestStudioInBrowser(t *testing.T) {
 			"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright"}
 		run(t, root, "docker", append(dockerArgs, args...)...)
 	}
-	runBrowser(t, specs, spec == "e2e/perf-budgets.spec.ts" && os.Getenv("STUDIORA_STRICT_PERF") == "1")
+	runBrowser(t, specs, spec == strictBrowserSpec && os.Getenv("STUDIORA_STRICT_PERF") == "1")
 	if spec == "" {
 		t.Run("strict_browser_performance", func(t *testing.T) {
-			runBrowser(t, []string{"e2e/perf-budgets.spec.ts"}, true)
+			runBrowser(t, []string{strictBrowserSpec}, true)
 		})
 	}
 
