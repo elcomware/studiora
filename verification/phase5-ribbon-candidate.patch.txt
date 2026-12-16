@@ -1,0 +1,503 @@
+diff --git a/frontend/e2e/canvas-actions.spec.ts b/frontend/e2e/canvas-actions.spec.ts
+index 630dfba..d86901b 100644
+--- a/frontend/e2e/canvas-actions.spec.ts
++++ b/frontend/e2e/canvas-actions.spec.ts
+@@ -84,7 +84,7 @@ test("table rows and cells stay fully clickable beside one another", async ({ pa
+   const canvas = page.frameLocator("iframe.canvas");
+   await canvas.getByRole("heading", { name: "What we do" }).click();
+   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await page.locator('[data-command="insert-table"]').click();
+   const monday = canvas.locator("figure.table td", { hasText: "Monday" });
+   await monday.click();
+diff --git a/frontend/e2e/contextual-ribbon.spec.ts b/frontend/e2e/contextual-ribbon.spec.ts
+index 311b1e4..22477e0 100644
+--- a/frontend/e2e/contextual-ribbon.spec.ts
++++ b/frontend/e2e/contextual-ribbon.spec.ts
+@@ -11,7 +11,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
+   const tab = (name: string) => ribbon.getByRole("tab", { name, exact: true });
+   await expect(banner).toBeVisible();
+   await expect(tab("Elements")).toBeVisible();
+-  await expect(tab("Insert")).toBeVisible();
++  await expect(tab("Components")).toBeVisible();
+   await expect(tab("Header")).toHaveCount(0);
+   const headingCount = await banner.getByRole("heading").count();
+ 
+@@ -28,7 +28,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
+   await expect(banner.getByRole("heading")).toHaveCount(headingCount);
+   await expect(page.locator('[data-command="header-add-container"]')).toHaveCount(0);
+ 
+-  await tab("Insert").click();
++  await tab("Components").click();
+   await clickRibbonCommand(page, "header-add-container", "Site parts");
+   const picker = page.getByRole("dialog", { name: "Add container" });
+   await picker.getByRole("button", { name: "Add stacked group" }).click();
+@@ -48,7 +48,7 @@ test("opens semantic regions without editing and keeps insertion in the task tab
+   await page.locator('[data-command="region-open-slideshow"]').click();
+   await expect(tab("Slideshow")).toHaveAttribute("aria-selected", "true");
+   await page.locator('[data-command="open-slideshow-insert"]').click();
+-  await expect(tab("Insert")).toHaveAttribute("aria-selected", "true");
++  await expect(tab("Components")).toHaveAttribute("aria-selected", "true");
+   await expect(page.locator('[data-command="insert-slideshow"]')).toBeVisible();
+ });
+ 
+@@ -94,7 +94,7 @@ test("View controls the canvas directly and table design stays separate from str
+   await command("view-device-desktop").click();
+   await expect(tab("Table Design")).toHaveCount(0);
+   await canvas.getByRole("heading", { name: "What we do" }).click();
+-  await tab("Insert").click();
++  await tab("Components").click();
+   await command("insert-table").click();
+   await canvas.getByRole("cell", { name: "Monday", exact: true }).click();
+   await expect(tab("Table Design")).toBeVisible();
+diff --git a/frontend/e2e/editor-accessibility.spec.ts b/frontend/e2e/editor-accessibility.spec.ts
+index 873ca46..f271f55 100644
+--- a/frontend/e2e/editor-accessibility.spec.ts
++++ b/frontend/e2e/editor-accessibility.spec.ts
+@@ -78,7 +78,7 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
+   await page.locator('[data-command="view-element-source"]').click();
+   await close("Element source");
+ 
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "hero-patterns", "Sections");
+   await close("Hero patterns");
+ 
+diff --git a/frontend/e2e/expandable-section.spec.ts b/frontend/e2e/expandable-section.spec.ts
+index 41281d4..ac86a88 100644
+--- a/frontend/e2e/expandable-section.spec.ts
++++ b/frontend/e2e/expandable-section.spec.ts
+@@ -4,7 +4,7 @@ import { createProject } from "./fixtures/create-project";
+ test("edits expandable content in the canvas but preserves the native published default", async ({ page, context }) => {
+   await page.goto("/");
+   await createProject(page, "Expandable Section");
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
+   await page.getByRole("button", { name: "Add Expandable section", exact: true }).click();
+   const shell = page.locator("iframe.canvas");
+   const canvas = shell.contentFrame();
+diff --git a/frontend/e2e/hero-patterns.spec.ts b/frontend/e2e/hero-patterns.spec.ts
+index 62200f6..0660670 100644
+--- a/frontend/e2e/hero-patterns.spec.ts
++++ b/frontend/e2e/hero-patterns.spec.ts
+@@ -11,7 +11,7 @@ test("builds three editable hero layouts from a blank project without replacing
+   await expect(canvas.getByText("Start building here.", { exact: true })).toBeVisible();
+   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforePatterns: el.contentDocument }));
+   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   const open = page.locator('[data-command="hero-patterns"]');
+   const patternPicker = page.getByRole("dialog", { name: "Hero patterns" });
+   const choose = async (id: string) => {
+@@ -93,7 +93,7 @@ test("offers five complete one-click hero arrangements, with a real heading, cop
+   await page.goto("/");
+   await createProject(page, "Five editable hero patterns");
+   const canvas = page.frameLocator("iframe.canvas");
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "hero-patterns", "Sections");
+   const picker = page.getByRole("dialog", { name: "Hero patterns" });
+   await expect(picker.locator("[data-hero-pattern]")).toHaveCount(5);
+@@ -139,7 +139,7 @@ test("the editor preserves authored heights on empty sections, matching the actu
+   await page.reload();
+   await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
+   const canvas = page.frameLocator("iframe.canvas");
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
+   await expect(page.getByRole("button", { name: "Add Add hero section", exact: true })).toHaveCount(0);
+   await clickRibbonCommand(page, "hero-patterns", "Sections");
+   await page.locator('[data-hero-pattern="statement"]').click();
+diff --git a/frontend/e2e/image-source.spec.ts b/frontend/e2e/image-source.spec.ts
+index ce9b69e..2d969a9 100644
+--- a/frontend/e2e/image-source.spec.ts
++++ b/frontend/e2e/image-source.spec.ts
+@@ -105,7 +105,7 @@ test("unfinished pictures and video links save but block the public export until
+   await expect(canvas.locator('img[src="https://example.com/finish.png"]')).toBeVisible();
+   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+ 
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
+   await page.locator('[data-command="insert-embed"]').click();
+   await expect(canvas.locator('[data-studiora-placeholder="missing-video-link"]')).toContainText("Paste the link of your video.");
+   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+diff --git a/frontend/e2e/region-layouts.spec.ts b/frontend/e2e/region-layouts.spec.ts
+index 1fe8d1b..910724a 100644
+--- a/frontend/e2e/region-layouts.spec.ts
++++ b/frontend/e2e/region-layouts.spec.ts
+@@ -13,7 +13,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
+   await expect(canvas.getByRole("banner")).toHaveCount(1);
+   await frame.evaluate((iframe: HTMLIFrameElement) => Object.assign(iframe, { beforeLayout: iframe.contentDocument }));
+ 
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "header-add-container", "Site parts");
+   const picker = page.getByRole("dialog", { name: "Add container" });
+   await picker.getByText("Custom columns", { exact: true }).click();
+@@ -41,7 +41,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
+   await expect(identity.locator(":scope > .icon")).toHaveCount(1);
+   await expect(identity.getByRole("heading", { name: "Heading", exact: true })).toBeVisible();
+   await expect(identity.locator(":scope > p")).toHaveCount(1);
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await cells.nth(1).click();
+   await clickRibbonCommand(page, "header-add-container", "Site parts");
+   await picker.locator('[data-container-choice="4"]').click();
+@@ -60,12 +60,12 @@ test("builds nested header and footer layouts and a video hero without a slidesh
+   await submenu.hover();
+   await expect(submenu.getByRole("link", { name: "New link", exact: true })).toBeVisible();
+ 
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "footer-add-container", "Site parts");
+   await picker.locator('[data-container-choice="group-row"]').click();
+   await expect(canvas.locator('.group.is-row[data-studiora-selected][data-studiora^="part:footer/"]')).toHaveCount(1);
+ 
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "add-hero", "Ready-made sections");
+   const hero = canvas.locator('section[data-studiora="page:home/0"]');
+   await expect(hero).toHaveAttribute("data-studiora-selected", "");
+diff --git a/frontend/e2e/ribbon-compact.spec.ts b/frontend/e2e/ribbon-compact.spec.ts
+index c01fd98..5a73cc4 100644
+--- a/frontend/e2e/ribbon-compact.spec.ts
++++ b/frontend/e2e/ribbon-compact.spec.ts
+@@ -24,7 +24,7 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({
+   expect(await panel.locator(".ribbon-groups").evaluate(scrollX)).toBeLessThanOrEqual(1);
+   // A mid-width ribbon should use both presentation levels in the same row.
+   await page.setViewportSize({ width: 990, height: 800 });
+-  await tab("Insert").click();
++  await tab("Components").click();
+   await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
+   await expect(panel.locator(".ribbon-group-trigger").first()).toBeVisible();
+   const rowTops = () => panel.locator(".ribbon-groups > *").evaluateAll((groups) =>
+@@ -50,7 +50,7 @@ test("narrow ribbon groups stay reachable without sideways scrolling", async ({
+   await expect(overflow).toBeFocused();
+   await overflow.click();
+   await expect(popup).toBeVisible();
+-  await tab("Insert").focus();
++  await tab("Components").focus();
+   await expect(popup).toBeHidden();
+ 
+   await page.setViewportSize({ width: 990, height: 800 });
+@@ -69,7 +69,7 @@ test("a home target add-on is advisory in the ribbon and its keyboard overflow",
+   await page.setViewportSize({ width: 1800, height: 900 });
+   await page.goto("/");
+   await createProject(page, "Capability ribbon hint");
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
++  await page.getByRole("tab", { name: "Components", exact: true }).click();
+   const command = page.locator('[data-command="insert-contact-form"]');
+   await expect(command).toBeEnabled();
+   await expect(command).toHaveAccessibleDescription(/Studiora Contact/);
+diff --git a/frontend/e2e/ribbon-taxonomy.spec.ts b/frontend/e2e/ribbon-taxonomy.spec.ts
+index dd30217..fcb0f5e 100644
+--- a/frontend/e2e/ribbon-taxonomy.spec.ts
++++ b/frontend/e2e/ribbon-taxonomy.spec.ts
+@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
+ import { clickRibbonCommand } from "./fixtures/ribbon";
+ import { createProject } from "./fixtures/create-project";
+ 
+-test("finds basic elements, ready-made inserts, and semantic layout boxes in separate tabs", async ({ page }) => {
++test("keeps individual elements, reusable components, and semantic layout in distinct tabs", async ({ page }) => {
+   await page.goto("/");
+   await createProject(page, "Ribbon Taxonomy");
+   const tabs = page.getByRole("tablist", { name: "Ribbon" });
+@@ -11,10 +11,12 @@ test("finds basic elements, ready-made inserts, and semantic layout boxes in sep
+   await tabs.getByRole("tab", { name: "Elements", exact: true }).click();
+   await expect(panel.getByRole("button", { name: "Add Heading", exact: true })).toBeVisible();
+   await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toHaveCount(0);
+-  await tabs.getByRole("tab", { name: "Insert", exact: true }).click();
++  await expect(tabs.getByRole("tab", { name: "Insert", exact: true })).toHaveCount(0);
++  await tabs.getByRole("tab", { name: "Components", exact: true }).click();
+   await expect(panel.getByRole("button", { name: "Add Table", exact: true })).toBeVisible();
+   await expect(panel.getByRole("button", { name: "Hero patterns…", exact: true })).toBeVisible();
+   await expect(panel.getByRole("button", { name: "Add Heading", exact: true })).toHaveCount(0);
++  await expect(panel.locator('[data-command="wave-divider"]')).toHaveCount(0);
+   await panel.getByRole("button", { name: "Shapes…", exact: true }).click();
+   const shapes = page.getByRole("dialog", { name: "Shapes" });
+   await shapes.getByRole("button", { name: "Wave", exact: true }).click();
+@@ -44,8 +46,8 @@ test("inserts a native Wave divider distinct from the decorative glyph", async (
+   await createProject(page, "Wave Divider");
+   const shell = page.locator("iframe.canvas");
+   const canvas = shell.contentFrame();
+-  await page.getByRole("tab", { name: "Insert", exact: true }).click();
+-  await clickRibbonCommand(page, "wave-divider", "Shapes");
++  await page.getByRole("tab", { name: "Elements", exact: true }).click();
++  await clickRibbonCommand(page, "wave-divider", "Dividers");
+   const wave = canvas.locator("hr.is-style-wave");
+   await expect(wave).toHaveCSS("clip-path", /^polygon/);
+   const inspector = page.getByRole("complementary", { name: "Inspector" });
+@@ -57,3 +59,25 @@ test("inserts a native Wave divider distinct from the decorative glyph", async (
+   await page.reload();
+   await expect(wave).toHaveCSS("height", "54px");
+ });
++
++test("the three authoring tabs stay named and reachable at laptop widths in French", async ({ page }) => {
++  await page.goto("/");
++  await createProject(page, "Ruban en français");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  const tabs = page.getByRole("tablist", { name: "Ruban" });
++  const panel = page.locator("#ribbon-panel");
++  for (const width of [1024, 1366, 1920]) {
++    await page.setViewportSize({ width, height: 900 });
++    for (const name of ["Conteneur", "Éléments", "Composants"]) {
++      const tab = tabs.getByRole("tab", { name, exact: true });
++      await tab.focus();
++      await tab.press("Enter");
++      await expect(tab).toHaveAttribute("aria-selected", "true");
++      await expect(panel).toBeVisible();
++    }
++    await expect(tabs.getByRole("tab", { name: "Insertion", exact: true })).toHaveCount(0);
++  }
++});
+diff --git a/frontend/e2e/studio.spec.ts b/frontend/e2e/studio.spec.ts
+index 2123b41..60ba8c8 100644
+--- a/frontend/e2e/studio.spec.ts
++++ b/frontend/e2e/studio.spec.ts
+@@ -158,7 +158,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   // Permanent task tabs and deliberate entry into contextual region tools.
+   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+   await expect(page.getByRole("button", { name: "File", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
+-  const permanent = ["General", "Container", "Elements", "Insert", "Pages", "Posts", "Menu", "Regions"] as const;
++  const permanent = ["General", "Container", "Elements", "Components", "Pages", "Posts", "Menu", "Regions"] as const;
+   const regions = ["Body", "Header", "Slideshow", "Sidebar", "Footer"] as const;
+   for (const name of permanent) await expect(ribbon.getByRole("tab", { name, exact: true })).toBeVisible();
+   for (const name of regions) await expect(ribbon.getByRole("tab", { name, exact: true })).toHaveCount(0);
+@@ -697,7 +697,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+ 
+   // Header and footer presets (R4, R7): the header is laid out again,
+   // centred, with every piece kept; the footer gets three columns.
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "header-presets", "Site parts");
+   const headerPresets = page.getByRole("radiogroup", { name: "Header presets" });
+   await headerPresets.locator('[data-preset="centred"]').click();
+@@ -711,7 +711,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator("header.is-row a.social-link.is-instagram")).toHaveCount(1);
+   await closeTool();
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "footer-presets", "Site parts");
+   await page.getByRole("radiogroup", { name: "Footer presets" }).locator('[data-preset="columns"]').click();
+   await expect(page.getByText("All changes saved")).toBeVisible();
+@@ -745,7 +745,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   await page.locator('[data-command="insert-list"]').click();
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator("ul.list li")).toHaveText(["First point", "Second point"]);
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await page.locator('[data-command="insert-table"]').click();
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator("figure.table th").first()).toHaveText("Day");
+@@ -876,7 +876,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+ 
+   // Slideshow (R11): two slides after the heading, then a fade transition.
+   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "insert-slideshow", "Ready-made sections");
+   await openRegion(page, "Slideshow");
+   await expect(page.getByText("All changes saved")).toBeVisible();
+@@ -930,13 +930,13 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+ 
+   await closeTool();
+   // Widget area (R12): an area for widgets in the new sidebar.
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "widget-area", "Widget areas");
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(1);
+   // Rows of areas (atlas screens 12 and 25): three cells next to the new
+   // area, each a widget area of its own.
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "area-row-3", "Row of areas");
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator("aside.sidebar .area")).toHaveCount(4);
+@@ -953,7 +953,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   await page.getByRole("button", { name: "Undo" }).click();
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator("aside.sidebar nav.menu")).toHaveCount(0);
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+ 
+   // File covers the workspace: commands on the left, recent projects
+   // or the selected item's details on the right.
+@@ -1103,7 +1103,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   await sectionName.getByRole("button", { name: "Save to library" }).click();
+   await expect(page.getByText("“Bread heading” is in the library.")).toBeVisible();
+   await outline.getByRole("button", { name: "About", exact: true }).click();
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "library", "Site parts");
+   const library = page.getByRole("dialog", { name: "Library" });
+   const saved = library.getByRole("list", { name: "Saved sections" }).getByRole("listitem");
+@@ -1131,7 +1131,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   // S6b (R21, atlas screens 33 and 39): a map and a YouTube video show as
+   // consent placeholders; nothing loads from another site on the canvas.
+   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "insert-map", "Objects");
+   await expect(page.getByText("All changes saved")).toBeVisible();
+   await expect(canvas.locator(".studiora-consent[aria-label='Our place']")).toBeVisible();
+@@ -1279,7 +1279,7 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   await closeTool();
+ 
+   // M6: place and label a contact form without allowing the canvas to send.
+-  await ribbon.getByRole("tab", { name: "Insert", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+   await clickRibbonCommand(page, "insert-contact-form", "Objects");
+   await expect(inspector.getByRole("heading", { name: "Contact form" })).toBeVisible();
+   await inspector.getByLabel("Name field label").fill("Your full name");
+@@ -1409,10 +1409,10 @@ test("switches the desktop interface to French without translating the site", as
+   await expect(prefs.getByLabel("Langue de l’interface")).toHaveValue("fr");
+   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+   await prefs.getByRole("button", { name: "Fermer" }).click();
+-  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Insertion", exact: true })).toBeVisible();
++  await expect(page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Composants", exact: true })).toBeVisible();
+ 
+-  const frenchInsert = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Insertion", exact: true });
+-  await frenchInsert.click();
++  const frenchComponents = page.getByRole("tablist", { name: "Ruban" }).getByRole("tab", { name: "Composants", exact: true });
++  await frenchComponents.click();
+   await expect(page.getByRole("button", { name: "Formulaire de contact" })).toBeVisible();
+ 
+   await page.keyboard.press("Control+k");
+diff --git a/frontend/e2e/workspace-keyboard.spec.ts b/frontend/e2e/workspace-keyboard.spec.ts
+index 82cf821..d205dd0 100644
+--- a/frontend/e2e/workspace-keyboard.spec.ts
++++ b/frontend/e2e/workspace-keyboard.spec.ts
+@@ -25,9 +25,9 @@ test("ribbon commands have one tab stop and move by arrows at wide and narrow wi
+   await page.goto("/");
+   await createProject(page, "Keyboard ribbon");
+   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+-  const insert = ribbon.getByRole("tab", { name: "Insert", exact: true });
++  const insert = ribbon.getByRole("tab", { name: "Components", exact: true });
+   await insert.click();
+-  const panel = page.getByRole("tabpanel", { name: "Insert", exact: true });
++  const panel = page.getByRole("tabpanel", { name: "Components", exact: true });
+   const command = panel.locator(".ribbon-groups .cmd:enabled, .ribbon-groups .ribbon-group-trigger:enabled");
+   const tabStopCount = () => command.evaluateAll(nodes => nodes.filter(node => (node as HTMLButtonElement).tabIndex === 0).length);
+   await expect.poll(() => command.count()).toBeGreaterThan(2);
+@@ -85,7 +85,7 @@ test("a bare Alt reveals tab letters, and a key tip opens the named tab", async
+   await createProject(page, "Ribbon letters");
+   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+   const file = page.getByRole("button", { name: "File", exact: true });
+-  const insert = ribbon.getByRole("tab", { name: "Insert", exact: true });
++  const insert = ribbon.getByRole("tab", { name: "Components", exact: true });
+   const keyTip = insert.locator("[data-ribbon-keytip]");
+   await file.focus();
+   await expect(keyTip).toHaveCount(0);
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 3e2de13..ece44d1 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -3,7 +3,7 @@ import type { InterfaceLocale } from "./messages";
+ // Ribbon descriptors keep stable IDs and their English search vocabulary.
+ // These captions are app-owned UI labels, never names from the project.
+ const captions: Record<string, string> = {
+-  "Insert": "Insertion",
++  "Components": "Composants",
+   "Footer columns": "Colonnes du pied de page",
+   "Social icons": "Icônes des réseaux sociaux",
+   "Arrows and dots": "Flèches et points",
+@@ -44,6 +44,7 @@ const captions: Record<string, string> = {
+   "Select a row or one of its cells first": "Sélectionnez d’abord une rangée ou l’une de ses cellules.",
+   "Lists and tables": "Listes et tableaux",
+   "Details": "Détails",
++  "Dividers": "Séparateurs",
+   "Expandable section": "Section dépliable",
+   "Toggle label": "Libellé du volet",
+   "Default state on the site": "État par défaut sur le site",
+@@ -87,7 +88,7 @@ const captions: Record<string, string> = {
+   "Edit slideshow": "Modifier le diaporama",
+   "Edit sidebar": "Modifier la barre latérale",
+   "Select slideshow": "Sélectionner le diaporama",
+-  "Open Insert tools": "Ouvrir les outils d’insertion",
++  "Open Components tools": "Ouvrir les composants",
+   "Sections": "Sections",
+   "Region layouts": "Mises en page des régions",
+   "Place widget area": "Placer une zone de widgets",
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 4efee7c..ccd506a 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -916,9 +916,20 @@ function elementGroups(ctx: TabContext): Group[] {
+       label: "Lists and quotes",
+       commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote")],
+     },
++    {
++      label: "Dividers",
++      commands: [
++        insertCmd(ctx, "separator", "separator"),
++        {
++          ...insertCmd(ctx, "separator", "separator"),
++          id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",
++          run: () => ctx.insertElement("separator", { style: "wave" }),
++        },
++      ],
++    },
+     {
+       label: "Details",
+-      commands: [insertCmd(ctx, "separator", "separator"), insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "icon", "star")],
++      commands: [insertCmd(ctx, "spacer", "spacer"), insertCmd(ctx, "icon", "star")],
+     },
+     {
+       label: "Styles",
+@@ -1279,7 +1290,7 @@ function baseTabs(ctx: TabContext): Tab[] {
+           commands: slideshowPath(ctx) ? [{
+             id: "select-slideshow", label: "Select slideshow", icon: "slides",
+             run: () => ctx.select(slideshowPath(ctx)),
+-          }] : [openInsertTab(ctx, "slideshow")],
++          }] : [openComponentsTab(ctx, "slideshow")],
+         },
+         {
+           label: "Playback",
+@@ -1361,7 +1372,7 @@ function baseTabs(ctx: TabContext): Tab[] {
+       groups: [
+         {
+           label: "Sidebar",
+-          commands: regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : [openInsertTab(ctx, "sidebar")],
++          commands: regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : [openComponentsTab(ctx, "sidebar")],
+         },
+         {
+           label: "Placement",
+@@ -1911,10 +1922,10 @@ function selectedRegion(ctx: TabContext): RegionTab | undefined {
+   if (path.scope === "page" || path.scope === "template") return "body";
+ }
+ 
+-function openInsertTab(ctx: TabContext, region: "slideshow" | "sidebar"): Command {
++function openComponentsTab(ctx: TabContext, region: "slideshow" | "sidebar"): Command {
+   return {
+-    id: `open-${region}-insert`, label: "Open Insert tools", icon: "group",
+-    keywords: `add ${region} container layout`, navigatesRibbon: true,
++    id: `open-${region}-insert`, label: "Open Components tools", icon: "group",
++    keywords: `insert add ${region} container layout`, navigatesRibbon: true,
+     run: () => ctx.activateTab?.("insert"),
+   };
+ }
+@@ -2079,7 +2090,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
+   ] };
+   content.label = "Elements";
+   content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups];
+-  const premade: Tab = { id: "insert", label: "Insert", groups: [
++  const premade: Tab = { id: "insert", label: "Components", groups: [
+     { label: "Table", commands: [insertCmd(ctx, "table", "table")] },
+     { label: "Objects", commands: [
+       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
+@@ -2091,10 +2102,6 @@ export function studioTabs(ctx: TabContext): Tab[] {
+       keywords: "vector wave flag circle diamond shape",
+       disabled: ctx.openShapes ? undefined : "Add a page first",
+       run: () => ctx.openShapes?.(),
+-    }, {
+-      ...insertCmd(ctx, "separator", "separator"),
+-      id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",
+-      run: () => ctx.insertElement("separator", { style: "wave" }),
+     }] },
+     { label: "Ready-made sections", commands: [
+       addHeroCmd(ctx),
