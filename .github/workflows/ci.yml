@@ -31,6 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
+      - name: Check anonymous stock image access
+        run: bash scripts/ci-public-images.sh mysql:8.4 wordpress:php8.3-apache
       - run: docker info >/dev/null
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
@@ -53,6 +55,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
+      - name: Check anonymous stock image access
+        run: bash scripts/ci-public-images.sh mysql:8.4 wordpress:php8.3-apache
       - run: docker info >/dev/null
       - run: go test -tags fresh -count=1 -timeout 10m -v -run '^TestNativeLanguagesOnFreshWordPress$' ./tests/fresh/
 
@@ -86,5 +90,8 @@ jobs:
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
+      - name: Check anonymous stock Nginx access
+        if: matrix.gate == 'static'
+        run: bash scripts/ci-public-images.sh nginx:alpine
       - run: docker info >/dev/null
       - run: go test -tags "${{ matrix.gate }}" -count=1 -timeout "${{ matrix.timeout }}" -v "./tests/${{ matrix.gate }}/"
