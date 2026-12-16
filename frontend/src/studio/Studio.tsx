@@ -216,7 +216,8 @@ export function Studio(props: StudioProps) {
   const journalPrefix = projectID ? draftPrefix(props.dir, projectID) : "";
   const docRef = useRef<Doc | null>(null);
   const designRef = useRef<Doc | null>(null);
-  const { status, statusRef, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
+  const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+  const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
   });
   const home = ws?.targets?.find((t) => t.home);
@@ -345,6 +346,8 @@ export function Studio(props: StudioProps) {
         return false;
       }
       if (finishCanvasWriting.current?.() === false) return false;
+      const firstFailure = failedWriteSerial.current;
+      if (statusRef.current === "dirty" || statusRef.current === "saving") setSavingBeforeLeave(true);
       if (statusRef.current !== "recovered") requestSave();
       for (let waited = 0; waited < 15_000; waited += 100) {
         const s = statusRef.current;
@@ -352,27 +355,38 @@ export function Studio(props: StudioProps) {
           cancelLiveCheck.current();
           return true;
         }
-        if (s !== "dirty" && s !== "saving") break;
+        if (failedWriteSerial.current !== firstFailure || (s !== "dirty" && s !== "saving")) break;
         await new Promise((r) => setTimeout(r, 100));
       }
+      setSavingBeforeLeave(false);
       const leave = await askConfirm(text("studio.closeDraftPrompt"), { ok: text("studio.keepDraftAndLeave") });
       if (!leave) return false;
+      // The ref may change again while the recovery write is in flight.
+      const isSaved = () => statusRef.current === "saved";
+      // The normal retry can succeed while the author is reading the prompt.
+      if (isSaved()) {
+        cancelLiveCheck.current();
+        return true;
+      }
       const latest = docRef.current;
       if (!latest) return false;
       try {
         await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
         // A later edit made while writing the copy needs its own protection.
-        if (docRef.current !== latest && statusRef.current !== "saved") return false;
+        if (docRef.current !== latest && !isSaved()) return false;
         cancelLiveCheck.current();
         return true;
       } catch (cause) {
-        setMessage(errorMessage(cause));
+        setMessage(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
         return false;
       }
     };
-    guard.current = () => pending ?? (pending = check().finally(() => { pending = null; }));
+    guard.current = () => pending ?? (pending = check().finally(() => {
+      pending = null;
+      setSavingBeforeLeave(false);
+    }));
     return () => { guard.current = null; };
-  }, [guard, props.dir, requestSave, statusRef, text]);
+  }, [failedWriteSerial, guard, props.dir, requestSave, statusRef, text]);
 
   const load = useCallback(async () => {
     try {
@@ -965,6 +979,7 @@ export function Studio(props: StudioProps) {
         />
         {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
         <LivePreparationDialog live={live} />
+        {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
         {message && (
           <p className="banner warn strip" role="status">
             {message}

@@ -56,6 +56,9 @@ export function useAutosave(options: SaveOptions) {
   const epoch = useRef(0);
   const nextDelay = useRef<number>();
   const failures = useRef(0);
+  // A closing editor can offer recovery after a definite failed write,
+  // independently of the ordinary background retry budget.
+  const failedWriteSerial = useRef(0);
 
   const reset = useCallback(() => {
     ++epoch.current;
@@ -136,6 +139,7 @@ export function useAutosave(options: SaveOptions) {
           return;
         }
         const newer = docRef.current !== snapshot;
+        ++failedWriteSerial.current;
         const backoff = retryDelays[failures.current++];
         if (newer || nextDelay.current === 0 || backoff !== undefined) {
           if (nextDelay.current !== 0) nextDelay.current = newer ? undefined : backoff;
@@ -155,5 +159,5 @@ export function useAutosave(options: SaveOptions) {
     return () => clearTimeout(timer);
   }, [delay, dir, status, work, setStatus, wake]);
 
-  return { status, statusRef, edit, reset, holdDraft, requestSave };
+  return { status, statusRef, failedWriteSerial, edit, reset, holdDraft, requestSave };
 }
