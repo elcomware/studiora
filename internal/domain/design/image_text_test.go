@@ -39,6 +39,7 @@ func TestImageTextGroupRejectsUnsupportedValues(t *testing.T) {
 		{"imageTextShare", "29", "whole number from 30 to 70"},
 		{"imageTextShare", "71", "whole number from 30 to 70"},
 		{"imageTextShare", "35.8", "whole number from 30 to 70"},
+		{"imageTextBleed", "unexpected", "not a valid imageTextBleed"},
 	} {
 		d := load(t, "simple")
 		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup,

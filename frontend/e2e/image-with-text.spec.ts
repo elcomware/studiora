@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand } from "./fixtures/ribbon";
+import type { Doc } from "../src/studio/doc";
 
 const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");
 const modes = ["Image left", "Image right", "Image above", "Image below", "Image behind", "Image overlapping", "Text wraps image"];
@@ -187,4 +188,110 @@ test("behind-image controls keep the authored picture and copy while positioning
   await page.reload();
   await section.locator(".studiora-image-text-copy").getByRole("heading").click();
   await expect(panel.getByRole("combobox", { name: "Image focal point", exact: true })).toHaveValue("top-right");
+});
+
+test("a full-width side-by-side composition bleeds only its outer media edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.goto("/");
+  await createProject(page, "Editorial outer edge");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "add-image-with-text", "Ready-made sections");
+  const bar = page.getByRole("group", { name: "Image and text layout" });
+  const bleed = bar.getByRole("checkbox", { name: "Image to outer edge", exact: true });
+  await expect(bleed).toBeDisabled();
+  await bar.getByRole("button", { name: "Use full section width", exact: true }).click();
+  await expect(bleed).toBeEnabled();
+  await bleed.check();
+
+  const canvas = page.frameLocator("iframe.canvas");
+  const section = canvas.locator(".studiora-image-text");
+  const bounds = () => section.evaluate(element => {
+    const r = element.getBoundingClientRect();
+    const media = element.querySelector(".studiora-image-text-media")!.getBoundingClientRect();
+    const copy = element.querySelector(".studiora-image-text-copy")!.getBoundingClientRect();
+    const root = element.ownerDocument.documentElement;
+    return { start: media.left - r.left, end: r.right - media.right,
+      copyStart: copy.left - r.left, copyEnd: r.right - copy.right, overflow: root.scrollWidth - root.clientWidth };
+  });
+  await expect.poll(async () => Math.abs((await bounds()).start)).toBeLessThanOrEqual(1);
+  expect((await bounds()).copyEnd).toBeGreaterThan(12);
+  expect((await bounds()).overflow).toBeLessThanOrEqual(1);
+  await bar.getByRole("button", { name: "Image right", exact: true }).click();
+  await expect(bleed).toBeChecked();
+  await expect.poll(async () => Math.abs((await bounds()).end)).toBeLessThanOrEqual(1);
+  expect((await bounds()).copyStart).toBeGreaterThan(12);
+  expect((await bounds()).overflow).toBeLessThanOrEqual(1);
+
+  await page.getByRole("group", { name: "Canvas width" }).getByRole("button", { name: "Mobile", exact: true }).click();
+  const media = section.locator(".studiora-image-text-media");
+  const copy = section.locator(".studiora-image-text-copy");
+  await expect.poll(async () => (await copy.boundingBox())!.y > (await media.boundingBox())!.y).toBe(true);
+  expect((await bounds()).overflow).toBeLessThanOrEqual(1);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await copy.getByRole("heading").click();
+  await expect(bleed).toBeChecked();
+});
+
+test("published RTL media bleeds to the correct edge without affecting nested groups", async ({ page, browser, baseURL }) => {
+  await page.goto("/");
+  await createProject(page, "RTL editorial edge");
+  const id = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${key}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", id);
+  design.site = { ...design.site, language: "ar", direction: "rtl" };
+  const example = (anchor: string) => ({
+    type: "group" as const, props: { tag: "section", anchor, imageTextLayout: "left", containerWidth: "full", imageTextBleed: "true", imageTextShare: "60" },
+    children: [
+      { type: "group" as const, props: { imageTextRole: "media" }, children: [
+        { type: "image" as const, props: { src: "https://example.com/cover.png", alt: "صورة", caption: "وصف الصورة" } },
+      ] },
+      { type: "group" as const, props: { imageTextRole: "copy" }, children: [
+        { type: "heading" as const, props: { text: "العنوان", level: "2" } },
+      ] },
+    ],
+  });
+  design.pages.find(p => p.id === "home")!.nodes = [
+    example("outer-edge"),
+    { type: "group", props: { containerWidth: "content" }, children: [example("nested-edge")] },
+  ];
+  const saved = await call("SaveDesign", id, design);
+  expect(saved.issues).toEqual([]);
+  expect(saved.saved).toBe(true);
+  const zip = await call("ExportAs", id, "html");
+  expect(zip.artifacts).toHaveLength(1);
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1366, height: 768 } });
+  try {
+    const site = await context.newPage();
+    await site.route("https://example.com/cover.png", route => route.fulfill({ contentType: "image/png", body: photo }));
+    await site.goto("/__e2e__/rtl-editorial-edge/");
+    const outer = site.locator("#outer-edge");
+    const nested = site.locator("#nested-edge");
+    await expect(site.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(outer).toHaveCSS("display", "grid");
+    await expect(nested).toHaveCSS("display", "flex");
+    await expect(outer.getByRole("img", { name: "صورة" })).toBeVisible();
+    await expect(outer.getByText("وصف الصورة", { exact: true })).toBeVisible();
+    const [container, image, text] = await Promise.all([
+      outer.boundingBox(), outer.locator(".studiora-image-text-media").boundingBox(),
+      outer.locator(".studiora-image-text-copy").boundingBox(),
+    ]);
+    expect(Math.abs(image!.x - container!.x)).toBeLessThanOrEqual(1);
+    expect(container!.x + container!.width - text!.x - text!.width).toBeGreaterThan(12);
+    expect(await outer.evaluate(el => el.ownerDocument.documentElement.scrollWidth - el.ownerDocument.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    // The pre-existing left:-9999px skip link made the RTL page overflow
+    // even when the composition fit. Keep it available on actual focus.
+    const skip = site.locator("a.skip-link");
+    await expect(skip).toHaveCSS("clip-path", "inset(50%)");
+    await site.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS("clip-path", "none");
+    await expect(skip).toBeInViewport({ ratio: 1 });
+  } finally { await context.close(); }
 });

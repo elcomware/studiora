@@ -27,6 +27,10 @@ func ImageTextClasses(n design.Node) string {
 		if share := n.Prop("imageTextShare"); design.ValidImageTextShare(share) {
 			classes = append(classes, "image-text-share-"+share)
 		}
+
+		if (mode == "left" || mode == "right") && n.Prop("containerWidth") == "full" && n.Prop("imageTextBleed") == "true" {
+			classes = append(classes, "image-text-bleed")
+		}
 		if mode == "behind" {
 			for _, option := range [][2]string{{"imageTextOpacity", "opacity"}, {"imageTextSide", "side"}, {"imageTextFocal", "focal"}} {
 				if value := n.ImageTextBehindOption(option[0]); value != "" {
@@ -74,7 +78,7 @@ func ImageTextCSS(d *design.Document) string {
 	}
 	sort.Ints(ordered)
 	for _, n := range ordered {
-		fmt.Fprintf(&b, ".studiora-image-text.image-text-share-%d{--studiora-image-share:%d%%}\n", n, n)
+		fmt.Fprintf(&b, ".studiora-image-text.image-text-share-%d{--studiora-image-share:%d%%;--studiora-image-share-fraction:%.2f}\n", n, n, float64(n)/100)
 	}
 	return b.String()
 }
@@ -155,6 +159,28 @@ const imageTextCSS = `
     margin: 0; margin-inline-end: var(--studiora-image-gap); margin-block-end: .75rem;
   }
   .studiora-image-text.image-text-wrap > .studiora-image-text-copy { display: contents; }
+}
+/* The shared desktop rail belongs to the full-width page section.
+   Logical grid tracks spend only the media-side gutter. No viewport units,
+   negative margins, DOM measurements, or overflow clipping are necessary. */
+@media (min-width:1024px) {
+  :is(.content,.wp-block-post-content) > .studiora-image-text.image-text-bleed {
+    --studiora-bleed-rail: var(--wide-width,var(--wp--style--global--wide-size,72rem));
+    --studiora-bleed-gutter: max(1rem,calc((100% - var(--studiora-bleed-rail)) / 2));
+    --studiora-bleed-inner: calc(100% - 2 * var(--studiora-bleed-gutter) - var(--studiora-image-gap));
+    --studiora-bleed-media: max(0px,min(calc(var(--studiora-bleed-inner) * var(--studiora-image-share-fraction,.5)),calc(var(--studiora-bleed-inner) - 16rem)));
+    display: grid; gap: 0; grid-template-rows: auto; grid-template-areas: none;
+  }
+  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-left:not(:dir(rtl)),.image-text-right:dir(rtl)) {
+    grid-template-columns: var(--studiora-bleed-gutter) var(--studiora-bleed-media) var(--studiora-image-gap) minmax(0,1fr) var(--studiora-bleed-gutter);
+  }
+  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) {
+    grid-template-columns: var(--studiora-bleed-gutter) minmax(0,1fr) var(--studiora-image-gap) var(--studiora-bleed-media) var(--studiora-bleed-gutter);
+  }
+  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-left:not(:dir(rtl)),.image-text-right:dir(rtl)) > .studiora-image-text-media { grid-area: 1 / 1 / 2 / 3; }
+  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-left:not(:dir(rtl)),.image-text-right:dir(rtl)) > .studiora-image-text-copy { grid-area: 1 / 4 / 2 / 5; }
+  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-media { grid-area: 1 / 4 / 2 / 6; }
+  :is(.content,.wp-block-post-content) > .image-text-bleed:is(.image-text-right:not(:dir(rtl)),.image-text-left:dir(rtl)) > .studiora-image-text-copy { grid-area: 1 / 2 / 2 / 3; }
 }
 @container studiora-image-text (max-width: 28.5rem) {
   .studiora-image-text.image-text-behind[class*="image-text-focal-"] > .studiora-image-text-media img {

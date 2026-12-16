@@ -1021,6 +1021,8 @@ export function Studio(props: StudioProps) {
   };
 
   const imageText = imageTextSelection(doc, selected);
+  const imageTextPath = imageText ? parsePath(imageText.path) : undefined;
+  const imageTextProps = imageText ? getNode(doc, imageText.path)?.props ?? undefined : undefined;
   const updateImageText = (key: string, value: string) => {
     const latest = docRef.current;
     if (!latest || !imageText) return;
@@ -1234,7 +1236,13 @@ export function Studio(props: StudioProps) {
             )}
             {imageText && (
               <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
-                behind={getNode(doc, imageText.path)?.props ?? undefined} onBehind={updateImageText}
+                behind={imageTextProps} onBehind={updateImageText}
+                outerEdge={imageTextPath?.scope === "page" && imageTextPath.indexes.length === 1 ? {
+                  fullWidth: imageTextProps?.containerWidth === "full",
+                  enabled: imageTextProps?.imageTextBleed === "true",
+                  onFullWidth: () => updateImageText("containerWidth", "full"),
+                  onToggle: (value) => updateImageText("imageTextBleed", value ? "true" : ""),
+                } : undefined}
                 onMode={(mode) => updateImageText("imageTextLayout", mode)}
                 onShare={(share) => { if (share !== imageText.share) updateImageText("imageTextShare", String(share)); }} />
             )}
