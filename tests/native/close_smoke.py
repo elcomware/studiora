@@ -57,6 +57,41 @@ def focus_x_window(pid):
         d.close()
 
 
+def click_ribbon_tab(pid, name):
+    tab = wait(lambda n: n.name == name and n.getRoleName() in {"page tab", "tab", "button",
+                                                               "push button", "toggle button"}
+                        and visible(n), name + " ribbon tab", timeout=12)
+    # This custom ribbon tab is a visible WebKit AT-SPI object, but WebKit
+    # does not expose a working click action on it. Use the same real X
+    # pointer path as the editable-canvas acceptance case.
+    rect = tab.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
+    d, window, _ = close_target(pid)
+    try:
+        geometry = window.get_geometry()
+        if rect.width <= 0 or rect.height <= 0:
+            raise AssertionError(f"{name} ribbon tab has no on-screen bounds: {rect}")
+        x = rect.x + rect.width // 2
+        y = rect.y + rect.height // 2
+        if not (0 <= x < geometry.width and 0 <= y < geometry.height):
+            raise AssertionError(f"{name} ribbon tab is outside the visible window: {rect}")
+        send("mousemove", str(geometry.x + geometry.border_width + x),
+             str(geometry.y + geometry.border_width + y))
+        send("click", "1")
+    finally:
+        d.close()
+
+
+def fixture_headings(value):
+    if isinstance(value, dict):
+        if value.get("kind") == "heading":
+            yield (value.get("id"), value.get("props"))
+        for child in value.values():
+            yield from fixture_headings(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from fixture_headings(child)
+
+
 def focus_editor(node, description):
     if not node.queryComponent().grabFocus():
         raise AssertionError(f"Could not focus the {description}")
@@ -134,7 +169,7 @@ def main():
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
             if "--section-library" in sys.argv[3:]:
-                click("Components", roles=BUTTONS | {"page tab", "tab", "toggle button"}, timeout=12)
+                click_ribbon_tab(app.pid, "Components")
                 def matches():
                     return any((n.name or "").startswith("Section library") and visible(n) for n in tree())
                 if not matches():
@@ -365,8 +400,10 @@ def main():
                 raise
             final = json.loads(project.read_text())
             if TEXT not in json.dumps(final) or final["revision"] <= before_close["revision"]:
-                raise AssertionError(f"The pending native edit did not reach a newer disk revision "
-                                     f"({before_close['revision']} → {final['revision']})")
+                raise AssertionError(f"The native close did not persist the exact pending heading "
+                                     f"(revision {before_close['revision']} → {final['revision']}; "
+                                     f"headings before close={list(fixture_headings(before_close))[:8]!r}; "
+                                     f"headings after exit={list(fixture_headings(final))[:8]!r})")
             print(("Fast real keyboard input and " if fast else "") +
                   "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
                   f"(revision {before_close['revision']} → {final['revision']}).", flush=True)
