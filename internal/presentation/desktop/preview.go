@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -55,6 +56,41 @@ func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if isCanvasPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if name, ok := strings.CutPrefix(file, "thumbnails/"); ok {
+		digest, data, err := h.Studio.AssetThumbnail(r.Context(), id, name, r.URL.Query().Get("v"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if digest != "" {
+			previewHeaders(w, "thumbnail.jpg")
+			if r.URL.Query().Get("v") != "" {
+				w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+			}
+			http.Redirect(w, r, PreviewURL(id, "thumb-cache/"+digest+".jpg"), http.StatusTemporaryRedirect)
+			return
+		}
+		previewHeaders(w, "thumbnail.jpg")
+		http.ServeContent(w, r, "thumbnail.jpg", time.Time{}, bytes.NewReader(data))
+		return
+	}
+	if slug, ok := strings.CutPrefix(file, "thumb-cache/"); ok {
+		digest, hasExt := strings.CutSuffix(slug, ".jpg")
+		if !hasExt {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := h.Studio.CachedThumbnail(r.Context(), id, digest)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		w.Header().Set("ETag", `"`+digest+`"`)
+		previewHeaders(w, "thumbnail.jpg")
+		http.ServeContent(w, r, "thumbnail.jpg", time.Time{}, bytes.NewReader(data))
 		return
 	}
 	var data []byte

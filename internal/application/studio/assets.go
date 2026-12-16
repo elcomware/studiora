@@ -34,10 +34,11 @@ const MaxFontSize = 2 << 20
 
 // Asset describes one file in design/assets.
 type Asset struct {
-	Name string `json:"name"` // file name, as referenced: assets/<name>
-	Size int64  `json:"size"`
-	Uses int    `json:"uses"` // references in the design
-	Kind string `json:"kind"` // "image", "video" or "font"
+	Name         string `json:"name"` // file name, as referenced: assets/<name>
+	Size         int64  `json:"size"`
+	Uses         int    `json:"uses"` // references in the design
+	Kind         string `json:"kind"` // "image", "video" or "font"
+	ThumbnailKey string `json:"thumbnailKey,omitempty"`
 }
 
 var (
@@ -183,7 +184,7 @@ func (s *Service) Assets(ctx context.Context, dir string) ([]Asset, error) {
 	counts := d.AssetUseCounts()
 	out := make([]Asset, 0, len(files))
 	for name, info := range files {
-		out = append(out, Asset{Name: name, Size: info.Size, Uses: counts[name], Kind: assetKind(name)})
+		out = append(out, Asset{Name: name, Size: info.Size, Uses: counts[name], Kind: assetKind(name), ThumbnailKey: thumbnailVersion(name, info)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil

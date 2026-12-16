@@ -276,6 +276,9 @@ type ProjectStore interface {
 	ListMedia(ctx context.Context, layout project.Layout) (map[string]MediaInfo, error)
 	// OpenMedia opens one regular design/assets file; caller closes it.
 	OpenMedia(ctx context.Context, layout project.Layout, name string) (io.ReadSeekCloser, error)
+	// Thumbnail cache entries are derived, small project-local data.
+	ReadThumbnailCache(ctx context.Context, layout project.Layout, key string) ([]byte, error)
+	WriteThumbnailCache(ctx context.Context, layout project.Layout, key string, data []byte) error
 	// WriteFile exclusively publishes one regular relative path in root.
 	// It returns an error matching fs.ErrExist without replacing a leaf.
 	WriteFile(ctx context.Context, root, name string, data []byte) error

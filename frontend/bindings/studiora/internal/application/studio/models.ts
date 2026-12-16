@@ -33,6 +33,7 @@ export interface Asset {
      * "image", "video" or "font"
      */
     "kind": string;
+    "thumbnailKey"?: string;
 }
 
 /**
