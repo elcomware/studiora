@@ -89,3 +89,43 @@ test("routes a recovery copy against a newer saved revision into review, not an 
   await expect(page.getByRole("dialog", { name: "Review conflicting edits" })).toBeVisible();
   expect(await getDesign()).toEqual(saved);
 });
+
+for (const failPrimary of [false, true]) {
+  test(failPrimary ? "shutdown keeps a private copy after the quick primary save fails"
+    : "shutdown advances a valid dirty draft before its scheduled autosave", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("studiora.prefs", JSON.stringify({ autosaveMs: 3000 })));
+    const { call, getDesign } = await workspace(page, failPrimary ? "Shutdown Save Fallback" : "Shutdown First Save");
+    const saved = await getDesign();
+    const title = failPrimary ? "Exact latest text safe in private copy" : "Exact latest text saved on shutdown";
+    let attempts = 0;
+    if (failPrimary) await page.route("**/call/2022586983", route => {
+      attempts++;
+      return route.abort();
+    });
+    const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
+    await heading.click();
+    await page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true }).fill(title);
+    expect(await getDesign()).toEqual(saved);
+
+    const completed = page.waitForRequest(r => new URL(r.url()).pathname === "/call/253878456", { timeout: 2400 });
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("studiora:e2e:native-event", {
+        detail: { name: "studiora:shutdown-request", data: 88 },
+      }));
+    });
+    expect((await completed).postDataJSON()).toEqual([88, true]);
+    const after = await getDesign();
+    const privateDraft = await call(1542301426);
+    if (failPrimary) {
+      expect(after).toEqual(saved);
+      expect(attempts).toBeGreaterThanOrEqual(1);
+      expect(privateDraft?.interrupted).toBe(true);
+      const candidate = await call(2680212392, privateDraft.id);
+      expect(JSON.stringify(candidate)).toContain(title);
+    } else {
+      expect(after.revision).toBe(saved.revision + 1);
+      expect(JSON.stringify(after)).toContain(title);
+      expect(privateDraft).toBeNull();
+    }
+  });
+}

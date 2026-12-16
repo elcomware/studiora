@@ -21,5 +21,15 @@ export const Call = { ByID: byID };
 const identity = (v: unknown) => v;
 export const Create = new Proxy({} as Record<string, unknown>, { get: () => identity });
 
-// OS window events are covered by the native smoke rather than the HTTP shim.
-export const Events = { On: () => () => undefined };
+// The e2e build alone accepts synthetic notifications. Actual OS signals,
+// the native window and its quit decision are covered by the native smoke.
+export const Events = {
+  On(name: string, handle: (event: { name: string; data: unknown }) => void) {
+    const receive = (event: Event) => {
+      const incoming = (event as CustomEvent<{ name: string; data: unknown }>).detail;
+      if (incoming?.name === name) handle(incoming);
+    };
+    window.addEventListener("studiora:e2e:native-event", receive);
+    return () => window.removeEventListener("studiora:e2e:native-event", receive);
+  },
+};
