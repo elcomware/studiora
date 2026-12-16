@@ -1,0 +1,648 @@
+diff --git a/frontend/bindings/events/index.ts b/frontend/bindings/events/index.ts
+index 410fdca..d4a589d 100644
+--- a/frontend/bindings/events/index.ts
++++ b/frontend/bindings/events/index.ts
+@@ -13,3 +13,8 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
+  */
+ export const StudioraCloseRequest = "studiora:close-request";
+ 
++/**
++ * Name of the custom event "studiora:shutdown-request".
++ */
++export const StudioraShutdownRequest = "studiora:shutdown-request";
++
+diff --git a/frontend/bindings/github.com/wailsapp/wails/v3/internal/eventdata.d.ts b/frontend/bindings/github.com/wailsapp/wails/v3/internal/eventdata.d.ts
+index f2c0317..7d2c923 100644
+--- a/frontend/bindings/github.com/wailsapp/wails/v3/internal/eventdata.d.ts
++++ b/frontend/bindings/github.com/wailsapp/wails/v3/internal/eventdata.d.ts
+@@ -9,6 +9,7 @@ declare module "@wailsio/runtime" {
+     namespace Events {
+         interface CustomEvents {
+             "studiora:close-request": number;
++            "studiora:shutdown-request": number;
+         }
+     }
+ }
+diff --git a/frontend/bindings/studiora/internal/application/studio/models.ts b/frontend/bindings/studiora/internal/application/studio/models.ts
+index f897546..07e34b0 100644
+--- a/frontend/bindings/studiora/internal/application/studio/models.ts
++++ b/frontend/bindings/studiora/internal/application/studio/models.ts
+@@ -126,6 +126,7 @@ export interface Version {
+     "at": string;
+     "revision": number;
+     "draft"?: boolean;
++    "interrupted"?: boolean;
+ }
+ 
+ /**
+diff --git a/frontend/bindings/studiora/internal/domain/design/models.ts b/frontend/bindings/studiora/internal/domain/design/models.ts
+index abd9232..39bec9d 100644
+--- a/frontend/bindings/studiora/internal/domain/design/models.ts
++++ b/frontend/bindings/studiora/internal/domain/design/models.ts
+@@ -304,7 +304,7 @@ export enum NodeType {
+     NodeIcon = "icon",
+ 
+     /**
+-     * children must be table-row nodes; props: caption, header
++     * children must be table-row nodes; props: caption, header, rowHeaders
+      */
+     NodeTable = "table",
+ 
+diff --git a/frontend/bindings/studiora/internal/presentation/desktop/api.ts b/frontend/bindings/studiora/internal/presentation/desktop/api.ts
+index df88550..a9fdc4e 100644
+--- a/frontend/bindings/studiora/internal/presentation/desktop/api.ts
++++ b/frontend/bindings/studiora/internal/presentation/desktop/api.ts
+@@ -113,6 +113,13 @@ export function KeepDraft(dir: string, name: string, doc: design$0.Document): $C
+     return $Call.ByID(2166232248, dir, name, doc);
+ }
+ 
++/**
++ * KeepInterruptedDraft stores the native shutdown fallback in private history.
++ */
++export function KeepInterruptedDraft(dir: string, name: string, doc: design$0.Document): $CancellablePromise<studio$0.Version> {
++    return $Call.ByID(4107759572, dir, name, doc);
++}
++
+ /**
+  * Kinds lists the project kinds in wizard order.
+  */
+@@ -120,6 +127,13 @@ export function Kinds(): $CancellablePromise<$models.KindOption[] | null> {
+     return $Call.ByID(3828828483);
+ }
+ 
++/**
++ * LatestInterruptedDraft checks for distinct native recovery without opening it.
++ */
++export function LatestInterruptedDraft(dir: string): $CancellablePromise<studio$0.Version | null> {
++    return $Call.ByID(1542301426, dir);
++}
++
+ /**
+  * LibraryItems lists the sections saved for every project, newest first.
+  */
+@@ -216,13 +230,6 @@ export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePro
+     return $Call.ByID(2022586983, dir, doc);
+ }
+ 
+-/**
+- * SaveToLibrary keeps an element of the project, with its files, in the library.
+- */
+-export function SaveToLibrary(dir: string, name: string, node: design$0.Node): $CancellablePromise<studio$0.LibraryItem> {
+-    return $Call.ByID(1527532247, dir, name, node);
+-}
+-
+ /**
+  * SaveRecoveryElsewhere opens a native folder picker and writes a separate
+  * portable design snapshot. Cancellation returns an empty path.
+@@ -231,6 +238,13 @@ export function SaveRecoveryElsewhere(title: string, doc: design$0.Document): $C
+     return $Call.ByID(2595204466, title, doc);
+ }
+ 
++/**
++ * SaveToLibrary keeps an element of the project, with its files, in the library.
++ */
++export function SaveToLibrary(dir: string, name: string, node: design$0.Node): $CancellablePromise<studio$0.LibraryItem> {
++    return $Call.ByID(1527532247, dir, name, node);
++}
++
+ /**
+  * SaveVersion keeps the saved design under a name the user chose.
+  */
+diff --git a/frontend/e2e/interrupted-recovery.spec.ts b/frontend/e2e/interrupted-recovery.spec.ts
+new file mode 100644
+index 0000000..63923ed
+--- /dev/null
++++ b/frontend/e2e/interrupted-recovery.spec.ts
+@@ -0,0 +1,91 @@
++import { expect, test, type Page } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { DNode, Doc } from "../src/studio/doc";
++
++async function workspace(page: Page, name: string) {
++  // Exercise the native editor UI in Chromium against the real Go bridge.
++  // Actual native input and SIGTERM are a separate WebKitGTK fixture.
++  await page.route("**/call/3966599026", (route) => route.fulfill({ json: { browser: false } }));
++  await page.goto("/");
++  await createProject(page, name);
++  const dir = new URL(page.url()).searchParams.get("studio");
++  expect(dir).toBeTruthy();
++  const call = async (id: number, ...args: unknown[]) => {
++    const response = await page.request.post(`/call/${id}`, { data: [dir, ...args] });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const getDesign = async (): Promise<Doc> => (await call(1548551897)).design;
++  const draftWith = async (value: string) => {
++    const design = await getDesign();
++    const find = (nodes: DNode[] | null | undefined): DNode | undefined => {
++      for (const node of nodes ?? []) {
++        if (node.type === "heading" && node.props?.text === "What we do") return node;
++        const result = find(node.children);
++        if (result) return result;
++      }
++    };
++    const target = find(design.pages?.find(p => p.home)?.nodes);
++    if (!target?.props) throw new Error("Missing the starter heading for recovery");
++    target.props.text = value;
++    return design;
++  };
++  const reload = async () => {
++    const checked = page.waitForResponse(r => new URL(r.url()).pathname === "/call/1542301426");
++    await page.reload();
++    expect((await checked).ok()).toBe(true);
++  };
++  return { call, getDesign, draftWith, reload };
++}
++
++test("announces interrupted copies, dismisses without deletion, and saves only on explicit request", async ({ page }) => {
++  const { call, getDesign, draftWith, reload } = await workspace(page, "Native Recovery Notice");
++  const review = page.getByRole("button", { name: "Review recovery copy", exact: true });
++  const dismiss = page.getByRole("button", { name: "Dismiss recovery notice", exact: true });
++  const canvas = page.frameLocator("iframe.canvas");
++  const saved = await getDesign();
++  await call(2166232248, "An ordinary private draft", await draftWith("An ordinary draft is not an interruption"));
++  await reload();
++  await expect(review).toHaveCount(0);
++
++  const first = await call(4107759572, "An interrupted native copy", await draftWith("A first interrupted draft"));
++  await reload();
++  await expect(review).toBeVisible();
++  await expect(canvas.getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++  await dismiss.click();
++  await expect(review).toHaveCount(0);
++  await reload();
++  await expect(review).toHaveCount(0);
++  const versions = await call(712008845);
++  expect(versions.some((item: { id: string }) => item.id === first.id)).toBe(true);
++
++  const expected = "Art workshop notes recovered after shutdown";
++  await call(4107759572, "Latest interrupted private copy", await draftWith(expected));
++  await reload();
++  await expect(review).toBeEnabled();
++  await review.click();
++  await expect(canvas.getByRole("heading", { name: expected, exact: true })).toBeVisible();
++  await expect(page.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
++  expect(await getDesign()).toEqual(saved);
++  await page.keyboard.press("Control+s");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await reload();
++  await expect(review).toHaveCount(0);
++  await expect(canvas.getByRole("heading", { name: expected, exact: true })).toBeVisible();
++});
++
++test("routes a recovery copy against a newer saved revision into review, not an overwrite", async ({ page }) => {
++  const { call, getDesign, draftWith, reload } = await workspace(page, "Native Recovery Conflict");
++  await call(4107759572, "Interrupted private copy", await draftWith("Interrupted, yet still recoverable"));
++  await call(2022586983, await draftWith("Independently saved heading"));
++  const saved = await getDesign();
++  await reload();
++  await expect(page.getByText("A recovery copy and a different saved version are available. Review both before choosing.", { exact: true })).toBeVisible();
++  await page.getByRole("button", { name: "Dismiss recovery notice", exact: true }).click();
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: "History", exact: true }).click();
++  const version = page.getByRole("listitem").filter({ hasText: "Interrupted private copy" });
++  await version.getByRole("button", { name: "Open draft", exact: true }).click();
++  await expect(page.getByRole("dialog", { name: "Review conflicting edits" })).toBeVisible();
++  expect(await getDesign()).toEqual(saved);
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 7b27669..9d5f06f 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -647,6 +647,10 @@ export const english = {
+   "studio.conflictLocalCopy": "Recovered local draft",
+   "studio.closeDraftPrompt": "Some edits could not be saved. Keep a recovery copy in History and leave Studio?",
+   "studio.keepDraftAndLeave": "Keep draft and leave",
++  "studio.interruptedCopyFound": "Studio kept a recovery copy when it closed. The saved project has not changed.",
++  "studio.interruptedCopyNewerSaved": "A recovery copy and a different saved version are available. Review both before choosing.",
++  "studio.reviewInterrupted": "Review recovery copy",
++  "studio.dismissInterrupted": "Dismiss recovery notice",
+   "studio.savingBeforeLeave": "Saving before leaving Studio…",
+   "studio.closeRecoveryElsewhere": "The project recovery folder could not be written. Choose another folder for a separate copy, or cancel to keep editing. The saved project will not be replaced.",
+   "studio.saveRecoveryElsewhere": "Save a recovery copy elsewhere",
+@@ -1776,6 +1780,10 @@ export const french: Record<Message, string> = {
+   "studio.conflictLocalCopy": "Brouillon local récupéré",
+   "studio.closeDraftPrompt": "Certaines modifications n’ont pas été enregistrées. Conserver une copie dans l’historique et quitter Studio ?",
+   "studio.keepDraftAndLeave": "Conserver le brouillon et quitter",
++  "studio.interruptedCopyFound": "Studio a conservé une copie de récupération à sa fermeture. Le projet enregistré n’a pas changé.",
++  "studio.interruptedCopyNewerSaved": "Une copie de récupération et une autre version enregistrée sont disponibles. Comparez-les avant de choisir.",
++  "studio.reviewInterrupted": "Examiner la copie de récupération",
++  "studio.dismissInterrupted": "Ignorer l’avis de récupération",
+   "studio.savingBeforeLeave": "Enregistrement avant de quitter Studio…",
+   "studio.closeRecoveryElsewhere": "Impossible d’écrire dans le dossier de récupération du projet. Choisissez un autre dossier pour enregistrer une copie séparée ou annulez pour continuer vos modifications. Le projet enregistré ne sera pas remplacé.",
+   "studio.saveRecoveryElsewhere": "Enregistrer une copie de récupération ailleurs",
+diff --git a/frontend/src/studio/FileMenu.tsx b/frontend/src/studio/FileMenu.tsx
+index 6f0d653..a95f5ab 100644
+--- a/frontend/src/studio/FileMenu.tsx
++++ b/frontend/src/studio/FileMenu.tsx
+@@ -30,7 +30,7 @@ export function FileMenu(props: {
+   onOpen: () => void;
+   onOpenRecent: (dir: string) => void;
+   onRestored: () => void;
+-  onReadDraft: (id: string) => void;
++  onReadDraft: (id: string, interrupted?: boolean) => void;
+   // initialPane opens the menu on a pane other than Recent (the "?" button opens Help).
+   initialPane?: Pane;
+ }) {
+@@ -186,7 +186,7 @@ export function FileMenu(props: {
+             </>
+           )}
+           {pane === "history" && (
+-            <HistoryPane dir={ws.dir} saved={props.saved} onSave={props.onSave} onRestored={then(props.onRestored)} onReadDraft={(id) => then(() => props.onReadDraft(id))()} />
++            <HistoryPane dir={ws.dir} saved={props.saved} onSave={props.onSave} onRestored={then(props.onRestored)} onReadDraft={(id, interrupted) => then(() => props.onReadDraft(id, interrupted))()} />
+           )}
+           {pane === "info" && (
+             <>
+@@ -279,7 +279,7 @@ function liveState(state: string | undefined, text: ReturnType<typeof useText>["
+ // and recovery), in .studiora/history inside the project. Restoring keeps
+ // the design it replaces as a version first, so a restore can be undone.
+ // Both work on the saved design, so they wait until every change is saved.
+-function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; onRestored: () => void; onReadDraft: (id: string) => void }) {
++function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; onRestored: () => void; onReadDraft: (id: string, interrupted?: boolean) => void }) {
+   const { dateTime, number, text } = useText();
+   type Version = NonNullable<Awaited<ReturnType<typeof Desktop.Versions>>>[number];
+   const [versions, setVersions] = useState<Version[] | null>(null);
+@@ -372,7 +372,7 @@ function HistoryPane(props: { dir: string; saved: boolean; onSave: () => void; o
+                 {text("history.compare")}
+               </button>
+               {v.draft ? (
+-                <button className="btn small" onClick={() => props.onReadDraft(v.id)} disabled={busy || !props.saved} title={wait}>
++                <button className="btn small" onClick={() => props.onReadDraft(v.id, v.interrupted)} disabled={busy || !props.saved} title={wait}>
+                   {text("history.editDraft")}
+                 </button>
+               ) : (
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index f8e585e..d917207 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -232,6 +232,10 @@ export function Studio(props: StudioProps) {
+   // Refusing to close is not an autosave failure. A successful autosave
+   // must not erase the reason the window stayed open.
+   const [closeNotice, setCloseNotice] = useState("");
++  type InterruptedDraft = NonNullable<Awaited<ReturnType<typeof Desktop.LatestInterruptedDraft>>>;
++  const [interrupted, setInterrupted] = useState<{ dir: string; record: InterruptedDraft } | null>(null);
++  const recoveryDismissKey = projectID ? `studiora.interrupted.${projectID}:${props.dir}` : "";
++  const [reviewingInterrupted, setReviewingInterrupted] = useState(false);
+   const lastAuthoredAt = useRef(-Infinity);
+   const { status, statusRef, failedWriteSerial, edit: scheduleSave, reset: resetSave, holdDraft, requestSave } = useAutosave({
+     dir: props.dir, delay: prefs.autosaveMs, docRef, commitRevision: setDocState, setIssues, setMessage,
+@@ -381,7 +385,7 @@ export function Studio(props: StudioProps) {
+         const latest = docRef.current;
+         if (!latest) return false;
+         try {
+-          await Desktop.KeepDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
++          await Desktop.KeepInterruptedDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+         } catch (cause) {
+           if (!canLeave()) {
+             setCloseNotice(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
+@@ -506,6 +510,21 @@ export function Studio(props: StudioProps) {
+     load();
+   }, [load]);
+ 
++  useEffect(() => {
++    let active = true;
++    if (browser !== false || ws?.dir !== props.dir || !recoveryDismissKey) return;
++    void Desktop.LatestInterruptedDraft(props.dir).then((record) => {
++      if (!active) return;
++      let dismissed = false;
++      try { dismissed = !!record && localStorage.getItem(recoveryDismissKey) === record.id; }
++      catch { /* Unavailable storage must not hide a recoverable draft. */ }
++      setInterrupted(record && !dismissed ? { dir: props.dir, record } : null);
++    }).catch((cause) => {
++      if (active) setMessage(errorMessage(cause));
++    });
++    return () => { active = false; };
++  }, [browser, props.dir, recoveryDismissKey, ws?.dir]);
++
+   const showRecovered = (next: Doc, previous: Doc) => {
+     docRef.current = next;
+     designRef.current = next;
+@@ -526,20 +545,45 @@ export function Studio(props: StudioProps) {
+     setBrowserDraftsOpen(false);
+   };
+ 
+-  const openRecoveredVersion = async (id: string) => {
++  const openRecoveredVersion = async (id: string, checkInterruptedRevision = false) => {
+     const current = docRef.current;
+-    if (!current || statusRef.current !== "saved") return;
++    if (!current || statusRef.current !== "saved") return false;
+     try {
+       const recovered = toDoc(await Desktop.ReadVersion(props.dir, id));
+-      if (!recovered || docRef.current !== current || statusRef.current !== "saved") return;
+-      const held = { ...recovered, revision: current.revision };
++      if (!recovered || docRef.current !== current || statusRef.current !== "saved") return false;
++      const requiresReview = checkInterruptedRevision && recovered.revision !== current.revision;
++      // Keep the older base token until an explicit conflict choice. A
++      // second interruption must not turn the old copy into a same-base draft.
++      const held = requiresReview ? recovered : { ...recovered, revision: current.revision };
+       recoveredOriginal.current = held;
+       showRecovered(held, current);
+-      holdDraft();
++      holdDraft(requiresReview);
++      if (requiresReview) {
++        setConflictError("");
++        setConflictReview(current);
++      }
++      return true;
+     } catch (cause) {
+       setMessage(errorMessage(cause));
++      return false;
+     }
+   };
++  const reviewInterrupted = async () => {
++    if (!interrupted || interrupted.dir !== props.dir || reviewingInterrupted) return;
++    const id = interrupted.record.id;
++    setReviewingInterrupted(true);
++    try {
++      if (await openRecoveredVersion(id, true)) setInterrupted((current) => current?.record.id === id ? null : current);
++    } finally {
++      setReviewingInterrupted(false);
++    }
++  };
++  const dismissInterrupted = () => {
++    if (!interrupted || interrupted.dir !== props.dir) return;
++    try { localStorage.setItem(recoveryDismissKey, interrupted.record.id); }
++    catch { /* The dismissal can still apply to this open editor. */ }
++    setInterrupted(null);
++  };
+ 
+   const openConflict = async () => {
+     if (statusRef.current !== "conflict") return;
+@@ -1102,6 +1146,15 @@ export function Studio(props: StudioProps) {
+         <LivePreparationDialog live={live} />
+         {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
+         {closeNotice && <p className="banner warn strip" role="status">{closeNotice}</p>}
++        {interrupted?.dir === props.dir && (
++          <div className="banner warn strip">
++            <span role="status">{text(interrupted.record.revision === doc.revision
++              ? "studio.interruptedCopyFound" : "studio.interruptedCopyNewerSaved")}</span>
++            <button type="button" className="link" disabled={status !== "saved" || reviewingInterrupted}
++              onClick={() => { void reviewInterrupted(); }}>{text("studio.reviewInterrupted")}</button>
++            <button type="button" className="link" onClick={dismissInterrupted}>{text("studio.dismissInterrupted")}</button>
++          </div>
++        )}
+         {message && (
+           <p className="banner warn strip" role="status">
+             {message}
+diff --git a/internal/application/studio/history.go b/internal/application/studio/history.go
+index 8cdf837..f914d8a 100644
+--- a/internal/application/studio/history.go
++++ b/internal/application/studio/history.go
+@@ -6,6 +6,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"io/fs"
++	"reflect"
+ 	"sort"
+ 	"strings"
+ 	"time"
+@@ -21,11 +22,12 @@ import (
+ 
+ // Version is one saved version of the design.
+ type Version struct {
+-	ID       string    `json:"id"`
+-	Name     string    `json:"name"`
+-	At       time.Time `json:"at"`
+-	Revision int       `json:"revision"`
+-	Draft    bool      `json:"draft,omitempty"`
++	ID          string    `json:"id"`
++	Name        string    `json:"name"`
++	At          time.Time `json:"at"`
++	Revision    int       `json:"revision"`
++	Draft       bool      `json:"draft,omitempty"`
++	Interrupted bool      `json:"interrupted,omitempty"`
+ }
+ 
+ type versionFile struct {
+@@ -185,7 +187,63 @@ func (s *Service) KeepDraft(ctx context.Context, dir, name string, doc design.Do
+ 		return Version{}, err
+ 	}
+ 	doc.Schema = design.SchemaVersion
+-	return s.keepKind(ctx, dir, files, doc, name, true)
++	return s.keepKind(ctx, dir, files, doc, name, true, false)
++}
++
++// KeepInterruptedDraft preserves an uncommitted native shutdown draft in
++// the existing private history. It neither rewrites nor validates the design.
++func (s *Service) KeepInterruptedDraft(ctx context.Context, dir, name string, doc design.Document) (Version, error) {
++	defer s.lockProject(dir)()
++	files, err := s.history(ctx, dir)
++	if err != nil {
++		return Version{}, err
++	}
++	doc.Schema = design.SchemaVersion
++	return s.keepKind(ctx, dir, files, doc, name, true, true)
++}
++
++// LatestInterruptedDraft describes the newest distinct interrupted draft,
++// without applying it or reading older copies as new notices after a save.
++func (s *Service) LatestInterruptedDraft(ctx context.Context, dir string) (*Version, error) {
++	defer s.lockProject(dir)()
++	manifest, err := s.Store.Load(ctx, dir)
++	if err != nil {
++		return nil, err
++	}
++	if !manifest.Kind.HasDesign() {
++		return nil, ErrNoDesign
++	}
++	layout := project.Layout{Root: dir}
++	// Marked copies are always written into the current history directory.
++	// Opening Studio should not migrate legacy history merely to look for one.
++	files, err := s.Store.ReadTree(ctx, layout.History())
++	if err != nil {
++		return nil, err
++	}
++	var latest versionFile
++	for name, data := range files {
++		if id, ok := strings.CutSuffix(name, ".json"); !ok || id <= latest.ID {
++			continue
++		}
++		if f, ok := decodeVersion(name, data); ok && f.Draft && f.Interrupted &&
++			string(files[historyTombstone(f.ID)]) != historyMarker {
++			latest = f
++		}
++	}
++	if latest.ID == "" {
++		return nil, nil
++	}
++	current, err := s.Designs.LoadDesign(ctx, layout)
++	if err != nil {
++		return nil, err
++	}
++	// Revision is a concurrency token rather than an authored field. A
++	// later saved copy of the same content is not interrupted work.
++	latest.Design.Revision = current.Revision
++	if reflect.DeepEqual(latest.Design, current) {
++		return nil, nil
++	}
++	return &latest.Version, nil
+ }
+ 
+ // ReadVersion returns a copy to read or edit, without restoring it on disk.
+@@ -200,14 +258,14 @@ func (s *Service) ReadVersion(ctx context.Context, dir, id string) (design.Docum
+ }
+ 
+ func (s *Service) keep(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string) (Version, error) {
+-	return s.keepKind(ctx, dir, files, doc, name, false)
++	return s.keepKind(ctx, dir, files, doc, name, false, false)
+ }
+ 
+-func (s *Service) keepKind(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string, draft bool) (Version, error) {
++func (s *Service) keepKind(ctx context.Context, dir string, files map[string][]byte, doc design.Document, name string, draft, interrupted bool) (Version, error) {
+ 	name = clipName(name, "Untitled version")
+ 	for {
+ 		at, id := s.newID(files)
+-		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision, Draft: draft}
++		v := Version{ID: id, Name: name, At: at, Revision: doc.Revision, Draft: draft, Interrupted: interrupted}
+ 		data, err := json.MarshalIndent(versionFile{Version: v, Design: doc}, "", "  ")
+ 		if err != nil {
+ 			return Version{}, err
+diff --git a/internal/application/studio/history_test.go b/internal/application/studio/history_test.go
+index 5e0c6bf..6488278 100644
+--- a/internal/application/studio/history_test.go
++++ b/internal/application/studio/history_test.go
+@@ -260,3 +260,72 @@ func TestKeepDraftDoesNotReplaceTheSavedDesign(t *testing.T) {
+ 		t.Fatalf("durable design was modified: pages=%d revision=%d, %v", len(stillSaved.Pages), stillSaved.Revision, err)
+ 	}
+ }
++
++func TestLatestInterruptedDraftIsExplicitReadOnlyAndIgnoresAlreadySavedCopy(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	layout := project.Layout{Root: dir}
++	saved, err := e.studio.Designs.LoadDesign(ctx, layout)
++	if err != nil {
++		t.Fatal(err)
++	}
++	older := saved
++	older.Meta.Name = "An older interrupted edit"
++	first, err := e.studio.KeepInterruptedDraft(ctx, dir, "First private copy", older)
++	if err != nil || !first.Draft || !first.Interrupted {
++		t.Fatalf("first interrupted copy = %+v, %v", first, err)
++	}
++	draft := saved
++	draft.Meta.Name = "Print workshop after unexpected shutdown"
++	v, err := e.studio.KeepInterruptedDraft(ctx, dir, "Most recent private copy", draft)
++	if err != nil || !v.Draft || !v.Interrupted {
++		t.Fatalf("most recent interrupted copy = %+v, %v", v, err)
++	}
++	if _, err := e.studio.KeepDraft(ctx, dir, "A normal kept draft", saved); err != nil {
++		t.Fatal(err)
++	}
++	found, err := e.studio.LatestInterruptedDraft(ctx, dir)
++	if err != nil || found == nil || found.ID != v.ID {
++		t.Fatalf("reopen found %+v, want %q, %v", found, v.ID, err)
++	}
++	stillSaved, err := e.studio.Designs.LoadDesign(ctx, layout)
++	if err != nil || stillSaved.Revision != saved.Revision || stillSaved.Meta.Name != saved.Meta.Name {
++		t.Fatalf("discovery changed the project: %+v, %v", stillSaved.Meta, err)
++	}
++	olderSaved := saved
++	olderSaved.Meta.Name = "An independent newer saved edit"
++	out, err := e.studio.SaveDesign(ctx, dir, olderSaved)
++	if err != nil || out.Design.Revision <= saved.Revision {
++		t.Fatalf("could not write independent saved edit: %+v, %v", out, err)
++	}
++	found, err = e.studio.LatestInterruptedDraft(ctx, dir)
++	if err != nil || found == nil || found.ID != v.ID || found.Revision >= out.Design.Revision {
++		t.Fatalf("an independent newer save hid recoverable text: %+v, %v", found, err)
++	}
++	draft.Revision = out.Design.Revision
++	if restored, err := e.studio.SaveDesign(ctx, dir, draft); err != nil || restored.Design.Meta.Name != draft.Meta.Name {
++		t.Fatalf("explicitly saving the recovered contents: %+v, %v", restored, err)
++	}
++	if found, err := e.studio.LatestInterruptedDraft(ctx, dir); err != nil || found != nil {
++		t.Fatalf("already saved newest copy offered an older recovery: %+v, %v", found, err)
++	}
++	if copy, err := e.studio.ReadVersion(ctx, dir, first.ID); err != nil || copy.Meta.Name != older.Meta.Name {
++		t.Fatalf("older copy was not left in history: %+v, %v", copy.Meta, err)
++	}
++}
++
++func TestOrdinaryDraftDoesNotBecomeAnInterruptedRecovery(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	draft, err := e.studio.Designs.LoadDesign(ctx, project.Layout{Root: dir})
++	if err != nil {
++		t.Fatal(err)
++	}
++	draft.Meta.Name = "Ordinary history edit"
++	if _, err := e.studio.KeepDraft(ctx, dir, "Private draft kept by author", draft); err != nil {
++		t.Fatal(err)
++	}
++	if found, err := e.studio.LatestInterruptedDraft(ctx, dir); found != nil || err != nil {
++		t.Fatalf("ordinary draft announced as a native shutdown: %+v, %v", found, err)
++	}
++}
+diff --git a/internal/presentation/desktop/api.go b/internal/presentation/desktop/api.go
+index 88f4487..df503c6 100644
+--- a/internal/presentation/desktop/api.go
++++ b/internal/presentation/desktop/api.go
+@@ -229,6 +229,16 @@ func (a *API) KeepDraft(ctx context.Context, dir, name string, doc design.Docume
+ 	return a.Studio.KeepDraft(ctx, dir, name, doc)
+ }
+ 
++// KeepInterruptedDraft stores the native shutdown fallback in private history.
++func (a *API) KeepInterruptedDraft(ctx context.Context, dir, name string, doc design.Document) (studio.Version, error) {
++	return a.Studio.KeepInterruptedDraft(ctx, dir, name, doc)
++}
++
++// LatestInterruptedDraft checks for distinct native recovery without opening it.
++func (a *API) LatestInterruptedDraft(ctx context.Context, dir string) (*studio.Version, error) {
++	return a.Studio.LatestInterruptedDraft(ctx, dir)
++}
++
+ // SaveRecoveryElsewhere opens a native folder picker and writes a separate
+ // portable design snapshot. Cancellation returns an empty path.
+ func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string, error) {
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index ba61633..6ac72da 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -98,7 +98,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	base := "http://" + ln.Addr().String()
+ 
+ 	spec := os.Getenv("STUDIORA_E2E_SPEC")
+-	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++	specs := []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 	if spec != "" {
+ 		specs = []string{spec}
+ 	}
+diff --git a/tests/native/close_smoke.py b/tests/native/close_smoke.py
+index 520e1ee..107890b 100644
+--- a/tests/native/close_smoke.py
++++ b/tests/native/close_smoke.py
+@@ -541,7 +541,32 @@ def main():
+                         if json.loads(project.read_text())["revision"] != baseline["revision"]:
+                             raise AssertionError("Recovery replaced the protected primary design")
+                         print("Normal SIGTERM while prompting exited with the complete private recovery copy.", flush=True)
+-                        return
++                        # Restore ordinary permissions for the reopened app;
++                        # the preserved bytes are safe, but must be discoverable.
++                        project.parent.chmod(mode)
++                        app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
++                        click(PROJECT, prefix=True)
++                        click("Open Studio")
++                        wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
++                             "old saved heading is still visible, no automatic replacement", timeout=12)
++                        wait(lambda n: n.name == "Review recovery copy" and n.getRoleName() in BUTTONS and visible(n),
++                             "the latest interrupted native recovery is announced on reopen", timeout=14)
++                        click_at_visible_bounds(app.pid, "Review recovery copy", BUTTONS)
++                        wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == FAILED_CLOSE,
++                             "complete recovery is available to review in the real native canvas", timeout=12)
++                        reviewed = json.loads(project.read_text())
++                        if reviewed["revision"] != baseline["revision"] or FAILED_CLOSE in list(fixture_headings(reviewed)):
++                            raise AssertionError("Review wrote the primary design without an explicit save")
++                        focus_x_window(app.pid)
++                        send("key", "--clearmodifiers", "ctrl+s")
++                        end = monotonic() + 12
++                        while monotonic() < end:
++                            final = json.loads(project.read_text())
++                            if final["revision"] > baseline["revision"] and FAILED_CLOSE in list(fixture_headings(final)):
++                                print("Native recovery was announced, reviewed without writing, and applied only on Save.", flush=True)
++                                return
++                            sleep(.12)
++                        raise AssertionError("Explicit native save did not apply the complete recovery")
+                     click("Cancel")
+                     if app.poll() is not None or json.loads(project.read_text())["revision"] != baseline["revision"]:
+                         raise AssertionError("The failed close mutated the file or quit")
