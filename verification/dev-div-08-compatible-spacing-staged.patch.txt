@@ -1,0 +1,148 @@
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index 9cff498..c0c1682 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -121,3 +121,94 @@ test("the French Divider gallery is reachable by keyboard and cancels at three w
+     await expect(canvas.locator("[data-divider-style]")).toHaveCount(0);
+   }
+ });
++
++test("keyboard divider replacement preserves author dimensions and spacing until one explicit Apply", async ({ page }) => {
++  await page.setViewportSize({width:1366,height:850});
++  await page.goto("/");
++  await createProject(page, "Divider author settings");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const elements = page.getByRole("tab", {name:"Elements",exact:true});
++  const command = page.locator('[data-command="divider-gallery"]');
++  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
++  const family = picker.getByRole("combobox", {name:"Divider family",exact:true});
++  await elements.click();
++  await command.press("Enter");
++  await family.selectOption("icons");
++  await picker.getByRole("button", {name:"Star emblem",exact:true}).press("Enter");
++  await picker.getByRole("textbox", {name:"Width",exact:true}).fill("64%");
++  await picker.getByRole("textbox", {name:"Gap around the center",exact:true}).fill("1.5rem");
++  await picker.getByRole("combobox", {name:"Alignment",exact:true}).selectOption("end");
++  await picker.getByRole("combobox", {name:"Colour",exact:true}).selectOption("accent");
++  await picker.getByRole("button", {name:"Insert divider",exact:true}).press("Enter");
++  const original = canvas.locator(".divider-kind-icon");
++  await expect(original).toHaveCount(1);
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  let writes = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
++  });
++  await original.click();
++  await elements.click();
++  await command.press("Enter");
++  await family.selectOption("text");
++  await picker.getByRole("button", {name:"Interlude",exact:true}).focus();
++  await page.keyboard.press("ArrowRight");
++  const next = picker.getByRole("button", {name:"Chapter marker",exact:true});
++  await expect(next).toBeFocused();
++  await expect(next).toHaveAttribute("aria-pressed","true");
++  await expect(picker.getByRole("textbox", {name:"Width",exact:true})).toHaveValue("64%");
++  await expect(picker.getByRole("textbox", {name:"Gap around the center",exact:true})).toHaveValue("1.5rem");
++  await expect(picker.getByRole("combobox", {name:"Alignment",exact:true})).toHaveValue("end");
++  await expect(picker.getByRole("combobox", {name:"Colour",exact:true})).toHaveValue("accent");
++  await expect(original).toHaveCount(1);
++  expect(writes).toBe(0);
++  await picker.getByRole("button", {name:"Replace divider",exact:true}).press("Enter");
++  const replacement = canvas.locator(".divider-kind-text");
++  await expect(replacement).toHaveClass(/divider-align-end/);
++  await expect(replacement).toHaveCSS("--divider-gap","1.5rem");
++  await expect(replacement).toHaveCSS("color","rgb(56, 88, 233)");
++  await expect(replacement.getByText("Chapter I", {exact:true})).toBeVisible();
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  expect(writes).toBe(1);
++  await page.getByRole("button", {name:"Undo",exact:true}).click();
++  await expect(original).toHaveCount(1);
++  await page.getByRole("button", {name:"Redo",exact:true}).click();
++  await expect(replacement).toHaveCount(1);
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  await page.reload();
++  await expect(replacement).toHaveCSS("--divider-gap","1.5rem");
++  await expect(replacement.getByText("Chapter I", {exact:true})).toBeVisible();
++});
++
++test("replacing a spacer retains real responsive heights after reopening", async ({ page }) => {
++  await page.setViewportSize({width:1366,height:900});
++  await page.goto("/");
++  await createProject(page, "Responsive divider spacing");
++  const elements = page.getByRole("tab", {name:"Elements",exact:true});
++  const command = page.locator('[data-command="divider-gallery"]');
++  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
++  const family = picker.getByRole("combobox", {name:"Divider family",exact:true});
++  const heights = [["Height","44px"], ["Tablet height","26px"], ["Phone height","13px"]] as const;
++  await elements.click();
++  await command.press("Enter");
++  await family.selectOption("space");
++  await picker.getByRole("button", {name:"Tight space",exact:true}).press("Enter");
++  for (const [label, value] of heights) await picker.getByRole("combobox", {name:label,exact:true}).fill(value);
++  await picker.getByRole("button", {name:"Insert divider",exact:true}).press("Enter");
++  const space = page.frameLocator("iframe.canvas").locator('.spacer[data-divider-style="space"]');
++  await expect(space).toHaveCSS("height","44px");
++  await space.click();
++  await elements.click();
++  await command.press("Enter");
++  await family.selectOption("space");
++  await picker.getByRole("button", {name:"Generous space",exact:true}).press("Enter");
++  for (const [label, value] of heights) await expect(picker.getByRole("combobox", {name:label,exact:true})).toHaveValue(value);
++  await picker.getByRole("button", {name:"Replace divider",exact:true}).press("Enter");
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  await page.reload();
++  const devices = page.locator(".device-tabs");
++  for (const [label, value] of [["Desktop","44px"], ["Tablet","26px"], ["Mobile","13px"]]) {
++    await devices.getByRole("button", {name:label,exact:true}).click();
++    await expect(space).toHaveCSS("height",value);
++  }
++});
+diff --git a/frontend/src/studio/dividerCatalog.test.ts b/frontend/src/studio/dividerCatalog.test.ts
+index 4b80ed4..c198b75 100644
+--- a/frontend/src/studio/dividerCatalog.test.ts
++++ b/frontend/src/studio/dividerCatalog.test.ts
+@@ -20,3 +20,25 @@ it("retains shared author styling without leaking incompatible center content",
+   expect(replaced.props).toMatchObject({boxWidth:"40%", color:"ink", margin:"0.75rem",anchor:"chapter",dividerKind:"line"});
+   expect(replaced.props?.dividerText).toBeUndefined();
+ });
++
++it("keeps compatible divider spacing and alignment without carrying a previous ornament or asset", () => {
++  const before = { type: "separator", props: { dividerKind: "image", dividerImage: "assets/my-ornament.webp", dividerAlign: "end",
++    dividerGap: "wide-space", boxWidth: "66%", color: "accent", dividerTopic: "true" } };
++  const chapter = dividerNode(dividerRecipes.find(item => item.id === "text-chapter")!, false);
++  const changed = retainDividerStyle(chapter, before);
++  expect(changed.props).toEqual({ dividerKind: "text", dividerText: "Chapter I", dividerAlign: "end", dividerGap: "wide-space",
++    boxWidth: "66%", color: "accent", dividerTopic: "true" });
++  const line = retainDividerStyle(dividerNode(dividerRecipes[0], false), before);
++  expect(line.props?.dividerAlign).toBe("end");
++  expect(line.props?.dividerGap).toBeUndefined();
++  expect(line.props?.dividerImage).toBeUndefined();
++});
++
++it("keeps custom spacing at all breakpoints for spacer-to-spacer replacements only", () => {
++  const before = { type: "spacer", props: { dividerSpecimen: "true", height: "44px", dividerSpace: "room",
++    dividerSpaceTablet: "22px", dividerSpaceMobile: "12px", marginTop: "1rem" } };
++  const recipe = dividerNode(dividerRecipes.find(item => item.id === "space-tight")!, false);
++  expect(retainDividerStyle(recipe, before).props).toEqual(before.props);
++  const line = retainDividerStyle(dividerNode(dividerRecipes[0], false), before);
++  expect(line.props).toEqual({ dividerKind: "line", dividerStyle: "solid", marginTop: "1rem" });
++});
+diff --git a/frontend/src/studio/dividerCatalog.ts b/frontend/src/studio/dividerCatalog.ts
+index d9c5792..11f411f 100644
+--- a/frontend/src/studio/dividerCatalog.ts
++++ b/frontend/src/studio/dividerCatalog.ts
+@@ -64,6 +64,14 @@ export function retainDividerStyle(next: DNode, original?: DNode): DNode {
+   // These properties describe shared dimensions and tokens rather than a
+   // particular recipe's shape or center content.
+   if (next.type === original.type) later.push("boxWidth", "boxHeight", "color", "borderColor", "borderWidth", "dividerTopic");
++  if (next.type === "separator" && original.type === "separator") {
++    const hasCenter = (kind: string | undefined) => kind === "icon" || kind === "text" || kind === "image";
++    if (next.props?.dividerKind && original.props?.dividerKind) later.push("dividerAlign");
++    if (hasCenter(next.props?.dividerKind) && hasCenter(original.props?.dividerKind)) later.push("dividerGap");
++  }
++  if (next.type === "spacer" && original.type === "spacer") {
++    later.push("height", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile");
++  }
+   for (const [key,value] of Object.entries(original.props ?? {})) {
+     if (later.includes(key.split("@")[0])) props[key] = value;
+   }
