@@ -95,17 +95,33 @@ func TestStudioInBrowser(t *testing.T) {
 	if spec != "" {
 		specs = []string{spec}
 	}
-	if localChromium != "" {
-		t.Setenv("BASE_URL", base)
-		t.Setenv("CI", "1")
-		t.Setenv("PW_OUTPUT_DIR", "test-results/e2e")
-		run(t, frontend, "bun", append([]string{"x", "playwright", "test"}, specs...)...)
-	} else {
-		args := []string{"run", "--rm", "--network", "host", "--ipc", "host",
+	runBrowser := func(t *testing.T, files []string, strict bool) {
+		args := []string{"test"}
+		if strict {
+			args = append(args, "--workers=1")
+			t.Setenv("STUDIORA_STRICT_PERF", "1")
+		}
+		args = append(args, files...)
+		if localChromium != "" {
+			t.Setenv("BASE_URL", base)
+			t.Setenv("CI", "1")
+			t.Setenv("PW_OUTPUT_DIR", "test-results/e2e")
+			run(t, frontend, "bun", append([]string{"x", "playwright"}, args...)...)
+			return
+		}
+		dockerArgs := []string{"run", "--rm", "--network", "host", "--ipc", "host",
 			"--user", userSpec(), "-e", "HOME=/tmp", "-e", "BASE_URL=" + base, "-e", "CI=1", "-e", "PW_OUTPUT_DIR=test-results/e2e",
-			"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright", "test"}
-		run(t, root, "docker", append(args, specs...)...)
+			"-e", "STUDIORA_STRICT_PERF",
+			"-v", frontend + ":/work", "-w", "/work", PlaywrightImage, "npx", "playwright"}
+		run(t, root, "docker", append(dockerArgs, args...)...)
 	}
+	runBrowser(t, specs, spec == "e2e/perf-budgets.spec.ts" && os.Getenv("STUDIORA_STRICT_PERF") == "1")
+	if spec == "" {
+		t.Run("strict_browser_performance", func(t *testing.T) {
+			runBrowser(t, []string{"e2e/perf-budgets.spec.ts"}, true)
+		})
+	}
+
 	if spec == "" || spec == "e2e/phosphor-pack.spec.ts" {
 		assertPhosphorPackExports(t, parent, filepath.Join(frontend, "e2e", "fixtures", "phosphor-pack"))
 	}

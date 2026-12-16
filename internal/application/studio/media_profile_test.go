@@ -89,5 +89,9 @@ func TestLargeMediaProfile(t *testing.T) {
 	default:
 		t.Fatalf("unknown media profile: %s", mode)
 	}
-	t.Logf("%s: %s with %d logical media bytes (sparse fixture)", mode, time.Since(start), total)
+	elapsed := time.Since(start)
+	t.Logf("%s: %s with %d logical media bytes (sparse fixture)", mode, elapsed, total)
+	if mode == "live" && os.Getenv("STUDIORA_STRICT_PERF") == "1" && elapsed > 300*time.Millisecond {
+		t.Fatalf("warm live build took %s; budget is 300 ms", elapsed)
+	}
 }

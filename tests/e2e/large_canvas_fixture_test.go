@@ -18,7 +18,7 @@ import (
 func largeCanvasSeed(parent string, api *desktop.API) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		project := r.URL.Query().Get("fixture")
-		pages := map[string]int{"large-canvas-300": 300, "large-canvas-1000": 1000}[project]
+		pages := map[string]int{"large-canvas-300": 300, "large-canvas-1000": 1000, "perf-canvas-300": 300, "perf-canvas-1000": 1000}[project]
 		if r.Method != http.MethodPost || pages == 0 {
 			http.NotFound(w, r)
 			return
