@@ -1,0 +1,53 @@
+//go:build server
+
+package native
+
+import (
+ "archive/zip"
+ "context"
+ "io"
+ "os"
+ "os/exec"
+ "path/filepath"
+ "strings"
+ "testing"
+ "time"
+ "studiora/internal/application/projects"
+ "studiora/internal/bootstrap"
+ "studiora/internal/domain/design"
+ "studiora/internal/domain/project"
+)
+
+func TestLocalColumnSeparatorsLiveAndExport(t *testing.T) {
+ root:=t.TempDir()
+ parent:=filepath.Join(root,"projects")
+ if err:=os.MkdirAll(parent,0755);err!=nil{t.Fatal(err)}
+ ctx,cancel:=context.WithTimeout(context.Background(),5*time.Minute);defer cancel()
+ svc,err:=bootstrap.Build(bootstrap.Paths{Config:filepath.Join(root,"cfg"),Cache:filepath.Join(root,"cache")},nil,nil)
+ if err!=nil{t.Fatal(err)};defer svc.Shutdown()
+ _,err=svc.API.Create(ctx,projects.CreateRequest{Kind:project.KindSite,Name:"Studiora Native Bakery",Target:"wordpress",StarterID:"simple",ParentDir:parent})
+ if err!=nil{t.Fatal(err)}
+ dir:=filepath.Join(parent,"studiora-native-bakery")
+ w,err:=svc.API.LoadWorkspace(ctx,dir);if err!=nil{t.Fatal(err)}
+ doc:=*w.Design
+ p:=&doc.Pages[0]
+ cell:=func(text string) design.Node {return design.Node{Type:design.NodeColumn,Children:[]design.Node{{Type:design.NodeParagraph,Props:map[string]string{"text":text}}}}}
+ p.Nodes=append(p.Nodes,design.Node{Type:design.NodeColumns,Props:map[string]string{"anchor":"fresh-column-separators","columnSeparators":"true"},Children:[]design.Node{cell("First separator column"),cell("Second separator column")}})
+ save,err:=svc.API.SaveDesign(ctx,dir,doc);if err!=nil||!save.Saved{t.Fatalf("unable to save row: %v %+v",err,save.Issues)}
+ res,err:=svc.API.Studio.ExportAs(ctx,dir,"html");if err!=nil||len(res.Artifacts)!=1{t.Fatalf("HTML export: %v",err)}
+ zr,err:=zip.OpenReader(res.Artifacts[0].Path);if err!=nil{t.Fatal(err)};defer zr.Close()
+ for _,f:=range zr.File{
+  for _,name:=range []string{"index.html","studiora.css"}{
+   if strings.HasSuffix(f.Name,"/"+name)&&strings.Count(f.Name,"/")==1{
+    rd,err:=f.Open();if err!=nil{t.Fatal(err)}
+    b,err:=io.ReadAll(rd);rd.Close();if err!=nil{t.Fatal(err)}
+    if err:=os.WriteFile(filepath.Join(root,name),b,0600);err!=nil{t.Fatal(err)}
+   }
+  }
+ }
+ live,err:=svc.API.StartLive(ctx,dir);if err!=nil{t.Fatal(err)}
+ out,err:=exec.CommandContext(ctx,"node","/tmp/st0000-column-proof.cjs",live.URL,filepath.Join(root,"index.html")).CombinedOutput()
+ if err!=nil{t.Fatalf("actual visitor geometry: %v\n%s",err,out)}
+ t.Logf("%s",out)
+ if err:=svc.API.StopLive(ctx,dir);err!=nil{t.Fatal(err)}
+}
