@@ -354,6 +354,21 @@ assert.match(postID, /^\d+$/);
         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
       }
     };
+    const assertNativeFeatureStates = async (last) => {
+      const list=visitor.locator("#fresh-feature-availability.wp-block-list");
+      await list.waitFor({state:"visible"});
+      const state=await list.evaluate(n=>{
+        const [a,b,c]=n.children;
+        const u=new URL(b.querySelector("a").href), p=new URL(location.href);
+        return {labels:[a,b,c].map(i=>i.querySelector(":scope > strong")?.textContent.trim()),
+          marker:[a,b,c].map(i=>getComputedStyle(i).listStyleType),
+          details:b.querySelector(":scope > ul > li")?.textContent.trim(),
+          link:u.origin===p.origin && u.pathname===p.pathname && u.search===p.search && u.hash==="#fresh-feature-availability",
+          changed:c.textContent.trim()};
+      });
+      assert.deepEqual(state,{labels:["Included","Not included","Partly included"],marker:['"✓  "','"×  "','"◐  "'],
+        details:"Separate native detail",link:true,changed:"Partly included: "+last});
+    };
     const assertOneItemMarker = async (last) => {
       const list = visitor.locator("#fresh-per-item-markers.wp-block-list");
       await list.waitFor({state: "visible"});
@@ -411,6 +426,7 @@ assert.match(postID, /^\d+$/);
     await assertSpannedGridFallback("Spanned native middle");
     await assertFollowGridFallback("Nested native price");
     await assertOneItemMarker("Native marked reporting");
+    await assertNativeFeatureStates("Historical backup");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -591,6 +607,18 @@ assert.match(postID, /^\d+$/);
         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
       }
       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
+      const featRoot=store.getBlocks().find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
+      const stateItems=featRoot?.innerBlocks ?? [];
+      const expectedStates=["Included","Not included","Partly included"];
+      const stateMarkers=["included","excluded","partial"];
+      if(!featRoot?.isValid || stateItems.length!==3 || stateItems.some((b,i)=>!b.isValid || b.name!=="core/list-item" ||
+           !html(b.attributes.content).startsWith("<strong>"+expectedStates[i]+"</strong>: ") ||
+           !b.attributes.className?.includes("studiora-feature-state-"+stateMarkers[i])) ||
+           !stateItems[1].innerBlocks[0]?.isValid || !stateItems[1].innerBlocks[0].innerBlocks[0]?.isValid ||
+           !html(stateItems[1].attributes.content).includes("#fresh-feature-availability")){
+        throw Error("Feature states are not still meaningful written labels in valid native list items");
+      }
+      actions.updateBlockAttributes(stateItems[2].clientId,{content:rich("<strong>Partly included</strong>: Edited historical backup")});
       const markRoot = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
       const [markFirst,markItem,markLast]=markRoot?.innerBlocks ?? [];
       const markedInner=markItem?.innerBlocks[0];
@@ -899,6 +927,17 @@ assert.match(postID, /^\d+$/);
           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
         })(),
+        featureStates: (() => {
+          const list=blocks.find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
+          const [a,b,c]=list?.innerBlocks ?? [];
+          return {valid:Boolean(list?.isValid && list.innerBlocks.length===3 && [a,b,c].every(i=>i?.isValid) &&
+            b.innerBlocks[0]?.isValid && b.innerBlocks[0].innerBlocks[0]?.isValid &&
+            html(b.attributes.content).includes("#fresh-feature-availability")),
+            // Gutenberg serializes one newline before the nested list in the second item.
+            // Do not normalize other items or any whitespace within the authored labels.
+            rendered:[html(a?.attributes.content), html(b?.attributes.content).replace(/\n$/, ""), html(c?.attributes.content)]
+              .map(rendered=>rendered.replace(/<[^>]+>/g,"")), detail:html(b?.innerBlocks[0]?.innerBlocks[0]?.attributes.content)};
+        })(),
         itemMarker: (() => {
           const list=blocks.find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
           const [a,b,c]=list?.innerBlocks ?? [];
@@ -995,6 +1034,7 @@ assert.match(postID, /^\d+$/);
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+      featureStates: { valid:true, rendered:["Included: Priority support","Not included: Express delivery details","Partly included: Edited historical backup"], detail:"Separate native detail" },
       itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
       followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
       spannedGrid: { valid: true, bodies: ["Spanned native lead", "Edited spanned native middle", "Spanned native tail"] },
@@ -1051,6 +1091,8 @@ assert.match(postID, /^\d+$/);
     await assertSpannedGridFallback("Edited spanned native middle");
     await assertFollowGridFallback("Edited nested native price");
     await assertOneItemMarker("Edited native marked reporting");
+    await assertNativeFeatureStates("Edited historical backup");
+    console.log("Stock WordPress kept readable availability, native nesting and the article edit before and after editor save.");
     console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");
     console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
     console.log("Stock WordPress kept exactly three editable grid-span Groups, reading order and 18px stacking before and after editor save.");

@@ -19,7 +19,7 @@ func (d Document) usesItemMarkers(includePrivate bool) bool {
 // ShowsItemMarkers leaves ordinary ordered numbering and inline separators
 // unchanged, even while retaining an author's marker preference for later.
 func (n Node) ShowsItemMarkers() bool {
-	return n.Type == NodeList && n.Prop("ordered") != "true" && n.ListInlineSeparator() == ""
+	return n.Type == NodeList && n.Prop("ordered") != "true" && n.ListInlineSeparator() == "" && !n.FeatureListActive()
 }
 
 // UsesListItemMarkers avoids adding extra CSS to older or unchanged designs.

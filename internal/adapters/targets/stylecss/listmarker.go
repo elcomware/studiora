@@ -16,7 +16,7 @@ const markerPrefix = "studiora-marker-"
 // and start even when it stores a marker preference for later.
 func ListMarkerClass(n design.Node) string {
 	marker := n.Prop("marker")
-	if n.Type != design.NodeList || n.Prop("ordered") == "true" || n.ListInlineSeparator() != "" || !slices.Contains(design.ListMarkers, marker) {
+	if n.Type != design.NodeList || n.FeatureListActive() || n.Prop("ordered") == "true" || n.ListInlineSeparator() != "" || !slices.Contains(design.ListMarkers, marker) {
 		return ""
 	}
 	return markerPrefix + marker
@@ -65,7 +65,7 @@ func listMarkerGap(n design.Node) string {
 
 // Optical alignment is deliberately limited to two geometric decorators.
 func listMarkerOptical(n design.Node) bool {
-	return n.Type == design.NodeList && n.Prop("ordered") != "true" && n.Prop("markerAlign") == "optical" &&
+	return n.Type == design.NodeList && !n.FeatureListActive() && n.Prop("ordered") != "true" && n.Prop("markerAlign") == "optical" &&
 		(n.Prop("marker") == "arrow" || n.Prop("marker") == "chevron")
 }
 

@@ -47,6 +47,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 			followGridFixture(),
 			nestedListFixture(),
 			itemMarkerFixture(),
+			featureStateFixture(),
 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
 		},

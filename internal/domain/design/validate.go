@@ -360,6 +360,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 			}
 		}
 	}
+	if (n.FeatureListWanted() || n.HasFeatureState()) && v.doc.Schema < FeatureListSchemaVersion {
+		v.add(path, "feature availability requires schema %d", FeatureListSchemaVersion)
+	}
 	if n.Type == NodeListItem && n.Prop("itemMarker") != "" && v.doc.Schema < ListItemMarkerSchemaVersion {
 		v.add(path, "item marker requires schema %d", ListItemMarkerSchemaVersion)
 	}

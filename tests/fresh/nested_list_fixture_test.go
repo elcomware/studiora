@@ -95,3 +95,15 @@ func itemMarkerFixture() design.Node {
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked reporting"}},
 		}}
 }
+
+func featureStateFixture() design.Node {
+	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-feature-availability", "featureList": "true"},
+		Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Priority support", "featureState": "included"}},
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Express delivery details", "rich": `Express delivery <a href="#fresh-feature-availability">details</a>`, "featureState": "excluded"},
+				Children: []design.Node{{Type: design.NodeList, Children: []design.Node{
+					{Type: design.NodeListItem, Props: map[string]string{"text": "Separate native detail"}},
+				}}}},
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Historical backup", "featureState": "partial"}},
+		}}
+}

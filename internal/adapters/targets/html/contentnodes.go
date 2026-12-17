@@ -45,7 +45,12 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 			continue
 		}
 		at := fmt.Sprintf("%s/%d", np, i)
-		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c)), r.nodeAttrs(at, c))
+		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)), r.nodeAttrs(at, c))
+		if n.FeatureListActive() {
+			if label := c.FeatureStatusText(r.doc.PageLanguage(r.pageCur)); label != "" {
+				r.w("<strong>%s</strong>: ", esc(label))
+			}
+		}
 		if r.src.Preview {
 			r.w("<span data-studiora-list-copy>%s</span>", richText(c))
 		} else {

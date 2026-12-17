@@ -2,6 +2,7 @@ import { GridFollowField } from "./GridFollowField";
 import { allowsInlineList } from "./listLayout";
 import { InlineListField } from "./InlineListField";
 import { ListItemMarkerField } from "./ListItemMarkerField";
+import { FeatureListField } from "./FeatureListField";
 import { itemMarkerMode } from "./listItemMarker";
 import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
@@ -135,6 +136,8 @@ export function NodeInspector(props: {
   }} />;
   const markerField = node.type === "list-item" && itemMarkerMode(doc,path) !== "hidden" &&
     <ListItemMarkerField doc={doc} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />;
+  const featureField = (node.type === "list" || node.type === "list-item") &&
+    <FeatureListField doc={doc} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />;
   const appearanceFields = fieldsFor("appearance");
   const motionFields = fieldsFor("motion");
   const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
@@ -387,13 +390,14 @@ export function NodeInspector(props: {
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
               layout: <>
-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || featureField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {widthPresets}
                   {layoutFields.map(renderField)}
                   {inlineField}
                   {markerField}
+                  {featureField}
                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
                     {text("containers.gridSpanOpen")}
                   </button>}
