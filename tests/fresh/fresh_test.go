@@ -371,6 +371,7 @@ func portableContent(d *design.Document) []string {
 		pastedNativeListFixture(),
 		inlineListFixture(),
 	)
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, selectedListConversionFixture()...)
 	d.Pages[2].Title = "Private Studiora Draft"
 	d.Pages[2].Status = design.PageDraft
 	d.Menus[0].Name = "Imported Studiora Navigation"

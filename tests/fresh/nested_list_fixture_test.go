@@ -63,3 +63,23 @@ func inlineListFixture() design.Node {
 		{Type: design.NodeListItem, Props: map[string]string{"text": "Third inline WordPress item"}},
 	}}
 }
+
+// selectedListConversionFixture mirrors the saved native nodes emitted after
+// selecting items 2–3 of a reversed list starting at 9 and changing to bullets.
+func selectedListConversionFixture() []design.Node {
+	item := func(text string) design.Node {
+		return design.Node{Type: design.NodeListItem, Props: map[string]string{"text": text}}
+	}
+	second := item("Second entry")
+	second.Props["rich"] = "<strong>Second</strong> entry"
+	third := item("Third entry")
+	nested := item("Nested link")
+	nested.Props["rich"] = `<a href="#native-convert">Nested link</a>`
+	third.Children = []design.Node{{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "5"}, Children: []design.Node{nested}}}
+	return []design.Node{
+		{Type: design.NodeList, Props: map[string]string{"ordered": "true", "reversed": "true", "start": "9", "anchor": "native-convert"}, Children: []design.Node{item("First entry")}},
+		{Type: design.NodeList, Children: []design.Node{second, third}},
+		{Type: design.NodeList, Props: map[string]string{"ordered": "true", "reversed": "true", "start": "6"}, Children: []design.Node{item("Fourth entry"), item("Fifth entry")}},
+		{Type: design.NodeParagraph, Props: map[string]string{"text": "Neighbor stays in place"}},
+	}
+}

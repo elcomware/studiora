@@ -164,3 +164,118 @@ test("published RTL list has real nested list markup, a logical marker and no ed
     await context.close();
   }
 });
+
+test("converts a range of native list items without changing their content, layout scope or numbering", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Selected list conversion proof");
+  const id = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${key}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", id);
+  design.site = { ...design.site, language: "ar", direction: "rtl" };
+  const home = design.pages!.find(p => p.id === "home")!;
+  home.nodes = [
+    { type: "list", props: { ordered: "true", reversed: "true", start: "9", anchor: "native-convert" }, children: [
+      { type: "list-item", props: { text: "First entry" } },
+      { type: "list-item", props: { text: "Second entry", rich: '<strong>Second</strong> entry' } },
+      { type: "list-item", props: { text: "Third entry" }, children: [
+        { type: "list", props: { ordered: "true", start: "5" }, children: [
+          { type: "list-item", props: { text: "Nested link", rich: '<a href="#native-convert">Nested link</a>' } },
+        ] },
+      ] },
+      { type: "list-item", props: { text: "Fourth entry" } },
+      { type: "list-item", props: { text: "Fifth entry" } },
+    ] },
+    { type: "paragraph", props: { text: "Neighbor stays in place" } },
+  ];
+  const saved = await call("SaveDesign", id, design);
+  expect(saved.issues).toEqual([]);
+  expect(saved.saved).toBe(true);
+  await page.reload();
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const original = canvas.locator("ol#native-convert");
+  await expect(original.locator(":scope > li")).toHaveCount(5);
+  await expect(canvas.locator("html")).toHaveAttribute("dir", "rtl");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const launch = inspector.getByRole("button", { name: "Change list type…", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Change list type", exact: true });
+  const outline = page.getByRole("complementary", { name: "Outline" });
+  const selectSecond = async (path: string) => {
+    const disclosure = outline.locator(".outline-node-line").filter({
+      has: page.locator(`[data-outline-path="${path}"]`),
+    }).locator("button[aria-expanded]");
+    if (await disclosure.getAttribute("aria-expanded") === "false") await disclosure.press("Enter");
+    await outline.getByRole("button", { name: "List item: Second entry", exact: true }).press("Enter");
+  };
+  await selectSecond("page:home/0");
+  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
+  await launch.press("Enter");
+  await expect(dialog.getByLabel("First item", { exact: true })).toHaveValue("2");
+  await dialog.getByLabel("Last item", { exact: true }).fill("1");
+  await expect(dialog.getByRole("button", { name: "Change to bullets", exact: true })).toBeDisabled();
+  await dialog.getByLabel("Last item", { exact: true }).fill("3");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(original.locator(":scope > li")).toHaveCount(5);
+  await launch.click();
+  await dialog.getByLabel("Last item", { exact: true }).fill("3");
+  await expect(dialog.getByRole("status")).toHaveText("This creates 3 lists in the same reading order.");
+  await dialog.getByRole("button", { name: "Change to bullets", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const middle = canvas.locator("ol#native-convert + ul.list");
+  const last = canvas.locator("ol#native-convert + ul.list + ol.list");
+  await expect(original.locator(":scope > li")).toHaveText(["First entry"]);
+  await expect(original).toHaveAttribute("start", "9");
+  await expect(middle.locator(":scope > li")).toHaveCount(2);
+  await expect(middle.locator(":scope > li").first().locator("strong")).toHaveText("Second");
+  await expect(middle.locator("ol")).toHaveAttribute("start", "5");
+  await expect(middle.getByRole("link", { name: "Nested link", exact: true })).toHaveAttribute("href", "#native-convert");
+  await expect(last).toHaveAttribute("start", "6");
+  await expect(last).toHaveAttribute("reversed", "");
+  await expect(last.locator(":scope > li")).toHaveText(["Fourth entry", "Fifth entry"]);
+  await expect(canvas.locator("#native-convert")).toHaveCount(1);
+  await expect(canvas.getByText("Neighbor stays in place", { exact: true })).toBeVisible();
+  await expect(inspector.getByRole("textbox", { name: "Text", exact: true })).toHaveText("Second entry");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(original.locator(":scope > li")).toHaveCount(5);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(last).toHaveAttribute("start", "6");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(middle.getByRole("link", { name: "Nested link", exact: true })).toHaveAttribute("href", "#native-convert");
+  await expect(last.locator(":scope > li")).toHaveText(["Fourth entry", "Fifth entry"]);
+  const exported = await call("ExportAs", id, "html");
+  expect(exported.artifacts).toHaveLength(1);
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const guest = await context.newPage();
+    await guest.goto("/__e2e__/converted-list/");
+    await expect(guest.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(guest.locator("ol#native-convert")).toHaveAttribute("start", "9");
+    const guestMiddle = guest.locator("ol#native-convert + ul.list");
+    await expect(guestMiddle.locator(":scope > li")).toHaveCount(2);
+    await expect(guestMiddle.getByRole("link", { name: "Nested link", exact: true })).toHaveAttribute("href", "#native-convert");
+    await expect(guestMiddle.locator("ol")).toHaveAttribute("start", "5");
+    const guestLast = guest.locator("ol#native-convert + ul.list + ol.list");
+    await expect(guestLast).toHaveAttribute("start", "6");
+    await expect(guestLast.locator(":scope > li")).toHaveText(["Fourth entry", "Fifth entry"]);
+    await expect(guest.locator("[data-studiora-list-copy], [contenteditable]")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+  await selectSecond("page:home/1");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
+  const frenchInspector = page.getByRole("complementary", { name: "Inspecteur" });
+  await frenchInspector.getByRole("tab", { name: "Contenu", exact: true }).click();
+  await frenchInspector.getByRole("button", { name: "Changer le type de liste…", exact: true }).press("Enter");
+  await expect(page.getByRole("dialog", { name: "Changer le type de liste", exact: true }).getByLabel("Premier élément", { exact: true })).toHaveValue("1");
+});
