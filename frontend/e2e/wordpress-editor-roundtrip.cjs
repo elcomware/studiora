@@ -50,6 +50,38 @@ assert.match(postID, /^\d+$/);
       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
     };
+    const assertLinkToContainingAnchor = async (link, anchor) => {
+      const actual = await link.evaluate((element, id) => ({
+        url: element.href,
+        targetsContainingBlock: element.ownerDocument.getElementById(id)?.contains(element) ?? false,
+      }), anchor);
+      assert.deepEqual(actual, {
+        url: new URL(`#${anchor}`, visitor.url()).href,
+        targetsContainingBlock: true,
+      });
+    };
+    const assertBalancedList = async first => {
+      const list = visitor.locator("ol#fresh-balanced-list.wp-block-list.studiora-list-columns-2");
+      await list.waitFor({ state: "visible" });
+      assert.equal(await list.getAttribute("start"), "24");
+      assert.equal(await list.getAttribute("reversed"), "");
+      const items = list.locator(":scope > li");
+      assert.equal(await items.count(), 8);
+      assert.equal(await items.first().textContent(), first);
+      assert.equal(await items.last().textContent(), "Eighth balanced native item");
+      await assertLinkToContainingAnchor(items.nth(4).locator(":scope > ul > li > a"), "fresh-balanced-list");
+      const columns = () => items.evaluateAll(elements => ({
+        count: new Set(elements.map(el => Math.round(el.getBoundingClientRect().x))).size,
+        whole: elements.every(el => el.getClientRects().length === 1),
+      }));
+      assert.deepEqual(await columns(), { count: 2, whole: true });
+      await visitor.setViewportSize({ width: 430, height: 950 });
+      try {
+        assert.deepEqual(await columns(), { count: 1, whole: true });
+      } finally {
+        await visitor.setViewportSize({ width: 1440, height: 1000 });
+      }
+    };
     const assertNativeColumnSeparators = async (expected) => {
       const columns = visitor.locator("#fresh-column-separators");
       await columns.waitFor({state: "visible"});
@@ -264,7 +296,9 @@ assert.match(postID, /^\d+$/);
           ["flex", "column", "32px", 32, 0, firstText, "Second native grid cell body"]);
       }
     };
-    await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+    // The importer installs this page as the homepage. Check that canonical
+    // route so literal fragments and imported root-relative links are equivalent.
+    await visitor.goto(new URL("/", baseURL).href);
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
@@ -281,6 +315,7 @@ assert.match(postID, /^\d+$/);
     await assertDistributedWidths("First distributed native column");
     await assertConvertedGridTable("Impulse");
     await assertSpreadsheetTable("Joël");
+    await assertBalancedList("First balanced native item");
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
@@ -296,7 +331,40 @@ assert.match(postID, /^\d+$/);
       await page.waitForFunction(() => window.wp?.data?.select("core/block-editor")?.getBlocks()
         ?.some((block) => block.name === "core/details"), undefined, { timeout: 30_000 });
     };
+    const assertNativeBalancedEditorList = async (first) => {
+      const state = await page.evaluate((homepage) => {
+        const html = (value) => value?.toHTMLString?.() ?? String(value ?? "");
+        const list = wp.data.select("core/block-editor").getBlocks()
+          .find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
+        const items = list?.innerBlocks ?? [];
+        const nested = items[4]?.innerBlocks[0];
+        const nestedItems = nested?.innerBlocks ?? [];
+        const fragment = document.createElement("template");
+        fragment.innerHTML = html(nestedItems[0]?.attributes.content);
+        const links = [...fragment.content.querySelectorAll("a[href]")].map(link => {
+          const href = link.getAttribute("href");
+          return { title: link.textContent, url: href ? new URL(href, homepage).href : null };
+        });
+        return {
+          valid: list?.isValid,
+          numbering: [list?.attributes.ordered, list?.attributes.reversed, list?.attributes.start],
+          columns: list?.attributes.className?.split(/\s+/).includes("studiora-list-columns-2"),
+          items: items.map(item => [item.name, item.isValid]),
+          first: html(items[0]?.attributes.content),
+          nested: [nested?.name, nested?.isValid],
+          nestedItems: nestedItems.map(item => [item.name, item.isValid]),
+          links,
+        };
+      }, visitor.url());
+      assert.deepEqual(state, {
+        valid: true, numbering: [true, true, 24], columns: true,
+        items: Array.from({length: 8}, () => ["core/list-item", true]), first,
+        nested: ["core/list", true], nestedItems: [["core/list-item", true]],
+        links: [{title: "Nested fixture reference", url: new URL("#fresh-balanced-list", visitor.url()).href}],
+      });
+    };
     await open();
+    await assertNativeBalancedEditorList("First balanced native item");
     await page.evaluate(async () => {
       const store = wp.data.select("core/block-editor");
       const image = store.getBlocks().find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
@@ -397,6 +465,8 @@ assert.match(postID, /^\d+$/);
           opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
         throw Error("Optical marker is not an ordinary native editable List");
       }
+      const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
+      actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
       const [listParent, listFollowing] = list?.innerBlocks ?? [];
       const childList = listParent?.innerBlocks[0];
       const [firstItem, secondItem] = childList?.innerBlocks ?? [];
@@ -554,6 +624,7 @@ assert.match(postID, /^\d+$/);
       await wp.data.dispatch("core/editor").savePost();
     });
     await open();
+    await assertNativeBalancedEditorList("Edited first balanced native item");
     const result = await page.evaluate(() => {
       const blocks = wp.data.select("core/block-editor").getBlocks();
       const image = blocks.find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
@@ -660,6 +731,12 @@ assert.match(postID, /^\d+$/);
             fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
             caption: html(caption?.attributes.content) };
         })(),
+        balancedList: (() => {
+          const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-balanced-list");
+          return { valid: Boolean(b?.isValid && b.attributes.ordered && b.attributes.reversed && b.attributes.start === 24 &&
+            b.attributes.className?.includes("studiora-list-columns-2") && b.innerBlocks.length === 8 &&
+            b.innerBlocks[4]?.innerBlocks[0]?.isValid), first: html(b?.innerBlocks[0]?.attributes.content) };
+        })(),
         gallery: (() => {
           const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
           const [port, pier] = group?.innerBlocks[0]?.innerBlocks ?? [];
@@ -695,6 +772,7 @@ assert.match(postID, /^\d+$/);
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
         numbering: [true, 4, true, "upper-roman"] },
+      balancedList: { valid: true, first: "Edited first balanced native item" },
       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
@@ -716,6 +794,8 @@ assert.match(postID, /^\d+$/);
     await assertConvertedGridTable("Edited converted grid data");
     console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
     await assertSpreadsheetTable("Edited native spreadsheet item");
+    await assertBalancedList("Edited first balanced native item");
+    console.log("Stock WordPress kept balanced native list columns, numbering and nested content before and after editor save.");
     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
     await assertCopiedWidths("Edited copied width destination");
     console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");

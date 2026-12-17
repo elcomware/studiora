@@ -8,6 +8,7 @@ Generated from the application registry. This describes the destination export, 
 | --- | --- | --- | --- | --- |
 | `container.grid` | emulated | native | emulated | none |
 | `element.dividerGallery` | emulated | native | emulated | none |
+| `element.listColumns` | emulated | native | emulated | none |
 | `element.nestedList` | native | native | native | none |
 | `node.area` | emulated | native | emulated | none |
 | `node.breadcrumbs` | emulated | native | emulated | none |

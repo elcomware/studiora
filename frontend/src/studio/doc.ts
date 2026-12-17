@@ -1777,6 +1777,10 @@ export const specs: Spec[] = [
         { value: "lower-roman", label: "i, ii, iii" }, { value: "upper-roman", label: "I, II, III" },
       ] },
       { key: "reversed", label: "Reverse numbering", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
+      { key: "listColumns", label: "List columns", kind: "select", options: [
+        { value: "", label: "1 column" }, { value: "2", label: "2 columns" },
+        { value: "3", label: "3 columns" }, { value: "4", label: "4 columns" },
+      ] },
     ],
     make: () => ({
       type: "list",

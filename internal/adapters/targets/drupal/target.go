@@ -51,6 +51,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-marker-theme-only",
 					Message: "Drupal theme export does not install this authored list or its marker colour, size and spacing."})
 			}
+			if node.Type == design.NodeList && node.Prop("listColumns") != "" {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-columns-theme-only", Message: listColumnsOmissionNote})
+			}
 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
 			}

@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +55,8 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 	const omittedHero = "This Studio hero is not installed in Drupal"
 	const omittedDivider = "fixture-authored-fade"
 	const omittedGrid = "fixture-authored-grid-gaps"
+	const omittedBalancedList = "fixture-authored-balanced-list"
+	const omittedBalancedItem = "Authored Studio balanced list fixture item"
 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
 	}, Children: []design.Node{
@@ -69,16 +73,32 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
 		"layout": "grid", "gridColumns": "1", "gridRows": "1", "rowGap": "32px", "columnGap": "11px", "anchor": omittedGrid,
 	}, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}}}})
+	// A theme-only export leaves Drupal's native page content in charge.
+	// Its report must name the authored list whose layout it cannot install.
+	listPath := "page:" + doc.Pages[0].ID + "/" + strconv.Itoa(len(doc.Pages[0].Nodes))
+	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeList, Props: map[string]string{
+		"anchor": omittedBalancedList, "listColumns": "2", "ordered": "true", "start": "24", "reversed": "true",
+	}, Children: []design.Node{
+		{Type: design.NodeListItem, Props: map[string]string{"text": omittedBalancedItem}},
+		{Type: design.NodeListItem, Props: map[string]string{"text": "Another authored Studio item"}},
+	}})
 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
 	target := drupal.Target{}
-	omitted := false
+	omitted, listOmitted := false, false
 	for _, issue := range target.Compatibility(src) {
 		if issue.Path == "page:"+doc.Pages[0].ID && issue.Disposition == "omitted" && strings.Contains(issue.Message, "does not install page content") {
 			omitted = true
 		}
+		if issue.Path == listPath && issue.Disposition == "omitted" && issue.Code == "list-columns-theme-only" &&
+			strings.Contains(issue.Message, "does not install this authored list or its responsive column layout") {
+			listOmitted = true
+		}
 	}
 	if !omitted {
 		t.Fatal("compatibility must report that theme export does not install the authored hero")
+	}
+	if !listOmitted {
+		t.Fatalf("compatibility must identify the authored balanced list omitted at %s", listPath)
 	}
 	bs, err := target.Compile(src)
 	if err != nil {
@@ -117,7 +137,7 @@ if (!NodeType::load('page')) {
 Block::create(array('id'=>'studiora_fixture_title','status'=>TRUE,'theme'=>$theme,'region'=>'content',
   'plugin'=>'page_title_block','weight'=>-10,'settings'=>array('id'=>'page_title_block','label_display'=>FALSE,'provider'=>'core')))->save();
 $n = Node::create(array('type'=>'page','title'=>'Native Drupal fixture page','status'=>1,
-  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme.','format'=>'basic_html')));
+  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme. <ol start="7"><li>Drupal native list item seven</li><li>Drupal native list item eight</li></ol>','format'=>'basic_html')));
 $n->save();
 \Drupal::configFactory()->getEditable('system.site')->set('page.front','/node/'.$n->id())->save();
 MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('uri'=>'entity:node/'.$n->id()),'menu_name'=>'main','enabled'=>TRUE))->save();
@@ -148,6 +168,15 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 	if strings.Contains(page, omittedGrid) {
 		t.Fatal("theme-only installation unexpectedly imported an authored grid")
 	}
+	if strings.Contains(page, omittedBalancedList) || strings.Contains(page, omittedBalancedItem) {
+		t.Fatal("theme-only installation unexpectedly imported an authored balanced list")
+	}
+	t.Log("Drupal reported the authored balanced list at its design path and served native content without importing it.")
+	nativeList := regexp.MustCompile(`<ol\b[^>]*\bstart="7"[^>]*>\s*<li>\s*Drupal native list item seven\s*</li>\s*<li>\s*Drupal native list item eight\s*</li>\s*</ol>`)
+	if !nativeList.MatchString(page) {
+		t.Fatal("the theme must preserve the existing Drupal native ordered list, start number and item order")
+	}
+	t.Log("Drupal preserved the native ordered list and its numbering alongside the reported authored-list omission.")
 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
 		if !strings.Contains(page, marker) {
 			t.Errorf("rendered page lacks %q", marker)
