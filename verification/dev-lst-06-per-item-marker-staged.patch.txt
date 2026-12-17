@@ -1,0 +1,790 @@
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 879cf29..ad6acfe 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -624,6 +624,18 @@ reports that the theme does not install the authored layout.
+ 
+ ### Nested list nodes and indicators
+ 
++Schema 5 supports the optional `itemMarker` on a List Item; the value is
++one documented marker name from the parent List's fixed marker vocabulary.
++An omitted property inherits the containing list marker. This override
++only paints an ordinary unordered item's marker; ordered and inline lists
++keep the selection dormant and never change numbering or separators.
++The mark alone is decorative, not a declaration of status; meaningful
++facts belong in the item's text. It does not alter links, text or nesting.
++Static HTML and WordPress/WooCommerce keep the native List Item with the
++single override class; the Drupal theme reports the authored-page omission.
++A project that has used the option stays on schema 5 when it is cleared.
++
++
+ A List still contains only List Item children. A List Item may additionally
+ contain one or more List nodes, rendered after that item's own rich text and
+ inside its native `li`. The complete tree is capped at six List levels.
+diff --git a/frontend/e2e/list-item-marker.spec.ts b/frontend/e2e/list-item-marker.spec.ts
+new file mode 100644
+index 0000000..1992435
+--- /dev/null
++++ b/frontend/e2e/list-item-marker.spec.ts
+@@ -0,0 +1,70 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { DNode, Doc } from "../src/studio/doc";
++
++test("changes and resets one native list marker without changing text, links, nesting or numbering", async ({ page }) => {
++  await page.setViewportSize({width:1560,height:960});
++  await page.goto("/");
++  await createProject(page,"One List Marker");
++  const dir=new URL(page.url()).searchParams.get("studio");
++  const call=async(id:number,...rest:unknown[])=>{
++    const r=await page.request.post(`/call/${id}`,{data:[dir,...rest]});expect(r.ok()).toBe(true);return r.json();
++  };
++  const d:Doc=(await call(1548551897)).design;
++  const home=d.pages?.find(p=>p.home);
++  const nodes:DNode[]=[
++    {type:"list",props:{anchor:"options-list",marker:"chevron",markerAlign:"optical"},children:[
++      {type:"list-item",props:{text:"Standard support"}},
++      {type:"list-item",props:{text:"Not included: express delivery details",rich:'Not included: <a href="#options-list">express delivery details</a>'},
++        children:[{type:"list",props:{marker:"disc"},children:[{type:"list-item",props:{text:"Nested detail"}}]}]},
++      {type:"list-item",props:{text:"Standard reporting"}},
++    ]},
++    {type:"list",props:{anchor:"native-order",ordered:"true",start:"9",reversed:"true"},children:[
++      {type:"list-item",props:{text:"Ninth item"}},{type:"list-item",props:{text:"Eighth item"}},
++    ]},
++  ];
++  const seed=await call(2022586983,{...d,pages:d.pages?.map(p=>p===home?{...p,nodes}:p)});
++  expect(seed.saved).toBe(true);
++  await page.reload();
++  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const list=canvas.locator("#options-list");
++  const items=list.locator(":scope > li");
++  const item=items.nth(1);
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspector=page.getByRole("complementary",{name:"Inspector",exact:true});
++  const field=inspector.getByRole("combobox",{name:"Item marker",exact:true});
++  const select=async(i:number,itemIndex:number)=>{
++    const path=`page:${home?.id}/${i}`;
++    const row=outline.locator(`[data-outline-path="${path}"]`);
++    const disclosure=row.locator("xpath=../..").getByRole("button",{name:/^Expand /});
++    if(await disclosure.count()) await disclosure.press("Enter");
++    await outline.locator(`[data-outline-path="${path}/${itemIndex}"]`).press("Enter");
++    await inspector.getByRole("tab",{name:"Layout",exact:true}).press("Enter");
++  };
++  await expect(items).toHaveCount(3);
++  await select(0,1);
++  await expect(field).toHaveValue("");
++  await field.selectOption("cross");
++  await expect(item).toHaveClass(/studiora-item-marker-cross/);
++  await expect(items.nth(0)).not.toHaveClass(/studiora-item-marker-cross/);
++  await expect(items.nth(2)).not.toHaveClass(/studiora-item-marker-cross/);
++  await expect(item.getByRole("link",{name:"express delivery details"})).toHaveAttribute("href","#options-list");
++  await expect(item.locator("ul > li")).toHaveText("Nested detail");
++  await expect(canvas.locator("ol#native-order")).toHaveAttribute("start","9");
++  await expect(canvas.locator("ol#native-order")).toHaveAttribute("reversed","");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  expect((await call(1548551897)).design.schema).toBe(5);
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(item).not.toHaveClass(/studiora-item-marker-cross/);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(item).toHaveClass(/studiora-item-marker-cross/);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(item).toHaveClass(/studiora-item-marker-cross/);
++  await select(0,1);
++  await expect(field).toHaveValue("cross");
++  await field.selectOption("");
++  await expect(item).not.toHaveClass(/studiora-item-marker-cross/);
++  await select(1,0);
++  await expect(field).toHaveCount(0);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 4f2eb0d..bf131bb 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -354,6 +354,21 @@ assert.match(postID, /^\d+$/);
+         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
+       }
+     };
++    const assertOneItemMarker = async (last) => {
++      const list = visitor.locator("#fresh-per-item-markers.wp-block-list");
++      await list.waitFor({state: "visible"});
++      const readout = await list.evaluate(element => {
++        const [a,b,c] = [...element.children], nested=b.querySelector("ul > li"), link=b.querySelector("a");
++        const parsed=new URL(link.href), page=new URL(location.href);
++        return { count: element.querySelectorAll(":scope > li.studiora-item-marker-cross").length,
++          mark: getComputedStyle(b).listStyleType, before:getComputedStyle(b,"::before").content,
++          siblings:[a,c].map(item => item.textContent.trim()), nested:nested.textContent.trim(),
++          href: parsed.origin === page.origin && parsed.pathname === page.pathname &&
++            parsed.search === page.search && parsed.hash === "#fresh-per-item-markers" };
++      });
++      assert.deepEqual(readout,{count:1,mark:'"×  "',before:"none",
++        siblings:["Native marked support",last],nested:"Native marked nested detail",href:true});
++    };
+     const assertFollowGridFallback = async (price) => {
+       const stack = visitor.locator("#fresh-follow-grid.wp-block-group");
+       await stack.waitFor({state: "visible"});
+@@ -395,6 +410,7 @@ assert.match(postID, /^\d+$/);
+     await assertStackedGridSpacing("First native grid cell body");
+     await assertSpannedGridFallback("Spanned native middle");
+     await assertFollowGridFallback("Nested native price");
++    await assertOneItemMarker("Native marked reporting");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -575,6 +591,19 @@ assert.match(postID, /^\d+$/);
+         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
+       }
+       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
++      const markRoot = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
++      const [markFirst,markItem,markLast]=markRoot?.innerBlocks ?? [];
++      const markedInner=markItem?.innerBlocks[0];
++      if (!markRoot?.isValid || markRoot.innerBlocks.length !== 3 ||
++          ![markFirst,markItem,markLast].every(b => b?.isValid && b.name === "core/list-item") ||
++          !markItem.attributes.className?.split(" ").includes("studiora-item-marker-cross") ||
++          [markFirst,markLast].some(b => b.attributes.className?.includes("studiora-item-marker-cross")) ||
++          !markedInner?.isValid || markedInner.name !== "core/list" || !markedInner.innerBlocks[0]?.isValid ||
++          html(markedInner.innerBlocks[0].attributes.content) !== "Native marked nested detail" ||
++          !html(markItem.attributes.content).includes("#fresh-per-item-markers")) {
++        throw Error("One marker must remain on one valid native List Item with its link and nested list");
++      }
++      actions.updateBlockAttributes(markLast.clientId, { content: rich("Edited native marked reporting") });
+       const findFollow = blocks => {
+         for (const b of blocks ?? []) {
+           if (b.name === "core/group" && b.attributes.anchor === "fresh-follow-grid") return b;
+@@ -870,6 +899,16 @@ assert.match(postID, /^\d+$/);
+           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
+         })(),
++        itemMarker: (() => {
++          const list=blocks.find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
++          const [a,b,c]=list?.innerBlocks ?? [];
++          const inner=b?.innerBlocks[0], child=inner?.innerBlocks[0];
++          return { valid:Boolean(list?.isValid && list.innerBlocks.length===3 && [a,b,c].every(n=>n?.isValid) &&
++             b.attributes.className?.split(" ").includes("studiora-item-marker-cross") &&
++             [a,c].every(n => !n.attributes.className?.includes("studiora-item-marker-cross")) &&
++             inner?.isValid && child?.isValid && html(b.attributes.content).includes("#fresh-per-item-markers")),
++            nested:html(child?.attributes.content),last:html(c?.attributes.content) };
++        })(),
+         followGrid: (() => {
+           const findFollow = nodes => {
+             for (const b of nodes ?? []) {
+@@ -956,6 +995,7 @@ assert.match(postID, /^\d+$/);
+       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
+       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
++      itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
+       followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
+       spannedGrid: { valid: true, bodies: ["Spanned native lead", "Edited spanned native middle", "Spanned native tail"] },
+       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
+@@ -1010,6 +1050,8 @@ assert.match(postID, /^\d+$/);
+     await assertStackedGridSpacing("Edited first native grid cell body");
+     await assertSpannedGridFallback("Edited spanned native middle");
+     await assertFollowGridFallback("Edited nested native price");
++    await assertOneItemMarker("Edited native marked reporting");
++    console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");
+     console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
+     console.log("Stock WordPress kept exactly three editable grid-span Groups, reading order and 18px stacking before and after editor save.");
+     console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 4d8a2d5..5533cd1 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -1,6 +1,8 @@
+ import { GridFollowField } from "./GridFollowField";
+ import { allowsInlineList } from "./listLayout";
+ import { InlineListField } from "./InlineListField";
++import { ListItemMarkerField } from "./ListItemMarkerField";
++import { itemMarkerMode } from "./listItemMarker";
+ import { GridControls } from "./GridControls";
+ import { gridSizeOf } from "./gridShape";
+ import { hasGridPlacement } from "./gridPlacement";
+@@ -131,6 +133,8 @@ export function NodeInspector(props: {
+     const current = latest && getNode(latest, path);
+     if (latest && current && allowsInlineList(current)) props.onChange(setProp(latest, path, "listInlineSeparator", value));
+   }} />;
++  const markerField = node.type === "list-item" && itemMarkerMode(doc,path) !== "hidden" &&
++    <ListItemMarkerField doc={doc} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />;
+   const appearanceFields = fieldsFor("appearance");
+   const motionFields = fieldsFor("motion");
+   const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
+@@ -383,12 +387,13 @@ export function NodeInspector(props: {
+           inspector={{ id, view: props.view, onView: props.onView,
+             sectionsBefore: {
+               layout: <>
+-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
++                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                   open={props.view.folds.structure ?? true}
+                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
+                   {widthPresets}
+                   {layoutFields.map(renderField)}
+                   {inlineField}
++                  {markerField}
+                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
+                     {text("containers.gridSpanOpen")}
+                   </button>}
+diff --git a/frontend/src/studio/ListItemMarkerField.tsx b/frontend/src/studio/ListItemMarkerField.tsx
+new file mode 100644
+index 0000000..a838505
+--- /dev/null
++++ b/frontend/src/studio/ListItemMarkerField.tsx
+@@ -0,0 +1,34 @@
++import { useId } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import type { DNode, Doc } from "./doc";
++import { itemMarkerMode, itemMarkers, updateItemMarker } from "./listItemMarker";
++
++const captions = {
++  en: {label:"Item marker",normal:"The mark is decorative. Put important meaning in the item text.",
++    dormant:"Paused in a numbered or inline list. Choose Use list marker to clear it.",
++    choices:["Use list marker","● Disc","○ Circle","■ Square","– Dash","→ Arrow","› Chevron","✓ Check","× Cross","★ Star","◆ Diamond"]},
++  fr: {label:"Puce de l’élément",normal:"Le symbole est décoratif. Indiquez les informations importantes dans le texte.",
++    dormant:"En pause dans une liste numérotée ou en ligne. Choisissez Puce de la liste pour l’effacer.",
++    choices:["Puce de la liste","● Disque","○ Cercle","■ Carré","– Tiret","→ Flèche","› Chevron","✓ Coche","× Croix","★ Étoile","◆ Losange"]},
++};
++export function ListItemMarkerField({doc, path, node, latest, onChange}: {
++  doc: Doc; path: string; node:DNode; latest: () => Doc | null; onChange: (doc: Doc) => void;
++}) {
++  const { locale }=useText();
++  const id=useId(), copy=captions[locale === "fr" ? "fr" : "en"];
++  const mode=itemMarkerMode(doc,path), chosen=node.props?.itemMarker ?? "";
++  if(mode === "hidden") return null;
++  return <div className="field compact">
++    <label htmlFor={id}>{copy.label}</label>
++    <select id={id} value={chosen} aria-describedby={id+"-help"} onChange={event=>{
++      const fresh=latest();
++      if(!fresh)return;
++      const next=updateItemMarker(fresh,path,node,event.target.value);
++      if(next!==fresh) onChange(next);
++    }}>
++      {itemMarkers.map((value,i)=><option key={value} value={value}
++        disabled={mode === "dormant" && value !== "" && value !== chosen}>{copy.choices[i]}</option>)}
++    </select>
++    <p className="muted small" id={id+"-help"}>{mode === "active" ? copy.normal : copy.dormant}</p>
++  </div>;
++}
+diff --git a/frontend/src/studio/listItemMarker.test.ts b/frontend/src/studio/listItemMarker.test.ts
+new file mode 100644
+index 0000000..5ba4194
+--- /dev/null
++++ b/frontend/src/studio/listItemMarker.test.ts
+@@ -0,0 +1,33 @@
++import { expect, it } from "vitest";
++import { getNode, type Doc } from "./doc";
++import { itemMarkerMode, updateItemMarker } from "./listItemMarker";
++
++const list = (props = {}) => ({ type: "list", props, children: [
++  { type: "list-item", props: { text: "Included" } },
++  { type: "list-item", props: { text: "Not included", rich: "<strong>Not included</strong>" } },
++] });
++const doc = (props = {}) => ({ schema: 4, revision: 5, pages: [{ id: "home", nodes: [list(props)] }] }) as unknown as Doc;
++const at = "page:home/0/1";
++
++it("writes a known override without altering inherited neighbours or the item's rich content", () => {
++  const base = doc(), selected = getNode(base, at)!;
++  expect(itemMarkerMode(base, at)).toBe("active");
++  const next = updateItemMarker(base, at, selected, "cross");
++  expect(getNode(next, at)?.props).toEqual({ ...selected.props, itemMarker: "cross" });
++  expect(getNode(next, "page:home/0/0")).toBe(getNode(base, "page:home/0/0"));
++  expect(updateItemMarker(base, at, selected, "url(no)")).toBe(base);
++  expect(updateItemMarker(next, at, selected, "")).toBe(next);
++  expect(getNode(updateItemMarker(next, at, getNode(next, at)!, ""), at)?.props).toEqual(selected.props);
++});
++
++it("doesn't put marks on native numbering or inline separators but can clear a dormant choice", () => {
++  for (const props of [{ ordered: "true", reversed: "true" }, { listInlineSeparator: "dot" }]) {
++    const base = doc(props), selected = getNode(base, at)!;
++    expect(itemMarkerMode(base, at)).toBe("hidden");
++    expect(updateItemMarker(base, at, selected, "check")).toBe(base);
++    selected.props!.itemMarker = "cross";
++    expect(itemMarkerMode(base, at)).toBe("dormant");
++    expect(updateItemMarker(base, at, selected, "star")).toBe(base);
++    expect(getNode(updateItemMarker(base, at, selected, ""), at)?.props?.itemMarker).toBeUndefined();
++  }
++});
+diff --git a/frontend/src/studio/listItemMarker.ts b/frontend/src/studio/listItemMarker.ts
+new file mode 100644
+index 0000000..ad86814
+--- /dev/null
++++ b/frontend/src/studio/listItemMarker.ts
+@@ -0,0 +1,23 @@
++import { formatPath, getNode, parsePath, setProp, type DNode, type Doc } from "./doc";
++import { allowsInlineList } from "./listLayout";
++
++export const itemMarkers = ["", "disc", "circle", "square", "dash", "arrow", "chevron", "check", "cross", "star", "diamond"] as const;
++type ItemMarkerMode = "active" | "dormant" | "hidden";
++
++export function itemMarkerMode(doc: Doc, path: string): ItemMarkerMode {
++  const item = getNode(doc, path), where = parsePath(path);
++  if (item?.type !== "list-item" || !where || where.indexes.length < 2) return "hidden";
++  const list = getNode(doc, formatPath({ ...where, indexes: where.indexes.slice(0, -1) }));
++  if (list?.type !== "list" || list.props?.ordered === "true" ||
++      (allowsInlineList(list) && ["dot","bar","slash"].includes(list.props?.listInlineSeparator ?? ""))) {
++    return item.props?.itemMarker ? "dormant" : "hidden";
++  }
++  return "active";
++}
++
++export function updateItemMarker(doc: Doc, path: string, snapshot: DNode, value: string): Doc {
++  const item = getNode(doc, path);
++  if (item !== snapshot || item.type !== "list-item" || (item.props?.itemMarker ?? "") === value ||
++      !itemMarkers.some(k => k === value) || (value !== "" && itemMarkerMode(doc, path) !== "active")) return doc;
++  return setProp(doc, path, "itemMarker", value);
++}
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index afa356d..af74910 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -57,6 +57,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			if node.ListInlineSeparator() != "" {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
+ 			}
++			if node.ListItemMarker() != "" {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-item-marker-theme-only",
++					Message: "Drupal theme export does not install this authored list item or its individual marker."})
++			}
+ 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
+ 			}
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index 06b8208..8f19996 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -45,7 +45,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 			continue
+ 		}
+ 		at := fmt.Sprintf("%s/%d", np, i)
+-		r.w("<li%s%s>", classAttr(styleClass(c)), r.nodeAttrs(at, c))
++		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c)), r.nodeAttrs(at, c))
+ 		if r.src.Preview {
+ 			r.w("<span data-studiora-list-copy>%s</span>", richText(c))
+ 		} else {
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 4d20ae6..12c73ee 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -287,6 +287,7 @@ body > :not(.skip-link) + *,
+ 	b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOptions(preview).Vars.Color))
+ 	b.WriteString(stylecss.ListColumnsCSS(d))
+ 	b.WriteString(stylecss.ListInlineCSS(d))
++	b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 	b.WriteString(stylecss.BackgroundVideoCSS)
+ 	b.WriteString(stylecss.ImageTextCSS(d))
+ 	b.WriteString(stylecss.SectionCSS(d))
+diff --git a/internal/adapters/targets/stylecss/listmarker.go b/internal/adapters/targets/stylecss/listmarker.go
+index b1f182c..be5275c 100644
+--- a/internal/adapters/targets/stylecss/listmarker.go
++++ b/internal/adapters/targets/stylecss/listmarker.go
+@@ -26,12 +26,8 @@ func ListMarkerClass(n design.Node) string {
+ // custom markup, external icon font, asset, script, or user-provided CSS.
+ func ListMarkerCSS() string {
+ 	var b strings.Builder
+-	glyphs := map[string]string{"arrow": "→", "check": "✓", "star": "★", "diamond": "◆", "dash": "–", "chevron": "›", "cross": "×"}
+ 	for _, marker := range design.ListMarkers {
+-		value := marker
+-		if glyph := glyphs[marker]; glyph != "" {
+-			value = fmt.Sprintf("%q", glyph+"  ")
+-		}
++		value := listMarkerToken(marker)
+ 		fmt.Fprintf(&b, "ul.%s%s > li { list-style-type: %s; }\n", markerPrefix, marker, value)
+ 	}
+ 	b.WriteString("ul.studiora-marker-arrow:dir(rtl) > li { list-style-type: \"←  \"; }\nul.studiora-marker-chevron:dir(rtl) > li { list-style-type: \"‹  \"; }\n")
+@@ -196,3 +192,39 @@ func ListNumberStyle(n design.Node) string {
+ 	}
+ 	return style
+ }
++
++var markerGlyphs = map[string]string{"arrow": "→", "check": "✓", "star": "★", "diamond": "◆", "dash": "–", "chevron": "›", "cross": "×"}
++
++func listMarkerToken(value string) string {
++	if glyph := markerGlyphs[value]; glyph != "" {
++		return fmt.Sprintf("%q", glyph+"  ")
++	}
++	return value
++}
++
++// ListItemMarkerClass scopes an override to this direct item in a list
++// supporting ordinary markers. Ordered and inline items keep their markup.
++func ListItemMarkerClass(list, item design.Node) string {
++	if marker := item.ListItemMarker(); list.ShowsItemMarkers() && marker != "" {
++		return "studiora-item-marked studiora-item-marker-" + marker
++	}
++	return ""
++}
++
++func ListItemMarkerCSS(d *design.Document) string {
++	if !d.UsesListItemMarkers() {
++		return ""
++	}
++	var b strings.Builder
++	for _, marker := range design.ListMarkers {
++		fmt.Fprintf(&b, "ul > li.studiora-item-marked.studiora-item-marker-%s { list-style-type: %s; }\n", marker, listMarkerToken(marker))
++	}
++	b.WriteString(`ul > li.studiora-item-marked.studiora-item-marker-arrow:dir(rtl) { list-style-type: "←  "; }
++ul > li.studiora-item-marked.studiora-item-marker-chevron:dir(rtl) { list-style-type: "‹  "; }
++@media screen and (forced-colors: none) {
++  ul.studiora-marker-optical > li.studiora-item-marked::marker { color: var(--studiora-optical-ink, currentColor); }
++  ul.studiora-marker-optical > li.studiora-item-marked::before { content: none; }
++}
++`)
++	return b.String()
++}
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 6f8131c..2f0e8e1 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -57,7 +57,11 @@ func (w *blockWriter) list(n design.Node) {
+ 			continue
+ 		}
+ 		a := map[string]any{}
+-		cc := classed(c, a)
++		marker := stylecss.ListItemMarkerClass(n, c)
++		if marker != "" {
++			a["className"] = marker
++		}
++		cc := strings.TrimSpace(join(marker, classed(c, a)))
+ 		id := blockAnchor(c.Prop("anchor"), a)
+ 		w.open("list-item", a)
+ 		if cc != "" {
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index 144e0c6..7392f03 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -145,6 +145,7 @@ func layoutCSS(d *design.Document) string {
+ 		b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOpts.Vars.Color))
+ 		b.WriteString(stylecss.ListColumnsCSS(d))
+ 		b.WriteString(stylecss.ListInlineCSS(d))
++		b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 	}
+ 	if usesType(d, design.NodeQuote) {
+ 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 81667e8..5da187b 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -18,7 +18,11 @@ const GridPlacementSchemaVersion = 3
+ // changes in its surrounding layout make it temporarily inactive.
+ const GridFollowSchemaVersion = 4
+ 
+-const MaxReadableSchemaVersion = GridFollowSchemaVersion
++// ListItemMarkerSchemaVersion keeps a saved item-level marker safe from
++// saved edits in editors that don't understand its property.
++const ListItemMarkerSchemaVersion = 5
++
++const MaxReadableSchemaVersion = ListItemMarkerSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -39,10 +43,12 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
+-	if d.Schema >= GridFollowSchemaVersion {
++	if d.Schema >= ListItemMarkerSchemaVersion {
+ 		return d
+ 	}
+-	if d.usesGridFollow(true) {
++	if d.usesItemMarkers(true) {
++		d.Schema = ListItemMarkerSchemaVersion
++	} else if d.Schema == GridFollowSchemaVersion || d.usesGridFollow(true) {
+ 		d.Schema = GridFollowSchemaVersion
+ 	} else if d.Schema == GridPlacementSchemaVersion || d.hasExplicitGridPlacement() {
+ 		d.Schema = GridPlacementSchemaVersion
+@@ -59,6 +65,9 @@ func (d Document) ForWrite() Document {
+ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
++	if d.Schema == ListItemMarkerSchemaVersion && hadPrivateSections && !d.usesItemMarkers(false) {
++		d.Schema = GridFollowSchemaVersion
++	}
+ 	if d.Schema == GridFollowSchemaVersion && hadPrivateSections && !d.usesGridFollow(false) {
+ 		d.Schema = GridPlacementSchemaVersion
+ 	}
+diff --git a/internal/domain/design/grid_placement.go b/internal/domain/design/grid_placement.go
+index e84bd25..be22d1b 100644
+--- a/internal/domain/design/grid_placement.go
++++ b/internal/domain/design/grid_placement.go
+@@ -13,7 +13,7 @@ func (n Node) hasExplicitGridSpan() bool {
+ }
+ 
+ func (d Document) hasExplicitGridPlacement() bool {
+-	return d.anyGridNode(Node.hasExplicitGridSpan, true)
++	return d.anyDesignNode(Node.hasExplicitGridSpan, true)
+ }
+ 
+ // UsesSpannedGrid gates placement CSS in public output without visiting
+@@ -22,10 +22,10 @@ func (d Document) UsesSpannedGrid() bool {
+ 	if d.Schema < GridPlacementSchemaVersion {
+ 		return false
+ 	}
+-	return d.anyGridNode(func(n Node) bool { return n.SpannedGridPlacement() != nil }, false)
++	return d.anyDesignNode(func(n Node) bool { return n.SpannedGridPlacement() != nil }, false)
+ }
+ 
+-func (d Document) anyGridNode(predicate func(Node) bool, private bool) bool {
++func (d Document) anyDesignNode(predicate func(Node) bool, private bool) bool {
+ 	var contains func([]Node) bool
+ 	contains = func(nodes []Node) bool {
+ 		for _, n := range nodes {
+diff --git a/internal/domain/design/grid_subgrid.go b/internal/domain/design/grid_subgrid.go
+index ba86aae..6403904 100644
+--- a/internal/domain/design/grid_subgrid.go
++++ b/internal/domain/design/grid_subgrid.go
+@@ -60,7 +60,7 @@ func (n Node) FollowsParentGridColumns() bool {
+ }
+ 
+ func (d Document) usesGridFollow(includePrivate bool) bool {
+-	return d.anyGridNode(Node.FollowsParentGridColumns, includePrivate)
++	return d.anyDesignNode(Node.FollowsParentGridColumns, includePrivate)
+ }
+ 
+ // UsesGridFollow checks for authored nested-grid follow intent in rendered scopes.
+diff --git a/internal/domain/design/list_item_marker.go b/internal/domain/design/list_item_marker.go
+new file mode 100644
+index 0000000..f16ebd9
+--- /dev/null
++++ b/internal/domain/design/list_item_marker.go
+@@ -0,0 +1,28 @@
++package design
++
++import "slices"
++
++// ListItemMarker is the allowlisted per-item glyph preference. Rendering
++// decides whether the containing list shows it or preserves it dormant.
++func (n Node) ListItemMarker() string {
++	value := n.Prop("itemMarker")
++	if n.Type != NodeListItem || !slices.Contains(ListMarkers, value) {
++		return ""
++	}
++	return value
++}
++
++func (d Document) usesItemMarkers(includePrivate bool) bool {
++	return d.anyDesignNode(func(n Node) bool { return n.ListItemMarker() != "" }, includePrivate)
++}
++
++// ShowsItemMarkers leaves ordinary ordered numbering and inline separators
++// unchanged, even while retaining an author's marker preference for later.
++func (n Node) ShowsItemMarkers() bool {
++	return n.Type == NodeList && n.Prop("ordered") != "true" && n.ListInlineSeparator() == ""
++}
++
++// UsesListItemMarkers avoids adding extra CSS to older or unchanged designs.
++func (d Document) UsesListItemMarkers() bool {
++	return d.Schema >= ListItemMarkerSchemaVersion && d.usesItemMarkers(false)
++}
+diff --git a/internal/domain/design/list_item_marker_test.go b/internal/domain/design/list_item_marker_test.go
+new file mode 100644
+index 0000000..c0c0548
+--- /dev/null
++++ b/internal/domain/design/list_item_marker_test.go
+@@ -0,0 +1,57 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestSingleListItemMarkerAcceptedAndProtected(t *testing.T) {
++	d := load(t, "simple")
++	list := Node{Type: NodeList, Props: map[string]string{"marker": "check"}, Children: []Node{
++		{Type: NodeListItem, Props: map[string]string{"text": "Included"}},
++		{Type: NodeListItem, Props: map[string]string{"text": "Not included", "itemMarker": "cross"}, Children: []Node{
++			{Type: NodeList, Props: map[string]string{"marker": "disc"}, Children: []Node{{Type: NodeListItem, Props: map[string]string{"text": "Details"}}}},
++		}},
++	}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "requires schema") {
++		t.Fatalf("unprotected item accepted or wrong check: %v", err)
++	}
++	d = d.ForWrite()
++	if d.Schema != 5 || d.Validate() != nil || d.CheckReadableSchema() != nil {
++		t.Fatalf("could not safely store a single marker: schema %d %v", d.Schema, d.Validate())
++	}
++	if got := list.Children[1].ListItemMarker(); got != "cross" {
++		t.Fatalf("cross not recognized: %s", got)
++	}
++	list.Children[1].Props["itemMarker"] = "var(--not-a-marker)"
++	if d.Validate() == nil || list.Children[1].ListItemMarker() != "" {
++		t.Fatal("unknown glyph value was admitted")
++	}
++}
++
++func TestItemMarkerIntentStaysDormantOnOrderedList(t *testing.T) {
++	d := load(t, "simple")
++	list := Node{Type: NodeList, Props: map[string]string{"ordered": "true", "reversed": "true", "start": "9"}, Children: []Node{
++		{Type: NodeListItem, Props: map[string]string{"text": "Nine", "itemMarker": "cross"}},
++	}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	d = d.ForWrite()
++	if d.Validate() != nil || list.Children[0].ListItemMarker() != "cross" {
++		t.Fatalf("ordered list lost saved marker: %v", d.Validate())
++	}
++}
++
++func TestPrivateItemMarkerDoesNotChangePublicSchemaOfNestedGrid(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, requestedSubgrid())
++	item := Node{Type: NodeListItem, Props: map[string]string{"text": "Private item text", "itemMarker": "cross"}}
++	list := Node{Type: NodeList, Children: []Node{item}}
++	body := Node{Type: NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []Node{list}}
++	d.EditorTray = []HeldSectionContent{{ID: "private-item", PageID: d.Pages[0].ID, Body: body}}
++	d = d.ForWrite()
++	p := d.PublishedDesign()
++	if d.Schema != 5 || d.Validate() != nil || p.Schema != 4 || p.Validate() != nil || len(p.EditorTray) != 0 || len(d.EditorTray) != 1 {
++		t.Fatalf("private marker and published nested grid were not separated: project %d %v, public %d %v", d.Schema, d.Validate(), p.Schema, p.Validate())
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index a704313..0f53832 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -360,6 +360,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 			}
+ 		}
+ 	}
++	if n.Type == NodeListItem && n.Prop("itemMarker") != "" && v.doc.Schema < ListItemMarkerSchemaVersion {
++		v.add(path, "item marker requires schema %d", ListItemMarkerSchemaVersion)
++	}
+ 	switch n.Type {
+ 	case NodeGroup:
+ 		v.grid(path, n)
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 9a9a707..c129889 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -155,7 +155,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+ 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}},
+ 		Children: NodeListItem},
+-	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich"}, Allowed: map[string][]string{"sectionSample": {"", "true"}}, Parent: NodeList},
++	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...)}, Parent: NodeList},
+ 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+ 		Allowed: map[string][]string{"sectionSample": {"", "true"}, "open": {"", "true"}}},
+ 
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index b25e7f3..839c5f1 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 076447e..4432728 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -368,6 +368,7 @@ func portableContent(d *design.Document) []string {
+ 		spannedGridFixture(),
+ 		followGridFixture(),
+ 		nestedListFixture(),
++		itemMarkerFixture(),
+ 		opticalListFixture(),
+ 		balancedListFixture(),
+ 		pastedNativeListFixture(),
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index 37449a6..55b49c3 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -83,3 +83,15 @@ func selectedListConversionFixture() []design.Node {
+ 		{Type: design.NodeParagraph, Props: map[string]string{"text": "Neighbor stays in place"}},
+ 	}
+ }
++
++func itemMarkerFixture() design.Node {
++	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-per-item-markers", "marker": "chevron", "markerAlign": "optical"},
++		Children: []design.Node{
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked support"}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Native express not included details", "rich": `Native express not included <a href="#fresh-per-item-markers">details</a>`, "itemMarker": "cross"},
++				Children: []design.Node{{Type: design.NodeList, Props: map[string]string{"marker": "disc"}, Children: []design.Node{
++					{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked nested detail"}},
++				}}}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked reporting"}},
++		}}
++}
+diff --git a/tests/fresh/woocommerce.sh b/tests/fresh/woocommerce.sh
+index 3207a74..8583df1 100644
+--- a/tests/fresh/woocommerce.sh
++++ b/tests/fresh/woocommerce.sh
+@@ -83,6 +83,10 @@ pass "WooCommerce renders the nested grid as ordered editable-content markup"
+ [[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
+   fail "WooCommerce lost the nested list content or its reading order"
+ pass "WooCommerce renders native nested lists in reading order"
++[[ $single == *'id="fresh-per-item-markers"'*'Native marked support'*'studiora-item-marker-cross'*'Native express not included'*'Native marked nested detail'*'Native marked reporting'* ]] ||
++  fail "WooCommerce did not retain the single native item marker, nesting and authored reading order"
++pass "WooCommerce kept the single native list item marker"
++
+ [[ $single == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
+   fail "WooCommerce lost native marker colour, size or spacing in its theme"
+ pass "WooCommerce storefront kept the authored native list marker styling"
+diff --git a/tests/fresh/woocommerce_test.go b/tests/fresh/woocommerce_test.go
+index a6d892f..cc1858c 100644
+--- a/tests/fresh/woocommerce_test.go
++++ b/tests/fresh/woocommerce_test.go
+@@ -46,6 +46,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
+ 			spannedGridFixture(),
+ 			followGridFixture(),
+ 			nestedListFixture(),
++			itemMarkerFixture(),
+ 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+ 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
+ 		},
+diff --git a/tests/targetcoverage/list_item_marker_test.go b/tests/targetcoverage/list_item_marker_test.go
+new file mode 100644
+index 0000000..3814e85
+--- /dev/null
++++ b/tests/targetcoverage/list_item_marker_test.go
+@@ -0,0 +1,48 @@
++package targetcoverage
++
++import (
++	"strings"
++	"studiora/internal/domain/design"
++	"testing"
++)
++
++func TestItemMarkerCompilesAsAnEditableNativeOverrideOnlyWhereApplicable(t *testing.T) {
++	item := func(label, marker string, nested ...design.Node) design.Node {
++		return design.Node{Type: design.NodeListItem, Props: map[string]string{"text": label, "itemMarker": marker}, Children: nested}
++	}
++	nested := design.Node{Type: design.NodeList, Props: map[string]string{"marker": "disc"}, Children: []design.Node{item("Ordinary nested detail", "")}}
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			src.Design.Pages[0].Nodes = []design.Node{
++				{Type: design.NodeList, Props: map[string]string{"marker": "chevron", "markerAlign": "optical"}, Children: []design.Node{item("Included standard", ""), item("Not included express", "cross", nested), item("Included other", "")}},
++				{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "9", "reversed": "true"}, Children: []design.Node{item("Nine", "check")}},
++				{Type: design.NodeList, Props: map[string]string{"listInlineSeparator": "dot"}, Children: []design.Node{item("Inline one", "star"), item("Inline two", "")}},
++			}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			got := compile(t, target, src)
++			if id == "drupal" {
++				found := false
++				for _, i := range target.Compatibility(src) {
++					found = found || i.Code == "list-item-marker-theme-only"
++				}
++				if !found {
++					t.Error("missing actual omitted authored marker report")
++				}
++				return
++			}
++			page := compiledPage(t, target, got, src.Slug)
++			if strings.Count(page, "studiora-item-marker-cross") < 1 || strings.Contains(page, "studiora-item-marker-check") || strings.Contains(page, "studiora-item-marker-star") {
++				t.Error("missing one cross or leaked dormant ordered/inline markers")
++			}
++			if isWordPressGridTarget(id) && !strings.Contains(page, `"className":"studiora-item-marked studiora-item-marker-cross"`) {
++				t.Error("override must remain an editable core/list-item class")
++			}
++			if !strings.Contains(page, `start="9"`) || !strings.Contains(page, "Ordinary nested detail") || !strings.Contains(page, "reversed") {
++				t.Error("native reading structures changed")
++			}
++		})
++	}
++}
