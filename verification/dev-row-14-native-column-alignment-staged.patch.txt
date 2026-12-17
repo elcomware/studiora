@@ -1,0 +1,254 @@
+diff --git a/frontend/e2e/measurements.spec.ts b/frontend/e2e/measurements.spec.ts
+index 2b60e68..2afe304 100644
+--- a/frontend/e2e/measurements.spec.ts
++++ b/frontend/e2e/measurements.spec.ts
+@@ -311,3 +311,58 @@ test("keeps localized scope names and two-digit counts together in a narrow insp
+   expect(new Set(boxes.map(b => b.top)).size).toBe(2);
+   expect(boxes.every(b => b.labelRight <= b.right && b.badgeRight <= b.right && b.labelHeight < 20 && b.badgeHeight < 20)).toBe(true);
+ });
++
++test("centres just one native columns item and resets it without altering its siblings", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Native column alignment");
++  const canvas = page.frameLocator("iframe.canvas");
++  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await row.evaluate(el => (el as HTMLElement).click());
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
++  const children = row.locator(":scope > .column");
++  await expect(children).toHaveCount(3);
++  await inspector.getByRole("group", { name: "Align items vertically", exact: true })
++    .getByRole("button", { name: "Top", exact: true }).click();
++  await expect(row).toHaveCSS("align-items", /^(?:flex|flow)-start$/);
++  const short = children.nth(2);
++  await short.evaluate(el => (el as HTMLElement).click());
++  const item = inspector.getByRole("group", { name: "Item alignment", exact: true });
++  const top = () => short.evaluate(el => el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top);
++  expect(Math.abs(await top())).toBeLessThan(2);
++  await item.getByRole("button", { name: "Middle", exact: true }).click();
++  await expect(short).toHaveCSS("align-self", "center");
++  await expect.poll(top).toBeGreaterThan(5);
++  await expect(children.nth(0)).toHaveCSS("align-self", "auto");
++  await expect(children.nth(1)).toHaveCSS("align-self", "auto");
++  await item.getByRole("button", { name: "Use default", exact: true }).click();
++  await expect(short).toHaveCSS("align-self", "auto");
++  await expect.poll(() => top().then(Math.abs)).toBeLessThan(2);
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(short).toHaveCSS("align-self", "center");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(short).toHaveCSS("align-self", "center");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await output.getByRole("radio", { name: /^Static HTML/ }).check();
++  await output.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(output.locator("code", { hasText: "native-column-alignment-html-site-0.1.0.zip" })).toBeVisible();
++  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const exported = await visitor.newPage();
++    await exported.setViewportSize({ width: 1280, height: 900 });
++    await exported.goto("/__e2e__/native-column-alignment/");
++    const published = exported.locator(".content > .columns > .column");
++    await expect(published).toHaveCount(3);
++    await expect(published.nth(2)).toHaveCSS("align-self", "center");
++    await expect(published.nth(0)).toHaveCSS("align-self", "auto");
++    await expect(published.nth(1)).toHaveCSS("align-self", "auto");
++    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitor.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 47ebb76..5893640 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -116,6 +116,27 @@ assert.match(postID, /^\d+$/);
+           .map(row => [...row.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()])));
+       assert.deepEqual(actual, duplicationExpected(text));
+     };
++    const assertNativeColumnAlignment = async text => {
++      const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
++      await row.waitFor({ state: "visible" });
++      const read = node => {
++        const children = [...node.children];
++        return { alignment: getComputedStyle(node).alignItems,
++          positions: children.map(el => getComputedStyle(el).alignSelf),
++          tops: children.map(el => Math.round(el.getBoundingClientRect().top - node.getBoundingClientRect().top)),
++          texts: children.map(el => el.textContent.trim()) };
++      };
++      await visitor.setViewportSize({ width: 1440, height: 1000 });
++      const desktop = await row.evaluate(read);
++      assert.match(desktop.alignment, /^(?:(?:flex|flow)-)?start$/);
++      assert.deepEqual(desktop.positions, ["auto", "center", "auto"]);
++      assert.equal(desktop.tops[0], desktop.tops[2]);
++      assert.ok(desktop.tops[1] > desktop.tops[0] + 5);
++      assert.equal(desktop.texts[1], text);
++      await visitor.setViewportSize({ width: 390, height: 1000 });
++      assert.deepEqual((await row.evaluate(read)).positions, ["auto", "auto", "auto"]);
++      await visitor.setViewportSize({ width: 1440, height: 1000 });
++    };
+     const assertNativeFadeRule = async () => {
+       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
+       await fade.waitFor({state: "visible"});
+@@ -148,6 +169,7 @@ assert.match(postID, /^\d+$/);
+     await assertResizedPair("First locally resized column");
+     await assertMovedRows("Moved native column copy");
+     await assertDuplicatedRows("Repeatable native left");
++    await assertNativeColumnAlignment("Centred native column copy");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+@@ -338,6 +360,13 @@ assert.match(postID, /^\d+$/);
+         throw Error("Original, empty copy and full copy were not distinct editable native Columns");
+       }
+       actions.updateBlockAttributes(duplicates[2].innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited only the duplicated row") });
++      const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
++      if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
++        cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
++        throw Error("The alignment override did not retain valid native Columns");
++      }
++      actions.updateBlockAttributes(alignRow.innerBlocks[1].innerBlocks[0].clientId, { content: rich("Edited centred native column copy") });
++
+ 
+ 
+ 
+@@ -505,6 +534,8 @@ assert.match(postID, /^\d+$/);
+     await assertResizedPair("Edited first resized column");
+     await assertMovedRows("Edited moved native column copy");
+     await assertDuplicatedRows("Edited only the duplicated row");
++    await assertNativeColumnAlignment("Edited centred native column copy");
++    console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");
+     console.log("Stock WordPress kept a full row copy, an empty duplicate and the original native row widths before and after save.");
+     console.log("Stock WordPress kept the moved native column, both rows and authored widths before and after save.");
+     console.log("Stock WordPress kept the resized native column pair and the unchanged neighbouring width before and after save.");
+diff --git a/internal/adapters/targets/stylecss/stylecss.go b/internal/adapters/targets/stylecss/stylecss.go
+index a2f901e..c16ad53 100644
+--- a/internal/adapters/targets/stylecss/stylecss.go
++++ b/internal/adapters/targets/stylecss/stylecss.go
+@@ -34,6 +34,8 @@ type Options struct {
+ 	// Preview dims hidden content instead of removing it, so the canvas can
+ 	// still select it.
+ 	Preview bool
++	// Native Columns can impose an important default; explicit row alignment must outrank it.
++	ColumnAlignmentImportant bool
+ }
+ 
+ // Styled reports whether a node prop takes part in the node's style class.
+@@ -208,14 +210,24 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
+ 		}
+ 	}
+ 	if a := props["alignItems"]; a != "" {
+-		out = append(out, "align-items: "+justifyValue(a))
++		value := justifyValue(a)
++		if nt == design.NodeColumns && o.ColumnAlignmentImportant {
++			value += " !important"
++		}
++		out = append(out, "align-items: "+value)
+ 	}
+ 	// Resolve a scope's shorthand first, axes next, and sides last. A
+ 	// later device rule still overrides the whole earlier scope.
+ 	out = append(out, axes...)
+ 	out = append(out, sides...)
+ 	if declarations, err := design.ElementDeclarations(props["advancedCss"]); err == nil {
+-		out = append(out, declarations...)
++		for _, declaration := range declarations {
++			// Retain the scope's normal typed-before-advanced precedence.
++			if nt == design.NodeColumns && o.ColumnAlignmentImportant && strings.HasPrefix(declaration, "align-items: ") {
++				declaration += " !important"
++			}
++			out = append(out, declaration)
++		}
+ 	}
+ 	return out
+ }
+diff --git a/internal/adapters/targets/wordpress/style.go b/internal/adapters/targets/wordpress/style.go
+index 91daf15..37c32a3 100644
+--- a/internal/adapters/targets/wordpress/style.go
++++ b/internal/adapters/targets/wordpress/style.go
+@@ -20,7 +20,7 @@ import (
+ // Selectors start with :root so they outrank WordPress's own block and
+ // element styles (mostly :root :where(...), specificity 0,1,0).
+ 
+-var styleOpts = stylecss.Options{Vars: stylecss.Vars{
++var styleOpts = stylecss.Options{ColumnAlignmentImportant: true, Vars: stylecss.Vars{
+ 	Color:   func(s string) string { return "var(--wp--preset--color--" + s + ")" },
+ 	Font:    func(s string) string { return "var(--wp--preset--font-family--" + s + ")" },
+ 	Size:    func(s string) string { return "var(--wp--preset--font-size--" + s + ")" },
+diff --git a/internal/adapters/targets/wordpress/style_test.go b/internal/adapters/targets/wordpress/style_test.go
+index 9f58719..c9aaba0 100644
+--- a/internal/adapters/targets/wordpress/style_test.go
++++ b/internal/adapters/targets/wordpress/style_test.go
+@@ -279,3 +279,34 @@ func TestOptionalOuterRegionsCompileToNativePartsInTemplateOrder(t *testing.T) {
+ 		t.Fatal("unused outer parts must not render in templates")
+ 	}
+ }
++
++func TestAuthoredColumnRowsOverruleNativeAlignmentOnlyWhenExplicit(t *testing.T) {
++	d := loadStarter(t, "simple")
++	authored := design.Node{Type: design.NodeColumns, Props: map[string]string{
++		"alignItems": "start", "alignItems@mobile": "end",
++	}, Children: []design.Node{
++		{Type: design.NodeColumn, Props: map[string]string{"alignSelf": "center", "alignSelf@mobile": "auto"}},
++		{Type: design.NodeColumn},
++	}}
++	group := design.Node{Type: design.NodeGroup, Props: map[string]string{"layout": "row", "alignItems": "start"}}
++	defaultRow := design.Node{Type: design.NodeColumns, Props: map[string]string{"gap": "32px"}, Children: []design.Node{{Type: design.NodeColumn}}}
++	advanced := design.Node{Type: design.NodeColumns, Props: map[string]string{"alignItems": "start", "advancedCss": "align-items: center; opacity: .9"}}
++	d.Parts[0].Nodes = append(d.Parts[0].Nodes, authored, group, defaultRow, advanced)
++	css := customCSS(d)
++	for _, want := range []string{
++		":root ." + stylecss.Class(authored) + " { align-items: flex-start !important; }",
++		":root ." + stylecss.Class(authored) + " { align-items: flex-end !important; }",
++		":root ." + stylecss.Class(authored.Children[0]) + " { align-self: center; }",
++		":root ." + stylecss.Class(advanced) + " { align-items: flex-start !important; align-items: center !important; opacity: .9; }",
++	} {
++		if !strings.Contains(css, want) {
++			t.Errorf("missing scoped rule: %s", want)
++		}
++	}
++	if strings.Contains(css, ":root ."+stylecss.Class(group)+" { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start !important; }") {
++		t.Error("ordinary groups should not force their authored alignment")
++	}
++	if strings.Contains(css, ":root ."+stylecss.Class(defaultRow)+" { align-items:") {
++		t.Error("unset rows should keep stock WordPress alignment")
++	}
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index a96df1f..f95d386 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -131,6 +131,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
+ 	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
++	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index d71fffc..50e4d19 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -277,6 +277,19 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native left"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native right"}}}},
+ 		}},
++		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-native-align-row", "alignItems": "start"}, Children: []design.Node{
++			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall first native column"}},
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall native column second line"}},
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall native column third line"}},
++			}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%", "alignSelf": "center", "alignSelf@mobile": "auto"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Centred native column copy"}},
++			}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Unchanged aligned neighbour"}},
++			}},
++		}},
+ 		design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+ 		}, Children: []design.Node{
