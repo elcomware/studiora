@@ -1,0 +1,7 @@
+# DEV-ROW-09: preview real gaps without writing a design
+
+Keep the staged linked/split gap editing in the same Grid Layout controls. Add a focused second slice that draws temporary colored guides over the *existing* real grid gutters while its gap field is hovered or focused. Linked shows both axes; split shows the active axis. Blank or unapplied drafts are not represented as saved geometry. Use the actual CSS grid tracks from the measured canvas, not inferred equally spaced columns. Hide on leaving the fields, selection changes, unmount, or entering scripts-only/preview mode. Never add a DOM node to an exported page or send a design save merely by highlighting.
+
+Fit the existing Canvas host/overlay pattern, device zoom and scroll. No new palette, unrelated regions, draggable guides, side panel or adapter data. Use a restrained visual tint with pointer-events disabled and hidden from assistive technology, so it cannot block on-canvas edits. Check row, column and linked axes, focus/blur and mouse hover/leave, actual named screen sizes, and scriptless export has no guide. Scope hover to actual grid only. WordPress/Woo remain editable stacked groups, Drupal theme-only.
+
+Work after the independently verified linked-grid spacing patch. No concurrent product draft or release. For verification keep actual Go/Chromium, exact native/hosted stock routes and optional independent WebKit; the ephemeral client-only change cannot substitute for main acceptance.
