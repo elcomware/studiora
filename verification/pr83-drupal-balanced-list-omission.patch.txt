@@ -1,0 +1,67 @@
+diff --git a/tests/drupal/fresh_test.go b/tests/drupal/fresh_test.go
+index c2ef163..bf42e0f 100644
+--- a/tests/drupal/fresh_test.go
++++ b/tests/drupal/fresh_test.go
+@@ -9,6 +9,7 @@ import (
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
++	"strconv"
+ 	"strings"
+ 	"testing"
+ 	"time"
+@@ -53,6 +54,8 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	const omittedHero = "This Studio hero is not installed in Drupal"
+ 	const omittedDivider = "fixture-authored-fade"
+ 	const omittedGrid = "fixture-authored-grid-gaps"
++	const omittedBalancedList = "fixture-authored-balanced-list"
++	const omittedBalancedItem = "Authored Studio balanced list fixture item"
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
+ 	}, Children: []design.Node{
+@@ -69,17 +72,33 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 		"layout": "grid", "gridColumns": "1", "gridRows": "1", "rowGap": "32px", "columnGap": "11px", "anchor": omittedGrid,
+ 	}, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}}}})
++	// A theme-only export leaves Drupal's native page content in charge.
++	// Its report must name the authored list whose layout it cannot install.
++	listPath := "page:" + doc.Pages[0].ID + "/" + strconv.Itoa(len(doc.Pages[0].Nodes))
++	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeList, Props: map[string]string{
++		"anchor": omittedBalancedList, "listColumns": "2", "ordered": "true", "start": "24", "reversed": "true",
++	}, Children: []design.Node{
++		{Type: design.NodeListItem, Props: map[string]string{"text": omittedBalancedItem}},
++		{Type: design.NodeListItem, Props: map[string]string{"text": "Another authored Studio item"}},
++	}})
+ 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
+ 	target := drupal.Target{}
+-	omitted := false
++	omitted, listOmitted := false, false
+ 	for _, issue := range target.Compatibility(src) {
+ 		if issue.Path == "page:"+doc.Pages[0].ID && issue.Disposition == "omitted" && strings.Contains(issue.Message, "does not install page content") {
+ 			omitted = true
+ 		}
++		if issue.Path == listPath && issue.Disposition == "omitted" && issue.Code == "list-columns-theme-only" &&
++			strings.Contains(issue.Message, "does not install this authored list or its responsive column layout") {
++			listOmitted = true
++		}
+ 	}
+ 	if !omitted {
+ 		t.Fatal("compatibility must report that theme export does not install the authored hero")
+ 	}
++	if !listOmitted {
++		t.Fatalf("compatibility must identify the authored balanced list omitted at %s", listPath)
++	}
+ 	bs, err := target.Compile(src)
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -148,6 +167,10 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 	if strings.Contains(page, omittedGrid) {
+ 		t.Fatal("theme-only installation unexpectedly imported an authored grid")
+ 	}
++	if strings.Contains(page, omittedBalancedList) || strings.Contains(page, omittedBalancedItem) {
++		t.Fatal("theme-only installation unexpectedly imported an authored balanced list")
++	}
++	t.Log("Drupal reported the authored balanced list at its design path and served native content without importing it.")
+ 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
+ 		if !strings.Contains(page, marker) {
+ 			t.Errorf("rendered page lacks %q", marker)
