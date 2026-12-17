@@ -1,0 +1,964 @@
+diff --git a/docs/EXPORT-CAPABILITIES.md b/docs/EXPORT-CAPABILITIES.md
+index 667c947..3340d71 100644
+--- a/docs/EXPORT-CAPABILITIES.md
++++ b/docs/EXPORT-CAPABILITIES.md
+@@ -20,6 +20,8 @@ Generated from the application registry. This describes the destination export,
+ | `node.contact-form` | companion (Studiora Contact) [≥6.6] | none | companion (Studiora Contact) [≥6.6] | none |
+ | `node.content` | emulated | native | emulated | none |
+ | `node.copyright` | emulated | native | emulated | none |
++| `node.description-item` | emulated | native | emulated | none |
++| `node.description-list` | emulated | native | emulated | none |
+ | `node.details` | emulated | native | emulated | none |
+ | `node.embed` | emulated | native | emulated | none |
+ | `node.group` | emulated | native | emulated | none |
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 5da43de..aae89a0 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -622,6 +622,19 @@ and phone layout, row gap and document order. WordPress and WooCommerce
+ report editable stacked Groups instead of inherited tracks; Drupal
+ reports that the theme does not install the authored layout.
+ 
++### Description lists (protected schema 7)
++
++A `description-list` contains ordered `description-item` pairs. Each pair
++has one plain `text` term and exactly one ordinary rich Paragraph for
++its explanation. The optional layout is `stack` (default), `columns`, or
++`table` (ruled rows, not a data table). Actual Static HTML and the
++canvas render a semantic `dl` with `dt`/ `dd` ordered within each pair.
++Phone layouts retain source order and place each definition immediately
++after its own term. WordPress and WooCommerce retain native editable
++Groups with separate term and description paragraphs instead; Drupal
++does not install authored pairs. A project using the new nodes upgrades
++to protected schema 7; ordinary documents keep their current schema.
++
+ ### Nested list nodes and indicators
+ 
+ Schema 5 supports the optional `itemMarker` on a List Item; the value is
+diff --git a/frontend/e2e/description-list.spec.ts b/frontend/e2e/description-list.spec.ts
+new file mode 100644
+index 0000000..5ac20e3
+--- /dev/null
++++ b/frontend/e2e/description-list.spec.ts
+@@ -0,0 +1,48 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import { clickRibbonCommand } from "./fixtures/ribbon";
++
++test("adds an editable description list while keeping each term and its explanation together", async ({page})=>{
++  await page.setViewportSize({width:1560,height:950});
++  await page.goto("/");
++  await createProject(page,"Description Pair Proof");
++  await page.getByRole("tab",{name:"Elements",exact:true}).click();
++  await clickRibbonCommand(page,"insert-description-list","Lists and quotes");
++  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const list=canvas.locator("dl.studiora-definitions");
++  const pair=list.locator(":scope > div");
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspect=page.getByRole("complementary",{name:"Inspector",exact:true});
++  const content=inspect.getByRole("tab",{name:"Content",exact:true});
++  const layout=inspect.getByRole("tab",{name:"Layout",exact:true});
++  await expect(pair.locator("dt")).toHaveText("Term");
++  await expect(pair.locator("dd > p")).toHaveText("Definition");
++  const path=(await list.getAttribute("data-studiora"))!;
++  const row=(p:string)=>outline.locator(`[data-outline-path="${p}"]`);
++  const expand=async(p:string)=>{
++    const trigger=row(p).locator("xpath=../..").getByRole("button",{name:/^Expand /});
++    if(await trigger.count())await trigger.press("Enter");
++  };
++  await row(path).press("Enter");
++  await layout.press("Enter");
++  await inspect.getByLabel("Description layout",{exact:true}).selectOption("table");
++  await expect(list).toHaveAttribute("data-description-layout","table");
++  await expand(path);
++  await row(path+"/0").press("Enter");await content.press("Enter");
++  await inspect.getByRole("textbox",{name:"Term",exact:true}).fill("Response time");
++  await expect(pair.locator("dt")).toHaveText("Response time");
++  await expand(path+"/0");
++  await row(path+"/0/0").press("Enter");
++  await expect(inspect.getByRole("button",{name:"Add after",exact:true})).toBeDisabled();
++  await content.press("Enter");
++  await inspect.getByRole("textbox",{name:"Text",exact:true}).fill("Two working days.");
++  await expect(pair.locator("dd > p")).toHaveText("Two working days.");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(pair.locator("dt")).toHaveText("Response time");
++  await expect(pair.locator("dd > p")).toHaveText("Two working days.");
++  await expect(list).toHaveAttribute("data-description-layout","table");
++  await page.locator(".device-tabs").getByRole("button",{name:"Mobile",exact:true}).click();
++  const offsets=await pair.locator(":scope > :is(dt,dd)").evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().top));
++  expect(offsets[1]).toBeGreaterThan(offsets[0]);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index a8d9a64..723f46c 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -354,6 +354,15 @@ assert.match(postID, /^\d+$/);
+         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
+       }
+     };
++    const assertNativeDescriptions = async (last) => {
++      const list=visitor.locator("#fresh-description-list.wp-block-group");
++      await list.waitFor({state:"visible"});
++      const rows=list.locator(":scope > .studiora-definition-row");
++      assert.equal(await rows.count(),2);
++      assert.deepEqual(await rows.locator(":scope > p").allTextContents(),["Service hours","See the full hours","Response time",last]);
++      const url=new URL(await rows.getByRole("link",{name:"full hours"}).evaluate(a=>a.href)), where=new URL(visitor.url());
++      assert.deepEqual([url.origin,url.pathname,url.search,url.hash],[where.origin,where.pathname,where.search,"#fresh-description-list"]);
++    };
+     const assertNativeFeatureStates = async (last) => {
+       const list=visitor.locator("#fresh-feature-availability.wp-block-list");
+       await list.waitFor({state:"visible"});
+@@ -427,6 +436,7 @@ assert.match(postID, /^\d+$/);
+     await assertFollowGridFallback("Nested native price");
+     await assertOneItemMarker("Native marked reporting");
+     await assertNativeFeatureStates("Historical backup");
++    await assertNativeDescriptions("Two working days");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -607,6 +617,16 @@ assert.match(postID, /^\d+$/);
+         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
+       }
+       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
++      const description=store.getBlocks().find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
++      const descriptionPairs=description?.innerBlocks ?? [];
++      if(!description?.isValid || descriptionPairs.length!==2 ||
++         descriptionPairs.some(pair=>pair.name!=="core/group" || !pair.isValid || pair.innerBlocks.length!==2 ||
++           pair.innerBlocks.some(child=>child.name!=="core/paragraph" || !child.isValid)) ||
++         html(descriptionPairs[0].innerBlocks[0].attributes.content)!=="<strong>Service hours</strong>" ||
++         !html(descriptionPairs[0].innerBlocks[1].attributes.content).includes("#fresh-description-list")){
++        throw Error("Description list does not use native editable pairs with preserved terms and link");
++      }
++      actions.updateBlockAttributes(descriptionPairs[1].innerBlocks[1].clientId,{content:rich("Edited response time")});
+       const featRoot=store.getBlocks().find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
+       const stateItems=featRoot?.innerBlocks ?? [];
+       const expectedStates=["Included","Not included","Partly included"];
+@@ -927,6 +947,14 @@ assert.match(postID, /^\d+$/);
+           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
+         })(),
++        descriptions: (() => {
++          const list=blocks.find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
++          const [a,b]=list?.innerBlocks ?? [];
++          return {valid:Boolean(list?.isValid && list.innerBlocks.length===2 && [a,b].every(pair=>pair?.isValid &&
++               pair.name==="core/group" && pair.innerBlocks.length===2 && pair.innerBlocks.every(i=>i.isValid && i.name==="core/paragraph")) &&
++               html(a.innerBlocks[1].attributes.content).includes("#fresh-description-list")),
++            term:html(a?.innerBlocks[0]?.attributes.content), edited:html(b?.innerBlocks[1]?.attributes.content)};
++        })(),
+         featureStates: (() => {
+           const list=blocks.find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
+           const [a,b,c]=list?.innerBlocks ?? [];
+@@ -1034,6 +1062,7 @@ assert.match(postID, /^\d+$/);
+       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
+       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
++      descriptions: { valid:true, term:"<strong>Service hours</strong>", edited:"Edited response time" },
+       featureStates: { valid:true, rendered:["Included: Priority support","Not included: Express delivery details","Partly included: Edited historical backup"], detail:"Separate native detail" },
+       itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
+       followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
+@@ -1092,6 +1121,8 @@ assert.match(postID, /^\d+$/);
+     await assertFollowGridFallback("Edited nested native price");
+     await assertOneItemMarker("Edited native marked reporting");
+     await assertNativeFeatureStates("Edited historical backup");
++    await assertNativeDescriptions("Edited response time");
++    console.log("Stock WordPress kept each description as a native editable term/explanation pair through save.");
+     console.log("Stock WordPress kept readable availability, native nesting and the article edit before and after editor save.");
+     console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");
+     console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 8297995..884659d 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -51,6 +51,11 @@ const captions: Record<string, string> = {
+   "Right offset": "Décalage droit",
+   "Top offset": "Décalage haut",
+   "Lists and quotes": "Listes et citations",
++  "Description list": "Liste de définitions",
++  "Description layout": "Disposition des définitions",
++  "Term and definition": "Terme et définition",
++  "Term": "Terme",
++  "Ruled rows": "Lignes séparées",
+   "Objects": "Objets",
+   "Shapes": "Formes",
+   "Shapes…": "Formes…",
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 29d449c..361b46d 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -93,6 +93,7 @@ export function NodeInspector(props: {
+   const index = p.indexes[p.indexes.length - 1];
+   const gridCellOwner = node.props?.gridCell === "true" && gridSizeOf(parent) ? parent : undefined;
+   const fixedGridCell = hasGridPlacement(gridCellOwner);
++  const fixedDefinition = parent?.type === "description-item";
+   const owners = p.scope === "page" ? doc.pages : p.scope === "part" ? doc.parts : doc.templates;
+   const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
+ 
+@@ -104,7 +105,7 @@ export function NodeInspector(props: {
+   };
+ 
+   const add = (type: string) => {
+-    if (adding === "after" && fixedGridCell) return;
++    if ((adding === "after" && (fixedGridCell || fixedDefinition)) || node.type === "description-item" && adding === "inside") return;
+     if (type === "image" || type === "site-logo") {
+       props.onInsertImage(adding === "inside" ? path : parentPath, adding === "inside" ? undefined : index + 1, type);
+       setAdding("");
+@@ -464,7 +465,7 @@ export function NodeInspector(props: {
+       <div className="tool-row inspector-actions">
+         <button
+           onClick={() => reorder(-1)}
+-          disabled={fixedGridCell || index === 0}
++          disabled={fixedGridCell || fixedDefinition || index === 0}
+           aria-label={text("menu.moveUpTitle")}
+         >
+           ↑
+@@ -472,15 +473,15 @@ export function NodeInspector(props: {
+         <button
+           onClick={() => reorder(1)}
+           aria-label={text("menu.moveDownTitle")}
+-          disabled={fixedGridCell || index + 1 >= (siblings?.length ?? 0)}
++          disabled={fixedGridCell || fixedDefinition || index + 1 >= (siblings?.length ?? 0)}
+         >
+           ↓
+         </button>
+         {s?.container && (
+-          <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
++          <button disabled={node.type === "description-item"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
+         )}
+-        <button disabled={fixedGridCell} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
+-        {node.props?.gridCell !== "true" && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
++        <button disabled={fixedGridCell || fixedDefinition} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
++        {node.props?.gridCell !== "true" && !fixedDefinition && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
+           {text("history.delete")}
+         </button>}
+       </div>
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index ff628af..2fb7274 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1159,6 +1159,7 @@ export function Studio(props: StudioProps) {
+   const tabs = useMemo(() => {
+     if (!doc) return [];
+     return studioTabs({
++      latestDoc: () => docRef.current,
+       doc,
+       homeCapabilities: home,
+       page,
+diff --git a/frontend/src/studio/descriptionList.test.ts b/frontend/src/studio/descriptionList.test.ts
+new file mode 100644
+index 0000000..b6797fc
+--- /dev/null
++++ b/frontend/src/studio/descriptionList.test.ts
+@@ -0,0 +1,17 @@
++import { expect, it } from "vitest";
++import { getNode, insert, insertable, remove, spec, type Doc } from "./doc";
++
++it("creates valid native term pairs and never drops the required explanation",()=>{
++  const list=spec("description-list")!.make({} as Doc);
++  const d={schema:6,revision:1,pages:[{id:"home",nodes:[list]}]} as Doc;
++  const p="page:home/0", pair=p+"/0", detail=pair+"/0";
++  expect(getNode(d,detail)?.type).toBe("paragraph");
++  expect(insertable(d,"page","description-item")).toEqual([]);
++  expect(insert(d,pair,{type:"paragraph",props:{text:"Extra"}})).toBeNull();
++  expect(remove(d,detail)).toBe(d);
++  const newPair=spec("description-item")!.make(d);
++  expect(insert(d,"page:home",newPair)).toBeNull();
++  const extended=insert(d,p,newPair)!;
++  expect(getNode(extended.doc,extended.path+"/0")?.props?.text).toBe("Definition");
++  expect(getNode(d,p)?.children?.length).toBe(1);
++});
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 877eacc..5a286e3 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -305,6 +305,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
+   if (!p || node.props?.gridCell === "true" || blockedGridDestination(doc, into)) return null;
+   const target = getNode(doc, into);
+   if (node.type === "list-item" && target?.type !== "list") return null;
++  if (node.type === "description-item" && target?.type !== "description-list") return null;
+   if (target?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
+   if (gridSizeOf(target)) return insert(doc, into + "/0", node);
+   const next = clone(doc);
+@@ -313,7 +314,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
+     list = rootOf(next, p.scope, p.id);
+   } else {
+     const parent = getNode(next, into);
+-    if (!parent || !spec(parent.type)?.container || parent.type === "list-item") return null;
++    if (!parent || !spec(parent.type)?.container || parent.type === "list-item" || parent.type === "description-item") return null;
+     const only = specs.find((s) => s.parent === parent.type)?.type;
+     if (only && node.type !== only) return null;
+     if (!parent.children) parent.children = [];
+@@ -327,7 +328,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
+ 
+ export function remove(doc: Doc, path: string): Doc {
+   const p = parsePath(path);
+-  if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true") return doc;
++  if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true" || getNode(doc, parentOf(path))?.type === "description-item") return doc;
+   const next = clone(doc);
+   const list = siblingsOf(next, p);
+   const i = p.indexes[p.indexes.length - 1];
+@@ -363,6 +364,7 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
+   if (gridSizeOf(parent) && node.props?.gridCell !== "true") return null;
+   if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
+   const sourceParent = getNode(doc, fromParent);
++  if (sourceParent?.type === "description-item") return null;
+   if (into !== fromParent && sourceParent?.type === "slideshow" && sourceParent.children?.length === 1) return null;
+   // Keep a rectangular table intact. Moving rows preserves their cells;
+   // individual cells can be reordered within their own row.
+@@ -1582,6 +1584,10 @@ const ratioField: Field = {
+   options: ["16:9", "4:3", "1:1", "9:16"].map((v) => ({ value: v, label: v })),
+ };
+ 
++const descriptionPairs = (): DNode[] => [
++  { type: "description-item", props: { text: "Term" }, children: [{ type: "paragraph", props: { text: "Definition" } }] },
++];
++
+ export const specs: Spec[] = [
+   {
+     type: "contact-form",
+@@ -1814,6 +1820,18 @@ export const specs: Spec[] = [
+     fields: [{ key: "text", label: "Text", kind: "text", required: true }],
+     make: () => ({ type: "list-item", props: { text: "New point" } }),
+   },
++  {
++    type: "description-list", label: "Description list", container: true,
++    fields: [{ key: "descriptionLayout", label: "Description layout", kind: "select", options: [
++      { value: "", label: "Stacked" }, { value: "columns", label: "Two columns" }, { value: "table", label: "Ruled rows" },
++    ] }],
++    make: () => ({ type: "description-list", children: descriptionPairs() }),
++  },
++  {
++    type: "description-item", label: "Term and definition", container: true, parent: "description-list",
++    fields: [{ key: "text", label: "Term", kind: "text", required: true }],
++    make: () => descriptionPairs()[0],
++  },
+   {
+     type: "details",
+     label: "Expandable section",
+@@ -2049,7 +2067,7 @@ export function spec(type: string): Spec | undefined {
+ // to point at; column only goes inside columns.
+ export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
+   // Some containers hold only one child type (social-links: social-link).
+-  if (parentType === "list-item") return [];
++  if (parentType === "list-item" || parentType === "description-item") return [];
+   if (parentType && specs.some((s) => s.parent === parentType)) return specs.filter((s) => s.parent === parentType && !s.pending);
+   return specs.filter((s) => {
+     if (s.parent || s.pending) return false;
+diff --git a/frontend/src/studio/inspectorCapabilities.ts b/frontend/src/studio/inspectorCapabilities.ts
+index 517b8cf..973ada0 100644
+--- a/frontend/src/studio/inspectorCapabilities.ts
++++ b/frontend/src/studio/inspectorCapabilities.ts
+@@ -30,7 +30,7 @@ export function authoredInspectorStyle(node: DNode, key: string, device: Device)
+ 
+ // Intrinsic fields and ribbon shortcuts share the same destination. The
+ // saved vocabulary is unchanged; these rules only group the editing controls.
+-const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align", "listColumns"]);
++const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align", "listColumns", "descriptionLayout"]);
+ export function inspectorFieldTab(type: string, key: string): InspectorTab {
+   if (layoutFields.has(key)) return "layout";
+   if ((type === "video" && (key === "loop" || key === "autoplay")) ||
+diff --git a/frontend/src/studio/tabs.test.ts b/frontend/src/studio/tabs.test.ts
+index b25bc20..43edb8d 100644
+--- a/frontend/src/studio/tabs.test.ts
++++ b/frontend/src/studio/tabs.test.ts
+@@ -543,14 +543,14 @@ it("opens the menu from the active header for submenu editing", () => {
+ });
+ 
+ 
+-it("adds a populated first navigation to a blank site's visible header", () => {
++it("adds a populated first navigation to a blank site's visible header", async () => {
+   const doc: Doc = JSON.parse(blankJSON);
+   doc.pages!.push({ id: "work", slug: "work", title: "Projects", status: "publish", nodes: [] },
+     { id: "hidden", slug: "hidden", title: "Draft", status: "draft", nodes: [] });
+   const edit = vi.fn();
+   const add = regionCommand({ ...context(doc), edit }, "add-header-menu");
+   expect(add.disabled).toBeUndefined();
+-  add.run?.();
++  await add.run?.();
+   const [next, path] = edit.mock.calls[0];
+   expect(path).toMatch(/^part:header\//);
+   expect(getNode(next, path)?.type).toBe("menu");
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 7d89535..19da908 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -50,7 +50,6 @@ import type { ColumnSide } from "./columnSelection";
+ import type { RowSide } from "./adjacentRows";
+ import type { Command, Group, Tab } from "./Ribbon";
+ import { containerPlacement } from "./containerPlacement";
+-import { addMenu, addItem } from "./menus";
+ import type { IconName } from "./icons";
+ import type { Panel } from "./panelCatalog";
+ import { ready } from "./ready";
+@@ -66,6 +65,7 @@ export type { Panel };
+ export type TabContext = {
+   homeCapabilities?: { name: string; capabilities?: readonly CapabilityEntry[] | null };
+   doc: Doc;
++  latestDoc?: () => Doc | null;
+   page: Page | undefined;
+   selected: string;
+   select: (path: string) => void;
+@@ -523,11 +523,13 @@ function headerNavigationCmd(ctx: TabContext): Command {
+     id: "add-header-menu", label: "Add header navigation", icon: "menu",
+     keywords: "menu navigation header links pages dropdown",
+     disabled: h ? undefined : "This design has no header",
+-    run: () => {
++    run: async () => {
+       if (!h) return;
+       let doc = ctx.doc;
+       let menuId = doc.menus?.[0]?.id;
+       if (!menuId) {
++        const { addMenu, addItem } = await import("./menus");
++        if (ctx.latestDoc && ctx.latestDoc() !== doc) return;
+         const name = primaryLanguage(doc).toLowerCase().startsWith("fr") ? "Navigation principale" : "Main navigation";
+         const newMenu = addMenu(doc, name);
+         doc = newMenu.doc;
+@@ -927,7 +929,7 @@ function elementGroups(ctx: TabContext): Group[] {
+     },
+     {
+       label: "Lists and quotes",
+-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote"), {
++      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "quote", "quote"), {
+         id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
+         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
+       }],
+diff --git a/internal/adapters/targets/capabilitycatalog/catalog.go b/internal/adapters/targets/capabilitycatalog/catalog.go
+index d43fa1e..e99fd90 100644
+--- a/internal/adapters/targets/capabilitycatalog/catalog.go
++++ b/internal/adapters/targets/capabilitycatalog/catalog.go
+@@ -17,6 +17,8 @@ func Nodes(support ports.CapabilitySupport, note string) []ports.Capability {
+ 		"node.content",
+ 		"node.copyright",
+ 		"node.details",
++		"node.description-list",
++		"node.description-item",
+ 		"node.embed",
+ 		"node.group",
+ 		"node.heading",
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 4c9e465..f10a33a 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -57,6 +57,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			if node.ListInlineSeparator() != "" {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
+ 			}
++			if node.Type == design.NodeDescriptionList {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "description-list-theme-only",
++					Message: "The Drupal theme does not install authored description lists or their paired terms."})
++			}
+ 			if node.FeatureListWanted() {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "feature-list-theme-only",
+ 					Message: "Drupal theme export does not install this authored list or its written availability states."})
+diff --git a/internal/adapters/targets/html/description.go b/internal/adapters/targets/html/description.go
+new file mode 100644
+index 0000000..f1405b6
+--- /dev/null
++++ b/internal/adapters/targets/html/description.go
+@@ -0,0 +1,17 @@
++package html
++
++import (
++	"fmt"
++	"studiora/internal/domain/design"
++)
++
++func (r *renderer) descriptionList(np string, n design.Node, attrs, style string) {
++	r.w(`<dl%s%s data-description-layout="%s">`, classAttr("studiora-definitions", style), attrs, n.DescriptionLayout())
++	for i, pair := range n.Children {
++		at := fmt.Sprintf("%s/%d", np, i)
++		r.w(`<div%s%s><dt>%s</dt><dd>`, classAttr("studiora-definition-row", styleClass(pair)), r.nodeAttrs(at, pair), esc(pair.Prop("text")))
++		r.nodes(at, pair.Children)
++		r.w("</dd></div>")
++	}
++	r.w("</dl>")
++}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 8495684..a79293a 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -289,6 +289,7 @@ body > :not(.skip-link) + *,
+ 	b.WriteString(stylecss.ListInlineCSS(d))
+ 	b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 	b.WriteString(stylecss.FeatureStateCSS(d))
++	b.WriteString(stylecss.DescriptionListCSS(d))
+ 	b.WriteString(stylecss.BackgroundVideoCSS)
+ 	b.WriteString(stylecss.ImageTextCSS(d))
+ 	b.WriteString(stylecss.SectionCSS(d))
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 6d42223..4e2b11d 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -636,6 +636,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
+ 		r.socialLinks(np, n, m, sc)
+ 	case design.NodeCopyright:
+ 		r.copyright(n, m, sc)
++	case design.NodeDescriptionList:
++		r.descriptionList(np, n, m, sc)
+ 	case design.NodeList:
+ 		r.list(np, n, m, sc)
+ 	case design.NodeDetails:
+diff --git a/internal/adapters/targets/stylecss/description.go b/internal/adapters/targets/stylecss/description.go
+new file mode 100644
+index 0000000..8f373d3
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/description.go
+@@ -0,0 +1,26 @@
++package stylecss
++
++import "studiora/internal/domain/design"
++
++func DescriptionListCSS(d *design.Document) string {
++	if !d.UsesDescriptionLists() {
++		return ""
++	}
++	return `dl.studiora-definitions { margin: 0; }
++.studiora-definitions > .studiora-definition-row {
++  display: grid; grid-template-columns: minmax(0,1fr); gap: .1875rem;
++  break-inside: avoid; padding-block: .5rem;
++}
++.studiora-definition-row > :is(dt, dd, p) { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
++.studiora-definition-row > dt { font-weight: 650; }
++.studiora-definition-row > dd > p { margin: 0; }
++.studiora-definitions[data-description-layout="table"] > .studiora-definition-row,
++.studiora-definitions.studiora-definitions-table > .studiora-definition-row { border-block-end: 1px solid currentColor; }
++@media (min-width: 42rem) {
++  .studiora-definitions:is([data-description-layout="columns"],[data-description-layout="table"],.studiora-definitions-columns,.studiora-definitions-table) > .studiora-definition-row {
++    grid-template-columns: minmax(0,min(40%,13rem)) minmax(0,1fr);
++    column-gap: 1rem;
++  }
++}
++`
++}
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index c4d50c2..68d8ce9 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -247,6 +247,8 @@ func (w *blockWriter) node(n design.Node) {
+ 		w.paragraph(n, "copyright", design.CopyrightText(n, w.name, w.year))
+ 	case design.NodeSocialLinks:
+ 		w.socialLinks(n)
++	case design.NodeDescriptionList:
++		w.descriptionList(n)
+ 	case design.NodeList:
+ 		w.list(n)
+ 	case design.NodeDetails:
+diff --git a/internal/adapters/targets/wordpress/description.go b/internal/adapters/targets/wordpress/description.go
+new file mode 100644
+index 0000000..a75f89c
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/description.go
+@@ -0,0 +1,17 @@
++package wordpress
++
++import "studiora/internal/domain/design"
++
++func (w *blockWriter) descriptionList(n design.Node) {
++	class := join("studiora-definitions studiora-definitions-"+n.DescriptionLayout(), classedName(n))
++	w.plainGroup(class, n.Prop("anchor"), func() {
++		for _, pair := range n.Children {
++			w.plainGroup(join("studiora-definition-row", classedName(pair)), pair.Prop("anchor"), func() {
++				w.open("paragraph", nil)
++				w.raw("<p><strong>" + esc(pair.Prop("text")) + "</strong></p>")
++				w.close("paragraph")
++				w.nodes(pair.Children)
++			})
++		}
++	})
++}
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index 6a746db..4eae4ec 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -148,6 +148,7 @@ func layoutCSS(d *design.Document) string {
+ 		b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 		b.WriteString(stylecss.FeatureStateCSS(d))
+ 	}
++	b.WriteString(stylecss.DescriptionListCSS(d))
+ 	if usesType(d, design.NodeQuote) {
+ 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+ 			":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }\n" +
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index ed14e4f..9c20d99 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 		visit = func(p string, ns []design.Node) {
+ 			for i, n := range ns {
+ 				np := fmt.Sprintf("%s/%d", p, i)
++				if n.Type == design.NodeDescriptionList {
++					out = append(out, design.Issue{Path: np, Code: "description-list-groups", Disposition: "fallback",
++						Message: "Each description pair remains editable as a WordPress Group with separate term and explanation paragraphs, rather than a semantic description list."})
++				}
+ 				if n.FollowsParentGridColumns() {
+ 					out = append(out, design.Issue{Path: np, Code: "grid-follow-stack-only", Disposition: "fallback",
+ 						Message: "This nested grid becomes editable stacked Groups. Following the parent grid’s desktop columns and column gap is not exported."})
+diff --git a/internal/domain/design/description_list.go b/internal/domain/design/description_list.go
+new file mode 100644
+index 0000000..7273f2c
+--- /dev/null
++++ b/internal/domain/design/description_list.go
+@@ -0,0 +1,25 @@
++package design
++
++func (n Node) isDescriptionNode() bool {
++	return n.Type == NodeDescriptionList || n.Type == NodeDescriptionItem
++}
++
++func (d Document) usesDescriptionLists(includePrivate bool) bool {
++	return d.anyDesignNode(Node.isDescriptionNode, includePrivate)
++}
++
++func (d Document) UsesDescriptionLists() bool {
++	return d.Schema >= DescriptionListSchemaVersion && d.usesDescriptionLists(false)
++}
++
++func (n Node) DescriptionLayout() string {
++	if n.Type != NodeDescriptionList {
++		return ""
++	}
++	switch kind := n.Prop("descriptionLayout"); kind {
++	case "columns", "table":
++		return kind
++	default:
++		return "stack"
++	}
++}
+diff --git a/internal/domain/design/description_list_test.go b/internal/domain/design/description_list_test.go
+new file mode 100644
+index 0000000..68a8d28
+--- /dev/null
++++ b/internal/domain/design/description_list_test.go
+@@ -0,0 +1,43 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func descriptorFixture() Node {
++	return Node{Type: NodeDescriptionList, Props: map[string]string{"descriptionLayout": "columns"}, Children: []Node{
++		{Type: NodeDescriptionItem, Props: map[string]string{"text": "Response time"}, Children: []Node{
++			{Type: NodeParagraph, Props: map[string]string{"text": "Two working days", "rich": "Two <strong>working days</strong>"}},
++		}},
++	}}
++}
++func TestDescriptionPairStructuralSchemaAndLegacyProtection(t *testing.T) {
++	d := load(t, "simple")
++	item := descriptorFixture()
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, item)
++	if e := d.Validate(); e == nil || !strings.Contains(e.Error(), "requires schema") {
++		t.Fatalf("accepted description without protection: %v", e)
++	}
++	d = d.ForWrite()
++	if d.Schema != 7 || d.Validate() != nil || d.CheckReadableSchema() != nil {
++		t.Fatalf("protected descriptor invalid: %d, %v", d.Schema, d.Validate())
++	}
++	if got := item.DescriptionLayout(); got != "columns" {
++		t.Fatalf("unknown layout %s", got)
++	}
++	item.Children[0].Children = append(item.Children[0].Children, Node{Type: NodeParagraph, Props: map[string]string{"text": "Extra paragraph"}})
++	if d.Validate() == nil {
++		t.Fatal("accepted a second unmanaged definition paragraph")
++	}
++}
++func TestDescriptionListHasKnownChildrenAndARequiredDefinition(t *testing.T) {
++	d := load(t, "simple")
++	item := descriptorFixture()
++	item.Children[0].Children = nil
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, item)
++	d = d.ForWrite()
++	if e := d.Validate(); e == nil || !strings.Contains(e.Error(), "one explanation paragraph") {
++		t.Fatalf("missing definition accepted: %v", e)
++	}
++}
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 168e268..d902cdf 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -25,7 +25,11 @@ const ListItemMarkerSchemaVersion = 5
+ // FeatureListSchemaVersion protects explicit availability labels and states.
+ const FeatureListSchemaVersion = 6
+ 
+-const MaxReadableSchemaVersion = FeatureListSchemaVersion
++// DescriptionListSchemaVersion prevents older builds from rewriting the
++// typed paired terms and their definitions.
++const DescriptionListSchemaVersion = 7
++
++const MaxReadableSchemaVersion = DescriptionListSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -46,10 +50,12 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
+-	if d.Schema >= FeatureListSchemaVersion {
++	if d.Schema >= DescriptionListSchemaVersion {
+ 		return d
+ 	}
+-	if d.usesFeatureLists(true) {
++	if d.usesDescriptionLists(true) {
++		d.Schema = DescriptionListSchemaVersion
++	} else if d.Schema == FeatureListSchemaVersion || d.usesFeatureLists(true) {
+ 		d.Schema = FeatureListSchemaVersion
+ 	} else if d.Schema == ListItemMarkerSchemaVersion || d.usesItemMarkers(true) {
+ 		d.Schema = ListItemMarkerSchemaVersion
+@@ -70,6 +76,9 @@ func (d Document) ForWrite() Document {
+ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
++	if d.Schema == DescriptionListSchemaVersion && hadPrivateSections && !d.usesDescriptionLists(false) {
++		d.Schema = FeatureListSchemaVersion
++	}
+ 	if d.Schema == FeatureListSchemaVersion && hadPrivateSections && !d.usesFeatureLists(false) {
+ 		d.Schema = ListItemMarkerSchemaVersion
+ 	}
+@@ -138,7 +147,7 @@ func checkHeldBody(n Node, depth int, nodes, bytes *int) error {
+ 	}
+ 	switch n.Type {
+ 	case NodeGroup, NodeParagraph, NodeHeading, NodeButton, NodeQuote, NodeDetails,
+-		NodeList, NodeListItem, NodeContactForm, NodeSlideshow, NodeSlide:
++		NodeList, NodeListItem, NodeDescriptionList, NodeDescriptionItem, NodeContactForm, NodeSlideshow, NodeSlide:
+ 	default:
+ 		return fmt.Errorf("private body does not support media or this element type yet: %s", n.Type)
+ 	}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 416fcb2..0b7a391 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -360,6 +360,12 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 			}
+ 		}
+ 	}
++	if n.isDescriptionNode() && v.doc.Schema < DescriptionListSchemaVersion {
++		v.add(path, "description list requires schema %d", DescriptionListSchemaVersion)
++	}
++	if n.Type == NodeDescriptionItem && (len(n.Children) != 1 || n.Children[0].Type != NodeParagraph) {
++		v.add(path, "a description pair requires one explanation paragraph")
++	}
+ 	if (n.FeatureListWanted() || n.HasFeatureState()) && v.doc.Schema < FeatureListSchemaVersion {
+ 		v.add(path, "feature availability requires schema %d", FeatureListSchemaVersion)
+ 	}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index eeb5580..5c1f0da 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -26,16 +26,18 @@ const (
+ 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
+ 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
+ 	// Content, batch S3
+-	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start, marker
+-	NodeListItem  NodeType = "list-item"  // props: text, rich
+-	NodeDetails   NodeType = "details"    // native disclosure; props: summary, open; children: content
+-	NodeQuote     NodeType = "quote"      // props: text, rich, cite, align
+-	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
+-	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
+-	NodeIcon      NodeType = "icon"       // one of Icons; props: name, size, label
+-	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
+-	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
+-	NodeTableCell NodeType = "table-cell" // props: text, rich, align
++	NodeList            NodeType = "list"      // children must be list-item nodes; props: ordered, start, marker
++	NodeListItem        NodeType = "list-item" // props: text, rich
++	NodeDescriptionList NodeType = "description-list"
++	NodeDescriptionItem NodeType = "description-item"
++	NodeDetails         NodeType = "details"    // native disclosure; props: summary, open; children: content
++	NodeQuote           NodeType = "quote"      // props: text, rich, cite, align
++	NodeSeparator       NodeType = "separator"  // a horizontal rule; props: style
++	NodeVideo           NodeType = "video"      // a video file; props: src, poster, loop, autoplay
++	NodeIcon            NodeType = "icon"       // one of Icons; props: name, size, label
++	NodeTable           NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
++	NodeTableRow        NodeType = "table-row"  // children must be table-cell nodes
++	NodeTableCell       NodeType = "table-cell" // props: text, rich, align
+ 	// Batch S4
+ 	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: transition, interval, autoplay, arrows, dots
+ 	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
+@@ -156,6 +158,10 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}},
+ 		Children: NodeListItem},
+ 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
++	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
++		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
++	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,
++		Required: []string{"text"}, Props: []string{"text"}},
+ 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+ 		Allowed: map[string][]string{"sectionSample": {"", "true"}, "open": {"", "true"}}},
+ 
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 5c4faea..7059966 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index b6a5eca..a30f6fe 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -370,6 +370,7 @@ func portableContent(d *design.Document) []string {
+ 		nestedListFixture(),
+ 		itemMarkerFixture(),
+ 		featureStateFixture(),
++		descriptionListFixture(),
+ 		opticalListFixture(),
+ 		balancedListFixture(),
+ 		pastedNativeListFixture(),
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index fd3eda0..bf76b88 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -107,3 +107,13 @@ func featureStateFixture() design.Node {
+ 			{Type: design.NodeListItem, Props: map[string]string{"text": "Historical backup", "featureState": "partial"}},
+ 		}}
+ }
++
++func descriptionListFixture() design.Node {
++	pair := func(term, plain, rich string) design.Node {
++		return design.Node{Type: design.NodeDescriptionItem, Props: map[string]string{"text": term}, Children: []design.Node{
++			{Type: design.NodeParagraph, Props: map[string]string{"text": plain, "rich": rich}},
++		}}
++	}
++	return design.Node{Type: design.NodeDescriptionList, Props: map[string]string{"anchor": "fresh-description-list", "descriptionLayout": "columns"},
++		Children: []design.Node{pair("Service hours", "See the full hours", `See the <a href="#fresh-description-list">full hours</a>`), pair("Response time", "Two working days", "")}}
++}
+diff --git a/tests/fresh/woocommerce.sh b/tests/fresh/woocommerce.sh
+index d841a27..ae58b3f 100644
+--- a/tests/fresh/woocommerce.sh
++++ b/tests/fresh/woocommerce.sh
+@@ -89,6 +89,10 @@ pass "WooCommerce kept the single native list item marker"
+ [[ $single == *'id="fresh-feature-availability"'*'Included</strong>'*'Priority support'*'Not included</strong>'*'Express delivery'*'Separate native detail'*'Partly included</strong>'*'Historical backup'* ]] ||
+   fail "WooCommerce did not retain meaningful native feature labels and reading order"
+ pass "WooCommerce kept the written native feature availability states"
++[[ $single == *'id="fresh-description-list"'*'Service hours'*'full hours'*'Response time'*'Two working days'* ]] ||
++  fail "WooCommerce did not retain the native description pairs"
++pass "WooCommerce kept the term and explanation pairs in native content"
++
+ 
+ 
+ [[ $single == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
+diff --git a/tests/fresh/woocommerce_test.go b/tests/fresh/woocommerce_test.go
+index 586d5b3..74815b8 100644
+--- a/tests/fresh/woocommerce_test.go
++++ b/tests/fresh/woocommerce_test.go
+@@ -48,6 +48,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
+ 			nestedListFixture(),
+ 			itemMarkerFixture(),
+ 			featureStateFixture(),
++			descriptionListFixture(),
+ 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+ 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
+ 		},
+diff --git a/tests/targetcoverage/description_test.go b/tests/targetcoverage/description_test.go
+new file mode 100644
+index 0000000..51db270
+--- /dev/null
++++ b/tests/targetcoverage/description_test.go
+@@ -0,0 +1,64 @@
++package targetcoverage
++
++import (
++	"strings"
++	"studiora/internal/domain/design"
++	"testing"
++)
++
++func TestDescriptionListKeepsOrderedTermsAndLinkedDefinitions(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			term := func(k, plain, rich string) design.Node {
++				return design.Node{Type: design.NodeDescriptionItem, Props: map[string]string{"text": k},
++					Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": plain, "rich": rich}}}}
++			}
++			src.Design.Pages[0].Nodes = []design.Node{{Type: design.NodeDescriptionList, Props: map[string]string{"descriptionLayout": "table", "anchor": "paired-terms"}, Children: []design.Node{
++				term("Warranty period", "See full terms", `See <a href="#paired-terms">full terms</a>`), term("Support", "First response", ""),
++			}}}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			got := compile(t, target, src)
++			if id == "drupal" {
++				found := false
++				for _, i := range target.Compatibility(src) {
++					found = found || i.Code == "description-list-theme-only"
++				}
++				if !found {
++					t.Error("must report the theme-only omission")
++				}
++				return
++			}
++			page := compiledPage(t, target, got, src.Slug)
++			last := -1
++			for _, frag := range []string{"Warranty period", "full terms", "Support", "First response"} {
++				i := strings.Index(page, frag)
++				if i <= last {
++					t.Errorf("term pair lost order or is missing: %q", frag)
++				}
++				last = i
++			}
++			if id == "html" {
++				for _, frag := range []string{`<dl`, `<dt>Warranty period</dt>`, `<dd>`, `data-description-layout="table"`, `href="#paired-terms"`} {
++					if !strings.Contains(page, frag) {
++						t.Errorf("missing %q", frag)
++					}
++				}
++			}
++			if isWordPressGridTarget(id) {
++				if strings.Contains(page, "<dl") || !strings.Contains(page, `<p><strong>Warranty period</strong></p>`) || !strings.Contains(page, `"className":"studiora-definition-row"`) {
++					t.Error("expected editable core Groups and paragraphs")
++				}
++				found := false
++				for _, i := range target.Compatibility(src) {
++					found = found || i.Code == "description-list-groups"
++				}
++				if !found {
++					t.Error("missing explicit native fallback")
++				}
++			}
++		})
++	}
++}
+diff --git a/tests/targetcoverage/vocabulary_test.go b/tests/targetcoverage/vocabulary_test.go
+index 66058b1..f599b50 100644
+--- a/tests/targetcoverage/vocabulary_test.go
++++ b/tests/targetcoverage/vocabulary_test.go
+@@ -41,6 +41,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
+ 	social := design.Node{Type: design.NodeSocialLink,
+ 		Props: map[string]string{"service": "link", "url": "https://example.com/vocabulary-profile", "label": "Vocabulary profile"}}
+ 	item := design.Node{Type: design.NodeListItem, Props: map[string]string{"text": "Vocabulary list item"}}
++	pair := design.Node{Type: design.NodeDescriptionItem, Props: map[string]string{"text": "Example term"}, Children: []design.Node{paragraph("Example definition")}}
+ 	cell := design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": "Vocabulary table cell"}}
+ 	row := design.Node{Type: design.NodeTableRow, Children: []design.Node{cell}}
+ 	slide := design.Node{Type: design.NodeSlide, Children: []design.Node{paragraph("Vocabulary slide content")}}
+@@ -140,6 +141,16 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
+ 			[]string{"<li>Vocabulary list item</li>"},
+ 			[]string{"<!-- wp:list-item ", "<li>Vocabulary list item</li>"},
+ 		},
++		design.NodeDescriptionList: {
++			design.Node{Type: design.NodeDescriptionList, Props: map[string]string{"descriptionLayout": "columns"}, Children: []design.Node{pair}},
++			[]string{"<dl", "<dt>Example term</dt>", "Example definition"},
++			[]string{"<!-- wp:group ", "studiora-definition-row", "<strong>Example term</strong>", "Example definition"},
++		},
++		design.NodeDescriptionItem: {
++			pair,
++			[]string{"<dt>Example term</dt>", "Example definition"},
++			[]string{"<!-- wp:group ", "studiora-definition-row", "<strong>Example term</strong>", "Example definition"},
++		},
+ 		design.NodeQuote: {
+ 			design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "Vocabulary quotation", "cite": "Vocabulary citation"}},
+ 			[]string{`<blockquote class="quote"`, "Vocabulary quotation</p>", "<cite>Vocabulary citation</cite>"},
+@@ -365,6 +376,7 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
+ 					}
+ 					src := vocabularySource(t)
+ 					nodePath := placeVocabulary(src.Design, sample.node)
++					*src.Design = src.Design.ForWrite()
+ 					out := compile(t, target, src)
+ 					if reportedNode(target, src, nodePath, string(kind)) {
+ 						return
