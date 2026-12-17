@@ -567,6 +567,7 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .brand { display: flex; align-items: center; gap: 8px; font-family: "Montserrat", "Segoe UI", "Noto Sans", sans-serif; letter-spacing: .02em; }
 .brand img, .quickbar .app-icon, .about-brand img { flex: none; }
 .quickbar .title { display: flex; align-items: center; gap: 6px; }
+.studio-project-loading { flex: 0 0 34px; }
 .about-brand { display: flex; align-items: center; gap: 12px; }
 .ribbon-tabs .ribbon-help { width: 22px; height: 22px; padding: 0; margin: 0 4px 3px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--brand-cobalt); font-weight: 700; line-height: 1; align-self: center; }
 .ribbon-tabs .ribbon-help:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }

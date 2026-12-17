@@ -66,9 +66,30 @@ test("announces interrupted copies, dismisses without deletion, and saves only o
   await expect(review).toBeEnabled();
   await review.click();
   await expect(canvas.getByRole("heading", { name: expected, exact: true })).toBeVisible();
-  await expect(page.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+  const header = page.locator(".quickbar");
+  const identity = header.locator(".project-identity");
+  const state = header.locator(".project-save-state");
+  await expect(identity.getByText("Native Recovery Notice", { exact: true })).toBeVisible();
+  await expect(state.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+  await expect(header.locator(".project-shortcuts").getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+  const apply = state.getByRole("button", { name: "Save", exact: true });
+  await expect(apply).toBeEnabled();
+  const groupBounds = () => header.evaluate(bar => [...bar.querySelectorAll<HTMLElement>(".project-shortcuts, .project-identity, .project-save-state")].map(el => {
+    const b = el.getBoundingClientRect();
+    return [b.left, b.right, b.top, b.bottom];
+  }));
+  for (const width of [1366, 760]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [shortcuts, title, recovery] = await groupBounds();
+    expect(shortcuts[1]).toBeLessThanOrEqual(title[0]);
+    expect(title[1]).toBeLessThanOrEqual(recovery[0]);
+    expect(recovery[1]).toBeLessThanOrEqual(width);
+    expect(shortcuts[2]).toBeCloseTo(title[2], 1);
+  }
+  const shot = process.env.STUDIORA_HEADER_SCREENSHOT;
+  if (shot) { await page.setViewportSize({ width: 1366, height: 900 }); await header.screenshot({ path: shot }); }
   expect(await getDesign()).toEqual(saved);
-  await page.keyboard.press("Control+s");
+  await apply.click();
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await reload();
   await expect(review).toHaveCount(0);

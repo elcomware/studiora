@@ -2,7 +2,6 @@ import type { PairPlan } from "./columnPairResize";
 import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
 import { changeListLevel, nudgeListItem } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
 import { previewStyleDevice, type InspectorView } from "./styles";
@@ -10,7 +9,7 @@ import { copyNode, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
-import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
+import { FileMenu, LiveQuick, type Pane } from "./FileMenu";
 import type { Guides } from "./Canvas";
 import { readLayoutGuideMargins, type LayoutGuideMargins } from "./layoutGuide";
 import type { ColumnSide } from "./columnSelection";
@@ -87,6 +86,8 @@ const Canvas = lazy(() => import("./Canvas"));
 const ContainerPicker = lazy(() => import("./ContainerPicker"));
 const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog"));
 const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
+const DesktopProjectHeader = lazy(() => import("./DesktopProjectHeader"));
+const PluginStudio = lazy(() => import("./PluginStudio"));
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels"));
 const PageSettings = lazy(() => import("./PageSettings"));
@@ -1264,7 +1265,11 @@ export function Studio(props: StudioProps) {
       </div>
     );
   if (!ws) return <p className="muted studio-error">{text("project.loading")}</p>;
-  if (!doc) return <PluginStudio ws={ws} onBack={props.onBack} />;
+  if (!doc) return (
+    <Suspense fallback={<p className="muted studio-error" role="status">{text("project.loading")}</p>}>
+      <PluginStudio ws={ws} onBack={props.onBack} />
+    </Suspense>
+  );
 
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
@@ -1280,16 +1285,17 @@ export function Studio(props: StudioProps) {
     if (r) edit(r.doc, r.path);
   };
 
-  // The quick actions sit in the desktop title bar; in a browser the
-  // browser is the title bar, so they move to the end of the tab row.
-  const quick = (
+  const saveSlot = <SaveSlot status={status} onReview={openConflict} show={!tool} />;
+  const browserDraftButton = status === "saved" && browserDrafts.length > 0 && (
+    <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
+      {text("studio.reviewBrowserDrafts")}
+    </button>
+  );
+
+  // Keep editing actions stable across save states. The desktop reserves a
+  // separate area for document identity and recovery; the web uses its own tabs.
+  const shortcuts = (
     <>
-      <SaveSlot status={status} onReview={openConflict} show={!tool} />
-      {status === "saved" && browserDrafts.length > 0 && (
-        <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
-          {text("studio.reviewBrowserDrafts")}
-        </button>
-      )}
       <button
         className="icon-button"
         onClick={undo}
@@ -1339,17 +1345,11 @@ export function Studio(props: StudioProps) {
     <AssetsContext.Provider value={assets}>
       <div className="studio">
         {browser === false && (
-          <header className="quickbar">
-            <BackButton onBack={props.onBack} />
-            {quick}
-            <div className="grow title">
-              <img className="app-icon" src={brandMark} alt="" height={16} />
-              <strong>{ws.manifest.name}</strong> <span className="muted">— Studiora</span>
-            </div>
-            <span className="badge" title={text("studio.homeCMSHint")}>
-              {home?.name ?? ws.manifest.target}
-            </span>
-          </header>
+          <Suspense fallback={<div className="studio-project-loading" aria-hidden="true" />}>
+            <DesktopProjectHeader name={ws.manifest.name} target={home?.name ?? ws.manifest.target}
+              onBack={props.onBack} shortcuts={shortcuts} status={saveSlot} drafts={browserDraftButton}
+              onSaveRecovered={status === "recovered" && !tool ? requestSave : undefined} />
+          </Suspense>
         )}
         <Ribbon
           tabs={tabs}
@@ -1372,7 +1372,9 @@ export function Studio(props: StudioProps) {
           trailing={
             browser && (
               <div className="quick-inline">
-                {quick}
+                {saveSlot}
+                {browserDraftButton}
+                {shortcuts}
                 <BackButton onBack={props.onBack} />
               </div>
             )
@@ -2106,41 +2108,5 @@ function BackButton(props: { onBack: () => void }) {
     <button className="back" onClick={props.onBack} title={text("studio.backTip")}>
       {text("studio.back")}
     </button>
-  );
-}
-
-// PluginStudio: plugins are code, edited in the user's editor; Studio runs
-// and exports them.
-function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
-  const { text } = useText();
-  const { ws } = props;
-  const [exporting, setExporting] = useState(false);
-  const [liveError, setLiveError] = useState<LiveProblem | null>(null);
-  const live = useLive(ws.dir, setLiveError);
-  const home = ws.targets?.find((t) => t.home);
-  return (
-    <div className="studio plugin">
-      <header className="quickbar">
-        <BackButton onBack={props.onBack} />
-        <strong>{ws.manifest.name}</strong>
-        <span className="badge">{text("studio.pluginBadge", { cms: home?.name ?? ws.manifest.target })}</span>
-        <div className="grow" />
-        {home?.live && <LiveButtons live={live} />}
-        <button className="primary" onClick={() => setExporting(true)}>
-          {text("export.title")}
-        </button>
-      </header>
-      {(liveError || live.preparation) && <Suspense fallback={null}>
-          <LiveStatusDialogs live={live} problem={liveError} onDismiss={() => setLiveError(null)} />
-        </Suspense>}
-      <main className="plugin-body">
-        <h1>{text("studio.plugin")}</h1>
-        <p>{text("studio.pluginHelp", { path: ws.dir + "/plugin", cms: home?.name ?? "CMS" })}</p>
-        <p className="muted">{text("studio.pluginRoadmap")}</p>
-      </main>
-      {exporting && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-        <ExportDialog dir={ws.dir} targets={ws.targets ?? []} dirty={false} onClose={() => setExporting(false)} />
-      </Suspense>}
-    </div>
   );
 }

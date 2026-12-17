@@ -1,0 +1,41 @@
+.studio .studio-project-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: .7rem;
+  min-block-size: 34px;
+  padding: 3px 10px;
+  background: var(--surface);
+  color: var(--text);
+  border-block-end: 1px solid var(--line);
+}
+.studio-project-bar > div { display: flex; align-items: center; min-inline-size: 0; }
+.studio-project-bar .project-shortcuts { gap: .4rem; }
+.studio-project-bar .project-shortcuts .back { white-space: nowrap; }
+.studio-project-bar .project-editing-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-inline-start: .4rem;
+  border-inline-start: 1px solid var(--line);
+}
+.studio-project-bar .project-identity { justify-content: center; gap: .42rem; }
+.studio-project-bar .project-identity strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.studio-project-bar .project-save-state { justify-content: flex-end; gap: .45rem; }
+.studio-project-bar .save-slot .save { justify-content: flex-end; }
+.studio-project-bar .project-target { flex: none; white-space: nowrap; }
+.studio-project-bar .project-recovery-save {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  min-block-size: 24px;
+  color: var(--accent);
+  background: var(--hover);
+  border: 1px solid var(--hover-line);
+  font-weight: 600;
+}
+.studio-project-bar .project-recovery-save:hover:not(:disabled) { background: var(--pressed); }
+@media (max-width: 900px) {
+  .studio-project-bar .project-target { display: none; }
+}

@@ -68,3 +68,17 @@ test("opening a settings dialog keeps the save slot and canvas in the same place
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
   }
 });
+
+test("plugin projects still open their own workspace and export screen", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).first().click();
+  await page.getByRole("radio", { name: "Plugin only", exact: true }).check();
+  await page.getByLabel("Project name", { exact: true }).fill("Fast plugin workspace");
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+  await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?studio=/);
+  await expect(page.getByRole("heading", { name: "Plugin project", exact: true })).toBeVisible();
+  await expect(page.locator(".studio.plugin .quickbar")).toContainText("Fast plugin workspace");
+  await page.getByRole("button", { name: "Export as…", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Export as…", exact: true })).toBeVisible();
+});
