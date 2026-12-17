@@ -1,0 +1,456 @@
+diff --git a/frontend/e2e/measurements.spec.ts b/frontend/e2e/measurements.spec.ts
+index 644cbfc..8432513 100644
+--- a/frontend/e2e/measurements.spec.ts
++++ b/frontend/e2e/measurements.spec.ts
+@@ -590,3 +590,57 @@ test("distributes only the selected columns and keeps the other width", async ({
+     await visitor.close();
+   }
+ });
++
++test("copies an exact column width only when the row can fit it", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Copy column width");
++  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
++  const cells = row.locator(":scope > .column");
++  await row.evaluate(el => (el as HTMLElement).click());
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
++  const read = (columns: Locator) => columns.evaluateAll(els => els.map(el => (el as HTMLElement).style.getPropertyValue("--basis").trim()));
++  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
++  const content = await cells.allTextContents();
++  await page.getByRole("tab", { name: "Container", exact: true }).click();
++  await page.locator('[data-command="copy-column-width"]').click();
++  const dialog = page.getByRole("dialog", { name: "Copy column width", exact: true });
++  const source = dialog.getByRole("combobox", { name: "Copy from", exact: true });
++  const apply = dialog.getByRole("button", { name: "Copy width", exact: true });
++  await source.selectOption({ label: "Column 2, 50%" });
++  await dialog.getByRole("checkbox", { name: "Column 1, 25%", exact: true }).check();
++  await expect(dialog.getByText("This width cannot fit those columns.", { exact: false })).toBeVisible();
++  await expect(apply).toBeDisabled();
++  await source.selectOption({ label: "Column 1, 25%" });
++  await dialog.getByRole("checkbox", { name: "Column 2, 50%", exact: true }).check();
++  await expect(apply).toBeDisabled();
++  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
++  await dialog.getByRole("checkbox", { name: "Adjust the other column widths to keep the row full", exact: true }).check();
++  await expect(dialog.getByRole("listitem")).toHaveText(["Column 2, 25%", "Column 3, 50%"]);
++  await apply.click();
++  await expect.poll(() => read(cells)).toEqual(["25%", "25%", "50%"]);
++  expect(await cells.allTextContents()).toEqual(content);
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect.poll(() => read(cells)).toEqual(["25%", "25%", "50%"]);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect.poll(() => read(cells)).toEqual(["25%", "25%", "50%"]);
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await output.getByRole("radio", { name: /^Static HTML/ }).check();
++  await output.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(output.locator("code", { hasText: "copy-column-width-html-site-0.1.0.zip" })).toBeVisible();
++  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const exported = await visitor.newPage();
++    await exported.goto("/__e2e__/copy-column-width/");
++    await expect.poll(() => read(exported.locator(".content > .columns > .column"))).toEqual(["25%", "25%", "50%"]);
++  } finally {
++    await visitor.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 021c0e2..c6698fb 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -195,6 +195,12 @@ assert.match(postID, /^\d+$/);
+       assert.equal(desktop.scrolls, false);
+       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
+     };
++    const assertCopiedWidths = async text => {
++      const row = visitor.locator("#fresh-copied-widths.wp-block-columns");
++      await row.waitFor({ state: "visible" });
++      const actual = await row.evaluate(el => [...el.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()]));
++      assert.deepEqual(actual, [["25%", "Copied width source"], ["25%", text], ["50%", "Opt-in balanced width"]]);
++    };
+     const assertDistributedWidths = async text => {
+       const row = visitor.locator("#fresh-distributed-widths.wp-block-columns");
+       await row.waitFor({ state: "visible" });
+@@ -259,6 +265,7 @@ assert.match(postID, /^\d+$/);
+     await assertNativePhonePairs("First native pair");
+     await assertNativePhoneScroll("First native scrolling card");
+     await assertDistributedWidths("First distributed native column");
++    await assertCopiedWidths("Copied width destination");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+@@ -474,6 +481,13 @@ assert.match(postID, /^\d+$/);
+         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
+       }
+       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
++      const copied = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-copied-widths");
++      if (!copied?.isValid || copied.innerBlocks.length !== 3 ||
++        !copied.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
++          cell.attributes.width === ["25%", "25%", "50%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
++        throw Error("Copied widths did not retain native editable Columns.");
++      }
++      actions.updateBlockAttributes(copied.innerBlocks[1].innerBlocks[0].clientId, { content: rich("Edited copied width destination") });
+       const distributed = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-distributed-widths");
+       if (!distributed?.isValid || distributed.innerBlocks.length !== 3 ||
+         !distributed.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+@@ -660,6 +674,8 @@ assert.match(postID, /^\d+$/);
+     await assertNativePhonePairs("Edited first native pair");
+     await assertNativePhoneScroll("Edited first native scrolling card");
+     await assertDistributedWidths("Edited first distributed native column");
++    await assertCopiedWidths("Edited copied width destination");
++    console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");
+     console.log("Stock WordPress kept distributed native widths and the unselected column before and after save.");
+     console.log("Stock WordPress kept keyboard-scrolling phone columns and native desktop widths before and after save.");
+     console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 1602f72..fb18d33 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -12,6 +12,7 @@ const captions: Record<string, string> = {
+ 
+   "Add column before": "Ajouter une colonne avant",
+   "Distribute column widths": "Répartir la largeur des colonnes",
++  "Copy column width": "Copier la largeur d’une colonne",
+   "Add column after": "Ajouter une colonne après",
+   "Limit: 12 columns": "Limite : 12 colonnes",
+ 
+diff --git a/frontend/src/studio/ColumnDistributionDialog.tsx b/frontend/src/studio/ColumnDistributionDialog.tsx
+index e1da335..c562b74 100644
+--- a/frontend/src/studio/ColumnDistributionDialog.tsx
++++ b/frontend/src/studio/ColumnDistributionDialog.tsx
+@@ -1,32 +1,107 @@
+-import { useId, useState } from "react";
++import { useId, useMemo, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { ToolDialog } from "./ToolDialog";
+-import { distributedWidths, type DistributionPlan } from "./columnDistribution";
++import { commitColumnWidths, copiedColumnWidths, distributedWidths, planColumnDistribution } from "./columnDistribution";
++import { getNode, sameNode, type Doc } from "./doc";
+ 
+-export function ColumnDistributionDialog({ plan, stale, onCancel, onApply }: {
+-  plan: DistributionPlan; stale: boolean; onCancel: () => void;
+-  onApply: (selected: number[]) => void;
++const copyLabels = {
++  en: {
++    title: "Copy column width",
++    hint: "Copy one exact percentage to other columns in this row.",
++    source: "Copy from",
++    pickSource: "Choose a column",
++    targets: "Copy to",
++    balance: "Adjust the other column widths to keep the row full",
++    overflow: "This width cannot fit those columns. Choose a narrower source or fewer destinations.",
++    same: "The selected columns already use this width.",
++    preview: "Widths that will change:",
++    apply: "Copy width",
++  },
++  fr: {
++    title: "Copier la largeur d’une colonne",
++    hint: "Copiez un pourcentage exact vers les autres colonnes de cette rangée.",
++    source: "Copier depuis",
++    pickSource: "Choisir une colonne",
++    targets: "Copier vers",
++    balance: "Ajuster la largeur des autres colonnes pour garder la rangée pleine",
++    overflow: "Cette largeur ne peut pas convenir à ces colonnes. Choisissez une source plus étroite ou moins de destinations.",
++    same: "Les colonnes sélectionnées ont déjà cette largeur.",
++    preview: "Largeurs qui seront modifiées :",
++    apply: "Copier la largeur",
++  },
++} as const;
++
++export type ColumnWidthMode = "distribute" | "copy";
++export type ColumnWidthRequest = { doc: Doc; path: string; mode: ColumnWidthMode };
++
++export function ColumnDistributionDialog({ request, current, latest, onCancel, onCommit }: {
++  request: ColumnWidthRequest; current: Doc; latest: () => Doc | null;
++  onCancel: () => void; onCommit: (doc: Doc, path: string) => void;
+ }) {
+-  const id = useId();
++  const id = useId(), { text, number } = useText();
+   const [selected, setSelected] = useState<number[]>([]);
+-  const { text, number } = useText();
+-  return <ToolDialog title={text("columnDistribution.title")} hint={text("columnDistribution.hint")} size="compact"
++  const [source, setSource] = useState(-1);
++  const [balance, setBalance] = useState(false);
++  const [rejected, setRejected] = useState(false);
++  const { doc, path, mode } = request;
++  const copy = mode === "copy";
++  const copyText = copyLabels[number.resolvedOptions().locale.startsWith("fr") ? "fr" : "en"];
++  const plan = useMemo(() => planColumnDistribution(doc, path), [doc, path]);
++  const stale = rejected || !!plan && !sameNode(getNode(current, path), plan.original);
++  const evaluateCopy = plan && copy ? copiedColumnWidths(plan, source, selected, balance) : null;
++  const widths = !plan ? null : copy ? (evaluateCopy?.kind === "ready" ? evaluateCopy.widths : null) :
++    distributedWidths(plan, selected);
++  const percentage = new Intl.NumberFormat(number.resolvedOptions().locale, { style: "percent", maximumFractionDigits: 3 });
++  const label = (value: number, index: number) => text("columnDistribution.numbered", {
++    column: number.format(index + 1), width: percentage.format(value / 100_000),
++  });
++  const apply = () => {
++    if (!plan || stale || !widths) return;
++    const live = latest(), now = live && planColumnDistribution(live, path);
++    if (!live || !now || !sameNode(now.original, plan.original)) { setRejected(true); return; }
++    onCommit(commitColumnWidths(live, now, widths), path);
++  };
++  return <ToolDialog title={copy ? copyText.title : text("columnDistribution.title")}
++    hint={copy ? copyText.hint : text("columnDistribution.hint")} size="compact"
+     icon="columns" focusId={`${id}-cancel`} onClose={onCancel} actions={<>
+       <button id={`${id}-cancel`} type="button" onClick={onCancel}>{text("common.cancel")}</button>
+-      <button type="button" className="primary" disabled={stale || !distributedWidths(plan, selected)}
+-        onClick={() => onApply(selected)}>{text("columnDistribution.apply")}</button>
++      <button type="button" className="primary" disabled={stale || !widths} onClick={apply}>
++        {copy ? copyText.apply : text("columnDistribution.apply")}
++      </button>
+     </>}>
+-    {stale ? <p role="alert">{text("inspector.mergeColumnsStale")}</p> :
+-      <fieldset className="choices">
+-        <legend>{text("columnDistribution.pick")}</legend>
++    {stale ? <p role="alert">{text("inspector.mergeColumnsStale")}</p> : !plan ?
++      <p>{text("columnDistribution.unsupported")}</p> : <>
++      {copy && <label className="field compact" htmlFor={`${id}-source`}>
++        {copyText.source}
++        <select id={`${id}-source`} value={String(source)} onChange={event => {
++          const next = Number(event.target.value);
++          setSource(next); setSelected(values => values.filter(i => i !== next)); setBalance(false);
++        }}>
++          <option value="-1">{copyText.pickSource}</option>
++          {plan.widths.map((value, index) => <option key={index} value={index}>{label(value, index)}</option>)}
++        </select>
++      </label>}
++      <fieldset className="choices" disabled={copy && source < 0}>
++        <legend>{copy ? copyText.targets : text("columnDistribution.pick")}</legend>
+         {plan.widths.map((value, index) => <label className="choice" key={index}>
+-          <input type="checkbox" checked={selected.includes(index)} onChange={event =>
+-            setSelected(event.target.checked ? [...selected, index] : selected.filter(value => value !== index))} />
+-          {text("columnDistribution.numbered", {
+-            column: number.format(index + 1),
+-            width: new Intl.NumberFormat(number.resolvedOptions().locale, { style: "percent", maximumFractionDigits: 3 }).format(value / 100_000),
+-          })}
++          <input type="checkbox" checked={selected.includes(index)} disabled={copy && source === index} onChange={event => {
++            setSelected(event.target.checked ? [...selected, index] : selected.filter(value => value !== index));
++            setBalance(false);
++          }} />
++          {label(value, index)}
+         </label>)}
+-      </fieldset>}
++      </fieldset>
++      {copy && (evaluateCopy?.kind === "balance" || balance) &&
++        <label className="choice">
++          <input type="checkbox" checked={balance} onChange={e => setBalance(e.target.checked)} />
++          {copyText.balance}
++        </label>}
++      {evaluateCopy?.kind === "overflow" && <p role="status">{copyText.overflow}</p>}
++      {evaluateCopy?.kind === "same" && <p role="status">{copyText.same}</p>}
++      {copy && widths && <div role="status">
++        <p>{copyText.preview}</p>
++        <ul>{widths.flatMap((value, i) => value === plan.widths[i] ? [] : [<li key={i}>{label(value, i)}</li>])}</ul>
++      </div>}
++    </>}
+   </ToolDialog>;
+ }
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index d0280c2..d9ec7f0 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1,5 +1,5 @@
+ import type { PairPlan } from "./columnPairResize";
+-import type { DistributionPlan } from "./columnDistribution";
++import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
+ import { changeListLevel } from "./listEditing";
+ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import brandMark from "../assets/studiora-mark.png";
+@@ -825,15 +825,10 @@ export function Studio(props: StudioProps) {
+     }
+   }, [caption, edit, text]);
+ 
+-  const [columnDistribution, setColumnDistribution] = useState<DistributionPlan | null>(null);
+-  const openColumnDistribution = useCallback(async (path: string) => {
+-    if (trayWriting.current) return;
+-    const { planColumnDistribution } = await import("./columnDistribution");
+-    const current = docRef.current;
+-    const plan = current && planColumnDistribution(current, path);
+-    if (plan) setColumnDistribution(plan);
+-    else setMessage(text("columnDistribution.unsupported"));
+-  }, [text]);
++  const [columnDistribution, setColumnDistribution] = useState<ColumnWidthRequest | null>(null);
++  const openColumnDistribution = useCallback((path: string, mode: ColumnWidthMode) => {
++    if (docRef.current && !trayWriting.current) setColumnDistribution({ doc: docRef.current, path, mode });
++  }, []);
+ 
+   const deletingNode = useRef(false);
+   const [columnRemoval, setColumnRemoval] = useState<ColumnRemoval | null>(null);
+@@ -1677,16 +1672,10 @@ export function Studio(props: StudioProps) {
+           }} />}
+         {columnDistribution && (
+           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+-            <ColumnDistributionDialog plan={columnDistribution}
+-              stale={!sameNode(getNode(doc, columnDistribution.path), columnDistribution.original)}
+-              onCancel={() => setColumnDistribution(null)}
+-              onApply={async (indices) => {
+-                const { distributeColumnWidths } = await import("./columnDistribution");
+-                const current = docRef.current;
+-                const next = current && distributeColumnWidths(current, columnDistribution, indices);
+-                if (!next) { setMessage(text("canvas.selectionChanged")); return; }
++            <ColumnDistributionDialog request={columnDistribution} current={doc} latest={() => docRef.current}
++              onCancel={() => setColumnDistribution(null)} onCommit={(next, path) => {
+                 setColumnDistribution(null);
+-                edit(next, columnDistribution.path);
++                edit(next, path);
+               }} />
+           </Suspense>
+         )}
+diff --git a/frontend/src/studio/columnDistribution.test.ts b/frontend/src/studio/columnDistribution.test.ts
+index b4fd8e5..6ffef58 100644
+--- a/frontend/src/studio/columnDistribution.test.ts
++++ b/frontend/src/studio/columnDistribution.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from "vitest";
+-import { distributeColumnWidths, planColumnDistribution } from "./columnDistribution";
++import { copiedColumnWidths, distributeColumnWidths, planColumnDistribution } from "./columnDistribution";
+ import { getNode, type DNode, type Doc } from "./doc";
+ 
+ const path = "page:home/0";
+@@ -47,3 +47,23 @@ describe("distributing selected column widths", () => {
+     expect(planColumnDistribution(before,path)).toBeNull();
+   });
+ });
++
++describe("copying a column's exact width", () => {
++  it("keeps unselected widths when the selected targets already total the copied shares", () => {
++    const plan = planColumnDistribution(fixture(["20%","15%","25%","40%"]), path)!;
++    expect(copiedColumnWidths(plan, 0, [1,2], false)).toEqual({ kind: "ready", widths: [20000,20000,20000,40000] });
++  });
++  it("requires explicit remaining-column balance when there is a difference", () => {
++    const plan = planColumnDistribution(fixture(["25%","50%","25%"]), path)!;
++    expect(copiedColumnWidths(plan, 0, [1], false)).toEqual({ kind: "balance" });
++    expect(copiedColumnWidths(plan, 0, [1], true)).toEqual({ kind: "ready", widths: [25000,25000,50000] });
++    expect(copiedColumnWidths(plan, 0, [2], false)).toEqual({ kind: "same" });
++    expect(copiedColumnWidths(plan, 1, [0], true)).toEqual({ kind: "overflow" });
++  });
++  it("never normalizes an incompatible all-selected copy or accepts malformed selections", () => {
++    const plan = planColumnDistribution(fixture(["25%","50%","25%"]), path)!;
++    expect(copiedColumnWidths(plan, 0, [1,2], true)).toEqual({ kind: "overflow" });
++    expect(copiedColumnWidths(plan, 0, [0,1], true)).toEqual({ kind: "select" });
++    expect(copiedColumnWidths(plan, 0, [1,1], true)).toEqual({ kind: "select" });
++  });
++});
+diff --git a/frontend/src/studio/columnDistribution.ts b/frontend/src/studio/columnDistribution.ts
+index dbbc7b6..f1fea22 100644
+--- a/frontend/src/studio/columnDistribution.ts
++++ b/frontend/src/studio/columnDistribution.ts
+@@ -27,14 +27,48 @@ export function distributedWidths(plan: DistributionPlan, selected: readonly num
+   return next.some((value, i) => value !== plan.widths[i]) ? next : null;
+ }
+ 
+-export function distributeColumnWidths(doc: Doc, plan: DistributionPlan, selected: readonly number[]): Doc | null {
+-  const current = planColumnDistribution(doc, plan.path);
+-  if (!current || !sameNode(current.original, plan.original)) return null;
+-  const result = distributedWidths(current, selected);
+-  if (!result) return null;
++export function copiedColumnWidths(plan: DistributionPlan, source: number, targets: readonly number[], balance: boolean):
++  { kind: "ready"; widths: number[] } | { kind: "select" | "same" | "balance" | "overflow" } {
++  const valid = (i: number) => Number.isInteger(i) && i >= 0 && i < plan.widths.length;
++  const picked = new Set(targets);
++  if (!valid(source) || !picked.size || picked.size !== targets.length ||
++      picked.has(source) || targets.some(i => !valid(i))) return { kind: "select" };
++  const value = plan.widths[source], next = [...plan.widths];
++  let delta = 0;
++  for (const i of picked) {
++    delta += value - plan.widths[i];
++    next[i] = value;
++  }
++  if (!next.some((width, i) => width !== plan.widths[i])) return { kind: "same" };
++  if (delta === 0) return { kind: "ready", widths: next };
++  const remaining = next.map((_, i) => i).filter(i => i !== source && !picked.has(i));
++  const total = remaining.reduce((sum, i) => sum + next[i], 0);
++  const available = total - delta;
++  if (!remaining.length || available < remaining.length) return { kind: "overflow" };
++  if (!balance) return { kind: "balance" };
++  let applied = 0;
++  const fraction = remaining.map(i => {
++    const numerator = available * next[i];
++    next[i] = Math.floor(numerator / total);
++    applied += next[i];
++    return { i, remainder: numerator % total };
++  }).sort((a, b) => b.remainder - a.remainder || a.i - b.i);
++  for (let j = 0; j < available - applied; j++) next[fraction[j].i] += 1;
++  if (next.some(width => width < 1)) return { kind: "overflow" };
++  return { kind: "ready", widths: next };
++}
++
++export function commitColumnWidths(doc: Doc, current: DistributionPlan, result: readonly number[]): Doc {
+   return updateNode(doc, current.path, row => ({
+     ...row,
+     children: row.children!.map((cell, i) => current.widths[i] === result[i] ? cell :
+       { ...cell, props: { ...cell.props, width: `${result[i] / 1000}%` } }),
+   }));
+ }
++
++export function distributeColumnWidths(doc: Doc, plan: DistributionPlan, selected: readonly number[]): Doc | null {
++  const current = planColumnDistribution(doc, plan.path);
++  if (!current || !sameNode(current.original, plan.original)) return null;
++  const result = distributedWidths(current, selected);
++  return result ? commitColumnWidths(doc, current, result) : null;
++}
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index baec113..6c58488 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -84,7 +84,7 @@ export type TabContext = {
+   insertElement: (type: string, overrides?: Record<string, string>) => void;
+   addColumnAt?: (path: string, side: ColumnSide) => void;
+   addRowAt?: (path: string, side: RowSide) => void;
+-  openColumnDistribution?: (row: string) => void;
++  openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
+   openContainers: (columnsOnly: boolean, anchor?: string) => void;
+   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
+   // R23: the copied element, if any; copy the selection; paste after it.
+@@ -2071,10 +2071,12 @@ export function studioTabs(ctx: TabContext): Tab[] {
+         rowsCmd(ctx),
+         ...adjacentColumns,
+         ...adjacentRows,
+-        ...(row.startsWith("page:") && ctx.openColumnDistribution && (getNode(ctx.doc, row)?.children?.length ?? 0) > 1 ? [{
+-          id: "distribute-column-widths", label: "Distribute column widths", icon: "columns" as const, small: true,
+-          run: () => ctx.openColumnDistribution?.(row),
+-        }] : []),
++        ...(row.startsWith("page:") && ctx.openColumnDistribution && (getNode(ctx.doc, row)?.children?.length ?? 0) > 1 ?
++          (["distribute", "copy"] as const).map(mode => ({
++            id: mode === "copy" ? "copy-column-width" : "distribute-column-widths",
++            label: mode === "copy" ? "Copy column width" : "Distribute column widths",
++            icon: "columns" as const, small: true, run: () => ctx.openColumnDistribution?.(row, mode),
++          })) : []),
+         {
+           id: "select-container",
+           label: "Select page container",
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 1dad9c3..1a39236 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -136,6 +136,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/phone-pairs-policy/", serveStaticFixtureExport(parent, "phone-pairs-policy", "/__e2e__/phone-pairs-policy", ""))
+ 	mux.HandleFunc("/__e2e__/phone-scroll-policy/", serveStaticFixtureExport(parent, "phone-scroll-policy", "/__e2e__/phone-scroll-policy", ""))
+ 	mux.HandleFunc("/__e2e__/distribute-column-widths/", serveStaticFixtureExport(parent, "distribute-column-widths", "/__e2e__/distribute-column-widths", ""))
++	mux.HandleFunc("/__e2e__/copy-column-width/", serveStaticFixtureExport(parent, "copy-column-width", "/__e2e__/copy-column-width", ""))
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index f796a98..30a202d 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -291,6 +291,11 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
+ 		}},
++		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-copied-widths"}, Children: []design.Node{
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width source"}}}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width destination"}}}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Opt-in balanced width"}}}},
++		}},
+ 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-distributed-widths"}, Children: []design.Node{
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First distributed native column"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second distributed native column"}}}},
