@@ -46,7 +46,14 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   const tablet = page.locator('.inspector [data-breakpoint="tablet"]');
   await expect(tablet).toBeHidden();
   await expect(tablet).toHaveAttribute("aria-pressed", "false");
-  await page.locator('[data-command="box-devices"]').click();
+  const openResponsiveStyles = async () => {
+    const command = page.locator('[data-command="box-devices"]');
+    if (!await command.isVisible()) {
+      await page.getByRole("button", { name: "Par appareil", exact: true }).click();
+    }
+    await command.click();
+  };
+  await openResponsiveStyles();
   const allSizes = page.locator('.inspector [data-breakpoint="all"]');
   await expect(allSizes).toBeFocused();
   await expect(allSizes).toHaveAttribute("aria-pressed", "true");
@@ -55,7 +62,7 @@ test("ribbon opens responsive styles in French and inserts rows into the visible
   await expect(mobile).toHaveAccessibleDescription(/Réglages propres à cet appareil/);
   await tablet.click();
   await expect(tablet).toHaveAttribute("aria-pressed", "true");
-  await page.locator('[data-command="box-devices"]').click();
+  await openResponsiveStyles();
   await expect(tablet).toBeFocused();
   await expect(tablet).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("tab", { name: "Conteneur", exact: true }).click();

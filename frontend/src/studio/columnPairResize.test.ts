@@ -84,6 +84,20 @@ describe("adjacent column resizing", () => {
     expect(dragColumnPair(narrow, local, 0, false)).toBe(50000);
   });
 
+  it("snaps to measured physical guides only when they are visible and reachable", () => {
+    const f = fixture(["25%", "50%", "25%"]);
+    const plan = planColumnPair(f.doc, f.path, 1)!;
+    for (const scale of [0.5, 1, 1.5, 2]) {
+      const left = measurePair(plan, ltr[0], ltr[1], "ltr", scale)!;
+      const right = measurePair(plan, rtl[0], rtl[1], "rtl", scale)!;
+      expect(dragColumnPair(plan, left, 66 * scale - 3, false, [298])).toBe(59900);
+      expect(dragColumnPair(plan, right, 66 * scale + 3, false, [298])).toBe(40100);
+      expect(dragColumnPair(plan, left, 66 * scale - 3, true, [298])).not.toBe(59900);
+      expect(dragColumnPair(plan, left, 66 * scale + 7, false, [298])).not.toBe(59900);
+      expect(dragColumnPair(plan, left, 900 * scale, false, [1133])).toBe(left.maximum);
+    }
+  });
+
   it("clamps both columns to a visible minimum and rejects overlaps or a mobile stack", () => {
     const f = fixture(["50%", "50%"]);
     const plan = planColumnPair(f.doc, f.path, 0)!;

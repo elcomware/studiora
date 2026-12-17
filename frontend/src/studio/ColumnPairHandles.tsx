@@ -12,6 +12,7 @@ type Gesture = {
   id: number;
   x: number;
   value: number;
+  guideLines?: readonly number[];
   restore: () => void;
 };
 
@@ -31,12 +32,13 @@ function retainBasis(elements: Joint["elements"]): () => void {
   };
 }
 
-export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refresh, fresh, commit }: {
+export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refresh, fresh, commit, guideLines }: {
   doc: Document;
   design: Doc;
   rowPath: string;
   selection: string;
   scale: number;
+  guideLines?: readonly number[];
   refresh: MutableRefObject<(() => void) | undefined>;
   fresh: () => boolean;
   commit: (plan: PairPlan, width: number) => void;
@@ -155,13 +157,13 @@ export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refr
         const handle = event.currentTarget;
         handle.focus({ preventScroll: true });
         handle.setPointerCapture(event.pointerId);
-        gesture.current = { joint, handle, id: event.pointerId, x: event.clientX, value: plan.first, restore: retainBasis(elements) };
+        gesture.current = { joint, handle, id: event.pointerId, x: event.clientX, value: plan.first, guideLines, restore: retainBasis(elements) };
       }}
       onPointerMove={event => {
         const drag = gesture.current;
         if (!drag || drag.id !== event.pointerId) return;
         if (!current.current.fresh()) { finish(false); return; }
-        const value = dragColumnPair(drag.joint.plan, drag.joint.frame, event.clientX - drag.x, event.altKey);
+        const value = dragColumnPair(drag.joint.plan, drag.joint.frame, event.clientX - drag.x, event.altKey, drag.guideLines);
         if (drag.value === value) return;
         drag.value = value;
         drag.joint.elements[0].style.setProperty(basis, `${value / 1000}%`);

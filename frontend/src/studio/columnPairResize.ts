@@ -79,10 +79,23 @@ export function measurePair(plan: PairPlan, a: Box, b: Box, direction: "ltr" | "
 
 const bound = (value: number, { minimum, maximum }: PairFrame) => Math.max(minimum, Math.min(maximum, Math.round(value)));
 
-export function dragColumnPair(plan: PairPlan, frame: PairFrame, dx: number, unsnapped: boolean): number {
+export function dragColumnPair(plan: PairPlan, frame: PairFrame, dx: number, unsnapped: boolean, guides?: readonly number[]): number {
   if (!Number.isFinite(dx) || dx === 0) return plan.first;
   const value = bound(plan.first + dx * frame.direction / frame.scale * plan.total / frame.span, frame);
   if (unsnapped) return value;
+  if (guides?.length) {
+    const target = frame.boundary + dx / frame.scale;
+    let nearest = value, distance = SNAP_RADIUS;
+    for (const line of guides) {
+      const error = Math.abs(line - target) * frame.scale;
+      if (!Number.isFinite(error) || error > distance) continue;
+      const width = Math.round(plan.first + (line - frame.boundary) * frame.direction * plan.total / frame.span);
+      if (width < frame.minimum || width > frame.maximum) continue;
+      nearest = width;
+      distance = error;
+    }
+    return nearest;
+  }
   const candidates = [
     ...[1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4].map(ratio => Math.round(plan.total * ratio)),
     ...Array.from({ length: 11 }, (_, i) => Math.round(ROW * (i + 1) / 12) - plan.prefix),

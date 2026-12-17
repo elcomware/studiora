@@ -135,3 +135,91 @@ test("zoom preserves the desktop document and keeps guides, grid, and ruler alig
     frame.beforeZoom === frame.contentDocument && frame.beforeWidth === frame.contentWindow?.innerWidth
   )).toBe(true);
 });
+
+test("layout columns keep project margins across pages and reload without entering the preview", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await page.goto("/");
+  await createProject(page, "Layout Columns");
+  const iframe = page.locator("iframe.canvas");
+  const canvas = page.frameLocator("iframe.canvas");
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
+  let writes = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
+  });
+  const overlay = page.locator(".canvas-layout-guide");
+  const lines = overlay.locator("[data-layout-guide-line]");
+  const view = () => page.getByRole("tab", { name: "View", exact: true }).click();
+  const toggle = page.getByRole("button", { name: "Layout columns", exact: true });
+  await view();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false", { timeout: 3000 });
+  await expect(toggle).toHaveAttribute("aria-keyshortcuts", "Control+'");
+  await toggle.focus();
+  await page.keyboard.press("Control+Quote");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(lines).toHaveCount(13);
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "48");
+  await expect(overlay).toHaveCSS("pointer-events", "none");
+  await expect(canvas.locator(".canvas-layout-guide")).toHaveCount(0);
+
+  const settings = page.getByRole("button", { name: "Layout margins", exact: true });
+  await settings.click();
+  const dialog = page.getByRole("dialog", { name: "Layout margins", exact: true });
+  await dialog.getByLabel("Desktop margin (px)").fill("72");
+  const mobileMargin = dialog.getByLabel("Mobile margin (px)");
+  await mobileMargin.fill("180");
+  await expect(mobileMargin).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+  await mobileMargin.fill("24");
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "72");
+  await settings.click();
+  await dialog.getByLabel("Desktop margin (px)").fill("96");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "72");
+
+  await page.getByRole("button", { name: "Tablet", exact: true }).first().click();
+  await expect(lines).toHaveCount(9);
+  await page.getByRole("button", { name: "Mobile", exact: true }).first().click();
+  await expect(lines).toHaveCount(5);
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "24");
+  const search = page.getByRole("complementary", { name: "Outline" }).locator("input").first();
+  await search.focus();
+  await page.keyboard.press("Control+Quote");
+  await expect(lines).toHaveCount(5);
+  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "24");
+  await expect(iframe).toBeVisible();
+
+  await page.reload();
+  await expect(lines).toHaveCount(13);
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "72");
+  expect(writes).toBe(0);
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exported.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exported.locator("code", { hasText: "layout-columns-html-site-0.1.0.zip" })).toBeVisible();
+  const guestContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const guest = await guestContext.newPage();
+    await guest.goto("/__e2e__/layout-guide-export/");
+    await expect(guest.getByRole("heading", { name: "What we do" })).toBeVisible();
+    await expect(guest.locator(".canvas-layout-guide, [data-layout-guide-line]")).toHaveCount(0);
+  } finally {
+    await guestContext.close();
+  }
+  await page.keyboard.press("Escape");
+  await view();
+  await toggle.click();
+  await expect(overlay).toHaveCount(0);
+  await page.goto("/");
+  await createProject(page, "Other Layout Columns");
+  await view();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "48");
+});
