@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ModalSurface } from "../ModalSurface";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -23,6 +23,7 @@ export function ToolDialog(props: {
   icon?: IconName;
   stable?: boolean;
   focusId?: string;
+  refocusClose?: boolean;
   onClose: () => void;
   closeDisabled?: boolean;
   status?: ReactNode;
@@ -35,6 +36,9 @@ export function ToolDialog(props: {
   const { text } = useText();
   const hint = props.hint ?? (props.status ? text("tool.autosave") : undefined);
   const label = text("common.close");
+  useLayoutEffect(() => {
+    if (props.refocusClose) document.getElementById(`${id}-close`)?.focus({ preventScroll: true });
+  }, [id, props.refocusClose]);
   return (
     <ModalSurface
       className={`studio-tool-dialog studio-tool-${props.size ?? "standard"}${props.stable ? " studio-tool-stable" : ""}`}

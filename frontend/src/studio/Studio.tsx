@@ -171,7 +171,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; dividerOriginal?: DNode; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; dividerOriginal?: DNode; sectionFlow?: true; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -1823,7 +1823,9 @@ export function Studio(props: StudioProps) {
         {tool && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ToolDialog
-            key={tool.panel}
+            // Preserve the native modal and its original opener through the library handoff.
+            key={tool.sectionFlow ? "section-library" : tool.panel}
+            refocusClose={tool.sectionFlow}
             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
             size={["containers", "hero-patterns", "template-gallery", "section-library", "divider-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
@@ -1917,7 +1919,7 @@ export function Studio(props: StudioProps) {
                 trayBusy={trayBusy} onCommitTray={commitSectionTray}
                 onOpenHeroPatterns={() => {
                   if (!tool.section && tool.pageId && tool.pageId === page?.id)
-                    setTool({ panel: "hero-patterns", pageId: tool.pageId });
+                    setTool({ panel: "hero-patterns", pageId: tool.pageId, sectionFlow: true });
                 }} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
                   const latest = docRef.current;
                   if (trayWriting.current || !latest || !tool.pageId || tool.pageId !== page?.id) return false;

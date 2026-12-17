@@ -253,8 +253,11 @@ test("a new Hero can open the cinematic gallery without uploading or inserting u
   await category.selectOption("faq");
   await expect(launch).toHaveCount(0);
   await category.selectOption("hero");
+  await library.evaluate(dialog => dialog.setAttribute("data-focus-probe", "section-flow"));
   await launch.press("Enter");
   await expect(patterns.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await expect(patterns).toHaveAttribute("data-focus-probe", "section-flow");
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
   const choose = patterns.getByRole("button", { name: /^Cinematic video/ });
   await expect(choose).toBeVisible();
   await expect(library).toBeHidden();
