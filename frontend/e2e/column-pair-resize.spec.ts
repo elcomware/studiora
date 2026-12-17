@@ -185,23 +185,28 @@ test("snaps a dragged shared boundary to the visible layout guide and Alt bypass
   const x = b.x + b.width / 2, y = b.y + b.height / 2;
   const target = (await line.boundingBox())!.x;
   expect(Math.abs(x - target)).toBeGreaterThan(20);
-  const boundary = async () => {
-    const next = (await joint.boundingBox())!;
-    return next.x + next.width / 2;
-  };
+  // Saving and rendering are separate. A stale canvas intentionally drops its
+  // handles; only a present, measured boundary can satisfy either assertion.
+  const atBoundary = (expected: number, matches: (distance: number) => boolean) =>
+    joint.evaluateAll(handles => {
+      if (handles.length !== 1) return null;
+      const { x, width } = handles[0].getBoundingClientRect();
+      return width > 0 ? x + width / 2 : null;
+    }).then(next => next !== null && matches(Math.abs(next - expected)));
+  const withinOnePixel = (distance: number) => distance < 1;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(target + 4, y, { steps: 5 });
-  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
+  await expect.poll(() => atBoundary(target, withinOnePixel), { message: "the visible handle aligns with the guide" }).toBe(true);
   await page.keyboard.down("Alt");
   await page.mouse.move(target + 5, y);
-  await expect.poll(async () => Math.abs(await boundary() - target)).toBeGreaterThan(2);
+  await expect.poll(() => atBoundary(target, distance => distance > 2), { message: "Alt moves the visible handle away from the guide" }).toBe(true);
   await page.keyboard.up("Alt");
   await page.mouse.move(target + 3, y);
-  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
+  await expect.poll(() => atBoundary(target, withinOnePixel), { message: "the visible handle aligns with the guide" }).toBe(true);
   await page.mouse.up();
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
-  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
+  await expect.poll(() => atBoundary(target, withinOnePixel), { message: "the visible handle aligns with the guide" }).toBe(true);
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
-  await expect.poll(async () => Math.abs(await boundary() - x)).toBeLessThan(1);
+  await expect.poll(() => atBoundary(x, withinOnePixel), { message: "Undo restores the original visible boundary" }).toBe(true);
 });
