@@ -7,7 +7,7 @@
 | Chromium 158 | 1 passed; Go TestStudioInBrowser 3.423s |
 | WebKit 27.2 | 1 passed; Go TestStudioInBrowser 4.858s |
 
-1. The outline contains a nested, native list in the authored canvas; the keyboard activates **View → Right to left**, and the toggle accurately reports its pressed state.
+1. The authored canvas contains a nested native list; the keyboard activates **View → Right to left**, and the toggle accurately reports its pressed state.
 2. The nested chevron goes from › to ‹, the native fallback of the optical arrow from → to ←, and the visible optical decoration mirrors with the expected horizontal transform. The nested item box indents from the right rather than left, relative to its containing item.
 3. Both link labels remain in DOM order and the nested link retains its original target. The independent numbered sequence retains the reversed attribute, start 9 and both labels in order. The toggle restores the LTR markers and inset.
 4. Exact saved design JSON read back through the application API is unchanged both with preview on and after switching off. The site remains English/LTR; this is not a site-language or export setting.
