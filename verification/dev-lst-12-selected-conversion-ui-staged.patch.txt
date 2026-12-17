@@ -1,0 +1,613 @@
+diff --git a/frontend/e2e/nested-list.spec.ts b/frontend/e2e/nested-list.spec.ts
+index fe1217a..8561cea 100644
+--- a/frontend/e2e/nested-list.spec.ts
++++ b/frontend/e2e/nested-list.spec.ts
+@@ -164,3 +164,118 @@ test("published RTL list has real nested list markup, a logical marker and no ed
+     await context.close();
+   }
+ });
++
++test("converts a range of native list items without changing their content, layout scope or numbering", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1920, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Selected list conversion proof");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const call = async (method: string, ...args: unknown[]) => {
++    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++    const response = await page.request.post(`/call/${key}`, { data: args });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const { design }: { design: Doc } = await call("LoadWorkspace", id);
++  design.site = { ...design.site, language: "ar", direction: "rtl" };
++  const home = design.pages!.find(p => p.id === "home")!;
++  home.nodes = [
++    { type: "list", props: { ordered: "true", reversed: "true", start: "9", anchor: "native-convert" }, children: [
++      { type: "list-item", props: { text: "First entry" } },
++      { type: "list-item", props: { text: "Second entry", rich: '<strong>Second</strong> entry' } },
++      { type: "list-item", props: { text: "Third entry" }, children: [
++        { type: "list", props: { ordered: "true", start: "5" }, children: [
++          { type: "list-item", props: { text: "Nested link", rich: '<a href="#native-convert">Nested link</a>' } },
++        ] },
++      ] },
++      { type: "list-item", props: { text: "Fourth entry" } },
++      { type: "list-item", props: { text: "Fifth entry" } },
++    ] },
++    { type: "paragraph", props: { text: "Neighbor stays in place" } },
++  ];
++  const saved = await call("SaveDesign", id, design);
++  expect(saved.issues).toEqual([]);
++  expect(saved.saved).toBe(true);
++  await page.reload();
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const original = canvas.locator("ol#native-convert");
++  await expect(original.locator(":scope > li")).toHaveCount(5);
++  await expect(canvas.locator("html")).toHaveAttribute("dir", "rtl");
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  const launch = inspector.getByRole("button", { name: "Change list type…", exact: true });
++  const dialog = page.getByRole("dialog", { name: "Change list type", exact: true });
++  const outline = page.getByRole("complementary", { name: "Outline" });
++  const selectSecond = async (path: string) => {
++    const disclosure = outline.locator(".outline-node-line").filter({
++      has: page.locator(`[data-outline-path="${path}"]`),
++    }).locator("button[aria-expanded]");
++    if (await disclosure.getAttribute("aria-expanded") === "false") await disclosure.press("Enter");
++    await outline.getByRole("button", { name: "List item: Second entry", exact: true }).press("Enter");
++  };
++  await selectSecond("page:home/0");
++  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
++  await launch.press("Enter");
++  await expect(dialog.getByLabel("First item", { exact: true })).toHaveValue("2");
++  await dialog.getByLabel("Last item", { exact: true }).fill("1");
++  await expect(dialog.getByRole("button", { name: "Change to bullets", exact: true })).toBeDisabled();
++  await dialog.getByLabel("Last item", { exact: true }).fill("3");
++  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
++  await expect(dialog).toHaveCount(0);
++  await expect(original.locator(":scope > li")).toHaveCount(5);
++  await launch.click();
++  await dialog.getByLabel("Last item", { exact: true }).fill("3");
++  await expect(dialog.getByRole("status")).toHaveText("This creates 3 lists in the same reading order.");
++  await dialog.getByRole("button", { name: "Change to bullets", exact: true }).click();
++  await expect(dialog).toHaveCount(0);
++  const middle = canvas.locator("ol#native-convert + ul.list");
++  const last = canvas.locator("ol#native-convert + ul.list + ol.list");
++  await expect(original.locator(":scope > li")).toHaveText(["First entry"]);
++  await expect(original).toHaveAttribute("start", "9");
++  await expect(middle.locator(":scope > li")).toHaveCount(2);
++  await expect(middle.locator(":scope > li").first().locator("strong")).toHaveText("Second");
++  await expect(middle.locator("ol")).toHaveAttribute("start", "5");
++  await expect(middle.getByRole("link", { name: "Nested link", exact: true })).toHaveAttribute("href", "#native-convert");
++  await expect(last).toHaveAttribute("start", "6");
++  await expect(last).toHaveAttribute("reversed", "");
++  await expect(last.locator(":scope > li")).toHaveText(["Fourth entry", "Fifth entry"]);
++  await expect(canvas.locator("#native-convert")).toHaveCount(1);
++  await expect(canvas.getByText("Neighbor stays in place", { exact: true })).toBeVisible();
++  await expect(inspector.getByRole("textbox", { name: "Text", exact: true })).toHaveText("Second entry");
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(original.locator(":scope > li")).toHaveCount(5);
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(last).toHaveAttribute("start", "6");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(middle.getByRole("link", { name: "Nested link", exact: true })).toHaveAttribute("href", "#native-convert");
++  await expect(last.locator(":scope > li")).toHaveText(["Fourth entry", "Fifth entry"]);
++  const exported = await call("ExportAs", id, "html");
++  expect(exported.artifacts).toHaveLength(1);
++  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const guest = await context.newPage();
++    await guest.goto("/__e2e__/converted-list/");
++    await expect(guest.locator("html")).toHaveAttribute("dir", "rtl");
++    await expect(guest.locator("ol#native-convert")).toHaveAttribute("start", "9");
++    const guestMiddle = guest.locator("ol#native-convert + ul.list");
++    await expect(guestMiddle.locator(":scope > li")).toHaveCount(2);
++    await expect(guestMiddle.getByRole("link", { name: "Nested link", exact: true })).toHaveAttribute("href", "#native-convert");
++    await expect(guestMiddle.locator("ol")).toHaveAttribute("start", "5");
++    const guestLast = guest.locator("ol#native-convert + ul.list + ol.list");
++    await expect(guestLast).toHaveAttribute("start", "6");
++    await expect(guestLast.locator(":scope > li")).toHaveText(["Fourth entry", "Fifth entry"]);
++    await expect(guest.locator("[data-studiora-list-copy], [contenteditable]")).toHaveCount(0);
++  } finally {
++    await context.close();
++  }
++  await selectSecond("page:home/1");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
++  const frenchInspector = page.getByRole("complementary", { name: "Inspecteur" });
++  await frenchInspector.getByRole("tab", { name: "Contenu", exact: true }).click();
++  await frenchInspector.getByRole("button", { name: "Changer le type de liste…", exact: true }).press("Enter");
++  await expect(page.getByRole("dialog", { name: "Changer le type de liste", exact: true }).getByLabel("Premier élément", { exact: true })).toHaveValue("1");
++});
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 7c0bed6..8a61e79 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -20,6 +20,7 @@ import { structureIcon } from "./Outline";
+ import { Icon } from "./icons";
+ import { describeStructureNode } from "./structureDescription";
+ import { PropertySection } from "./PropertySection";
++import { ListTypeConversion } from "./ListTypeConversion";
+ import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
+ import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
+ import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
+@@ -338,6 +339,9 @@ export function NodeInspector(props: {
+           </div>
+         )}
+         {contentFields.map(renderField)}
++        {node.type === "list-item" && parent?.type === "list" &&
++          <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
++            latestDoc={props.latestDoc} onChange={props.onChange} />}
+         {!ready.boxStyles && columnControls}
+         {ready.s6b && (
+           <>
+diff --git a/frontend/src/studio/ListTypeConversion.tsx b/frontend/src/studio/ListTypeConversion.tsx
+new file mode 100644
+index 0000000..6a57472
+--- /dev/null
++++ b/frontend/src/studio/ListTypeConversion.tsx
+@@ -0,0 +1,118 @@
++import { useId, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { usePrefs } from "../prefs";
++import { getNode, type DNode, type Doc } from "./doc";
++import { applyListTypeChange } from "./listTypeEdit";
++import { planListTypeChange, type ListKind, type ListTypeRefusal } from "./listTypePlan";
++import { ToolDialog } from "./ToolDialog";
++
++// These labels load with the Inspector rather than the startup translation bundle.
++const messages = {
++  en: {
++    launch: "Change list type…", title: "Change list type",
++    hint: "Choose a continuous range. The other items keep their type and order.",
++    first: "First item", last: "Last item", split: "This creates {count} lists in the same reading order.",
++    bullets: "Change to bullets", numbers: "Change to numbers",
++    stale: "The list changed. Close this window and select the item again.",
++    sample: "Review the sample items before changing only part of the list.",
++    "invalid-range": "Choose a valid range in this list.",
++    "unrepresentable-start": "This range would change some of the existing numbers. Choose another range.",
++    "same-type": "These items already use that list type.",
++  },
++  fr: {
++    launch: "Changer le type de liste…", title: "Changer le type de liste",
++    hint: "Choisissez une plage continue. Les autres éléments gardent leur type et leur ordre.",
++    first: "Premier élément", last: "Dernier élément", split: "Les {count} listes conservent le même ordre de lecture.",
++    bullets: "Convertir en liste à puces", numbers: "Convertir en liste numérotée",
++    stale: "La liste a changé. Fermez cette fenêtre et sélectionnez de nouveau l’élément.",
++    sample: "Validez les exemples avant de convertir une partie de la liste.",
++    "invalid-range": "Choisissez une plage valide dans cette liste.",
++    "unrepresentable-start": "Cette plage modifierait certains numéros existants. Choisissez une autre plage.",
++    "same-type": "Ces éléments utilisent déjà ce type de liste.",
++  },
++} as const;
++
++type Refusal = ListTypeRefusal | "stale";
++type Opened = { path: string; snapshot: DNode; item: number };
++
++function parsePosition(text: string): number {
++  return /^[0-9]+$/.test(text) ? Number(text) - 1 : NaN;
++}
++
++export function ListTypeConversion({ path, list, item, doc, latestDoc, onChange }: {
++  path: string;
++  list: DNode;
++  item: number;
++  doc: Doc;
++  latestDoc: () => Doc | null;
++  onChange: (doc: Doc, selected: string) => void;
++}) {
++  const copy = messages[usePrefs().interfaceLocale === "fr" ? "fr" : "en"];
++  const [opened, setOpened] = useState<Opened | null>(null);
++  return (
++    <div className="field">
++      <button type="button" className="btn small" onClick={() => setOpened({ path, snapshot: list, item })}>{copy.launch}</button>
++      {opened && <ConversionDialog opened={opened} doc={doc} copy={copy}
++        onCancel={() => setOpened(null)} latestDoc={latestDoc} onChange={(next, selected) => {
++          setOpened(null);
++          onChange(next, selected);
++        }} />}
++    </div>
++  );
++}
++
++function ConversionDialog({ opened, doc, copy, latestDoc, onCancel, onChange }: {
++  opened: Opened;
++  doc: Doc;
++  copy: typeof messages.en | typeof messages.fr;
++  latestDoc: () => Doc | null;
++  onCancel: () => void;
++  onChange: (doc: Doc, selected: string) => void;
++}) {
++  const { text, number } = useText();
++  const id = useId();
++  const [first, setFirst] = useState(String(opened.item + 1));
++  const [last, setLast] = useState(String(opened.item + 1));
++  const [rejected, setRejected] = useState<Refusal | null>(null);
++  const items = opened.snapshot.children ?? [];
++  const kind: ListKind = opened.snapshot.props?.ordered === "true" ? "bullets" : "numbers";
++  const range = { first: parsePosition(first), last: parsePosition(last), picked: opened.item, kind };
++  const plan = planListTypeChange(opened.snapshot, range);
++  const fresh = getNode(doc, opened.path) === opened.snapshot;
++  const reason = !fresh ? "stale" : rejected ?? (plan.ok ? null : plan.reason);
++  const apply = () => {
++    if (reason) return;
++    const current = latestDoc();
++    const result = current && applyListTypeChange(current, opened.path, opened.snapshot, range);
++    if (result?.ok) onChange(result.doc, result.path);
++    else setRejected(result ? result.reason : "stale");
++  };
++  const preview = (position: number) => {
++    const content = items[position]?.props?.text?.trim();
++    return content ? `${number.format(position + 1)}. ${content.slice(0, 80)}` : null;
++  };
++  return (
++    <ToolDialog title={copy.title} hint={copy.hint} icon="list" size="compact"
++      focusId={`${id}-first`} onClose={onCancel} actions={<>
++        <button type="button" onClick={onCancel}>{text("common.cancel")}</button>
++        <button type="button" className="primary" disabled={reason !== null} onClick={apply}>{copy[kind]}</button>
++      </>}>
++      <label className="field compact" htmlFor={`${id}-first`}>
++        {copy.first}
++        <input id={`${id}-first`} type="number" min={1} max={items.length} step={1} value={first}
++          aria-invalid={reason === "invalid-range"} onChange={e => { setFirst(e.target.value); setRejected(null); }} />
++      </label>
++      {preview(range.first) && <p className="muted small">{preview(range.first)}</p>}
++      <label className="field compact" htmlFor={`${id}-last`}>
++        {copy.last}
++        <input id={`${id}-last`} type="number" min={1} max={items.length} step={1} value={last}
++          aria-invalid={reason === "invalid-range"} onChange={e => { setLast(e.target.value); setRejected(null); }} />
++      </label>
++      {range.first !== range.last && preview(range.last) && <p className="muted small">{preview(range.last)}</p>}
++      {reason ? <p role="status" className="small">{copy[reason]}</p> :
++        plan.ok && plan.sections.length > 1 && <p role="status" className="muted small">
++          {copy.split.replace("{count}", number.format(plan.sections.length))}
++        </p>}
++    </ToolDialog>
++  );
++}
+diff --git a/frontend/src/studio/listTypeEdit.test.ts b/frontend/src/studio/listTypeEdit.test.ts
+new file mode 100644
+index 0000000..9f28362
+--- /dev/null
++++ b/frontend/src/studio/listTypeEdit.test.ts
+@@ -0,0 +1,94 @@
++import { describe, expect, it } from "vitest";
++import { getNode, setProp, type DNode, type Doc, type Page, type Part, type Template } from "./doc";
++import { applyListTypeChange } from "./listTypeEdit";
++import type { ListTypeRange } from "./listTypePlan";
++
++const item = (text: string, children?: DNode[]): DNode => ({ type: "list-item", props: { text }, children });
++const list = (children: DNode[], props: DNode["props"] = {}): DNode => ({ type: "list", props, children });
++const para = (text: string): DNode => ({ type: "paragraph", props: { text } });
++const page = (id: string, ...nodes: DNode[]): Page => ({ id, slug: id, title: id, status: "draft", nodes });
++const document = (p: Page[], parts: Part[] = [], templates: Template[] = []): Doc =>
++  ({ pages: p, parts, templates } as unknown as Doc);
++const middle: ListTypeRange = { first: 1, last: 1, picked: 1, kind: "bullets" };
++
++describe("applyListTypeChange", () => {
++  it("replaces only the one root list with sections, keeps the old undo snapshot and remaps the selected item", () => {
++    const intro = para("intro");
++    const ending = para("end");
++    const ordered = list([item("A"), item("B"), item("C")], { anchor: "source", ordered: "true" });
++    const other = page("other", para("other"));
++    const original = document([page("home", intro, ordered, ending), other]);
++    const result = applyListTypeChange(original, "page:home/1", ordered, middle);
++    expect(result.ok).toBe(true);
++    if (!result.ok) return;
++    expect(result.path).toBe("page:home/2/0");
++    expect(getNode(result.doc, result.path)).toBe(ordered.children?.[1]);
++    expect(getNode(result.doc, "page:home/1")?.props?.anchor).toBe("source");
++    expect(getNode(result.doc, "page:home/3")?.props?.start).toBe("3");
++    expect(getNode(result.doc, "page:home/4")).toBe(ending);
++    expect(getNode(result.doc, "page:home/0")).toBe(intro);
++    expect(result.doc.pages?.[1]).toBe(other);
++    expect(result.doc.parts).toBe(original.parts);
++    expect(result.doc.templates).toBe(original.templates);
++    expect(original.pages?.[0].nodes).toEqual([intro, ordered, ending]);
++  });
++  it("splits exactly the chosen nested list and leaves its owning item and neighboring nested list intact", () => {
++    const inner = list([item("A"), item("B"), item("C")], { ordered: "true", start: "24", reversed: "true" });
++    const before = list([item("Earlier list")]);
++    const nested = item("Parent item", [before, inner]);
++    const after = item("Other root item");
++    const d = document([page("home", list([nested, after]))]);
++    const result = applyListTypeChange(d, "page:home/0/0/1", inner, middle);
++    expect(result.ok).toBe(true);
++    if (!result.ok) return;
++    expect(result.path).toBe("page:home/0/0/2/0");
++    expect(getNode(result.doc, result.path)).toBe(inner.children?.[1]);
++    expect(getNode(result.doc, "page:home/0/0")?.props).toBe(nested.props);
++    expect(getNode(result.doc, "page:home/0/0/0")).toBe(before);
++    expect(getNode(result.doc, "page:home/0/0/3")?.props?.start).toBe("22");
++    expect(getNode(result.doc, "page:home/0/1")).toBe(after);
++    expect(getNode(d, "page:home/0/0/1")).toBe(inner);
++    expect(getNode(d, "page:home/0/0")?.children).toHaveLength(2);
++  });
++  it("supports separate part and template roots without touching unused owner collections", () => {
++    const listA = list([item("first"), item("second"), item("third")], { ordered: "true" });
++    const listB = list([item("one"), item("two"), item("three")], { ordered: "true" });
++    const d = document([page("home")], [{id:"footer", name:"Footer", area:"footer", nodes:[listA]}], [{id:"default", name:"Default", nodes:[listB]}]);
++    const a = applyListTypeChange(d, "part:footer/0", listA, middle);
++    const b = applyListTypeChange(d, "template:default/0", listB, middle);
++    expect(a.ok).toBe(true); expect(b.ok).toBe(true);
++    if (!a.ok || !b.ok) return;
++    expect(a.path).toBe("part:footer/1/0");
++    expect(b.path).toBe("template:default/1/0");
++    expect(getNode(a.doc, a.path)).toBe(listA.children?.[1]);
++    expect(getNode(b.doc, b.path)).toBe(listB.children?.[1]);
++    expect(a.doc.templates).toBe(d.templates);
++    expect(b.doc.parts).toBe(d.parts);
++    expect(a.doc.pages).toBe(d.pages);
++    expect(b.doc.pages).toBe(d.pages);
++  });
++  it("rejects stale snapshots, missing and noncanonical paths, without writing", () => {
++    const items = [item("A"), item("B"), item("C")];
++    const ordered = list(items, { ordered: "true" });
++    const other = list(items, { ordered: "true" });
++    const d = document([page("home", ordered)]);
++    expect(applyListTypeChange(d, "page:home/0", other, middle)).toEqual({ok:false,reason:"stale"});
++    for (const malformed of ["page:home", "page:home/00", "page:home/0/", "page:home/-1", "page:home//"]) {
++      expect(applyListTypeChange(d, malformed, ordered, middle)).toEqual({ok:false,reason:"stale"});
++    }
++    expect(applyListTypeChange(d, "page:missing/0", ordered, middle)).toEqual({ok:false,reason:"stale"});
++    expect(getNode(d, "page:home/0")).toBe(ordered);
++  });
++  it("preserves an intervening edit to a different sibling and refuses a newly written selected item", () => {
++    const ordered = list([item("A"), item("B"), item("C")], { ordered: "true" });
++    const d = document([page("home", para("before"), ordered)]);
++    const independent = setProp(d, "page:home/0", "text", "changed elsewhere");
++    const result = applyListTypeChange(independent, "page:home/1", ordered, middle);
++    expect(result.ok).toBe(true);
++    if (!result.ok) return;
++    expect(getNode(result.doc, "page:home/0")?.props?.text).toBe("changed elsewhere");
++    const written = setProp(d, "page:home/1/1", "text", "new draft");
++    expect(applyListTypeChange(written, "page:home/1", ordered, middle)).toEqual({ok:false,reason:"stale"});
++    expect(getNode(written, "page:home/1/1")?.props?.text).toBe("new draft");
++  });
++});
+diff --git a/frontend/src/studio/listTypeEdit.ts b/frontend/src/studio/listTypeEdit.ts
+new file mode 100644
+index 0000000..6866e65
+--- /dev/null
++++ b/frontend/src/studio/listTypeEdit.ts
+@@ -0,0 +1,69 @@
++import { formatPath, getNode, parsePath, updateNode, type DNode, type Doc } from "./doc";
++import { planListTypeChange, type ListTypeRange, type ListTypeRefusal } from "./listTypePlan";
++
++export type ListTypeEdit =
++  | { ok: true; doc: Doc; path: string }
++  | { ok: false; reason: ListTypeRefusal | "stale" };
++
++const stale = { ok: false, reason: "stale" } as const;
++
++function spliceList(siblings: DNode[], index: number, sections: DNode[]): DNode[] {
++  return [...siblings.slice(0, index), ...sections, ...siblings.slice(index + 1)];
++}
++
++function replaceRoot<T extends { id: string; nodes: DNode[] | null }>(
++  owners: T[] | null, id: string, index: number, snapshot: DNode, sections: DNode[],
++): T[] | null {
++  if (!owners) return null;
++  const ownerIndex = owners.findIndex(owner => owner.id === id);
++  const owner = owners[ownerIndex];
++  const siblings = owner?.nodes;
++  if (!siblings || siblings[index] !== snapshot) return null;
++  const changed = owners.slice();
++  changed[ownerIndex] = { ...owner, nodes: spliceList(siblings, index, sections) };
++  return changed;
++}
++
++// Apply against the current immutable document using the parent list reference
++// captured when the tool opened. New edits to that list or a moved path are
++// stale; a disjoint edit can stay. The caller commits the returned Doc once.
++export function applyListTypeChange(doc: Doc, listPath: string, snapshot: DNode, range: ListTypeRange): ListTypeEdit {
++  const where = parsePath(listPath);
++  if (!where?.indexes.length || formatPath(where) !== listPath || getNode(doc, listPath) !== snapshot) return stale;
++  const plan = planListTypeChange(snapshot, range);
++  if (!plan.ok) return plan;
++
++  const parentIndexes = where.indexes.slice(0, -1);
++  const listIndex = where.indexes[where.indexes.length - 1];
++  let next: Doc;
++  if (parentIndexes.length) {
++    const parentPath = formatPath({ ...where, indexes: parentIndexes });
++    const parent = getNode(doc, parentPath);
++    const siblings = parent?.children;
++    if (!siblings || siblings[listIndex] !== snapshot) return stale;
++    next = updateNode(doc, parentPath, owner => ({ ...owner, children: spliceList(siblings, listIndex, plan.sections) }));
++  } else {
++    switch (where.scope) {
++      case "page": {
++        const pages = replaceRoot(doc.pages, where.id, listIndex, snapshot, plan.sections);
++        if (!pages) return stale;
++        next = { ...doc, pages };
++        break;
++      }
++      case "part": {
++        const parts = replaceRoot(doc.parts, where.id, listIndex, snapshot, plan.sections);
++        if (!parts) return stale;
++        next = { ...doc, parts };
++        break;
++      }
++      case "template": {
++        const templates = replaceRoot(doc.templates, where.id, listIndex, snapshot, plan.sections);
++        if (!templates) return stale;
++        next = { ...doc, templates };
++        break;
++      }
++    }
++  }
++  const [sectionIndex, itemIndex] = plan.selection;
++  return { ok: true, doc: next, path: formatPath({ ...where, indexes: [...parentIndexes, listIndex + sectionIndex, itemIndex] }) };
++}
+diff --git a/frontend/src/studio/listTypePlan.test.ts b/frontend/src/studio/listTypePlan.test.ts
+new file mode 100644
+index 0000000..ba38067
+--- /dev/null
++++ b/frontend/src/studio/listTypePlan.test.ts
+@@ -0,0 +1,80 @@
++import { describe, expect, it } from "vitest";
++import type { DNode } from "./doc";
++import { planListTypeChange } from "./listTypePlan";
++
++const item = (text: string, rich = "", children?: DNode[]): DNode => ({
++  type: "list-item", props: rich ? { text, rich } : { text }, ...(children ? { children } : {}),
++});
++const list = (children: DNode[], props: DNode["props"] = {}): DNode => ({ type: "list", props, children });
++const labels = (n: DNode) => n.children?.map(x => x.props?.text);
++const start = (n: DNode) => n.props?.start ?? "(default)";
++
++describe("planListTypeChange", () => {
++  it("slices only one native list, preserves actual nested items and gives the original anchor to the first segment only", () => {
++    const rich = item("Repeated", '<a href="#original"><strong>Repeated</strong></a>', [
++      list([item("Nested")], {ordered: "true", start: "5"}),
++    ]);
++    const original = list([item("A"), rich, item("Repeated"), item("D"), item("E")],
++      { anchor: "original", ordered: "true", reversed: "true", start: "9", numberStyle: "upper-roman", listColumns: "2" });
++    const snapshot = structuredClone(original);
++    const result = planListTypeChange(original, { first: 1, last: 2, picked: 2, kind: "bullets" });
++    expect(result.ok).toBe(true);
++    if (!result.ok) return;
++    expect(result.sections.map(labels)).toEqual([["A"], ["Repeated", "Repeated"], ["D", "E"]]);
++    expect(result.sections.map(start)).toEqual(["9", "(default)", "6"]);
++    expect(result.sections.map(x => x.props?.anchor ?? null)).toEqual(["original", null, null]);
++    expect(result.sections.map(x => x.props?.reversed ?? null)).toEqual(["true", null, "true"]);
++    expect(result.sections.map(x => x.props?.listColumns)).toEqual(["2", "2", "2"]);
++    expect(result.sections[1].children?.[0]).toBe(rich);
++    expect(result.selection).toEqual([1, 1]);
++    expect(original).toEqual(snapshot);
++  });
++
++  it("calculates a reversed default from the original item count, including the first and last choices", () => {
++    const original = list(["A","B","C","D","E"].map(x => item(x)), { ordered: "true", reversed: "true", anchor: "original" });
++    const a = planListTypeChange(original, {first: 0, last: 0, picked: 0, kind: "bullets"});
++    const b = planListTypeChange(original, {first: 4, last: 4, picked: 2, kind: "bullets"});
++    expect(a.ok).toBe(true); expect(b.ok).toBe(true);
++    if (!a.ok || !b.ok) return;
++    expect(a.sections.map(start)).toEqual(["(default)", "(default)"]);
++    expect(a.sections[1].children).toHaveLength(4); // default reversed therefore starts at 4.
++    expect(a.sections[0].props?.anchor).toBe("original");
++    expect(b.sections.map(start)).toEqual(["5", "(default)"]);
++    expect(b.selection).toEqual([1, 0]);
++  });
++
++  it("starts only the new partial numbered run at 1 instead of inheriting dormant numbering", () => {
++    const original = list(["A","B","C"].map(x => item(x)), { start: "40", reversed: "true", numberStyle: "upper-roman", marker: "circle" });
++    const a = planListTypeChange(original, {first: 1, last: 1, picked: 1, kind: "numbers"});
++    expect(a.ok).toBe(true); if (!a.ok) return;
++    expect(a.sections[1].props).toEqual({ ordered: "true", marker: "circle" });
++    expect(a.sections[0].props).toEqual(original.props);
++    expect(a.sections[2].props).toEqual(original.props);
++  });
++
++  it("uses current whole-list semantics without splitting or deleting dormant settings", () => {
++    const original = list([item("A"), item("B")], { anchor: "whole", ordered: "true", start: "4", reversed: "true" });
++    const a = planListTypeChange(original, { first: 0, last: 1, picked: 1, kind: "bullets" });
++    expect(a.ok).toBe(true); if (!a.ok) return;
++    expect(a.sections).toEqual([{ ...original, props: { anchor: "whole", start: "4", reversed: "true" }}]);
++    expect(a.selection).toEqual([0,1]);
++  });
++
++  it("refuses attempts that would invent a numbered segment start outside the contract", () => {
++    for (const props of [{start:"999999", ordered:"true"},{start:"1", ordered:"true",reversed:"true"}]) {
++      const original = list([item("A"), item("B"), item("C")],props);
++      expect(planListTypeChange(original,{first:0,last:0,picked:0,kind:"bullets"}))
++        .toEqual({ok:false,reason:"unrepresentable-start"});
++    }
++  });
++
++  it("guards direct sample rows, invalid bounds, and same-type requests", () => {
++    const sample = list([item("A"),{type:"list-item",props:{text:"Example",sectionSample:"true"}},item("C")]);
++    expect(planListTypeChange(sample,{first:0,last:0,picked:0,kind:"numbers"})).toEqual({ok:false,reason:"sample"});
++    expect(planListTypeChange(sample,{first:0,last:2,picked:1,kind:"numbers"}).ok).toBe(true);
++    for (const [first,last] of [[-1,1],[0,3],[2,1],[.5,1]]) {
++      expect(planListTypeChange(sample,{first,last,picked:0,kind:"numbers"})).toEqual({ok:false,reason:"invalid-range"});
++    }
++    expect(planListTypeChange(sample,{first:0,last:0,picked:0,kind:"bullets"})).toEqual({ok:false,reason:"same-type"});
++  });
++});
+diff --git a/frontend/src/studio/listTypePlan.ts b/frontend/src/studio/listTypePlan.ts
+new file mode 100644
+index 0000000..4b4945f
+--- /dev/null
++++ b/frontend/src/studio/listTypePlan.ts
+@@ -0,0 +1,65 @@
++import type { DNode } from "./doc";
++
++export type ListKind = "bullets" | "numbers";
++export type ListTypeRange = { first: number; last: number; picked: number; kind: ListKind };
++export type ListTypeRefusal = "invalid-range" | "same-type" | "sample" | "unrepresentable-start";
++export type ListTypePlan =
++  | { ok: true; sections: DNode[]; selection: [number, number] }
++  | { ok: false; reason: ListTypeRefusal };
++
++const isRepresentable = (ordinal: number) => Number.isInteger(ordinal) && ordinal >= 1 && ordinal <= 999999;
++
++// Pure: whole entries and inner lists remain the original immutable nodes.
++// Apply the plan through one document transaction, not one edit per section.
++export function planListTypeChange(list: DNode, range: ListTypeRange): ListTypePlan {
++  const items = list.children ?? [];
++  const { first, last, picked, kind } = range;
++  if (list.type !== "list" || items.some(item => item.type !== "list-item") ||
++      !Number.isInteger(first) || !Number.isInteger(last) || first < 0 || last < first || last >= items.length ||
++      (kind !== "bullets" && kind !== "numbers")) return { ok: false, reason: "invalid-range" };
++  const wasOrdered = list.props?.ordered === "true";
++  const wantsOrdered = kind === "numbers";
++  if (wasOrdered === wantsOrdered) return { ok: false, reason: "same-type" };
++  const pickedIndex = Number.isInteger(picked) && picked >= first && picked <= last ? picked - first : 0;
++  if (first === 0 && last === items.length - 1) {
++    const props = { ...list.props };
++    if (wantsOrdered) props.ordered = "true";
++    else delete props.ordered;
++    return { ok: true, sections: [{ ...list, props }], selection: [0, pickedIndex] };
++  }
++  if (items.some(item => item.props?.sectionSample === "true")) return { ok: false, reason: "sample" };
++
++  const reverse = list.props?.reversed === "true";
++  const explicit = list.props?.start ?? "";
++  if (wasOrdered && explicit && !/^[1-9][0-9]{0,5}$/.test(explicit)) {
++    return { ok: false, reason: "unrepresentable-start" };
++  }
++  const originalStart = explicit ? Number(explicit) : reverse ? items.length : 1;
++  const sections: DNode[] = [];
++  const append = (from: number, until: number, converted: boolean) => {
++    if (from === until) return true;
++    const props = { ...list.props };
++    if (sections.length) delete props.anchor;
++    const count = until - from;
++    if (converted) {
++      if (wantsOrdered) props.ordered = "true";
++      else delete props.ordered;
++      delete props.start;
++      delete props.reversed;
++      delete props.numberStyle;
++    } else if (wasOrdered) {
++      const ordinal = originalStart + (reverse ? -from : from);
++      if (!isRepresentable(ordinal)) return false;
++      const naturalStart = reverse ? count : 1;
++      if (explicit || ordinal !== naturalStart) props.start = String(ordinal);
++      else delete props.start;
++    }
++    sections.push({ ...list, props, children: items.slice(from, until) });
++    return true;
++  };
++  if (!append(0, first, false)) return { ok: false, reason: "unrepresentable-start" };
++  const selectedSection = sections.length;
++  append(first, last + 1, true);
++  if (!append(last + 1, items.length, false)) return { ok: false, reason: "unrepresentable-start" };
++  return { ok: true, sections, selection: [selectedSection, pickedIndex] };
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index bb09037..606c367 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -147,6 +147,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/inline-list/", serveStaticFixtureExport(parent, "inline-list-separators", "/__e2e__/inline-list", ""))
+ 	mux.HandleFunc("/__e2e__/list-columns/", serveStaticFixtureExport(parent, "balanced-native-lists", "/__e2e__/list-columns", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
++	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
