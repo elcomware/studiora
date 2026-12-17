@@ -1,0 +1,577 @@
+diff --git a/frontend/e2e/canvas-grid.spec.ts b/frontend/e2e/canvas-grid.spec.ts
+index 77166af..02e7219 100644
+--- a/frontend/e2e/canvas-grid.spec.ts
++++ b/frontend/e2e/canvas-grid.spec.ts
+@@ -135,3 +135,91 @@ test("zoom preserves the desktop document and keeps guides, grid, and ruler alig
+     frame.beforeZoom === frame.contentDocument && frame.beforeWidth === frame.contentWindow?.innerWidth
+   )).toBe(true);
+ });
++
++test("layout columns keep project margins across pages and reload without entering the preview", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1800, height: 1000 });
++  await page.goto("/");
++  await createProject(page, "Layout Columns");
++  const iframe = page.locator("iframe.canvas");
++  const canvas = page.frameLocator("iframe.canvas");
++  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
++  let writes = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
++  });
++  const overlay = page.locator(".canvas-layout-guide");
++  const lines = overlay.locator("[data-layout-guide-line]");
++  const view = () => page.getByRole("tab", { name: "View", exact: true }).click();
++  const toggle = page.getByRole("button", { name: "Layout columns", exact: true });
++  await view();
++  await expect(toggle).toHaveAttribute("aria-pressed", "false", { timeout: 3000 });
++  await expect(toggle).toHaveAttribute("aria-keyshortcuts", "Control+'");
++  await toggle.focus();
++  await page.keyboard.press("Control+Quote");
++  await expect(toggle).toHaveAttribute("aria-pressed", "true");
++  await expect(lines).toHaveCount(13);
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "48");
++  await expect(overlay).toHaveCSS("pointer-events", "none");
++  await expect(canvas.locator(".canvas-layout-guide")).toHaveCount(0);
++
++  const settings = page.getByRole("button", { name: "Layout margins", exact: true });
++  await settings.click();
++  const dialog = page.getByRole("dialog", { name: "Layout margins", exact: true });
++  await dialog.getByLabel("Desktop margin (px)").fill("72");
++  const mobileMargin = dialog.getByLabel("Mobile margin (px)");
++  await mobileMargin.fill("180");
++  await expect(mobileMargin).toHaveAttribute("aria-invalid", "true");
++  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
++  await mobileMargin.fill("24");
++  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "72");
++  await settings.click();
++  await dialog.getByLabel("Desktop margin (px)").fill("96");
++  await page.keyboard.press("Escape");
++  await expect(dialog).toHaveCount(0);
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "72");
++
++  await page.getByRole("button", { name: "Tablet", exact: true }).first().click();
++  await expect(lines).toHaveCount(9);
++  await page.getByRole("button", { name: "Mobile", exact: true }).first().click();
++  await expect(lines).toHaveCount(5);
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "24");
++  const search = page.getByRole("complementary", { name: "Outline" }).locator("input").first();
++  await search.focus();
++  await page.keyboard.press("Control+Quote");
++  await expect(lines).toHaveCount(5);
++  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "24");
++  await expect(iframe).toBeVisible();
++
++  await page.reload();
++  await expect(lines).toHaveCount(13);
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "72");
++  expect(writes).toBe(0);
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "layout-columns-html-site-0.1.0.zip" })).toBeVisible();
++  const guestContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const guest = await guestContext.newPage();
++    await guest.goto("/__e2e__/layout-guide-export/");
++    await expect(guest.getByRole("heading", { name: "What we do" })).toBeVisible();
++    await expect(guest.locator(".canvas-layout-guide, [data-layout-guide-line]")).toHaveCount(0);
++  } finally {
++    await guestContext.close();
++  }
++  await page.keyboard.press("Escape");
++  await view();
++  await toggle.click();
++  await expect(overlay).toHaveCount(0);
++  await page.goto("/");
++  await createProject(page, "Other Layout Columns");
++  await view();
++  await expect(toggle).toHaveAttribute("aria-pressed", "false");
++  await toggle.click();
++  await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "48");
++});
+diff --git a/frontend/e2e/column-pair-resize.spec.ts b/frontend/e2e/column-pair-resize.spec.ts
+index a9c0974..e943286 100644
+--- a/frontend/e2e/column-pair-resize.spec.ts
++++ b/frontend/e2e/column-pair-resize.spec.ts
+@@ -167,3 +167,41 @@ test("drags a weighted pair without changing its neighbour and Alt bypasses the
+   expect(widths[1] + widths[2]).toBeCloseTo(75, 3);
+   expect((await sizes(row))[0]).toBe(original[0]);
+ });
++
++test("snaps a dragged shared boundary to the visible layout guide and Alt bypasses it", async ({ page }) => {
++  await page.setViewportSize({ width: 1800, height: 1000 });
++  await page.goto("/");
++  await createProject(page, "Physical guides");
++  const canvas = page.frameLocator("iframe.canvas");
++  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  await expect(row).toHaveCount(1);
++  await row.evaluate(el => (el as HTMLElement).click());
++  await page.getByRole("tab", { name: "View", exact: true }).click();
++  await page.getByRole("button", { name: "Layout columns", exact: true }).click();
++  const line = page.locator("[data-layout-guide-line]").nth(5);
++  const joint = page.locator('[data-column-resize="0"]');
++  await expect(joint).toBeVisible();
++  const b = (await joint.boundingBox())!;
++  const x = b.x + b.width / 2, y = b.y + b.height / 2;
++  const target = (await line.boundingBox())!.x;
++  expect(Math.abs(x - target)).toBeGreaterThan(20);
++  const boundary = async () => {
++    const next = (await joint.boundingBox())!;
++    return next.x + next.width / 2;
++  };
++  await page.mouse.move(x, y);
++  await page.mouse.down();
++  await page.mouse.move(target + 4, y, { steps: 5 });
++  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
++  await page.keyboard.down("Alt");
++  await page.mouse.move(target + 5, y);
++  await expect.poll(async () => Math.abs(await boundary() - target)).toBeGreaterThan(2);
++  await page.keyboard.up("Alt");
++  await page.mouse.move(target + 3, y);
++  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
++  await page.mouse.up();
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect.poll(async () => Math.abs(await boundary() - x)).toBeLessThan(1);
++});
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index fb18d33..ee2e5e2 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -91,6 +91,13 @@ const captions: Record<string, string> = {
+   "Add vertical guide": "Ajouter un repère vertical",
+   "Add horizontal guide": "Ajouter un repère horizontal",
+   "Clear guides": "Supprimer les repères",
++  "Apply": "Appliquer",
++  "Layout columns": "Colonnes de mise en page",
++  "Layout margins": "Marges de mise en page",
++  "Desktop margin (px)": "Marge sur ordinateur (px)",
++  "Tablet margin (px)": "Marge sur tablette (px)",
++  "Mobile margin (px)": "Marge sur mobile (px)",
++  "Set equal left and right margins for this project on this computer.": "Définissez des marges gauche et droite égales pour ce projet sur cet ordinateur.",
+   "Right to left": "De droite à gauche",
+   "Table Design": "Style du tableau",
+   "Table Layout": "Disposition du tableau",
+diff --git a/frontend/src/studio/Canvas.tsx b/frontend/src/studio/Canvas.tsx
+index 9a09f99..e20e0ef 100644
+--- a/frontend/src/studio/Canvas.tsx
++++ b/frontend/src/studio/Canvas.tsx
+@@ -1,3 +1,4 @@
++import { guidePositions, layoutGuidePreset, type LayoutGuideMargins } from "./layoutGuide";
+ import { ColumnPairHandles } from "./ColumnPairHandles";
+ import type { PairPlan } from "./columnPairResize";
+ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
+@@ -95,6 +96,7 @@ export function Canvas(props: {
+   rulers?: boolean;
+   showGuides?: boolean;
+   showGrid?: boolean;
++  layoutGuideMargins?: LayoutGuideMargins;
+   gridGapAxis?: GridGapAxis;
+   guides?: Guides;
+   onGuides?: (g: Guides) => void;
+@@ -502,6 +504,8 @@ export function Canvas(props: {
+   });
+   const viewH = room.h > 0 ? room.h / scale : 0;
+   const gridStep = GRID_STEP * scale;
++  const layout = layoutGuidePreset(props.width);
++  const layoutLines = props.layoutGuideMargins && guidePositions(props.width, layout.columns, props.layoutGuideMargins[layout.device]);
+   const guides = props.guides ?? { x: [], y: [] };
+   const setGuides = (g: Guides) => props.onGuides?.(g);
+   const pointerTarget = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
+@@ -591,6 +595,12 @@ export function Canvas(props: {
+                 }}
+               />
+             )}
++            {ready && !props.previewOnly && layoutLines?.length ? (
++              <div className="canvas-layout-guide" aria-hidden="true">
++                {layoutLines.map(position =>
++                  <span key={position} data-layout-guide-line={position} style={{ left: position * scale }} />)}
++              </div>
++            ) : null}
+             {props.showGuides && (
+               <div className="guides" data-page-height={pageHeight}>
+                 {guides.x.map((x, i) => (
+@@ -722,7 +732,7 @@ export function Canvas(props: {
+             )}
+             {!props.previewOnly && ready && document && resizeRow && !context && !writing.active && props.onResizeColumns && (
+               <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
+-                scale={scale} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
++                scale={scale} guideLines={layoutLines} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
+             )}
+             {ready && document && context && context.path === props.selected && (
+               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+diff --git a/frontend/src/studio/ColumnPairHandles.tsx b/frontend/src/studio/ColumnPairHandles.tsx
+index fa23fdc..6c77da5 100644
+--- a/frontend/src/studio/ColumnPairHandles.tsx
++++ b/frontend/src/studio/ColumnPairHandles.tsx
+@@ -12,6 +12,7 @@ type Gesture = {
+   id: number;
+   x: number;
+   value: number;
++  guideLines?: readonly number[];
+   restore: () => void;
+ };
+ 
+@@ -31,12 +32,13 @@ function retainBasis(elements: Joint["elements"]): () => void {
+   };
+ }
+ 
+-export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refresh, fresh, commit }: {
++export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refresh, fresh, commit, guideLines }: {
+   doc: Document;
+   design: Doc;
+   rowPath: string;
+   selection: string;
+   scale: number;
++  guideLines?: readonly number[];
+   refresh: MutableRefObject<(() => void) | undefined>;
+   fresh: () => boolean;
+   commit: (plan: PairPlan, width: number) => void;
+@@ -155,13 +157,13 @@ export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refr
+         const handle = event.currentTarget;
+         handle.focus({ preventScroll: true });
+         handle.setPointerCapture(event.pointerId);
+-        gesture.current = { joint, handle, id: event.pointerId, x: event.clientX, value: plan.first, restore: retainBasis(elements) };
++        gesture.current = { joint, handle, id: event.pointerId, x: event.clientX, value: plan.first, guideLines, restore: retainBasis(elements) };
+       }}
+       onPointerMove={event => {
+         const drag = gesture.current;
+         if (!drag || drag.id !== event.pointerId) return;
+         if (!current.current.fresh()) { finish(false); return; }
+-        const value = dragColumnPair(drag.joint.plan, drag.joint.frame, event.clientX - drag.x, event.altKey);
++        const value = dragColumnPair(drag.joint.plan, drag.joint.frame, event.clientX - drag.x, event.altKey, drag.guideLines);
+         if (drag.value === value) return;
+         drag.value = value;
+         drag.joint.elements[0].style.setProperty(basis, `${value / 1000}%`);
+diff --git a/frontend/src/studio/LayoutGuideDialog.tsx b/frontend/src/studio/LayoutGuideDialog.tsx
+new file mode 100644
+index 0000000..fe097c1
+--- /dev/null
++++ b/frontend/src/studio/LayoutGuideDialog.tsx
+@@ -0,0 +1,40 @@
++import { useId, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { ToolDialog } from "./ToolDialog";
++import { guideLayouts, layoutGuideDevices, validLayoutGuideMargin, type LayoutGuideDevice, type LayoutGuideMargins } from "./layoutGuide";
++
++const fields = {
++  desktop: "Desktop margin (px)", tablet: "Tablet margin (px)", mobile: "Mobile margin (px)",
++} satisfies Record<LayoutGuideDevice, string>;
++
++export function LayoutGuideDialog({ margins, onClose, onApply }: {
++  margins: LayoutGuideMargins;
++  onClose: () => void;
++  onApply: (margins: LayoutGuideMargins) => void;
++}) {
++  const { caption, number, text } = useText();
++  const id = useId();
++  const [draft, setDraft] = useState(() =>
++    Object.fromEntries(layoutGuideDevices.map(device => [device, String(margins[device])])) as Record<LayoutGuideDevice, string>,
++  );
++  const validField = (device: LayoutGuideDevice) =>
++    /^\d+$/.test(draft[device]) && validLayoutGuideMargin(Number(draft[device]), guideLayouts[device].width);
++  const valid = layoutGuideDevices.every(validField);
++  return <ToolDialog title={caption("Layout margins")}
++    hint={caption("Set equal left and right margins for this project on this computer.")}
++    size="compact" icon="columns" focusId={`${id}-desktop`} onClose={onClose} actions={<>
++      <button type="button" onClick={onClose}>{text("common.cancel")}</button>
++      <button type="button" className="primary" disabled={!valid} onClick={() => {
++        if (valid) onApply(Object.fromEntries(layoutGuideDevices.map(device => [device, Number(draft[device])])) as LayoutGuideMargins);
++      }}>{caption("Apply")}</button>
++    </>}>
++    {layoutGuideDevices.map(device => <label className="field compact" key={device} htmlFor={`${id}-${device}`}>
++      {caption(fields[device])}
++      <input id={`${id}-${device}`} type="number" inputMode="numeric" min={0}
++        max={Math.floor(guideLayouts[device].width / 4)} step={1} value={draft[device]}
++        aria-invalid={!validField(device)} aria-describedby={`${id}-${device}-range`}
++        onChange={e => setDraft(values => ({ ...values, [device]: e.target.value }))} />
++      <small className="muted" id={`${id}-${device}-range`}>0–{number.format(Math.floor(guideLayouts[device].width / 4))} px</small>
++    </label>)}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/Ribbon.tsx b/frontend/src/studio/Ribbon.tsx
+index 8e8ae8f..55ed112 100644
+--- a/frontend/src/studio/Ribbon.tsx
++++ b/frontend/src/studio/Ribbon.tsx
+@@ -37,6 +37,7 @@ export type Command = {
+   action?: "add" | "select";
+   capability?: CapabilityAdvisory;
+   opensDialog?: boolean;
++  shortcut?: string;
+   // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
+   navigatesRibbon?: boolean;
+ };
+@@ -448,8 +449,9 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
+       disabled={off}
+       aria-pressed={c.pressed}
+       aria-haspopup={c.opensDialog ? "dialog" : undefined}
++      aria-keyshortcuts={c.shortcut}
+       aria-description={advisory}
+-      title={[label, why, advisory].filter(Boolean).join(" · ")}
++      title={[label, c.shortcut, why, advisory].filter(Boolean).join(" · ")}
+       data-command={props.measuring ? undefined : c.id}
+       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
+     >
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index d9ec7f0..686433f 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -12,6 +12,7 @@ import { shell } from "../shell";
+ import { AssetsContext, useAssets } from "./assets";
+ import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
+ import type { Guides } from "./Canvas";
++import { readLayoutGuideMargins, type LayoutGuideMargins } from "./layoutGuide";
+ import type { ColumnSide } from "./columnSelection";
+ import type { RowSide } from "./adjacentRows";
+ import type { GridGapGuide } from "./gridGapGuides";
+@@ -63,6 +64,7 @@ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
+ const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
++const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+ const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
+ const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
+@@ -197,15 +199,15 @@ export function Studio(props: StudioProps) {
+   // Rulers, guides and grid: switched on and off from the bottom bar, kept per
+   // project on this computer (they are a working aid, not part of the design).
+   const viewKey = `studiora.view.${props.dir}`;
+-  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides; gridOn: boolean }>(() => {
++  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides; gridOn: boolean; layoutGuideOn: boolean; layoutGuideMargins: LayoutGuideMargins }>(() => {
+     try {
+       const v = JSON.parse(localStorage.getItem(viewKey) ?? "");
+-      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return { ...v, gridOn: v.gridOn === true };
++      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return { ...v, gridOn: v.gridOn === true, layoutGuideOn: v.layoutGuideOn === true, layoutGuideMargins: readLayoutGuideMargins(v.layoutGuideMargins) };
+     } catch {
+       /* first visit */
+     }
+     const p = getPrefs();
+-    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] }, gridOn: false };
++    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] }, gridOn: false, layoutGuideOn: false, layoutGuideMargins: readLayoutGuideMargins(null) };
+   });
+   useEffect(() => {
+     localStorage.setItem(viewKey, JSON.stringify(view));
+@@ -214,6 +216,8 @@ export function Studio(props: StudioProps) {
+   const [fileOpen, setFileOpen] = useState(false);
+   const [filePane, setFilePane] = useState<Pane>("recent");
+   const [palette, setPalette] = useState(false);
++  const [layoutGuideOpen, setLayoutGuideOpen] = useState(false);
++  const toggleLayoutGuide = useCallback(() => setView(previous => ({ ...previous, layoutGuideOn: !previous.layoutGuideOn })), []);
+   const [prefsOpen, setPrefsOpen] = useState(false);
+   // Preview right to left (R24): the canvas only, never the design.
+   const [rtlPreview, setRtlPreview] = useState(false);
+@@ -941,6 +945,12 @@ export function Studio(props: StudioProps) {
+     }
+     if (!(e.ctrlKey || e.metaKey)) return;
+     const k = e.key.toLowerCase();
++    if (k === "'" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
++      !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
++      e.preventDefault();
++      if (!e.repeat) toggleLayoutGuide();
++      return;
++    }
+     if (k === "d" && !e.shiftKey && !e.altKey && duplicateRowKey.current &&
+         (target?.ownerDocument !== window.document || target?.closest?.(".canvas-input-plane, .canvas-actions, .editor-page-structure"))) {
+       e.preventDefault();
+@@ -959,7 +969,7 @@ export function Studio(props: StudioProps) {
+     else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
+     else return;
+     e.preventDefault();
+-  }, [toggleRibbon, requestSave]);
++  }, [toggleRibbon, requestSave, toggleLayoutGuide]);
+   useEffect(() => {
+     window.addEventListener("keydown", onKey);
+     return () => window.removeEventListener("keydown", onKey);
+@@ -1065,11 +1075,15 @@ export function Studio(props: StudioProps) {
+       { id: "view-add-horizontal-guide", label: "Add horizontal guide", icon: "width", small: true,
+         disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("y") },
+       { id: "view-grid", label: "Grid", icon: "table", small: true, pressed: view.gridOn, run: () => toggleCanvasView("gridOn") },
++      { id: "view-layout-columns", label: "Layout columns", icon: "columns", small: true,
++        pressed: view.layoutGuideOn, shortcut: "Control+'", run: toggleLayoutGuide },
++      { id: "view-layout-margins", label: "Layout margins", icon: "width", small: true, opensDialog: true,
++        run: () => setLayoutGuideOpen(true) },
+       { id: "view-clear-guides", label: "Clear guides", icon: "trash", small: true,
+         disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
+       { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
+     ] },
+-  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
++  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
+ 
+   const selectOutlinePage = useCallback((id: string) => {
+     setPageId(id);
+@@ -1473,6 +1487,7 @@ export function Studio(props: StudioProps) {
+                 rulers={view.rulers}
+                 showGuides={view.guidesOn}
+                 showGrid={view.gridOn}
++                layoutGuideMargins={view.layoutGuideOn ? view.layoutGuideMargins : undefined}
+                 gridGapAxis={showInspector && !canvasFocus && inspectorView.tab === "layout" && gridGapGuide?.path === selected ? gridGapGuide.axis : undefined}
+                 guides={view.guides}
+                 onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
+@@ -1879,6 +1894,12 @@ export function Studio(props: StudioProps) {
+           </ToolDialog>
+           </Suspense>
+         )}
++        {layoutGuideOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
++          <LayoutGuideDialog margins={view.layoutGuideMargins} onClose={() => setLayoutGuideOpen(false)} onApply={(layoutGuideMargins) => {
++            setView(previous => ({ ...previous, layoutGuideMargins }));
++            setLayoutGuideOpen(false);
++          }} />
++        </Suspense>}
+         {prefsOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+           <PrefsDialog onClose={() => setPrefsOpen(false)} />
+         </Suspense>}
+diff --git a/frontend/src/studio/canvas-view.css b/frontend/src/studio/canvas-view.css
+index e08d047..ecb01e7 100644
+--- a/frontend/src/studio/canvas-view.css
++++ b/frontend/src/studio/canvas-view.css
+@@ -19,3 +19,12 @@
+ /* Above the scriptless preview but under grid, guides and floating commands. */
+ .canvas-input-plane { position: absolute; inset: 0; z-index: 1; outline-offset: -2px; touch-action: none; cursor: default; }
+ .canvas-input-plane:focus-visible { outline: 2px solid var(--accent); }
++
++.canvas-layout-guide { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
++.canvas-layout-guide span {
++  position: absolute; inset-block: 0; inline-size: 1px;
++  background: color-mix(in srgb, var(--accent) 55%, transparent);
++}
++.canvas-layout-guide span:is(:first-child, :last-child) {
++  background: color-mix(in srgb, var(--accent) 80%, transparent);
++}
+diff --git a/frontend/src/studio/columnPairResize.test.ts b/frontend/src/studio/columnPairResize.test.ts
+index e1f499a..4d4a557 100644
+--- a/frontend/src/studio/columnPairResize.test.ts
++++ b/frontend/src/studio/columnPairResize.test.ts
+@@ -84,6 +84,20 @@ describe("adjacent column resizing", () => {
+     expect(dragColumnPair(narrow, local, 0, false)).toBe(50000);
+   });
+ 
++  it("snaps to measured physical guides only when they are visible and reachable", () => {
++    const f = fixture(["25%", "50%", "25%"]);
++    const plan = planColumnPair(f.doc, f.path, 1)!;
++    for (const scale of [0.5, 1, 1.5, 2]) {
++      const left = measurePair(plan, ltr[0], ltr[1], "ltr", scale)!;
++      const right = measurePair(plan, rtl[0], rtl[1], "rtl", scale)!;
++      expect(dragColumnPair(plan, left, 66 * scale - 3, false, [298])).toBe(59900);
++      expect(dragColumnPair(plan, right, 66 * scale + 3, false, [298])).toBe(40100);
++      expect(dragColumnPair(plan, left, 66 * scale - 3, true, [298])).not.toBe(59900);
++      expect(dragColumnPair(plan, left, 66 * scale + 7, false, [298])).not.toBe(59900);
++      expect(dragColumnPair(plan, left, 900 * scale, false, [1133])).toBe(left.maximum);
++    }
++  });
++
+   it("clamps both columns to a visible minimum and rejects overlaps or a mobile stack", () => {
+     const f = fixture(["50%", "50%"]);
+     const plan = planColumnPair(f.doc, f.path, 0)!;
+diff --git a/frontend/src/studio/columnPairResize.ts b/frontend/src/studio/columnPairResize.ts
+index 5b78b7a..c2d5755 100644
+--- a/frontend/src/studio/columnPairResize.ts
++++ b/frontend/src/studio/columnPairResize.ts
+@@ -79,10 +79,23 @@ export function measurePair(plan: PairPlan, a: Box, b: Box, direction: "ltr" | "
+ 
+ const bound = (value: number, { minimum, maximum }: PairFrame) => Math.max(minimum, Math.min(maximum, Math.round(value)));
+ 
+-export function dragColumnPair(plan: PairPlan, frame: PairFrame, dx: number, unsnapped: boolean): number {
++export function dragColumnPair(plan: PairPlan, frame: PairFrame, dx: number, unsnapped: boolean, guides?: readonly number[]): number {
+   if (!Number.isFinite(dx) || dx === 0) return plan.first;
+   const value = bound(plan.first + dx * frame.direction / frame.scale * plan.total / frame.span, frame);
+   if (unsnapped) return value;
++  if (guides?.length) {
++    const target = frame.boundary + dx / frame.scale;
++    let nearest = value, distance = SNAP_RADIUS;
++    for (const line of guides) {
++      const error = Math.abs(line - target) * frame.scale;
++      if (!Number.isFinite(error) || error > distance) continue;
++      const width = Math.round(plan.first + (line - frame.boundary) * frame.direction * plan.total / frame.span);
++      if (width < frame.minimum || width > frame.maximum) continue;
++      nearest = width;
++      distance = error;
++    }
++    return nearest;
++  }
+   const candidates = [
+     ...[1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4].map(ratio => Math.round(plan.total * ratio)),
+     ...Array.from({ length: 11 }, (_, i) => Math.round(ROW * (i + 1) / 12) - plan.prefix),
+diff --git a/frontend/src/studio/layoutGuide.test.ts b/frontend/src/studio/layoutGuide.test.ts
+new file mode 100644
+index 0000000..f43b259
+--- /dev/null
++++ b/frontend/src/studio/layoutGuide.test.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from "vitest";
++import { guidePositions, layoutGuidePreset, readLayoutGuideMargins, validLayoutGuideMargin } from "./layoutGuide";
++
++describe("editor layout guide", () => {
++  it("chooses the designated column count for each preset", () => {
++    expect([1280, 820, 390].map(w => layoutGuidePreset(w).columns)).toEqual([12, 8, 4]);
++  });
++  it("leaves equal margins with precise positions and no accumulated remainder", () => {
++    const positions = guidePositions(390, 4, 24);
++    expect(positions).toEqual([24, 109.5, 195, 280.5, 366]);
++    expect(guidePositions(1280, 12, 64)[12]).toBe(1216);
++    expect(guidePositions(820, 8, 36)).toHaveLength(9);
++  });
++  it("rejects unsafe edits and preserves valid legacy preference bits without coercion", () => {
++    expect(readLayoutGuideMargins({ desktop: 60, tablet: "3", mobile: -1 })).toEqual({ desktop: 60, tablet: 32, mobile: 16 });
++    expect(readLayoutGuideMargins(null)).toEqual({ desktop: 48, tablet: 32, mobile: 16 });
++    expect([NaN, -1, 98, 0.5, "8"].map(v => validLayoutGuideMargin(v, 390))).toEqual([false, false, false, false, false]);
++    expect(validLayoutGuideMargin(0, 390)).toBe(true);
++    expect(guidePositions(390, 4, 196)).toEqual([]);
++  });
++});
+diff --git a/frontend/src/studio/layoutGuide.ts b/frontend/src/studio/layoutGuide.ts
+new file mode 100644
+index 0000000..f275fde
+--- /dev/null
++++ b/frontend/src/studio/layoutGuide.ts
+@@ -0,0 +1,33 @@
++export const guideLayouts = {
++  desktop: { columns: 12, width: 1280, margin: 48 },
++  tablet: { columns: 8, width: 820, margin: 32 },
++  mobile: { columns: 4, width: 390, margin: 16 },
++} as const;
++
++export type LayoutGuideDevice = keyof typeof guideLayouts;
++export type LayoutGuideMargins = Record<LayoutGuideDevice, number>;
++export const layoutGuideDevices = Object.keys(guideLayouts) as LayoutGuideDevice[];
++
++export function layoutGuidePreset(width: number) {
++  const device: LayoutGuideDevice = width < 600 ? "mobile" : width < 1024 ? "tablet" : "desktop";
++  return { device, ...guideLayouts[device] };
++}
++
++export function validLayoutGuideMargin(margin: unknown, width: number): margin is number {
++  return typeof margin === "number" && Number.isInteger(margin) && margin >= 0 && margin <= Math.floor(width / 4);
++}
++
++export function readLayoutGuideMargins(raw: unknown): LayoutGuideMargins {
++  const saved = raw && typeof raw === "object" ? raw as Partial<LayoutGuideMargins> : {};
++  return Object.fromEntries(layoutGuideDevices.map(device => {
++    const { margin, width } = guideLayouts[device];
++    const value = saved[device];
++    return [device, validLayoutGuideMargin(value, width) ? value : margin];
++  })) as LayoutGuideMargins;
++}
++
++export function guidePositions(width: number, count: number, margin: number): number[] {
++  if (!Number.isFinite(width) || width <= 0 || !validLayoutGuideMargin(margin, width) || ![4, 8, 12].includes(count)) return [];
++  const usable = width - margin * 2;
++  return Array.from({ length: count + 1 }, (_, i) => margin + usable * i / count);
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 1a39236..c79b71d 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -129,6 +129,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
++	mux.HandleFunc("/__e2e__/layout-guide-export/", serveStaticFixtureExport(parent, "layout-columns", "/__e2e__/layout-guide-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
+ 	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))
