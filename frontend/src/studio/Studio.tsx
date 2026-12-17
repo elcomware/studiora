@@ -63,6 +63,7 @@ import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
+const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
 const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
@@ -1474,6 +1475,7 @@ export function Studio(props: StudioProps) {
               onPage={selectOutlinePage}
               onAdd={createPage}
             />
+            {page && !postView && !canvasFocus && showPages && <Suspense fallback={null}><OutlineSplitter /></Suspense>}
             {page && !postView && (
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
