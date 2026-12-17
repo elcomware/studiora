@@ -1,0 +1,8 @@
+# #69 accepted — guarded native column moves
+
+2026-12-17 UTC. Guarded expected-head squash to independently fetched `ae8a8c3b86388dd9376af23471657ba7f2964e36` exact tree `3740614d6218fb4fae1f0dc3232c4489fe66cf75`; sole previous parent `3e3777dac7d83e056a0af256710e045462cfe25e`. Source `e7164739058e93f952c3bb3fcc839c6788ba1dec`, exact two-parent transient `eb73452b8216cf1157a14dfdf4ea3bb11a1ef526`. Live refs, tree, reviews and threads verified before and after marking ready.
+
+- Push 49966081370 and PR 49966107808 exact both 6/6. Actual exact browser jobs 154014543267 / 154015221912: 167 Chromium +2 strict, registration, new weighted keyboard, RTL/phone pointer and actual scriptless export acceptance. Both actual stock jobs 154014543370 / 154015221859 checked both rows and moved native column/widths before and after stock editor save; retained resize, rows, columns, editable grid, fade, separator, nested list, frosted and stock WP6.6.2 FAQ receipts. Real Woo guest checkout, no order placed.
+- Exact actual locale 154014543293 / 154015221926: distinct URLs unchanged draft/unrelated, companion contract 2 and hard-asserted 401. Exact actual native 154012795958 same original guest URL refreshed then stopped, four recovery tests, full private SIGTERM, 20 rapid and four queued close cases. Release 49966107795 all three green. No Drupal workflow/internal/test/module changes; no new fresh Drupal claim.
+
+Ordinary page-owned rows only. Unsupported responsive/custom CSS, fixed/mixed layouts, unsafe capacities and ambiguous weighted append stay protected. Source only, no installer or release.
