@@ -1,0 +1,220 @@
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index 5653527..32c1ba7 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -1,4 +1,4 @@
+-import { expect, test } from "@playwright/test";
++import { expect, test, type Locator } from "@playwright/test";
+ import { createProject } from "./fixtures/create-project";
+ 
+ test.use({ actionTimeout: 8_000 });
+@@ -115,6 +115,9 @@ test("the French Divider gallery is reachable by keyboard and cancels at three w
+     await family.selectOption("shapes");
+     const wave = dialog.getByRole("button",{name:"Vague douce",exact:true});
+     await wave.press("Enter");
++    for (const label of ["Hauteur sur ordinateur", "Hauteur sur tablette", "Hauteur sur téléphone"]) {
++      await expect(dialog.getByRole("textbox", {name:label,exact:true})).toHaveValue("");
++    }
+     await expect(dialog.locator('[data-divider-preview="dark"]')).toBeVisible();
+     await page.keyboard.press("Escape");
+     await expect(dialog).toBeHidden();
+@@ -236,6 +239,10 @@ test("a shaped divider follows both neighbouring solid colours at each visitor b
+       await expect(join).toHaveCSS("background-color", upper);
+       await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").backgroundColor)).toBe(lower);
+       await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").clipPath)).toContain("polygon");
++      const explicitHeight = width < 600 ? "33px" : width < 1024 ? "73px" : "109px";
++      await expect(visitor.locator('[data-divider-shape="wave"]')).toHaveCSS("height", explicitHeight);
++      await expect(visitor.locator('[data-divider-shape="arch"]')).toHaveCSS("height", width < 600 ? "24px" : "48px");
++      expect(await join.evaluate(divider => divider.getBoundingClientRect().height)).toBeCloseTo(Math.min(68, Math.max(24, width * 0.06)), 1);
+     }
+     await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
+   } finally {
+@@ -243,6 +250,80 @@ test("a shaped divider follows both neighbouring solid colours at each visitor b
+   }
+ });
+ 
++test("shape heights can be set for desktop tablet and phone without changing automatic defaults", async ({ page }) => {
++  await page.setViewportSize({width:1366,height:900});
++  await page.goto("/");
++  await createProject(page, "Responsive shape heights");
++  const elements = page.getByRole("tab", {name:"Elements",exact:true});
++  const command = page.locator('[data-command="divider-gallery"]');
++  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
++  const device = page.locator(".device-tabs");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const original = canvas.locator('[data-divider-shape="wave"]');
++  const replacement = canvas.locator('[data-divider-shape="cloud"]');
++  const pickOnCanvas = async (shape: Locator) => {
++    // WebKit's scriptless canvas has a host input plane above this iframe.
++    await shape.scrollIntoViewIfNeeded();
++    const box = (await shape.boundingBox())!;
++    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
++  };
++  const openShape = async (label: string) => {
++    await elements.click();
++    await command.press("Enter");
++    await picker.getByRole("combobox", {name:"Divider family",exact:true}).selectOption("shapes");
++    await picker.getByRole("button", {name:label,exact:true}).press("Enter");
++  };
++  await openShape("Gentle wave");
++  const insert = picker.getByRole("button", {name:"Insert divider",exact:true});
++  await insert.press("Enter");
++  await expect(original).toHaveCSS("height", "68px");
++  await device.getByRole("button", {name:"Mobile",exact:true}).click();
++  await expect(original).toHaveCSS("height", "24px");
++  await device.getByRole("button", {name:"Desktop",exact:true}).click();
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  let writes = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
++  });
++  await pickOnCanvas(original);
++  await openShape("Cloud bank");
++  const apply = picker.getByRole("button", {name:"Replace divider",exact:true});
++  const height = (label: string) => picker.getByRole("textbox", {name:label,exact:true});
++  await expect(height("Desktop height")).toHaveValue("");
++  await height("Desktop height").fill("12ch");
++  await expect(apply).toBeEnabled();
++  await height("Desktop height").fill("invalid");
++  await expect(apply).toBeDisabled();
++  await height("Desktop height").fill("109px");
++  await height("Tablet height").fill("73px");
++  await height("Phone height").fill("33px");
++  await expect(original).toHaveCSS("height", "68px");
++  await expect(replacement).toHaveCount(0);
++  expect(writes).toBe(0);
++  await apply.press("Enter");
++  await expect(replacement).toHaveCSS("height", "109px");
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  expect(writes).toBe(1);
++  await page.getByRole("button", {name:"Undo",exact:true}).click();
++  await expect(original).toHaveCSS("height", "68px");
++  await page.getByRole("button", {name:"Redo",exact:true}).click();
++  await expect(replacement).toHaveCSS("height", "109px");
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  await page.reload();
++  for (const [label, value] of [["Desktop","109px"], ["Tablet","73px"], ["Mobile","33px"]]) {
++    await device.getByRole("button", {name:label,exact:true}).click();
++    await expect(replacement).toHaveCSS("height",value);
++  }
++  await pickOnCanvas(replacement);
++  await openShape("Gentle wave");
++  for (const [label, value] of [["Desktop height","109px"], ["Tablet height","73px"], ["Phone height","33px"]]) {
++    await expect(height(label)).toHaveValue(value);
++  }
++  await apply.press("Enter");
++  await expect(original).toHaveCSS("height", "33px");
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++});
++
+ test("divider search finds bilingual tags without changing the authored canvas", async ({ page }) => {
+   await page.setViewportSize({ width: 1366, height: 850 });
+   await page.goto("/");
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index a1388e4..3205093 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -447,8 +447,11 @@ export const english = {
+   "dividers.family.decorative": "Decorative",
+   "dividers.noMatch": "No dividers match your search.",
+   "dividers.spaceHeight": "Height",
++  "dividers.desktopHeight": "Desktop height",
+   "dividers.mobileHeight": "Phone height",
+   "dividers.tabletHeight": "Tablet height",
++  "dividers.heightInherits": "Inherit",
++  "dividers.heightNote": "By default, the shape scales with the screen. A tablet height also applies on desktop unless you set a desktop height.",
+   "dividers.style": "Line style",
+   "dividers.style.solid": "Solid",
+   "dividers.style.dashed": "Dashed",
+@@ -1633,8 +1636,11 @@ export const french: Record<Message, string> = {
+   "dividers.family.decorative": "Décoratifs",
+   "dividers.noMatch": "Aucun séparateur ne correspond à la recherche.",
+   "dividers.spaceHeight": "Hauteur",
++  "dividers.desktopHeight": "Hauteur sur ordinateur",
+   "dividers.mobileHeight": "Hauteur sur téléphone",
+   "dividers.tabletHeight": "Hauteur sur tablette",
++  "dividers.heightInherits": "Hériter",
++  "dividers.heightNote": "Par défaut, la forme s’adapte à la largeur de l’écran. La hauteur sur tablette s’applique aussi sur ordinateur si aucune autre hauteur n’est définie.",
+   "dividers.style": "Style du filet",
+   "dividers.style.solid": "Continu",
+   "dividers.style.dashed": "Tirets",
+diff --git a/frontend/src/studio/DividerGallery.tsx b/frontend/src/studio/DividerGallery.tsx
+index 0da538c..6390dc9 100644
+--- a/frontend/src/studio/DividerGallery.tsx
++++ b/frontend/src/studio/DividerGallery.tsx
+@@ -9,7 +9,7 @@ import "../../../internal/adapters/targets/stylecss/divider.css";
+ import "./divider-gallery.css";
+ 
+ type PropsForGallery = { doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean };
+-const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw))$/;
++const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
+ 
+ function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc; dark: boolean; labelled?: boolean }) {
+   const assets = useAssetsContext();
+@@ -75,7 +75,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+     </label>;
+   const asCaption = props.dividerKind === "text" || props.dividerKind === "icon" || props.dividerKind === "image";
+   const spacing = doc.tokens.spacing ?? [];
+-  const badLength = ["boxWidth","borderWidth","height","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
++  const badLength = ["boxWidth","borderWidth","height","boxHeight","boxHeight@desktop","boxHeight@tablet","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
+     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
+   const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) || (showImage && !props.dividerImage);
+   return <section className="divider-gallery">
+@@ -133,7 +133,13 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+           </label>}
+           {field(text("dividers.width"),"boxWidth","60%")}
+           {props.dividerKind === "line" && field(text("dividers.thickness"),"borderWidth","2px")}
+-          {props.dividerKind === "shape" && <>{field(text("dividers.spaceHeight"),"boxHeight","48px")}{field(text("dividers.mobileHeight"),"boxHeight@mobile","24px")}</>}
++          {props.dividerKind === "shape" && <>
++            {existing?.props?.boxHeight && field(text("dividers.spaceHeight"),"boxHeight")}
++            {field(text("dividers.desktopHeight"),"boxHeight@desktop",text("dividers.heightInherits"))}
++            {field(text("dividers.tabletHeight"),"boxHeight@tablet",text("dividers.heightInherits"))}
++            {field(text("dividers.mobileHeight"),"boxHeight@mobile",text("dividers.heightInherits"))}
++            <p className="divider-height-note">{text("dividers.heightNote")}</p>
++          </>}
+           <label className="section-library-category"><span>{text("dividers.align")}</span>
+             <select value={props.dividerAlign || "center"} onChange={event => set("dividerAlign",event.target.value)}>
+               <option value="start">{text("dividers.start")}</option><option value="center">{text("dividers.center")}</option><option value="end">{text("dividers.end")}</option>
+diff --git a/frontend/src/studio/divider-gallery.css b/frontend/src/studio/divider-gallery.css
+index e0a8434..1de4890 100644
+--- a/frontend/src/studio/divider-gallery.css
++++ b/frontend/src/studio/divider-gallery.css
+@@ -19,3 +19,4 @@
+ .divider-selected-swatches { gap: 4px; margin-block: 3px 8px; }
+ .divider-selected-swatches .divider-swatch { min-block-size: 60px; padding: 8px; }
+ .divider-gallery .divider-detail > label { align-content: start; }
++.divider-height-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+diff --git a/frontend/src/studio/dividerCatalog.test.ts b/frontend/src/studio/dividerCatalog.test.ts
+index ee4b419..595c57f 100644
+--- a/frontend/src/studio/dividerCatalog.test.ts
++++ b/frontend/src/studio/dividerCatalog.test.ts
+@@ -53,3 +53,12 @@ it("keeps custom spacing at all breakpoints for spacer-to-spacer replacements on
+   const line = retainDividerStyle(dividerNode(dividerRecipes[0], false), before);
+   expect(line.props).toEqual({ dividerKind: "line", dividerStyle: "solid", marginTop: "1rem" });
+ });
++
++it("retains legacy height and explicit per-device heights when replacing a shape", () => {
++  const wave = dividerNode(dividerRecipes.find(item => item.id === "shapes-wave")!, false);
++  const arch = dividerNode(dividerRecipes.find(item => item.id === "shapes-arch")!, false);
++  expect(retainDividerStyle(arch, { ...wave, props: { ...wave.props, boxHeight: "48px",
++    "boxHeight@desktop": "109px", "boxHeight@tablet": "73px", "boxHeight@mobile": "33px" } }).props)
++    .toMatchObject({ dividerShape: "arch", boxHeight: "48px",
++      "boxHeight@desktop": "109px", "boxHeight@tablet": "73px", "boxHeight@mobile": "33px" });
++});
+diff --git a/tests/e2e/shape_divider_fixture_test.go b/tests/e2e/shape_divider_fixture_test.go
+index 3bc1c1d..dace840 100644
+--- a/tests/e2e/shape_divider_fixture_test.go
++++ b/tests/e2e/shape_divider_fixture_test.go
+@@ -34,6 +34,12 @@ func serveShapeDivider(t *testing.T) http.HandlerFunc {
+ 		{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "anchor": "lower-surface", "background": "muted", "background@desktop": "accent",
+ 		}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "A lower section"}}}},
++		{Type: design.NodeSeparator, Props: map[string]string{
++			"dividerKind": "shape", "dividerShape": "wave", "boxHeight@desktop": "109px", "boxHeight@tablet": "73px", "boxHeight@mobile": "33px",
++		}},
++		{Type: design.NodeSeparator, Props: map[string]string{
++			"dividerKind": "shape", "dividerShape": "arch", "boxHeight": "48px", "boxHeight@mobile": "24px",
++		}},
+ 	}
+ 	bundles, err := (statichtml.Target{}).Compile(ports.Source{Design: &doc, Slug: name, Kind: project.KindSite})
+ 	if err != nil || len(bundles) != 1 {
