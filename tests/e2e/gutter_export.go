@@ -9,14 +9,14 @@ import (
 	"path/filepath"
 )
 
-// Let Chromium load only the two files from the dedicated synthetic export.
+// Let Chromium load only the allowlisted files from the dedicated synthetic export.
 // The browser may run in Docker and cannot read the Go test's temp directory.
 // Neither the project nor the entry comes from the request.
 func serveGutterExport(parent string) http.HandlerFunc {
 	return serveStaticFixtureExport(parent, "readable-gutters", "/__e2e__/gutters", "about")
 }
 
-func serveStaticFixtureExport(parent, project, prefix, page string) http.HandlerFunc {
+func serveStaticFixtureExport(parent, project, prefix, page string, pngAssets ...string) http.HandlerFunc {
 	filename := filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip")
 	pageURL := prefix + "/"
 	pageEntry := project + "/index.html"
@@ -32,8 +32,16 @@ func serveStaticFixtureExport(parent, project, prefix, page string) http.Handler
 		case prefix + "/studiora.css":
 			entry, contentType = project+"/studiora.css", "text/css; charset=utf-8"
 		default:
-			http.NotFound(w, r)
-			return
+			for _, asset := range pngAssets {
+				if r.URL.Path == prefix+"/"+asset {
+					entry, contentType = project+"/"+asset, "image/png"
+					break
+				}
+			}
+			if entry == "" {
+				http.NotFound(w, r)
+				return
+			}
 		}
 		if r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusMethodNotAllowed)
