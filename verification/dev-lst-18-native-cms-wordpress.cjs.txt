@@ -1,0 +1,75 @@
+const assert=require("node:assert/strict"), fs=require("node:fs");
+const {chromium}=require(process.env.PROOF_PLAYWRIGHT || "playwright");
+const origin=process.env.PROOF_BASE;
+const id=fs.readFileSync("native-visitor-proof-id","utf8").trim(), control=fs.readFileSync("native-visitor-control-id","utf8").trim();
+const publicURL=id=>origin+"/?page_id="+id;
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM});
+ try{
+  const ed=await b.newPage(), guest=await b.newPage({viewport:{width:390,height:740}}), no=await b.newPage({javaScriptEnabled:false,viewport:{width:390,height:740}});
+  for(const p of [ed,guest,no]) await p.route("**/*", r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const requests=[];guest.on("request",r=>requests.push(r.url()));
+  await guest.goto(publicURL(control));
+  assert.equal(await guest.locator("#standalone-plain > li").count(),1);
+  assert.equal(requests.filter(x=>/studiora-visitor-native|studiora-visitor-list/.test(x)).length,0);
+  requests.length=0;
+  await guest.goto(publicURL(id));
+  const list=guest.locator("#native-guides"), controls=guest.locator('[data-list-tools="native-guides"]');
+  await controls.getByRole("searchbox").waitFor({state:"visible",timeout:10000});
+  assert.equal(await guest.evaluate(()=>document.documentElement.dir),"rtl");
+  assert.equal(await list.locator(":scope > li:visible").count(),2);
+  const css=guest.locator('link[href*="studiora-visitor-list.css"]');
+  assert.equal(await css.count(),1);
+  assert.equal(await list.locator(":scope > li").last().evaluate(li=>getComputedStyle(li).display),"none");
+  assert.equal(requests.filter(x=>x.includes("studiora-visitor-list.js")).length,1);
+  assert.equal(requests.filter(x=>x.includes("studiora-visitor-native.js")).length,1);
+  await controls.getByRole("combobox",{name:"الفئة"}).selectOption("library");
+  assert.deepEqual(await list.locator(":scope > li:visible").evaluateAll(items=>items.map(li=>li.value)),[9,7]);
+  assert.equal(await list.getByText("بطاقة تدريب").count(),1);
+  await guest.goto(publicURL(id)+"&native-guides-category=library");
+  await controls.getByRole("combobox",{name:"الفئة"}).waitFor();
+  assert.deepEqual(await list.locator(":scope > li:visible").evaluateAll(items=>items.map(li=>li.value)),[9,7]);
+  await no.goto(publicURL(id)+"&native-guides-q=none");
+  assert.equal(await no.locator("#native-guides > li:visible").count(),4);
+  assert.equal(await no.locator("[data-list-tools]").count(),0);
+
+  await ed.goto(origin+"/wp-login.php");
+  await ed.locator("#user_login").fill(process.env.PROOF_USER);
+  await ed.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+  await Promise.all([ed.waitForURL("**/wp-admin/**"),ed.locator("#wp-submit").click()]);
+  async function read(update){
+   await ed.goto(origin+"/wp-admin/post.php?post="+id+"&action=edit");
+   await ed.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(n=>n.name==="core/list"),undefined,{timeout:50000});
+   return ed.evaluate(async update=>{
+    const block=wp.data.select("core/block-editor").getBlocks().find(n=>n.name==="core/list");
+    const item=block.innerBlocks[2];
+    const rich=n=>n.attributes.content?.toHTMLString?.()??String(n.attributes.content??"");
+    const all=n=>[n.isValid,...n.innerBlocks.flatMap(all)];
+    const result={valid:all(block).every(Boolean),anchor:block.attributes.anchor,options:block.attributes.className,start:block.attributes.start,reversed:block.attributes.reversed,category:item.attributes.className,title:rich(item),child:item.innerBlocks[0]?.name};
+    if(update){
+     const t=document.createElement("template");t.innerHTML=rich(item);
+     const link=t.content.querySelector("a");if(!link||!item.isValid)throw Error("Expected valid native linked item");
+     link.textContent="مراجع التعلّم";
+     const content=wp.richText?.RichTextData?.fromHTMLString(t.innerHTML)??t.innerHTML;
+     wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content});
+     await wp.data.dispatch("core/editor").savePost();
+     if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("Native WordPress Save failed");
+    }
+    return result;
+   },update);
+  }
+  const first=await read(true),final=await read(false);
+  for(const data of [first,final]){
+   assert.equal(data.valid,true);assert.equal(data.anchor,"native-guides");assert.equal(data.start,9);assert.equal(data.reversed,true);assert.equal(data.child,"core/list");
+   assert.match(data.options,/studiora-vlist-native .*studiora-vlist-batch-2/);
+   assert.match(data.category,/studiora-vlist-key-library studiora-vlist-label-[0-9a-f]+/);
+  }
+  assert.match(final.title,/مراجع التعلّم/);
+  await guest.goto(publicURL(id)+"&native-guides-q="+encodeURIComponent("مراجع التعلم"));
+  await controls.getByRole("searchbox").waitFor();
+  assert.equal(await list.locator(":scope > li:visible").count(),1);
+  assert.equal(await list.getByRole("link",{name:"مراجع التعلّم"}).getAttribute("href"),"#local-details");
+  assert.equal(await list.getByText("بطاقة تدريب").isVisible(),true);
+  console.log(JSON.stringify({actualWP:"7.2",conditionalAssets:true,ordinaryPageNoAssets:true,rtlShareAndNumbers:true,scriptlessAllItems:true,nativeSaveReopen:true,renamedItemFound:true,first,final}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

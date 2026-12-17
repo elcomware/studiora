@@ -1,0 +1,77 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"studiora/internal/adapters/archive"
+	"studiora/internal/adapters/targets/woocommerce"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+func must(e error) {
+	if e != nil {
+		panic(e)
+	}
+}
+func main() {
+	root := os.Args[1]
+	must(os.MkdirAll(root, 0755))
+	var d design.Document
+	raw, e := starters.Designs.ReadFile("designs/simple.json")
+	must(e)
+	must(json.Unmarshal(raw, &d))
+	item := func(text, rich, key, label string) design.Node {
+		return design.Node{Type: design.NodeListItem, Props: map[string]string{"text": text, "rich": rich, "visitorCategoryKey": key, "visitorCategoryLabel": label}}
+	}
+	nested := item("إدارة الصَّف", `<a href="#local-details">إدارة الصَّف</a>`, "library", "المكتبة")
+	nested.Children = []design.Node{{Type: design.NodeList, Children: []design.Node{item("بطاقة تدريب", "", "", "")}}}
+	d.Pages[0].Nodes = []design.Node{{Type: design.NodeHeading, Props: map[string]string{"text": "Visitor list fallback specimen", "level": "2", "anchor": "local-details"}},
+		{Type: design.NodeList, Props: map[string]string{"anchor": "native-guides", "ordered": "true", "reversed": "true", "start": "9",
+			"visitorSearch": "true", "visitorCategories": "true", "visitorInitials": "true", "visitorBatch": "2"}, Children: []design.Node{
+			item("أُسُس القراءة", `<a href="#local-details">أُسُس القراءة</a>`, "library", "المكتبة"),
+			item("مـواعيد", "", "events", "فعاليات"), nested, item("سجلّ المدرسة", "", "events", "فعاليات"),
+		}}}
+	d.Pages[1].Nodes = []design.Node{{Type: design.NodeHeading, Props: map[string]string{"text": "Plain control proof", "level": "2"}},
+		{Type: design.NodeList, Props: map[string]string{"anchor": "standalone-plain"}, Children: []design.Node{item("Plain control item", "", "", "")}}}
+	doc := d.ForWrite()
+	for _, target := range []ports.Target{wordpress.Target{}, woocommerce.Target{}} {
+		bundles, e := target.Compile(ports.Source{Design: &doc, Slug: "visitor-probe", Kind: project.KindSite, Version: "0.2.0", Year: 2026})
+		must(e)
+		dst := filepath.Join(root, target.Info().ID)
+		must(os.MkdirAll(dst, 0755))
+		for _, b := range bundles {
+			_, e = (archive.Zip{}).Zip(context.Background(), b, filepath.Join(dst, string(b.Kind)+".zip"))
+			must(e)
+			if b.Kind != export.KindContent {
+				continue
+			}
+			for name, data := range b.Files {
+				if strings.HasSuffix(name, ".xml") {
+					var rss struct {
+						Channel struct {
+							Items []struct {
+								Title string `xml:"title"`
+							} `xml:"item"`
+						} `xml:"channel"`
+					}
+					must(xml.Unmarshal(data, &rss))
+					if len(rss.Channel.Items) == 0 {
+						panic("Empty WXR")
+					}
+					must(os.WriteFile(filepath.Join(dst, "content.xml"), data, 0644))
+				}
+			}
+		}
+		fmt.Println("Generated actual", target.Info().ID, "theme and WXR")
+	}
+}

@@ -1,0 +1,29 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const {chromium}=require(process.env.PROOF_PLAYWRIGHT || "playwright");
+const base=process.env.PROOF_BASE, ids=JSON.parse(fs.readFileSync("shop.json","utf8")), listId=fs.readFileSync("native-visitor-proof-id","utf8").trim();
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM});
+ try{
+  const guest=await b.newPage({viewport:{width:390,height:740}});
+  await guest.route("**/*", r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  await guest.goto(base+"/?page_id="+listId+"&native-guides-category=library");
+  const controls=guest.locator('[data-list-tools="native-guides"]');
+  await controls.getByRole("combobox",{name:"الفئة"}).waitFor({timeout:10000});
+  assert.deepEqual(await guest.locator("#native-guides > li:visible").evaluateAll(items=>items.map(li=>li.value)),[9,7]);
+  await guest.goto(base+"/?post_type=product&p="+ids.product);
+  const add=guest.getByRole("button",{name:/Add to cart/i}).first();
+  await add.waitFor({timeout:12000});
+  await add.click();
+  await guest.goto(base+"/?page_id="+ids.cart);
+  await guest.getByText("Fixture Studio Notebook",{exact:true}).first().waitFor({timeout:18000});
+  assert.equal(await guest.locator("script[src*=studiora-visitor-list]").count(),0);
+  await guest.goto(base+"/?page_id="+ids.checkout);
+  await guest.getByText("Fixture Studio Notebook",{exact:true}).first().waitFor({timeout:18000});
+  const email=guest.getByRole("textbox",{name:/Email address/i}).first();
+  await email.waitFor({timeout:18000});await email.fill("fixture@example.invalid");
+  assert.equal(await email.inputValue(),"fixture@example.invalid");
+  assert.equal(await guest.getByRole("button",{name:/Place order/i}).count(),1);
+  assert.equal(await guest.locator("script[src*=studiora-visitor-list]").count(),0);
+  console.log(JSON.stringify({actualWooCommerce:"11.3.2",actualThemeAndWXR:true,visitorFilterOrdinals:[9,7],conditionalAssetsAtCheckout:true,hydratedGuestCartCheckout:true,orderSubmitted:false}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

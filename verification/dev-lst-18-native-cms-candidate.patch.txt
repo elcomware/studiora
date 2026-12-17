@@ -1,0 +1,503 @@
+diff --git a/docs/EXPORT-CAPABILITIES.md b/docs/EXPORT-CAPABILITIES.md
+index 612bbde1f0dbd8ef894913138fd948ade03b5d0a..31af93a9aaa0b889d6ab174f41fb13622098ab4c 100644
+--- a/docs/EXPORT-CAPABILITIES.md
++++ b/docs/EXPORT-CAPABILITIES.md
+@@ -12,7 +12,7 @@ Generated from the application registry. This describes the destination export,
+ | `element.listColumns` | emulated | native | emulated | none |
+ | `element.nestedList` | native | native | native | none |
+ | `element.richListItem` | emulated | native | emulated | none |
+-| `element.visitorList` | none | native | none | none |
++| `element.visitorList` | emulated | native | emulated | none |
+ | `node.area` | emulated | native | emulated | none |
+ | `node.breadcrumbs` | emulated | native | emulated | none |
+ | `node.button` | native | native | native | none |
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 17a8bb851437eb28619b01a2dec29ebf8fe56242..9ecafe4677fd825c69b8e3c5493117849d7680aa 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -71,9 +71,12 @@ The parameter names use the authored anchor and the `-q`, `-category`,
+ `-letter` or `-page` suffix. An ambiguous rendered ID disables its controls;
+ the native items remain in the document with or without JavaScript. Static
+ search uses direct item titles, not nested text or the whole site.
+-WordPress/WooCommerce export a native editable list without these controls;
+-Drupal's theme does not import the authored list. The capability and report
+-name these limitations.
++WordPress/WooCommerce keep native editable list items and anchors. Tagged
++native blocks load the generated theme's local visitor controls only on
++pages where those blocks are rendered. Title edits in the CMS remain
++searchable; edit list controls and category labels in Studiora. A theme
++switch or JavaScript off leaves the native list readable. Drupal's theme
++does not import the authored list; the export report names that omission.
+ 
+ **Divider gallery (additive, DEV-DIV).** Existing Separator and Spacer
+ nodes keep their old behavior. An authored Separator can opt into
+diff --git a/frontend/src/studio/VisitorListDialog.tsx b/frontend/src/studio/VisitorListDialog.tsx
+index c1196589b3b94dc8085afcaa9af6d10989e49ea1..db4947643b9ecef22be88019b37823a2a8a7f416 100644
+--- a/frontend/src/studio/VisitorListDialog.tsx
++++ b/frontend/src/studio/VisitorListDialog.tsx
+@@ -6,7 +6,7 @@ import { ToolDialog } from "./ToolDialog";
+ const words = {
+   en:{
+     list:"Visitor list tools", item:"List item category", apply:"Apply",
+-    listHint:"Available on published Static HTML. The address includes active filters; keep the anchor stable when people use those links.",
++    listHint:"Works in Static HTML and on WordPress or WooCommerce with the generated theme. Shared addresses include the active filters; keep the anchor stable.",
+     itemHint:"Optional. Reuse the same category ID and label for items visitors should find together.",
+     anchor:"List anchor", search:"Search", categories:"Category filter", initial:"Initial filter", batch:"Items to show first",
+     label:"Category label", key:"Category ID", badAnchor:"Use a unique anchor such as campus-events.",
+@@ -17,7 +17,7 @@ const words = {
+   },
+   fr:{
+     list:"Outils de liste pour les visiteurs", item:"Catégorie de l’élément", apply:"Appliquer",
+-    listHint:"Disponible en HTML statique publié. L’adresse contient les filtres actifs ; gardez l’ancre si les liens sont déjà partagés.",
++    listHint:"Disponible en HTML statique et avec le thème généré sur WordPress ou WooCommerce. L’adresse contient les filtres actifs ; conservez l’ancre.",
+     itemHint:"Facultatif. Réutilisez le même identifiant et le même libellé pour regrouper des éléments.",
+     anchor:"Ancre de la liste", search:"Recherche", categories:"Filtre par catégorie", initial:"Filtre par initiale", batch:"Nombre d’éléments à afficher d’abord",
+     label:"Libellé de la catégorie", key:"Identifiant de la catégorie", badAnchor:"Utilisez une ancre unique, par exemple evenements-campus.",
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index ac6668ff1202345420b836c7e5741cbc26431b0d..b3f4adeb994ad385f77060d54818b9a5fe86edc2 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -18,6 +18,7 @@ import (
+ 	"studiora/internal/adapters/targets/slideshow"
+ 	"studiora/internal/adapters/targets/stylecss"
+ 	"studiora/internal/adapters/targets/totop"
++	"studiora/internal/adapters/targets/visitorlist"
+ 	"studiora/internal/domain/design"
+ 	"studiora/internal/domain/export"
+ 	"studiora/internal/domain/project"
+@@ -110,8 +111,8 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
+ 			files[path.Join(root, galleryScript)] = []byte(galleryJS)
+ 		}
+ 		if r.hasVisitorList {
+-			files[path.Join(root, visitorListScript)] = []byte(visitorListJS)
+-			files[path.Join(root, visitorListStyle)] = []byte(visitorListCSS)
++			files[path.Join(root, visitorlist.Script)] = []byte(visitorlist.JS)
++			files[path.Join(root, visitorlist.Style)] = []byte(visitorlist.CSS)
+ 		}
+ 		if r.megaDisclosure {
+ 			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
+@@ -282,8 +283,8 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
+ 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), galleryScript)
+ 	}
+ 	if r.hasVisitorList {
+-		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorListStyle)
+-		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), visitorListScript)
++		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorlist.Style)
++		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), visitorlist.Script)
+ 	}
+ 	if r.megaDisclosure {
+ 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)
+diff --git a/internal/adapters/targets/html/visitor_list.go b/internal/adapters/targets/html/visitor_list.go
+index 720b5727c5b0b450a4fe12b7bde77977eac18975..41c0cc50a97beb79fcec5fcb26b2b0030f806753 100644
+--- a/internal/adapters/targets/html/visitor_list.go
++++ b/internal/adapters/targets/html/visitor_list.go
+@@ -1,21 +1,11 @@
+ package html
+ 
+ import (
+-	_ "embed"
+ 	"strconv"
+ 
+ 	"studiora/internal/domain/design"
+ )
+ 
+-const visitorListScript = "studiora-visitor-list.js"
+-const visitorListStyle = "studiora-visitor-list.css"
+-
+-//go:embed studiora-visitor-list.js
+-var visitorListJS string
+-
+-//go:embed studiora-visitor-list.css
+-var visitorListCSS string
+-
+ func (r *renderer) visitorList(n design.Node) (design.VisitorListOptions, string) {
+ 	options, enabled := n.VisitorListOptions()
+ 	if !enabled || r.src.Preview || r.nodeAnchor(n) == "" {
+diff --git a/internal/adapters/targets/visitorlist/assets.go b/internal/adapters/targets/visitorlist/assets.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..aed2a28e34c76b6c7b9d67f2cbe8bf79bf483d37
+--- /dev/null
++++ b/internal/adapters/targets/visitorlist/assets.go
+@@ -0,0 +1,15 @@
++// Package visitorlist holds the shared published runtime for opted-in native lists.
++package visitorlist
++
++import _ "embed"
++
++const (
++	Script = "studiora-visitor-list.js"
++	Style  = "studiora-visitor-list.css"
++)
++
++//go:embed studiora-visitor-list.js
++var JS string
++
++//go:embed studiora-visitor-list.css
++var CSS string
+diff --git a/internal/adapters/targets/html/studiora-visitor-list.css b/internal/adapters/targets/visitorlist/studiora-visitor-list.css
+similarity index 100%
+rename from internal/adapters/targets/html/studiora-visitor-list.css
+rename to internal/adapters/targets/visitorlist/studiora-visitor-list.css
+diff --git a/internal/adapters/targets/html/studiora-visitor-list.js b/internal/adapters/targets/visitorlist/studiora-visitor-list.js
+similarity index 100%
+rename from internal/adapters/targets/html/studiora-visitor-list.js
+rename to internal/adapters/targets/visitorlist/studiora-visitor-list.js
+diff --git a/internal/adapters/targets/wordpress/assets.go b/internal/adapters/targets/wordpress/assets.go
+index 28bf5630ecdd2a6f32d4cea53343ded3ecee26de..6ee69d204383ae0797e2dcc95e7009dc271cdf17 100644
+--- a/internal/adapters/targets/wordpress/assets.go
++++ b/internal/adapters/targets/wordpress/assets.go
+@@ -185,6 +185,7 @@ type themeFeatures struct {
+ 	Locales     bool // optional Polylang language switcher
+ 	SEO         bool // native page metadata and sitemap integration
+ 	FAQ         bool // native Details mode and public structured data
++	VisitorList bool
+ 	ToTop       bool // the back-to-top button (R2), printed in the footer
+ 	Site        siteThemeFiles
+ 	Videos      themeVideos
+@@ -193,7 +194,7 @@ type themeFeatures struct {
+ }
+ 
+ func (f themeFeatures) any() bool {
+-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
++	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+ }
+ 
+ func functionsPHP(slug, version string, f themeFeatures) string {
+@@ -231,6 +232,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
+ 	if f.FAQ {
+ 		b.WriteString("require get_theme_file_path( 'studiora-faq.php' );\n")
+ 	}
++	if f.VisitorList {
++		b.WriteString("require get_theme_file_path( 'studiora-visitor-list.php' );\n")
++	}
+ 	if f.Locales {
+ 		b.WriteString("require get_theme_file_path( 'studiora-locales.php' );\n")
+ 	}
+diff --git a/internal/adapters/targets/wordpress/capabilities.go b/internal/adapters/targets/wordpress/capabilities.go
+index 698907734b1f7b004fe23346b77137e13f8e0d07..7bb54732d7166a5a88dc3173c91f41b07ea59d09 100644
+--- a/internal/adapters/targets/wordpress/capabilities.go
++++ b/internal/adapters/targets/wordpress/capabilities.go
+@@ -13,9 +13,11 @@ const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Cen
+ 
+ const richListEditingNote = "Details become editable core blocks inside native list items. In WordPress, the normal inserter cannot add another detail Group to those items; add new rich items in Studiora."
+ 
++const visitorListEditingNote = "The generated theme adds the visitor controls to the editable native list. Manage the list’s control settings and category labels in Studiora."
++
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+-		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."},
++		{Feature: "element.visitorList", Support: ports.CapabilityEmulated, Note: visitorListEditingNote},
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
+ 		{Feature: "element.richListItem", Support: ports.CapabilityEmulated, Note: richListEditingNote},
+ 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 045b0072de9e96cf38a074cd330b9502f5541a67..771f940349c970a6bb5eb0833307de970aea9c75 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -45,6 +45,8 @@ func (w *blockWriter) list(n design.Node) {
+ 	}
+ 	marker := strings.TrimSpace(join(stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, w.doc.Tokens)))
+ 	marker = strings.TrimSpace(join(join(join(marker, stylecss.ListColumnsClass(n)), stylecss.ListInlineClass(n)), stylecss.StepListClass(n)))
++	visitor, _ := n.VisitorListOptions()
++	marker = strings.TrimSpace(join(marker, nativeVisitorListClass(visitor)))
+ 	if marker != "" {
+ 		attrs["className"] = marker
+ 	}
+@@ -58,6 +60,9 @@ func (w *blockWriter) list(n design.Node) {
+ 		}
+ 		a := map[string]any{}
+ 		marker := strings.TrimSpace(join(stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)))
++		if visitor.Categories && visitor.Anchor != "" {
++			marker = strings.TrimSpace(join(marker, nativeVisitorItemClass(c.VisitorListCategory())))
++		}
+ 		if marker != "" {
+ 			a["className"] = marker
+ 		}
+diff --git a/internal/adapters/targets/wordpress/studiora-visitor-list.php b/internal/adapters/targets/wordpress/studiora-visitor-list.php
+new file mode 100644
+index 0000000000000000000000000000000000000000..97a4cdefc1eb9cdc5b1364e6b1546d5ca86ba1a4
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/studiora-visitor-list.php
+@@ -0,0 +1,22 @@
++<?php
++/**
++ * Generated by Studiora. The settings are native List/List Item attributes.
++ * The runtime loads only when an opted-in list is actually rendered.
++ */
++add_filter( 'render_block_core/list', static function ( $html, $block ) {
++	if ( is_admin() || is_feed() || wp_is_json_request() ) {
++		return $html;
++	}
++	$class  = $block['attrs']['className'] ?? '';
++	$anchor = $block['attrs']['anchor'] ?? '';
++	if ( ! is_string( $class ) || ! is_string( $anchor ) ||
++		! preg_match( '/(?:^|\s)studiora-vlist-native(?:\s|$)/', $class ) ||
++		! preg_match( '/^[a-z][a-z0-9-]{0,59}$/D', $anchor ) ) {
++		return $html;
++	}
++	$version = wp_get_theme()->get( 'Version' );
++	wp_enqueue_style( 'studiora-visitor-list', get_theme_file_uri( 'studiora-visitor-list.css' ), array(), $version );
++	wp_enqueue_script( 'studiora-visitor-native', get_theme_file_uri( 'studiora-visitor-native.js' ), array(), $version, array( 'strategy' => 'defer', 'in_footer' => true ) );
++	wp_enqueue_script( 'studiora-visitor-list', get_theme_file_uri( 'studiora-visitor-list.js' ), array( 'studiora-visitor-native' ), $version, array( 'strategy' => 'defer', 'in_footer' => true ) );
++	return $html;
++}, 10, 2 );
+diff --git a/internal/adapters/targets/wordpress/studiora-visitor-native.js b/internal/adapters/targets/wordpress/studiora-visitor-native.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..8769cadfe3a9d0f08d57b08899206fa4f7ee0423
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/studiora-visitor-native.js
+@@ -0,0 +1,37 @@
++(() => {
++  const prefix = "studiora-vlist-";
++  const option = (el, field) => [...el.classList].find(c => c.startsWith(prefix+field+"-"))?.slice((prefix+field+"-").length) || "";
++  const inline = new Set(["A","ABBR","B","BDI","BR","CITE","CODE","DEL","EM","I","INS","KBD","MARK","S","SAMP","SMALL","SPAN","STRONG","SUB","SUP","U","VAR"]);
++  function directTitle(item) {
++    const nodes = [...item.childNodes];
++    // Availability lists prefix the saved title with a separate status.
++    // Match that exact native shape rather than stripping arbitrary bold text.
++    const availability = ["included", "excluded", "partial"].some(state => item.classList.contains("studiora-feature-state-" + state));
++    if (availability && nodes[0]?.nodeName === "STRONG" && nodes[1]?.nodeType === 3 && nodes[1].textContent.startsWith(": ")) {
++      return nodes[1].textContent.slice(2) + inlineTitle(nodes.slice(2));
++    }
++    return inlineTitle(nodes);
++  }
++  const inlineTitle = nodes => nodes.map(n => n.nodeType === 3 || inline.has(n.nodeName) ? n.textContent : "").join("");
++  for (const list of document.querySelectorAll("ol.studiora-vlist-native,ul.studiora-vlist-native")) {
++    const anchor=list.id;
++    if (!/^[a-z][a-z0-9-]{0,59}$/.test(anchor)) continue;
++    list.dataset.studioraVisitorList="";
++    if (list.classList.contains(prefix+"search")) list.dataset.listSearch="true";
++    if (list.classList.contains(prefix+"category")) list.dataset.listCategories="true";
++    if (list.classList.contains(prefix+"initial")) list.dataset.listInitials="true";
++    if (option(list,"batch")) list.dataset.listBatch=option(list,"batch");
++    for (const li of list.children) {
++      if(li.tagName!=="LI") continue;
++      li.dataset.listTitle=directTitle(li);
++      const key=option(li,"key"),raw=option(li,"label");
++      if(!/^[a-z][a-z0-9-]{0,31}$/.test(key)||!/^(?:[0-9a-f]{2}){1,240}$/.test(raw)) continue;
++      try {
++        const label=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(raw.match(/../g),x=>parseInt(x,16)));
++        if(!label||[...label].length>60||/\p{Cc}/u.test(label)) continue;
++        li.dataset.listCategory=key;
++        li.dataset.listCategoryLabel=label;
++      } catch {}
++    }
++  }
++})();
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index a67ea88137a40e32a3a58641dfb816db8cc7ca59..dbb710d9fb95ed2de636a5cef2d64c15e5f55e69 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -15,6 +15,7 @@ import (
+ 	"studiora/internal/adapters/targets/consent"
+ 	"studiora/internal/adapters/targets/slideshow"
+ 	"studiora/internal/adapters/targets/stylecss"
++	"studiora/internal/adapters/targets/visitorlist"
+ 	"studiora/internal/domain/design"
+ 	"studiora/internal/domain/export"
+ 	"studiora/internal/domain/project"
+@@ -97,8 +98,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+ 				}
+ 				if _, visitors := n.VisitorListOptions(); visitors {
+-					out = append(out, design.Issue{Path: np, Code: "visitor-list-native-fallback", Disposition: "fallback",
+-						Message: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."})
++					out = append(out, design.Issue{Path: np, Code: "visitor-list-theme-runtime", Message: visitorListEditingNote})
+ 				}
+ 				if _, rich := n.ListItemDetails(); rich {
+ 					out = append(out, design.Issue{Path: np, Code: "rich-list-native-content", Disposition: "fallback", Message: richListEditingNote})
+@@ -297,10 +297,17 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
+ 		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
+ 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
+ 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
++		VisitorList: usesNode(d, func(n design.Node) bool { _, active := n.VisitorListOptions(); return active }),
+ 	}
+ 	if f.FAQ {
+ 		put("studiora-faq.php", faqView)
+ 	}
++	if f.VisitorList {
++		put(visitorlist.Script, []byte(visitorlist.JS))
++		put(visitorlist.Style, []byte(visitorlist.CSS))
++		put("studiora-visitor-native.js", visitorNativeBridge)
++		put("studiora-visitor-list.php", visitorListHook)
++	}
+ 	if f.Locales {
+ 		put("studiora-locales.php", localeView)
+ 	}
+diff --git a/internal/adapters/targets/wordpress/visitor_list.go b/internal/adapters/targets/wordpress/visitor_list.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a85b2f9703983de02ad3dd1d121a7a0ffb1b5f4
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/visitor_list.go
+@@ -0,0 +1,47 @@
++package wordpress
++
++import (
++	_ "embed"
++	"encoding/hex"
++	"strconv"
++	"strings"
++
++	"studiora/internal/domain/design"
++)
++
++//go:embed studiora-visitor-native.js
++var visitorNativeBridge []byte
++
++//go:embed studiora-visitor-list.php
++var visitorListHook []byte
++
++const visitorPrefix = "studiora-vlist-"
++
++func nativeVisitorListClass(options design.VisitorListOptions) string {
++	if options.Anchor == "" || !(options.Search || options.Categories || options.Initials || options.Batch > 0) {
++		return ""
++	}
++	classes := []string{visitorPrefix + "native"}
++	if options.Search {
++		classes = append(classes, visitorPrefix+"search")
++	}
++	if options.Categories {
++		classes = append(classes, visitorPrefix+"category")
++	}
++	if options.Initials {
++		classes = append(classes, visitorPrefix+"initial")
++	}
++	if options.Batch > 0 {
++		classes = append(classes, visitorPrefix+"batch-"+strconv.Itoa(options.Batch))
++	}
++	return strings.Join(classes, " ")
++}
++
++func nativeVisitorItemClass(category design.VisitorListCategory) string {
++	if category.Key == "" || category.Label == "" {
++		return ""
++	}
++	// Encode the author-visible UTF-8 label as a single class token. Native
++	// List Item save/reopen preserves these tokens, unlike arbitrary attributes.
++	return visitorPrefix + "key-" + category.Key + " " + visitorPrefix + "label-" + hex.EncodeToString([]byte(category.Label))
++}
+diff --git a/internal/adapters/targets/wordpress/visitor_list_test.go b/internal/adapters/targets/wordpress/visitor_list_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..46579944b576bfc1993a5e2c5e490c4da9fa294f
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/visitor_list_test.go
+@@ -0,0 +1,58 @@
++package wordpress
++
++import (
++	"encoding/hex"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++)
++
++func TestVisitorListNativeMetadataAndConditionalThemeAssets(t *testing.T) {
++	d := loadStarter(t, "simple")
++	before, err := (Target{}).Compile(ports.Source{Design: d, Slug: "ordinary", Kind: project.KindSite})
++	if err != nil {
++		t.Fatal(err)
++	}
++	for path := range before[0].Files {
++		if strings.Contains(path, "studiora-visitor-") {
++			t.Fatalf("ordinary export gained %s", path)
++		}
++	}
++	list := design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "native-guides", "ordered": "true", "reversed": "true", "start": "9",
++		"visitorSearch": "true", "visitorCategories": "true", "visitorInitials": "true", "visitorBatch": "2"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "أُسُس القراءة", "rich": `<a href="#study">أُسُس القراءة</a>`, "visitorCategoryKey": "library", "visitorCategoryLabel": "المكتبة"},
++			Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Nested proof"}}}}}}},
++	}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	doc := d.ForWrite()
++	w := &blockWriter{doc: &doc}
++	w.list(list)
++	markup := w.b.String()
++	for _, want := range []string{`"anchor":"native-guides"`, `"ordered":true`, `"reversed":true`, `"start":9`,
++		"studiora-vlist-native studiora-vlist-search studiora-vlist-category studiora-vlist-initial studiora-vlist-batch-2",
++		"studiora-vlist-key-library studiora-vlist-label-" + hex.EncodeToString([]byte("المكتبة")), `<a href="#study">أُسُس القراءة</a>`, "Nested proof"} {
++		if !strings.Contains(markup, want) {
++			t.Errorf("native blocks missing %q: %s", want, markup)
++		}
++	}
++	if strings.Contains(markup, "data-studiora") || strings.Contains(markup, "<!-- wp:html") {
++		t.Fatal("the native block stores visitor markup rather than native metadata")
++	}
++	got, err := (Target{}).Compile(ports.Source{Design: &doc, Slug: "proof", Kind: project.KindSite})
++	if err != nil {
++		t.Fatal(err)
++	}
++	files := got[0].Files
++	for _, name := range []string{"studiora-visitor-list.js", "studiora-visitor-list.css", "studiora-visitor-native.js", "studiora-visitor-list.php"} {
++		if len(files["proof/"+name]) == 0 {
++			t.Errorf("missing local theme asset %s", name)
++		}
++	}
++	hook := string(files["proof/studiora-visitor-list.php"])
++	if !strings.Contains(hook, "render_block_core/list") || !strings.Contains(hook, "wp_is_json_request") || !strings.Contains(hook, "in_footer") {
++		t.Errorf("visitor theme hook not scoped to rendered native blocks: %s", hook)
++	}
++}
+diff --git a/tests/targetcoverage/visitor_list_test.go b/tests/targetcoverage/visitor_list_test.go
+index 39f41c284739237d0c126b92ee064d241ec40201..c3cd46bd2c68f67973a693ad4f0c87e584daf342 100644
+--- a/tests/targetcoverage/visitor_list_test.go
++++ b/tests/targetcoverage/visitor_list_test.go
+@@ -10,7 +10,7 @@ import (
+ 	"studiora/internal/ports"
+ )
+ 
+-func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
++func TestVisitorListAdaptersDeclareActualRuntimeAndFallback(t *testing.T) {
+ 	src := vocabularySource(t)
+ 	src.Live = false
+ 	src.Kind = project.KindSite
+@@ -24,19 +24,22 @@ func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
+ 		t.Run(target.Info().ID, func(t *testing.T) {
+ 			id := target.Info().ID
+ 			support := ports.CapabilityNone
+-			if id == "html" {
++			switch id {
++			case "html":
+ 				support = ports.CapabilityNative
++			case "wordpress", "woocommerce":
++				support = ports.CapabilityEmulated
+ 			}
+ 			if !slices.ContainsFunc(target.Info().Capabilities, func(c ports.Capability) bool {
+ 				return c.Feature == "element.visitorList" && c.Support == support
+ 			}) {
+ 				t.Fatalf("%s has no explicit visitor-list support decision", id)
+ 			}
+-			note := map[string]string{"wordpress": "visitor-list-native-fallback", "woocommerce": "visitor-list-native-fallback", "drupal": "visitor-list-theme-only"}[id]
++			note := map[string]string{"wordpress": "visitor-list-theme-runtime", "woocommerce": "visitor-list-theme-runtime", "drupal": "visitor-list-theme-only"}[id]
+ 			if note != "" && !slices.ContainsFunc(target.Compatibility(src), func(i design.Issue) bool {
+ 				return i.Code == note && strings.HasPrefix(i.Path, "page:")
+ 			}) {
+-				t.Fatalf("%s must report the loss of visitor controls on the authored list", id)
++				t.Fatalf("%s must describe the authored list’s visitor behavior", id)
+ 			}
+ 			if id == "wordpress" || id == "woocommerce" {
+ 				bundles, err := target.Compile(src)
+@@ -46,16 +49,14 @@ func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
+ 				found := false
+ 				for _, bundle := range bundles {
+ 					for name, raw := range bundle.Files {
+-						if strings.Contains(name, "visitor-list") || strings.Contains(string(raw), "data-studiora-visitor-list") {
+-							t.Fatal("unsupported visitor controls shipped")
+-						}
+-						if strings.Contains(string(raw), "Native visitor row") {
++						if strings.HasSuffix(name, ".xml") && strings.Contains(string(raw), "Native visitor row") &&
++							strings.Contains(string(raw), "studiora-vlist-native") && strings.Contains(string(raw), "wp:list-item") {
+ 							found = true
+ 						}
+ 					}
+ 				}
+-				if !found {
+-					t.Fatal("native item disappeared instead of falling back")
++				if !found || len(bundles[0].Files[bundles[0].Root+"/studiora-visitor-list.php"]) == 0 {
++					t.Fatal("the editable WXR list or its generated local theme hook disappeared")
+ 				}
+ 			}
+ 		})
