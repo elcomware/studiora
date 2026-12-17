@@ -131,3 +131,39 @@ test("keeps an unfinished heading recoverable and treats pasted markup as text",
   await page.reload();
   await expect(heading).toHaveText("Un titre & des mots");
 });
+
+test("loads only the expanded writer on demand and can cancel a pending load", async ({ page }) => {
+  let requested = false;
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/assets/ExpandedTextWriter-*.js", async route => {
+    requested = true;
+    await delayed;
+    await route.continue();
+  });
+  try {
+    await page.goto("/");
+    await createProject(page, "Deferred Expanded Writer");
+    const frame = page.frameLocator("iframe.canvas");
+    const paragraph = frame.locator("p[data-studiora]").filter({ hasText: /Describe your main service|Preserved content/ });
+    await expect(paragraph).toBeVisible();
+    expect(requested).toBe(false);
+    await paragraph.click();
+    const trigger = page.getByRole("button", { name: "Expand editor", exact: true });
+    await trigger.click();
+    await expect.poll(() => requested, {timeout: 4000}).toBe(true);
+    const dialog = page.getByRole("dialog", { name: "Write and format text" });
+    await expect(dialog.getByRole("status")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(paragraph).toHaveText("Describe your main service.");
+    release();
+    await trigger.click();
+    const text = dialog.getByRole("textbox", { name: "Text", exact: true });
+    await expect(text).toBeFocused();
+    await text.fill("Preserved content");
+    await dialog.getByRole("button", { name: "Apply text", exact: true }).click();
+    await expect(paragraph).toHaveText("Preserved content");
+    await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  } finally { release(); }
+});

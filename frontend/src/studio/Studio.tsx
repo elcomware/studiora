@@ -55,7 +55,7 @@ import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
 import { panelTitles } from "./panelCatalog";
-import { TextWritingDialog, type WritingValue } from "./TextWriting";
+import type { WritingValue } from "./TextWriting";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import type { ColumnRemoval } from "./columnRemoval";
@@ -66,6 +66,7 @@ import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
 const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
+const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter").then(({ ExpandedTextWriter }) => ({ default: ExpandedTextWriter })));
 const GridDataDialog = lazy(() => import("./GridDataDialog").then(({ GridDataDialog }) => ({ default: GridDataDialog })));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
 const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
@@ -1690,7 +1691,14 @@ export function Studio(props: StudioProps) {
           </aside>
         </div>
 
-        {textDraft && <TextWritingDialog
+        {textDraft && <Suspense fallback={
+          <ToolDialog title={text("writing.title")} icon="bold" size="compact"
+            onClose={closeExpandedWriter} focusId="expanded-writer-loading-cancel"
+            actions={<button id="expanded-writer-loading-cancel" type="button" onClick={closeExpandedWriter}>{text("common.cancel")}</button>}>
+            <p className="muted" role="status">{text("project.loading")}</p>
+          </ToolDialog>
+        }>
+          <ExpandedTextWriter
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
           colours={doc.tokens.colors ?? []}
@@ -1708,7 +1716,8 @@ export function Studio(props: StudioProps) {
           onApply={value => {
             applyText(textDraft.path, value, textDraft.node);
             closeExpandedWriter();
-          }} />}
+          }} />
+        </Suspense>}
         {columnDistribution && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
             <ColumnDistributionDialog request={columnDistribution} current={doc} latest={() => docRef.current}
