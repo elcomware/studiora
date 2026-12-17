@@ -19,7 +19,8 @@ test("sets outer and inner container widths without overflowing or reloading the
   await addSection();
   await iframe.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforePreset: el.contentDocument }));
   await field.selectOption("full");
-  await expect(inspector.getByText(/fills the parent, not necessarily the viewport/i)).toBeVisible();
+  await expect(field.locator('option[value="full"]')).toHaveText("Full width");
+  await expect(field).toHaveAccessibleDescription(/uses the available page width/i);
   const outer = canvas.locator("section.studiora-width-full");
   await expect(outer).toBeAttached();
   await addSection();
@@ -37,6 +38,8 @@ test("sets outer and inner container widths without overflowing or reloading the
   const innerPath = await inner.getAttribute("data-studiora");
   await addSection();
   await field.selectOption("full");
+  await expect(field.locator('option[value="full"]')).toHaveText("Fill parent");
+  await expect(field).toHaveAccessibleDescription(/outermost container.*full width/i);
   const nestedFull = inner.locator("section.studiora-width-full");
   await expect(nestedFull).toHaveCSS("width", "720px");
   // Continue editing the inner group without changing the outer or nested widths.

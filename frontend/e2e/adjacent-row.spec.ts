@@ -116,3 +116,49 @@ test("adding a row preserves authored wide and full widths across breakpoints", 
     await expect(wrapper).toHaveCount(0);
   }
 });
+
+test("distinguishes page-edge Full width from nested Fill parent", async ({page}) => {
+  await page.setViewportSize({width:1600,height:980});
+  await page.goto("/");
+  await createProject(page,"Width feedback check");
+  const canvas=page.frameLocator("iframe.canvas");
+  const width=page.getByRole("complementary",{name:"Inspector"}).getByLabel("Container width",{exact:true});
+  const row=canvas.locator(".content > .columns").filter({hasText:"What we do"});
+  await expect(row).toHaveCount(1);
+  await row.evaluate(el=>(el as HTMLElement).click());
+  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
+  await expect(width.locator('option[value="full"]')).toHaveText("Full width");
+  await width.selectOption("full");
+  await expect(row).toHaveClass(/studiora-width-full/);
+  const rootSize = await row.evaluate(el => ({ width: Math.round(el.getBoundingClientRect().width), viewport: el.ownerDocument.documentElement.clientWidth }));
+  expect(rootSize.width).toBe(rootSize.viewport);
+
+
+  await page.getByRole("tab",{name:"Container",exact:true}).click();
+  await page.locator('[data-command="row-add-below"]').click();
+  const wrap=canvas.locator(".content > .group.studiora-width-full").filter({hasText:"What we do"});
+  const nested=wrap.locator(":scope > .columns.studiora-width-full");
+  await expect(nested).toHaveCount(1);
+  await wrap.evaluate(el=>(el as HTMLElement).click());
+  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
+  await width.selectOption("content");
+  const boxed=canvas.locator(".content > .group.studiora-width-content").filter({hasText:"What we do"});
+  await expect(boxed).toHaveCount(1);
+  const nestedFull = boxed.locator(":scope > .columns.studiora-width-full");
+  await nestedFull.evaluate(el => (el as HTMLElement).click());
+  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
+  await expect(width.locator('option[value="full"]')).toHaveText("Fill parent", { timeout: 2000 });
+  await expect(width).toHaveAccessibleDescription(/outermost container.*full width/i);
+  const props = await nestedFull.evaluate(el=>({child:Math.round(el.getBoundingClientRect().width),parent:Math.round(el.parentElement!.getBoundingClientRect().width),viewport:el.ownerDocument.documentElement.clientWidth,scrollWidth:el.ownerDocument.documentElement.scrollWidth}));
+  expect(props.child).toBe(props.parent);
+  expect(props.scrollWidth).toBe(props.viewport);
+  expect(props.child).toBeLessThan(props.viewport);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  const frenchWidth = page.locator(".inspector select").filter({ has: page.locator('option[value="full"]') });
+  await expect(frenchWidth.locator('option[value="full"]')).toHaveText("Remplir le parent");
+  await expect(frenchWidth).toHaveValue("full");
+  await expect(frenchWidth).toHaveAccessibleDescription(/conteneur extérieur.*Pleine largeur/i);
+});
