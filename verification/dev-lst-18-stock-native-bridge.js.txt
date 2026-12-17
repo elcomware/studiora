@@ -1,0 +1,24 @@
+(() => {
+ for (const list of document.querySelectorAll("ol.studiora-probe-filter[id]")) {
+   const id=list.id;
+   if (!/^[a-z][a-z0-9-]{0,31}$/.test(id)) continue;
+   const host=document.createElement("section");
+   host.dataset.probe=id;host.dataset.locale="en";host.dataset.batch="2";
+   list.before(host);
+   const controls=document.createElement("div");
+   controls.hidden=true;controls.setAttribute("data-controls","");
+   // Only fixed UI strings go into the HTML parser; content labels use text properties.
+   controls.innerHTML='<label>Search native list <input type="search" data-search></label><label>Native category <select data-group><option value="">All</option></select></label><label>Native starts with <select data-letter><option value="">Any letter</option></select></label><button type="button" data-reset>Reset native list</button><p role="status" data-status></p>';
+   const categories=new Set();
+   for(const li of list.querySelectorAll(":scope > li")){
+     const key=Array.from(li.classList).find(s=>/^studiora-probe-topic-[a-z-]+$/.test(s));
+     if(key){li.dataset.category=key.slice("studiora-probe-topic-".length);categories.add(li.dataset.category);}
+     const title=Array.from(li.childNodes).filter(node => node.nodeType===3 || node.nodeType===1 && node.matches("a,strong,em,span")).map(node=>node.textContent).join("").trim();
+     li.dataset.title=title;
+   }
+   const category=controls.querySelector("[data-group]");
+   for(const key of categories){const option=document.createElement("option");option.value=key;option.textContent=key;category.append(option);}
+   const more=document.createElement("button");more.type="button";more.textContent="Show more from native list";more.hidden=true;more.setAttribute("data-more","");
+   host.append(controls,list,more);
+ }
+})();

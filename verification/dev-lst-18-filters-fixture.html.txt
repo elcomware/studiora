@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Public resources · list probe</title>
+<style>
+html{font-family:system-ui} body{max-width:45rem;margin:1rem auto;padding-inline:1rem} section{margin-block:1.5rem} label{display:inline-block;margin-inline-end:.55rem} :focus-visible{outline:2px solid #2359b0;outline-offset:2px} [hidden]{display:none!important} #content{scroll-margin:1rem} li{margin-block:.25rem}
+</style><main id="content">
+<h1>Resources</h1>
+<section data-probe="resources" data-locale="en" data-batch="3"><h2>Visitor resources</h2>
+<div hidden data-controls><label>Search resources <input type="search" data-search></label><label>Category <select data-group><option value="">All</option><option value="guides">Guides</option><option value="workshops">Workshops</option></select></label>
+<label>Starts with <select data-letter><option value="">Any letter</option></select></label>
+<button type="button" data-reset>Reset resources</button><p role="status" data-status></p></div>
+<ol id="resources" reversed start="9">
+<li data-title="Alpine map" data-category="guides"><a href="#content">Alpine map</a></li>
+<li data-title="Baking basics" data-category="workshops"><a href="#content">Baking basics</a></li>
+<li data-title="Campus map" data-category="guides"><a href="#content">Campus map</a><ul><li>Wheelchair entrance</li></ul></li>
+<li data-title="Design studio" data-category="workshops"><a href="#content">Design studio</a></li>
+<li data-title="Entry guide" data-category="guides"><a href="#content">Entry guide</a></li>
+<li data-title="Field notes" data-category="guides"><a href="#content">Field notes</a></li>
+<li data-title="Garden workshop" data-category="workshops"><a href="#content">Garden workshop</a></li>
+<li data-title="Heritage trail" data-category="guides"><a href="#content">Heritage trail</a></li>
+</ol><button type="button" data-more hidden>Show more resources</button></section>
+<section data-probe="news" data-locale="fr" data-batch="2"><h2>Journal en français</h2>
+<div hidden data-controls><label>Rechercher les articles <input type="search" data-search></label><label>Catégorie <select data-group><option value="">Toutes</option><option value="journal">Journal</option></select></label>
+<label>Commence par <select data-letter><option value="">Toutes les lettres</option></select></label>
+<button type="button" data-reset>Réinitialiser</button><p role="status" data-status></p></div>
+<ul id="news"><li data-title="Élan collectif" data-category="journal"><a href="#content">Élan collectif</a></li><li data-title="Balade d’hiver" data-category="journal"><a href="#content">Balade d’hiver</a></li><li data-title="Cercle d’étude" data-category="journal"><a href="#content">Cercle d’étude</a></li></ul>
+<button type="button" data-more hidden>Afficher plus d’articles</button></section>
+</main><script src="./filter.js" defer></script></html>

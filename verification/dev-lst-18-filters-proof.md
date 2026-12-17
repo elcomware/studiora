@@ -1,0 +1,19 @@
+# DEV-LST-18 proof: useful native list controls with a scriptless fallback
+
+Diagnostic only, using synthetic data on a loopback server. No product source/draft, collection server, real site, external traffic, package, or phase closure. The current product draft remains the separate gallery focus work.
+
+| Question | Observed |
+|---|---|
+| Does the list remain useful without JavaScript? | Actual Chromium and actual WPE WebKit each showed all eight ordered items and all three independent French journal entries; the controls did not expose dead targets. Native links and the nested list stayed present. |
+| Do controls compose safely? | Actual text search, category filter, A–Z jump and Show more worked together; the French query “elan” matched “Élan collectif”. Loading a shared URL restored both independent lists while retaining the unrelated campaign parameter and anchor. Back/Forward restored the correct selection and no fetch/XHR or reload was triggered by list controls. Invalid categories and initials were ignored, query text capped at 120, excessive batches clamped. |
+| Do ordering and focus still make sense? | A real native reversed list began at 9 and retained the original ordinal 7 after filtering out an intervening item. At viewport width 390, keyboard Show more restored all items and focused the first newly revealed link when the button disappeared. The no-results status and reset were checked, the second list’s state survived reset. |
+| Can stock WordPress retain this data honestly? | Genuine native WP 7.2/PHP 8.4.29 SQLite, synthetic Core List/List Item fixture, temporary local theme-runtime loading via MU plugin. Ordinary whitelisted block classes/anchor persisted through browser Gutenberg edit, Save and reopen; every native block remained valid, including original reversed start and nested LI. Guest search for “map” immediately reflected an edited native item → only Alpine; “reference” found the changed native Campus title. Full native content and updated link remained visible with JS disabled. Nothing depended on unsupported per-item data-* attributes surviving Gutenberg. |
+
+## Direction, not a product commitment
+
+Use author-chosen anchored native lists and bounded category data, then inject static/adaptor-owned controls progressively from published content. Store only control state in shareable per-list URLs, not private details or API keys. Keep number values, native document/link hierarchy and normal text when script is blocked. Current proof uses simple Latin alphabet with accent folding; Arabic/other alphabets, multiple tags per item, kiosk fallback, very large collections, standalone A–Z navigation UX, WordPress localization and Woo/Drupal adapters are not verified. Do not claim it ships with rich list editing.
+
+## Reproduce
+
+- [Standalone fixture](dev-lst-18-filters-fixture.html.txt), [diagnostic runtime](dev-lst-18-filters-runtime.js.txt) and [actual Chrome/WPE browser probe](dev-lst-18-filters-browser.cjs.txt): copy as index.html, filter.js, probe.cjs into an isolated fixture directory. Serve it on loopback port 18755, point the script at an installed Playwright and Chromium or WPE binary, run with Node. PROOF_ENGINE=webkit switches the engine. The scope is only synthetic data.
+- [Native core List blocks](dev-lst-18-stock-native-list.html.txt), [fixture bridge](dev-lst-18-stock-native-bridge.js.txt) and [native editor/guest probe](dev-lst-18-stock-native-probe.cjs.txt): seed a disposable WordPress page and enqueue the two fixture scripts on its public page using the isolated theme or test-only MU plugin. Load the bridge first; it reads only authored list classes/text and adds fixed controls. The JS probe expects PROOF_BASE, PROOF_POST, PROOF_USER and PROOF_PASSWORD for a disposable local test editor; it intentionally edits the synthetic list’s title once. Do not run on a real site.

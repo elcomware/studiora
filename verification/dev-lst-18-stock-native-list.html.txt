@@ -1,0 +1,7 @@
+<!-- wp:list {"ordered":true,"reversed":true,"start":9,"className":"studiora-probe-filter","anchor":"resources"} --><ol reversed start="9" class="wp-block-list studiora-probe-filter" id="resources">
+<!-- wp:list-item {"className":"studiora-probe-topic-guides"} --><li class="studiora-probe-topic-guides"><a href="#resource-target">Alpine map</a></li><!-- /wp:list-item -->
+<!-- wp:list-item {"className":"studiora-probe-topic-workshops"} --><li class="studiora-probe-topic-workshops"><a href="#resource-target">Baking basics</a></li><!-- /wp:list-item -->
+<!-- wp:list-item {"className":"studiora-probe-topic-guides"} --><li class="studiora-probe-topic-guides"><a href="#resource-target">Campus map</a><!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>Wheelchair entrance</li><!-- /wp:list-item --></ul><!-- /wp:list --></li><!-- /wp:list-item -->
+<!-- wp:list-item {"className":"studiora-probe-topic-guides"} --><li class="studiora-probe-topic-guides"><a href="#resource-target">Entry guide</a></li><!-- /wp:list-item -->
+</ol><!-- /wp:list -->
+<!-- wp:heading {"anchor":"resource-target"} --><h2 class="wp-block-heading" id="resource-target">Resources target</h2><!-- /wp:heading -->

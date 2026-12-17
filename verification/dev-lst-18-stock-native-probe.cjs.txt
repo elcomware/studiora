@@ -1,0 +1,60 @@
+const assert=require("node:assert/strict");
+const {chromium}=require(process.env.PLAYWRIGHT_ROOT || "playwright-core");
+const base=process.env.PROOF_BASE,id=process.env.PROOF_POST,origin=new URL(base).origin;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try {
+ const guest=await browser.newPage(),no=await browser.newPage({javaScriptEnabled:false}),ed=await browser.newPage();
+ for(const p of [guest,no,ed])await p.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const path=base+"/?page_id="+id;
+ const q=path+"&resources-category=guides&resources-q=map";
+ await no.goto(path);
+ assert.equal(await no.locator("#resources > li:visible").count(),4);
+ assert.equal(await no.getByRole("searchbox",{name:"Search native list"}).count(),0);
+ await guest.goto(q);
+ const names=()=>guest.locator("#resources > li:visible > a").allTextContents();
+ assert.deepEqual(await names(),["Alpine map","Campus map"]);
+ assert.equal(await guest.getByRole("searchbox",{name:"Search native list"}).inputValue(),"map");
+ assert.equal(await guest.locator("#resources > li:visible").nth(1).getAttribute("value"),"7");
+ await ed.goto(base+"/wp-login.php");
+ await ed.locator("#user_login").fill(process.env.PROOF_USER);await ed.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+ await Promise.all([ed.waitForURL("**/wp-admin/**"),ed.locator("#wp-submit").click()]);
+ async function state(edit) {
+   await ed.goto(base+"/wp-admin/post.php?post="+id+"&action=edit");
+   await ed.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(n=>n.name==="core/list"),undefined,{timeout:45000});
+   return ed.evaluate(async edit=>{
+    const root=wp.data.select("core/block-editor").getBlocks().find(n=>n.name==="core/list");
+    const rich=n=>n.attributes.content?.toHTMLString?.()??String(n.attributes.content??"");
+    const tree=n=>[n.name,n.isValid,n.attributes.className??"",rich(n),n.innerBlocks.map(tree)];
+    const result={tree:tree(root),start:root.attributes.start,reversed:root.attributes.reversed};
+    if(edit){
+      const item=root.innerBlocks[2];
+      const holder=document.createElement("template");holder.innerHTML=rich(item);
+      if(!item.isValid||!holder.content.querySelector("a"))throw Error("uneditable source "+JSON.stringify(result));
+      holder.content.querySelector("a").textContent="Campus reference";
+      const next=wp.richText?.RichTextData?.fromHTMLString(holder.innerHTML)??holder.innerHTML;
+      wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content:next});
+      await wp.data.dispatch("core/editor").savePost();
+      if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("native Save failed");
+    }
+    return result;
+   },edit);
+ }
+ const before=await state(true), after=await state(false);
+ const valid=n=>n[1]&&n[4].every(valid);
+ assert(valid(before.tree)&&valid(after.tree));
+ assert.equal(after.start,9);assert.equal(after.reversed,true);
+ assert.match(after.tree[2],/studiora-probe-filter/);
+ assert.match(after.tree[4][2][2],/studiora-probe-topic-guides/);
+ assert.match(after.tree[4][2][3],/Campus reference/);
+ assert.equal(after.tree[4][2][4][0][0],"core/list");
+ await guest.goto(q);assert.deepEqual(await names(),["Alpine map"]);
+ await guest.getByRole("searchbox",{name:"Search native list"}).fill("reference");
+ assert.deepEqual(await names(),["Campus reference"]);
+ assert.equal(await guest.getByRole("status").filter({hasText:"1 of 1 items"}).count(),1);
+ assert.equal(await guest.locator("#resources > li:visible > ul > li").textContent(),"Wheelchair entrance");
+ await no.goto(path);assert.equal(await no.locator("#resources > li:visible").count(),4);
+ assert.equal(await no.getByRole("link",{name:"Campus reference",exact:true}).count(),1);
+ console.log(JSON.stringify({nativeWordPress:true,validCoreBlocksBeforeAfter:true,guestEnhancementNativeTitle:true,categoriesPersist:true,actualEditSave:true,orderedStart9Reversed:true,scriptlessContentReturnsAll:true,nestedSurvived:true}));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
