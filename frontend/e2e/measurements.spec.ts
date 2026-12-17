@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
 test("shows actual canvas measurements and edits dimensions by typing or nudging", async ({ page }) => {
@@ -418,6 +418,68 @@ test("keeps an opted-in row side by side on phones without changing the default"
     await expect(published).toHaveCSS("flex-direction", "row");
     await expect(published.locator(":scope > .column").nth(1)).toHaveCSS("border-inline-start-width", "1px");
     expect(await exported.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
+  } finally {
+    await visitor.close();
+  }
+});
+
+test("lays an odd phone row in pairs without changing its desktop widths", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Phone pairs policy");
+  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
+  const children = row.locator(":scope > .column");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await row.evaluate(el => (el as HTMLElement).click());
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
+  await expect(children).toHaveCount(3);
+  const measure = (items: Locator) => items.evaluateAll(els => els.map(el => {
+    const rect = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    return { x: rect.x, y: rect.y, width: rect.width, inline: css.borderInlineStartWidth, block: css.borderBlockStartWidth,
+      content: el.textContent?.trim() };
+  }));
+  await inspector.getByLabel("Separators between columns").check();
+  await expect(children.nth(1)).toHaveCSS("border-inline-start-width", "1px");
+  const before = await measure(children);
+  expect(before[1].width).toBeGreaterThan(before[0].width);
+  const mode = inspector.getByLabel("Phone layout", { exact: true });
+  await mode.selectOption({ label: "Two per row" });
+  await expect(row).toHaveCSS("display", "flex");
+  const devices = page.locator(".device-tabs");
+  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(row).toHaveCSS("display", "grid");
+  const pairs = await measure(children);
+  expect(pairs.map(x => x.content)).toEqual(before.map(x => x.content));
+  expect(pairs[0].y).toBe(pairs[1].y);
+  expect(pairs[2].y).toBeGreaterThan(pairs[0].y);
+  expect(pairs[2].x).toBe(pairs[0].x);
+  expect(pairs.every(x => Math.abs(x.width - pairs[0].width) < .1)).toBe(true);
+  expect(pairs.slice(1).map(x => [x.inline, x.block])).toEqual([["1px","0px"],["0px","1px"]]);
+  await devices.getByRole("button", { name: "Desktop", exact: true }).click();
+  await expect(row).toHaveCSS("display", "flex");
+  expect((await measure(children)).map(x => x.width)).toEqual(before.map(x => x.width));
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "phone-pairs-policy-html-site-0.1.0.zip" })).toBeVisible();
+  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const exported = await visitor.newPage();
+    await exported.setViewportSize({ width: 390, height: 820 });
+    await exported.goto("/__e2e__/phone-pairs-policy/");
+    const published = exported.locator(".content > .columns").filter({ hasText: "What we do" });
+    await expect(published).toHaveCSS("display", "grid");
+    await exported.locator("html").evaluate(el => { (el as HTMLElement).dir = "rtl"; });
+    const rtl = await measure(published.locator(":scope > .column"));
+    expect(rtl[0].x).toBeGreaterThan(rtl[1].x);
+    expect(rtl[0].x).toBe(rtl[2].x);
+    expect(rtl.map(x => x.content)).toEqual(before.map(x => x.content));
     await expect(exported.locator("[data-studiora]")).toHaveCount(0);
   } finally {
     await visitor.close();

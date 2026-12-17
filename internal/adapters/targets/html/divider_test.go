@@ -131,7 +131,7 @@ func TestMobileKeepIsOptInInPreviewAndExport(t *testing.T) {
 			t.Errorf("preview=%t: mobile Keep must apply only to the authored row", preview)
 		}
 		if !strings.Contains(css, ".columns.studiora-columns-keep { flex-direction: row; }") ||
-			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep) > .column + .column") {
+			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column") {
 			t.Errorf("preview=%t: mobile Keep lost the row direction or separator axis", preview)
 		}
 	}

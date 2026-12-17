@@ -97,18 +97,27 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["isStackedOnMobile"] = false
 			mobileClass = "is-not-stacked-on-mobile"
 		}
+		mobilePairs := stylecss.PhoneColumnPairsClass(n)
 		separators := stylecss.ColumnSeparatorClass(n)
+		decoration := mobilePairs
 		if separators != "" {
-			if prev, _ := attrs["className"].(string); prev != "" {
-				attrs["className"] = join(prev, separators)
+			if decoration == "" {
+				decoration = separators
 			} else {
-				attrs["className"] = separators
+				decoration = join(decoration, separators)
+			}
+		}
+		if decoration != "" {
+			if prev, _ := attrs["className"].(string); prev != "" {
+				attrs["className"] = join(prev, decoration)
+			} else {
+				attrs["className"] = decoration
 			}
 		}
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
-		w.raw(`<div class="` + join(join(join(join("wp-block-columns", mobileClass), width), separators), c) + `"` + id + `>`)
+		w.raw(`<div class="` + join(join(join(join("wp-block-columns", mobileClass), width), decoration), c) + `"` + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")
