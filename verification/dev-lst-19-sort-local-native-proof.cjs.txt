@@ -1,0 +1,59 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const {chromium}=require("/tmp/w1457/rtl-list/frontend/node_modules/playwright");
+const base="http://127.0.0.1:18937", post=fs.readFileSync("/tmp/w1457/native-sort-post-id","utf8").trim();
+(async()=>{
+const browser=await chromium.launch({executablePath:"/tmp/w1427/chromium/chromium",args:["--no-sandbox"]});
+try {
+ const guest=await browser.newPage({javaScriptEnabled:false});
+ const assertGuest=async(name)=>{
+   await guest.goto(base);
+   const list=guest.locator("ol#sort-proof");
+   await list.waitFor();
+   const data=await list.evaluate(e=>({
+     start:e.getAttribute("start"), reverse:e.hasAttribute("reversed"),
+     direct:[...e.children].map(li=>li.firstChild?.textContent?.trim()),
+     children:[...e.lastElementChild.querySelectorAll("ul > li")].map(li=>li.textContent.trim()),
+     href:e.lastElementChild.querySelector("a")?.getAttribute("href"),
+     strong:e.children[2].querySelector("strong")?.textContent,
+   }));
+   assert.deepEqual(data,{start:"9",reverse:true,direct:[name,"Guide 2","Guide 10","Zèbre"],children:["Zebra nested link","Aardvark nested"],href:"#sort-proof",strong:"Guide 10"});
+ };
+ await assertGuest("École");
+ const editor=await browser.newPage();
+ await editor.goto(base+"/wp-login.php");
+ await editor.locator("#user_login").fill("admin");
+ await editor.locator("#user_pass").fill("local-only-sort-acceptance");
+ await editor.locator("#wp-submit").click();
+ await editor.waitForURL(/wp-admin/);
+ await editor.goto(base+"/wp-admin/post.php?post="+post+"&action=edit");
+ const native=async(edit)=>{
+   await editor.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.length>0);
+   return editor.evaluate(async edit=>{
+     const block=wp.data.select("core/block-editor").getBlocks().find(b=>b.attributes.anchor==="sort-proof");
+     const rows=block.innerBlocks, children=rows[3].innerBlocks[0]?.innerBlocks??[];
+     const value={
+       valid:block.name==="core/list"&&block.isValid&&rows.length===4&&[...rows,...children].every(b=>b.isValid&&b.name==="core/list-item"),
+       start:block.attributes.start,reverse:block.attributes.reversed,order:rows.map(b=>String(b.attributes.content).replace(/\n$/,"")),
+       children:children.map(b=>String(b.attributes.content)),
+     };
+     if(edit) {
+       await wp.data.dispatch("core/block-editor").updateBlockAttributes(rows[0].clientId,{content:wp.richText.RichTextData.fromHTMLString("École révisée")});
+       await wp.data.dispatch("core/editor").savePost();
+       value.saved=wp.data.select("core/editor").didPostSaveRequestSucceed();
+     }
+     return value;
+   },edit);
+ };
+ const before=await native(true);
+ assert.deepEqual(before,{valid:true,start:9,reverse:true,order:["École","Guide 2","<strong>Guide 10</strong>","Zèbre"],
+   children:['<a href="#sort-proof">Zebra nested link</a>',"Aardvark nested"],saved:true});
+ await editor.reload();
+ const after=await native(false);
+ const {saved,...expected}=before;
+ expected.order[0]="École révisée";
+ assert.deepEqual(after,expected);
+ await assertGuest("École révisée");
+ console.log("Actual UI-generated Go WordPress export kept native order, start/reversal, nested link and bold text before and after editor save.");
+}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
