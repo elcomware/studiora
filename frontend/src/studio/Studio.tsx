@@ -1,5 +1,5 @@
 import type { PairPlan } from "./columnPairResize";
-import type { DistributionPlan } from "./columnDistribution";
+import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
 import { changeListLevel } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
@@ -825,15 +825,10 @@ export function Studio(props: StudioProps) {
     }
   }, [caption, edit, text]);
 
-  const [columnDistribution, setColumnDistribution] = useState<DistributionPlan | null>(null);
-  const openColumnDistribution = useCallback(async (path: string) => {
-    if (trayWriting.current) return;
-    const { planColumnDistribution } = await import("./columnDistribution");
-    const current = docRef.current;
-    const plan = current && planColumnDistribution(current, path);
-    if (plan) setColumnDistribution(plan);
-    else setMessage(text("columnDistribution.unsupported"));
-  }, [text]);
+  const [columnDistribution, setColumnDistribution] = useState<ColumnWidthRequest | null>(null);
+  const openColumnDistribution = useCallback((path: string, mode: ColumnWidthMode) => {
+    if (docRef.current && !trayWriting.current) setColumnDistribution({ doc: docRef.current, path, mode });
+  }, []);
 
   const deletingNode = useRef(false);
   const [columnRemoval, setColumnRemoval] = useState<ColumnRemoval | null>(null);
@@ -1677,16 +1672,10 @@ export function Studio(props: StudioProps) {
           }} />}
         {columnDistribution && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-            <ColumnDistributionDialog plan={columnDistribution}
-              stale={!sameNode(getNode(doc, columnDistribution.path), columnDistribution.original)}
-              onCancel={() => setColumnDistribution(null)}
-              onApply={async (indices) => {
-                const { distributeColumnWidths } = await import("./columnDistribution");
-                const current = docRef.current;
-                const next = current && distributeColumnWidths(current, columnDistribution, indices);
-                if (!next) { setMessage(text("canvas.selectionChanged")); return; }
+            <ColumnDistributionDialog request={columnDistribution} current={doc} latest={() => docRef.current}
+              onCancel={() => setColumnDistribution(null)} onCommit={(next, path) => {
                 setColumnDistribution(null);
-                edit(next, columnDistribution.path);
+                edit(next, path);
               }} />
           </Suspense>
         )}

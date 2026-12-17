@@ -590,3 +590,57 @@ test("distributes only the selected columns and keeps the other width", async ({
     await visitor.close();
   }
 });
+
+test("copies an exact column width only when the row can fit it", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Copy column width");
+  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
+  const cells = row.locator(":scope > .column");
+  await row.evaluate(el => (el as HTMLElement).click());
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
+  const read = (columns: Locator) => columns.evaluateAll(els => els.map(el => (el as HTMLElement).style.getPropertyValue("--basis").trim()));
+  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
+  const content = await cells.allTextContents();
+  await page.getByRole("tab", { name: "Container", exact: true }).click();
+  await page.locator('[data-command="copy-column-width"]').click();
+  const dialog = page.getByRole("dialog", { name: "Copy column width", exact: true });
+  const source = dialog.getByRole("combobox", { name: "Copy from", exact: true });
+  const apply = dialog.getByRole("button", { name: "Copy width", exact: true });
+  await source.selectOption({ label: "Column 2, 50%" });
+  await dialog.getByRole("checkbox", { name: "Column 1, 25%", exact: true }).check();
+  await expect(dialog.getByText("This width cannot fit those columns.", { exact: false })).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await source.selectOption({ label: "Column 1, 25%" });
+  await dialog.getByRole("checkbox", { name: "Column 2, 50%", exact: true }).check();
+  await expect(apply).toBeDisabled();
+  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
+  await dialog.getByRole("checkbox", { name: "Adjust the other column widths to keep the row full", exact: true }).check();
+  await expect(dialog.getByRole("listitem")).toHaveText(["Column 2, 25%", "Column 3, 50%"]);
+  await apply.click();
+  await expect.poll(() => read(cells)).toEqual(["25%", "25%", "50%"]);
+  expect(await cells.allTextContents()).toEqual(content);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
+  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
+  await expect.poll(() => read(cells)).toEqual(["25%", "25%", "50%"]);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect.poll(() => read(cells)).toEqual(["25%", "25%", "50%"]);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "copy-column-width-html-site-0.1.0.zip" })).toBeVisible();
+  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const exported = await visitor.newPage();
+    await exported.goto("/__e2e__/copy-column-width/");
+    await expect.poll(() => read(exported.locator(".content > .columns > .column"))).toEqual(["25%", "25%", "50%"]);
+  } finally {
+    await visitor.close();
+  }
+});

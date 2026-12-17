@@ -291,6 +291,11 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-copied-widths"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width source"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width destination"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Opt-in balanced width"}}}},
+		}},
 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-distributed-widths"}, Children: []design.Node{
 			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First distributed native column"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second distributed native column"}}}},
