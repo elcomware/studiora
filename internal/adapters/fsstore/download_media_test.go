@@ -26,7 +26,7 @@ func downloadFixture(t *testing.T) (project.Layout, *Store, string) {
 			t.Fatal(err)
 		}
 	}
-	for p, v := range map[string]string{filepath.Join(dir, "map.png"): "download", filepath.Join(dir, "bad.pdf"): "invalid", filepath.Join(dir, "nested", "not-selected.png"): "not a catalog entry", filepath.Join(l.Assets(), "map.png"): "legacy image"} {
+	for p, v := range map[string]string{filepath.Join(dir, "map.png"): "download", filepath.Join(dir, "bad.bin"): "invalid", filepath.Join(dir, "nested", "not-selected.png"): "not a catalog entry", filepath.Join(l.Assets(), "map.png"): "legacy image"} {
 		if err := os.WriteFile(p, []byte(v), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -47,7 +47,7 @@ func TestDownloadInventoryAndLegacyAssetsRemainSeparate(t *testing.T) {
 	if err != nil || len(a) != 1 || a["map.png"].Size != 12 {
 		t.Fatalf("ordinary assets=%+v err=%v", a, err)
 	}
-	for _, name := range []string{"bad.pdf", "alias.png", "nested/not-selected.png", "../assets/map.png", "missing.png"} {
+	for _, name := range []string{"bad.bin", "alias.png", "nested/not-selected.png", "../assets/map.png", "missing.png"} {
 		if f, err := s.OpenDownloadMedia(t.Context(), l, name, d["map.png"]); !errors.Is(err, fs.ErrNotExist) {
 			if f != nil {
 				f.Close()

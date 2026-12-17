@@ -28,8 +28,8 @@ const (
 )
 
 var (
-	ErrDownloadType        = errors.New("downloads currently accept valid PNG or JPEG images")
-	errDownloadSize        = errors.New("a download image can contain at most 8 megapixels and 5 MiB")
+	ErrDownloadType        = errors.New("downloads accept PNG and JPEG images or standard PDF documents")
+	errDownloadSize        = errors.New("a file can use at most 5 MiB, and an image at most 8 megapixels")
 	errDownloadUnavailable = errors.New("this project storage does not support downloads")
 	errDownloadLimit       = errors.New("that project already has 128 stored downloads")
 )
@@ -63,6 +63,8 @@ func downloadFormat(name string) string {
 		return "png"
 	case ".jpg", ".jpeg":
 		return "jpeg"
+	case ".pdf":
+		return "pdf"
 	default:
 		return ""
 	}
@@ -78,6 +80,11 @@ func checkDownloadUpload(name string, data []byte) (string, error) {
 		return "", errDownloadSize
 	}
 	switch format {
+	case "pdf":
+		if validManagedPDF(data) {
+			return format, nil
+		}
+		return "", ErrDownloadType
 	case "png":
 		if !bytes.HasSuffix(data, []byte{0x00, 0x00, 0x00, 0x00, 'I', 'E', 'N', 'D', 0xae, 0x42, 0x60, 0x82}) {
 			return "", ErrDownloadType
@@ -102,7 +109,7 @@ func checkDownloadUpload(name string, data []byte) (string, error) {
 	return format, nil
 }
 
-// AddDownloadFile retains a byte-validated raster as a private project
+// AddDownloadFile retains a format-checked file as a private project
 // entry, not a regular Asset and not permission to publish it.
 func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []byte) (DownloadFile, error) {
 	if err := ctx.Err(); err != nil {
@@ -130,10 +137,12 @@ func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []
 	}
 	for range maxDownloadFiles {
 		ext := path.Ext(name)
-		candidate, err := AssetName(strings.ReplaceAll(strings.TrimSuffix(name, ext), ".", "-")+ext, taken)
-		if err != nil {
-			return DownloadFile{}, err
+		fallback := "image"
+		if format == "pdf" {
+			fallback = "document"
 		}
+		base := strings.ToLower(strings.ReplaceAll(strings.TrimSuffix(name, ext), ".", "-") + ext)
+		candidate := assetStorageKey(base, fallback, taken)
 		if !design.DownloadFilename(candidate) {
 			return DownloadFile{}, ErrDownloadType
 		}
@@ -152,9 +161,16 @@ func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []
 		if !ok {
 			return DownloadFile{}, fmt.Errorf("saved download %q is missing from the project", candidate)
 		}
-		return DownloadFile{Name: candidate, Size: info.Size, MIME: "image/" + format, Modified: info.Modified}, nil
+		return DownloadFile{Name: candidate, Size: info.Size, MIME: downloadMIME(format), Modified: info.Modified}, nil
 	}
 	return DownloadFile{}, errDownloadLimit
+}
+
+func downloadMIME(format string) string {
+	if format == "pdf" {
+		return "application/pdf"
+	}
+	return "image/" + format
 }
 
 func (s *Service) DownloadFiles(ctx context.Context, dir string) ([]DownloadFile, error) {
@@ -169,7 +185,7 @@ func (s *Service) DownloadFiles(ctx context.Context, dir string) ([]DownloadFile
 	files := make([]DownloadFile, 0, len(media))
 	for k, info := range media {
 		if format := downloadFormat(k); format != "" {
-			files = append(files, DownloadFile{Name: k, Size: info.Size, MIME: "image/" + format, Modified: info.Modified})
+			files = append(files, DownloadFile{Name: k, Size: info.Size, MIME: downloadMIME(format), Modified: info.Modified})
 		}
 	}
 	slices.SortFunc(files, func(a, b DownloadFile) int { return strings.Compare(a.Name, b.Name) })

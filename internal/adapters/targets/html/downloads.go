@@ -9,6 +9,8 @@ import (
 
 const downloadFileIcon = `<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 17l3-4 2 2 2-3 2 5z"/></svg>`
 
+const downloadDocumentIcon = `<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8"/></svg>`
+
 func (r *renderer) downloadList(n design.Node, attrs, style string) {
 	names, err := n.DownloadSelection()
 	if err != nil || len(names) == 0 {
@@ -28,7 +30,11 @@ func (r *renderer) downloadList(n design.Node, attrs, style string) {
 			}
 			continue
 		}
-		r.w("<li>%s ", downloadFileIcon)
+		icon := downloadFileIcon
+		if path.Ext(name) == ".pdf" {
+			icon = downloadDocumentIcon
+		}
+		r.w("<li>%s ", icon)
 		if r.src.Preview {
 			r.w("<span>%s</span>", esc(name))
 		} else {

@@ -16,7 +16,7 @@ func serveGutterExport(parent string) http.HandlerFunc {
 	return serveStaticFixtureExport(parent, "readable-gutters", "/__e2e__/gutters", "about")
 }
 
-func serveStaticFixtureExport(parent, project, prefix, page string, pngAssets ...string) http.HandlerFunc {
+func serveStaticFixtureExport(parent, project, prefix, page string, assets ...string) http.HandlerFunc {
 	filename := filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip")
 	pageURL := prefix + "/"
 	pageEntry := project + "/index.html"
@@ -32,9 +32,14 @@ func serveStaticFixtureExport(parent, project, prefix, page string, pngAssets ..
 		case prefix + "/studiora.css":
 			entry, contentType = project+"/studiora.css", "text/css; charset=utf-8"
 		default:
-			for _, asset := range pngAssets {
+			for _, asset := range assets {
 				if r.URL.Path == prefix+"/"+asset {
-					entry, contentType = project+"/"+asset, "image/png"
+					switch filepath.Ext(asset) {
+					case ".png":
+						entry, contentType = project+"/"+asset, "image/png"
+					case ".pdf":
+						entry, contentType = project+"/"+asset, "application/pdf"
+					}
 					break
 				}
 			}

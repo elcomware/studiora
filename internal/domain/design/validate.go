@@ -436,6 +436,8 @@ func (v *validator) node(path string, n Node, sc scope) {
 		}
 		if _, err := n.DownloadSelection(); err != nil {
 			v.add(path, "%v", err)
+		} else if n.needsPDFDownloadSchema() && v.doc.Schema < PDFDownloadSchemaVersion {
+			v.add(path, "PDF download requires schema %d", PDFDownloadSchemaVersion)
 		}
 	case NodeList:
 		if color := n.Prop("markerColor"); color != "" {
