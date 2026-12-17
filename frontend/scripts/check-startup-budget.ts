@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const limit = 180_000;
-type BuildChunk = { file: string; isEntry?: boolean; imports?: string[]; css?: string[] };
+type BuildChunk = { file: string; isEntry?: boolean; isDynamicEntry?: boolean; imports?: string[]; css?: string[] };
 const root = resolve(process.cwd(), "dist");
 const manifest = JSON.parse(readFileSync(resolve(root, ".vite/manifest.json"), "utf8")) as Record<string, BuildChunk>;
 const visited = new Set<string>();
@@ -27,3 +27,12 @@ const gzipBytes = (files: ReadonlySet<string>) =>
 const bytes = gzipBytes(startup);
 console.log(`Initial JavaScript: ${bytes.toLocaleString("en-US")} gzip bytes in ${startup.size} chunks (limit ${limit.toLocaleString("en-US")}); initial CSS: ${gzipBytes(css).toLocaleString("en-US")} bytes.`);
 if (bytes > limit) process.exitCode = 1;
+
+// These screens are opened from the project shell; neither is needed to
+// show recent projects or handle a direct Studio recovery/native close.
+for (const path of ["src/screens/NewProject.tsx", "src/screens/ProjectPanel.tsx"]) {
+  if (!manifest[path]?.isDynamicEntry || visited.has(path)) {
+    console.error(`Project screen is not deferred: ${path}`);
+    process.exitCode = 1;
+  }
+}

@@ -1,14 +1,15 @@
 import { Events } from "@wailsio/runtime";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import brandLogo from "./assets/studiora-logo.png";
 import { askText } from "./dialogs";
 import { useText } from "./i18n/InterfaceLanguage";
 import { getPrefs } from "./prefs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
-import { NewProject } from "./screens/NewProject";
-import { ProjectPanel } from "./screens/ProjectPanel";
 import { shell, studioDirFromURL, studioPath } from "./shell";
 import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
+
+const NewProject = lazy(() => import("./screens/NewProject").then(({ NewProject }) => ({ default: NewProject })));
+const ProjectPanel = lazy(() => import("./screens/ProjectPanel").then(({ ProjectPanel }) => ({ default: ProjectPanel })));
 
 type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
 
@@ -233,27 +234,29 @@ export default function App() {
             </button>
           </section>
         )}
-        {view.kind === "new" && (
-          <NewProject
-            onCancel={() => setView({ kind: "home" })}
-            onCreated={(dir) => {
-              openStudio(dir);
-              void refresh();
-            }}
-          />
-        )}
-        {view.kind === "project" && (
-          <ProjectPanel
-            key={view.dir}
-            dir={view.dir}
-            onOpenStudio={openStudio}
-            onForget={async () => {
-              await Desktop.Forget(view.dir);
-              await refresh();
-              setView({ kind: "home" });
-            }}
-          />
-        )}
+        <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
+          {view.kind === "new" && (
+            <NewProject
+              onCancel={() => setView({ kind: "home" })}
+              onCreated={(dir) => {
+                openStudio(dir);
+                void refresh();
+              }}
+            />
+          )}
+          {view.kind === "project" && (
+            <ProjectPanel
+              key={view.dir}
+              dir={view.dir}
+              onOpenStudio={openStudio}
+              onForget={async () => {
+                await Desktop.Forget(view.dir);
+                await refresh();
+                setView({ kind: "home" });
+              }}
+            />
+          )}
+        </Suspense>
       </main>
     </div>
   );

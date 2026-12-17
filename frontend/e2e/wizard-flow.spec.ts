@@ -54,3 +54,43 @@ test("creates a blank project directly and never shows an outdated destination",
   await settings.getByRole("button", { name: "Make a copy for this page" }).click();
   await expect(settings.locator("#pg-template")).toHaveValue("layout-home");
 });
+
+test("loads project screens on demand without blocking the project shell", async ({ page }) => {
+  let wizardRequests = 0, panelRequests = 0, releaseWizard!: () => void, releasePanel!: () => void;
+  const wizard = new Promise<void>(resolve => { releaseWizard = resolve; });
+  const panel = new Promise<void>(resolve => { releasePanel = resolve; });
+  await page.route(/\/assets\/NewProject-[^/]+\.js$/, async route => {
+    wizardRequests++; await wizard; await route.continue();
+  });
+  await page.route(/\/assets\/ProjectPanel-[^/]+\.js$/, async route => {
+    panelRequests++; await panel; await route.continue();
+  });
+  try {
+    await page.goto("/");
+    const newProject = page.getByRole("button", { name: "New project" }).first();
+    await expect(newProject).toBeVisible();
+    expect([wizardRequests, panelRequests]).toEqual([0, 0]);
+    await newProject.click();
+    await expect.poll(() => wizardRequests).toBe(1);
+    await expect(page.getByRole("status")).toHaveText("Loading…");
+    await expect(newProject).toBeVisible();
+    releaseWizard();
+    await page.getByLabel("Project name", { exact: true }).fill("Deferred project shell");
+    await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+    await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
+    await expect(page).toHaveURL(/\/\?studio=/);
+    await expect(page.getByText("All changes saved")).toBeVisible();
+    expect(panelRequests).toBe(0);
+    await page.getByRole("button", { name: "← Projects" }).click();
+    await expect.poll(() => panelRequests).toBe(1);
+    await expect(page.getByRole("status")).toHaveText("Loading…");
+    await expect(newProject).toBeVisible();
+    releasePanel();
+    await expect(page.getByRole("heading", { name: "Deferred project shell", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Open Studio", exact: true }).click();
+    await expect(page.getByText("All changes saved")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("All changes saved")).toBeVisible();
+    expect([wizardRequests, panelRequests]).toEqual([1, 1]);
+  } finally { releaseWizard(); releasePanel(); }
+});
