@@ -1,6 +1,7 @@
 name: Fresh Drupal
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - 'internal/adapters/targets/drupal/**'
