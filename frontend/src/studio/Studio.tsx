@@ -58,7 +58,6 @@ import { createDragMove } from "./dragMove";
 import { containerPlacement, insertContainer } from "./containerPlacement";
 import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
-import { ImageTextLayout } from "./ImageTextLayout";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
 const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
@@ -70,6 +69,7 @@ import { applySectionFrame, insertSection, sectionSelection } from "./sectionMod
 
 const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
 const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
+const ImageTextLayout = lazy(() => import("./ImageTextLayout").then(({ ImageTextLayout }) => ({ default: ImageTextLayout })));
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
 const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
 const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
@@ -1462,6 +1462,7 @@ export function Studio(props: StudioProps) {
               <p className="muted canvas-empty">{text("studio.addPageFirst")}</p>
             )}
             {imageText && (
+              <Suspense fallback={null}>
               <ImageTextLayout key={imageText.path} mode={imageText.mode} share={imageText.share}
                 behind={imageTextProps} onBehind={updateImageText}
                 alternate={imageRun ? { ...imageRun, apply: () => {
@@ -1488,6 +1489,7 @@ export function Studio(props: StudioProps) {
                 } : undefined}
                 onMode={(mode) => updateImageText("imageTextLayout", mode)}
                 onShare={(share) => { if (share !== imageText.share) updateImageText("imageTextShare", String(share)); }} />
+              </Suspense>
             )}
             <div className="device-tabs" role="group" aria-label={text("studio.canvasWidth")}>
               {devices.map((d) => (

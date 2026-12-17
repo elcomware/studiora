@@ -1,3 +1,4 @@
+import { applyColumnTransfer, columnTransfer } from "./columnMove";
 import { gridSizeOf } from "./gridShape";
 import { maxColumns, weightedColumns } from "./columnWidths";
 import glyphs from "../../../internal/domain/design/icons.json";
@@ -370,7 +371,13 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   const fromIndex = from.indexes[from.indexes.length - 1];
   const adjusted = index - (fromParent === into && fromIndex < index ? 1 : 0);
   if (fromParent === into && adjusted === fromIndex) return null;
-  return { from, fromIndex, into, parentPath, adjusted };
+  const fit = node.type === "column" && fromParent !== into
+    ? columnTransfer(sourceParent, parent, fromIndex,
+      position === "inside" ? -1 : to.indexes[to.indexes.length - 1],
+      from.scope === "page" && !doc.site?.customCss?.trim())
+    : undefined;
+  if (fit === null) return null;
+  return { from, fromIndex, into, parentPath, adjusted, fit };
 }
 
 // Plan against the same structural rules used for the final command.
@@ -388,6 +395,7 @@ export function moveTo(doc: Doc, source: string, target: string, position: MoveP
   const parent = getNode(next, into);
   const toList = parent ? (parent.children ??= []) : rootOf(next, parentPath.scope, parentPath.id)!;
   const [node] = fromList.splice(fromIndex, 1);
+  if (plan.fit) applyColumnTransfer(plan.fit, fromList, toList, node);
   toList.splice(adjusted, 0, detachImageTextSequence(node));
   const parentIndexes = [...parentPath.indexes];
   const level = from.indexes.length - 1;
