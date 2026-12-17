@@ -1,3 +1,5 @@
+import { ColumnPairHandles } from "./ColumnPairHandles";
+import type { PairPlan } from "./columnPairResize";
 import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
@@ -82,6 +84,7 @@ export function Canvas(props: {
   onAddAt?: (path: string) => void;
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
+  onResizeColumns?: (plan: PairPlan, width: number) => void;
   onDeleteAt?: (path: string) => void;
   onMoveAt?: (path: string, displayed?: Doc) => void;
   dragMove?: DragMove;
@@ -122,6 +125,7 @@ export function Canvas(props: {
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
   const requestColumnEdges = useRef<(() => void) | undefined>();
+  const requestPairHandles = useRef<(() => void) | undefined>();
   const continueListWriting = useRef("");
   const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
   const writingRef = useRef(writing);
@@ -401,6 +405,7 @@ export function Canvas(props: {
         revealNext.current = false;
         requestMeasure.current?.();
         requestColumnEdges.current?.();
+        requestPairHandles.current?.();
         track();
         setFailed(null);
         setReady(true);
@@ -547,6 +552,7 @@ export function Canvas(props: {
     if (!displayedDesign() || !writingRef.current.finish()) return;
     props.onAddColumn?.(path, side);
   };
+  const resizeRow = props.onResizeColumns && rowOf(design, props.selected);
   const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
   return (
     <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
@@ -713,6 +719,10 @@ export function Canvas(props: {
             {!props.previewOnly && ready && document && selectedColumn && !writing.active && (
               <ColumnEdgeActions doc={document} path={selectedColumn} scale={scale} fresh={() => !!displayedDesign()}
                 queueMeasure={requestColumnEdges} onAdd={addColumn} />
+            )}
+            {!props.previewOnly && ready && document && resizeRow && !context && !writing.active && props.onResizeColumns && (
+              <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
+                scale={scale} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
             )}
             {ready && document && context && context.path === props.selected && (
               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}

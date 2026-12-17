@@ -1,3 +1,4 @@
+import type { PairPlan } from "./columnPairResize";
 import { changeListLevel } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
@@ -774,6 +775,17 @@ export function Studio(props: StudioProps) {
     show({ ...future[0], revision: cur.revision });
   }, [future, show]);
 
+  const resizeColumns = useCallback(async (plan: PairPlan, width: number) => {
+    try {
+      const { commitColumnPair } = await import("./columnPairResize");
+      const current = docRef.current;
+      const next = current && commitColumnPair(current, plan, width);
+      if (next) edit(next);
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    }
+  }, [edit]);
+
   const addingLayout = useRef(false);
   const addColumnAt = useCallback(async (path: string, side: ColumnSide) => {
     const current = docRef.current;
@@ -1432,6 +1444,7 @@ export function Studio(props: StudioProps) {
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
                 onAddColumn={addColumnAt}
                 onAddRow={addRowAt}
+                onResizeColumns={resizeColumns}
                 onDeleteAt={deleteNode}
                 onMoveAt={openMove}
                 dragMove={dragMove}

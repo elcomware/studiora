@@ -244,6 +244,17 @@ func portableContent(d *design.Document) []string {
 				{Type: design.NodeColumn},
 			}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-resized-column-pair"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Unchanged native neighbour"}},
+			}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "46%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "First locally resized column"}},
+			}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "29%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Second locally resized column"}},
+			}},
+		}},
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{

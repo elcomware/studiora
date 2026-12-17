@@ -85,6 +85,13 @@ assert.match(postID, /^\d+$/);
       assert.deepEqual(widths, [1200, 1200]);
 
     };
+    const assertResizedPair = async (firstText) => {
+      const row = visitor.locator("#fresh-resized-column-pair.wp-block-columns");
+      await row.waitFor({ state: "visible" });
+      const columns = await row.locator(":scope > .wp-block-column").evaluateAll(cells =>
+        cells.map(cell => [cell.style.flexBasis, cell.textContent.trim()]));
+      assert.deepEqual(columns, [["25%", "Unchanged native neighbour"], ["46%", firstText], ["29%", "Second locally resized column"]]);
+    };
     const assertNativeFadeRule = async () => {
       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
       await fade.waitFor({state: "visible"});
@@ -114,6 +121,7 @@ assert.match(postID, /^\d+$/);
     await assertNativeColumnSeparators("Second separator column");
     await assertInsertedColumn("After empty native column");
     await assertAdjacentRows("Original left row content");
+    await assertResizedPair("First locally resized column");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -277,6 +285,15 @@ assert.match(postID, /^\d+$/);
         throw Error("Adjacent rows did not import as a native vertical Group with both editable Columns blocks");
       }
       actions.updateBlockAttributes(authoredRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited left row content") });
+      const resized = store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-resized-column-pair");
+      const resizedCells = resized?.innerBlocks ?? [];
+      if (!resized?.isValid || resizedCells.length !== 3 ||
+          !resizedCells.every((cell, index) => cell.name === "core/column" && cell.isValid &&
+            cell.attributes.width === ["25%", "46%", "29%"][index] && cell.innerBlocks[0]?.name === "core/paragraph")) {
+        throw Error("Resized pair and its unchanged neighbour did not import as valid native Columns widths");
+      }
+      actions.updateBlockAttributes(resizedCells[1].innerBlocks[0].clientId, { content: rich("Edited first resized column") });
+
 
 
       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
@@ -338,6 +355,13 @@ assert.match(postID, /^\d+$/);
             words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
         })(),
+        resizedPair: (() => {
+          const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-resized-column-pair");
+          const cells = row?.innerBlocks ?? [];
+          return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+            widths: cells.map(cell => cell.attributes.width),
+            copy: cells.map(cell => html(cell.innerBlocks[0]?.attributes.content)) };
+        })(),
         addedRow: (() => {
           const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-adjacent-row-stack");
           const rows = stack?.innerBlocks ?? [];
@@ -397,6 +421,7 @@ assert.match(postID, /^\d+$/);
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
       dividers: { valid: true, caption: "Edited native divider caption" },
+      resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
@@ -412,6 +437,8 @@ assert.match(postID, /^\d+$/);
     await assertNativeColumnSeparators("Edited second separator column");
     await assertInsertedColumn("Edited after empty native column");
     await assertAdjacentRows("Edited left row content");
+    await assertResizedPair("Edited first resized column");
+    console.log("Stock WordPress kept the resized native column pair and the unchanged neighbouring width before and after save.");
     console.log("Stock WordPress kept the adjacent rows in one native vertical Group, with the original anchor, wide width and two empty cells, before and after save.");
     console.log("Stock WordPress kept the inserted empty native Column, its neighbours and their widths before and after save.");
     await assertNativeFadeRule();

@@ -3,6 +3,7 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
+  "Resize adjacent columns": "Redimensionner les colonnes adjacentes",
   "Add row above": "Ajouter une rangée au-dessus",
   "Add row below": "Ajouter une rangée en dessous",
   "Stack of rows": "Pile de rangées",
