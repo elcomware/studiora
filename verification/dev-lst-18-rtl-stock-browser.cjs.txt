@@ -1,0 +1,61 @@
+const assert = require("node:assert/strict");
+const {chromium} = require(process.env.PLAYWRIGHT_ROOT || "playwright");
+const base=process.env.PROOF_BASE, id=process.env.PROOF_POST;
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM});
+ try {
+  const ed=await b.newPage(), guest=await b.newPage({viewport:{width:390,height:740}}), no=await b.newPage({javaScriptEnabled:false,viewport:{width:390,height:740}});
+  for(const p of [ed,guest,no]) await p.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  const path=base+"/?page_id="+id;
+  await no.goto(path);
+  assert.equal(await no.locator("ol#arabic > li:visible").count(),4);
+  assert.equal(await no.getByRole("searchbox",{name:"ابحث عن مورد"}).count(),0);
+  assert.equal(await no.evaluate(()=>document.documentElement.dir),"rtl");
+  const q=path+"&arabic-letter="+encodeURIComponent("ا");
+  await guest.goto(q);
+  const labels=()=>guest.locator("#arabic > li:visible > a").allTextContents();
+  assert.deepEqual(await labels(),["أُسُس القراءة","إدارة الصَّف"]);
+  assert.deepEqual(await guest.locator("#arabic > li:visible").evaluateAll(a=>a.map(e=>e.value)),[9,7]);
+  assert.match(await guest.getByRole("status").filter({hasText:/عناصر/}).textContent(),/٢ من ٢/);
+  await ed.goto(base+"/wp-login.php");
+  await ed.locator("#user_login").fill(process.env.PROOF_USER);await ed.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+  await Promise.all([ed.waitForURL("**/wp-admin/**"),ed.locator("#wp-submit").click()]);
+  async function read(update){
+   await ed.goto(base+"/wp-admin/post.php?post="+id+"&action=edit");
+   await ed.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(n=>n.name==="core/list"),undefined,{timeout:50000});
+   return ed.evaluate(async update=>{
+    const block=wp.data.select("core/block-editor").getBlocks().find(n=>n.name==="core/list");
+    const item=block.innerBlocks[2];
+    const rich=n=>n.attributes.content?.toHTMLString?.()??String(n.attributes.content??"");
+    const all=n=>[n.isValid,...n.innerBlocks.flatMap(all)];
+    const result={valid:all(block).every(Boolean),anchor:block.attributes.anchor,format:block.attributes.className,start:block.attributes.start,reversed:block.attributes.reversed,category:item.attributes.className,title:rich(item),child:item.innerBlocks[0]?.name};
+    if(update){
+     const tmp=document.createElement("template");tmp.innerHTML=rich(item);
+     const l=tmp.content.querySelector("a");if(!l||!item.isValid)throw Error("Expected a native editable link");
+     l.textContent="مراجع التعلّم";
+     const next=wp.richText?.RichTextData?.fromHTMLString(tmp.innerHTML)??tmp.innerHTML;
+     wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content:next});
+     await wp.data.dispatch("core/editor").savePost();
+     if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("Native WordPress Save failed");
+    }
+    return result;
+   },update);
+  }
+  const a=await read(true),z=await read(false);
+  for(const v of [a,z]){
+   assert.equal(v.valid,true);assert.equal(v.anchor,"arabic");assert.equal(v.format,"studiora-probe-filter");
+   assert.equal(v.start,9);assert.equal(v.reversed,true);assert.equal(v.category,"studiora-probe-topic-guides");assert.equal(v.child,"core/list");
+  }
+  assert.match(z.title,/مراجع التعلّم/);
+  await guest.goto(q);assert.deepEqual(await labels(),["أُسُس القراءة"]);
+  await guest.getByRole("combobox",{name:"الحرف الأول"}).selectOption("");
+  const field=guest.getByRole("searchbox",{name:"ابحث عن مورد"});
+  await field.fill("مراجع التعلم");
+  assert.deepEqual(await labels(),["مراجع التعلّم"]);
+  assert.equal(await guest.locator("#arabic > li:visible > ul > li").textContent(),"بطاقة تدريب");
+  await no.goto(path);
+  assert.equal(await no.locator("ol#arabic > li:visible").count(),4);
+  assert.equal(await no.getByRole("link",{name:"مراجع التعلّم",exact:true}).count(),1);
+  console.log(JSON.stringify({before:a,after:z,actualNativeSaveAndReopen:true,scriptlessGuest:true,rtlAndLocalizedNumber:true,ArabicLetterAndPlainQuery:true}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

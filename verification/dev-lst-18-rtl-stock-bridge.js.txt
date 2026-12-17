@@ -1,0 +1,25 @@
+(() => {
+ for (const list of document.querySelectorAll("ol.studiora-probe-filter[id]")) {
+   const id=list.id;
+   if (!/^[a-z][a-z0-9-]{0,31}$/.test(id)) continue;
+   const host=document.createElement("section");
+   host.dir="rtl";host.lang="ar-EG";host.dataset.probe=id;host.dataset.locale="ar-EG";host.dataset.batch="2";
+   list.before(host);
+   const controls=document.createElement("div");
+   controls.hidden=true;controls.setAttribute("data-controls","");
+   controls.innerHTML='<label>ابحث عن مورد <input type="search" data-search></label> <label>الفئة <select data-group><option value="">الكل</option></select></label> <label>الحرف الأول <select data-letter><option value="">كل الحروف</option></select></label> <button type="button" data-reset>إعادة الضبط</button><p role="status" data-status></p>';
+   const categories=new Set();
+   for(const li of list.querySelectorAll(":scope > li")){
+     const key=[...li.classList].find(s=>/^studiora-probe-topic-(guides|kits)$/.test(s));
+     if(key){li.dataset.category=key.slice("studiora-probe-topic-".length);categories.add(li.dataset.category);}
+     li.dataset.title=[...li.childNodes].filter(n=>n.nodeType===3 || n.nodeType===1&&n.matches("a,strong,em,span")).map(n=>n.textContent).join("").trim();
+   }
+   const category=controls.querySelector("[data-group]");
+   for(const key of categories) {
+     const option=document.createElement("option");option.value=key;option.textContent=key==="guides"?"أدلة":"حقائب";category.append(option);
+   }
+   const more=document.createElement("button");
+   more.type="button";more.textContent="عرض المزيد";more.hidden=true;more.setAttribute("data-more","");
+   host.append(controls,list,more);
+ }
+})();

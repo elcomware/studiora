@@ -1,0 +1,7 @@
+<!-- wp:list {"ordered":true,"reversed":true,"start":9,"className":"studiora-probe-filter","anchor":"arabic"} --><ol reversed start="9" class="wp-block-list studiora-probe-filter" id="arabic">
+<!-- wp:list-item {"className":"studiora-probe-topic-guides"} --><li class="studiora-probe-topic-guides"><a href="#resources-target">أُسُس القراءة</a></li><!-- /wp:list-item -->
+<!-- wp:list-item {"className":"studiora-probe-topic-kits"} --><li class="studiora-probe-topic-kits"><a href="#resources-target">بِـطاقة المعلم</a></li><!-- /wp:list-item -->
+<!-- wp:list-item {"className":"studiora-probe-topic-guides"} --><li class="studiora-probe-topic-guides"><a href="#resources-target">إدارة الصَّف</a><!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>بطاقة تدريب</li><!-- /wp:list-item --></ul><!-- /wp:list --></li><!-- /wp:list-item -->
+<!-- wp:list-item {"className":"studiora-probe-topic-guides"} --><li class="studiora-probe-topic-guides"><a href="#resources-target">دليل الفهم</a></li><!-- /wp:list-item -->
+</ol><!-- /wp:list -->
+<!-- wp:heading {"anchor":"resources-target"} --><h2 class="wp-block-heading" id="resources-target">دليل الموارد</h2><!-- /wp:heading -->
