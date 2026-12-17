@@ -1,0 +1,5 @@
+# Splitter: actual WPE WebKit verification
+
+The unchanged staged splitter tree `58064f99f6ebc349a39e94203948c34502dfb658` passed all five real Playwright **WPE WebKit** workspace keyboard cases using the Go app/server bridge, 16.9s in the browser / 18.072s for the harness. The only disposable setup override selected WebKit and its actual headless launcher in place of Chromium; the test ran the same code and assertions, and the runner config was restored before independently rechecking the exact tree and clean unstaged diff.
+
+The new case passed a real pointer drag down and up, verified complementary heights, revealed and dismissed contextual English help using the keyboard, exercised End/Home/ArrowDown and preference restoration after reload, and verified French name and description at 1,000 × 600. Existing F6 navigation, ribbon roving, outline roving, and key tips passed. This is an actual WebKit engine on Linux, not a review in the packaged Windows app. No second product draft, release or installer was created for this proof.
