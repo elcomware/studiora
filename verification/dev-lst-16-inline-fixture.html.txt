@@ -1,0 +1,7 @@
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><strong>Visitor guide</strong><br>Bring water. <img class="wp-image-8" src="/wordpress/wp-content/uploads/2026/01/download-2-map.png" alt="Campus map"> <mark>New</mark> <a href="#questions">Ask a question</a></li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list --><!-- wp:heading -->
+<h2 class="wp-block-heading" id="questions">Questions</h2>
+<!-- /wp:heading -->

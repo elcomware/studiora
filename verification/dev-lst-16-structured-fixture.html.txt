@@ -1,0 +1,19 @@
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><!-- wp:group -->
+<div class="wp-block-group"><!-- wp:heading -->
+<h2 class="wp-block-heading">Visitor guide</h2>
+<!-- /wp:heading --><!-- wp:paragraph -->
+<p>Bring water. <strong>New</strong></p>
+<!-- /wp:paragraph --><!-- wp:image -->
+<figure class="wp-block-image"><img src="/wordpress/wp-content/uploads/2026/01/download-2-map.png" alt="Campus map"/></figure>
+<!-- /wp:image --><!-- wp:buttons -->
+<div class="wp-block-buttons"><!-- wp:button -->
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#questions">Ask a question</a></div>
+<!-- /wp:button --></div>
+<!-- /wp:buttons --></div>
+<!-- /wp:group --></li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list --><!-- wp:heading -->
+<h2 class="wp-block-heading" id="questions">Questions</h2>
+<!-- /wp:heading -->

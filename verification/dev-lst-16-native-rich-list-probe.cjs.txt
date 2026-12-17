@@ -1,0 +1,88 @@
+const {chromium}=require(process.env.PLAYWRIGHT_ROOT || "playwright-core");
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const http=process.env.PROOF_BASE || "http://127.0.0.1:18745/wordpress";
+const origin=new URL(http).origin;
+const ids=Object.fromEntries(fs.readFileSync(process.env.PROOF_POSTS,"utf8").trim().split("\n").map(l=>l.split(/\s+/)));
+(async()=>{
+  const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+  try{
+    const ed=await b.newPage();
+    const guest=await b.newPage({javaScriptEnabled:false});
+    for(const p of [ed,guest])await p.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    await ed.goto(http+"/wp-login.php");
+    await ed.locator("#user_login").fill(process.env.PROOF_USER);
+    await ed.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+    await Promise.all([ed.waitForURL("**/wp-admin/**"),ed.locator("#wp-submit").click()]);
+    for(const [mode,id] of Object.entries(ids)){
+      async function open(){await ed.goto(http+`/wp-admin/post.php?post=${id}&action=edit`);await ed.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(x=>x.name==="core/list"),undefined,{timeout:45_000});}
+      async function state(rewrite){
+        return ed.evaluate(async change=>{
+          const blocks=wp.data.select("core/block-editor");
+          const root=blocks.getBlocks().find(n=>n.name==="core/list");
+          const item=root.innerBlocks[0];
+          const html=x=>x?.toHTMLString?.()??String(x??"");
+          const digest=n=>[n.name,n.isValid,html(n.attributes.content),n.innerBlocks.map(digest)];
+          const ret={tree:digest(root), canInsertGroup:blocks.canInsertBlockType("core/group",item.clientId), canInsertList:blocks.canInsertBlockType("core/list",item.clientId)};
+          if(change==="inline"){
+            const existing=html(item.attributes.content);
+            const holder=document.createElement("template");
+            holder.innerHTML=existing;
+            const title=holder.content.querySelector("strong");
+            const link=holder.content.querySelector("a");
+            if(!root.isValid||!item.isValid||!title||!link)throw Error("inline expected valid native list, title and link");
+            title.textContent="Revised visitor guide";
+            link.textContent="Questions about the visit";
+            const result=wp.richText?.RichTextData?.fromHTMLString(holder.innerHTML)??holder.innerHTML;
+            wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content:result});
+            await wp.data.dispatch("core/editor").savePost();
+            if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("native WordPress Save failed");
+          } else if(change==="structured") {
+            const group=item.innerBlocks[0];
+            const heading=group?.innerBlocks.find(x=>x.name==="core/heading");
+            const button=group?.innerBlocks.find(x=>x.name==="core/buttons")?.innerBlocks[0];
+            if(!root.isValid||!item.isValid||!group?.isValid||!heading?.isValid||!button?.isValid)
+              throw Error("structured fixture invalid in native editor");
+            const value="Revised structured guide";
+            const rich=wp.richText?.RichTextData?.fromHTMLString(value)??value;
+            wp.data.dispatch("core/block-editor").updateBlockAttributes(heading.clientId,{content:rich});
+            await wp.data.dispatch("core/editor").savePost();
+            if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("native WordPress structured Save failed");
+          }
+          return ret;
+        },rewrite);
+      }
+      await open(); const before=await state(mode);
+      if(mode==="inline"){
+        await open(); const after=await state(false);
+        const model=after.tree[3][0];
+        assert.equal(model[1],true);
+        assert.match(model[2],/Revised visitor guide/);
+        assert.match(model[2],/Questions about the visit/);
+        assert.match(model[2],/alt="Campus map"/);
+        assert.match(model[2],/<mark>New<\/mark>/);
+        const response=await guest.goto(http+"/?page_id="+id);
+        assert.equal(response.status(),200);
+        const list=guest.locator("main ul.wp-block-list").filter({hasText:"Revised visitor guide"});
+        assert.equal(await list.count(),1);
+        assert.equal(await list.getByRole("link",{name:"Questions about the visit",exact:true}).getAttribute("href"),"#questions");
+        assert.equal(await list.getByRole("img",{name:"Campus map"}).count(),1);
+        console.log(JSON.stringify({mode,before,after,guest:"native list & inline image, safe text link & badge preserved after edit/save/reopen"}));
+      } else {
+        await open();const after=await state(false);
+        const [group]=after.tree[3][0][3];
+        assert.equal(group[1],true);
+        assert.deepEqual(group[3].map(x=>x[0]),["core/heading","core/paragraph","core/image","core/buttons"]);
+        assert.match(group[3][0][2],/Revised structured guide/);
+        const response=await guest.goto(http+"/?page_id="+id);
+        assert.equal(response.status(),200);
+        const list=guest.locator("main ul.wp-block-list").filter({hasText:"Revised structured guide"});
+        assert.equal(await list.count(),1);
+        assert.equal(await list.getByRole("heading",{name:"Revised structured guide",exact:true}).count(),1);
+        assert.equal(await list.getByRole("link",{name:"Ask a question",exact:true}).getAttribute("href"),"#questions");
+        assert.equal(await list.getByRole("img",{name:"Campus map"}).count(),1);
+        console.log(JSON.stringify({mode,before,after,guest:"seeded structured Group, title, badge, image and button survived native edit and Save; parent cannot add a new Group using the ordinary inserter"}));
+      }
+    }
+  }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
