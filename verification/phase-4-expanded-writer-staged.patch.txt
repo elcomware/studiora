@@ -1,0 +1,209 @@
+diff --git a/frontend/e2e/canvas-writing.spec.ts b/frontend/e2e/canvas-writing.spec.ts
+index ebeb4a0..ca429dd 100644
+--- a/frontend/e2e/canvas-writing.spec.ts
++++ b/frontend/e2e/canvas-writing.spec.ts
+@@ -131,3 +131,39 @@ test("keeps an unfinished heading recoverable and treats pasted markup as text",
+   await page.reload();
+   await expect(heading).toHaveText("Un titre & des mots");
+ });
++
++test("loads only the expanded writer on demand and can cancel a pending load", async ({ page }) => {
++  let requested = false;
++  let release!: () => void;
++  const delayed = new Promise<void>(resolve => { release = resolve; });
++  await page.route("**/assets/ExpandedTextWriter-*.js", async route => {
++    requested = true;
++    await delayed;
++    await route.continue();
++  });
++  try {
++    await page.goto("/");
++    await createProject(page, "Deferred Expanded Writer");
++    const frame = page.frameLocator("iframe.canvas");
++    const paragraph = frame.locator("p[data-studiora]").filter({ hasText: /Describe your main service|Preserved content/ });
++    await expect(paragraph).toBeVisible();
++    expect(requested).toBe(false);
++    await paragraph.click();
++    const trigger = page.getByRole("button", { name: "Expand editor", exact: true });
++    await trigger.click();
++    await expect.poll(() => requested, {timeout: 4000}).toBe(true);
++    const dialog = page.getByRole("dialog", { name: "Write and format text" });
++    await expect(dialog.getByRole("status")).toBeVisible();
++    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
++    await expect(dialog).toHaveCount(0);
++    await expect(paragraph).toHaveText("Describe your main service.");
++    release();
++    await trigger.click();
++    const text = dialog.getByRole("textbox", { name: "Text", exact: true });
++    await expect(text).toBeFocused();
++    await text.fill("Preserved content");
++    await dialog.getByRole("button", { name: "Apply text", exact: true }).click();
++    await expect(paragraph).toHaveText("Preserved content");
++    await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  } finally { release(); }
++});
+diff --git a/frontend/scripts/check-startup-budget.ts b/frontend/scripts/check-startup-budget.ts
+index 4149c01..54e9269 100644
+--- a/frontend/scripts/check-startup-budget.ts
++++ b/frontend/scripts/check-startup-budget.ts
+@@ -28,11 +28,11 @@ const bytes = gzipBytes(startup);
+ console.log(`Initial JavaScript: ${bytes.toLocaleString("en-US")} gzip bytes in ${startup.size} chunks (limit ${limit.toLocaleString("en-US")}); initial CSS: ${gzipBytes(css).toLocaleString("en-US")} bytes.`);
+ if (bytes > limit) process.exitCode = 1;
+ 
+-// These screens are opened from the project shell; neither is needed to
+-// show recent projects or handle a direct Studio recovery/native close.
+-for (const path of ["src/screens/NewProject.tsx", "src/screens/ProjectPanel.tsx"]) {
++// Optional screens and the expanded writer use deferred chunks. Inline
++// canvas editing, draft recovery and native close still start normally.
++for (const path of ["src/screens/NewProject.tsx", "src/screens/ProjectPanel.tsx", "src/studio/ExpandedTextWriter.tsx"]) {
+   if (!manifest[path]?.isDynamicEntry || visited.has(path)) {
+-    console.error(`Project screen is not deferred: ${path}`);
++    console.error(`Optional view is not deferred: ${path}`);
+     process.exitCode = 1;
+   }
+ }
+diff --git a/frontend/src/studio/ExpandedTextWriter.tsx b/frontend/src/studio/ExpandedTextWriter.tsx
+new file mode 100644
+index 0000000..7e346cc
+--- /dev/null
++++ b/frontend/src/studio/ExpandedTextWriter.tsx
+@@ -0,0 +1,40 @@
++import { useId, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { RichText, richCommand, type RichColour } from "./richtext";
++import { ToolDialog } from "./ToolDialog";
++import { WritingTools, type WritingValue } from "./TextWriting";
++
++export function ExpandedTextWriter(props: {
++  value: WritingValue;
++  colours: RichColour[];
++  required: boolean;
++  closeBlocked?: boolean;
++  onDraftChange?: (value: WritingValue) => void;
++  onApply: (value: WritingValue) => void;
++  onClose: () => void;
++}) {
++  const { text } = useText();
++  const id = useId();
++  const [draft, setDraft] = useState(props.value);
++  const invalid = props.required && !draft.text.trim();
++  return (
++    <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="gallery" stable
++      focusId={id} onClose={props.onClose}
++      status={props.closeBlocked ? <span role="alert">{text("writing.applyBeforeClosing")}</span> :
++        invalid ? <span role="status">{text("writing.textRequired")}</span> : undefined}
++      actions={<>
++        <button type="button" onClick={props.onClose}>{text("common.cancel")}</button>
++        <button type="button" className="primary" disabled={invalid} onClick={() => props.onApply(draft)}>{text("writing.apply")}</button>
++      </>}>
++      <div className="writing-expanded">
++        <WritingTools onCommand={richCommand} />
++        <RichText id={id} label={text("writing.text")} text={draft.text} rich={draft.rich}
++          colours={props.colours} hideHelp onChange={(text, rich) => {
++            const next = { text, rich };
++            setDraft(next);
++            props.onDraftChange?.(next);
++          }} />
++      </div>
++    </ToolDialog>
++  );
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index eceda0c..c0092cf 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -55,7 +55,7 @@ import { ConflictReview } from "./ConflictReview";
+ import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
+ import { Ribbon, type Group } from "./Ribbon";
+ import { panelTitles } from "./panelCatalog";
+-import { TextWritingDialog, type WritingValue } from "./TextWriting";
++import type { WritingValue } from "./TextWriting";
+ import { richTypes } from "./richtext";
+ import { ToolDialog } from "./ToolDialog";
+ import type { ColumnRemoval } from "./columnRemoval";
+@@ -66,6 +66,7 @@ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
+ const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
++const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter").then(({ ExpandedTextWriter }) => ({ default: ExpandedTextWriter })));
+ const GridDataDialog = lazy(() => import("./GridDataDialog").then(({ GridDataDialog }) => ({ default: GridDataDialog })));
+ const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
+ const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
+@@ -1690,7 +1691,14 @@ export function Studio(props: StudioProps) {
+           </aside>
+         </div>
+ 
+-        {textDraft && <TextWritingDialog
++        {textDraft && <Suspense fallback={
++          <ToolDialog title={text("writing.title")} icon="bold" size="compact"
++            onClose={closeExpandedWriter} focusId="expanded-writer-loading-cancel"
++            actions={<button id="expanded-writer-loading-cancel" type="button" onClick={closeExpandedWriter}>{text("common.cancel")}</button>}>
++            <p className="muted" role="status">{text("project.loading")}</p>
++          </ToolDialog>
++        }>
++          <ExpandedTextWriter
+           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
+           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
+           colours={doc.tokens.colors ?? []}
+@@ -1708,7 +1716,8 @@ export function Studio(props: StudioProps) {
+           onApply={value => {
+             applyText(textDraft.path, value, textDraft.node);
+             closeExpandedWriter();
+-          }} />}
++          }} />
++        </Suspense>}
+         {columnDistribution && (
+           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+             <ColumnDistributionDialog request={columnDistribution} current={doc} latest={() => docRef.current}
+diff --git a/frontend/src/studio/TextWriting.tsx b/frontend/src/studio/TextWriting.tsx
+index 0c201a0..033f1d6 100644
+--- a/frontend/src/studio/TextWriting.tsx
++++ b/frontend/src/studio/TextWriting.tsx
+@@ -1,8 +1,5 @@
+-import { useId, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { Icon } from "./icons";
+-import { RichText, richCommand, type RichColour } from "./richtext";
+-import { ToolDialog } from "./ToolDialog";
+ import "./text-writing.css";
+ 
+ export type WritingValue = { text: string; rich: string };
+@@ -22,38 +19,3 @@ export function WritingTools({ onCommand }: { onCommand: (command: WritingComman
+     </div>
+   );
+ }
+-
+-export function TextWritingDialog(props: {
+-  value: WritingValue;
+-  colours: RichColour[];
+-  required: boolean;
+-  closeBlocked?: boolean;
+-  onDraftChange?: (value: WritingValue) => void;
+-  onApply: (value: WritingValue) => void;
+-  onClose: () => void;
+-}) {
+-  const { text } = useText();
+-  const id = useId();
+-  const [draft, setDraft] = useState(props.value);
+-  const invalid = props.required && !draft.text.trim();
+-  return (
+-    <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="gallery" stable
+-      focusId={id} onClose={props.onClose}
+-      status={props.closeBlocked ? <span role="alert">{text("writing.applyBeforeClosing")}</span> :
+-        invalid ? <span role="status">{text("writing.textRequired")}</span> : undefined}
+-      actions={<>
+-        <button type="button" onClick={props.onClose}>{text("common.cancel")}</button>
+-        <button type="button" className="primary" disabled={invalid} onClick={() => props.onApply(draft)}>{text("writing.apply")}</button>
+-      </>}>
+-      <div className="writing-expanded">
+-        <WritingTools onCommand={richCommand} />
+-        <RichText id={id} label={text("writing.text")} text={draft.text} rich={draft.rich}
+-          colours={props.colours} hideHelp onChange={(text, rich) => {
+-            const next = { text, rich };
+-            setDraft(next);
+-            props.onDraftChange?.(next);
+-          }} />
+-      </div>
+-    </ToolDialog>
+-  );
+-}
