@@ -1,0 +1,4 @@
+.library-browse { display: grid; gap: .375rem; }
+.library-browse .field { margin: 0; }
+.library-filters { display: flex; flex-wrap: wrap; gap: .375rem; }
+.library-filters [aria-pressed="true"], .library-favourite[aria-pressed="true"] { color: var(--accent); background: var(--hover); }

@@ -2,8 +2,12 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand, openRegion } from "./fixtures/ribbon";
+import { exerciseSavedLibraryBrowsing } from "./fixtures/saved-library";
 
 test.use({ actionTimeout: 15_000 });
+// Only these scenarios write to the shared, installation-wide fixture library.
+// Keep them in one file and sequential even if the runner enables full parallelism.
+test.describe.configure({ mode: "default" });
 
 // The M1 path in a real browser engine against the real Go API:
 // New Project → Studio → select on the canvas → edit → autosave →
@@ -1451,3 +1455,5 @@ test("switches the desktop interface to French without translating the site", as
   await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+test("finds accented saved sections and preserves local favourites and successful recent inserts", exerciseSavedLibraryBrowsing);

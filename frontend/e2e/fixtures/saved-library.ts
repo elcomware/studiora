@@ -1,0 +1,78 @@
+import { expect, type Page } from "@playwright/test";
+import { createProject } from "./create-project";
+import { clickRibbonCommand } from "./ribbon";
+
+export async function exerciseSavedLibraryBrowsing({ page }: { page: Page }) {
+  await page.setViewportSize({ width: 1700, height: 960 });
+  await page.goto("/");
+  await createProject(page, "Saved library search");
+  const canvas = page.frameLocator("iframe.canvas");
+  const save = async (source: string, name: string) => {
+    await canvas.getByRole("heading", { name: source, exact: true }).click();
+    await page.getByRole("tab", { name: "Format", exact: true }).click();
+    await clickRibbonCommand(page, "library-save", "Clipboard");
+    const prompt = page.getByRole("dialog", { name: "Name this section" });
+    await prompt.getByRole("textbox").fill(name);
+    await prompt.getByRole("button", { name: "Save to library", exact: true }).click();
+    await expect(prompt).toHaveCount(0);
+  };
+  await save("What we do", "Élan Support");
+  await save("Why us", "Opening Hours");
+  const open = async () => {
+    await page.getByRole("tab", { name: "Components", exact: true }).click();
+    await clickRibbonCommand(page, "library", "Site parts");
+  };
+  await open();
+  const dialog = page.getByRole("dialog", { name: "Library", exact: true });
+  const list = dialog.getByRole("list", { name: "Saved sections", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  const search = dialog.getByRole("searchbox", { name: "Search saved sections" });
+  await search.fill("support elan", { timeout: 4000 });
+  const entry = list.getByRole("listitem").filter({ hasText: "Élan Support" });
+  await expect(entry).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await entry.getByRole("button", { name: "Favourite Élan Support", exact: true }).click();
+  await expect(entry.getByRole("button", { name: "Favourite Élan Support", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await search.fill("nothing here");
+  await expect(dialog.getByRole("status")).toContainText("No matching saved sections");
+  await search.fill("");
+  await dialog.getByRole("button", { name: "Favourites", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Recently inserted", exact: true }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Nothing has been inserted from this library on this computer yet.");
+  await dialog.getByRole("button", { name: "All saved sections", exact: true }).click();
+  await entry.getByRole("button", { name: "Insert", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(canvas.getByRole("heading", { name: "What we do", exact: true })).toHaveCount(2);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+
+  await open();
+  await dialog.getByRole("button", { name: "Recently inserted", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(entry).toBeVisible();
+  await dialog.getByRole("button", { name: "Favourites", exact: true }).click();
+  await expect(entry.getByRole("button", { name: "Favourite Élan Support", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await entry.getByRole("button", { name: "Delete Élan Support", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog.getByRole("status")).toHaveText("No saved sections match this view.");
+  await dialog.getByRole("button", { name: "Recently inserted", exact: true }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Nothing has been inserted from this library on this computer yet.");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(canvas.getByRole("heading", { name: "What we do", exact: true })).toHaveCount(2);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  await page.getByRole("tab", { name: "Composants", exact: true }).click();
+  await clickRibbonCommand(page, "library", "Parties du site");
+  const french = page.getByRole("dialog", { name: "Bibliothèque", exact: true });
+  await expect(french.getByRole("searchbox", { name: "Rechercher des sections enregistrées" })).toBeVisible();
+  await expect(french.getByRole("button", { name: "Insérées récemment", exact: true })).toBeVisible();
+  await expect(french.getByText("Opening Hours", { exact: true })).toBeVisible();
+  await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
+  await french.getByRole("button", { name: "Supprimer Opening Hours", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expect(french.getByText("Aucune section enregistrée.", { exact: true })).toBeVisible();
+}

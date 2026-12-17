@@ -1064,12 +1064,14 @@ export function Studio(props: StudioProps) {
   }, [doc, selected, props.dir, text]);
   const insertNode = useCallback(
     (n: DNode) => {
-      if (!doc) return;
-      const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
-      if (r) edit(r.doc, r.path);
-      else setMessage(text("studio.pasteUnavailable", { kind: spec(n.type)?.label.toLowerCase() ?? n.type }));
+      const latest = docRef.current;
+      if (!latest || latest !== doc) return false;
+      const r = insertionScope || selected ? insertNear(latest, selected, insertionScope, n) : null;
+      if (!r) return false;
+      edit(r.doc, r.path);
+      return true;
     },
-    [doc, insertionScope, selected, edit, text],
+    [doc, insertionScope, selected, edit],
   );
 
   const toggleCanvasView = useCallback((key: "rulers" | "guidesOn" | "gridOn") =>
