@@ -1,0 +1,568 @@
+diff --git a/frontend/e2e/spreadsheet-paste.spec.ts b/frontend/e2e/spreadsheet-paste.spec.ts
+new file mode 100644
+index 0000000..cc1d8f0
+--- /dev/null
++++ b/frontend/e2e/spreadsheet-paste.spec.ts
+@@ -0,0 +1,85 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++test("pastes spreadsheet values into a native header table or a layout grid in one edit", async ({ page, browser, browserName, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 970 });
++  await page.goto("/");
++  await createProject(page, "Spreadsheet cells");
++  const canvas = page.frameLocator("iframe.canvas");
++  const open = async () => {
++    await page.getByRole("tab", { name: "Components", exact: true }).click();
++    await page.getByRole("button", { name: "Paste spreadsheet cells", exact: true }).click({ timeout: 3000 });
++  };
++  const dialog = page.getByRole("dialog", { name: "Paste spreadsheet cells" });
++  const input = dialog.getByRole("textbox", { name: "Spreadsheet cells" });
++  const insert = dialog.getByRole("button", { name: "Insert cells", exact: true });
++  await open();
++  await expect(input).toBeFocused();
++  await expect(insert).toBeDisabled();
++  const cells = 'Item\tBudget\nJoël\t=SUM(A1:A2)\n<b>Literal</b>\t3';
++  if (browserName === "chromium") {
++    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
++    await page.evaluate(value => navigator.clipboard.writeText(value), cells);
++    await page.keyboard.press("Control+V");
++    await expect(input).toHaveValue(cells);
++  } else {
++    await page.keyboard.insertText(cells);
++  }
++  await dialog.getByRole("checkbox", { name: "First row is a header" }).check();
++  await expect(dialog.getByRole("status")).toContainText("3 rows × 2 columns");
++  await expect(dialog.getByRole("columnheader", { name: "Item", exact: true })).toBeVisible();
++  await expect(canvas.getByRole("table")).toHaveCount(0);
++  await insert.click();
++  const table = canvas.getByRole("table").filter({ hasText: "Joël" });
++  await expect(table.getByRole("columnheader", { name: "Item", exact: true })).toBeVisible();
++  await expect(table.getByRole("cell", { name: "=SUM(A1:A2)", exact: true })).toBeVisible();
++  await expect(table.getByRole("cell", { name: "<b>Literal</b>", exact: true })).toBeVisible();
++  await expect(table.locator("b")).toHaveCount(0);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(table).toBeVisible();
++
++  await open();
++  const over = Array.from({ length: 13 }, (_, i) => `Line ${i}`).join("\n");
++  await input.fill(over);
++  await dialog.getByRole("radio", { name: "Layout grid", exact: true }).check();
++  await expect(dialog.getByRole("status")).toContainText("12 rows and 12 columns");
++  await expect(insert).toBeDisabled();
++  await input.fill("Morning\tAfternoon\nÉcrire\tLire");
++  await dialog.getByRole("checkbox", { name: "First row is a header" }).check();
++  await insert.click();
++  const grid = canvas.locator("[data-studiora-grid]").filter({ hasText: "Morning" });
++  const items = grid.locator("[data-grid-cell]");
++  await expect(items).toHaveText(["Morning", "Afternoon", "Écrire", "Lire"]);
++  await expect(items.first().getByText("Morning")).toHaveCSS("font-weight", "600");
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(grid).toHaveCount(0);
++  await expect(table).toBeVisible();
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect(grid).toBeVisible();
++
++  await open();
++  await input.fill('"bad quote');
++  await expect(insert).toBeDisabled();
++  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
++  await expect(grid).toHaveCount(1);
++  await expect(table).toHaveCount(1);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "spreadsheet-cells-html-site-0.1.0.zip" })).toBeVisible();
++  const guestContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visitor = await guestContext.newPage();
++    await visitor.goto("/__e2e__/spreadsheet-export/");
++    await expect(visitor.getByRole("columnheader", { name: "Item", exact: true })).toBeVisible();
++    await expect(visitor.getByRole("cell", { name: "<b>Literal</b>", exact: true })).toBeVisible();
++    await expect(visitor.locator("[data-grid-cell]")).toHaveText(["Morning", "Afternoon", "Écrire", "Lire"]);
++  } finally {
++    await guestContext.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index c6698fb..9753816 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -195,6 +195,13 @@ assert.match(postID, /^\d+$/);
+       assert.equal(desktop.scrolls, false);
+       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
+     };
++    const assertSpreadsheetTable = async first => {
++      const table = visitor.locator("#fresh-spreadsheet-table.wp-block-table table");
++      await table.waitFor({ state: "visible" });
++      assert.deepEqual(await table.locator("thead th").allTextContents(), ["Spreadsheet item", "Spreadsheet budget"]);
++      assert.deepEqual(await table.locator("tbody td").allTextContents(), [first, "=SUM(A1:A2)", "<b>Literal</b>", "3"]);
++      assert.equal(await table.locator("tbody b").count(), 0);
++    };
+     const assertCopiedWidths = async text => {
+       const row = visitor.locator("#fresh-copied-widths.wp-block-columns");
+       await row.waitFor({ state: "visible" });
+@@ -265,6 +272,7 @@ assert.match(postID, /^\d+$/);
+     await assertNativePhonePairs("First native pair");
+     await assertNativePhoneScroll("First native scrolling card");
+     await assertDistributedWidths("First distributed native column");
++    await assertSpreadsheetTable("Joël");
+     await assertCopiedWidths("Copied width destination");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+@@ -481,6 +489,18 @@ assert.match(postID, /^\d+$/);
+         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
+       }
+       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
++      const spreadsheet = topLevel.find(b => b.name === "core/table" && b.attributes.anchor === "fresh-spreadsheet-table");
++      const [heading] = spreadsheet?.attributes.head ?? [];
++      const [first, second] = spreadsheet?.attributes.body ?? [];
++      if (!spreadsheet?.isValid || !heading || !first || !second ||
++        spreadsheet.attributes.head.length !== 1 || spreadsheet.attributes.body.length !== 2 ||
++        [heading, first, second].some(row => row.cells.length !== 2) ||
++        html(heading.cells[0].content) !== "Spreadsheet item" || html(first.cells[0].content) !== "Joël" ||
++        html(first.cells[1].content) !== "=SUM(A1:A2)" || html(second.cells[0].content) !== "&lt;b&gt;Literal&lt;/b&gt;") {
++        throw Error("Spreadsheet import did not keep the native editable table header and plain text.");
++      }
++      const nextBody = [{ ...first, cells: [{ ...first.cells[0], content: rich("Edited native spreadsheet item") }, first.cells[1]] }, second];
++      actions.updateBlockAttributes(spreadsheet.clientId, { body: nextBody });
+       const copied = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-copied-widths");
+       if (!copied?.isValid || copied.innerBlocks.length !== 3 ||
+         !copied.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+@@ -674,6 +694,8 @@ assert.match(postID, /^\d+$/);
+     await assertNativePhonePairs("Edited first native pair");
+     await assertNativePhoneScroll("Edited first native scrolling card");
+     await assertDistributedWidths("Edited first distributed native column");
++    await assertSpreadsheetTable("Edited native spreadsheet item");
++    console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
+     await assertCopiedWidths("Edited copied width destination");
+     console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");
+     console.log("Stock WordPress kept distributed native widths and the unselected column before and after save.");
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index ee2e5e2..0135e47 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -102,6 +102,23 @@ const captions: Record<string, string> = {
+   "Table Design": "Style du tableau",
+   "Table Layout": "Disposition du tableau",
+   "Table options": "Options du tableau",
++  "Paste spreadsheet cells": "Coller des cellules de tableur",
++  "Spreadsheet cells": "Cellules du tableur",
++  "Copy a range from your spreadsheet, then paste it below.": "Copiez une plage de votre tableur, puis collez-la ci-dessous.",
++  "Insert as": "Insérer comme",
++  "Insert cells": "Insérer les cellules",
++  "A grid styles the first row; a table gives it header semantics.": "La grille met en forme la première ligne. Le tableau en fait un en-tête accessible.",
++  "Preview of the first four rows and columns": "Aperçu des quatre premières lignes et colonnes",
++  "Paste cells copied from a spreadsheet.": "Collez des cellules copiées depuis un tableur.",
++  "The pasted text is too large. Paste a smaller range.": "Le texte collé est trop volumineux. Collez une plage plus petite.",
++  "A table can hold up to 32 pasted rows. Select a smaller range.": "Un tableau accepte jusqu’à 32 lignes collées. Sélectionnez une plage plus petite.",
++  "Paste no more than 12 columns at once.": "Ne collez pas plus de 12 colonnes à la fois.",
++  "A pasted cell is too long. Shorten it in the spreadsheet.": "Une cellule collée est trop longue. Raccourcissez-la dans le tableur.",
++  "Quoted cells could not be read. Copy the range again from the spreadsheet.": "Impossible de lire les cellules entre guillemets. Copiez de nouveau la plage dans le tableur.",
++  "A layout grid can hold up to 12 rows and 12 columns. Choose Table or paste fewer cells.": "Une grille accepte jusqu’à 12 lignes et 12 colonnes. Choisissez Tableau ou collez moins de cellules.",
++  "The insertion point has changed. Reopen this dialog from the intended page.": "Le point d’insertion a changé. Rouvrez cette fenêtre depuis la page souhaitée.",
++  "Cells could not be inserted here. Choose another insertion point.": "Impossible d’insérer les cellules ici. Choisissez un autre point d’insertion.",
++  "{rows} rows × {columns} columns": "{rows} lignes × {columns} colonnes",
+   "Table appearance": "Apparence du tableau",
+   "Header row": "Ligne d’en-tête",
+   "Advanced code": "Code avancé",
+diff --git a/frontend/src/studio/SpreadsheetPasteDialog.tsx b/frontend/src/studio/SpreadsheetPasteDialog.tsx
+new file mode 100644
+index 0000000..00ae140
+--- /dev/null
++++ b/frontend/src/studio/SpreadsheetPasteDialog.tsx
+@@ -0,0 +1,74 @@
++import { useId, useMemo, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { ToolDialog } from "./ToolDialog";
++import { parseSpreadsheetCells } from "./spreadsheetCells";
++import { spreadsheetNode } from "./spreadsheetNodes";
++import type { DNode } from "./doc";
++import "./spreadsheet-paste.css";
++
++const problems = {
++  empty: "Paste cells copied from a spreadsheet.",
++  bytes: "The pasted text is too large. Paste a smaller range.",
++  rows: "A table can hold up to 32 pasted rows. Select a smaller range.",
++  columns: "Paste no more than 12 columns at once.",
++  cell: "A pasted cell is too long. Shorten it in the spreadsheet.",
++  malformed: "Quoted cells could not be read. Copy the range again from the spreadsheet.",
++};
++
++export function SpreadsheetPasteDialog({ stale, onClose, onInsert }: {
++  stale: boolean;
++  onClose: () => void;
++  onInsert: (node: DNode) => boolean;
++}) {
++  const id = useId();
++  const { caption, number, text } = useText();
++  const [raw, setRaw] = useState("");
++  const [target, setTarget] = useState<"table" | "grid">("table");
++  const [header, setHeader] = useState(false);
++  const [insertError, setInsertError] = useState(false);
++  const parsed = useMemo(() => parseSpreadsheetCells(raw), [raw]);
++  const node = useMemo(() => spreadsheetNode(parsed, target, header), [parsed, target, header]);
++  const canInsert = !!node && !stale;
++  const status = stale ? caption("The insertion point has changed. Reopen this dialog from the intended page.")
++    : insertError ? caption("Cells could not be inserted here. Choose another insertion point.")
++    : !parsed.ok ? caption(problems[parsed.reason])
++    : !node ? caption("A layout grid can hold up to 12 rows and 12 columns. Choose Table or paste fewer cells.")
++    : caption("{rows} rows × {columns} columns").replace("{rows}", number.format(parsed.rows.length))
++        .replace("{columns}", number.format(parsed.columns));
++  return <ToolDialog title={caption("Paste spreadsheet cells")}
++    hint={caption("Copy a range from your spreadsheet, then paste it below.")}
++    icon="table" size="compact" focusId={`${id}-cells`} onClose={onClose} actions={<>
++      <button type="button" onClick={onClose}>{text("common.cancel")}</button>
++      <button type="button" className="primary" disabled={!canInsert} onClick={() => {
++        if (node && !stale && !onInsert(node)) setInsertError(true);
++      }}>{caption("Insert cells")}</button>
++    </>}>
++    <label className="field compact" htmlFor={`${id}-cells`}>
++      {caption("Spreadsheet cells")}
++      <textarea id={`${id}-cells`} rows={4} wrap="off" spellCheck={false} value={raw}
++        aria-describedby={`${id}-summary`}
++        onChange={event => { setRaw(event.target.value); setInsertError(false); }} />
++    </label>
++    <fieldset className="choices">
++      <legend>{caption("Insert as")}</legend>
++      {(["table", "grid"] as const).map(kind => <label className="choice" key={kind}>
++        <input type="radio" name={id} checked={kind === target} onChange={() => { setTarget(kind); setInsertError(false); }} />
++        {caption(kind === "grid" ? "Layout grid" : "Table")}
++      </label>)}
++    </fieldset>
++    <label className="choice">
++      <input type="checkbox" checked={header} onChange={event => { setHeader(event.target.checked); setInsertError(false); }} />
++      {caption("First row is a header")}
++    </label>
++    {header && target === "grid" && <p className="muted small">{caption("A grid styles the first row; a table gives it header semantics.")}</p>}
++    <p className="muted small" id={`${id}-summary`} role="status">{status}</p>
++    {parsed.ok && <div className="spreadsheet-preview">
++      <table>
++        <caption>{caption("Preview of the first four rows and columns")}</caption>
++        {header && <thead><tr>{parsed.rows[0].slice(0, 4).map((value, index) => <th scope="col" key={index}>{value}</th>)}</tr></thead>}
++        <tbody>{parsed.rows.slice(header ? 1 : 0, 4).map((row, index) =>
++          <tr key={index}>{row.slice(0, 4).map((value, col) => <td key={col}>{value}</td>)}</tr>)}</tbody>
++      </table>
++    </div>}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 686433f..0909904 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -64,6 +64,7 @@ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
+ const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
++const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
+ const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+ const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
+@@ -986,6 +987,14 @@ export function Studio(props: StudioProps) {
+   type MoveRevision = { design: Doc; view: string };
+   const moveRevision = useRef<MoveRevision>();
+   moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
++  const [spreadsheetRequest, setSpreadsheetRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string } | null>(null);
++  const openSpreadsheet = useCallback(() => {
++    const revision = moveRevision.current;
++    if (revision && insertionScope) setSpreadsheetRequest({ revision, anchor: selected, scope: insertionScope });
++  }, [insertionScope, selected]);
++  const spreadsheetStale = !!spreadsheetRequest && (spreadsheetRequest.revision.design !== moveRevision.current?.design ||
++    spreadsheetRequest.revision.view !== moveRevision.current.view || spreadsheetRequest.scope !== insertionScope ||
++    spreadsheetRequest.anchor !== selected);
+   const [moveRequest, setMoveRequest] = useState<(MoveRevision & { source: string }) | null>(null);
+   const reportBadMove = useCallback(() => setMessage(text("move.invalid")), [text]);
+   const applyMove = useCallback((source: string, target: string, position: MovePosition, expected: MoveRevision) => {
+@@ -1187,6 +1196,7 @@ export function Studio(props: StudioProps) {
+           updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
+         }
+       },
++      openSpreadsheet: insertionScope ? openSpreadsheet : undefined,
+       clipboard: clip,
+       copy: copySelection,
+       paste: pasteClipboard,
+@@ -1198,7 +1208,7 @@ export function Studio(props: StudioProps) {
+         setSelected("");
+       },
+     });
+-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution]);
++  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet]);
+ 
+   if (loadError)
+     return (
+@@ -1894,6 +1904,17 @@ export function Studio(props: StudioProps) {
+           </ToolDialog>
+           </Suspense>
+         )}
++        {spreadsheetRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
++          <SpreadsheetPasteDialog stale={spreadsheetStale} onClose={() => setSpreadsheetRequest(null)} onInsert={(node) => {
++            const latest = docRef.current;
++            if (spreadsheetStale || !latest) return false;
++            const result = insertNear(latest, spreadsheetRequest.anchor, spreadsheetRequest.scope, node);
++            if (!result) return false;
++            edit(result.doc, result.path);
++            setSpreadsheetRequest(null);
++            return true;
++          }} />
++        </Suspense>}
+         {layoutGuideOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+           <LayoutGuideDialog margins={view.layoutGuideMargins} onClose={() => setLayoutGuideOpen(false)} onApply={(layoutGuideMargins) => {
+             setView(previous => ({ ...previous, layoutGuideMargins }));
+diff --git a/frontend/src/studio/spreadsheet-paste.css b/frontend/src/studio/spreadsheet-paste.css
+new file mode 100644
+index 0000000..83dcb47
+--- /dev/null
++++ b/frontend/src/studio/spreadsheet-paste.css
+@@ -0,0 +1,7 @@
++.spreadsheet-preview { margin-block: .5rem 0; overflow-x: auto; }
++.spreadsheet-preview table { border-collapse: collapse; inline-size: 100%; table-layout: fixed; font-size: .875rem; }
++.spreadsheet-preview caption { text-align: start; margin-block-end: .25rem; }
++.spreadsheet-preview :is(td, th) {
++  text-align: start; vertical-align: top; padding: .25rem .4rem;
++  border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap;
++}
+diff --git a/frontend/src/studio/spreadsheetCells.test.ts b/frontend/src/studio/spreadsheetCells.test.ts
+new file mode 100644
+index 0000000..c0e673d
+--- /dev/null
++++ b/frontend/src/studio/spreadsheetCells.test.ts
+@@ -0,0 +1,27 @@
++import { expect, it } from "vitest";
++import { parseSpreadsheetCells } from "./spreadsheetCells";
++
++it("keeps empty cells at both edges and a final spreadsheet newline without a phantom row", () => {
++  expect(parseSpreadsheetCells("\tName\t\r\n\tÉlan\t\r\n")).toEqual({
++    ok: true, columns: 3, rows: [["", "Name", ""], ["", "Élan", ""]],
++  });
++});
++it("unescapes quoted delimiters and treats formulas and markup as literal text", () => {
++  expect(parseSpreadsheetCells('"Note\twith tab"\t"She said ""yes"""\r\n"Deux\nlignes"\t=SUM(A1:A2)\nمرحبا\t<b>x</b>')).toEqual({
++    ok: true, columns: 2, rows: [["Note\twith tab", 'She said "yes"'], ["Deux\nlignes", "=SUM(A1:A2)"], ["مرحبا", "<b>x</b>"]],
++  });
++});
++it("pads ragged rows without moving cells and preserves an explicit interior blank row", () => {
++  expect(parseSpreadsheetCells("A\tB\tC\n\nD\tE")).toEqual({
++    ok: true, columns: 3, rows: [["A", "B", "C"], ["", "", ""], ["D", "E", ""]],
++  });
++});
++it("rejects empty, malformed and over-limit input instead of silently dropping data", () => {
++  expect(parseSpreadsheetCells("\t \n\t")).toEqual({ ok: false, reason: "empty" });
++  expect(parseSpreadsheetCells('"unfinished\nA')).toEqual({ ok: false, reason: "malformed" });
++  expect(parseSpreadsheetCells('"end"x\tB')).toEqual({ ok: false, reason: "malformed" });
++  expect(parseSpreadsheetCells(Array.from({ length: 33 }, () => "A").join("\n"))).toEqual({ ok: false, reason: "rows" });
++  expect(parseSpreadsheetCells(Array.from({ length: 13 }, () => "A").join("\t"))).toEqual({ ok: false, reason: "columns" });
++  expect(parseSpreadsheetCells("😀".repeat(1025))).toEqual({ ok: false, reason: "cell" });
++  expect(parseSpreadsheetCells("é".repeat(32769))).toEqual({ ok: false, reason: "bytes" });
++});
+diff --git a/frontend/src/studio/spreadsheetCells.ts b/frontend/src/studio/spreadsheetCells.ts
+new file mode 100644
+index 0000000..3f4a172
+--- /dev/null
++++ b/frontend/src/studio/spreadsheetCells.ts
+@@ -0,0 +1,57 @@
++// Spreadsheet clipboard text only. The caller chooses the insertion shape;
++// these limits bound the entire preview and reject rather than truncate.
++export const spreadsheetLimits = { bytes: 65536, rows: 32, columns: 12, cell: 4096 } as const;
++
++type Failure = "empty" | "bytes" | "rows" | "columns" | "cell" | "malformed";
++export type SpreadsheetCells =
++  | { ok: true; columns: number; rows: string[][] }
++  | { ok: false; reason: Failure };
++
++export function parseSpreadsheetCells(raw: string): SpreadsheetCells {
++  const encoder = new TextEncoder();
++  const fail = (reason: Failure): SpreadsheetCells => ({ ok: false, reason });
++  if (raw.length > spreadsheetLimits.bytes || encoder.encode(raw).length > spreadsheetLimits.bytes) return fail("bytes");
++  if (raw.includes("\0")) return fail("malformed");
++
++  const input = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
++  const rows: string[][] = [];
++  let line: string[] = [], value = "", columns = 0, nonempty = false;
++  let quote: "open" | "closed" | undefined;
++
++  const pushCell = (): Failure | undefined => {
++    if (line.length >= spreadsheetLimits.columns) return "columns";
++    if (encoder.encode(value).length > spreadsheetLimits.cell) return "cell";
++    nonempty ||= value.trim().length > 0;
++    line.push(value);
++    value = "";
++    quote = undefined;
++  };
++  const pushRow = (): Failure | undefined => {
++    if (rows.length >= spreadsheetLimits.rows) return "rows";
++    columns = Math.max(columns, line.length);
++    rows.push(line);
++    line = [];
++  };
++
++  for (let i = 0; i < input.length; i++) {
++    const char = input[i];
++    if (quote === "open") {
++      if (char !== '"') value += char;
++      else if (input[i + 1] === '"') { value += '"'; i++; }
++      else quote = "closed";
++    } else if (char === "\t" || char === "\n") {
++      const problem = pushCell() ?? (char === "\n" ? pushRow() : undefined);
++      if (problem) return fail(problem);
++    } else if (quote === "closed") return fail("malformed");
++    else if (char === '"' && value.length === 0) quote = "open";
++    else value += char;
++  }
++  if (quote === "open") return fail("malformed");
++  if (!input.endsWith("\n")) {
++    const problem = pushCell() ?? pushRow();
++    if (problem) return fail(problem);
++  }
++  if (!nonempty) return fail("empty");
++  for (const row of rows) while (row.length < columns) row.push("");
++  return { ok: true, columns, rows };
++}
+diff --git a/frontend/src/studio/spreadsheetNodes.test.ts b/frontend/src/studio/spreadsheetNodes.test.ts
+new file mode 100644
+index 0000000..e0d8f85
+--- /dev/null
++++ b/frontend/src/studio/spreadsheetNodes.test.ts
+@@ -0,0 +1,33 @@
++import { expect, it } from "vitest";
++import { parseSpreadsheetCells } from "./spreadsheetCells";
++import { spreadsheetNode } from "./spreadsheetNodes";
++
++it("builds editable native table cells and keeps heading intent separate from plain text", () => {
++  const cells = parseSpreadsheetCells("Week\tBudget\nA\t=SUM(B3:B4)");
++  const node = spreadsheetNode(cells, "table", true);
++  expect(node).toEqual({ type: "table", props: { header: "true" }, children: [
++    { type: "table-row", children: [
++      { type: "table-cell", props: { text: "Week" } }, { type: "table-cell", props: { text: "Budget" } },
++    ] },
++    { type: "table-row", children: [
++      { type: "table-cell", props: { text: "A" } }, { type: "table-cell", props: { text: "=SUM(B3:B4)" } },
++    ] },
++  ]});
++  expect(spreadsheetNode(cells, "table", false)?.props?.header).toBeUndefined();
++});
++
++it("uses normal grid groups and a visual heading row without turning written text into HTML", () => {
++  const cells = parseSpreadsheetCells("<b>Week</b>\tBudget\nA\t");
++  const node = spreadsheetNode(cells, "grid", true);
++  expect(node?.props).toEqual({ layout: "grid", gridColumns: "2", gridRows: "2" });
++  expect(node?.children?.map(n => n.children?.[0]?.props)).toEqual([
++    { text: "<b>Week</b>", fontWeight: "600" }, { text: "Budget", fontWeight: "600" }, { text: "A" }, undefined,
++  ]);
++});
++
++it("does not truncate input to make it fit a grid", () => {
++  const cells = parseSpreadsheetCells(Array.from({ length: 13 }, () => "A").join("\n"));
++  expect(spreadsheetNode(cells, "grid", false)).toBeNull();
++  expect(spreadsheetNode(cells, "table", false)?.children).toHaveLength(13);
++  expect(spreadsheetNode({ ok: false, reason: "malformed" }, "table", true)).toBeNull();
++});
+diff --git a/frontend/src/studio/spreadsheetNodes.ts b/frontend/src/studio/spreadsheetNodes.ts
+new file mode 100644
+index 0000000..6a24e06
+--- /dev/null
++++ b/frontend/src/studio/spreadsheetNodes.ts
+@@ -0,0 +1,27 @@
++import type { DNode } from "./doc";
++import { makeGrid } from "./gridShape";
++import type { SpreadsheetCells } from "./spreadsheetCells";
++
++export function spreadsheetNode(cells: SpreadsheetCells, target: "table" | "grid", header: boolean): DNode | null {
++  if (!cells.ok) return null;
++  if (target === "table") return {
++    type: "table",
++    ...(header ? { props: { header: "true" } } : {}),
++    children: cells.rows.map(row => ({
++      type: "table-row",
++      children: row.map(text => ({ type: "table-cell", props: { text } })),
++    })),
++  };
++  const grid = makeGrid({ columns: cells.columns, rows: cells.rows.length });
++  if (!grid?.children) return null;
++  const flat = cells.rows.flat();
++  return {
++    ...grid,
++    children: grid.children.map((cell, i) => {
++      const text = flat[i];
++      if (!text) return cell;
++      const props = { text, ...(header && i < cells.columns ? { fontWeight: "600" } : {}) };
++      return { ...cell, children: [{ type: "paragraph", props }] };
++    }),
++  };
++}
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 6c58488..7f21daa 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -86,6 +86,7 @@ export type TabContext = {
+   addRowAt?: (path: string, side: RowSide) => void;
+   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
+   openContainers: (columnsOnly: boolean, anchor?: string) => void;
++  openSpreadsheet?: () => void;
+   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
+   // R23: the copied element, if any; copy the selection; paste after it.
+   clipboard: DNode | null;
+@@ -2156,7 +2157,12 @@ export function studioTabs(ctx: TabContext): Tab[] {
+   content.label = "Elements";
+   content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups];
+   const premade: Tab = { id: "insert", label: "Components", groups: [
+-    { label: "Table", commands: [insertCmd(ctx, "table", "table")] },
++    { label: "Table", commands: [insertCmd(ctx, "table", "table"), {
++      id: "paste-spreadsheet", label: "Paste spreadsheet cells", icon: "table", opensDialog: true, small: true,
++      keywords: "excel sheets numbers clipboard tsv spreadsheet paste coller tableur cellules",
++      disabled: ctx.openSpreadsheet ? undefined : "Add a page first",
++      run: () => ctx.openSpreadsheet?.(),
++    }] },
+     { label: "Objects", commands: [
+       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
+       { ...insertCmd(ctx, "contact-form", "form"), keywords: "contact email enquiry inquiry form message" },
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index c79b71d..f167bae 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -129,6 +129,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
++	mux.HandleFunc("/__e2e__/spreadsheet-export/", serveStaticFixtureExport(parent, "spreadsheet-cells", "/__e2e__/spreadsheet-export", ""))
+ 	mux.HandleFunc("/__e2e__/layout-guide-export/", serveStaticFixtureExport(parent, "layout-columns", "/__e2e__/layout-guide-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
+ 	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 30a202d..e103a4b 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -291,6 +291,20 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
+ 		}},
++		design.Node{Type: design.NodeTable, Props: map[string]string{"anchor": "fresh-spreadsheet-table", "header": "true"}, Children: []design.Node{
++			{Type: design.NodeTableRow, Children: []design.Node{
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Spreadsheet item"}},
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Spreadsheet budget"}},
++			}},
++			{Type: design.NodeTableRow, Children: []design.Node{
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Joël"}},
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "=SUM(A1:A2)"}},
++			}},
++			{Type: design.NodeTableRow, Children: []design.Node{
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "<b>Literal</b>"}},
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "3"}},
++			}},
++		}},
+ 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-copied-widths"}, Children: []design.Node{
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width source"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width destination"}}}},
