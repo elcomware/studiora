@@ -1,0 +1,145 @@
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index 0404bdc..5653527 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -242,3 +242,55 @@ test("a shaped divider follows both neighbouring solid colours at each visitor b
+     await context.close();
+   }
+ });
++
++test("divider search finds bilingual tags without changing the authored canvas", async ({ page }) => {
++  await page.setViewportSize({ width: 1366, height: 850 });
++  await page.goto("/");
++  await createProject(page, "Divider search fixture");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const authored = canvas.locator("[data-divider-style]");
++  const before = await authored.count();
++  const command = page.locator('[data-command="divider-gallery"]');
++  await page.getByRole("tab", { name: "Elements", exact: true }).click();
++  await command.press("Enter");
++  const en = page.getByRole("dialog", { name: "Dividers gallery", exact: true });
++  const enSearch = en.getByRole("searchbox");
++  await enSearch.fill("wave");
++  await expect(en.getByRole("button", { name: "Gentle wave", exact: true })).toBeVisible();
++  await enSearch.fill("minimal");
++  await en.getByRole("combobox", { name: "Divider family", exact: true }).selectOption("lines");
++  const first = en.getByRole("button", { name: "Solid rule", exact: true });
++  const second = en.getByRole("button", { name: "Solid rule, full width", exact: true });
++  await first.focus();
++  await expect(first).toBeFocused();
++  await page.keyboard.press("ArrowRight");
++  await expect(second).toBeFocused();
++  await expect(authored).toHaveCount(before);
++  await enSearch.fill("gold diamond");
++  await expect(en.locator("[data-divider-specimen]")).toHaveCount(0);
++  await expect(en.getByText("No dividers match your search.", { exact: true })).toBeVisible();
++  await en.getByRole("combobox", { name: "Divider family", exact: true }).selectOption("decorative");
++  await expect(en.getByRole("button", { name: "Diamond rule", exact: true })).toBeVisible();
++  await en.getByRole("button", { name: "Close", exact: true }).press("Enter");
++  await expect(en).toBeHidden();
++  await expect(authored).toHaveCount(before);
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
++  await page.getByRole("tab", { name: "Éléments", exact: true }).click();
++  await command.press("Enter");
++  const fr = page.getByRole("dialog", { name: "Galerie de séparateurs", exact: true });
++  const frSearch = fr.getByRole("searchbox");
++  await frSearch.fill("DEGRADE filet");
++  await expect(fr.getByRole("button", { name: "Filet dégradé", exact: true })).toBeVisible();
++  await frSearch.fill("dore losange");
++  await expect(fr.getByRole("button", { name: "Filet à losange", exact: true })).toBeVisible();
++  await frSearch.fill("gold diamond");
++  await expect(fr.locator("[data-divider-specimen]")).toHaveCount(0);
++  await expect(fr.getByText("Aucun séparateur ne correspond à la recherche.", { exact: true })).toBeVisible();
++  await fr.getByRole("button", { name: "Fermer", exact: true }).press("Enter");
++  await expect(fr).toBeHidden();
++  await expect(authored).toHaveCount(before);
++});
+diff --git a/frontend/src/studio/DividerGallery.tsx b/frontend/src/studio/DividerGallery.tsx
+index fb0e0a1..0da538c 100644
+--- a/frontend/src/studio/DividerGallery.tsx
++++ b/frontend/src/studio/DividerGallery.tsx
+@@ -3,7 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
+ import { assetOf, assetRef, useAssetsContext } from "./assets";
+ import { Glyph } from "./IconField";
+ import { ToolDraftActions } from "./ToolDialog";
+-import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
++import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, matchesDividerSearch, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
+ import type { DNode, Doc, Props } from "./doc";
+ import "../../../internal/adapters/targets/stylecss/divider.css";
+ import "./divider-gallery.css";
+@@ -57,7 +57,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+   const [showImage, setShowImage] = useState(false);
+   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
+   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
+-    (localName(item) + " " + text(`dividers.family.${item.family}`)).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
++    matchesDividerSearch(item, text(`dividers.family.${item.family}`), query, french));
+   const choose = (item: DividerRecipe) => { setChosen(item); setEdits({}); setFailed(false); setShowImage(false); };
+   const picked = chosen ? retainDividerStyle(dividerNode(chosen,french),existing) : undefined;
+   const draft = picked && {...picked, props:{...picked.props,...edits}};
+diff --git a/frontend/src/studio/dividerCatalog.test.ts b/frontend/src/studio/dividerCatalog.test.ts
+index c198b75..ee4b419 100644
+--- a/frontend/src/studio/dividerCatalog.test.ts
++++ b/frontend/src/studio/dividerCatalog.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, it } from "vitest";
+ import glyphs from "../../../internal/domain/design/icons.json";
+-import { dividerFamilies, dividerNode, dividerRecipes, retainDividerStyle } from "./dividerCatalog";
++import { dividerFamilies, dividerNode, dividerRecipes, matchesDividerSearch, retainDividerStyle } from "./dividerCatalog";
+ 
+ it("creates sixty distinct usable recipes with localized copy and valid glyph names", () => {
+   expect(dividerRecipes).toHaveLength(60);
+@@ -14,6 +14,17 @@ it("creates sixty distinct usable recipes with localized copy and valid glyph na
+   }
+ });
+ 
++it("finds local names and tags without attaching a palette override to a recipe", () => {
++  const diamond = dividerRecipes.find(item => item.id === "decorative-diamonds")!;
++  const heart = dividerRecipes.find(item => item.id === "icons-heart")!;
++  expect(matchesDividerSearch(diamond, "Decorative", "GOLD, diamond", false)).toBe(true);
++  expect(matchesDividerSearch(diamond, "Décoratifs", "dore losange", true)).toBe(true);
++  expect(matchesDividerSearch(diamond, "Décoratifs", "gold diamond", true)).toBe(false);
++  expect(matchesDividerSearch(heart, "Icônes", "coeur icones", true)).toBe(true);
++  expect(matchesDividerSearch(heart, "Icons", "  ", false)).toBe(true);
++  expect(dividerNode(diamond, false).props).toEqual({ dividerKind: "decorative", dividerOrnament: "diamonds" });
++});
++
+ it("retains shared author styling without leaking incompatible center content", () => {
+   const line = dividerNode(dividerRecipes[0], false);
+   const replaced = retainDividerStyle(line, {type:"separator",props:{dividerKind:"text",dividerText:"A chapter",boxWidth:"40%",color:"ink",margin:"0.75rem",anchor:"chapter"}});
+diff --git a/frontend/src/studio/dividerCatalog.ts b/frontend/src/studio/dividerCatalog.ts
+index 11f411f..5e034ea 100644
+--- a/frontend/src/studio/dividerCatalog.ts
++++ b/frontend/src/studio/dividerCatalog.ts
+@@ -52,6 +52,28 @@ export const dividerRecipes: readonly DividerRecipe[] = [
+   ]),
+ ];
+ 
++// Discovery tags, not style presets. In particular, a search for “gold” does
++// not override the site's palette when a suggested specimen is inserted.
++const discoveryTags: readonly [en: string, fr: string, specimens: readonly string[]][] = [
++  ["minimal simple", "minimal épuré simple", ["rule-solid", "extended-solid", "rule-dotted", "extended-dotted", "space-tight", "text-pause", "decorative-triple"]],
++  ["gold gilded elegant", "doré or élégant", ["rule-groove", "extended-groove", "icons-star", "icons-shape-diamond", "decorative-diamonds", "decorative-braid"]],
++  ["wave ripple", "vague ondulation", ["shapes-wave", "shapes-trough", "icons-shape-wave", "decorative-ripple"]],
++  ["ornament flourish", "ornement fleuron", ["text-glyph", "decorative-stitch", "decorative-braid", "decorative-pips"]],
++];
++
++function searchKey(value: string) {
++  return value.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "")
++    .replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
++}
++
++export function matchesDividerSearch(item: DividerRecipe, familyLabel: string, query: string, french: boolean) {
++  const key = searchKey(query);
++  if (!key) return true;
++  const tags = discoveryTags.filter(group => group[2].includes(item.id)).map(group => group[french ? 1 : 0]);
++  const searchable = searchKey([item.name[french ? 1 : 0], familyLabel, ...tags].join(" "));
++  return key.split(" ").every(term => searchable.includes(term));
++}
++
+ export function dividerNode(item: DividerRecipe, french: boolean): DNode {
+   return {type:item.family === "space" ? "spacer" : "separator",
+     props:{...item.props,...(item.copy ? {dividerText:item.copy[french ? 1 : 0]} : {})}};
