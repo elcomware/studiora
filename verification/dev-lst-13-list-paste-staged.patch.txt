@@ -1,0 +1,772 @@
+diff --git a/frontend/e2e/list-paste.spec.ts b/frontend/e2e/list-paste.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..572594e714dae8221cdc563afe44390e50137633
+--- /dev/null
++++ b/frontend/e2e/list-paste.spec.ts
+@@ -0,0 +1,105 @@
++import { expect, test, type Locator, type Page } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++const html = '<div><ol start="12" reversed type="I"><li><b>Alpha</b> <a href="https://example.com/about#detail">About &amp; more</a><ul><li>Nested list entry</li></ul></li><li>Beta native item</li></ol></div>';
++const plain = "• Plain first\n  ◦ Plain nested\n• Plain final";
++async function paste(page: Page, target: Locator, engine: string, rich: string, text: string) {
++  await target.focus();
++  if (engine === "chromium") {
++    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
++    await page.evaluate(async ({ rich, text }) => {
++      await navigator.clipboard.write([new ClipboardItem({
++        "text/html": new Blob([rich], { type: "text/html" }),
++        "text/plain": new Blob([text], { type: "text/plain" }),
++      })]);
++    }, { rich, text });
++    await target.press("Control+v");
++  } else {
++    await target.evaluate((el, { rich, text }) => {
++      const payload = new DataTransfer();
++      payload.setData("text/html", rich);
++      payload.setData("text/plain", text);
++      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: payload, bubbles: true, cancelable: true }));
++    }, { rich, text });
++  }
++}
++
++test("pastes an editable native list with one undo and a deliberate plain fallback", async ({ page, browser, browserName, baseURL }) => {
++  await page.setViewportSize({ width: 1800, height: 950 });
++  await page.goto("/");
++  await createProject(page, "Paste native lists");
++  const command = page.locator('[data-command="paste-list"]');
++  const open = async () => {
++    await page.getByRole("tab", { name: "Elements", exact: true }).click();
++    await expect(command).toBeVisible();
++    await command.press("Enter");
++  };
++  const dialog = page.getByRole("dialog", { name: "Paste list", exact: true });
++  const input = dialog.getByLabel("Copied list", { exact: true });
++  const insert = dialog.getByRole("button", { name: "Insert list", exact: true });
++  const canvas = page.frameLocator("iframe.canvas");
++  const root = canvas.locator("ol.list").filter({ hasText: "Beta native item" });
++  await open();
++  await expect(input).toBeFocused();
++  await paste(page, input, browserName, '<p>Unsupported extra block</p><ul><li>Ignore this HTML format</li></ul>', plain);
++  await expect(insert).toBeDisabled();
++  await expect(dialog.getByText("This HTML layout is not supported.", { exact: true })).toBeVisible();
++  await dialog.getByRole("button", { name: "Use plain text", exact: true }).press("Enter");
++  await expect(dialog.getByText("Plain nested", { exact: true })).toBeVisible();
++  await insert.press("Enter");
++  const plainRoot = canvas.locator("ul.list").filter({ hasText: "Plain final" });
++  await expect(plainRoot.locator(":scope > li > ul > li")).toHaveText("Plain nested");
++  const undo = page.getByRole("button", { name: "Undo", exact: true }).first();
++  await undo.press("Enter");
++  await expect(plainRoot).toHaveCount(0);
++  await open();
++  await paste(page, input, browserName, html, plain);
++  await expect(dialog.getByText("Nested list entry", { exact: true })).toBeVisible();
++  await insert.press("Enter");
++  await expect(root).toHaveAttribute("start", "12");
++  await expect(root).toHaveAttribute("reversed", "");
++  await expect(root).toHaveCSS("list-style-type", "upper-roman");
++  await expect(root.locator("li > ul > li")).toHaveText("Nested list entry");
++  await expect(root.getByText("About & more")).toHaveAttribute("href", "https://example.com/about#detail");
++  await undo.press("Enter");
++  await expect(root).toHaveCount(0);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().press("Enter");
++  await expect(root).toHaveCount(1);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(root).toHaveAttribute("reversed", "");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const key = [..."studiora/internal/presentation/desktop.API.ExportAs"]
++    .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++  expect((await (await page.request.post(`/call/${key}`, { data: [id, "html"] })).json()).artifacts).toHaveLength(1);
++  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visit = await guest.newPage();
++    await visit.goto("/__e2e__/paste-list/");
++    const exported = visit.locator("ol.list").filter({ hasText: "Beta native item" });
++    await expect(exported).toHaveAttribute("start", "12");
++    await expect(exported.locator("li > ul > li")).toHaveText("Nested list entry");
++    await expect(exported.getByText("About & more")).toHaveAttribute("href", "https://example.com/about#detail");
++    await expect(exported.locator("strong")).toHaveText("Alpha");
++  } finally { await guest.close(); }
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
++  await page.getByRole("tab", { name: "Éléments", exact: true }).click();
++  await expect(command).toHaveAccessibleName("Coller une liste");
++  await command.press("Enter");
++  const fr = page.getByRole("dialog", { name: "Coller une liste", exact: true });
++  let fetched = 0;
++  await page.route("https://example.invalid/clipboard-resistant.png", route => { fetched++; return route.abort(); });
++  await paste(page, fr.getByLabel("Liste copiée"), browserName,
++    '<ul><li><img src="https://example.invalid/clipboard-resistant.png" alt="Do not load"></li></ul>', "No bullet here");
++  await expect(fr.getByRole("button", { name: "Insérer la liste" })).toBeDisabled();
++  await expect(fr.getByRole("status")).toHaveText("Cette structure HTML n’est pas prise en charge.");
++  await fr.getByLabel("Liste copiée").press("Escape");
++  await expect(fr).toHaveCount(0);
++  await expect(root).toHaveCount(1);
++  await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
++  expect(fetched).toBe(0);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 12b03313c8eaf2d2f04f7e9f8130b18890d9200b..df7490429bc01559d0a799a4e85b3fd5962d64a9 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -50,6 +50,19 @@ assert.match(postID, /^\d+$/);
+       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
+       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
+     };
++    const assertPastedNativeList = async expected => {
++      const list = visitor.locator("ol#fresh-native-pasted-list.wp-block-list");
++      await list.waitFor({ state: "visible" });
++      assert.equal(await list.getAttribute("start"), "12");
++      assert.equal(await list.getAttribute("reversed"), "");
++      assert.equal(await list.evaluate(el => getComputedStyle(el).listStyleType), "upper-roman");
++      const children = list.locator(":scope > li");
++      assert.equal(await children.count(), 2);
++      assert.equal(await children.last().textContent(), expected);
++      assert.equal(await children.first().locator("strong").textContent(), "Alpha");
++      assert.equal(await children.first().locator("a").getAttribute("href"), "https://example.com/about#detail");
++      assert.equal(await children.first().locator("ul > li").textContent(), "Nested list entry");
++    };
+     const assertBalancedList = async first => {
+       const list = visitor.locator("ol#fresh-balanced-list.wp-block-list.studiora-list-columns-2");
+       await list.waitFor({ state: "visible" });
+@@ -304,6 +317,7 @@ assert.match(postID, /^\d+$/);
+     await assertConvertedGridTable("Impulse");
+     await assertSpreadsheetTable("Joël");
+     await assertBalancedList("First balanced native item");
++    await assertPastedNativeList("Beta native item");
+     await assertCopiedWidths("Copied width destination");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+@@ -420,6 +434,17 @@ assert.match(postID, /^\d+$/);
+           opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
+         throw Error("Optical marker is not an ordinary native editable List");
+       }
++      const pastedList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-native-pasted-list");
++      const [pastedFirst, pastedSecond] = pastedList?.innerBlocks ?? [];
++      const pastedNested = pastedFirst?.innerBlocks[0];
++      if (!pastedList?.isValid || pastedList.attributes.start !== 12 || !pastedList.attributes.reversed ||
++          pastedList.attributes.type !== "upper-roman" || !pastedFirst?.isValid || !pastedSecond?.isValid ||
++          !pastedNested?.isValid || html(pastedNested.innerBlocks[0]?.attributes.content) !== "Nested list entry" ||
++          !html(pastedFirst.attributes.content).includes("https://example.com/about#detail") ||
++          html(pastedSecond.attributes.content) !== "Beta native item") {
++        throw Error("Pasted native list lost editable list shape, inline link or numbering.");
++      }
++      actions.updateBlockAttributes(pastedSecond.clientId, { content: rich("Edited Beta native item") });
+       const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
+       const balancedNested = balanced?.innerBlocks[4]?.innerBlocks[0];
+       if (!balanced?.isValid || !balanced.attributes.ordered || !balanced.attributes.reversed || balanced.attributes.start !== 24 ||
+@@ -694,6 +719,11 @@ assert.match(postID, /^\d+$/);
+             fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
+             caption: html(caption?.attributes.content) };
+         })(),
++        pastedList: (() => {
++          const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-native-pasted-list");
++          return { valid: Boolean(b?.isValid && b.attributes.type === "upper-roman" && b.attributes.start === 12 && b.attributes.reversed &&
++            b.innerBlocks[0]?.innerBlocks[0]?.isValid && b.innerBlocks[1]?.isValid), text: html(b?.innerBlocks[1]?.attributes.content) };
++        })(),
+         balancedList: (() => {
+           const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-balanced-list");
+           return { valid: Boolean(b?.isValid && b.attributes.ordered && b.attributes.reversed && b.attributes.start === 24 &&
+@@ -735,6 +765,7 @@ assert.match(postID, /^\d+$/);
+       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
+       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
+         numbering: [true, 4, true, "upper-roman"] },
++      pastedList: { valid: true, text: "Edited Beta native item" },
+       balancedList: { valid: true, first: "Edited first balanced native item" },
+       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
+       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
+@@ -758,6 +789,8 @@ assert.match(postID, /^\d+$/);
+     console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
+     await assertSpreadsheetTable("Edited native spreadsheet item");
+     await assertBalancedList("Edited first balanced native item");
++    await assertPastedNativeList("Edited Beta native item");
++    console.log("Stock WordPress kept the pasted native list's nesting, link, inline emphasis and numbering before and after editor save.");
+     console.log("Stock WordPress kept balanced native list columns, numbering and nested content before and after editor save.");
+     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
+     await assertCopiedWidths("Edited copied width destination");
+diff --git a/frontend/src/i18n/InterfaceLanguage.tsx b/frontend/src/i18n/InterfaceLanguage.tsx
+index 248b880bf7679d10f6d2f9710485d8f2f1291f9c..a06d5f28f60a8797e8afc743bd694b8d802aac03 100644
+--- a/frontend/src/i18n/InterfaceLanguage.tsx
++++ b/frontend/src/i18n/InterfaceLanguage.tsx
+@@ -22,6 +22,7 @@ export function useText() {
+   return useMemo(() => {
+     const format = interfaceLocales[locale].code;
+     return {
++      locale,
+       text: (key: Message, values?: MessageValues) => translate(locale, key, values),
+       caption: (value: string) => ribbonCaption(locale, value),
+       date: new Intl.DateTimeFormat(format, { dateStyle: "medium" }),
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index a01d0ec4b1f4cba6bd1483dbae60a2bba23c54bc..829799567332380376e42fd3ed901aadde46a068 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -113,6 +113,7 @@ const captions: Record<string, string> = {
+   "This selection changed. Close the dialog and choose the block again.": "La sélection a changé. Fermez cette fenêtre et sélectionnez de nouveau le bloc.",
+   "This block could not be replaced. Nothing was changed.": "Impossible de remplacer ce bloc. Rien n’a été modifié.",
+   "This block contains formatting, structure, or content that cannot be carried over. Nothing will be removed.": "Ce bloc contient une mise en forme, une structure ou du contenu qui ne peut pas être transféré. Rien ne sera supprimé.",
++  "Paste list": "Coller une liste",
+   "Paste spreadsheet cells": "Coller des cellules de tableur",
+   "Spreadsheet cells": "Cellules du tableur",
+   "Copy a range from your spreadsheet, then paste it below.": "Copiez une plage de votre tableur, puis collez-la ci-dessous.",
+diff --git a/frontend/src/studio/ContainerPicker.tsx b/frontend/src/studio/ContainerPicker.tsx
+index fc4a369967c982243e7415fae986dd47cb382698..e2af45fff07a5ba973e895ba616cd2f90bc5f2a9 100644
+--- a/frontend/src/studio/ContainerPicker.tsx
++++ b/frontend/src/studio/ContainerPicker.tsx
+@@ -73,3 +73,5 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
+     </section>
+   </div>;
+ }
++
++export default ContainerPicker;
+diff --git a/frontend/src/studio/ElementSource.tsx b/frontend/src/studio/ElementSource.tsx
+index 818e6b85eeea296c5d0af93153ba99a0cc27822f..e078e276cf9fe9e620ffc7a645653cf51fada167 100644
+--- a/frontend/src/studio/ElementSource.tsx
++++ b/frontend/src/studio/ElementSource.tsx
+@@ -74,3 +74,5 @@ export function ElementSource({ projectId, design, pageId, view, path, onClose,
+     </ToolDialog>
+   );
+ }
++
++export default ElementSource;
+diff --git a/frontend/src/studio/HeroPatterns.tsx b/frontend/src/studio/HeroPatterns.tsx
+index c31b455187c3012df84a9e8d2020fa83a9793970..283e1cba83d55b75d30b639d6ff6d7da9e5b289e 100644
+--- a/frontend/src/studio/HeroPatterns.tsx
++++ b/frontend/src/studio/HeroPatterns.tsx
+@@ -125,3 +125,5 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
+     {failed && <p className="banner error small hero-pattern-feedback" role="alert">{text("heroes.mediaError")}</p>}
+   </div>;
+ }
++
++export default HeroPatterns;
+diff --git a/frontend/src/studio/ImageTextLayout.tsx b/frontend/src/studio/ImageTextLayout.tsx
+index edfecd564d291039612af81593f5d584266bfb8f..553f1ceaa2b58b005f89081a079ee85d7548c8b3 100644
+--- a/frontend/src/studio/ImageTextLayout.tsx
++++ b/frontend/src/studio/ImageTextLayout.tsx
+@@ -124,3 +124,5 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
+     </div>}
+   </section>;
+ }
++
++export default ImageTextLayout;
+diff --git a/frontend/src/studio/ListPasteDialog.tsx b/frontend/src/studio/ListPasteDialog.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd284ecddc03820482a71e1d386b78f3c1a5058e
+--- /dev/null
++++ b/frontend/src/studio/ListPasteDialog.tsx
+@@ -0,0 +1,86 @@
++import { useId, useMemo, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { ToolDialog } from "./ToolDialog";
++import { htmlList, pastedListNode, plainList } from "./listPaste";
++import type { DNode } from "./doc";
++
++const copy = {
++  en: { title: "Paste list", hint: "Paste a copied list to preview it before inserting.", source: "Copied list",
++    insert: "Insert list", fallback: "Use plain text", unavailable: "This HTML layout is not supported.",
++    tooLarge: "This list is too large. Put fewer items on the clipboard.",
++    badPlain: "Paste a list with bullets or consecutive numbers, one item per line.",
++    empty: "Paste an ordered or bulleted list.", status: "List preview", native: "Native list",
++    plain: "Plain text list", itemCount: "items", failed: "The list cannot be inserted here.",
++    stale: "The insertion point changed. Reopen this dialog from the intended page." },
++  fr: { title: "Coller une liste", hint: "Collez une liste pour la vérifier avant de l’insérer.", source: "Liste copiée",
++    insert: "Insérer la liste", fallback: "Utiliser le texte brut", unavailable: "Cette structure HTML n’est pas prise en charge.",
++    tooLarge: "Cette liste est trop volumineuse. Copiez moins d’éléments.",
++    badPlain: "Collez une liste à puces ou numérotée sans saut, un élément par ligne.",
++    empty: "Collez une liste numérotée ou à puces.", status: "Aperçu de la liste", native: "Liste native",
++    plain: "Liste en texte brut", itemCount: "éléments", failed: "Impossible d’insérer la liste ici.",
++    stale: "Le point d’insertion a changé. Rouvrez cette fenêtre depuis la page voulue." },
++} as const;
++
++export default function ListPasteDialog({ stale, onClose, onInsert }: {
++  stale: boolean; onClose: () => void; onInsert: (node: DNode) => boolean;
++}) {
++  const id = useId();
++  const { locale, number, text } = useText();
++  const label = copy[locale];
++  const [raw, setRaw] = useState("");
++  const [html, setHTML] = useState("");
++  const [plain, setPlain] = useState(false);
++  const [tooLarge, setTooLarge] = useState(false);
++  const [failed, setFailed] = useState(false);
++  const input = useMemo(() => plainList(raw), [raw]);
++  const typed = useMemo(() => html ? htmlList(document, html) : null, [html]);
++  const chosen = !plain && typed ? typed : input;
++  const hasList = chosen.ok && !tooLarge;
++  const canInsert = hasList && !stale;
++  const summary = stale ? label.stale : failed ? label.failed : tooLarge ? label.tooLarge
++    : hasList && chosen.ok ? `${typed?.ok && !plain ? label.native : label.plain}: ${number.format(chosen.itemCount)} ${label.itemCount}`
++    : typed && !plain ? label.unavailable : !raw ? label.empty : label.badPlain;
++  const keep = (value: string, markup = "") => {
++    const limit = 65536;
++    const oversize = value.length > limit || markup.length > limit ||
++      new TextEncoder().encode(value).length > limit || new TextEncoder().encode(markup).length > limit;
++    setTooLarge(oversize);
++    setRaw(value.slice(0, limit));
++    setHTML(oversize ? "" : markup);
++    setFailed(false);
++    setPlain(false);
++  };
++  const preview: { text: string; depth: number }[] = [];
++  if (chosen.ok) {
++    const show = (list: typeof chosen.list, depth: number) => {
++      for (const item of list.items) {
++        if (preview.length === 8) return;
++        preview.push({ text: item.text, depth });
++        if (item.sublist) show(item.sublist, depth + 1);
++      }
++    };
++    show(chosen.list, 0);
++  }
++  return <ToolDialog title={label.title} hint={label.hint} icon="list" size="compact"
++    focusId={`${id}-list`} onClose={onClose} actions={<>
++      <button type="button" onClick={onClose}>{text("common.cancel")}</button>
++      <button type="button" className="primary" disabled={!canInsert} onClick={() => {
++        if (chosen.ok && canInsert) setFailed(!onInsert(pastedListNode(chosen.list)));
++      }}>{label.insert}</button>
++    </>}>
++    <label className="field compact" htmlFor={`${id}-list`}>{label.source}
++      <textarea id={`${id}-list`} rows={4} maxLength={65536} spellCheck={false}
++        value={raw} aria-describedby={`${id}-status`} onChange={event => keep(event.target.value)}
++        onPaste={event => {
++          event.preventDefault();
++          keep(event.clipboardData.getData("text/plain"), event.clipboardData.getData("text/html"));
++        }} />
++    </label>
++    <p className="muted small" id={`${id}-status`} role="status">{summary}</p>
++    {typed && !typed.ok && !plain && input.ok && !tooLarge &&
++      <button type="button" onClick={() => setPlain(true)}>{label.fallback}</button>}
++    {hasList && <ul aria-label={label.status}>
++      {preview.map((item, index) => <li key={index} style={{ marginInlineStart: `${item.depth}em` }}>{item.text.trim()}</li>)}
++    </ul>}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/ShapePicker.tsx b/frontend/src/studio/ShapePicker.tsx
+index 146bcb67778e96eb468538fea5ed6adeddc6fa83..1ec3659b9f6687cef1e13195299a775c2ee9e7ac 100644
+--- a/frontend/src/studio/ShapePicker.tsx
++++ b/frontend/src/studio/ShapePicker.tsx
+@@ -20,3 +20,5 @@ export function ShapePicker({ onChoose }: { onChoose: (name: (typeof shapeNames)
+     </>
+   );
+ }
++
++export default ShapePicker;
+diff --git a/frontend/src/studio/StructureTool.tsx b/frontend/src/studio/StructureTool.tsx
+index 8f86272453dddca82660099b28bc959484b51f2d..47f1076e126f737ca4aea2cd7fb75327c9649e8a 100644
+--- a/frontend/src/studio/StructureTool.tsx
++++ b/frontend/src/studio/StructureTool.tsx
+@@ -101,3 +101,5 @@ function StructureScope({ kind, item, selected, onSelect, onAdd, labels, initial
+     </li>
+   );
+ }
++
++export default StructureTool;
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index bc92460df3b01661c5dbae16c0eea80ebb75227c..216ed3ba1b2464daf1331c4344c2141355c3ff1b 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -65,10 +65,11 @@ import { describeStructureNode } from "./structureDescription";
+ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
+-const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
++const StructureTool = lazy(() => import("./StructureTool"));
+ const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter").then(({ ExpandedTextWriter }) => ({ default: ExpandedTextWriter })));
+ const GridDataDialog = lazy(() => import("./GridDataDialog"));
+ const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
++const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
+ const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+ const LibraryDialog = lazy(() => import("./LibraryDialog"));
+@@ -76,12 +77,12 @@ const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
+ const ExportDialog = lazy(() => import("./ExportDialog"));
+ import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
+ 
+-const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
++const ElementSource = lazy(() => import("./ElementSource"));
+ const MoveDialog = lazy(() => import("./MoveDialog"));
+-const ImageTextLayout = lazy(() => import("./ImageTextLayout").then(({ ImageTextLayout }) => ({ default: ImageTextLayout })));
+-const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
++const ImageTextLayout = lazy(() => import("./ImageTextLayout"));
++const ShapePicker = lazy(() => import("./ShapePicker"));
+ const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
+-const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
++const ContainerPicker = lazy(() => import("./ContainerPicker"));
+ const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog").then(({ ColumnDistributionDialog }) => ({ default: ColumnDistributionDialog })));
+ const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
+ const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
+@@ -90,7 +91,7 @@ const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings })
+ const DividerGallery = lazy(() => import("./DividerGallery"));
+ const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
+ const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
+-const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
++const HeroPatterns = lazy(() => import("./HeroPatterns"));
+ 
+ // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
+ // a ribbon of site-region tabs over an outline (pages, templates, parts),
+@@ -1008,14 +1009,15 @@ export function Studio(props: StudioProps) {
+   }, []);
+   const gridDataStale = !!gridDataRequest && (gridDataRequest.revision.design !== moveRevision.current?.design ||
+     gridDataRequest.revision.view !== moveRevision.current.view);
+-  const [spreadsheetRequest, setSpreadsheetRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string } | null>(null);
+-  const openSpreadsheet = useCallback(() => {
++  const [pasteRequest, setPasteRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string; kind: "cells" | "list" } | null>(null);
++  const openPaste = useCallback((kind: "cells" | "list") => {
+     const revision = moveRevision.current;
+-    if (revision && insertionScope) setSpreadsheetRequest({ revision, anchor: selected, scope: insertionScope });
++    if (revision && insertionScope) setPasteRequest({ revision, anchor: selected, scope: insertionScope, kind });
+   }, [insertionScope, selected]);
+-  const spreadsheetStale = !!spreadsheetRequest && (spreadsheetRequest.revision.design !== moveRevision.current?.design ||
+-    spreadsheetRequest.revision.view !== moveRevision.current.view || spreadsheetRequest.scope !== insertionScope ||
+-    spreadsheetRequest.anchor !== selected);
++  const PasteDialog = pasteRequest?.kind === "list" ? ListPasteDialog : SpreadsheetPasteDialog;
++  const pasteStale = !!pasteRequest && (pasteRequest.revision.design !== moveRevision.current?.design ||
++    pasteRequest.revision.view !== moveRevision.current.view || pasteRequest.scope !== insertionScope ||
++    pasteRequest.anchor !== selected);
+   const [moveRequest, setMoveRequest] = useState<(MoveRevision & { source: string }) | null>(null);
+   const reportBadMove = useCallback(() => setMessage(text("move.invalid")), [text]);
+   const applyMove = useCallback((source: string, target: string, position: MovePosition, expected: MoveRevision) => {
+@@ -1230,7 +1232,7 @@ export function Studio(props: StudioProps) {
+         }
+       },
+       openGridDataConversion,
+-      openSpreadsheet: insertionScope ? openSpreadsheet : undefined,
++      openPaste: insertionScope ? openPaste : undefined,
+       clipboard: clip,
+       copy: copySelection,
+       paste: pasteClipboard,
+@@ -1242,7 +1244,7 @@ export function Studio(props: StudioProps) {
+         setSelected("");
+       },
+     });
+-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet, openGridDataConversion]);
++  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion]);
+ 
+   if (loadError)
+     return (
+@@ -1965,14 +1967,14 @@ export function Studio(props: StudioProps) {
+               return true;
+             }} />
+         </Suspense>}
+-        {spreadsheetRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+-          <SpreadsheetPasteDialog stale={spreadsheetStale} onClose={() => setSpreadsheetRequest(null)} onInsert={(node) => {
++        {pasteRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
++          <PasteDialog stale={pasteStale} onClose={() => setPasteRequest(null)} onInsert={(node) => {
+             const latest = docRef.current;
+-            if (spreadsheetStale || !latest) return false;
+-            const result = insertNear(latest, spreadsheetRequest.anchor, spreadsheetRequest.scope, node);
++            if (pasteStale || !latest) return false;
++            const result = insertNear(latest, pasteRequest.anchor, pasteRequest.scope, node);
+             if (!result) return false;
+             edit(result.doc, result.path);
+-            setSpreadsheetRequest(null);
++            setPasteRequest(null);
+             return true;
+           }} />
+         </Suspense>}
+diff --git a/frontend/src/studio/listPaste.test.ts b/frontend/src/studio/listPaste.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..6330e35e436c94d6b7649341a3c3db22c498ec22
+--- /dev/null
++++ b/frontend/src/studio/listPaste.test.ts
+@@ -0,0 +1,38 @@
++import { expect, test } from "vitest";
++import { plainList } from "./listPaste";
++
++test("preserves native nesting, marker order, and discontinuous literal body punctuation", () => {
++  const input = "\uFEFF  • First Café\r\n    4. Terms: 2026–2027\r\n    5) Notes\r\n  • العربية\r\n";
++  const got = plainList(input);
++  expect(got).toEqual({
++    ok: true, itemCount: 4, list: { ordered: false, items: [
++      { text: "First Café", sublist: { ordered: true, start: 4, items: [{ text: "Terms: 2026–2027" }, { text: "Notes" }] } },
++      { text: "العربية" },
++    ] },
++  });
++});
++test("recognizes a reversed decimal list without dropping the start", () => {
++  expect(plainList("11. Eleven\n10. Ten\n9. Nine")).toEqual({
++    ok: true, itemCount: 3, list: { ordered: true, start: 11, reversed: true, items: [{ text: "Eleven" }, { text: "Ten" }, { text: "Nine" }] },
++  });
++});
++test("preserves tabs as structural indentation, entire contents otherwise plain", () => {
++  expect(plainList("* North\n\t▪  <strong>literal</strong>\n* South")).toEqual({
++    ok: true, itemCount: 3, list: { ordered: false, items: [{ text: "North", sublist: { ordered: false, items: [{ text: "<strong>literal</strong>" }] } }, { text: "South" }] },
++  });
++});
++test("refuses ambiguous continuations, number skips, mixed sibling families and outdents", () => {
++  for (const input of ["- Good\ncontinuation?", "- Good\n\n- Ambiguous gap", "1. First\n3. Third", "2. Two\n1. One\n1. Repeat", "1. First\n• mixed", "  • First\n • unclaimed level", "• One\n   ◦ Two\n  ◦ Ambiguous"]) {
++    expect(plainList(input)).toEqual({ ok: false, reason: "shape" });
++  }
++});
++test("limits all accepted input without truncating or inserting fake bullets into prose", () => {
++  expect(plainList("This list is prose instead.")).toEqual({ ok: false, reason: "shape" });
++  expect(plainList("")).toEqual({ ok: false, reason: "empty" });
++  expect(plainList("- " + "é".repeat(32768))).toEqual({ ok: false, reason: "bytes" });
++  expect(plainList("- " + "é".repeat(2049))).toEqual({ ok: false, reason: "item" });
++  expect(plainList(Array.from({ length: 201 }, () => "- text").join("\n"))).toEqual({ ok: false, reason: "count" });
++  expect(plainList(Array.from({ length: 7 }, (_, i) => " ".repeat(i * 2) + "- nested").join("\n"))).toEqual({ ok: false, reason: "depth" });
++  expect(plainList("1234567. Above the native start bound")).toEqual({ ok: false, reason: "shape" });
++  expect(plainList("• text\0hide")).toEqual({ ok: false, reason: "shape" });
++});
+diff --git a/frontend/src/studio/listPaste.ts b/frontend/src/studio/listPaste.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..0aa78c32e6e7085acd932ad6829402f92900e29b
+--- /dev/null
++++ b/frontend/src/studio/listPaste.ts
+@@ -0,0 +1,162 @@
++import type { DNode } from "./doc";
++
++type Item = { text: string; rich?: string; sublist?: List };
++type List = { ordered: boolean; start?: number; reversed?: true; numberStyle?: string; items: Item[] };
++type Rejection = "empty" | "bytes" | "shape" | "depth" | "count" | "item" | "structure" | "numbering" | "inline";
++export type ListPaste = { ok: false; reason: Rejection } | { ok: true; list: List; itemCount: number };
++type Frame = { indent: number; list: List; lastNumber?: number; step?: number };
++
++// Explicit plain clipboard handoff. No HTML parsing or trusted markup.
++export function plainList(raw: string): ListPaste {
++  const fail = (reason: Rejection): ListPaste => ({ ok: false, reason });
++  const encoder = new TextEncoder();
++  if (raw.length > 65536 || encoder.encode(raw).length > 65536) return fail("bytes");
++  if (raw.includes("\0")) return fail("shape");
++  const lines = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trimEnd().split("\n");
++  while (lines[0]?.trim() === "") lines.shift();
++  if (!lines.length) return fail("empty");
++  if (lines.length > 200) return fail("count");
++
++  const stack: Frame[] = [];
++  for (const line of lines) {
++    const match = /^([ \t]*)(?:[-*•◦▪‣–]|([1-9][0-9]{0,5})[.)])[^\S\r\n]+(.+)$/u.exec(line);
++    if (!match) return fail("shape");
++    const text = match[3].trim();
++    if (!text) return fail("shape");
++    if (encoder.encode(text).length > 4096) return fail("item");
++    const indent = match[1].replace(/\t/g, "    ").length;
++    const order = match[2] ? Number(match[2]) : undefined;
++    const ordered = order !== undefined;
++
++    if (!stack.length || indent > stack[stack.length - 1]!.indent) {
++      const list: List = ordered ? { ordered, start: order, items: [] } : { ordered, items: [] };
++      const parent = stack[stack.length - 1]?.list.items.slice(-1)[0];
++      if (stack.length >= 6) return fail("depth");
++      if (parent) parent.sublist = list;
++      stack.push({ indent, list });
++    } else {
++      while (stack.length > 1 && indent < stack[stack.length - 1]!.indent) stack.pop();
++      if (stack[stack.length - 1]!.indent !== indent) return fail("shape");
++    }
++    const current = stack[stack.length - 1]!;
++    if (current.list.ordered !== ordered) return fail("shape");
++    if (order !== undefined && current.lastNumber !== undefined) {
++      const step = order - current.lastNumber;
++      if (Math.abs(step) !== 1 || (current.step !== undefined && current.step !== step)) return fail("shape");
++      current.step = step;
++      if (step < 0) current.list.reversed = true;
++    }
++    current.lastNumber = order;
++    current.list.items.push({ text });
++  }
++  return { ok: true, list: stack[0].list, itemCount: lines.length };
++}
++
++
++const inlineTags: Record<string, string> = { b: "strong", strong: "strong", i: "em", em: "em", code: "code", u: "u",
++  s: "s", del: "s", strike: "s", sub: "sub", sup: "sup", mark: "mark" };
++const numbers: Record<string, string> = { 1: "decimal", a: "lower-alpha", A: "upper-alpha", i: "lower-roman", I: "upper-roman" };
++const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
++const element = (node: Node): node is Element => node.nodeType === 1;
++const listElement = (node: Node): node is Element => element(node) && (node.localName === "ol" || node.localName === "ul");
++const substantive = (node: Node) => [...node.childNodes].filter(n => element(n) || (n.nodeType === 3 && n.textContent?.trim()));
++const hidden = (el: Element) => el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true";
++class Refusal extends Error {
++  constructor(readonly reason: Rejection) { super(reason); }
++}
++function demand(ok: unknown, reason: Rejection): asserts ok {
++  if (!ok) throw new Refusal(reason);
++}
++
++// Parse copied HTML into data, never adopt its elements into the live document.
++// Existing Go validation independently checks the returned typed rich content.
++export function htmlList(doc: Document, raw: string): ListPaste {
++  const encoder = new TextEncoder();
++  if (raw.length > 65536 || encoder.encode(raw).length > 65536) return { ok: false, reason: "bytes" };
++  if (raw.includes("\0")) return { ok: false, reason: "structure" };
++  const holder = doc.createElement("template");
++  holder.innerHTML = raw;
++  let itemCount = 0;
++  const inline = (node: Node, depth = 0, inLink = false): [string, string] => {
++    demand(depth <= 24, "inline");
++    if (node.nodeType === 8) return ["", ""];
++    if (node.nodeType === 3) {
++      const text = (node.textContent ?? "").replace(/\u00a0/g, " ");
++      return [text, escape(text)];
++    }
++    demand(element(node) && !hidden(node), "inline");
++    const tag = node.localName;
++    if (tag === "br") return ["\n", "<br>"];
++    demand(Object.prototype.hasOwnProperty.call(inlineTags, tag) || tag === "span" || tag === "a", "inline");
++    const href = tag === "a" ? (node.getAttribute("href") ?? "").trim() : "";
++    demand(tag !== "a" || (!inLink && /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(href) &&
++      !/[\u0000-\u0020\u007f\\]/.test(href)), "inline");
++    const parts = [...node.childNodes].map(n => inline(n, depth + 1, inLink || tag === "a"));
++    const text = parts.map(p => p[0]).join(""), marked = parts.map(p => p[1]).join("");
++    if (tag === "span" || !text) return [text, marked];
++    if (tag === "a") return [text, `<a href="${escape(href)}">${marked}</a>`];
++    return [text, `<${inlineTags[tag]}>${marked}</${inlineTags[tag]}>`];
++  };
++  const parse = (node: Element, depth = 1): List => {
++    demand(depth <= 6, "depth");
++    demand(!hidden(node), "structure");
++    const children = substantive(node);
++    demand(children.length > 0, "structure");
++    const ordered = node.localName === "ol";
++    const start = node.getAttribute("start"), reversed = node.hasAttribute("reversed"), kind = node.getAttribute("type");
++    demand(ordered || (start === null && !reversed && kind === null), "numbering");
++    demand(start === null || /^[1-9][0-9]{0,5}$/.test(start), "numbering");
++    demand(kind === null || Object.prototype.hasOwnProperty.call(numbers, kind), "numbering");
++    const list: List = { ordered, items: [] };
++    if (start || reversed) list.start = start ? Number(start) : children.length;
++    if (reversed) list.reversed = true;
++    if (kind) list.numberStyle = numbers[kind];
++    for (const li of children) {
++      demand(element(li) && li.localName === "li" && !hidden(li), "structure");
++      demand(++itemCount <= 200, "count");
++      demand(!li.hasAttribute("value"), "numbering");
++      const contents = substantive(li);
++      const sub = contents.find(listElement);
++      demand(!sub || contents[contents.length - 1] === sub, "structure");
++      let nodes = [...li.childNodes].filter(n => n !== sub);
++      // Some editors wrap the item's only line in a paragraph or a div.
++      const nonempty = nodes.filter(n => element(n) || (n.nodeType === 3 && n.textContent?.trim()));
++      const lone = nonempty[0];
++      if (nonempty.length === 1 && element(lone) && ["p", "div"].includes(lone.localName) && !hidden(lone)) nodes = [...lone.childNodes];
++      const parts = nodes.map(n => inline(n));
++      const text = parts.map(p => p[0]).join(""), rich = parts.map(p => p[1]).join("");
++      demand(text.trim(), "structure");
++      demand(encoder.encode(text).length <= 4096 && encoder.encode(rich).length <= 8192, "item");
++      const item: Item = { text };
++      if (rich !== escape(text)) item.rich = rich;
++      if (sub) item.sublist = parse(sub, depth + 1);
++      list.items.push(item);
++    }
++    return list;
++  };
++  try {
++    let nodes = substantive(holder.content);
++    for (let i = 0; i < 12 && nodes.length === 1; i++) {
++      const wrapper = nodes[0];
++      if (!element(wrapper) || !["div", "span", "b"].includes(wrapper.localName) || hidden(wrapper)) break;
++      nodes = substantive(wrapper);
++    }
++    demand(nodes.length === 1 && listElement(nodes[0]), "structure");
++    return { ok: true, list: parse(nodes[0]), itemCount };
++  } catch (error) {
++    if (error instanceof Refusal) return { ok: false, reason: error.reason };
++    throw error;
++  }
++}
++
++export function pastedListNode(list: List): DNode {
++  const props: Record<string, string> = {};
++  if (list.ordered) props.ordered = "true";
++  if (list.start !== undefined) props.start = String(list.start);
++  if (list.reversed) props.reversed = "true";
++  if (list.numberStyle) props.numberStyle = list.numberStyle;
++  return { type: "list", props, children: list.items.map(item => ({
++    type: "list-item", props: item.rich ? { text: item.text, rich: item.rich } : { text: item.text },
++    ...(item.sublist ? { children: [pastedListNode(item.sublist)] } : {}),
++  })) };
++}
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index accd916cc71d8c98f9b12839e3e217e7bdc6a600..7d89535c4ac02db17ca689dd32aad247d60ec8ae 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -86,7 +86,7 @@ export type TabContext = {
+   addRowAt?: (path: string, side: RowSide) => void;
+   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
+   openContainers: (columnsOnly: boolean, anchor?: string) => void;
+-  openSpreadsheet?: () => void;
++  openPaste?: (kind: "cells" | "list") => void;
+   openGridDataConversion?: (path: string, into: "table" | "grid") => void;
+   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
+   // R23: the copied element, if any; copy the selection; paste after it.
+@@ -927,7 +927,10 @@ function elementGroups(ctx: TabContext): Group[] {
+     },
+     {
+       label: "Lists and quotes",
+-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote")],
++      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote"), {
++        id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
++        disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
++      }],
+     },
+     {
+       label: "Dividers",
+@@ -2168,8 +2171,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
+     { label: "Table", commands: [insertCmd(ctx, "table", "table"), {
+       id: "paste-spreadsheet", label: "Paste spreadsheet cells", icon: "table", opensDialog: true, small: true,
+       keywords: "excel sheets numbers clipboard tsv spreadsheet paste coller tableur cellules",
+-      disabled: ctx.openSpreadsheet ? undefined : "Add a page first",
+-      run: () => ctx.openSpreadsheet?.(),
++      disabled: ctx.openPaste ? undefined : "Add a page first",
++      run: () => ctx.openPaste?.("cells"),
+     }] },
+     { label: "Objects", commands: [
+       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index e33d9957ec960fea2b79b85a0aece647fe5eba49..95a7a2f7bb2f4ca8265b6eef2c1629b64a1a661c 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/saved-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/saved-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -143,6 +143,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
++	mux.HandleFunc("/__e2e__/paste-list/", serveStaticFixtureExport(parent, "paste-native-lists", "/__e2e__/paste-list", ""))
+ 	mux.HandleFunc("/__e2e__/list-columns/", serveStaticFixtureExport(parent, "balanced-native-lists", "/__e2e__/list-columns", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 384f268042c86ae0c0b3a593d3f8d634ef2ff472..4493a33dd4dc63c654fddaf1cdb3565accb8cb31 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -368,6 +368,7 @@ func portableContent(d *design.Document) []string {
+ 		nestedListFixture(),
+ 		opticalListFixture(),
+ 		balancedListFixture(),
++		pastedNativeListFixture(),
+ 	)
+ 	d.Pages[2].Title = "Private Studiora Draft"
+ 	d.Pages[2].Status = design.PageDraft
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index f7fe377eaa8612da4610c36f0b3d0f2b80f7e7e8..146433431cc18f862d968f04f97b19977586d16a 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -37,3 +37,17 @@ func balancedListFixture() design.Node {
+ 	}}}}
+ 	return n
+ }
++
++func pastedNativeListFixture() design.Node {
++	return design.Node{Type: design.NodeList,
++		Props: map[string]string{"anchor": "fresh-native-pasted-list", "ordered": "true", "start": "12", "reversed": "true", "numberStyle": "upper-roman"},
++		Children: []design.Node{
++			{Type: design.NodeListItem, Props: map[string]string{
++				"text": "Alpha About & more",
++				"rich": `<strong>Alpha</strong> <a href="https://example.com/about#detail">About &amp; more</a>`,
++			}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{
++				{Type: design.NodeListItem, Props: map[string]string{"text": "Nested list entry"}},
++			}}}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Beta native item"}},
++		}}
++}
