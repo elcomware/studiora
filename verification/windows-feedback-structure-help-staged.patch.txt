@@ -1,0 +1,159 @@
+diff --git a/frontend/e2e/workspace-keyboard.spec.ts b/frontend/e2e/workspace-keyboard.spec.ts
+index f28496e..cdab85d 100644
+--- a/frontend/e2e/workspace-keyboard.spec.ts
++++ b/frontend/e2e/workspace-keyboard.spec.ts
+@@ -182,3 +182,40 @@ test("keeps unselected Structure rows compact and reveals details on focus", asy
+   await structure.getByRole("searchbox").focus();
+   await expect.poll(height).toBeGreaterThan(10);
+ });
++
++test("offers quiet Structure help without changing the selected page", async ({ page }) => {
++  await page.setViewportSize({ width: 1120, height: 720 });
++  await page.goto("/");
++  await createProject(page, "Structure help");
++  const outline = page.getByRole("complementary", { name: "Outline" });
++  const current = outline.getByRole("button", { name: "Home", exact: true });
++  const help = outline.getByRole("button", { name: "Structure help", exact: true });
++  await expect(help).toBeVisible({ timeout: 2000 });
++  await expect(help).toHaveAttribute("aria-expanded", "false");
++  await expect(outline.getByText(/outermost container/i)).toBeHidden();
++  await help.focus();
++  await page.keyboard.press("Enter");
++  await expect(help).toHaveAttribute("aria-expanded", "true");
++  await expect(outline.getByText(/outermost container/i)).toBeVisible();
++  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" })).toBeVisible();
++  await page.keyboard.press("Escape");
++  await expect(help).toBeFocused();
++  await expect(help).toHaveAttribute("aria-expanded", "false");
++  await help.click();
++  await expect(help).toHaveAttribute("aria-expanded", "true");
++  await help.click();
++  await expect(help).toHaveAttribute("aria-expanded", "false");
++  await expect(current).toHaveAttribute("aria-current", "page");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  const french = page.locator("aside.pages").getByRole("button", { name: "Aide sur la structure", exact: true });
++  await french.focus();
++  await page.keyboard.press("Enter");
++  await expect(french).toHaveAttribute("aria-expanded", "true");
++  await expect(page.locator(".outline-help-note")).toContainText(/conteneur extérieur.*Pleine largeur/i);
++  await page.keyboard.press("Escape");
++  await expect(french).toBeFocused();
++  await expect(french).toHaveAttribute("aria-expanded", "false");
++});
+diff --git a/frontend/src/studio/OutlineSplitter.tsx b/frontend/src/studio/OutlineSplitter.tsx
+index d6032ad..76489fc 100644
+--- a/frontend/src/studio/OutlineSplitter.tsx
++++ b/frontend/src/studio/OutlineSplitter.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useId, useRef, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
++import { Icon } from "./icons";
+ import "./outline-splitter.css";
+ 
+ const key = "studiora:outline-split-v1";
+@@ -94,3 +95,39 @@ export default function OutlineSplitter() {
+     <span role="tooltip" id={hint}>{copy.hint}</span>
+   </div>;
+ }
++
++const structureHelp = {
++  en: {
++    label: "Structure help",
++    usage: "Search names, then expand or select a row. Focus a row to see its layout details.",
++    edge: "For edge-to-edge layout, select the outermost container and choose Full width.",
++  },
++  fr: {
++    label: "Aide sur la structure",
++    usage: "Recherchez un nom, puis dépliez ou sélectionnez une ligne. Placez le focus sur une ligne pour afficher ses détails.",
++    edge: "Pour aller jusqu’aux bords, sélectionnez le conteneur extérieur et choisissez Pleine largeur.",
++  },
++} as const;
++
++export function OutlineHelp() {
++  const { locale } = useText();
++  const copy = structureHelp[locale];
++  const [open, setOpen] = useState(false);
++  const id = useId();
++  return <div className="outline-help">
++    <button type="button" aria-label={copy.label} title={copy.label} aria-controls={id}
++      aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={e => {
++        if (open && e.key === "Escape") {
++          e.preventDefault();
++          e.stopPropagation();
++          setOpen(false);
++        }
++      }}>
++      <Icon name="help" size={16} />
++    </button>
++    <div id={id} className="outline-help-note" hidden={!open}>
++      <p>{copy.usage}</p>
++      <p>{copy.edge}</p>
++    </div>
++  </div>;
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index c652019..d5c8dbc 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -64,6 +64,7 @@ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
+ const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
++const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineHelp })));
+ const StructureTool = lazy(() => import("./StructureTool"));
+ const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
+ const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
+@@ -1479,6 +1480,7 @@ export function Studio(props: StudioProps) {
+             {page && !postView && (
+               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
+                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
++                {!canvasFocus && showPages && <Suspense fallback={null}><OutlineHelp /></Suspense>}
+                 {page.nodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
+                   value={elementSearch.pageId === page.id ? elementSearch.value : ""}
+                   onChange={(value) => setElementSearch({ pageId: page.id, value })} />}
+diff --git a/frontend/src/studio/outline-splitter.css b/frontend/src/studio/outline-splitter.css
+index ff770ea..6b1c53a 100644
+--- a/frontend/src/studio/outline-splitter.css
++++ b/frontend/src/studio/outline-splitter.css
+@@ -50,3 +50,38 @@
+   cursor: default;
+ }
+ .outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; }
++
++.editor-page-structure:has(> .outline-help) { position: relative; }
++.editor-page-structure:has(> .outline-help) > h3 { padding-inline-end: 30px; }
++.outline-help { flex: none; }
++.outline-help button {
++  position: absolute;
++  inset-block-start: 2px;
++  inset-inline-end: 0;
++  display: grid;
++  place-items: center;
++  inline-size: 26px;
++  block-size: 26px;
++  padding: 0;
++  color: var(--muted);
++  background: transparent;
++  border: 1px solid transparent;
++  border-radius: 2px;
++}
++.outline-help button:is(:hover, :focus-visible, [aria-expanded="true"]) {
++  color: var(--accent);
++  background: var(--hover);
++  border-color: var(--line);
++}
++.outline-help button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
++.outline-help-note {
++  margin-block: 4px;
++  padding: 5px 6px;
++  color: var(--muted);
++  background: var(--hover);
++  border-inline-start: 1px solid var(--line);
++  font-size: 11px;
++  line-height: 1.4;
++}
++.outline-help-note p { margin: 0; }
++.outline-help-note p + p { margin-block-start: 3px; }
