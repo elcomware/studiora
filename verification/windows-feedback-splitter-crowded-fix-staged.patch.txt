@@ -1,0 +1,93 @@
+diff --git a/frontend/e2e/workspace-keyboard.spec.ts b/frontend/e2e/workspace-keyboard.spec.ts
+index cdab85d..0147c35 100644
+--- a/frontend/e2e/workspace-keyboard.spec.ts
++++ b/frontend/e2e/workspace-keyboard.spec.ts
+@@ -219,3 +219,25 @@ test("offers quiet Structure help without changing the selected page", async ({
+   await expect(french).toBeFocused();
+   await expect(french).toHaveAttribute("aria-expanded", "false");
+ });
++
++test("dismisses pointer-only splitter help without stealing focus", async ({ page }) => {
++  await page.setViewportSize({ width: 1300, height: 760 });
++  await page.goto("/");
++  await createProject(page, "Hover proof");
++  const outline = page.getByRole("complementary", { name: "Outline" });
++  const home = outline.getByRole("button", { name: "Home", exact: true });
++  const split = outline.getByRole("separator", { name: "Resize Pages and Structure" });
++  const tip = outline.getByRole("tooltip", { name: /drag up or down/i });
++  await home.focus();
++  await split.hover();
++  await expect(tip).toBeVisible();
++  await expect(home).toBeFocused();
++  await page.keyboard.press("Escape");
++  await expect(tip).toBeHidden({timeout:1500});
++  await expect(home).toBeFocused();
++  await expect(split).toHaveAttribute("aria-controls", "studio-outline-pages-panel");
++  await expect(page.locator("#studio-outline-pages-panel")).toBeVisible();
++  await page.mouse.move(3, 3);
++  await split.hover();
++  await expect(tip).toBeVisible();
++});
+diff --git a/frontend/src/studio/Outline.tsx b/frontend/src/studio/Outline.tsx
+index 78aa1f9..2d1b596 100644
+--- a/frontend/src/studio/Outline.tsx
++++ b/frontend/src/studio/Outline.tsx
+@@ -146,7 +146,7 @@ export const PageOutline = memo(function PageOutline({ pages, activeId, filter,
+     setTop(el.scrollTop);
+   };
+   return (
+-    <section className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
++    <section id="studio-outline-pages-panel" className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
+       <div className="outline-page-toolbar">
+         <OutlineSearch label={text("studio.findPage")} value={filter} onChange={onFind} />
+         <div className="outline-page-actions">
+diff --git a/frontend/src/studio/OutlineSplitter.tsx b/frontend/src/studio/OutlineSplitter.tsx
+index 76489fc..cb9bca4 100644
+--- a/frontend/src/studio/OutlineSplitter.tsx
++++ b/frontend/src/studio/OutlineSplitter.tsx
+@@ -26,6 +26,7 @@ export default function OutlineSplitter() {
+   const [value, setValue] = useState(saved);
+   const current = useRef(value);
+   const [muted, setMuted] = useState(false);
++  const [hover, setHover] = useState(false);
+   const [dragging, setDragging] = useState(false);
+   const hint = useId();
+ 
+@@ -43,11 +44,21 @@ export default function OutlineSplitter() {
+     parent?.style.setProperty("--outline-split", `${current.current}%`);
+     return () => { parent?.style.removeProperty("--outline-split"); };
+   }, []);
++  useEffect(() => {
++    const owner = grip.current?.ownerDocument;
++    if (!owner || !hover || muted || dragging) return;
++    // A mouse-opened tip can be visible while the keyboard is elsewhere.
++    // Dismiss it without moving focus or consuming the other control's Escape.
++    const dismiss = (event: KeyboardEvent) => { if (event.key === "Escape") setMuted(true); };
++    owner.addEventListener("keydown", dismiss, true);
++    return () => owner.removeEventListener("keydown", dismiss, true);
++  }, [hover, muted, dragging]);
+   return <div ref={grip} className="outline-splitter" role="separator" tabIndex={0}
+-    aria-orientation="horizontal" aria-label={copy.label} aria-describedby={hint}
++    aria-orientation="horizontal" aria-label={copy.label} aria-describedby={hint} aria-controls="studio-outline-pages-panel"
+     aria-valuemin={24} aria-valuemax={65} aria-valuenow={value}
+     data-muted={muted || dragging || undefined} data-dragging={dragging || undefined}
+-    onPointerEnter={() => setMuted(false)} onFocus={() => setMuted(false)}
++    onPointerEnter={() => { setMuted(false); setHover(true); }} onPointerLeave={() => setHover(false)}
++    onFocus={() => setMuted(false)}
+     onPointerDown={e => {
+       if (!e.isPrimary || e.button !== 0) return;
+       const host = e.currentTarget.parentElement;
+diff --git a/frontend/src/studio/outline-splitter.css b/frontend/src/studio/outline-splitter.css
+index 6b1c53a..babbf1a 100644
+--- a/frontend/src/studio/outline-splitter.css
++++ b/frontend/src/studio/outline-splitter.css
+@@ -1,7 +1,8 @@
+ .pages:has(> .outline-splitter) > .editor-outline-pages {
+-  flex: 0 1 var(--outline-split, 42%);
++  flex: 0 0 var(--outline-split, 42%);
+   max-block-size: none;
+ }
++.pages:has(> .outline-splitter) > .editor-page-structure { flex: 1 1 0; }
+ .outline-splitter {
+   position: relative;
+   flex: none;

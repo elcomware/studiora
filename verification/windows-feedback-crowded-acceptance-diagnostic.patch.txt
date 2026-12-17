@@ -1,0 +1,211 @@
+diff --git a/frontend/e2e/container-width.spec.ts b/frontend/e2e/container-width.spec.ts
+index b064453..1afb279 100644
+--- a/frontend/e2e/container-width.spec.ts
++++ b/frontend/e2e/container-width.spec.ts
+@@ -58,3 +58,114 @@ test("sets outer and inner container widths without overflowing or reloading the
+   await page.reload();
+   await expect(inner).toBeAttached();
+ });
++
++test("crowded authored site distinguishes page-edge Hero and nested Fill using normal controls", async ({page,browser,baseURL})=>{
++  test.setTimeout(90000);
++  await page.setViewportSize({width:1600,height:720});
++  await page.goto("/");
++  await createProject(page,"Windows crowded");
++  const r=await page.request.post("/__e2e__/large-canvas?fixture=windows-crowded");
++  expect(r.ok(),await r.text()).toBe(true);
++  await page.reload();
++  const canvas=page.frameLocator("iframe.canvas");
++  const rail=page.getByRole("complementary",{name:"Outline"});
++  const pages=rail.locator(".editor-outline-pages");
++  const structure=rail.locator(".editor-page-structure");
++  await expect(pages.getByRole("listitem")).toHaveCount(16);
++  const dir = new URL(page.url()).searchParams.get("studio");
++  const disk = async () => {
++    const response = await page.request.post("/call/1548551897", { data: [dir] });
++    expect(response.ok()).toBe(true);
++    return (await response.json()).design;
++  };
++  const seeded = await disk();
++  const pageSearch=pages.getByRole("searchbox");
++  await pageSearch.fill("bulk-15");
++  const distant=pages.getByRole("button",{name:"bulk-15", exact:true});
++  await expect(distant).toBeVisible();
++  await pageSearch.press("Escape");
++  await expect(pages.getByRole("listitem")).toHaveCount(16);
++  const search=structure.getByRole("searchbox");
++  await search.fill("Programme 2027 • Learning");
++  const a=structure.getByRole("button",{name:/^Heading: Programme 2027 • Learning$/});
++  const b=structure.getByRole("button",{name:/^Heading: Programme 2027 • Learning Lab$/});
++  await expect(a).toBeVisible();
++  await expect(b).toBeVisible();
++  await b.click();
++  await expect(b).toHaveAttribute("aria-current","true");
++  const inspector=page.getByRole("complementary",{name:"Inspector"});
++  await expect(inspector.getByRole("textbox",{name:"Text",exact:true})).toHaveText("Programme 2027 • Learning Lab");
++  await search.press("Escape");
++  const split=rail.getByRole("separator",{name:"Resize Pages and Structure"});
++  const top=(await pages.boundingBox())!.height;
++  const at=(await split.boundingBox())!;
++  await page.mouse.move(at.x+at.width/2,at.y+at.height/2);
++  await page.mouse.down(); await page.mouse.move(at.x+at.width/2,at.y+70,{steps:5}); await page.mouse.up();
++  await expect.poll(async ()=>(await pages.boundingBox())!.height).toBeGreaterThan(top+24);
++  await split.focus(); await page.keyboard.press("Home");
++  await expect(split).toHaveAttribute("aria-valuenow","24");
++  await expect(structure.getByRole("searchbox")).toBeVisible();
++  expect(await disk()).toEqual(seeded);
++  console.log("Crowded page/element search, selection and pointer/keyboard split did not save project changes.");
++
++  const hero=canvas.locator("#crowded-hero"), nested=canvas.locator("#crowded-nested");
++  const field=inspector.getByLabel("Container width",{exact:true});
++  for(const [node,label,kind] of [[hero,"Full width","hero"],[nested,"Fill parent","nested"]] as const){
++    await node.evaluate(el=>(el as HTMLElement).click());
++    await inspector.getByRole("tab",{name:"Layout",exact:true}).click();
++    await expect(field.locator('option[value="full"]'),kind).toHaveText(label);
++    await field.selectOption("full");
++    await expect(node).toHaveClass(/studiora-width-full/);
++  }
++  const geometry=async(h:typeof hero,n:typeof nested)=>{
++    const outer=await h.evaluate(el=>{const d=el.ownerDocument.documentElement, box=el.getBoundingClientRect(); return {left:Math.round(box.left),right:Math.round(box.right),viewport:d.clientWidth,scroll:d.scrollWidth};});
++    expect(outer).toEqual({left:0,right:outer.viewport,viewport:outer.viewport,scroll:outer.viewport});
++    const inner=await n.evaluate(el=>{const box=el.getBoundingClientRect(),p=el.parentElement!.getBoundingClientRect();return {width:Math.round(box.width),parent:Math.round(p.width),left:Math.round(box.left),parentLeft:Math.round(p.left)};});
++    expect(inner.width).toBe(inner.parent);
++    expect(inner.left).toBe(inner.parentLeft);
++    if(outer.viewport>600) expect(inner.width).toBeLessThan(outer.viewport);
++    console.log("Crowded geometry",JSON.stringify({outer,inner}));
++  };
++  await geometry(hero,nested);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(hero).toHaveClass(/studiora-width-full/);
++  await expect(nested).toHaveClass(/studiora-width-full/);
++  await geometry(hero,nested);
++  await page.locator(".device-tabs").getByRole("button",{name:"Mobile",exact:true}).click();
++  await expect.poll(()=>hero.evaluate(el=>el.ownerDocument.documentElement.clientWidth)).toBe(390);
++  await geometry(hero,nested);
++
++  await page.getByRole("button",{name:"File",exact:true}).click();
++  await page.getByRole("menuitem",{name:/^Export…/}).click();
++  const box=page.getByRole("dialog",{name:"Export as…"});
++  for(const [fmt,artifact] of [[/^WordPress/,/wordpress-content-.*\.zip/],[/^Static HTML/,/html-site-.*\.zip/]] as const){
++    await box.getByRole("radio",{name:fmt}).check();
++    await box.getByRole("button",{name:"Export",exact:true}).click();
++    await expect(box.getByText(artifact)).toBeVisible();
++  }
++  const ctx=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:1280,height:720}});
++  try{
++    const published=await ctx.newPage();
++    await published.goto("/__e2e__/crowded-hero/");
++    await geometry(published.locator("#crowded-hero"),published.locator("#crowded-nested"));
++    await published.setViewportSize({width:390,height:720});
++    await geometry(published.locator("#crowded-hero"),published.locator("#crowded-nested"));
++  }finally{await ctx.close();}
++});
++
++test("an unfocused splitter tooltip can be dismissed while the mouse remains over it",async({page})=>{
++  await page.setViewportSize({width:1300,height:760});
++  await page.goto("/"); await createProject(page,"Hover proof");
++  const rail=page.getByRole("complementary",{name:"Outline"});
++  const home=rail.getByRole("button",{name:"Home",exact:true});
++  const split=rail.getByRole("separator",{name:"Resize Pages and Structure"});
++  await home.focus();
++  await split.hover();
++  const tip=rail.getByRole("tooltip",{name:/drag up or down/i});
++  await expect(tip).toBeVisible();
++  await expect(home).toBeFocused();
++  await page.keyboard.press("Escape");
++  await expect(tip).toBeHidden({timeout:1500});
++  await expect(home).toBeFocused();
++});
+diff --git a/tests/e2e/crowded_proof_test.go b/tests/e2e/crowded_proof_test.go
+new file mode 100644
+index 0000000..324bb61
+--- /dev/null
++++ b/tests/e2e/crowded_proof_test.go
+@@ -0,0 +1,24 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"os"
++	"path/filepath"
++)
++
++func copyCrowdedProof(parent, dst string) {
++	root := filepath.Join(parent, "windows-crowded")
++	if os.MkdirAll(dst, 0700) != nil {
++		return
++	}
++	files, _ := filepath.Glob(filepath.Join(root, "exports", "*.zip"))
++	for _, file := range files {
++		if b, e := os.ReadFile(file); e == nil {
++			_ = os.WriteFile(filepath.Join(dst, filepath.Base(file)), b, 0600)
++		}
++	}
++	if b, e := os.ReadFile(filepath.Join(root, "design", "site.json")); e == nil {
++		_ = os.WriteFile(filepath.Join(dst, "site.json"), b, 0600)
++	}
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 164a5e5..6646c4a 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -155,6 +155,10 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/download-list/", serveStaticFixtureExport(parent, "download-list-proof", "/__e2e__/download-list", "", "downloads/school-map.png", "downloads/private-proof.png"))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
++	mux.HandleFunc("/__e2e__/crowded-hero/", serveStaticFixtureExport(parent, "windows-crowded", "/__e2e__/crowded-hero", ""))
++	if savePath := os.Getenv("STUDIORA_CROWDED_PROOF"); savePath != "" {
++		defer copyCrowdedProof(parent, savePath)
++	}
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
+ 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
+ 	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
+diff --git a/tests/e2e/large_canvas_fixture_test.go b/tests/e2e/large_canvas_fixture_test.go
+index e27bc38..8275c88 100644
+--- a/tests/e2e/large_canvas_fixture_test.go
++++ b/tests/e2e/large_canvas_fixture_test.go
+@@ -18,7 +18,7 @@ import (
+ func largeCanvasSeed(parent string, api *desktop.API) http.HandlerFunc {
+ 	return func(w http.ResponseWriter, r *http.Request) {
+ 		project := r.URL.Query().Get("fixture")
+-		pages := map[string]int{"large-canvas-300": 300, "large-canvas-1000": 1000, "perf-canvas-300": 300, "perf-canvas-1000": 1000}[project]
++		pages := map[string]int{"large-canvas-300": 300, "large-canvas-1000": 1000, "perf-canvas-300": 300, "perf-canvas-1000": 1000, "windows-crowded": 16}[project]
+ 		if r.Method != http.MethodPost || pages == 0 {
+ 			http.NotFound(w, r)
+ 			return
+@@ -43,6 +43,33 @@ func largeCanvasSeed(parent string, api *desktop.API) http.HandlerFunc {
+ 					Props: map[string]string{"text": "Visible home heading", "level": "1", "anchor": "visible-home"}}}
+ 			}
+ 		}
++		if project == "windows-crowded" {
++			for i := range doc.Pages {
++				if !doc.Pages[i].Home {
++					continue
++				}
++				heading := func(title, anchor string) design.Node {
++					return design.Node{Type: design.NodeHeading, Props: map[string]string{"level": "2", "text": title, "anchor": anchor}}
++				}
++				first, second := heading("Programme 2027 • Learning", "crowded-first"), heading("Programme 2027 • Learning Lab", "crowded-second")
++				contents := []design.Node{first, second}
++				for j := 0; j < 28; j++ {
++					contents = append(contents, heading(fmt.Sprintf("Programme 2027 • Module %02d", j), fmt.Sprintf("crowded-module-%d", j)))
++				}
++				doc.Pages[i].Nodes = []design.Node{
++					{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "anchor": "crowded-hero", "sectionCategory": "hero", "sectionFrame": "left"}, Children: []design.Node{
++						{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "lead"}, Children: []design.Node{heading("Learn together", "crowded-hero-heading")}},
++						{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "A fictional multi-page programme."}}}},
++					}},
++					{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "anchor": "crowded-box", "containerWidth": "content", "layout": "constrained"}, Children: []design.Node{
++						{Type: design.NodeColumns, Props: map[string]string{"anchor": "crowded-columns"}, Children: []design.Node{
++							{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "anchor": "crowded-nested"}, Children: contents}}},
++							{Type: design.NodeColumn, Children: []design.Node{heading("Right column remains distinct", "crowded-right")}},
++						}},
++					}},
++				}
++			}
++		}
+ 		for i := len(doc.Pages); i < pages; i++ {
+ 			name := fmt.Sprintf("bulk-%d", i)
+ 			nodes := make([]design.Node, 20)
