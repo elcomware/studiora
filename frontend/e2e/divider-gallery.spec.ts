@@ -375,3 +375,97 @@ test("divider search finds bilingual tags without changing the authored canvas",
   await expect(fr).toBeHidden();
   await expect(authored).toHaveCount(before);
 });
+
+test("an authored image divider keeps its project image when repositioned", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto("/");
+  await createProject(page, "Divider center art");
+  const elements = page.getByRole("tab", {name:"Elements",exact:true});
+  await elements.click();
+  await page.locator('[data-command="images"]').click();
+  const library = page.getByRole("dialog", {name:"Images and videos",exact:true});
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");
+  await library.getByLabel("Image or video files").setInputFiles({name:"Brand-mark.png", mimeType:"image/png", buffer:png});
+  await library.getByRole("button", {name:"Insert brand-mark.png",exact:true}).click();
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+
+  const command = page.locator('[data-command="divider-gallery"]');
+  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
+  const galleryImage = () => picker.getByRole("combobox", {name:"Project image",exact:true});
+  const alignment = () => picker.getByRole("combobox", {name:"Alignment",exact:true});
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const ornament = canvas.locator(".divider-kind-image");
+  const position = () => ornament.locator(".divider-center").evaluate(center => {
+    const full = center.parentElement!.getBoundingClientRect();
+    const part = center.getBoundingClientRect();
+    return (part.left + part.width / 2 - full.left) / full.width;
+  });
+  const openImageVariant = async () => {
+    await elements.click();
+    await command.press("Enter");
+    await picker.getByRole("combobox", {name:"Divider family",exact:true}).selectOption("icons");
+    await picker.getByRole("button", {name:"Star emblem",exact:true}).press("Enter");
+    await picker.getByRole("checkbox", {name:"Use an image in the center",exact:true}).check();
+  };
+  await openImageVariant();
+  const insert = picker.getByRole("button", {name:"Insert divider",exact:true});
+  await expect(insert).toBeDisabled();
+  await galleryImage().selectOption({label:"brand-mark.png"});
+  await alignment().selectOption("start");
+  await picker.getByRole("textbox", {name:"Gap around the center",exact:true}).fill("1.5rem");
+  await expect(ornament).toHaveCount(0);
+  await insert.press("Enter");
+  await expect(ornament).toHaveAttribute("aria-hidden", "true");
+  const image = ornament.locator("img");
+  await expect(image).toHaveAttribute("alt", "");
+  await expect(image).toHaveJSProperty("naturalWidth", 2);
+  await expect(ornament).toHaveCSS("--divider-gap", "1.5rem");
+  await expect.poll(position).toBeLessThan(0.46);
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  await page.reload();
+
+  for (const move of ["center","end"]) {
+    await expect(image).toHaveJSProperty("naturalWidth", 2);
+    await ornament.scrollIntoViewIfNeeded();
+    const box = (await ornament.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await openImageVariant();
+    await expect(galleryImage()).toHaveValue("assets/brand-mark.png");
+    await expect(picker.getByRole("textbox", {name:"Gap around the center",exact:true})).toHaveValue("1.5rem");
+    await alignment().selectOption(move);
+    await picker.getByRole("button", {name:"Replace divider",exact:true}).press("Enter");
+    if (move === "center") await expect.poll(position).toBeCloseTo(0.5, 2);
+    else await expect.poll(position).toBeGreaterThan(0.54);
+    await expect(image).toHaveJSProperty("naturalWidth", 2);
+  }
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  await page.reload();
+  await expect(ornament).toHaveClass(/divider-align-end/);
+  await expect(ornament).toHaveCSS("--divider-gap", "1.5rem");
+  await expect(image).toHaveJSProperty("naturalWidth", 2);
+
+  await page.getByRole("button", {name:"File",exact:true}).click();
+  await page.getByRole("menuitem", {name:/^Export…/}).click();
+  const exported = page.getByRole("dialog", {name:"Export as…",exact:true});
+  await exported.getByRole("radio", {name:/^Static HTML/}).check();
+  await exported.getByRole("button", {name:"Export",exact:true}).click();
+  await expect(exported.locator("code", {hasText:"divider-center-art-html-site-0.1.0.zip"})).toBeVisible();
+
+  const visitorContext = await browser.newContext({baseURL,javaScriptEnabled:false});
+  try {
+    const visitor = await visitorContext.newPage();
+    await visitor.goto("/__e2e__/divider-center-export/");
+    const published = visitor.locator(".divider-kind-image");
+    for (const width of [390,1280]) {
+      await visitor.setViewportSize({width,height:840});
+      await expect(published).toHaveClass(/divider-align-end/);
+      await expect(published).toHaveAttribute("aria-hidden","true");
+      await expect(published).toHaveCSS("--divider-gap","1.5rem");
+      await expect(published.locator("img")).toHaveAttribute("alt","");
+      await expect(published.locator("img")).toHaveJSProperty("naturalWidth",2);
+    }
+    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
+  } finally {
+    await visitorContext.close();
+  }
+});

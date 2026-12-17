@@ -55,6 +55,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
   const [edits, setEdits] = useState<Props>({});
   const [failed, setFailed] = useState(false);
   const [showImage, setShowImage] = useState(false);
+  const rasterImages = (assets?.list ?? []).filter(a => a.kind === "image" && /\.(?:png|jpe?g|webp|avif|gif)$/i.test(a.name));
   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
     matchesDividerSearch(item, text(`dividers.family.${item.family}`), query, french));
@@ -63,7 +64,10 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
   const draft = picked && {...picked, props:{...picked.props,...edits}};
   if (draft && !showImage && draft.props.dividerImage) delete draft.props.dividerImage;
   if (picked && draft && showImage) {
-    draft.props = {...draft.props,dividerKind:"image"};
+    const previousImage = existing?.props?.dividerImage ?? "";
+    const selectedImage = edits.dividerImage ??
+      (rasterImages.some(asset => assetRef(asset.name) === previousImage) ? previousImage : "");
+    draft.props = {...draft.props,dividerKind:"image",dividerImage:selectedImage};
     delete draft.props.dividerIcon;
     delete draft.props.dividerText;
   }
@@ -77,7 +81,8 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
   const spacing = doc.tokens.spacing ?? [];
   const badLength = ["boxWidth","borderWidth","height","boxHeight","boxHeight@desktop","boxHeight@tablet","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
-  const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) || (showImage && !props.dividerImage);
+  const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) ||
+    (showImage && !rasterImages.some(asset => assetRef(asset.name) === props.dividerImage));
   return <section className="divider-gallery">
     <div className="divider-gallery-filter">
       <label className="section-library-category"><span>{text("dividers.family")}</span>
@@ -158,7 +163,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
             {showImage && <label className="section-library-category"><span>{text("dividers.chooseImage")}</span>
               <select value={props.dividerImage || ""} onChange={event => set("dividerImage",event.target.value)}>
                 <option value="">{text("dividers.noImage")}</option>
-                {(assets?.list ?? []).filter(a => a.kind === "image" && /\.(?:png|jpe?g|webp|avif|gif)$/i.test(a.name)).map(a => <option key={a.name} value={assetRef(a.name)}>{a.name}</option>)}
+                {rasterImages.map(a => <option key={a.name} value={assetRef(a.name)}>{a.name}</option>)}
               </select>
             </label>}
           </>}
