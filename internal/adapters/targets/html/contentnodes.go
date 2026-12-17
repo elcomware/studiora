@@ -39,7 +39,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 			start += ` start="` + esc(s) + `"`
 		}
 	}
-	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n)), start, m)
+	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n)), start, m)
 	for i, c := range n.Children {
 		if design.SectionSampleCopy(c) && !r.src.Preview {
 			continue

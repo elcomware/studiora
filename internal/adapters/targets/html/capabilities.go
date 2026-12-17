@@ -9,6 +9,7 @@ func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
 		{Feature: "element.listColumns", Support: ports.CapabilityNative},
+		{Feature: "element.inlineList", Support: ports.CapabilityNative},
 		{Feature: "container.grid", Support: ports.CapabilityNative},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNative},
 		{Feature: "section.gallery", Support: ports.CapabilityNative},

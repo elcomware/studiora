@@ -115,3 +115,25 @@ func TestListColumnsAreOptInAndBounded(t *testing.T) {
 		t.Fatalf("listColumns not rejected on an item: %v", err)
 	}
 }
+
+func TestInlineListSeparatorRejectsUnknownPresets(t *testing.T) {
+	for _, choice := range []string{"", "dot", "bar", "slash", "outside", "var(--colour)"} {
+		t.Run(choice, func(t *testing.T) {
+			d := load(t, "simple")
+			n := listDepthFixture(2)
+			n.Props["listInlineSeparator"] = choice
+			d.Pages[0].Nodes = append(d.Pages[0].Nodes, n)
+			err := d.Validate()
+			switch choice {
+			case "", "dot", "bar", "slash":
+				if err != nil {
+					t.Fatalf("valid remembered preference %q refused: %v", choice, err)
+				}
+			default:
+				if err == nil || !strings.Contains(err.Error(), "listInlineSeparator") {
+					t.Fatalf("invalid preference %q accepted: %v", choice, err)
+				}
+			}
+		})
+	}
+}

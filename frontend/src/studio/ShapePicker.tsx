@@ -20,3 +20,5 @@ export function ShapePicker({ onChoose }: { onChoose: (name: (typeof shapeNames)
     </>
   );
 }
+
+export default ShapePicker;

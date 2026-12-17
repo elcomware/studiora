@@ -4,7 +4,7 @@ import "studiora/internal/domain/design"
 
 // ListColumnsClass decorates the native list only with a known, authored count.
 func ListColumnsClass(n design.Node) string {
-	if n.Type == design.NodeList {
+	if n.Type == design.NodeList && n.ListInlineSeparator() == "" {
 		switch columns := n.Prop("listColumns"); columns {
 		case "2", "3", "4":
 			return "studiora-list-columns-" + columns

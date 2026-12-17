@@ -877,3 +877,5 @@ function Guide(props: {
     />
   );
 }
+
+export default Canvas;

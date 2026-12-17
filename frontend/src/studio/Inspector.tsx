@@ -1,3 +1,5 @@
+import { allowsInlineList } from "./listLayout";
+import { InlineListField } from "./InlineListField";
 import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
 import type { GridGapGuide } from "./gridGapGuides";
@@ -105,7 +107,14 @@ export function NodeInspector(props: {
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
   const gridSize = gridSizeOf(node);
-  const layoutFields = fieldsFor("layout").filter(field => !gridSize || (field.key !== "layout" && field.key !== "gap"));
+  const inlineActive = allowsInlineList(node) && !!node.props?.listInlineSeparator;
+  const layoutFields = fieldsFor("layout").filter(field => (!gridSize || (field.key !== "layout" && field.key !== "gap")) &&
+    (!inlineActive || field.key !== "listColumns"));
+  const inlineField = node.type === "list" && <InlineListField node={node} active={inlineActive} onChange={(value) => {
+    const latest = props.latestDoc();
+    const current = latest && getNode(latest, path);
+    if (latest && current && allowsInlineList(current)) props.onChange(setProp(latest, path, "listInlineSeparator", value));
+  }} />;
   const appearanceFields = fieldsFor("appearance");
   const motionFields = fieldsFor("motion");
   const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
@@ -351,11 +360,12 @@ export function NodeInspector(props: {
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
               layout: <>
-                {(layoutFields.length > 0 || columnControls || widthPresets) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {widthPresets}
                   {layoutFields.map(renderField)}
+                  {inlineField}
                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
                     guidePath={path} guide={props.onGridGapGuide}

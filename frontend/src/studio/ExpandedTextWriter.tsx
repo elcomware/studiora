@@ -39,3 +39,5 @@ export function ExpandedTextWriter(props: {
     </ToolDialog>
   );
 }
+
+export default ExpandedTextWriter;

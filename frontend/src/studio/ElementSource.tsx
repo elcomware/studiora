@@ -74,3 +74,5 @@ export function ElementSource({ projectId, design, pageId, view, path, onClose, 
     </ToolDialog>
   );
 }
+
+export default ElementSource;

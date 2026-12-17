@@ -124,3 +124,5 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
     </div>}
   </section>;
 }
+
+export default ImageTextLayout;

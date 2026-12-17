@@ -11,6 +11,8 @@ const nestedListOmissionNote = "The Drupal theme does not install this authored 
 
 const listColumnsOmissionNote = "The Drupal theme does not install this authored list or its responsive column layout."
 
+const listInlineOmissionNote = "The Drupal theme does not install this authored list or its inline separators."
+
 const gridOmissionNote = "The Drupal theme does not install this authored grid or the content in its cells."
 
 const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
@@ -18,6 +20,7 @@ const dividerOmissionNote = "Drupal theme export does not install this authored 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
+		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},
 		{Feature: "element.listColumns", Support: ports.CapabilityNone, Note: listColumnsOmissionNote},
 		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNone, Note: dividerOmissionNote},

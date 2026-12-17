@@ -125,3 +125,5 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
     {failed && <p className="banner error small hero-pattern-feedback" role="alert">{text("heroes.mediaError")}</p>}
   </div>;
 }
+
+export default HeroPatterns;

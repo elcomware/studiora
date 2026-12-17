@@ -101,3 +101,5 @@ function StructureScope({ kind, item, selected, onSelect, onAdd, labels, initial
     </li>
   );
 }
+
+export default StructureTool;

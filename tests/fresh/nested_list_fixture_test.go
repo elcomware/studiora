@@ -37,3 +37,29 @@ func balancedListFixture() design.Node {
 	}}}}
 	return n
 }
+
+func pastedNativeListFixture() design.Node {
+	return design.Node{Type: design.NodeList,
+		Props: map[string]string{"anchor": "fresh-native-pasted-list", "ordered": "true", "start": "12", "reversed": "true", "numberStyle": "upper-roman"},
+		Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{
+				"text": "Alpha About & more",
+				"rich": `<strong>Alpha</strong> <a href="https://example.com/about#detail">About &amp; more</a>`,
+			}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{
+				{Type: design.NodeListItem, Props: map[string]string{"text": "Nested list entry"}},
+			}}}},
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Beta native item"}},
+		}}
+}
+
+func inlineListFixture() design.Node {
+	return design.Node{Type: design.NodeList, Props: map[string]string{
+		"anchor": "fresh-inline-list", "listInlineSeparator": "slash", "listColumns": "3", "marker": "chevron", "markerAlign": "optical",
+	}, Children: []design.Node{
+		{Type: design.NodeListItem, Props: map[string]string{
+			"text": "First inline link", "rich": `<a href="#fresh-inline-list">First inline link</a>`,
+		}},
+		{Type: design.NodeListItem, Props: map[string]string{"text": "Second inline WordPress item"}},
+		{Type: design.NodeListItem, Props: map[string]string{"text": "Third inline WordPress item"}},
+	}}
+}

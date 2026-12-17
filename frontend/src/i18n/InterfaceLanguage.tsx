@@ -22,6 +22,7 @@ export function useText() {
   return useMemo(() => {
     const format = interfaceLocales[locale].code;
     return {
+      locale,
       text: (key: Message, values?: MessageValues) => translate(locale, key, values),
       caption: (value: string) => ribbonCaption(locale, value),
       date: new Intl.DateTimeFormat(format, { dateStyle: "medium" }),

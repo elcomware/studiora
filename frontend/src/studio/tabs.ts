@@ -86,7 +86,7 @@ export type TabContext = {
   addRowAt?: (path: string, side: RowSide) => void;
   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
-  openSpreadsheet?: () => void;
+  openPaste?: (kind: "cells" | "list") => void;
   openGridDataConversion?: (path: string, into: "table" | "grid") => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
@@ -927,7 +927,10 @@ function elementGroups(ctx: TabContext): Group[] {
     },
     {
       label: "Lists and quotes",
-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote")],
+      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote"), {
+        id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
+        disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
+      }],
     },
     {
       label: "Dividers",
@@ -2168,8 +2171,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
     { label: "Table", commands: [insertCmd(ctx, "table", "table"), {
       id: "paste-spreadsheet", label: "Paste spreadsheet cells", icon: "table", opensDialog: true, small: true,
       keywords: "excel sheets numbers clipboard tsv spreadsheet paste coller tableur cellules",
-      disabled: ctx.openSpreadsheet ? undefined : "Add a page first",
-      run: () => ctx.openSpreadsheet?.(),
+      disabled: ctx.openPaste ? undefined : "Add a page first",
+      run: () => ctx.openPaste?.("cells"),
     }] },
     { label: "Objects", commands: [
       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
