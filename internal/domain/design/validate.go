@@ -378,6 +378,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if details, ok := n.ListItemDetails(); ok {
 		v.listItemDetails(path, details)
 	}
+	if n.hasVisitorListMetadata() {
+		v.visitorMetadata(path, n)
+	}
 	switch n.Type {
 	case NodeGroup:
 		v.grid(path, n)

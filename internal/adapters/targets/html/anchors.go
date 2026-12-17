@@ -25,8 +25,12 @@ func walkRenderedNodes(base string, nodes []design.Node, visit func(string, desi
 
 // pageAnchors follows the parts and content that this template renders. The
 // first owner of each fragment stays in the map even when an ID is repeated.
-func pageAnchors(d *design.Document, p design.Page, tpl design.Template, preview bool, duplicate func(string, string, string)) map[string]string {
+func pageAnchors(d *design.Document, p design.Page, tpl design.Template, preview bool, duplicate func(anchor, owner, first, visitorOwner string)) map[string]string {
 	owners := make(map[string]string)
+	var firstVisitors map[string]bool
+	if duplicate != nil && !preview {
+		firstVisitors = make(map[string]bool)
+	}
 	record := func(owner string, node design.Node) {
 		anchor := node.Prop("anchor")
 		if anchor == "" {
@@ -34,9 +38,20 @@ func pageAnchors(d *design.Document, p design.Page, tpl design.Template, preview
 		}
 		if first, exists := owners[anchor]; exists {
 			if duplicate != nil {
-				duplicate(anchor, owner, first)
+				visitorOwner := ""
+				if _, enabled := node.VisitorListOptions(); !preview && enabled {
+					visitorOwner = owner
+				} else if firstVisitors[anchor] {
+					visitorOwner = first
+				}
+				duplicate(anchor, owner, first, visitorOwner)
 			}
 			return
+		}
+		if firstVisitors != nil {
+			if _, enabled := node.VisitorListOptions(); enabled {
+				firstVisitors[anchor] = true
+			}
 		}
 		owners[anchor] = owner
 	}
@@ -70,9 +85,13 @@ func anchorIssues(src ports.Source) []design.Issue {
 		if page.Status != design.PagePublished && !src.Preview {
 			continue
 		}
-		pageAnchors(src.Design, page, src.Design.TemplateFor(page), src.Preview, func(anchor, owner, first string) {
+		pageAnchors(src.Design, page, src.Design.TemplateFor(page), src.Preview, func(anchor, owner, first, visitorOwner string) {
 			issues = append(issues, design.Issue{Path: owner, Message: fmt.Sprintf(
 				"The anchor %q also appears at %s on page %q. Links to this fragment reach its first occurrence.", anchor, first, page.Slug)})
+			if visitorOwner != "" {
+				issues = append(issues, design.Issue{Path: visitorOwner, Code: "visitor-list-ambiguous-anchor", Disposition: "fallback",
+					Message: fmt.Sprintf("List controls are disabled on page %q because %q also identifies another element. All native list items remain available.", page.Slug, anchor)})
+			}
 		})
 	}
 	if src.Preview {
@@ -83,7 +102,7 @@ func anchorIssues(src ports.Source) []design.Issue {
 				continue
 			}
 			seen[tpl.ID] = true
-			pageAnchors(src.Design, design.Page{}, tpl, true, func(anchor, owner, first string) {
+			pageAnchors(src.Design, design.Page{}, tpl, true, func(anchor, owner, first, _ string) {
 				issues = append(issues, design.Issue{Path: owner, Message: fmt.Sprintf(
 					"The anchor %q also appears at %s in the %s post preview. Links to this fragment reach its first occurrence.", anchor, first, kind)})
 			})

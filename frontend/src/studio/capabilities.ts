@@ -37,6 +37,9 @@ export function authoredFeatures(doc: Doc): Set<string> {
     else if (node.type === "list" && node.props?.listColumns && !(node.props?.ordered === "true" && node.props?.listSteps)) result.add("element.listColumns");
     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
     if (hasListItemDetails(node)) result.add("element.richListItem");
+    if (node.type === "list" && (node.props?.visitorSearch || node.props?.visitorCategories || node.props?.visitorInitials || node.props?.visitorBatch)) {
+      result.add("element.visitorList");
+    }
     if (gridSizeOf(node)) result.add("container.grid");
     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
       result.add("element.dividerGallery");

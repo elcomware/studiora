@@ -65,6 +65,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
 					Message: "Drupal theme export does not install the authored download list or its file content."})
 			}
+			if _, visitors := node.VisitorListOptions(); visitors {
+				issues = append(issues, design.Issue{Path: at, Code: "visitor-list-theme-only", Disposition: "omitted",
+					Message: "Drupal theme export does not install this authored list or its visitor controls."})
+			}
 			if _, rich := node.ListItemDetails(); rich {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "rich-list-theme-only", Message: richListOmissionNote})
 			}

@@ -62,6 +62,7 @@ import { inlineTextTypes } from "./TextWriting";
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const DownloadPicker = lazy(() => import("./DownloadPicker"));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
+const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
 const containerWidthCopy = {
   en: {
     fill: "Fill parent",
@@ -110,6 +111,7 @@ export default function NodeInspector(props: {
   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
   const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
   const [detailsRequest, setDetailsRequest] = useState<{ path: string; snapshot: DNode }>();
+  const [visitors, setVisitors] = useState<{ path: string; snapshot: DNode }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
@@ -403,6 +405,12 @@ export default function NodeInspector(props: {
           }}><Icon name="export" size={15} /> {caption("Choose downloads")}</button>
         </div>}
         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
+        {(node.type === "list" || node.type === "list-item" && parent?.type === "list") && (
+          <div className="field compact"><button type="button" className="btn small" aria-haspopup="dialog" onClick={() => setVisitors({path, snapshot:node})}>
+            {node.type === "list" ? (locale === "fr" ? "Outils de liste pour les visiteurs…" : "Visitor list tools…") :
+              (locale === "fr" ? "Modifier la catégorie…" : "Edit category…")}
+          </button></div>
+        )}
         {node.type === "list-item" && parent?.type === "list" && <>
           <div className="field"><button type="button" className="btn small" onClick={() => setDetailsRequest({path, snapshot: node})}>
             {locale === "fr" ? "Modifier les détails…" : "Edit item details…"}
@@ -413,7 +421,7 @@ export default function NodeInspector(props: {
             latestDoc={props.latestDoc} onChange={props.onChange} />
         </>}
         {!ready.boxStyles && columnControls}
-        {ready.s6b && (
+        {ready.s6b && !(node.type === "list" && Object.keys(node.props ?? {}).some(key => key.startsWith("visitor"))) && (
           <>
             <FieldControl
               field={{ key: "anchor", label: text("inspector.anchor"), kind: "text" }}
@@ -428,6 +436,14 @@ export default function NodeInspector(props: {
         )}
         {s?.fields.length === 0 && node.type !== "download-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
+      {visitors && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
+        <VisitorListDialog doc={doc} {...visitors} latest={props.latestDoc}
+          stale={visitors.path !== path || getNode(doc, visitors.path) !== visitors.snapshot}
+          onClose={() => setVisitors(undefined)} onApply={next => {
+            if (visitors.path === path) props.onChange(next, path);
+            setVisitors(undefined);
+          }} />
+      </Suspense>}
       {detailsRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
         <ListItemDetailsDialog snapshot={detailsRequest.snapshot}
           stale={detailsRequest.path !== path || getNode(doc, detailsRequest.path) !== detailsRequest.snapshot}

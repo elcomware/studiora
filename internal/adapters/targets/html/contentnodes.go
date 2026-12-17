@@ -39,13 +39,14 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 			start += ` start="` + esc(s) + `"`
 		}
 	}
-	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n), stylecss.StepListClass(n)), start, m)
+	visitors, visitorAttrs := r.visitorList(n)
+	r.w("<%s%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n), stylecss.StepListClass(n)), start, m, visitorAttrs)
 	for i, c := range n.Children {
 		if design.SectionSampleCopy(c) && !r.src.Preview {
 			continue
 		}
 		at := fmt.Sprintf("%s/%d", np, i)
-		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)), r.nodeAttrs(at, c))
+		r.w("<li%s%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)), r.nodeAttrs(at, c), visitorListItemAttrs(c, visitors))
 		if n.FeatureListActive() {
 			if label := c.FeatureStatusText(r.doc.PageLanguage(r.pageCur)); label != "" {
 				r.w("<strong>%s</strong>: ", esc(label))

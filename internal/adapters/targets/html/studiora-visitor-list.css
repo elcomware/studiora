@@ -1,0 +1,41 @@
+.studiora-visitor-list {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.studiora-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem .75rem;
+  margin-block-end: .75rem;
+}
+.studiora-list-tools label {
+  display: grid;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: .15rem;
+}
+.studiora-list-tools label:has(input) {
+  flex: 1 1 11rem;
+}
+.studiora-list-tools :is(input, select, button), .studiora-list-more {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: .3rem .6rem;
+  color: FieldText;
+  background: Field;
+  border: 1px solid GrayText;
+  border-radius: .25rem;
+  font: inherit;
+}
+.studiora-list-tools :is(input, select, button):focus-visible, .studiora-list-more:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+.studiora-visitor-list > [data-studiora-visitor-list] > li[hidden],
+.studiora-visitor-list > .studiora-list-more[hidden] {
+  display: none !important;
+}
+.studiora-list-status { margin-block: .35rem; }

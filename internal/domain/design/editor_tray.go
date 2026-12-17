@@ -41,7 +41,10 @@ const DownloadListSchemaVersion = 10
 // RichListItemSchemaVersion protects typed rich-list details from older editors.
 const RichListItemSchemaVersion = 11
 
-const MaxReadableSchemaVersion = RichListItemSchemaVersion
+// VisitorListSchemaVersion protects native list controls and item category metadata.
+const VisitorListSchemaVersion = 12
+
+const MaxReadableSchemaVersion = VisitorListSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -92,10 +95,12 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	d.anyDesignNode(func(n Node) bool {
 		_, rich := n.ListItemDetails()
 		switch {
+		case n.hasVisitorListMetadata():
+			found = max(found, VisitorListSchemaVersion)
 		case rich:
-			found = RichListItemSchemaVersion
+			found = max(found, RichListItemSchemaVersion)
 		case n.Type == NodeDownloadList:
-			found = DownloadListSchemaVersion
+			found = max(found, DownloadListSchemaVersion)
 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
 			found = ResourceMenuSchemaVersion
 		case found < StepListSchemaVersion && n.StepListPreference() != "":

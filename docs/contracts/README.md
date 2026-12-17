@@ -55,6 +55,26 @@ destination capability reports WordPress/Woo editable ordered Image
 blocks without the Studio layouts, crops or viewer; the Drupal theme-only
 destination omits this content and names the omission.
 
+**Visitor list tools (protected schema 12, DEV-LST-18 partial).** A
+native List with its own existing `anchor` can opt in with
+`visitorSearch`, `visitorCategories`, `visitorInitials` (each `"true"`)
+or an initial `visitorBatch` (the canonical string `"1"` through `"50"`).
+Direct List Items can store a stable `visitorCategoryKey` slug (maximum 32
+characters) and an authored, paired `visitorCategoryLabel` (maximum 60 plain
+characters). A category has one label within an active list. Dormant item
+metadata is retained without generating controls or assets. Plain projects
+keep their existing schema; opted-in documents keep their protected version
+after removal of the feature. A copy retains list content and category labels
+but does not duplicate its public anchor or enable share controls.
+Static HTML adds local controls only to published pages that contain them.
+The parameter names use the authored anchor and the `-q`, `-category`,
+`-letter` or `-page` suffix. An ambiguous rendered ID disables its controls;
+the native items remain in the document with or without JavaScript. Static
+search uses direct item titles, not nested text or the whole site.
+WordPress/WooCommerce export a native editable list without these controls;
+Drupal's theme does not import the authored list. The capability and report
+name these limitations.
+
 **Divider gallery (additive, DEV-DIV).** Existing Separator and Spacer
 nodes keep their old behavior. An authored Separator can opt into
 `dividerKind` (line, text, icon, image, shape, decorative) using the
