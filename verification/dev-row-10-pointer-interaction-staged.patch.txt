@@ -1,0 +1,517 @@
+diff --git a/frontend/e2e/grid-pointer-span.spec.ts b/frontend/e2e/grid-pointer-span.spec.ts
+new file mode 100644
+index 0000000..cd4062f
+--- /dev/null
++++ b/frontend/e2e/grid-pointer-span.spec.ts
+@@ -0,0 +1,115 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++test("a pointer span previews without writing, confirms with existing tool, and cancels in RTL", async ({page}) => {
++  test.setTimeout(55000);
++  await page.setViewportSize({width:1610,height:1020});
++  await page.goto("/");
++  await createProject(page,"Pointer Grid Proof");
++  await page.getByRole("tab",{name:"Container",exact:true}).click();
++  await page.locator('[data-command="container-add"]').press("Enter");
++  const picker=page.getByRole("dialog",{name:"Add container"});
++  await picker.getByRole("button",{name:"Grid",exact:true}).press("Enter");
++  await picker.getByRole("spinbutton",{name:"Columns",exact:true}).fill("3");
++  await picker.getByRole("spinbutton",{name:"Rows",exact:true}).fill("2");
++  await picker.getByRole("button",{name:"Insert grid",exact:true}).press("Enter");
++  const iframe=page.locator("iframe.canvas:not(.template-preview-frame)");
++  const grid=page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator("[data-studiora-grid]");
++  const cells=grid.locator(":scope > [data-grid-cell]");
++  await expect(cells).toHaveCount(6);
++  const path=(await grid.getAttribute("data-studiora"))!;
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const choose=(at:number)=>outline.locator(`[data-outline-path="${path}/${at}"]`).press("Enter");
++  if (!await outline.locator(`[data-outline-path="${path}/1"]`).isVisible()) {
++    await outline.getByRole("button",{name:"Expand Grid",exact:true}).press("Enter");
++  }
++  await choose(1);
++  await page.getByRole("tab",{name:"Elements",exact:true}).click();
++  await page.locator('[data-command="insert-heading"]').click();
++  await expect(cells.nth(1).getByRole("heading",{name:"Heading",exact:true})).toBeVisible();
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  let writes=0;
++  page.on("request",req=>{if(req.method()==="POST"&&new URL(req.url()).pathname.endsWith("/call/2022586983"))writes++;});
++  await choose(0);
++  const handle=page.locator("[data-grid-span-handle]");
++  const ghost=page.locator("[data-grid-span-preview]");
++  const dialog=page.getByRole("dialog",{name:"Change cell span",exact:true});
++  const drag = async (rtl=false) => {
++    await expect(handle).toBeVisible({timeout:5000});
++    const b=(await handle.boundingBox())!;
++    const scale=Number(await iframe.getAttribute("data-scale"));
++    const x=b.x+b.width/2,y=b.y+b.height/2;
++    await page.mouse.move(x,y);
++    await page.mouse.down();
++    await page.mouse.move(x+(rtl?-28:28)*scale,y+28*scale,{steps:4});
++    await expect(ghost).toBeVisible();
++    await expect(ghost).toHaveAttribute("data-grid-span-preview","2x2");
++  };
++  await handle.press("Enter");
++  await expect(dialog.getByRole("spinbutton",{name:"Columns to span",exact:true})).toHaveValue("1");
++  await expect(dialog.getByRole("spinbutton",{name:"Rows to span",exact:true})).toHaveValue("1");
++  await dialog.getByRole("button",{name:"Cancel",exact:true}).press("Enter");
++  await expect(handle).toBeFocused();
++  expect(writes).toBe(0);
++  await drag();
++  expect(writes).toBe(0);
++  await expect(grid).not.toHaveAttribute("data-grid-placement");
++  await page.keyboard.press("Escape");
++  await page.mouse.up();
++  await expect(ghost).toHaveCount(0);
++  await expect(dialog).toHaveCount(0);
++  await expect(handle).toBeFocused();
++  expect(writes).toBe(0);
++  // Give the real iframe enough scroll range; this test-only tail is not
++  // part of the project document and cannot trigger autosave.
++  await iframe.evaluate((frame:HTMLIFrameElement) => {
++    const tail=frame.contentDocument!.createElement("div");
++    tail.style.height="150vh";
++    tail.setAttribute("aria-hidden","true");
++    frame.contentDocument!.body.append(tail);
++  });
++  await drag();
++  const scroll = await iframe.evaluate((frame: HTMLIFrameElement) => frame.contentWindow!.scrollY);
++  const changedScroll = await iframe.evaluate((frame: HTMLIFrameElement) => {
++    const win=frame.contentWindow!;
++    win.scrollBy(0,win.scrollY > 30 ? -24 : 24);
++    return win.scrollY;
++  });
++  expect(changedScroll).not.toBe(scroll);
++  await page.mouse.up();
++  await expect(ghost).toHaveCount(0);
++  await expect(dialog).toHaveCount(0);
++  expect(writes).toBe(0);
++  await iframe.evaluate((frame:HTMLIFrameElement,y)=>frame.contentWindow!.scrollTo(0,y),scroll);
++  await drag();
++  await page.mouse.up();
++  await expect(ghost).toHaveCount(0);
++  await expect(dialog.getByRole("spinbutton",{name:"Columns to span",exact:true})).toHaveValue("2");
++  await expect(dialog.getByRole("spinbutton",{name:"Rows to span",exact:true})).toHaveValue("2");
++  await expect(dialog.getByText("Row 1, column 2 → Row 1, column 3",{exact:true})).toBeVisible();
++  expect(writes).toBe(0);
++  await dialog.getByRole("button",{name:"Apply cell span",exact:true}).press("Enter");
++  await expect(grid).toHaveAttribute("data-grid-placement","");
++  await expect(grid.locator(`[data-studiora="${path}/2"]`).getByRole("heading",{name:"Heading",exact:true})).toBeVisible();
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  expect(writes).toBe(1);
++
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(grid).not.toHaveAttribute("data-grid-placement");
++  await expect(cells.nth(1).getByRole("heading",{name:"Heading",exact:true})).toBeVisible();
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.getByRole("tab",{name:"View",exact:true}).click();
++  await page.locator('[data-command="view-rtl"]').click();
++  await expect(grid).toHaveCSS("direction","rtl");
++  const afterUndo=writes;
++  await drag(true);
++  await page.mouse.up();
++  await expect(dialog.getByRole("spinbutton",{name:"Columns to span",exact:true})).toHaveValue("2");
++  await expect(dialog.getByRole("spinbutton",{name:"Rows to span",exact:true})).toHaveValue("2");
++  await dialog.getByRole("button",{name:"Cancel",exact:true}).press("Enter");
++  await expect(handle).toBeFocused();
++  await expect(grid).not.toHaveAttribute("data-grid-placement");
++  expect(writes).toBe(afterUndo);
++  await page.locator('[data-command="view-device-mobile"]').click();
++  await expect(handle).toHaveCount(0);
++});
+diff --git a/frontend/src/studio/Canvas.tsx b/frontend/src/studio/Canvas.tsx
+index c4247ec..c973c48 100644
+--- a/frontend/src/studio/Canvas.tsx
++++ b/frontend/src/studio/Canvas.tsx
+@@ -3,7 +3,7 @@ import { ColumnPairHandles } from "./ColumnPairHandles";
+ import type { PairPlan } from "./columnPairResize";
+ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
+ import { unfinishedMediaMessage } from "./unfinishedMedia";
+-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
++import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { getNode, rowOf, type Doc, type PostView } from "./doc";
+ import type { RowSide } from "./adjacentRows";
+@@ -21,6 +21,11 @@ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./
+ import type { WritingValue } from "./TextWriting";
+ import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
+ 
++import type { GridSpanRequest } from "./gridSpanEdit";
++
++const GridSpanHandle = lazy(() => import("./GridSpanHandle"));
++const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
++
+ // Grid spacing is in document pixels, just like rulers and guides.
+ const GRID_STEP = 24;
+ 
+@@ -86,6 +91,8 @@ export function Canvas(props: {
+   onAddColumn?: (path: string, side: ColumnSide) => void;
+   onAddRow?: (path: string, side: RowSide) => void;
+   onResizeColumns?: (plan: PairPlan, width: number) => void;
++  applyGridSpan?: (doc: Doc, path: string) => void;
++  latestDesign?: () => Doc | null;
+   onDeleteAt?: (path: string) => void;
+   onMoveAt?: (path: string, displayed?: Doc) => void;
+   dragMove?: DragMove;
+@@ -121,6 +128,8 @@ export function Canvas(props: {
+   const [failed, setFailed] = useState<"too-large" | "unavailable" | null>(null);
+   const [retry, setRetry] = useState(0);
+   const [context, setContext] = useState<CanvasContext | null>(null);
++  const [gridSpan, setGridSpan] = useState<GridSpanRequest>();
++  useEffect(() => { setGridSpan(undefined); }, [props.pageId, props.view]);
+   const [scrollY, setScrollY] = useState(0);
+   const [pageHeight, setPageHeight] = useState(0);
+   const worker = useRef<Work<CanvasDraft>>();
+@@ -734,6 +743,15 @@ export function Canvas(props: {
+               <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
+                 scale={scale} guideLines={layoutLines} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
+             )}
++            {!props.previewOnly && ready && document && props.width >= 1024 && !context && !writing.active &&
++              props.applyGridSpan && props.latestDesign && getNode(design, props.selected)?.props?.gridCell === "true" && <Suspense fallback={null}>
++                <GridSpanHandle doc={document} design={design} selected={props.selected} scale={scale}
++                  fresh={() => !!displayedDesign()} onOpen={setGridSpan} />
++              </Suspense>}
++            {gridSpan && props.latestDesign && props.applyGridSpan && <Suspense fallback={null}>
++              <GridSpanDialog doc={design} {...gridSpan} latest={props.latestDesign}
++                onApply={props.applyGridSpan} onClose={() => setGridSpan(undefined)} />
++            </Suspense>}
+             {ready && document && context && context.path === props.selected && (
+               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+diff --git a/frontend/src/studio/GridSpanDialog.tsx b/frontend/src/studio/GridSpanDialog.tsx
+index ef06263..d2196f7 100644
+--- a/frontend/src/studio/GridSpanDialog.tsx
++++ b/frontend/src/studio/GridSpanDialog.tsx
+@@ -1,9 +1,9 @@
+ import { useId, useMemo, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+-import type { DNode, Doc } from "./doc";
++import type { Doc } from "./doc";
+ import { getNode } from "./doc";
+ import { gridDimension, gridSizeOf } from "./gridShape";
+-import { applyGridSpanEdit, planGridSpanEdit } from "./gridSpanEdit";
++import { applyGridSpanEdit, planGridSpanEdit, type GridSpanRequest } from "./gridSpanEdit";
+ import { ToolDialog } from "./ToolDialog";
+ 
+ const strings = {
+@@ -33,16 +33,16 @@ const strings = {
+   },
+ };
+ 
+-export default function GridSpanDialog({ doc, path, grid, anchor, latest, onApply, onClose }: {
+-  doc: Doc; path: string; grid: DNode; anchor: number; latest: () => Doc | null;
++export default function GridSpanDialog({ doc, path, grid, anchor, initial, latest, onApply, onClose }: {
++  doc: Doc; latest: () => Doc | null;
+   onApply: (next: Doc, selection: string) => void; onClose: () => void;
+-}) {
++} & GridSpanRequest) {
+   const { locale, text, number } = useText();
+   const copy = strings[locale] ?? strings.en;
+   const size = gridSizeOf(grid)!;
+   const props = grid.children?.[anchor]?.props;
+-  const [columns, setColumns] = useState(props?.gridColumnSpan || "1");
+-  const [rows, setRows] = useState(props?.gridRowSpan || "1");
++  const [columns, setColumns] = useState(initial ? String(initial.columns) : props?.gridColumnSpan || "1");
++  const [rows, setRows] = useState(initial ? String(initial.rows) : props?.gridRowSpan || "1");
+   const [failed, setFailed] = useState(false);
+   const id = useId();
+   const c = gridDimension(columns), r = gridDimension(rows);
+diff --git a/frontend/src/studio/GridSpanHandle.tsx b/frontend/src/studio/GridSpanHandle.tsx
+new file mode 100644
+index 0000000..3f64d5b
+--- /dev/null
++++ b/frontend/src/studio/GridSpanHandle.tsx
+@@ -0,0 +1,130 @@
++import { useEffect, useRef, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { getNode, parentOf, parsePath, type Doc } from "./doc";
++import { readsForPointer, rectForSpan } from "./gridSpanTrackFrame";
++import { planGridSpanEdit, type GridSpanRequest } from "./gridSpanEdit";
++import { spanAtGesture } from "./gridSpanPointer";
++import { gridSizeOf, type GridSize } from "./gridShape";
++import "./grid-span-handle.css";
++
++type Geometry = NonNullable<ReturnType<typeof readsForPointer>>;
++type Placement = { request: GridSpanRequest; size: GridSize; frame: Geometry; current: GridSize };
++type Drag = { placement: Placement; pointer: number; grip: HTMLElement; x: number; y: number; scrollX: number; scrollY: number;
++  proposed?: GridSize; travelled: boolean };
++
++export default function GridSpanHandle({ doc, design, selected, scale, fresh, onOpen }: {
++  doc: Document; design: Doc; selected: string; scale: number; fresh: () => boolean; onOpen: (request: GridSpanRequest) => void;
++}) {
++  const { text } = useText();
++  const [placement, setPlacement] = useState<Placement>();
++  const [preview, setPreview] = useState<GridSize>();
++  const drag = useRef<Drag>();
++  const live = useRef({ fresh, onOpen });
++  live.current = { fresh, onOpen };
++  const still = (active: Drag) => live.current.fresh() && active.scrollX === doc.defaultView?.scrollX && active.scrollY === doc.defaultView?.scrollY;
++
++  function clear(): Drag | undefined {
++    const active = drag.current;
++    drag.current = undefined;
++    if (active?.grip.hasPointerCapture(active.pointer)) active.grip.releasePointerCapture(active.pointer);
++    setPreview(undefined);
++    return active;
++  }
++
++  useEffect(() => {
++    const view = doc.defaultView, path = parentOf(selected), grid = getNode(design, path), cell = getNode(design, selected);
++    const size = gridSizeOf(grid);
++    const indexes = parsePath(selected)?.indexes;
++    const anchor = indexes?.[indexes.length - 1] ?? -1;
++    if (!view || !size || !grid || cell?.props?.gridCell !== "true" || anchor < 0) {
++      setPlacement(undefined);
++      return;
++    }
++    const request = { path, grid, anchor };
++    const current = { columns: Number(cell.props.gridColumnSpan || 1), rows: Number(cell.props.gridRowSpan || 1) };
++    let frameID = 0;
++    const sizeObserver = new ResizeObserver(cancelAndQueue);
++    const changes = new MutationObserver(cancelAndQueue);
++    let watch: Element | null = null, watchCell: Element | null = null;
++    function scan() {
++      frameID = 0;
++      const node = doc.querySelector(`[data-studiora-grid][data-studiora="${CSS.escape(path)}"]`);
++      const target = node?.querySelector(`:scope > [data-grid-cell][data-studiora="${CSS.escape(selected)}"]`) ?? null;
++      if (node !== watch || watchCell !== target) {
++        clear();
++        sizeObserver.disconnect();
++        watch = node;
++        watchCell = target;
++        if (node) sizeObserver.observe(node);
++        if (target) sizeObserver.observe(target);
++      }
++      const measured = node && target && live.current.fresh() && readsForPointer(node, target, size!, anchor, current, scale);
++      setPlacement(measured ? { request, current, frame: measured, size: size! } : undefined);
++    }
++    function cancelAndQueue() {
++      if (drag.current) clear();
++      if (!frameID) frameID = requestAnimationFrame(scan);
++    }
++    changes.observe(doc.body, {childList:true, subtree:true});
++    changes.observe(doc.documentElement, {attributes:true, attributeFilter:["dir"]});
++    view.addEventListener("scroll",cancelAndQueue,true);
++    view.addEventListener("resize",cancelAndQueue);
++    window.addEventListener("blur",cancelAndQueue);
++    window.addEventListener("scroll",cancelAndQueue,true);
++    cancelAndQueue();
++    return () => {
++      clear();
++      if(frameID) cancelAnimationFrame(frameID);
++      sizeObserver.disconnect(); changes.disconnect();
++      view.removeEventListener("scroll",cancelAndQueue,true);
++      view.removeEventListener("resize",cancelAndQueue);
++      window.removeEventListener("blur",cancelAndQueue);
++      window.removeEventListener("scroll",cancelAndQueue,true);
++    };
++  }, [doc, design, selected, scale]);
++
++  if (!placement || selected !== `${placement.request.path}/${placement.request.anchor}`) return null;
++  const { frame, size, request, current } = placement;
++  const origin = rectForSpan(frame, size, request.anchor, current);
++  const box = preview && rectForSpan(frame, size, request.anchor, preview);
++  const x = frame.direction === "rtl" ? origin.left : origin.left + origin.width;
++  const y = origin.top + origin.height;
++  if (x < 12 || x > doc.documentElement.clientWidth * scale - 12 ||
++      y < 12 || y > doc.documentElement.clientHeight * scale - 12) return null;
++  return <>
++    {box && preview && <span aria-hidden="true" data-grid-span-preview={`${preview.columns}x${preview.rows}`} style={box} />}
++    <button type="button" aria-haspopup="dialog" aria-label={text("containers.gridSpanOpen")} title={text("containers.gridSpanOpen")}
++      data-grid-span-handle="" data-grid-span-dir={frame.direction} style={{left:x,top:y}}
++      onPointerDown={event => {
++        if (event.button !== 0 || !live.current.fresh()) return;
++        event.preventDefault();
++        event.currentTarget.focus({preventScroll:true});
++        event.currentTarget.setPointerCapture(event.pointerId);
++        drag.current = { placement, pointer:event.pointerId, grip:event.currentTarget, x:event.clientX, y:event.clientY, travelled:false,
++          scrollX:doc.defaultView?.scrollX ?? 0, scrollY:doc.defaultView?.scrollY ?? 0 };
++      }}
++      onPointerMove={event => {
++        const active=drag.current;
++        if (!active || active.pointer!==event.pointerId) return;
++        if (!still(active)) { clear(); return; }
++        const delta={x:event.clientX-active.x,y:event.clientY-active.y};
++        if (!active.travelled && Math.hypot(delta.x,delta.y)<4) return;
++        active.travelled=true;
++        const frozen=active.placement;
++        const goal=spanAtGesture(frozen.frame,frozen.size,frozen.request.anchor,frozen.current,delta);
++        active.proposed=goal && planGridSpanEdit(frozen.request.grid,frozen.request.anchor,goal).ok ? goal : undefined;
++        setPreview(active.proposed);
++      }}
++      onPointerUp={event => {
++        if (drag.current?.pointer!==event.pointerId) return;
++        const active=clear();
++        if (!active || !still(active)) return;
++        if (active.proposed || !active.travelled) live.current.onOpen({...active.placement.request, initial:active.proposed});
++      }}
++      onLostPointerCapture={event => {if (drag.current?.pointer===event.pointerId) clear();}}
++      onPointerCancel={event => {if (drag.current?.pointer===event.pointerId) clear();}}
++      onKeyDown={event => {if (event.key==="Escape" && drag.current) {event.preventDefault(); event.stopPropagation(); clear();}}}
++      onClick={event => {if (event.detail===0 && live.current.fresh()) live.current.onOpen(request);}}
++    />
++  </>;
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 2455181..157b876 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1530,6 +1530,7 @@ export function Studio(props: StudioProps) {
+                 onAddColumn={addColumnAt}
+                 onAddRow={addRowAt}
+                 onResizeColumns={resizeColumns}
++                applyGridSpan={edit} latestDesign={() => docRef.current}
+                 onDeleteAt={deleteNode}
+                 onMoveAt={openMove}
+                 dragMove={dragMove}
+diff --git a/frontend/src/studio/grid-span-handle.css b/frontend/src/studio/grid-span-handle.css
+new file mode 100644
+index 0000000..c9a63a7
+--- /dev/null
++++ b/frontend/src/studio/grid-span-handle.css
+@@ -0,0 +1,31 @@
++[data-grid-span-handle] {
++  position: absolute;
++  z-index: 4;
++  translate: -50% -50%;
++  inline-size: 24px;
++  block-size: 24px;
++  padding: 0;
++  border: 0;
++  color: var(--accent);
++  background: transparent;
++  touch-action: none;
++  cursor: nwse-resize;
++}
++[data-grid-span-handle][data-grid-span-dir=rtl] { cursor: nesw-resize; }
++[data-grid-span-handle]::before {
++  position: absolute;
++  content: "";
++  inset: 8px;
++  border-radius: 2px;
++  background: var(--accent);
++  box-shadow: 0 0 0 1px var(--surface);
++}
++[data-grid-span-handle]:focus-visible { outline: 2px solid var(--accent); }
++[data-grid-span-preview] {
++  position: absolute;
++  z-index: 3;
++  box-sizing: border-box;
++  pointer-events: none;
++  border: 2px solid var(--accent);
++  background: color-mix(in srgb,var(--accent) 14%,transparent);
++}
+diff --git a/frontend/src/studio/gridSpanEdit.ts b/frontend/src/studio/gridSpanEdit.ts
+index b86555c..724dae9 100644
+--- a/frontend/src/studio/gridSpanEdit.ts
++++ b/frontend/src/studio/gridSpanEdit.ts
+@@ -2,6 +2,8 @@ import { formatPath, getNode, parsePath, updateNode, type DNode, type Doc } from
+ import { gridFootprint, readGridPlacement, vacantGridCell } from "./gridPlacement";
+ import type { GridSize } from "./gridShape";
+ 
++export type GridSpanRequest = { path: string; grid: DNode; anchor: number; initial?: GridSize };
++
+ type Move = { from: number; to: number };
+ type Rejected = { ok: false; reason: "invalid" | "blocked" | "unchanged" | "stale" };
+ type Plan = Rejected | { ok: true; node: DNode; moves: Move[] };
+diff --git a/frontend/src/studio/gridSpanPointer.ts b/frontend/src/studio/gridSpanPointer.ts
+new file mode 100644
+index 0000000..95f96aa
+--- /dev/null
++++ b/frontend/src/studio/gridSpanPointer.ts
+@@ -0,0 +1,34 @@
++type Point = { x: number; y: number };
++type Size = { columns: number; rows: number };
++type Frame = { width: number; height: number; scale: number; direction: "ltr" | "rtl";
++  columns: number[]; rows: number[]; columnGap: number; rowGap: number };
++
++function measuredEnds(tracks: number[], gap: number, limit: number, extent: number): number[] | null {
++  if (!Number.isInteger(limit) || limit < 1 || limit > 12 || tracks.length !== limit ||
++      !Number.isFinite(gap) || gap < 0 || !Number.isFinite(extent) || extent <= 0 ||
++      !tracks.every(track => Number.isFinite(track) && track >= 1)) return null;
++  let position = 0;
++  const ends = tracks.map(track => { position += track; const end = position; position += gap; return end; });
++  // Fractional CSS pixels are rounded differently by engines. Wrong track
++  // counts or a material mismatch indicate a custom or collapsed layout.
++  return Math.abs(ends[limit - 1] - extent) <= 2 ? ends : null;
++}
++
++function axis(ends: number[], gap: number, start: number, count: number, delta: number): number | null {
++  const last = start + count - 1;
++  if (!Number.isInteger(count) || count < 1 || last >= ends.length) return null;
++  const to = ends[last] + delta;
++  const cell = ends.findIndex((end, i) => i >= start && to <= end + gap / 2);
++  return (cell < 0 ? ends.length - 1 : cell) - start + 1;
++}
++
++export function spanAtGesture(frame: Frame, grid: Size, anchor: number, start: Size, delta: Point): Size | null {
++  const xs = measuredEnds(frame.columns, frame.columnGap, grid.columns, frame.width);
++  const ys = measuredEnds(frame.rows, frame.rowGap, grid.rows, frame.height);
++  if (!xs || !ys || ![delta.x, delta.y, frame.scale].every(Number.isFinite) || frame.scale <= 0 ||
++      !Number.isInteger(anchor) || anchor < 0 || anchor >= grid.rows * grid.columns) return null;
++  const columns = axis(xs, frame.columnGap, anchor % grid.columns, start.columns,
++    delta.x / frame.scale * (frame.direction === "rtl" ? -1 : 1));
++  const rows = axis(ys, frame.rowGap, Math.floor(anchor / grid.columns), start.rows, delta.y / frame.scale);
++  return columns && rows ? { columns, rows } : null;
++}
+diff --git a/frontend/src/studio/gridSpanTrackFrame.ts b/frontend/src/studio/gridSpanTrackFrame.ts
+new file mode 100644
+index 0000000..65d7dfd
+--- /dev/null
++++ b/frontend/src/studio/gridSpanTrackFrame.ts
+@@ -0,0 +1,42 @@
++import { spanAtGesture } from "./gridSpanPointer";
++import type { GridSize } from "./gridShape";
++
++type Frame = { left: number; top: number; width: number; height: number; scale: number; direction: "ltr" | "rtl";
++  columns: number[]; rows: number[]; columnGap: number; rowGap: number };
++const extent = (tracks: number[], gap: number) => tracks.length ? tracks.reduce((a,b)=>a+b,0)+(tracks.length-1)*gap : 0;
++const pixels = (value: string): number | null => value==="normal" ? 0 : /^\d+(?:\.\d+)?px$/.test(value) ? Number.parseFloat(value) : null;
++const tracks = (value: string): number[] => /^\d+(?:\.\d+)?px(?: \d+(?:\.\d+)?px)*$/.test(value) ?
++  value.split(" ").map(Number.parseFloat) : [];
++
++export function rectForSpan(frame: Frame, size: GridSize, anchor: number, span: GridSize) {
++  const x=anchor%size.columns,y=Math.floor(anchor/size.columns);
++  const offsetX=extent(frame.columns.slice(0,x), frame.columnGap)+(x ? frame.columnGap : 0);
++  const offsetY=extent(frame.rows.slice(0,y), frame.rowGap)+(y ? frame.rowGap : 0);
++  const width=extent(frame.columns.slice(x,x+span.columns),frame.columnGap);
++  const height=extent(frame.rows.slice(y,y+span.rows),frame.rowGap);
++  const left=frame.left+(frame.direction==="rtl" ? frame.width-offsetX-width : offsetX);
++  return {left:left*frame.scale,top:(frame.top+offsetY)*frame.scale,width:width*frame.scale,height:height*frame.scale};
++}
++
++export function readsForPointer(grid: Element, cell: Element, size: GridSize, anchor: number, span: GridSize, scale: number): Frame | null {
++  const view=grid.ownerDocument.defaultView;
++  if (!view || view.innerWidth<1024 || !grid.getClientRects().length || !cell.getClientRects().length) return null;
++  const style=view.getComputedStyle(grid);
++  if (style.display!=="grid" || style.writingMode!=="horizontal-tb" || style.transform!=="none") return null;
++  const box=grid.getBoundingClientRect(), px=(s:string)=>pixels(s) ?? 0;
++  const insetX=px(style.borderLeftWidth)+px(style.paddingLeft), insetY=px(style.borderTopWidth)+px(style.paddingTop);
++  const columnGap=pixels(style.columnGap), rowGap=pixels(style.rowGap);
++  if (columnGap===null || rowGap===null) return null;
++  const frame : Frame = { scale, columnGap,rowGap, direction:style.direction==="rtl"?"rtl":"ltr",
++    left:box.left+insetX,top:box.top+insetY,width:box.width-insetX-px(style.paddingRight)-px(style.borderRightWidth),
++    height:box.height-insetY-px(style.paddingBottom)-px(style.borderBottomWidth),
++    columns:tracks(style.gridTemplateColumns),rows:tracks(style.gridTemplateRows) };
++  if (!spanAtGesture(frame,size,anchor,span,{x:0,y:0})) return null;
++  // The math must agree with the measured anchor, not just contain the same
++  // total width. Padded/custom position or alignment overrides can diverge.
++  const measured=cell.getBoundingClientRect(), predicted=rectForSpan(frame,size,anchor,span);
++  for(const key of ["left","top","width","height"] as const) {
++    if(Math.abs(predicted[key]/scale-measured[key])>2)return null;
++  }
++  return frame;
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 57c6abb..71d2b3c 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
