@@ -1,0 +1,148 @@
+"""Compare a retained Studiora candidate with a reviewed installed-test receipt.
+
+This offline check reads bytes; it does not execute an installer, attest the
+truth of a receipt, verify a signature, or complete an owner walkthrough.
+"""
+import argparse
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import stat
+
+MAX_RECEIPT_BYTES = 64 * 1024
+REQUIRED_STEPS = ("install", "launch", "edit_save", "normal_close", "reopen")
+PLATFORMS = {"windows": ".exe", "linux": ".deb"}
+
+
+class ReceiptError(ValueError):
+    pass
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ReceiptError("receipt has a duplicate field")
+        result[key] = value
+    return result
+
+
+def read_receipt(path):
+    try:
+        with Path(path).open("rb") as stream:
+            raw = stream.read(MAX_RECEIPT_BYTES + 1)
+    except OSError:
+        raise ReceiptError("cannot read receipt file") from None
+    if len(raw) > MAX_RECEIPT_BYTES:
+        raise ReceiptError("receipt is too large")
+    try:
+        value = json.loads(raw, object_pairs_hook=_unique_object)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ReceiptError("receipt is not valid JSON") from None
+    if not isinstance(value, dict):
+        raise ReceiptError("receipt must be a JSON object")
+    return value
+
+
+def _string(receipt, key):
+    v = receipt.get(key)
+    if not isinstance(v, str) or not v.strip() or v != v.strip():
+        raise ReceiptError(f"missing or invalid {key}")
+    return v
+
+
+def _hex(receipt, key, length):
+    s = _string(receipt, key)
+    if not re.fullmatch(r"[a-fA-F0-9]{%d}" % length, s):
+        raise ReceiptError(f"invalid {key}")
+    return s.lower()
+
+
+def _common(receipt, kind):
+    if type(receipt.get("schema")) is not int or receipt["schema"] != 1 or receipt.get("kind") != kind:
+        raise ReceiptError(f"wrong schema or kind for {kind}")
+    commit = _hex(receipt, "commit", 40)
+    platform = _string(receipt, "platform")
+    architecture = _string(receipt, "architecture")
+    if platform not in PLATFORMS or architecture not in {"amd64", "arm64"}:
+        raise ReceiptError("unknown platform or architecture")
+    name = _string(receipt, "installer_name")
+    if "/" in name or "\\" in name or ":" in name or not name.lower().endswith(PLATFORMS[platform]):
+        raise ReceiptError("invalid installer filename for platform")
+    size = receipt.get("installer_bytes")
+    if type(size) is not int or size <= 0:
+        raise ReceiptError("invalid installer byte count")
+    _string(receipt, "evidence")
+    return commit, platform, architecture, name, size, _hex(receipt, "installer_sha256", 64)
+
+
+def _digest(path, label):
+    path = Path(path)
+    try:
+        if path.is_symlink():
+            raise ReceiptError(f"{label} must be a regular local file")
+        mode = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, mode), "rb") as stream:
+            a = os.fstat(stream.fileno())
+            if not stat.S_ISREG(a.st_mode):
+                raise ReceiptError(f"{label} must be a regular local file")
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            z = os.fstat(stream.fileno())
+            if (a.st_dev, a.st_ino, a.st_size, a.st_mtime_ns) != (z.st_dev, z.st_ino, z.st_size, z.st_mtime_ns):
+                raise ReceiptError(f"{label} changed while being checked")
+            return a.st_size, digest
+    except OSError:
+        raise ReceiptError(f"cannot read {label}") from None
+
+
+def confirm(build, installed, package, payload=None):
+    a = _common(build, "private-build")
+    b = _common(installed, "clean-install")
+    if a != b:
+        raise ReceiptError("build and installed-test receipts identify different candidates")
+    commit, platform, architecture, name, size, sha = a
+    if build.get("clean_build") is not True or installed.get("clean_install") is not True:
+        raise ReceiptError("both clean build and clean install evidence are required")
+    _string(installed, "os_build")
+    _string(installed, "runtime")
+    trust = _string(installed, "trust_observation")
+    if trust not in {"unobserved", "no-warning-observed"}:
+        raise ReceiptError("platform trust warning or unknown trust result; stop")
+    steps = installed.get("checks")
+    if not isinstance(steps, dict) or not all(steps.get(step) == "pass" for step in REQUIRED_STEPS):
+        raise ReceiptError("an installed test step is missing or did not pass")
+    original_payload = _hex(build, "payload_sha256", 64)
+    installed_binary = _hex(installed, "installed_binary_sha256", 64)
+    if not hmac.compare_digest(original_payload, installed_binary):
+        raise ReceiptError("installed binary does not match the build payload")
+    if Path(package).name != name:
+        raise ReceiptError("local installer filename is not the tested installer")
+    actual_size, digest = _digest(package, "installer bytes")
+    if actual_size != size or not hmac.compare_digest(digest, sha):
+        raise ReceiptError("installer bytes do not match the tested receipt")
+    if payload is not None and not hmac.compare_digest(_digest(payload, "payload bytes")[1], original_payload):
+        raise ReceiptError("payload bytes do not match the tested installed binary")
+    return {"commit": commit, "platform": platform, "architecture": architecture,
+            "installer": name, "installer_sha256": digest, "installed_binary_sha256": installed_binary,
+            "trust_observation": trust, "owner_walkthrough_complete": False}
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--build", required=True)
+    cli.add_argument("--installed", required=True)
+    cli.add_argument("--installer", required=True)
+    cli.add_argument("--payload")
+    args = cli.parse_args()
+    try:
+        value = confirm(read_receipt(args.build), read_receipt(args.installed), args.installer, args.payload)
+    except ReceiptError as cause:
+        cli.exit(1, f"Stop: {cause}\n")
+    print(json.dumps(value, indent=2))
+
+
+if __name__ == "__main__":
+    main()
