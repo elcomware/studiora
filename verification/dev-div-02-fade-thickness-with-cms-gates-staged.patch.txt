@@ -1,0 +1,240 @@
+diff --git a/.github/workflows/fresh-drupal.yml b/.github/workflows/fresh-drupal.yml
+index 02ec41d..6e2b42d 100644
+--- a/.github/workflows/fresh-drupal.yml
++++ b/.github/workflows/fresh-drupal.yml
+@@ -4,6 +4,7 @@ on:
+   push:
+     paths:
+       - 'internal/adapters/targets/drupal/**'
++      - 'internal/adapters/targets/stylecss/divider.css'
+       - 'internal/adapters/archive/**'
+       - 'internal/adapters/fsstore/**'
+       - 'internal/domain/design/**'
+@@ -15,6 +16,7 @@ on:
+   pull_request:
+     paths:
+       - 'internal/adapters/targets/drupal/**'
++      - 'internal/adapters/targets/stylecss/divider.css'
+       - 'internal/adapters/archive/**'
+       - 'internal/adapters/fsstore/**'
+       - 'internal/domain/design/**'
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index c91707d..15189de 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -469,3 +469,69 @@ test("an authored image divider keeps its project image when repositioned", asyn
+     await visitorContext.close();
+   }
+ });
++
++test("a fading divider respects authored thickness in its draft and exported line", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({width:1366,height:900});
++  await page.goto("/");
++  await createProject(page, "Fade rule thickness");
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  let writes = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
++  });
++  await page.getByRole("tab", {name:"Elements",exact:true}).click();
++  await page.locator('[data-command="divider-gallery"]').press("Enter");
++  const gallery = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
++  await gallery.getByRole("combobox", {name:"Divider family",exact:true}).selectOption("lines");
++  await gallery.getByRole("button", {name:"Fading rule",exact:true}).press("Enter");
++  const light = gallery.locator('[data-divider-preview="light"] hr');
++  const dark = gallery.locator('[data-divider-preview="dark"] hr');
++  const height = (element: Locator) => element.evaluate(el => el.getBoundingClientRect().height);
++  await expect.poll(() => height(light)).toBe(2);
++  await gallery.getByRole("textbox", {name:"Thickness",exact:true}).fill("11px");
++  await gallery.getByRole("textbox", {name:"Width",exact:true}).fill("63%");
++  await gallery.getByRole("combobox", {name:"Colour",exact:true}).selectOption("accent");
++  await gallery.getByRole("combobox", {name:"Alignment",exact:true}).selectOption("end");
++  await expect.poll(() => height(light)).toBe(11);
++  await expect.poll(() => height(dark)).toBe(11);
++  const authored = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator('hr[data-divider-style="fade"]');
++  await expect(authored).toHaveCount(0);
++  expect(writes).toBe(0);
++  await gallery.getByRole("button", {name:"Insert divider",exact:true}).press("Enter");
++  await expect.poll(() => height(authored)).toBe(11);
++  await expect(authored).toHaveAttribute("aria-hidden", "true");
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  expect(writes).toBe(1);
++  await page.reload();
++  await expect.poll(() => height(authored)).toBe(11);
++  await expect(authored).toHaveClass(/divider-align-end/);
++  await expect(authored).toHaveCSS("color", "rgb(56, 88, 233)");
++  await expect.poll(() => authored.evaluate(el => el.getBoundingClientRect().width / el.parentElement!.clientWidth)).toBeCloseTo(0.63, 2);
++
++  await page.getByRole("button", {name:"File",exact:true}).click();
++  await page.getByRole("menuitem", {name:/^Export…/}).click();
++  const exported = page.getByRole("dialog", {name:"Export as…",exact:true});
++  await exported.getByRole("radio", {name:/^Static HTML/}).check();
++  await exported.getByRole("button", {name:"Export",exact:true}).click();
++  await expect(exported.locator("code", {hasText:"fade-rule-thickness-html-site-0.1.0.zip"})).toBeVisible();
++  const context = await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const visitor = await context.newPage();
++    await visitor.goto("/__e2e__/fade-rule-export/");
++    const published = visitor.locator('hr[data-divider-style="fade"]');
++    for (const width of [390,1280]) {
++      await visitor.setViewportSize({width,height:840});
++      await expect.poll(() => height(published)).toBe(11);
++      await expect(published).toHaveCSS("background-image", /linear-gradient/);
++    }
++    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
++    await visitor.emulateMedia({forcedColors:"active"});
++    await expect.poll(() => height(published)).toBe(11);
++    await expect(published).toHaveCSS("background-image","none");
++    await expect(published).toHaveCSS("border-block-start-style","solid");
++    await expect(published).not.toHaveCSS("border-block-start-color","rgba(0, 0, 0, 0)");
++    await expect(published).toHaveAttribute("aria-hidden","true");
++  } finally {
++    await context.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 63aa899..9d22663 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -66,11 +66,19 @@ assert.match(postID, /^\d+$/);
+         await visitor.setViewportSize({width: 1440, height: 1000});
+       }
+     };
++    const assertNativeFadeRule = async () => {
++      const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
++      await fade.waitFor({state: "visible"});
++      const [height, background] = await fade.evaluate(el => [el.getBoundingClientRect().height, getComputedStyle(el).backgroundImage]);
++      assert.equal(height, 11, "the native fading rule uses the authored thickness");
++      assert.match(background, /linear-gradient/);
++    };
+     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+     await assertMarkerAppearance();
+     await assertBehindTreatments();
+     await assertOpticalMarker();
+     await assertNativeColumnSeparators("Second separator column");
++    await assertNativeFadeRule();
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -159,9 +167,11 @@ assert.match(postID, /^\d+$/);
+       actions.updateBlockAttributes(pier.clientId, { caption: rich("Edited native gallery pier caption"), alt: "Edited gallery pier" });
+       const dividers = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-dividers");
+       const rule = dividers?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-double-rule");
++      const fade = dividers?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-fade-rule");
+       const label = dividers?.innerBlocks.find(b => b.name === "core/paragraph" && html(b.attributes.content) === "An authored divider caption");
+       const spacer = dividers?.innerBlocks.find(b => b.name === "core/spacer");
+       if (!dividers?.isValid || !rule?.isValid || !rule.attributes.className?.includes("divider-style-double") ||
++          !fade?.isValid || !fade.attributes.className?.includes("divider-style-fade") ||
+           !label?.isValid || !spacer?.isValid || spacer.attributes.height !== "36px") {
+         throw Error("Divider fallback did not import native editable separator, caption and base spacer");
+       }
+@@ -278,8 +288,10 @@ assert.match(postID, /^\d+$/);
+         dividers: (() => {
+           const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-dividers");
+           const rule = group?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-double-rule");
++          const fade = group?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-fade-rule");
+           const caption = group?.innerBlocks.find(b => b.name === "core/paragraph");
+-          return { valid: Boolean(group?.isValid && rule?.isValid && rule.attributes.className?.includes("divider-style-double") && caption?.isValid),
++          return { valid: Boolean(group?.isValid && rule?.isValid && rule.attributes.className?.includes("divider-style-double") &&
++            fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
+             caption: html(caption?.attributes.content) };
+         })(),
+         gallery: (() => {
+@@ -318,6 +330,8 @@ assert.match(postID, /^\d+$/);
+     await assertBehindTreatments();
+     await assertOpticalMarker();
+     await assertNativeColumnSeparators("Edited second separator column");
++    await assertNativeFadeRule();
++    console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");
+     console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");
+     console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
+     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
+diff --git a/internal/adapters/targets/stylecss/divider.css b/internal/adapters/targets/stylecss/divider.css
+index d0a259a..9fbca42 100644
+--- a/internal/adapters/targets/stylecss/divider.css
++++ b/internal/adapters/targets/stylecss/divider.css
+@@ -7,7 +7,11 @@ hr.studiora-divider { border: 0; border-block-start: var(--divider-thickness) va
+ .studiora-divider:is([data-divider-style="dotted"],.divider-style-dotted) { --divider-rule: dotted; }
+ .studiora-divider:is([data-divider-style="double"],.divider-style-double) { --divider-rule: double; --divider-thickness: 4px; }
+ .studiora-divider:is([data-divider-style="groove"],.divider-style-groove) { --divider-rule: groove; --divider-thickness: 4px; }
+-hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border: 0; height: 2px; background: linear-gradient(90deg, transparent,currentColor,transparent); }
++/* Paint through the transparent rule without overriding an authored width. */
++hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: transparent; background: linear-gradient(90deg, transparent,currentColor,transparent); }
++@media (forced-colors: active) {
++  hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: CanvasText; background: none; }
++}
+ .studiora-divider:is(.divider-kind-text,.divider-kind-icon,.divider-kind-image) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--divider-gap,0.75rem); border: 0; min-width: 0; }
+ .studiora-divider:is(.divider-kind-text,.divider-kind-icon,.divider-kind-image)::before,
+ .studiora-divider:is(.divider-kind-text,.divider-kind-icon,.divider-kind-image)::after { content: ""; min-width: 0; border-block-start: var(--divider-thickness) var(--divider-rule) currentColor; }
+diff --git a/tests/drupal/fresh_test.go b/tests/drupal/fresh_test.go
+index 9825b7c..d851d67 100644
+--- a/tests/drupal/fresh_test.go
++++ b/tests/drupal/fresh_test.go
+@@ -51,6 +51,7 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	const omittedHero = "This Studio hero is not installed in Drupal"
++	const omittedDivider = "fixture-authored-fade"
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
+ 	}, Children: []design.Node{
+@@ -61,6 +62,9 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 			{Type: design.NodeContactForm, Props: map[string]string{"nameLabel": "Omitted hero request"}},
+ 		}},
+ 	}})
++	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{
++		"dividerKind": "line", "dividerStyle": "fade", "borderWidth": "11px", "anchor": omittedDivider,
++	}})
+ 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
+ 	target := drupal.Target{}
+ 	omitted := false
+@@ -134,6 +138,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 	if strings.Contains(page, omittedHero) || strings.Contains(page, "Omitted hero request") {
+ 		t.Fatal("theme-only installation unexpectedly imported the authored hero content")
+ 	}
++	if strings.Contains(page, omittedDivider) {
++		t.Fatal("theme-only installation unexpectedly imported an authored divider")
++	}
+ 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
+ 		if !strings.Contains(page, marker) {
+ 			t.Errorf("rendered page lacks %q", marker)
+@@ -143,8 +150,14 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 	if !strings.Contains(page, cssPath) {
+ 		t.Errorf("native theme did not attach the stylesheet %s", cssPath)
+ 	}
+-	if css := get(cssPath); !strings.Contains(css, "--color-accent: #3858e9") {
++	css := get(cssPath)
++	if !strings.Contains(css, "--color-accent: #3858e9") {
+ 		t.Error("attached stylesheet did not carry the design palette")
+ 	}
++	if !strings.Contains(css, "border-block-start-color: transparent; background: linear-gradient") ||
++		!strings.Contains(css, "border-block-start-color: CanvasText; background: none") {
++		t.Error("attached theme stylesheet did not carry the shared fade rule and forced-colors fallback")
++	}
++	t.Log("Drupal served the shared fading-divider stylesheet without installing the authored divider.")
+ 	t.Logf("Drupal 11.5.0 activated %s and served native content, site navigation and the design stylesheet", rootName)
+ }
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 409f1bb..10f3fdb 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -134,6 +134,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
+ 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
+ 	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
++	mux.HandleFunc("/__e2e__/fade-rule-export/", serveStaticFixtureExport(parent, "fade-rule-thickness", "/__e2e__/fade-rule-export", ""))
+ 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
+ 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
+ 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
+diff --git a/tests/fresh/divider_fixture_test.go b/tests/fresh/divider_fixture_test.go
+index 4c7326b..39a7d49 100644
+--- a/tests/fresh/divider_fixture_test.go
++++ b/tests/fresh/divider_fixture_test.go
+@@ -7,6 +7,7 @@ import "studiora/internal/domain/design"
+ func dividerFixture() design.Node {
+ 	return design.Node{Type: design.NodeGroup, Props: map[string]string{"anchor": "fresh-dividers"}, Children: []design.Node{
+ 		{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "line", "dividerStyle": "double", "anchor": "fresh-double-rule", "dividerTopic": "true"}},
++		{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "line", "dividerStyle": "fade", "anchor": "fresh-fade-rule", "borderWidth": "11px", "color": "accent"}},
+ 		{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "text", "dividerText": "An authored divider caption"}},
+ 		{Type: design.NodeSpacer, Props: map[string]string{"height": "2rem", "dividerSpace": "36px", "dividerSpaceMobile": "16px", "dividerSpecimen": "true"}},
+ 	}}
