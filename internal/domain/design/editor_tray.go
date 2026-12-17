@@ -25,7 +25,11 @@ const ListItemMarkerSchemaVersion = 5
 // FeatureListSchemaVersion protects explicit availability labels and states.
 const FeatureListSchemaVersion = 6
 
-const MaxReadableSchemaVersion = FeatureListSchemaVersion
+// DescriptionListSchemaVersion prevents older builds from rewriting the
+// typed paired terms and their definitions.
+const DescriptionListSchemaVersion = 7
+
+const MaxReadableSchemaVersion = DescriptionListSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -46,10 +50,12 @@ type HeldSectionContent struct {
 // ForWrite selectively upgrades editor documents without downgrading the
 // version once the tray was used. Unknown versions stay unknown for the guard.
 func (d Document) ForWrite() Document {
-	if d.Schema >= FeatureListSchemaVersion {
+	if d.Schema >= DescriptionListSchemaVersion {
 		return d
 	}
-	if d.usesFeatureLists(true) {
+	if d.usesDescriptionLists(true) {
+		d.Schema = DescriptionListSchemaVersion
+	} else if d.Schema == FeatureListSchemaVersion || d.usesFeatureLists(true) {
 		d.Schema = FeatureListSchemaVersion
 	} else if d.Schema == ListItemMarkerSchemaVersion || d.usesItemMarkers(true) {
 		d.Schema = ListItemMarkerSchemaVersion
@@ -70,6 +76,9 @@ func (d Document) ForWrite() Document {
 func (d Document) PublishedDesign() Document {
 	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
+	if d.Schema == DescriptionListSchemaVersion && hadPrivateSections && !d.usesDescriptionLists(false) {
+		d.Schema = FeatureListSchemaVersion
+	}
 	if d.Schema == FeatureListSchemaVersion && hadPrivateSections && !d.usesFeatureLists(false) {
 		d.Schema = ListItemMarkerSchemaVersion
 	}
@@ -138,7 +147,7 @@ func checkHeldBody(n Node, depth int, nodes, bytes *int) error {
 	}
 	switch n.Type {
 	case NodeGroup, NodeParagraph, NodeHeading, NodeButton, NodeQuote, NodeDetails,
-		NodeList, NodeListItem, NodeContactForm, NodeSlideshow, NodeSlide:
+		NodeList, NodeListItem, NodeDescriptionList, NodeDescriptionItem, NodeContactForm, NodeSlideshow, NodeSlide:
 	default:
 		return fmt.Errorf("private body does not support media or this element type yet: %s", n.Type)
 	}

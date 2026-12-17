@@ -148,6 +148,7 @@ func layoutCSS(d *design.Document) string {
 		b.WriteString(stylecss.ListItemMarkerCSS(d))
 		b.WriteString(stylecss.FeatureStateCSS(d))
 	}
+	b.WriteString(stylecss.DescriptionListCSS(d))
 	if usesType(d, design.NodeQuote) {
 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
 			":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }\n" +

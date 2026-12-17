@@ -622,6 +622,19 @@ and phone layout, row gap and document order. WordPress and WooCommerce
 report editable stacked Groups instead of inherited tracks; Drupal
 reports that the theme does not install the authored layout.
 
+### Description lists (protected schema 7)
+
+A `description-list` contains ordered `description-item` pairs. Each pair
+has one plain `text` term and exactly one ordinary rich Paragraph for
+its explanation. The optional layout is `stack` (default), `columns`, or
+`table` (ruled rows, not a data table). Actual Static HTML and the
+canvas render a semantic `dl` with `dt`/ `dd` ordered within each pair.
+Phone layouts retain source order and place each definition immediately
+after its own term. WordPress and WooCommerce retain native editable
+Groups with separate term and description paragraphs instead; Drupal
+does not install authored pairs. A project using the new nodes upgrades
+to protected schema 7; ordinary documents keep their current schema.
+
 ### Nested list nodes and indicators
 
 Schema 5 supports the optional `itemMarker` on a List Item; the value is

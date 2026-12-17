@@ -41,6 +41,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 	social := design.Node{Type: design.NodeSocialLink,
 		Props: map[string]string{"service": "link", "url": "https://example.com/vocabulary-profile", "label": "Vocabulary profile"}}
 	item := design.Node{Type: design.NodeListItem, Props: map[string]string{"text": "Vocabulary list item"}}
+	pair := design.Node{Type: design.NodeDescriptionItem, Props: map[string]string{"text": "Example term"}, Children: []design.Node{paragraph("Example definition")}}
 	cell := design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": "Vocabulary table cell"}}
 	row := design.Node{Type: design.NodeTableRow, Children: []design.Node{cell}}
 	slide := design.Node{Type: design.NodeSlide, Children: []design.Node{paragraph("Vocabulary slide content")}}
@@ -139,6 +140,16 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			item,
 			[]string{"<li>Vocabulary list item</li>"},
 			[]string{"<!-- wp:list-item ", "<li>Vocabulary list item</li>"},
+		},
+		design.NodeDescriptionList: {
+			design.Node{Type: design.NodeDescriptionList, Props: map[string]string{"descriptionLayout": "columns"}, Children: []design.Node{pair}},
+			[]string{"<dl", "<dt>Example term</dt>", "Example definition"},
+			[]string{"<!-- wp:group ", "studiora-definition-row", "<strong>Example term</strong>", "Example definition"},
+		},
+		design.NodeDescriptionItem: {
+			pair,
+			[]string{"<dt>Example term</dt>", "Example definition"},
+			[]string{"<!-- wp:group ", "studiora-definition-row", "<strong>Example term</strong>", "Example definition"},
 		},
 		design.NodeQuote: {
 			design.Node{Type: design.NodeQuote, Props: map[string]string{"text": "Vocabulary quotation", "cite": "Vocabulary citation"}},
@@ -365,6 +376,7 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 					}
 					src := vocabularySource(t)
 					nodePath := placeVocabulary(src.Design, sample.node)
+					*src.Design = src.Design.ForWrite()
 					out := compile(t, target, src)
 					if reportedNode(target, src, nodePath, string(kind)) {
 						return

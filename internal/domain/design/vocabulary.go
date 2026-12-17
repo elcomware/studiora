@@ -26,16 +26,18 @@ const (
 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
 	// Content, batch S3
-	NodeList      NodeType = "list"       // children must be list-item nodes; props: ordered, start, marker
-	NodeListItem  NodeType = "list-item"  // props: text, rich
-	NodeDetails   NodeType = "details"    // native disclosure; props: summary, open; children: content
-	NodeQuote     NodeType = "quote"      // props: text, rich, cite, align
-	NodeSeparator NodeType = "separator"  // a horizontal rule; props: style
-	NodeVideo     NodeType = "video"      // a video file; props: src, poster, loop, autoplay
-	NodeIcon      NodeType = "icon"       // one of Icons; props: name, size, label
-	NodeTable     NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
-	NodeTableRow  NodeType = "table-row"  // children must be table-cell nodes
-	NodeTableCell NodeType = "table-cell" // props: text, rich, align
+	NodeList            NodeType = "list"      // children must be list-item nodes; props: ordered, start, marker
+	NodeListItem        NodeType = "list-item" // props: text, rich
+	NodeDescriptionList NodeType = "description-list"
+	NodeDescriptionItem NodeType = "description-item"
+	NodeDetails         NodeType = "details"    // native disclosure; props: summary, open; children: content
+	NodeQuote           NodeType = "quote"      // props: text, rich, cite, align
+	NodeSeparator       NodeType = "separator"  // a horizontal rule; props: style
+	NodeVideo           NodeType = "video"      // a video file; props: src, poster, loop, autoplay
+	NodeIcon            NodeType = "icon"       // one of Icons; props: name, size, label
+	NodeTable           NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
+	NodeTableRow        NodeType = "table-row"  // children must be table-cell nodes
+	NodeTableCell       NodeType = "table-cell" // props: text, rich, align
 	// Batch S4
 	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: transition, interval, autoplay, arrows, dots
 	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
@@ -156,6 +158,10 @@ var Vocabulary = map[NodeType]Spec{
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}},
 		Children: NodeListItem},
 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
+		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
+	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,
+		Required: []string{"text"}, Props: []string{"text"}},
 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
 		Allowed: map[string][]string{"sectionSample": {"", "true"}, "open": {"", "true"}}},
 

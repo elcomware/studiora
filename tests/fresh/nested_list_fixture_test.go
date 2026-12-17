@@ -107,3 +107,13 @@ func featureStateFixture() design.Node {
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Historical backup", "featureState": "partial"}},
 		}}
 }
+
+func descriptionListFixture() design.Node {
+	pair := func(term, plain, rich string) design.Node {
+		return design.Node{Type: design.NodeDescriptionItem, Props: map[string]string{"text": term}, Children: []design.Node{
+			{Type: design.NodeParagraph, Props: map[string]string{"text": plain, "rich": rich}},
+		}}
+	}
+	return design.Node{Type: design.NodeDescriptionList, Props: map[string]string{"anchor": "fresh-description-list", "descriptionLayout": "columns"},
+		Children: []design.Node{pair("Service hours", "See the full hours", `See the <a href="#fresh-description-list">full hours</a>`), pair("Response time", "Two working days", "")}}
+}

@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.Type == design.NodeDescriptionList {
+					out = append(out, design.Issue{Path: np, Code: "description-list-groups", Disposition: "fallback",
+						Message: "Each description pair remains editable as a WordPress Group with separate term and explanation paragraphs, rather than a semantic description list."})
+				}
 				if n.FollowsParentGridColumns() {
 					out = append(out, design.Issue{Path: np, Code: "grid-follow-stack-only", Disposition: "fallback",
 						Message: "This nested grid becomes editable stacked Groups. Following the parent grid’s desktop columns and column gap is not exported."})

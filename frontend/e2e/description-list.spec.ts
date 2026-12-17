@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+import { clickRibbonCommand } from "./fixtures/ribbon";
+
+test("adds an editable description list while keeping each term and its explanation together", async ({page})=>{
+  await page.setViewportSize({width:1560,height:950});
+  await page.goto("/");
+  await createProject(page,"Description Pair Proof");
+  await page.getByRole("tab",{name:"Elements",exact:true}).click();
+  await clickRibbonCommand(page,"insert-description-list","Lists and quotes");
+  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const list=canvas.locator("dl.studiora-definitions");
+  const pair=list.locator(":scope > div");
+  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
+  const inspect=page.getByRole("complementary",{name:"Inspector",exact:true});
+  const content=inspect.getByRole("tab",{name:"Content",exact:true});
+  const layout=inspect.getByRole("tab",{name:"Layout",exact:true});
+  await expect(pair.locator("dt")).toHaveText("Term");
+  await expect(pair.locator("dd > p")).toHaveText("Definition");
+  const path=(await list.getAttribute("data-studiora"))!;
+  const row=(p:string)=>outline.locator(`[data-outline-path="${p}"]`);
+  const expand=async(p:string)=>{
+    const trigger=row(p).locator("xpath=../..").getByRole("button",{name:/^Expand /});
+    if(await trigger.count())await trigger.press("Enter");
+  };
+  await row(path).press("Enter");
+  await layout.press("Enter");
+  await inspect.getByLabel("Description layout",{exact:true}).selectOption("table");
+  await expect(list).toHaveAttribute("data-description-layout","table");
+  await expand(path);
+  await row(path+"/0").press("Enter");await content.press("Enter");
+  await inspect.getByRole("textbox",{name:"Term",exact:true}).fill("Response time");
+  await expect(pair.locator("dt")).toHaveText("Response time");
+  await expand(path+"/0");
+  await row(path+"/0/0").press("Enter");
+  await expect(inspect.getByRole("button",{name:"Add after",exact:true})).toBeDisabled();
+  await content.press("Enter");
+  await inspect.getByRole("textbox",{name:"Text",exact:true}).fill("Two working days.");
+  await expect(pair.locator("dd > p")).toHaveText("Two working days.");
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(pair.locator("dt")).toHaveText("Response time");
+  await expect(pair.locator("dd > p")).toHaveText("Two working days.");
+  await expect(list).toHaveAttribute("data-description-layout","table");
+  await page.locator(".device-tabs").getByRole("button",{name:"Mobile",exact:true}).click();
+  const offsets=await pair.locator(":scope > :is(dt,dd)").evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().top));
+  expect(offsets[1]).toBeGreaterThan(offsets[0]);
+});

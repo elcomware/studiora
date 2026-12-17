@@ -247,6 +247,8 @@ func (w *blockWriter) node(n design.Node) {
 		w.paragraph(n, "copyright", design.CopyrightText(n, w.name, w.year))
 	case design.NodeSocialLinks:
 		w.socialLinks(n)
+	case design.NodeDescriptionList:
+		w.descriptionList(n)
 	case design.NodeList:
 		w.list(n)
 	case design.NodeDetails:

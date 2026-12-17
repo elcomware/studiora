@@ -1159,6 +1159,7 @@ export function Studio(props: StudioProps) {
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
+      latestDoc: () => docRef.current,
       doc,
       homeCapabilities: home,
       page,

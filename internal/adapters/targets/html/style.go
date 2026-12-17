@@ -289,6 +289,7 @@ body > :not(.skip-link) + *,
 	b.WriteString(stylecss.ListInlineCSS(d))
 	b.WriteString(stylecss.ListItemMarkerCSS(d))
 	b.WriteString(stylecss.FeatureStateCSS(d))
+	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.BackgroundVideoCSS)
 	b.WriteString(stylecss.ImageTextCSS(d))
 	b.WriteString(stylecss.SectionCSS(d))

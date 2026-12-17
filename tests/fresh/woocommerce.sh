@@ -89,6 +89,10 @@ pass "WooCommerce kept the single native list item marker"
 [[ $single == *'id="fresh-feature-availability"'*'Included</strong>'*'Priority support'*'Not included</strong>'*'Express delivery'*'Separate native detail'*'Partly included</strong>'*'Historical backup'* ]] ||
   fail "WooCommerce did not retain meaningful native feature labels and reading order"
 pass "WooCommerce kept the written native feature availability states"
+[[ $single == *'id="fresh-description-list"'*'Service hours'*'full hours'*'Response time'*'Two working days'* ]] ||
+  fail "WooCommerce did not retain the native description pairs"
+pass "WooCommerce kept the term and explanation pairs in native content"
+
 
 
 [[ $single == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||

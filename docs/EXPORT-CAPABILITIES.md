@@ -20,6 +20,8 @@ Generated from the application registry. This describes the destination export, 
 | `node.contact-form` | companion (Studiora Contact) [≥6.6] | none | companion (Studiora Contact) [≥6.6] | none |
 | `node.content` | emulated | native | emulated | none |
 | `node.copyright` | emulated | native | emulated | none |
+| `node.description-item` | emulated | native | emulated | none |
+| `node.description-list` | emulated | native | emulated | none |
 | `node.details` | emulated | native | emulated | none |
 | `node.embed` | emulated | native | emulated | none |
 | `node.group` | emulated | native | emulated | none |

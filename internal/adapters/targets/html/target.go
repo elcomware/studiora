@@ -636,6 +636,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		r.socialLinks(np, n, m, sc)
 	case design.NodeCopyright:
 		r.copyright(n, m, sc)
+	case design.NodeDescriptionList:
+		r.descriptionList(np, n, m, sc)
 	case design.NodeList:
 		r.list(np, n, m, sc)
 	case design.NodeDetails:
