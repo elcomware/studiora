@@ -1,0 +1,197 @@
+diff --git a/frontend/e2e/divider-gallery.spec.ts b/frontend/e2e/divider-gallery.spec.ts
+index 32c1ba7..c91707d 100644
+--- a/frontend/e2e/divider-gallery.spec.ts
++++ b/frontend/e2e/divider-gallery.spec.ts
+@@ -375,3 +375,97 @@ test("divider search finds bilingual tags without changing the authored canvas",
+   await expect(fr).toBeHidden();
+   await expect(authored).toHaveCount(before);
+ });
++
++test("an authored image divider keeps its project image when repositioned", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({width:1366,height:900});
++  await page.goto("/");
++  await createProject(page, "Divider center art");
++  const elements = page.getByRole("tab", {name:"Elements",exact:true});
++  await elements.click();
++  await page.locator('[data-command="images"]').click();
++  const library = page.getByRole("dialog", {name:"Images and videos",exact:true});
++  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");
++  await library.getByLabel("Image or video files").setInputFiles({name:"Brand-mark.png", mimeType:"image/png", buffer:png});
++  await library.getByRole("button", {name:"Insert brand-mark.png",exact:true}).click();
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++
++  const command = page.locator('[data-command="divider-gallery"]');
++  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
++  const galleryImage = () => picker.getByRole("combobox", {name:"Project image",exact:true});
++  const alignment = () => picker.getByRole("combobox", {name:"Alignment",exact:true});
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const ornament = canvas.locator(".divider-kind-image");
++  const position = () => ornament.locator(".divider-center").evaluate(center => {
++    const full = center.parentElement!.getBoundingClientRect();
++    const part = center.getBoundingClientRect();
++    return (part.left + part.width / 2 - full.left) / full.width;
++  });
++  const openImageVariant = async () => {
++    await elements.click();
++    await command.press("Enter");
++    await picker.getByRole("combobox", {name:"Divider family",exact:true}).selectOption("icons");
++    await picker.getByRole("button", {name:"Star emblem",exact:true}).press("Enter");
++    await picker.getByRole("checkbox", {name:"Use an image in the center",exact:true}).check();
++  };
++  await openImageVariant();
++  const insert = picker.getByRole("button", {name:"Insert divider",exact:true});
++  await expect(insert).toBeDisabled();
++  await galleryImage().selectOption({label:"brand-mark.png"});
++  await alignment().selectOption("start");
++  await picker.getByRole("textbox", {name:"Gap around the center",exact:true}).fill("1.5rem");
++  await expect(ornament).toHaveCount(0);
++  await insert.press("Enter");
++  await expect(ornament).toHaveAttribute("aria-hidden", "true");
++  const image = ornament.locator("img");
++  await expect(image).toHaveAttribute("alt", "");
++  await expect(image).toHaveJSProperty("naturalWidth", 2);
++  await expect(ornament).toHaveCSS("--divider-gap", "1.5rem");
++  await expect.poll(position).toBeLessThan(0.46);
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  await page.reload();
++
++  for (const move of ["center","end"]) {
++    await expect(image).toHaveJSProperty("naturalWidth", 2);
++    await ornament.scrollIntoViewIfNeeded();
++    const box = (await ornament.boundingBox())!;
++    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
++    await openImageVariant();
++    await expect(galleryImage()).toHaveValue("assets/brand-mark.png");
++    await expect(picker.getByRole("textbox", {name:"Gap around the center",exact:true})).toHaveValue("1.5rem");
++    await alignment().selectOption(move);
++    await picker.getByRole("button", {name:"Replace divider",exact:true}).press("Enter");
++    if (move === "center") await expect.poll(position).toBeCloseTo(0.5, 2);
++    else await expect.poll(position).toBeGreaterThan(0.54);
++    await expect(image).toHaveJSProperty("naturalWidth", 2);
++  }
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  await page.reload();
++  await expect(ornament).toHaveClass(/divider-align-end/);
++  await expect(ornament).toHaveCSS("--divider-gap", "1.5rem");
++  await expect(image).toHaveJSProperty("naturalWidth", 2);
++
++  await page.getByRole("button", {name:"File",exact:true}).click();
++  await page.getByRole("menuitem", {name:/^Export…/}).click();
++  const exported = page.getByRole("dialog", {name:"Export as…",exact:true});
++  await exported.getByRole("radio", {name:/^Static HTML/}).check();
++  await exported.getByRole("button", {name:"Export",exact:true}).click();
++  await expect(exported.locator("code", {hasText:"divider-center-art-html-site-0.1.0.zip"})).toBeVisible();
++
++  const visitorContext = await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const visitor = await visitorContext.newPage();
++    await visitor.goto("/__e2e__/divider-center-export/");
++    const published = visitor.locator(".divider-kind-image");
++    for (const width of [390,1280]) {
++      await visitor.setViewportSize({width,height:840});
++      await expect(published).toHaveClass(/divider-align-end/);
++      await expect(published).toHaveAttribute("aria-hidden","true");
++      await expect(published).toHaveCSS("--divider-gap","1.5rem");
++      await expect(published.locator("img")).toHaveAttribute("alt","");
++      await expect(published.locator("img")).toHaveJSProperty("naturalWidth",2);
++    }
++    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitorContext.close();
++  }
++});
+diff --git a/frontend/src/studio/DividerGallery.tsx b/frontend/src/studio/DividerGallery.tsx
+index 6390dc9..7db517d 100644
+--- a/frontend/src/studio/DividerGallery.tsx
++++ b/frontend/src/studio/DividerGallery.tsx
+@@ -55,6 +55,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+   const [edits, setEdits] = useState<Props>({});
+   const [failed, setFailed] = useState(false);
+   const [showImage, setShowImage] = useState(false);
++  const rasterImages = (assets?.list ?? []).filter(a => a.kind === "image" && /\.(?:png|jpe?g|webp|avif|gif)$/i.test(a.name));
+   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
+   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
+     matchesDividerSearch(item, text(`dividers.family.${item.family}`), query, french));
+@@ -63,7 +64,10 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+   const draft = picked && {...picked, props:{...picked.props,...edits}};
+   if (draft && !showImage && draft.props.dividerImage) delete draft.props.dividerImage;
+   if (picked && draft && showImage) {
+-    draft.props = {...draft.props,dividerKind:"image"};
++    const previousImage = existing?.props?.dividerImage ?? "";
++    const selectedImage = edits.dividerImage ??
++      (rasterImages.some(asset => assetRef(asset.name) === previousImage) ? previousImage : "");
++    draft.props = {...draft.props,dividerKind:"image",dividerImage:selectedImage};
+     delete draft.props.dividerIcon;
+     delete draft.props.dividerText;
+   }
+@@ -77,7 +81,8 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+   const spacing = doc.tokens.spacing ?? [];
+   const badLength = ["boxWidth","borderWidth","height","boxHeight","boxHeight@desktop","boxHeight@tablet","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
+     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
+-  const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) || (showImage && !props.dividerImage);
++  const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) ||
++    (showImage && !rasterImages.some(asset => assetRef(asset.name) === props.dividerImage));
+   return <section className="divider-gallery">
+     <div className="divider-gallery-filter">
+       <label className="section-library-category"><span>{text("dividers.family")}</span>
+@@ -158,7 +163,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+             {showImage && <label className="section-library-category"><span>{text("dividers.chooseImage")}</span>
+               <select value={props.dividerImage || ""} onChange={event => set("dividerImage",event.target.value)}>
+                 <option value="">{text("dividers.noImage")}</option>
+-                {(assets?.list ?? []).filter(a => a.kind === "image" && /\.(?:png|jpe?g|webp|avif|gif)$/i.test(a.name)).map(a => <option key={a.name} value={assetRef(a.name)}>{a.name}</option>)}
++                {rasterImages.map(a => <option key={a.name} value={assetRef(a.name)}>{a.name}</option>)}
+               </select>
+             </label>}
+           </>}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 68579df..409f1bb 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -133,6 +133,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
+ 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
++	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
+ 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
+ 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
+ 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
+diff --git a/tests/e2e/gutter_export.go b/tests/e2e/gutter_export.go
+index a665c0b..0d05c8b 100644
+--- a/tests/e2e/gutter_export.go
++++ b/tests/e2e/gutter_export.go
+@@ -9,14 +9,14 @@ import (
+ 	"path/filepath"
+ )
+ 
+-// Let Chromium load only the two files from the dedicated synthetic export.
++// Let Chromium load only the allowlisted files from the dedicated synthetic export.
+ // The browser may run in Docker and cannot read the Go test's temp directory.
+ // Neither the project nor the entry comes from the request.
+ func serveGutterExport(parent string) http.HandlerFunc {
+ 	return serveStaticFixtureExport(parent, "readable-gutters", "/__e2e__/gutters", "about")
+ }
+ 
+-func serveStaticFixtureExport(parent, project, prefix, page string) http.HandlerFunc {
++func serveStaticFixtureExport(parent, project, prefix, page string, pngAssets ...string) http.HandlerFunc {
+ 	filename := filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip")
+ 	pageURL := prefix + "/"
+ 	pageEntry := project + "/index.html"
+@@ -32,8 +32,16 @@ func serveStaticFixtureExport(parent, project, prefix, page string) http.Handler
+ 		case prefix + "/studiora.css":
+ 			entry, contentType = project+"/studiora.css", "text/css; charset=utf-8"
+ 		default:
+-			http.NotFound(w, r)
+-			return
++			for _, asset := range pngAssets {
++				if r.URL.Path == prefix+"/"+asset {
++					entry, contentType = project+"/"+asset, "image/png"
++					break
++				}
++			}
++			if entry == "" {
++				http.NotFound(w, r)
++				return
++			}
+ 		}
+ 		if r.Method != http.MethodGet {
+ 			w.WriteHeader(http.StatusMethodNotAllowed)
