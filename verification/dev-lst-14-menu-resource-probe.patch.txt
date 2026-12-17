@@ -1,0 +1,519 @@
+diff --git a/cmd/resource-menu-probe/main.go b/cmd/resource-menu-probe/main.go
+new file mode 100644
+index 0000000..f87fc30
+--- /dev/null
++++ b/cmd/resource-menu-probe/main.go
+@@ -0,0 +1,96 @@
++package main
++
++import (
++	"flag"
++	"html/template"
++	"log"
++	"os"
++
++	"studiora/internal/domain/design"
++)
++
++const markup = `<!doctype html><html lang="{{.Language}}" dir="{{.Direction}}"><head>
++<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>{{.Menu.Name}}</title>
++<style>
++:root {color-scheme:light dark;font:16px/1.5 system-ui,sans-serif;color:CanvasText;background:Canvas}
++main {max-inline-size:42rem;margin-inline:auto;padding:1rem}
++.resource-links {padding-inline-start:1.45rem;}
++.resource-links li {margin-block:.3rem}
++.resource-link {display:inline-flex;align-items:baseline;gap:.33rem;text-decoration:underline;text-underline-offset:.18em;padding:.1rem .18rem;color:LinkText;}
++.resource-link:hover {text-decoration-thickness:2px;text-underline-offset:.24em;}
++.resource-link:focus-visible {outline:2px solid currentColor;outline-offset:.16rem;border-radius:2px}
++.resource-link svg {inline-size:.95em;block-size:.95em}
++.outside-mark{font-size:.84em}
++.visually-hidden {position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
++@media (forced-colors:active) {.resource-link:focus-visible{outline-color:Highlight}}
++</style></head><body><main><h1>{{.Menu.Name}}</h1><span id="outside-site" class="visually-hidden">{{.Outside}}</span>{{template "rows" .Menu.Entries}}</main></body></html>
++{{define "rows"}}{{if .}}<ul class="resource-links">{{range .}}<li>
++<a class="resource-link" href="{{href .}}"{{if eq .Relation "external"}} aria-describedby="outside-site"{{end}}>
++{{if .Icon}}{{glyph .Icon}}{{end}}<bdi>{{.Label}}</bdi>{{if eq .Relation "external"}}<span class="outside-mark" aria-hidden="true">↗</span>{{end}}</a>
++{{template "rows" .Children}}</li>{{end}}</ul>{{end}}{{end}}`
++
++func main() {
++	rtl := flag.Bool("rtl", false, "render a synthetic RTL example")
++	fr := flag.Bool("fr", false, "render the French outside-site description")
++	unknown := flag.Bool("unknown", false, "omit a declared website origin")
++	wordpressDir := flag.String("wordpress-dir", "", "create a local native snapshot fixture")
++	flag.Parse()
++	lang, dir, outside := "en", "ltr", "External site"
++	if *fr {
++		lang, outside = "fr", "Site externe"
++	}
++	if *rtl {
++		dir = "rtl"
++	}
++	site := &design.Site{Language: lang, Direction: dir}
++	if !*unknown {
++		site.SEO = &design.SiteSEO{BaseURL: "https://community.example.test/"}
++	}
++	doc := design.Document{Site: site, Pages: []design.Page{{ID: "courses", Slug: "courses", Status: design.PagePublished}, {ID: "draft", Status: design.PageDraft}},
++		Menus: []design.Menu{{ID: "people", Name: "Community resources", Items: []design.MenuItem{
++			{Label: "Courses & intake", Page: "courses", Anchor: "intake", Icon: "globe"},
++			{Label: "Do not publish draft", Page: "draft", Items: []design.MenuItem{{Label: "Community help", URL: "/help"}}},
++			{Label: "Regional library", URL: "https://library.example.test", Icon: "link", Items: []design.MenuItem{
++				{Label: "Catalog", URL: "https://library.example.test/catalog"},
++				{Label: "Write to the librarian", URL: "mailto:librarian@example.test"},
++			}},
++			{Label: "Same-origin guide", URL: "https://community.example.test:443/guide"},
++		}}}}
++	menu, err := design.ProjectResourceMenu(doc, "people")
++	if err != nil {
++		log.Fatal(err)
++	}
++	if *wordpressDir != "" {
++		if err := stockResourceSnapshot(doc, menu, *wordpressDir); err != nil {
++			log.Fatal(err)
++		}
++		return
++	}
++	tmpl, err := template.New("resource").Funcs(template.FuncMap{
++		"href": func(item design.ResourceEntry) string {
++			if item.PageID == "" {
++				return item.URL
++			}
++			p, _ := doc.Page(item.PageID)
++			path := "/" + doc.PageRoute(p)
++			if item.Anchor != "" {
++				path += "#" + item.Anchor
++			}
++			return path
++		},
++		"glyph": func(icon string) template.HTML {
++			// Only the checked-in known glyph registry produces this diagnostic markup.
++			return template.HTML(design.IconSVG(icon, ""))
++		},
++	}).Parse(markup)
++	if err != nil {
++		log.Fatal(err)
++	}
++	if err := tmpl.Execute(os.Stdout, struct {
++		Language, Direction, Outside string
++		Menu                         design.ResourceMenuProjection
++	}{lang, dir, outside, menu}); err != nil {
++		log.Fatal(err)
++	}
++}
+diff --git a/cmd/resource-menu-probe/wordpress.go b/cmd/resource-menu-probe/wordpress.go
+new file mode 100644
+index 0000000..70e81e0
+--- /dev/null
++++ b/cmd/resource-menu-probe/wordpress.go
+@@ -0,0 +1,82 @@
++package main
++
++import (
++	"context"
++	"encoding/json"
++	"fmt"
++	"os"
++	"path/filepath"
++
++	"studiora/internal/adapters/archive"
++	"studiora/internal/adapters/targets/wordpress"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++	"studiora/starters"
++)
++
++// The prototype's WordPress fallback is an editable native snapshot. The
++// presentation-only icon and external description are not inserted into rich text.
++func stockResourceSnapshot(source design.Document, m design.ResourceMenuProjection, dir string) error {
++	raw, err := starters.Designs.ReadFile("designs/simple.json")
++	if err != nil {
++		return err
++	}
++	var d design.Document
++	if err := json.Unmarshal(raw, &d); err != nil {
++		return err
++	}
++	projectName := "Resource menu fixture"
++	d.Meta.Name = projectName
++	d.Site = source.Site
++	d.Menus = nil
++	d.Parts = nil
++	d.Templates = []design.Template{
++		{ID: "index", Name: "Index", Nodes: []design.Node{{Type: design.NodeContent}}},
++		{ID: "page", Name: "Page", Nodes: []design.Node{{Type: design.NodeContent}}},
++	}
++	var rows func([]design.ResourceEntry) []design.Node
++	rows = func(entries []design.ResourceEntry) []design.Node {
++		result := make([]design.Node, 0, len(entries))
++		for _, e := range entries {
++			href := e.URL
++			if e.PageID != "" {
++				page, _ := source.Page(e.PageID)
++				href = "/" + source.PageRoute(page)
++				if e.Anchor != "" {
++					href += "#" + e.Anchor
++				}
++			}
++			text := design.InlineRich([]design.Inline{{Tag: "a", Href: href, Children: []design.Inline{{Text: e.Label}}}})
++			item := design.Node{Type: design.NodeListItem, Props: map[string]string{"text": e.Label, "rich": text}}
++			if len(e.Children) > 0 {
++				item.Children = []design.Node{{Type: design.NodeList, Children: rows(e.Children)}}
++			}
++			result = append(result, item)
++		}
++		return result
++	}
++	d.Pages = []design.Page{
++		{ID: "home", Title: "Resources", Slug: "home", Template: "page", Home: true, Status: design.PagePublished,
++			Nodes: []design.Node{{Type: design.NodeList, Props: map[string]string{"anchor": "resource-links"}, Children: rows(m.Entries)}}},
++		{ID: "courses", Title: "Courses", Slug: "courses", Status: design.PagePublished,
++			Nodes: []design.Node{{Type: design.NodeHeading, Props: map[string]string{"text": "Intake", "level": "2", "anchor": "intake"}}}},
++	}
++	if err := d.Validate(); err != nil {
++		return err
++	}
++	bundles, err := (wordpress.Target{}).Compile(ports.Source{Kind: project.KindSite, Name: projectName, Slug: "resource-menu-fixture", Design: &d, Year: 2026})
++	if err != nil {
++		return err
++	}
++	if err := os.MkdirAll(dir, 0755); err != nil {
++		return err
++	}
++	for _, b := range bundles {
++		file := filepath.Join(dir, string(b.Kind)+".zip")
++		if _, err := (archive.Zip{}).Zip(context.Background(), b, file); err != nil {
++			return fmt.Errorf("%s: %w", b.Kind, err)
++		}
++	}
++	return nil
++}
+diff --git a/internal/domain/design/resource_menu_probe.go b/internal/domain/design/resource_menu_probe.go
+new file mode 100644
+index 0000000..bf6fc77
+--- /dev/null
++++ b/internal/domain/design/resource_menu_probe.go
+@@ -0,0 +1,195 @@
++package design
++
++import (
++	"errors"
++	"net"
++	"net/netip"
++	"net/url"
++	"strconv"
++	"strings"
++)
++
++// ResourceRelation describes a destination. It does not set target or rel.
++type ResourceRelation string
++
++const (
++	ResourceSite    ResourceRelation = "site"
++	ResourceOutside ResourceRelation = "external"
++	ResourceContact ResourceRelation = "contact"
++	ResourceUnknown ResourceRelation = "unknown"
++)
++
++var (
++	ErrResourceMenuMissing = errors.New("resource list menu is missing")
++	ErrResourceMenuLimit   = errors.New("resource list menu exceeds 3 levels or 512 items")
++)
++
++// ResourceEntry keeps the destination typed. Each adapter resolves PageID and
++// Anchor using its own locale and route rules, rather than transplanting a URL.
++type ResourceEntry struct {
++	Label    string
++	PageID   string
++	Anchor   string
++	URL      string
++	Icon     string
++	Relation ResourceRelation
++	Children []ResourceEntry
++}
++
++type ResourceMenuProjection struct {
++	Name    string
++	Entries []ResourceEntry
++	Omitted int
++}
++
++// ProjectResourceMenu is the menu-first read path for a future resource-list
++// binding. It does not write a snapshot into the menu or edit any source entry.
++// Public descendants of unpublished or invalid destinations retain their
++// relative reading order without publishing the rejected parent's label.
++func ProjectResourceMenu(doc Document, id string) (ResourceMenuProjection, error) {
++	menu, ok := doc.Menu(id)
++	if !ok {
++		return ResourceMenuProjection{}, ErrResourceMenuMissing
++	}
++	index := make(map[string]struct{}, len(doc.Pages))
++	for _, p := range doc.Pages {
++		if p.Status == PagePublished {
++			index[p.ID] = struct{}{}
++		}
++	}
++	origin := ""
++	if doc.Site != nil && doc.Site.SEO != nil {
++		if raw, ok := SEOBaseURL(doc.Site.SEO.BaseURL); ok {
++			origin, _ = resourceWebOrigin(raw)
++		}
++	}
++	result := ResourceMenuProjection{Name: menu.Name}
++	visited := 0
++	var project func([]MenuItem, int) ([]ResourceEntry, error)
++	project = func(items []MenuItem, depth int) ([]ResourceEntry, error) {
++		if len(items) == 0 {
++			return nil, nil
++		}
++		if depth > 3 || len(items) > 512-visited {
++			return nil, ErrResourceMenuLimit
++		}
++		visited += len(items)
++		out := make([]ResourceEntry, 0, len(items))
++		for _, source := range items {
++			children, err := project(source.Items, depth+1)
++			if err != nil {
++				return nil, err
++			}
++			entry, ok := resourceEntryFromMenu(source, index, origin)
++			if !ok {
++				result.Omitted++
++				out = append(out, children...)
++				continue
++			}
++			entry.Children = children
++			out = append(out, entry)
++		}
++		return out, nil
++	}
++	entries, err := project(menu.Items, 1)
++	if err != nil {
++		return ResourceMenuProjection{}, err
++	}
++	result.Entries = entries
++	return result, nil
++}
++
++func resourceEntryFromMenu(src MenuItem, published map[string]struct{}, origin string) (ResourceEntry, bool) {
++	label := strings.TrimSpace(src.Label)
++	if label == "" {
++		return ResourceEntry{}, false
++	}
++	entry := ResourceEntry{Label: label}
++	if _, ok := Icons[src.Icon]; ok || (LocalIcon(src.Icon) && !strings.Contains(src.Icon, "..")) {
++		entry.Icon = src.Icon
++	}
++	if src.Page != "" {
++		_, found := published[src.Page]
++		if !found || src.URL != "" || (src.Anchor != "" && !slugRe.MatchString(src.Anchor)) {
++			return ResourceEntry{}, false
++		}
++		entry.PageID, entry.Anchor, entry.Relation = src.Page, src.Anchor, ResourceSite
++		return entry, true
++	}
++	href := strings.TrimSpace(src.URL)
++	if src.Anchor != "" || !SafeURL(href) || strings.ContainsAny(href, "\\\r\n\t") {
++		return ResourceEntry{}, false
++	}
++	u, err := url.Parse(href)
++	if err != nil || u.User != nil {
++		return ResourceEntry{}, false
++	}
++	entry.URL = href
++	switch strings.ToLower(u.Scheme) {
++	case "":
++		entry.Relation = ResourceSite
++	case "mailto", "tel":
++		entry.Relation = ResourceContact
++	case "http", "https":
++		key, ok := resourceWebOrigin(href)
++		entry.Relation = ResourceUnknown
++		if ok && origin != "" {
++			if origin == key {
++				entry.Relation = ResourceSite
++			} else {
++				entry.Relation = ResourceOutside
++			}
++		}
++	default:
++		return ResourceEntry{}, false
++	}
++	return entry, true
++}
++
++func resourceWebOrigin(href string) (string, bool) {
++	u, err := url.Parse(href)
++	if err != nil || u.User != nil {
++		return "", false
++	}
++	scheme := strings.ToLower(u.Scheme)
++	if scheme != "http" && scheme != "https" {
++		return "", false
++	}
++	host := strings.ToLower(u.Hostname())
++	if host == "" {
++		return "", false
++	}
++	if ip, err := netip.ParseAddr(host); err == nil && ip.Zone() == "" {
++		host = ip.String()
++	} else {
++		// Let a full browser/adapter resolve non-ASCII or noncanonical numeric hosts.
++		// This prototype never claims an outside-site relation for those.
++		numeric := true
++		for _, c := range host {
++			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.') {
++				return "", false
++			}
++			if !(c >= '0' && c <= '9' || c == '.') {
++				numeric = false
++			}
++		}
++		if numeric {
++			return "", false
++		}
++	}
++	port := u.Port()
++	if port == "" {
++		if scheme == "https" {
++			port = "443"
++		} else {
++			port = "80"
++		}
++	} else {
++		value, err := strconv.Atoi(port)
++		if err != nil || value < 1 || value > 65535 {
++			return "", false
++		}
++		port = strconv.Itoa(value)
++	}
++	return scheme + "://" + net.JoinHostPort(host, port), true
++}
+diff --git a/internal/domain/design/resource_menu_probe_test.go b/internal/domain/design/resource_menu_probe_test.go
+new file mode 100644
+index 0000000..55a13c1
+--- /dev/null
++++ b/internal/domain/design/resource_menu_probe_test.go
+@@ -0,0 +1,122 @@
++package design
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"strings"
++	"testing"
++)
++
++func TestResourceMenuProjectionTracksPublishedMenuAndRetainsTargets(t *testing.T) {
++	doc := Document{
++		Site:  &Site{SEO: &SiteSEO{BaseURL: "https://example.test/client/"}},
++		Pages: []Page{{ID: "about", Slug: "about", Status: PagePublished}, {ID: "draft", Slug: "draft"}},
++		Menus: []Menu{{ID: "resources", Name: "Community resources", Items: []MenuItem{
++			{Label: "About & services", Page: "about", Anchor: "services", Icon: "globe", PanelImage: "assets/hero.png"},
++			{Label: "Never shown draft", Page: "draft", Items: []MenuItem{{Label: "Local contacts", URL: "/contact", Icon: "assets/icon-contact.svg"}}},
++			{Label: "Skip missing destination", Page: "missing"},
++			{Label: "National library", URL: "https://library.test/collections", Items: []MenuItem{{Label: "Write to the librarian", URL: "mailto:library@example.test"}, {Label: "Same origin", URL: "https://EXAMPLE.test:443/guide"}}},
++			{Label: "Ignore unknown icon", URL: "#directory", Icon: "missing-icon"},
++			{Label: "Bad web service", URL: "ftp://files.example.test/"},
++			{Label: "Both destinations", Page: "about", URL: "/another"},
++		}}},
++	}
++	before, _ := json.Marshal(doc)
++	got, err := ProjectResourceMenu(doc, "resources")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got.Name != "Community resources" || got.Omitted != 4 || len(got.Entries) != 4 {
++		t.Fatalf("wrong menu: %#v", got)
++	}
++	names := []string{}
++	for _, row := range got.Entries {
++		names = append(names, row.Label)
++	}
++	if strings.Join(names, "|") != "About & services|Local contacts|National library|Ignore unknown icon" {
++		t.Fatalf("order %+v", names)
++	}
++	a, c, b, f := got.Entries[0], got.Entries[1], got.Entries[2], got.Entries[3]
++	if a.PageID != "about" || a.Anchor != "services" || a.URL != "" || a.Icon != "globe" || a.Relation != ResourceSite {
++		t.Fatalf("lost typed target: %#v", a)
++	}
++	if c.URL != "/contact" || c.Icon != "assets/icon-contact.svg" || c.Relation != ResourceSite {
++		t.Fatalf("lost promoted child: %#v", c)
++	}
++	if b.Relation != ResourceOutside || len(b.Children) != 2 || b.Children[0].Relation != ResourceContact || b.Children[1].Relation != ResourceSite {
++		t.Fatalf("wrong absolute relation: %#v", b)
++	}
++	if f.Relation != ResourceSite || f.Icon != "" {
++		t.Fatalf("unexpected fragment/icon: %#v", f)
++	}
++	got.Entries[0].Label = "independent query"
++	got.Entries[2].Children[0].URL = "/rewritten-only-in-view"
++	after, _ := json.Marshal(doc)
++	if !bytes.Equal(before, after) {
++		t.Fatal("projection changed the source document")
++	}
++	doc.Menus[0].Items[0].Label = "Updated in the menu editor"
++	latest, err := ProjectResourceMenu(doc, "resources")
++	if err != nil || latest.Entries[0].Label != "Updated in the menu editor" {
++		t.Fatalf("not resolved at read time: %#v, %v", latest, err)
++	}
++}
++
++func TestResourceMenuClassificationIsConservativeWithoutAnExactWebsiteOrigin(t *testing.T) {
++	tests := []struct {
++		base, href string
++		want       ResourceRelation
++	}{
++		{"https://sample.test/subfolder/", "https://sample.test:443/other", ResourceSite},
++		{"https://sample.test", "https://sample.test:444/path", ResourceOutside},
++		{"https://sample.test", "http://sample.test/path", ResourceOutside},
++		{"https://sample.test", "https://docs.sample.test/path", ResourceOutside},
++		{"https://sample.test.", "https://sample.test/path", ResourceOutside},
++		{"https://[2001:db8::1]", "https://[2001:0DB8:0:0:0:0:0:1]:443/path", ResourceSite},
++		{"https://[::ffff:192.0.2.1]", "https://192.0.2.1/path", ResourceOutside},
++		{"", "https://sample.test/path", ResourceUnknown},
++		{"https://sample.test/?configured=wrong", "https://sample.test/path", ResourceUnknown},
++		{"https://bücher.test", "https://xn--bcher-kva.test/path", ResourceUnknown},
++		{"https://sample.test", "/resources", ResourceSite},
++		{"", "tel:+12025550100", ResourceContact},
++	}
++	for _, tc := range tests {
++		t.Run(tc.base+" "+tc.href, func(t *testing.T) {
++			doc := Document{Site: &Site{SEO: &SiteSEO{BaseURL: tc.base}}, Menus: []Menu{{ID: "m", Items: []MenuItem{{Label: "Resource", URL: tc.href}}}}}
++			out, err := ProjectResourceMenu(doc, "m")
++			if err != nil || len(out.Entries) != 1 || out.Entries[0].Relation != tc.want {
++				t.Fatalf("got %#v, %v; want %s", out, err, tc.want)
++			}
++		})
++	}
++}
++
++func TestResourceMenuProjectionFailsRatherThanTruncatingAnOversizedBinding(t *testing.T) {
++	doc := Document{}
++	if _, err := ProjectResourceMenu(doc, "missing"); !errors.Is(err, ErrResourceMenuMissing) {
++		t.Fatalf("missing menu: %v", err)
++	}
++	item := MenuItem{Label: "Child", URL: "/safe"}
++	deep := item
++	for i := 0; i < 3; i++ {
++		deep = MenuItem{Label: "Parent", URL: "/parent", Items: []MenuItem{deep}}
++	}
++	doc.Menus = []Menu{{ID: "m", Items: []MenuItem{deep}}}
++	if _, err := ProjectResourceMenu(doc, "m"); !errors.Is(err, ErrResourceMenuLimit) {
++		t.Fatalf("deep menu: %v", err)
++	}
++	rows := make([]MenuItem, 513)
++	for i := range rows {
++		rows[i] = item
++	}
++	doc.Menus[0].Items = rows
++	if _, err := ProjectResourceMenu(doc, "m"); !errors.Is(err, ErrResourceMenuLimit) {
++		t.Fatalf("large menu: %v", err)
++	}
++	doc.Menus[0].Items = rows[:512]
++	out, err := ProjectResourceMenu(doc, "m")
++	if err != nil || len(out.Entries) != 512 {
++		t.Fatalf("bounded menu rejected: %v, rows %d", err, len(out.Entries))
++	}
++}
