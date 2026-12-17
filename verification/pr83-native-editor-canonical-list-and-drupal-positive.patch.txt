@@ -1,0 +1,102 @@
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 1ecfb28..9db9eca 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -331,7 +331,40 @@ assert.match(postID, /^\d+$/);
+       await page.waitForFunction(() => window.wp?.data?.select("core/block-editor")?.getBlocks()
+         ?.some((block) => block.name === "core/details"), undefined, { timeout: 30_000 });
+     };
++    const assertNativeBalancedEditorList = async (first) => {
++      const state = await page.evaluate((homepage) => {
++        const html = (value) => value?.toHTMLString?.() ?? String(value ?? "");
++        const list = wp.data.select("core/block-editor").getBlocks()
++          .find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
++        const items = list?.innerBlocks ?? [];
++        const nested = items[4]?.innerBlocks[0];
++        const nestedItems = nested?.innerBlocks ?? [];
++        const fragment = document.createElement("template");
++        fragment.innerHTML = html(nestedItems[0]?.attributes.content);
++        const links = [...fragment.content.querySelectorAll("a[href]")].map(link => {
++          const href = link.getAttribute("href");
++          return { title: link.textContent, url: href ? new URL(href, homepage).href : null };
++        });
++        return {
++          valid: list?.isValid,
++          numbering: [list?.attributes.ordered, list?.attributes.reversed, list?.attributes.start],
++          columns: list?.attributes.className?.split(/\s+/).includes("studiora-list-columns-2"),
++          items: items.map(item => [item.name, item.isValid]),
++          first: html(items[0]?.attributes.content),
++          nested: [nested?.name, nested?.isValid],
++          nestedItems: nestedItems.map(item => [item.name, item.isValid]),
++          links,
++        };
++      }, visitor.url());
++      assert.deepEqual(state, {
++        valid: true, numbering: [true, true, 24], columns: true,
++        items: Array.from({length: 8}, () => ["core/list-item", true]), first,
++        nested: ["core/list", true], nestedItems: [["core/list-item", true]],
++        links: [{title: "Nested fixture reference", url: new URL("#fresh-balanced-list", visitor.url()).href}],
++      });
++    };
+     await open();
++    await assertNativeBalancedEditorList("First balanced native item");
+     await page.evaluate(async () => {
+       const store = wp.data.select("core/block-editor");
+       const image = store.getBlocks().find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
+@@ -433,15 +466,6 @@ assert.match(postID, /^\d+$/);
+         throw Error("Optical marker is not an ordinary native editable List");
+       }
+       const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
+-      const balancedNested = balanced?.innerBlocks[4]?.innerBlocks[0];
+-      if (!balanced?.isValid || !balanced.attributes.ordered || !balanced.attributes.reversed || balanced.attributes.start !== 24 ||
+-          !balanced.attributes.className?.includes("studiora-list-columns-2") || balanced.innerBlocks.length !== 8 ||
+-          balanced.innerBlocks.some(b => b.name !== "core/list-item" || !b.isValid) ||
+-          html(balanced.innerBlocks[0].attributes.content) !== "First balanced native item" ||
+-          !balancedNested?.isValid || balancedNested.name !== "core/list" ||
+-          !html(balancedNested.innerBlocks[0]?.attributes.content).includes('href="#fresh-balanced-list"')) {
+-        throw Error("Balanced columns did not import as a valid native list with its numbering and nested content");
+-      }
+       actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
+       const [listParent, listFollowing] = list?.innerBlocks ?? [];
+       const childList = listParent?.innerBlocks[0];
+@@ -600,6 +624,7 @@ assert.match(postID, /^\d+$/);
+       await wp.data.dispatch("core/editor").savePost();
+     });
+     await open();
++    await assertNativeBalancedEditorList("Edited first balanced native item");
+     const result = await page.evaluate(() => {
+       const blocks = wp.data.select("core/block-editor").getBlocks();
+       const image = blocks.find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
+diff --git a/tests/drupal/fresh_test.go b/tests/drupal/fresh_test.go
+index bf42e0f..95ef6b6 100644
+--- a/tests/drupal/fresh_test.go
++++ b/tests/drupal/fresh_test.go
+@@ -9,6 +9,7 @@ import (
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
++	"regexp"
+ 	"strconv"
+ 	"strings"
+ 	"testing"
+@@ -136,7 +137,7 @@ if (!NodeType::load('page')) {
+ Block::create(array('id'=>'studiora_fixture_title','status'=>TRUE,'theme'=>$theme,'region'=>'content',
+   'plugin'=>'page_title_block','weight'=>-10,'settings'=>array('id'=>'page_title_block','label_display'=>FALSE,'provider'=>'core')))->save();
+ $n = Node::create(array('type'=>'page','title'=>'Native Drupal fixture page','status'=>1,
+-  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme.','format'=>'basic_html')));
++  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme. <ol start="7"><li>Drupal native list item seven</li><li>Drupal native list item eight</li></ol>','format'=>'basic_html')));
+ $n->save();
+ \Drupal::configFactory()->getEditable('system.site')->set('page.front','/node/'.$n->id())->save();
+ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('uri'=>'entity:node/'.$n->id()),'menu_name'=>'main','enabled'=>TRUE))->save();
+@@ -171,6 +172,11 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 		t.Fatal("theme-only installation unexpectedly imported an authored balanced list")
+ 	}
+ 	t.Log("Drupal reported the authored balanced list at its design path and served native content without importing it.")
++	nativeList := regexp.MustCompile(`<ol\b[^>]*\bstart="7"[^>]*>\s*<li>\s*Drupal native list item seven\s*</li>\s*<li>\s*Drupal native list item eight\s*</li>\s*</ol>`)
++	if !nativeList.MatchString(page) {
++		t.Fatal("the theme must preserve the existing Drupal native ordered list, start number and item order")
++	}
++	t.Log("Drupal preserved the native ordered list and its numbering alongside the reported authored-list omission.")
+ 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
+ 		if !strings.Contains(page, marker) {
+ 			t.Errorf("rendered page lacks %q", marker)
