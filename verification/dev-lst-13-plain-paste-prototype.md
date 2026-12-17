@@ -2,7 +2,7 @@
 
 Independent first-stage prototype only, not product source or a new PR. Existing canvas and Inspector paste intentionally insert plain text in current editing field; leave that untouched. Put structured import behind an explicit list action with preview, editable native list insertion and one authored Undo. Do not silently convert normal paragraphs or bypass existing rich-text validation.
 
-The scoped plain recognition below preserves six levels, indent paths, accents and RTL text, sequential decimal ordering and explicit reversed start; dense and oversized or ambiguous input fails rather than truncating. Floor 1, 200 items, 64 KiB clipboard, 4 KiB per item. A marker glyph becomes the chosen design list style rather than literal text. Bullet-like normal prose, empty list, unsupported indentation/continuations, numbering skips, and mixed siblings are rejected. HTML-looking body text remains literal. Two files below passed Bun1.4.5 five tests (17 assertions), with the first red run used to prove four behaviors did not pass.
+The scoped plain recognition below preserves six levels, indent paths, accents and RTL text, sequential decimal ordering and explicit reversed start; dense and oversized or ambiguous input fails rather than truncating. Native numbering 1–999999, 200 items, 64 KiB clipboard, 4 KiB per item. A marker glyph becomes the chosen design list style rather than literal text. Bullet-like normal prose, empty list, unsupported indentation/continuations, numbering skips, and mixed siblings are rejected. HTML-looking body text remains literal. Two files below passed Bun1.4.5 five tests (18 assertions), with the first red run used to prove four behaviors did not pass.
 
 Next: recognize a separate bounded native HTML UL/OL fragment using an inert template and the same safe typed inline subset as the existing rich editor. Keep safe links, nesting, decimals and type rather than copying classes/attributes; reject inline-value overrides or unsupported structure explicitly instead of losing data. Word-specific paragraph list HTML or proprietary metadata are not covered yet; if plain text can be imported but loses rich metadata, name the plain option and let the author choose. Genuine Word/Docs/web paste fixtures, clipboard keyboard, exact fresh WordPress native editor valid blocks, actual scriptless RTL guest and Undo/reopen acceptance all required for full user story. No public artifact or release here.
 
@@ -27,7 +27,7 @@ export function plainList(raw: string): Result {
 
   const stack: Frame[] = [];
   for (const line of lines) {
-    const match = /^([ \t]*)(?:[-*•◦▪‣–]|([1-9][0-9]{0,8})[.)])[^\S\r\n]+(.+)$/u.exec(line);
+    const match = /^([ \t]*)(?:[-*•◦▪‣–]|([1-9][0-9]{0,5})[.)])[^\S\r\n]+(.+)$/u.exec(line);
     if (!match) return fail("shape");
     const text = match[3].trim();
     if (!text) return fail("shape");
@@ -99,6 +99,7 @@ test("limits all accepted input without truncating or inserting fake bullets int
   expect(plainList("- " + "é".repeat(2049))).toEqual({ ok: false, reason: "item" });
   expect(plainList(Array.from({ length: 201 }, () => "- text").join("\n"))).toEqual({ ok: false, reason: "count" });
   expect(plainList(Array.from({ length: 7 }, (_, i) => " ".repeat(i * 2) + "- nested").join("\n"))).toEqual({ ok: false, reason: "depth" });
+  expect(plainList("1234567. Above the native start bound")).toEqual({ ok: false, reason: "shape" });
   expect(plainList("• text\0hide")).toEqual({ ok: false, reason: "shape" });
 });
 
