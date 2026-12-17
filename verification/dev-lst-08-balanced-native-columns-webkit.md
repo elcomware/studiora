@@ -1,0 +1,5 @@
+# Balanced lists: actual WebKit editor and guest
+
+Exact staged source tree 01b3951266f6f48e553dfdbf324251334508ebf1, reproduced from the saved staged patch and corrected library parent 84cd2bb4a380860e8311d9cc29777c71e3841c78. Loaded a disposable checkout of the exact staging index; the only local runner change selected Playwright's actual WebKit 27.2 v2405/Desktop Safari in place of Chromium. Browser launched with signed Debian 13 GTK libraries; real Go bridge and export route remain unchanged.
+
+Actual WebKit passed the registered targeted scenario “balances native list columns and preserves nested reading order on phones” (1/1, 9.5s total, browser case 8.0s). Witness: real Editor selected 2/3/4 geometry, Undo/Redo, save/reopen, French Inspector without site translation; real scriptless native RTL guest with 4/2/1 columns, unfragmented nested item, actual link Tab order, original semantic start and reversal. Full suite/stock Drupal exact hosted receipts still required, no production alpha or release. Prior integrated Chromium and native stock WordPress proof is in verification/dev-lst-08-balanced-native-columns-proof.md.
