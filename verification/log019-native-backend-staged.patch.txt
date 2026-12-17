@@ -1,0 +1,1533 @@
+diff --git a/frontend/bindings/studiora/internal/presentation/desktop/models.ts b/frontend/bindings/studiora/internal/presentation/desktop/models.ts
+index d7e3004..553f662 100644
+--- a/frontend/bindings/studiora/internal/presentation/desktop/models.ts
++++ b/frontend/bindings/studiora/internal/presentation/desktop/models.ts
+@@ -71,4 +71,5 @@ export interface ShellInfo {
+      * Browser: no native folder dialog, so folders are typed as paths.
+      */
+     "browser": boolean;
++    "nativeWriter": boolean;
+ }
+diff --git a/frontend/src/studio/nativeCheckpointDriver.test.ts b/frontend/src/studio/nativeCheckpointDriver.test.ts
+new file mode 100644
+index 0000000..5b35991
+--- /dev/null
++++ b/frontend/src/studio/nativeCheckpointDriver.test.ts
+@@ -0,0 +1,86 @@
++import {expect,test} from "vitest";
++import {NativeCheckpointDriver,type Port,type Words} from "./nativeCheckpointDriver";
++
++const value=(text:string):Words=>({text,rich:`<strong>${text}</strong>`});
++function backend(){
++  const log:string[]=[];
++  let latest=0, confirmed=false, deferred:Promise<void>|undefined, ambiguous=false;
++  const port:Port={
++    begin:async()=>{log.push("begin");return "session";},
++    capture:async(_s,g,w)=>{
++      log.push(`capture:${g}:${w.text}`);
++      if(deferred)await deferred;
++      latest=g;
++      if(ambiguous){ambiguous=false;throw Error("transport interrupted after commit");}
++    },
++    list:async()=>latest?[{session:"session",generation:latest}]:[],
++    discard:async(_s,g)=>{
++      if(g!==latest)throw Error("stale");
++      log.push(`discard:${g}`);latest=0;
++    },
++    finishApplied:async(_s,g)=>{
++      log.push(`prove saved:${g}`);
++      if(!confirmed||g!==latest)throw Error("not yet on disk");
++      latest=0;
++    },
++  };
++  return {log,port,confirm:()=>{confirmed=true;},delay:(p:Promise<void>)=>{deferred=p;},ambiguous:()=>{ambiguous=true;}};
++}
++test("coalesces without keeping old text and does not make concurrent writes", async()=>{
++  const b=backend(),d=new NativeCheckpointDriver(b.port);
++  d.edit(value("one"),0);d.edit(value("two"),800);
++  await d.pump(2000);expect(b.log).toEqual([]);
++  await d.prepare();
++  let release!:()=>void;
++  b.delay(new Promise<void>(r=>{release=r;}));
++  const inFlight=d.pump(2800);
++  await Promise.resolve();
++  d.edit(value("three"),3000);
++  await d.pump(6000);
++  expect(b.log).toEqual(["begin","capture:1:two"]);
++  release();await inFlight;
++  await d.pump(6001);expect(b.log).toEqual(["begin","capture:1:two","capture:2:three"]);
++});
++test("cancel waits for a running commit and discards the exact recorded generation",async()=>{
++  const b=backend(),d=new NativeCheckpointDriver(b.port);
++  d.edit(value("one"),0);
++  await d.prepare();
++  let release!:()=>void;
++  b.delay(new Promise<void>(r=>{release=r;}));b.ambiguous();
++  const inFlight=d.pump(2000);await Promise.resolve();
++  d.cancel(2050);d.edit(value("never append"),2060);
++  await d.pump(2100);expect(b.log).toEqual(["begin","capture:1:one"]);
++  release();await inFlight;
++  await d.pump(2200);
++  expect(b.log).toEqual(["begin","capture:1:one","discard:1"]);
++  await d.pump(3000);expect(b.log[b.log.length - 1]).toBe("discard:1");
++});
++test("fast Apply forces a final checkpoint but clears only after primary save proof",async()=>{
++  const b=backend(),d=new NativeCheckpointDriver(b.port);
++  d.edit(value("final"),0);d.apply(500);
++  await d.pump(500);expect(b.log).toEqual(["begin","capture:1:final","prove saved:1"]);
++  await d.pump(550);expect(b.log).toHaveLength(3);
++  b.confirm();await d.pump(900);
++  expect(b.log).toEqual(["begin","capture:1:final","prove saved:1","prove saved:1"]);
++  await d.pump(2000);expect(b.log).toHaveLength(4);
++});
++test("failed autosave cannot loop forever or delete a valid local copy",async()=>{
++  const b=backend(),d=new NativeCheckpointDriver(b.port);
++  d.edit(value("held draft"),0);d.apply(500);
++  await d.pump(500);
++  await d.pump(16500);
++  expect(b.log).toEqual(["begin","capture:1:held draft","prove saved:1"]);
++  expect(await b.port.list()).toEqual([{session:"session",generation:1}]);
++});
++
++test("cancel during initial native acquisition does not create a draft",async()=>{
++  const b=backend();
++  let acquired!:(s:string)=>void;
++  b.port.begin=()=>new Promise<string>(r=>{acquired=r;});
++  const d=new NativeCheckpointDriver(b.port);
++  d.edit(value("should not be written"),0);
++  const first=d.pump(2000);d.cancel(2010);
++  acquired("session");await first;
++  expect(b.log).toEqual(["discard:0"]);
++  expect(d.settled).toBe(true);
++});
+diff --git a/frontend/src/studio/nativeCheckpointDriver.ts b/frontend/src/studio/nativeCheckpointDriver.ts
+new file mode 100644
+index 0000000..f4c40f5
+--- /dev/null
++++ b/frontend/src/studio/nativeCheckpointDriver.ts
+@@ -0,0 +1,121 @@
++export type Words = { text: string; rich: string };
++export type Port = {
++  begin(): Promise<string>;
++  capture(session: string, generation: number, words: Words): Promise<void>;
++  list(): Promise<{session: string; generation: number}[]>;
++  discard(session: string, generation: number): Promise<void>;
++  finishApplied(session: string, generation: number): Promise<void>;
++};
++
++const quiet = 2000, maxWait = 10000, retry = 2000, ackInterval = 250, ackLimit = 15000;
++type Phase = "writing" | "apply" | "cancel" | "done";
++type Pending = { first: number; last: number; value: Words };
++
++// One instance per native writer. The owner supplies a monotonic clock and
++// schedules pump calls off the input path. The port rechecks disk on commit.
++export class NativeCheckpointDriver {
++  #port: Port;
++  #phase: Phase = "writing";
++  #pending?: Pending;
++  #session?: string;
++  #opening?: Promise<string>;
++  #last = 0;
++  #generation = 0;
++  #waitUntil = 0;
++  #deadline = Infinity;
++  #running = false;
++
++  constructor(port: Port) { this.#port = port; }
++
++  // May be called eagerly while the modal's original node is still on disk.
++  prepare(): Promise<string> {
++    if (this.#session) return Promise.resolve(this.#session);
++    this.#opening ??= this.#port.begin().then(token => {
++      this.#session = token;
++      return token;
++    }).finally(() => { this.#opening = undefined; });
++    return this.#opening;
++  }
++
++  edit(words: Words, at: number) {
++    if (this.#phase !== "writing") return;
++    this.#pending = { first: this.#pending?.first ?? at, last: at, value: { ...words } };
++  }
++
++  apply(at: number) {
++    if (this.#phase !== "writing") return;
++    this.#phase = "apply";
++    this.#waitUntil = 0;
++    this.#deadline = at + ackLimit;
++  }
++
++  cancel(at: number) {
++    if (this.#phase !== "writing") return;
++    this.#phase = "cancel";
++    this.#pending = undefined;
++    this.#waitUntil = 0;
++    this.#deadline = at + ackLimit;
++  }
++
++  get settled() { return this.#phase === "done"; }
++
++  async pump(at: number): Promise<void> {
++    if (this.#running || this.#phase === "done" || at < this.#waitUntil) return;
++    if (at >= this.#deadline) {
++      // An invalid/conflicted/slow save is not permission to erase a draft.
++      this.#phase = "done";
++      return;
++    }
++    const due = this.#phase !== "writing" ||
++      (this.#pending && at >= Math.min(this.#pending.last + quiet, this.#pending.first + maxWait));
++    if (!due) return;
++    if (!this.#session && !this.#opening && !this.#pending) {
++      this.#phase = "done";
++      return;
++    }
++
++    this.#running = true;
++    try {
++      const session = this.#session ?? await this.prepare();
++      if (this.#phase === "cancel") {
++        // A failed response may hide a committed write. Discover the exact
++        // generation before removing; a stale clear never guesses.
++        const entries = await this.#port.list();
++        const found = entries.find(entry => entry.session === session);
++        await this.#port.discard(session, found?.generation ?? 0);
++        this.#phase = "done";
++        return;
++      }
++
++      const pending = this.#pending;
++      if (pending) {
++        this.#pending = undefined;
++        const generation = ++this.#generation;
++        try {
++          await this.#port.capture(session, generation, pending.value);
++          this.#last = generation;
++        } catch {
++          // Retain newer edits in preference to retrying the older copy.
++          if ((this.#phase as Phase) !== "cancel") {
++            this.#pending ??= pending;
++            this.#waitUntil = at + retry;
++          }
++          return;
++        }
++      }
++      if (this.#phase === "apply" && !this.#pending) {
++        try {
++          if (this.#last) await this.#port.finishApplied(session, this.#last);
++          else await this.#port.discard(session, 0);
++          this.#phase = "done";
++        } catch {
++          this.#waitUntil = at + ackInterval;
++        }
++      }
++    } catch {
++      this.#waitUntil = at + retry;
++    } finally {
++      this.#running = false;
++    }
++  }
++}
+diff --git a/internal/adapters/writercheckpoint/store.go b/internal/adapters/writercheckpoint/store.go
+new file mode 100644
+index 0000000..bf5e99b
+--- /dev/null
++++ b/internal/adapters/writercheckpoint/store.go
+@@ -0,0 +1,231 @@
++// Package writercheckpoint stores short-lived editing copies in app config.
++// Its per-project namespace cannot be a project, export or preview path.
++package writercheckpoint
++
++import (
++	"crypto/rand"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"io"
++	"io/fs"
++	"os"
++	"runtime"
++	"strings"
++	"sync"
++
++	"studiora/internal/domain/design"
++)
++
++const limit = 512 << 10
++
++var ErrChanged = errors.New("writer checkpoint generation changed")
++
++type Store struct {
++	Dir string
++	mu  sync.Mutex
++}
++
++func private(info fs.FileInfo) bool {
++	return runtime.GOOS == "windows" || info.Mode().Perm()&0077 == 0
++}
++
++func (s *Store) project(key string, create bool) (*os.Root, error) {
++	b, err := hex.DecodeString(key)
++	if err != nil || len(b) != 32 || hex.EncodeToString(b) != key {
++		return nil, design.ErrWriterCheckpoint
++	}
++	if create {
++		if err := os.MkdirAll(s.Dir, 0700); err != nil {
++			return nil, err
++		}
++	}
++	info, err := os.Lstat(s.Dir)
++	if err != nil {
++		return nil, err
++	}
++	if !info.IsDir() || !private(info) {
++		return nil, design.ErrWriterCheckpoint
++	}
++	root, err := os.OpenRoot(s.Dir)
++	if err != nil {
++		return nil, err
++	}
++	defer root.Close()
++	if create {
++		if err = root.Mkdir(key, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
++			return nil, err
++		}
++	}
++	info, err = root.Lstat(key)
++	if err != nil {
++		return nil, err
++	}
++	if !info.IsDir() || !private(info) {
++		return nil, design.ErrWriterCheckpoint
++	}
++	return root.OpenRoot(key)
++}
++
++func leaf(session string) (string, error) {
++	if len(session) != 26 {
++		return "", design.ErrWriterCheckpoint
++	}
++	for _, letter := range session {
++		if !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", letter) {
++			return "", design.ErrWriterCheckpoint
++		}
++	}
++	return session + ".json", nil
++}
++
++func read(root *os.Root, name string) (design.WriterCheckpoint, error) {
++	var record design.WriterCheckpoint
++	info, err := root.Lstat(name)
++	if err != nil {
++		return record, err
++	}
++	if !info.Mode().IsRegular() || !private(info) || info.Size() > limit {
++		return record, design.ErrWriterCheckpoint
++	}
++	f, err := root.Open(name)
++	if err != nil {
++		return record, err
++	}
++	defer f.Close()
++	body, err := io.ReadAll(io.LimitReader(f, limit+1))
++	if err != nil {
++		return record, err
++	}
++	if len(body) > limit || json.Unmarshal(body, &record) != nil || record.Validate() != nil {
++		return design.WriterCheckpoint{}, design.ErrWriterCheckpoint
++	}
++	return record, nil
++}
++
++func (s *Store) Read(key, session string) (design.WriterCheckpoint, error) {
++	name, err := leaf(session)
++	if err != nil {
++		return design.WriterCheckpoint{}, err
++	}
++	root, err := s.project(key, false)
++	if err != nil {
++		return design.WriterCheckpoint{}, err
++	}
++	defer root.Close()
++	return read(root, name)
++}
++func (s *Store) List(key string) ([]design.WriterCopy, error) {
++	out := []design.WriterCopy{}
++	root, err := s.project(key, false)
++	if errors.Is(err, fs.ErrNotExist) {
++		return out, nil
++	}
++	if err != nil {
++		return nil, err
++	}
++	defer root.Close()
++	names, err := fs.ReadDir(root.FS(), ".")
++	if err != nil {
++		return nil, err
++	}
++	for _, f := range names {
++		session, ok := strings.CutSuffix(f.Name(), ".json")
++		if !ok {
++			continue
++		}
++		if _, err := leaf(session); err != nil {
++			continue
++		}
++		record, err := read(root, f.Name())
++		if err != nil {
++			continue
++		}
++		out = append(out, design.WriterCopy{Session: session, Generation: record.Generation})
++	}
++	return out, nil
++}
++func (s *Store) Put(key, session string, r design.WriterCheckpoint) error {
++	name, err := leaf(session)
++	if err != nil {
++		return err
++	}
++	if err = r.Validate(); err != nil {
++		return err
++	}
++	data, err := json.Marshal(r)
++	if err != nil {
++		return err
++	}
++	if len(data) > limit {
++		return design.ErrWriterCheckpoint
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	root, err := s.project(key, true)
++	if err != nil {
++		return err
++	}
++	defer root.Close()
++	previous, err := read(root, name)
++	if err == nil && previous.Generation >= r.Generation {
++		return ErrChanged
++	}
++	if err != nil && !errors.Is(err, fs.ErrNotExist) {
++		return err
++	}
++	temp := ".pending-" + rand.Text()
++	f, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
++	if err != nil {
++		return err
++	}
++	defer root.Remove(temp)
++	_, writeErr := f.Write(data)
++	if writeErr == nil {
++		writeErr = f.Sync()
++	}
++	if err = errors.Join(writeErr, f.Close()); err != nil {
++		return err
++	}
++	if err = root.Rename(temp, name); err != nil {
++		return err
++	}
++	return syncDir(root)
++}
++func (s *Store) Clear(key, session string, generation uint64) error {
++	name, err := leaf(session)
++	if err != nil {
++		return err
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	root, err := s.project(key, false)
++	if err != nil {
++		return err
++	}
++	defer root.Close()
++	record, err := read(root, name)
++	if err != nil {
++		return err
++	}
++	if record.Generation != generation {
++		return ErrChanged
++	}
++	if err = root.Remove(name); err != nil {
++		return err
++	}
++	return syncDir(root)
++}
++func syncDir(root *os.Root) error {
++	// Windows file flushing is still used above. Directory Sync is not
++	// portable there; this does not certify power-loss durability on Windows.
++	if runtime.GOOS == "windows" {
++		return nil
++	}
++	f, err := root.Open(".")
++	if err != nil {
++		return err
++	}
++	defer f.Close()
++	return f.Sync()
++}
+diff --git a/internal/adapters/writercheckpoint/store_test.go b/internal/adapters/writercheckpoint/store_test.go
+new file mode 100644
+index 0000000..dabf0a3
+--- /dev/null
++++ b/internal/adapters/writercheckpoint/store_test.go
+@@ -0,0 +1,102 @@
++package writercheckpoint
++
++import (
++	"crypto/rand"
++	"errors"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"reflect"
++	"runtime"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++const demoKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
++const otherKey = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
++
++func writing(g uint64) design.WriterCheckpoint {
++	return design.WriterCheckpoint{Schema: 1, Generation: g, Anchor: design.WriterAnchor{Path: "page:p/0", Revision: 2, Digest: demoKey, Shape: otherKey},
++		Plain: "Stored only on this computer", Rich: "Stored <strong>only</strong> on this computer"}
++}
++func TestPersistsOneOwnerOnlySlotAcrossOpen(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "private")
++	s := &Store{Dir: path}
++	if list, err := s.List(demoKey); err != nil || len(list) != 0 {
++		t.Fatalf("uninitialized read: %v %v", list, err)
++	}
++	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("list initialized on disk: %v", err)
++	}
++	id := rand.Text()
++	for _, g := range []uint64{1, 3, 5} {
++		if err := s.Put(demoKey, id, writing(g)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	folder := filepath.Join(path, demoKey)
++	entries, err := os.ReadDir(folder)
++	if err != nil || len(entries) != 1 {
++		t.Fatalf("wanted 1 recovery entry: %v %v", entries, err)
++	}
++	f, err := entries[0].Info()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if runtime.GOOS != "windows" && f.Mode().Perm() != 0600 {
++		t.Fatalf("permissions: %v", f.Mode())
++	}
++	copy := &Store{Dir: path}
++	saved, err := copy.Read(demoKey, id)
++	if err != nil || !reflect.DeepEqual(saved, writing(5)) {
++		t.Fatalf("reopen: %+v %v", saved, err)
++	}
++	list, err := copy.List(demoKey)
++	if err != nil || !reflect.DeepEqual(list, []design.WriterCopy{{Session: id, Generation: 5}}) {
++		t.Fatalf("metadata: %+v %v", list, err)
++	}
++	if _, err = copy.Read(otherKey, id); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("wrong project can read slot: %v", err)
++	}
++	if err = copy.Clear(demoKey, id, 3); err == nil {
++		t.Fatal("stale clear accepted")
++	}
++	if err = copy.Put(demoKey, id, writing(4)); err == nil {
++		t.Fatal("stale write accepted")
++	}
++	if err = copy.Clear(demoKey, id, 5); err != nil {
++		t.Fatal(err)
++	}
++	if _, err = copy.Read(demoKey, id); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("did not discard exact copy: %v", err)
++	}
++}
++func TestRefusesTraversalUnsafeRichAndUntrustedOnDiskBytes(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "private")
++	s := &Store{Dir: path}
++	id := rand.Text()
++	good := writing(1)
++	if err := s.Put(demoKey, id, good); err != nil {
++		t.Fatal(err)
++	}
++	if err := s.Put("../outside", id, writing(2)); err == nil {
++		t.Fatal("malformed namespace accepted")
++	}
++	bad := writing(2)
++	bad.Rich = "<div>Stored only on this computer</div>"
++	if err := s.Put(demoKey, id, bad); err == nil {
++		t.Fatal("malformed writing accepted")
++	}
++	if got, err := s.Read(demoKey, id); err != nil || !reflect.DeepEqual(got, good) {
++		t.Fatalf("bad write affected primary copy: %v %v", got, err)
++	}
++	broken := rand.Text()
++	if err := os.WriteFile(filepath.Join(path, demoKey, broken+".json"), []byte(strings.Repeat("x", 513<<10)), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if list, err := s.List(demoKey); err != nil || len(list) != 1 || list[0].Session != id {
++		t.Fatalf("damaged slot leaked into metadata %v %v", list, err)
++	}
++}
+diff --git a/internal/application/studio/writer_checkpoints.go b/internal/application/studio/writer_checkpoints.go
+new file mode 100644
+index 0000000..b941e6e
+--- /dev/null
++++ b/internal/application/studio/writer_checkpoints.go
+@@ -0,0 +1,183 @@
++package studio
++
++import (
++	"context"
++	"crypto/rand"
++	"crypto/sha256"
++	"encoding/hex"
++	"errors"
++	"io/fs"
++	"path/filepath"
++	"sync"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++var ErrWriterSession = errors.New("invalid writer session")
++var ErrWriterNotApplied = errors.New("writer checkpoint is not on disk")
++
++// WriterStore keeps editor-only data outside project and export files.
++type WriterStore interface {
++	Put(string, string, design.WriterCheckpoint) error
++	Read(string, string) (design.WriterCheckpoint, error)
++	List(string) ([]design.WriterCopy, error)
++	Clear(string, string, uint64) error
++}
++type writerSession struct {
++	key    string
++	anchor design.WriterAnchor
++}
++
++// WriterCheckpoints serializes capture and confirmed discard for an active
++// native session. A reopened process may review old private copies, but can
++// never use an old session id to create or resurrect a checkpoint.
++type WriterCheckpoints struct {
++	Studio   *Service
++	Storage  WriterStore
++	mu       sync.Mutex
++	sessions map[string]writerSession
++}
++
++func (w *WriterCheckpoints) workspace(ctx context.Context, id string) (string, project.Layout, error) {
++	if w.Studio == nil || w.Storage == nil {
++		return "", project.Layout{}, ErrWriterSession
++	}
++	dir, ok := w.Studio.Dir(id)
++	if !ok {
++		return "", project.Layout{}, ErrWriterSession
++	}
++	absolute, err := filepath.Abs(dir)
++	if err != nil {
++		return "", project.Layout{}, err
++	}
++	canonical, err := filepath.EvalSymlinks(absolute)
++	if err != nil {
++		return "", project.Layout{}, err
++	}
++	m, err := w.Studio.Store.Load(ctx, canonical)
++	if err != nil {
++		return "", project.Layout{}, err
++	}
++	if m.ID != id || !m.Kind.HasDesign() {
++		return "", project.Layout{}, ErrWriterSession
++	}
++	key := sha256.Sum256([]byte(id + "\x00" + canonical))
++	return hex.EncodeToString(key[:]), project.Layout{Root: canonical}, nil
++}
++
++func (w *WriterCheckpoints) Begin(ctx context.Context, id, path string, revision int, original design.Node) (string, error) {
++	key, location, err := w.workspace(ctx, id)
++	if err != nil {
++		return "", err
++	}
++	doc, err := w.Studio.Designs.LoadDesign(ctx, location)
++	if err != nil {
++		return "", err
++	}
++	anchor, err := doc.WriterAnchor(path)
++	if err != nil {
++		return "", err
++	}
++	if !anchor.MatchesSource(revision, original) {
++		return "", ErrWriterSession
++	}
++	token := rand.Text()
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	if w.sessions == nil {
++		w.sessions = make(map[string]writerSession)
++	}
++	w.sessions[token] = writerSession{key: key, anchor: anchor}
++	return token, nil
++}
++
++func (w *WriterCheckpoints) Capture(session string, generation uint64, plain, rich string) error {
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	s, ok := w.sessions[session]
++	if !ok {
++		return ErrWriterSession
++	}
++	record := design.WriterCheckpoint{Schema: 1, Generation: generation, Anchor: s.anchor, Plain: plain, Rich: rich}
++	if err := record.Validate(); err != nil {
++		return err
++	}
++	return w.Storage.Put(s.key, session, record)
++}
++
++func (w *WriterCheckpoints) List(ctx context.Context, id string) ([]design.WriterCopy, error) {
++	key, _, err := w.workspace(ctx, id)
++	if err != nil {
++		return nil, err
++	}
++	return w.Storage.List(key)
++}
++func (w *WriterCheckpoints) Review(ctx context.Context, id, session string, generation uint64) (design.WriterReview, error) {
++	key, location, err := w.workspace(ctx, id)
++	if err != nil {
++		return design.WriterReview{}, err
++	}
++	record, err := w.Storage.Read(key, session)
++	if err != nil {
++		return design.WriterReview{}, err
++	}
++	if record.Generation != generation {
++		return design.WriterReview{}, ErrWriterSession
++	}
++	doc, err := w.Studio.Designs.LoadDesign(ctx, location)
++	if err != nil {
++		return design.WriterReview{}, err
++	}
++	return doc.ReviewWriterCheckpoint(record)
++}
++
++func (w *WriterCheckpoints) Discard(ctx context.Context, id, session string, generation uint64) error {
++	key, _, err := w.workspace(ctx, id)
++	if err != nil {
++		return err
++	}
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	active, ok := w.sessions[session]
++	if ok && active.key != key {
++		return ErrWriterSession
++	}
++	err = w.Storage.Clear(key, session, generation)
++	if err == nil || (errors.Is(err, fs.ErrNotExist) && ok && generation == 0) {
++		delete(w.sessions, session)
++		return nil
++	}
++	return err
++}
++
++func (w *WriterCheckpoints) FinishApplied(ctx context.Context, id, session string, generation uint64) error {
++	key, location, err := w.workspace(ctx, id)
++	if err != nil {
++		return err
++	}
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	if active, ok := w.sessions[session]; ok && active.key != key {
++		return ErrWriterSession
++	}
++	record, err := w.Storage.Read(key, session)
++	if err != nil {
++		return err
++	}
++	if record.Generation != generation {
++		return ErrWriterSession
++	}
++	doc, err := w.Studio.Designs.LoadDesign(ctx, location)
++	if err != nil {
++		return err
++	}
++	if !doc.AppliedWriterCheckpoint(record) {
++		return ErrWriterNotApplied
++	}
++	if err = w.Storage.Clear(key, session, generation); err != nil {
++		return err
++	}
++	delete(w.sessions, session)
++	return nil
++}
+diff --git a/internal/application/studio/writer_checkpoints_test.go b/internal/application/studio/writer_checkpoints_test.go
+new file mode 100644
+index 0000000..879925e
+--- /dev/null
++++ b/internal/application/studio/writer_checkpoints_test.go
+@@ -0,0 +1,188 @@
++package studio
++
++import (
++	"errors"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++type writerFixtureStore map[string]map[string]design.WriterCheckpoint
++
++func (f writerFixtureStore) Put(key, session string, r design.WriterCheckpoint) error {
++	if f[key] == nil {
++		f[key] = map[string]design.WriterCheckpoint{}
++	}
++	if f[key][session].Generation >= r.Generation {
++		return ErrWriterSession
++	}
++	f[key][session] = r
++	return nil
++}
++func (f writerFixtureStore) Read(key, session string) (design.WriterCheckpoint, error) {
++	r, ok := f[key][session]
++	if !ok {
++		return r, fs.ErrNotExist
++	}
++	return r, nil
++}
++func (f writerFixtureStore) List(key string) ([]design.WriterCopy, error) {
++	out := []design.WriterCopy{}
++	for s, r := range f[key] {
++		out = append(out, design.WriterCopy{Session: s, Generation: r.Generation})
++	}
++	return out, nil
++}
++func (f writerFixtureStore) Clear(key, session string, expected uint64) error {
++	r, err := f.Read(key, session)
++	if err != nil {
++		return err
++	}
++	if r.Generation != expected {
++		return ErrWriterSession
++	}
++	delete(f[key], session)
++	return nil
++}
++
++func seedWriter(t *testing.T) (*WriterCheckpoints, string, string, string) {
++	t.Helper()
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	d := *w.Design
++	d.Pages[0].Nodes = append([]design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Original text"}}}, d.Pages[0].Nodes...)
++	if _, err = e.studio.SaveDesign(ctx, dir, d); err != nil {
++		t.Fatal(err)
++	}
++	return &WriterCheckpoints{Studio: e.studio, Storage: writerFixtureStore{}}, dir, w.Manifest.ID, "page:" + d.Pages[0].ID + "/0"
++}
++func startCheckpoint(t *testing.T, w *WriterCheckpoints, id, path string) string {
++	t.Helper()
++	dir, _ := w.Studio.Dir(id)
++	d, err := w.Studio.Designs.LoadDesign(ctx, project.Layout{Root: dir})
++	if err != nil {
++		t.Fatal(err)
++	}
++	session, err := w.Begin(ctx, id, path, d.Revision, d.Pages[0].Nodes[0])
++	if err != nil || session == "" {
++		t.Fatalf("begin: %q %v", session, err)
++	}
++	if err = w.Capture(session, 1, "Private words", "<strong>Private</strong> words"); err != nil {
++		t.Fatal(err)
++	}
++	return session
++}
++func TestWriterCheckpointServiceReviewsWithoutWritingAndClearsOnlyAfterSave(t *testing.T) {
++	w, dir, id, path := seedWriter(t)
++	session := startCheckpoint(t, w, id, path)
++	primary := filepath.Join(dir, project.DesignFile)
++	before, err := os.ReadFile(primary)
++	if err != nil {
++		t.Fatal(err)
++	}
++	other := newEnv()
++	if _, err = other.studio.Load(ctx, dir); err != nil {
++		t.Fatal(err)
++	}
++	reopened := &WriterCheckpoints{Studio: other.studio, Storage: w.Storage}
++	list, err := reopened.List(ctx, id)
++	if err != nil || len(list) != 1 || list[0].Session != session {
++		t.Fatalf("discovery after reopening: %+v %v", list, err)
++	}
++	if err = reopened.FinishApplied(ctx, id, session, 1); !errors.Is(err, ErrWriterNotApplied) {
++		t.Fatalf("cleared before disk ack: %v", err)
++	}
++	review, err := reopened.Review(ctx, id, session, 1)
++	if err != nil || review.Design == nil || review.Design.Pages[0].Nodes[0].Prop("rich") != "<strong>Private</strong> words" {
++		t.Fatalf("preview: %+v %v", review, err)
++	}
++	if raw, err := os.ReadFile(primary); err != nil || string(raw) != string(before) {
++		t.Fatal("recovery review wrote primary")
++	}
++	if _, err = other.studio.SaveDesign(ctx, dir, *review.Design); err != nil {
++		t.Fatal(err)
++	}
++	if err = reopened.FinishApplied(ctx, id, session, 1); err != nil {
++		t.Fatalf("after confirmed save: %v", err)
++	}
++	if list, err = reopened.List(ctx, id); err != nil || len(list) != 0 {
++		t.Fatalf("applied checkpoint not removed: %+v %v", list, err)
++	}
++}
++func TestWriterCheckpointServiceIsolatesCopiedProjectAndRejectsLateInput(t *testing.T) {
++	w, dir, id, path := seedWriter(t)
++	session := startCheckpoint(t, w, id, path)
++	if err := w.Capture(session, 2, "Updated words", ""); err != nil {
++		t.Fatal(err)
++	}
++	copyDir := filepath.Join(t.TempDir(), "copied")
++	if err := os.CopyFS(copyDir, os.DirFS(dir)); err != nil {
++		t.Fatal(err)
++	}
++	copied := newEnv()
++	if _, err := copied.studio.Load(ctx, copyDir); err != nil {
++		t.Fatal(err)
++	}
++	isolated := &WriterCheckpoints{Studio: copied.studio, Storage: w.Storage}
++	if found, err := isolated.List(ctx, id); err != nil || len(found) != 0 {
++		t.Fatalf("copy reused private journal: %+v %v", found, err)
++	}
++	if _, err := isolated.Review(ctx, id, session, 2); err == nil {
++		t.Fatal("copy could read original journal")
++	}
++	if err := w.Discard(ctx, id, session, 1); err == nil {
++		t.Fatal("stale generation was allowed to discard newer words")
++	}
++	if err := w.Discard(ctx, id, session, 2); err != nil {
++		t.Fatal(err)
++	}
++	if err := w.Capture(session, 3, "late input", ""); !errors.Is(err, ErrWriterSession) {
++		t.Fatalf("discarded session accepted late input: %v", err)
++	}
++}
++func TestWriterCheckpointServiceRefusesUnknownWorkspaceAndKeepsStaleTextCopyOnly(t *testing.T) {
++	w, dir, id, path := seedWriter(t)
++	if _, err := w.Begin(ctx, "not-open", path, 0, design.Node{}); err == nil {
++		t.Fatal("unopened workspace accepted")
++	}
++	session := startCheckpoint(t, w, id, path)
++	active, err := w.Studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	active.Design.Pages[0].Nodes[0].Props["text"] = "Another editor"
++	if _, err = w.Studio.SaveDesign(ctx, dir, *active.Design); err != nil {
++		t.Fatal(err)
++	}
++	review, err := w.Review(ctx, id, session, 1)
++	if err != nil || review.Design != nil || review.Plain != "Private words" {
++		t.Fatalf("stale target was not copy-only: %+v %v", review, err)
++	}
++	if err = w.FinishApplied(ctx, id, session, 1); !errors.Is(err, ErrWriterNotApplied) {
++		t.Fatalf("foreign save cleared checkpoint: %v", err)
++	}
++}
++
++func TestWriterCheckpointServiceDoesNotAnchorToUnsavedOrStaleWriter(t *testing.T) {
++	w, dir, id, path := seedWriter(t)
++	d, err := w.Studio.Designs.LoadDesign(ctx, project.Layout{Root: dir})
++	if err != nil {
++		t.Fatal(err)
++	}
++	original := d.Pages[0].Nodes[0]
++	if _, err := w.Begin(ctx, id, path, d.Revision+1, original); !errors.Is(err, ErrWriterSession) {
++		t.Fatalf("opened on unsaved revision: %v", err)
++	}
++	original.Props = map[string]string{"text": "Different unsaved paragraph"}
++	if _, err := w.Begin(ctx, id, path, d.Revision, original); !errors.Is(err, ErrWriterSession) {
++		t.Fatalf("opened on a different node: %v", err)
++	}
++}
+diff --git a/internal/bootstrap/bootstrap.go b/internal/bootstrap/bootstrap.go
+index 87b0771..5cf843b 100644
+--- a/internal/bootstrap/bootstrap.go
++++ b/internal/bootstrap/bootstrap.go
+@@ -26,6 +26,7 @@ import (
+ 	"studiora/internal/adapters/targets/woocommerce"
+ 	"studiora/internal/adapters/targets/wordpress"
+ 	"studiora/internal/adapters/targets/wordpress/playground"
++	"studiora/internal/adapters/writercheckpoint"
+ 	"studiora/internal/application/projects"
+ 	"studiora/internal/application/studio"
+ 	"studiora/internal/presentation/desktop"
+@@ -69,11 +70,12 @@ func DefaultPaths() (Paths, error) {
+ // Services is the wired object graph, separate from Wails so it can be
+ // built and tested headless.
+ type Services struct {
+-	stopOnce sync.Once
+-	API      *desktop.API
+-	Preview  desktop.PreviewHandler
+-	Starters desktop.StarterPreviewHandler
+-	Targets  *registry.Registry
++	stopOnce     sync.Once
++	API          *desktop.API
++	Preview      desktop.PreviewHandler
++	Starters     desktop.StarterPreviewHandler
++	Targets      *registry.Registry
++	NativeWriter *studio.WriterCheckpoints
+ 	// Runtimes are stopped on shutdown.
+ 	Runtimes []interface{ StopAll(context.Context) error }
+ 	// CompanionDir is the extracted companion plugin (WordPress target).
+@@ -131,7 +133,9 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
+ 	}
+ 	return &Services{
+ 		API: api, Preview: desktop.PreviewHandler{Studio: studioSvc}, Starters: desktop.StarterPreviewHandler{Projects: projectSvc},
+-		Targets:      targets,
++		Targets: targets,
++		NativeWriter: &studio.WriterCheckpoints{Studio: studioSvc,
++			Storage: &writercheckpoint.Store{Dir: filepath.Join(p.Config, "writer-recovery")}},
+ 		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime},
+ 		CompanionDir: companionDir,
+ 	}, nil
+diff --git a/internal/bootstrap/wails.go b/internal/bootstrap/wails.go
+index 3a33e9b..3a641ab 100644
+--- a/internal/bootstrap/wails.go
++++ b/internal/bootstrap/wails.go
+@@ -24,6 +24,17 @@ func init() {
+ 	application.RegisterEvent[int](nativeShutdownEvent)
+ }
+ 
++// checkpointBindings never exposes native draft APIs through the server
++// shell or the HTTP test bridge for the shared editor service.
++func checkpointBindings(s *Services, browser bool) []application.Service {
++	services := []application.Service{application.NewService(s.API)}
++	s.API.NativeWriter = !browser && s.NativeWriter != nil
++	if s.API.NativeWriter {
++		services = append(services, application.NewService(s.NativeWriter))
++	}
++	return services
++}
++
+ // Run builds the app and blocks until it quits.
+ //
+ // The app has one window (ADR 0010): the project list and Studio take turns
+@@ -48,7 +59,7 @@ func Run(assets fs.FS) error {
+ 	opts := application.Options{
+ 		Name:        "Studiora",
+ 		Description: "Visual site, theme and plugin builder for any CMS",
+-		Services:    []application.Service{application.NewService(svc.API)},
++		Services:    checkpointBindings(svc, browserShell),
+ 		Assets:      application.AssetOptions{Handler: svc.Handler(application.AssetFileServerFS(assets))},
+ 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+ 		OnShutdown:  svc.Shutdown,
+diff --git a/internal/bootstrap/writer_checkpoints_test.go b/internal/bootstrap/writer_checkpoints_test.go
+new file mode 100644
+index 0000000..ceb8591
+--- /dev/null
++++ b/internal/bootstrap/writer_checkpoints_test.go
+@@ -0,0 +1,151 @@
++package bootstrap
++
++import (
++	"archive/zip"
++	"context"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"studiora/internal/application/projects"
++	"studiora/internal/application/studio"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/presentation/httpbridge"
++)
++
++func TestNativeWriterBindingDoesNotExistInBrowserShell(t *testing.T) {
++	root := t.TempDir()
++	svc, err := Build(Paths{Config: filepath.Join(root, "cfg"), Cache: filepath.Join(root, "cache")}, nopUI{}, nopUI{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer svc.Shutdown()
++	found := func(browser bool) bool {
++		for _, bound := range checkpointBindings(svc, browser) {
++			if journal, ok := bound.Instance().(*studio.WriterCheckpoints); ok && journal != nil {
++				return true
++			}
++		}
++		return false
++	}
++	if !found(false) || !svc.API.Shell().NativeWriter || found(true) || svc.API.Shell().NativeWriter {
++		t.Fatal("private writer must be bound only in the native app")
++	}
++	bridge := httpbridge.New(svc.API)
++	listID := httpbridge.ID("studiora/internal/application/studio.WriterCheckpoints.List")
++	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/call/%d", listID), strings.NewReader(`["p_demo"]`))
++	res := httptest.NewRecorder()
++	bridge.ServeHTTP(res, req)
++	if res.Code != http.StatusNotFound {
++		t.Fatalf("browser test bridge can call private writer: %d", res.Code)
++	}
++}
++func TestNativeWriterCheckpointConfiguredOutsideProjectAndCannotEnterWordPressExport(t *testing.T) {
++	root := t.TempDir()
++	cfg := filepath.Join(root, "cfg")
++	ctx := context.Background()
++	svc, err := Build(Paths{Config: cfg, Cache: filepath.Join(root, "cache")}, nopUI{}, nopUI{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer svc.Shutdown()
++	var journal *studio.WriterCheckpoints
++	for _, bound := range checkpointBindings(svc, false) {
++		if v, ok := bound.Instance().(*studio.WriterCheckpoints); ok {
++			journal = v
++		}
++	}
++	if journal == nil {
++		t.Fatal("native writer recovery not wired")
++	}
++	sum, err := svc.API.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Isolated writer test", Target: "wordpress", StarterID: "simple", ParentDir: root})
++	if err != nil {
++		t.Fatal(err)
++	}
++	ws, err := svc.API.LoadWorkspace(ctx, sum.Dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	d := *ws.Design
++	d.Pages[0].Nodes = append([]design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Original"}}}, d.Pages[0].Nodes...)
++	saved, err := svc.API.SaveDesign(ctx, sum.Dir, d)
++	if err != nil || !saved.Saved {
++		t.Fatalf("could not seed the project: %v", err)
++	}
++	primary := filepath.Join(sum.Dir, project.DesignFile)
++	initial, err := os.ReadFile(primary)
++	if err != nil {
++		t.Fatal(err)
++	}
++	projectID := ws.Manifest.ID
++	session, err := journal.Begin(ctx, projectID, "page:"+d.Pages[0].ID+"/0", saved.Design.Revision, saved.Design.Pages[0].Nodes[0])
++	if err != nil {
++		t.Fatal(err)
++	}
++	secret := "Synthetic unsaved words kept outside all public exports"
++	if err = journal.Capture(session, 1, secret, secret); err != nil {
++		t.Fatal(err)
++	}
++	list, err := journal.List(ctx, projectID)
++	if err != nil || len(list) != 1 {
++		t.Fatalf("list: %v %v", list, err)
++	}
++	raw, _ := json.Marshal(list)
++	if strings.Contains(string(raw), secret) {
++		t.Fatal("metadata exposed the writer body")
++	}
++	second, err := Build(Paths{Config: cfg, Cache: filepath.Join(root, "cache")}, nopUI{}, nopUI{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer second.Shutdown()
++	if _, err = second.API.LoadWorkspace(ctx, sum.Dir); err != nil {
++		t.Fatal(err)
++	}
++	for _, bound := range checkpointBindings(second, false) {
++		if v, ok := bound.Instance().(*studio.WriterCheckpoints); ok {
++			journal = v
++		}
++	}
++	reviewed, err := journal.Review(ctx, projectID, session, 1)
++	if err != nil || reviewed.Design == nil || reviewed.Design.Pages[0].Nodes[0].Prop("text") != secret {
++		t.Fatalf("reopen/review: %v", err)
++	}
++	if after, err := os.ReadFile(primary); err != nil || string(initial) != string(after) {
++		t.Fatal("review wrote the primary")
++	}
++	result, err := second.API.ExportAs(ctx, sum.Dir, "wordpress")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(result.Artifacts) < 2 {
++		t.Fatal("WordPress content export unavailable")
++	}
++	for _, file := range result.Artifacts {
++		archive, err := zip.OpenReader(file.Path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		for _, entry := range archive.File {
++			r, err := entry.Open()
++			if err != nil {
++				archive.Close()
++				t.Fatal(err)
++			}
++			b, err := io.ReadAll(r)
++			r.Close()
++			if err != nil || strings.Contains(string(b), secret) {
++				archive.Close()
++				t.Fatalf("private words in output %s: %v", entry.Name, err)
++			}
++		}
++		archive.Close()
++	}
++}
+diff --git a/internal/domain/design/writer_checkpoint.go b/internal/domain/design/writer_checkpoint.go
+new file mode 100644
+index 0000000..6a343ea
+--- /dev/null
++++ b/internal/domain/design/writer_checkpoint.go
+@@ -0,0 +1,212 @@
++package design
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"maps"
++	"strconv"
++	"strings"
++)
++
++// Writer checkpoints are local recovery data, never a Design field.
++var ErrWriterCheckpoint = errors.New("invalid writer checkpoint")
++
++type WriterAnchor struct {
++	Path     string `json:"path"`
++	Revision int    `json:"revision"`
++	Digest   string `json:"digest"`
++	Shape    string `json:"shape"`
++}
++type WriterCheckpoint struct {
++	Schema     int          `json:"schema"`
++	Generation uint64       `json:"generation"`
++	Anchor     WriterAnchor `json:"anchor"`
++	Plain      string       `json:"plain"`
++	Rich       string       `json:"rich"`
++}
++type WriterReview struct {
++	// Plain is always available to copy for a valid checkpoint. A nil Design
++	// means the positional target cannot safely be proven unchanged.
++	Plain  string    `json:"plain"`
++	Design *Document `json:"design,omitempty"`
++}
++
++func writerPath(path string) (scope, id string, indexes []int, ok bool) {
++	if len(path) > 512 {
++		return
++	}
++	raw, rest, found := strings.Cut(path, "/")
++	if !found {
++		return
++	}
++	scope, id, found = strings.Cut(raw, ":")
++	if !found || id == "" || (scope != "page" && scope != "template" && scope != "part") {
++		return
++	}
++	for _, part := range strings.Split(rest, "/") {
++		i, err := strconv.Atoi(part)
++		if err != nil || i < 0 || strconv.Itoa(i) != part || len(indexes) >= 32 {
++			return scope, id, nil, false
++		}
++		indexes = append(indexes, i)
++	}
++	return scope, id, indexes, true
++}
++
++func (d Document) writerNode(path string) *Node {
++	scope, id, indexes, ok := writerPath(path)
++	if !ok {
++		return nil
++	}
++	var nodes []Node
++	switch scope {
++	case "page":
++		p, ok := d.Page(id)
++		if !ok {
++			return nil
++		}
++		nodes = p.Nodes
++	case "template":
++		p, ok := d.Template(id)
++		if !ok {
++			return nil
++		}
++		nodes = p.Nodes
++	case "part":
++		p, ok := d.Part(id)
++		if !ok {
++			return nil
++		}
++		nodes = p.Nodes
++	}
++	var n *Node
++	for _, i := range indexes {
++		if i >= len(nodes) {
++			return nil
++		}
++		n = &nodes[i]
++		nodes = n.Children
++	}
++	if n == nil {
++		return nil
++	}
++	switch n.Type {
++	case NodeParagraph, NodeHeading, NodeListItem, NodeQuote, NodeTableCell:
++		return n
++	default:
++		return nil
++	}
++}
++
++func (d Document) WriterAnchor(path string) (WriterAnchor, error) {
++	if err := d.CheckReadableSchema(); err != nil {
++		return WriterAnchor{}, err
++	}
++	n := d.writerNode(path)
++	if n == nil {
++		return WriterAnchor{}, ErrWriterCheckpoint
++	}
++	return WriterAnchor{Path: path, Revision: d.Revision, Digest: writerDigest(*n), Shape: writerShape(*n)}, nil
++}
++func (r WriterCheckpoint) Validate() error {
++	if r.Schema != 1 || r.Generation == 0 || r.Anchor.Revision < 0 || len(r.Plain)+len(r.Rich) > 480<<10 {
++		return ErrWriterCheckpoint
++	}
++	if _, _, _, ok := writerPath(r.Anchor.Path); !ok {
++		return ErrWriterCheckpoint
++	}
++	if !validWriterDigest(r.Anchor.Digest) || !validWriterDigest(r.Anchor.Shape) {
++		return ErrWriterCheckpoint
++	}
++	if r.Rich != "" {
++		tree, err := ParseInline(r.Rich)
++		if err != nil || words(InlinePlain(tree)) != words(r.Plain) {
++			return ErrWriterCheckpoint
++		}
++	}
++	return nil
++}
++
++// Review builds a read-only, detached candidate on the identical revision and
++// anchor only. Callers notify a conflict rather than overwriting another node.
++func (d Document) ReviewWriterCheckpoint(r WriterCheckpoint) (WriterReview, error) {
++	if err := r.Validate(); err != nil {
++		return WriterReview{}, err
++	}
++	if err := d.CheckReadableSchema(); err != nil {
++		return WriterReview{}, err
++	}
++	view := WriterReview{Plain: r.Plain}
++	if d.Revision != r.Anchor.Revision {
++		return view, nil
++	}
++	current, err := d.WriterAnchor(r.Anchor.Path)
++	if err != nil || current != r.Anchor {
++		return view, nil
++	}
++	raw, err := json.Marshal(d)
++	if err != nil {
++		return WriterReview{}, err
++	}
++	var next Document
++	if err = json.Unmarshal(raw, &next); err != nil {
++		return WriterReview{}, err
++	}
++	n := next.writerNode(r.Anchor.Path)
++	if n.Props == nil {
++		n.Props = map[string]string{}
++	}
++	n.Props["text"] = r.Plain
++	delete(n.Props, "rich")
++	if r.Rich != "" {
++		n.Props["rich"] = r.Rich
++	}
++	if err := next.Validate(); err != nil {
++		return view, nil
++	}
++	view.Design = &next
++	return view, nil
++}
++
++// WriterCopy is a local list entry. It never includes private draft text.
++type WriterCopy struct {
++	Session    string `json:"session"`
++	Generation uint64 `json:"generation"`
++}
++
++// AppliedWriterCheckpoint is deliberately conservative: this must be the
++// immediately following saved revision with the same non-text shape.
++func (d Document) AppliedWriterCheckpoint(r WriterCheckpoint) bool {
++	if r.Validate() != nil || d.CheckReadableSchema() != nil || d.Revision <= r.Anchor.Revision ||
++		d.Revision-r.Anchor.Revision != 1 {
++		return false
++	}
++	n := d.writerNode(r.Anchor.Path)
++	return n != nil && writerShape(*n) == r.Anchor.Shape &&
++		n.Prop("text") == r.Plain && n.Prop("rich") == r.Rich
++}
++
++func writerDigest(node Node) string {
++	raw, _ := json.Marshal(node) // Node has only strings and finite child slices.
++	sum := sha256.Sum256(raw)
++	return hex.EncodeToString(sum[:])
++}
++func writerShape(node Node) string {
++	node.Props = maps.Clone(node.Props)
++	delete(node.Props, "text")
++	delete(node.Props, "rich")
++	delete(node.Props, "sectionSample")
++	return writerDigest(node)
++}
++func validWriterDigest(s string) bool {
++	raw, err := hex.DecodeString(s)
++	return err == nil && len(raw) == sha256.Size && hex.EncodeToString(raw) == s
++}
++
++// MatchesSource checks the caller's writer actually opened on the same
++// saved node. It refuses a positional anchor based on another live draft.
++func (a WriterAnchor) MatchesSource(revision int, original Node) bool {
++	return a.Revision == revision && a.Digest == writerDigest(original)
++}
+diff --git a/internal/domain/design/writer_checkpoint_test.go b/internal/domain/design/writer_checkpoint_test.go
+new file mode 100644
+index 0000000..ce7ce75
+--- /dev/null
++++ b/internal/domain/design/writer_checkpoint_test.go
+@@ -0,0 +1,92 @@
++package design
++
++import (
++	"encoding/json"
++	"errors"
++	"strings"
++	"testing"
++)
++
++func writerFixture(t *testing.T) (Document, string) {
++	t.Helper()
++	d := load(t, "simple")
++	// Put the remaining original nodes after a uniquely positioned paragraph.
++	d.Pages[0].Nodes = append([]Node{{Type: NodeParagraph, Props: map[string]string{"text": "Original text"}}}, d.Pages[0].Nodes...)
++	return d, "page:" + d.Pages[0].ID + "/0"
++}
++func recorder(t *testing.T, d Document, path string) WriterCheckpoint {
++	t.Helper()
++	a, err := d.WriterAnchor(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return WriterCheckpoint{Schema: 1, Generation: 2, Anchor: a, Plain: "Recovered paragraph", Rich: "<strong>Recovered</strong> paragraph"}
++}
++func TestWriterCheckpointOnlyPreviewsValidatedCopy(t *testing.T) {
++	d, path := writerFixture(t)
++	draft := recorder(t, d, path)
++	before, _ := json.Marshal(d)
++	review, err := d.ReviewWriterCheckpoint(draft)
++	if err != nil || review.Design == nil {
++		t.Fatalf("could not preview the exact target: %v", err)
++	}
++	if got := review.Design.Pages[0].Nodes[0].Prop("rich"); got != draft.Rich {
++		t.Fatalf("lost formatting: %q", got)
++	}
++	if review.Design.Revision != d.Revision || review.Plain != draft.Plain {
++		t.Fatal("review advanced revision or hid plain copy")
++	}
++	after, _ := json.Marshal(d)
++	if string(before) != string(after) {
++		t.Fatal("preview mutated primary input")
++	}
++	if review.Design == &d {
++		t.Fatal("expected detached design")
++	}
++}
++func TestWriterCheckpointMakesChangedOrNewerLocationCopyOnly(t *testing.T) {
++	d, path := writerFixture(t)
++	draft := recorder(t, d, path)
++	d.Pages[0].Nodes[0].Props = map[string]string{"text": "Someone else wrote this"}
++	review, err := d.ReviewWriterCheckpoint(draft)
++	if err != nil || review.Design != nil || review.Plain != draft.Plain {
++		t.Fatalf("unsafe review of changed node: %+v %v", review, err)
++	}
++	d.Pages[0].Nodes[0].Props = map[string]string{"text": "Original text"}
++	d.Revision++
++	review, err = d.ReviewWriterCheckpoint(draft)
++	if err != nil || review.Design != nil || review.Plain != draft.Plain {
++		t.Fatalf("unsafe review of newer primary: %+v %v", review, err)
++	}
++}
++func TestWriterCheckpointRefusesNonCanonicalOrNonTextTarget(t *testing.T) {
++	d, path := writerFixture(t)
++	for _, bad := range []string{path + "0", path + "/", path + "/-1", "page:missing/0", "other:home/0", "page:home"} {
++		if _, err := d.WriterAnchor(bad); !errors.Is(err, ErrWriterCheckpoint) {
++			t.Errorf("accepted %q: %v", bad, err)
++		}
++	}
++	d.Pages[0].Nodes[0] = Node{Type: NodeGroup}
++	if _, err := d.WriterAnchor(path); !errors.Is(err, ErrWriterCheckpoint) {
++		t.Errorf("accepted non text: %v", err)
++	}
++}
++func TestWriterCheckpointValidationRejectsMarkupMismatchBoundsAndFutureSchema(t *testing.T) {
++	d, path := writerFixture(t)
++	for _, mutate := range []func(*WriterCheckpoint){
++		func(r *WriterCheckpoint) { r.Rich = "<div>Recovered paragraph</div>" },
++		func(r *WriterCheckpoint) { r.Plain = "Different words" },
++		func(r *WriterCheckpoint) { r.Plain = strings.Repeat("x", 513<<10) },
++		func(r *WriterCheckpoint) { r.Schema++ },
++		func(r *WriterCheckpoint) { r.Anchor.Digest = "nonsense" },
++	} {
++		draft := recorder(t, d, path)
++		mutate(&draft)
++		if err := draft.Validate(); !errors.Is(err, ErrWriterCheckpoint) {
++			t.Fatalf("accepted unsupported checkpoint: %v", err)
++		}
++		if v, err := d.ReviewWriterCheckpoint(draft); v.Design != nil || err == nil {
++			t.Fatalf("invalid support became preview: %+v %v", v, err)
++		}
++	}
++}
+diff --git a/internal/presentation/desktop/api.go b/internal/presentation/desktop/api.go
+index fef3f6d..e126490 100644
+--- a/internal/presentation/desktop/api.go
++++ b/internal/presentation/desktop/api.go
+@@ -40,7 +40,8 @@ type API struct {
+ 	Dialogs  Dialogs
+ 	// Browser is true when the app is served to a web browser (Wails server
+ 	// mode) instead of running in native windows.
+-	Browser bool
++	Browser      bool
++	NativeWriter bool
+ 	// Installed only by the native host.
+ 	ArmClose    func()
+ 	AnswerClose func(token int, leave bool)
+@@ -50,11 +51,14 @@ type API struct {
+ // only what that shell can do.
+ type ShellInfo struct {
+ 	// Browser: no native folder dialog, so folders are typed as paths.
+-	Browser bool `json:"browser"`
++	Browser      bool `json:"browser"`
++	NativeWriter bool `json:"nativeWriter"`
+ }
+ 
+ // Shell describes the shell the frontend runs in.
+-func (a *API) Shell() ShellInfo { return ShellInfo{Browser: a.Browser} }
++func (a *API) Shell() ShellInfo {
++	return ShellInfo{Browser: a.Browser, NativeWriter: a.NativeWriter && !a.Browser}
++}
+ 
+ // NativeCloseReady arms the native close guard after the UI subscribes.
+ func (a *API) NativeCloseReady() {
