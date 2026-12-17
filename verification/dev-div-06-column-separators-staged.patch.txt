@@ -1,0 +1,383 @@
+diff --git a/frontend/e2e/numeric-row-count.spec.ts b/frontend/e2e/numeric-row-count.spec.ts
+index 604ae1d..e99a560 100644
+--- a/frontend/e2e/numeric-row-count.spec.ts
++++ b/frontend/e2e/numeric-row-count.spec.ts
+@@ -31,3 +31,50 @@ test("types or steps a row count from 1 through 12 without changing the row unti
+   await expect(columns).toHaveCount(11);
+   await expect(page.getByRole("dialog", { name: "Merge column content?" })).toHaveCount(0);
+ });
++
++test("row separators follow columns across breakpoints and remain an optional editor setting", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 950 });
++  await page.goto("/");
++  await createProject(page, "Responsive row separators");
++  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").first();
++  const columns = row.locator(":scope > .column");
++  await expect(columns).toHaveCount(2);
++  await row.evaluate(el => (el as HTMLElement).click());
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  const control = inspector.getByRole("checkbox", { name: "Separators between columns", exact: true });
++  await expect(control).not.toBeChecked();
++  await expect(columns.nth(1)).toHaveCSS("border-inline-start-width", "0px");
++  await control.focus();
++  await control.press("Space");
++  await expect(control).toBeChecked();
++  await expect(columns.first()).toHaveCSS("border-inline-start-width", "0px");
++  await expect(columns.nth(1)).toHaveCSS("border-inline-start-width", "1px");
++  await expect(columns.nth(1)).toHaveCSS("border-block-start-width", "0px");
++  await row.evaluate(el => { el.dir = "rtl"; });
++  await expect(columns.nth(1)).toHaveCSS("border-right-width", "1px");
++  await expect(columns.nth(1)).toHaveCSS("border-left-width", "0px");
++  await page.getByRole("tab", { name: "View", exact: true }).click();
++  await page.locator('[data-command="view-device-mobile"]').click();
++  await expect(columns.nth(1)).toHaveCSS("border-block-start-width", "1px");
++  await expect(columns.nth(1)).toHaveCSS("border-inline-start-width", "0px");
++  await expect(columns.first()).toHaveCSS("border-block-start-width", "0px");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await row.evaluate(el => (el as HTMLElement).click());
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await expect(control).toBeChecked();
++  await control.uncheck();
++  await expect(columns.nth(1)).toHaveCSS("border-inline-start-width", "0px");
++  await expect(columns.nth(1)).toHaveCSS("border-block-start-width", "0px");
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(control).toBeChecked();
++  await expect(columns).toHaveCount(2);
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
++  await row.evaluate(el => (el as HTMLElement).click());
++  await page.locator("aside.inspector").getByRole("tab", { name: "Disposition", exact: true }).click();
++  await expect(page.getByRole("checkbox", { name: "Séparateurs entre les colonnes", exact: true })).toBeChecked();
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 78f7e13..63aa899 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -50,10 +50,27 @@ assert.match(postID, /^\d+$/);
+       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
+       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
+     };
++    const assertNativeColumnSeparators = async (expected) => {
++      const columns = visitor.locator("#fresh-column-separators");
++      await columns.waitFor({state: "visible"});
++      assert.equal(await columns.locator(":scope > .wp-block-column").count(), 2);
++      const observed = () => columns.evaluate(el => {
++        const one = getComputedStyle(el.children[0]), two = getComputedStyle(el.children[1]);
++        return [one.borderInlineStartWidth, one.borderBlockStartWidth, two.borderInlineStartWidth, two.borderBlockStartWidth, el.children[1].textContent.trim()];
++      });
++      assert.deepEqual(await observed(), ["0px", "0px", "1px", "0px", expected]);
++      await visitor.setViewportSize({width: 390, height: 1000});
++      try {
++        assert.deepEqual(await observed(), ["0px", "0px", "0px", "1px", expected]);
++      } finally {
++        await visitor.setViewportSize({width: 1440, height: 1000});
++      }
++    };
+     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+     await assertMarkerAppearance();
+     await assertBehindTreatments();
+     await assertOpticalMarker();
++    await assertNativeColumnSeparators("Second separator column");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -184,6 +201,14 @@ assert.match(postID, /^\d+$/);
+       actions.updateBlockAttributes(image.clientId, { caption: rich("Harbour after sunset") });
+       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
+       actions.updateBlockAttributes(arrangedImage.clientId, { caption: rich("Edited composition caption") });
++      const ruled = store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-column-separators");
++      const ruledParagraph = ruled?.innerBlocks[1]?.innerBlocks[0];
++      if (!ruled?.isValid || !ruled.attributes.className?.split(" ").includes("studiora-column-separators") ||
++          ruled.innerBlocks.length !== 2 || !ruled.innerBlocks.every(b => b.name === "core/column" && b.isValid) ||
++          ruledParagraph?.name !== "core/paragraph" || !ruledParagraph.isValid) {
++        throw Error("Responsive separators did not keep editable native Columns");
++      }
++      actions.updateBlockAttributes(ruledParagraph.clientId, { content: rich("Edited second separator column") });
+       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
+       actions.updateBlockAttributes(presetTitle.clientId, { content: rich("Edited native section title") });
+       actions.updateBlockAttributes(answer.clientId, { content: rich("Edited native section answer.") });
+@@ -292,6 +317,8 @@ assert.match(postID, /^\d+$/);
+     await assertMarkerAppearance();
+     await assertBehindTreatments();
+     await assertOpticalMarker();
++    await assertNativeColumnSeparators("Edited second separator column");
++    console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");
+     console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
+     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
+   } finally {
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index f03b4ab..a1388e4 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -847,6 +847,7 @@ export const english = {
+   "inspector.selectionPath": "Selection path",
+   "inspector.part": "Part",
+   "inspector.cells": "Cells",
++  "inspector.columnSeparators": "Separators between columns",
+   "inspector.cellsHelp": "Reducing a row asks before moving content from filled columns.",
+   "inspector.mergeColumnsTitle": "Merge column content?",
+   "inspector.mergeColumnsHint": "The content from all removed columns will move to the end of the last column you keep, in the same order.",
+@@ -2033,6 +2034,7 @@ export const french: Record<Message, string> = {
+   "inspector.selectionPath": "Chemin de la sélection",
+   "inspector.part": "Partie",
+   "inspector.cells": "Cellules",
++  "inspector.columnSeparators": "Séparateurs entre les colonnes",
+   "inspector.cellsHelp": "Une confirmation est demandée avant de déplacer le contenu des colonnes remplies.",
+   "inspector.mergeColumnsTitle": "Fusionner le contenu des colonnes ?",
+   "inspector.mergeColumnsHint": "Le contenu des colonnes supprimées sera ajouté à la fin de la dernière colonne conservée, dans le même ordre.",
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 769131b..a0be649 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -199,6 +199,14 @@ export function NodeInspector(props: {
+         ))}
+       </div>
+       <p className="muted small">{text("inspector.cellsHelp")}</p>
++      <label className="section-pricing-check">
++        <input type="checkbox" checked={node.props?.columnSeparators === "true"} onChange={event => {
++          const current = props.latestDoc();
++          if (current && getNode(current, path)?.type === "columns") {
++            props.onChange(setProp(current, path, "columnSeparators", event.target.checked ? "true" : ""));
++          }
++        }} />{text("inspector.columnSeparators")}
++      </label>
+       <ColumnRatioField adding={false} currentCount={node.children?.length ?? 0} onApply={chooseRowLayout} />
+     </div>
+   );
+diff --git a/internal/adapters/targets/html/divider_test.go b/internal/adapters/targets/html/divider_test.go
+index 54ee346..a2a9591 100644
+--- a/internal/adapters/targets/html/divider_test.go
++++ b/internal/adapters/targets/html/divider_test.go
+@@ -85,3 +85,30 @@ func TestShapeDividerTracksAdjacentResponsiveSolidPalette(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestColumnSeparatorsAreOptInAndNotContent(t *testing.T) {
++	doc := loadStarter(t, "simple")
++	row := &doc.Pages[0].Nodes[0]
++	if row.Type != design.NodeColumns || len(row.Children) != 2 {
++		t.Fatal("fixture no longer has a two-column row")
++	}
++	plain := compile(t, ports.Source{Design: doc})
++	if strings.Contains(string(plain.Files["site/studiora.css"]), "studiora-column-separators") {
++		t.Fatal("default project gained unrequested divider styling")
++	}
++	if row.Props == nil {
++		row.Props = map[string]string{}
++	}
++	row.Props["columnSeparators"] = "true"
++	styled := compile(t, ports.Source{Design: doc})
++	html, css := string(styled.Files["site/index.html"]), string(styled.Files["site/studiora.css"])
++	if !strings.Contains(html, "columns studiora-column-separators") || strings.Count(html, "studiora-column-separators") != 1 ||
++		!strings.Contains(css, "border-inline-start") || !strings.Contains(css, "border-block-start") ||
++		strings.Contains(html, `role="separator"`) {
++		t.Fatal("decorative responsive column separator was not confined to the opted-in row")
++	}
++	row.Props["columnSeparators"] = "arbitrary"
++	if doc.Validate() == nil {
++		t.Fatal("unexpected arbitrary serialization for the checked control")
++	}
++}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index ae0a6bc..67665b5 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -232,6 +232,9 @@ body > :not(.skip-link) + *,
+ 	if d.UsesDividerRecipes() {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
+ 	}
++	if d.UsesColumnSeparators() {
++		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.ColumnSeparatorCSS)
++	}
+ 	if usesGallery(d) {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, galleryCSS)
+ 	}
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index e453c01..b1e5641 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -507,7 +507,7 @@ func (r *renderer) node(np string, n design.Node) {
+ 		r.writeBackgroundVideo(video)
+ 		r.w("</%s>", tag)
+ 	case design.NodeColumns:
+-		r.w("<div%s%s>\n", classAttr("columns", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
++		r.w("<div%s%s>\n", classAttr("columns", stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
+ 		r.nodes(np, n.Children)
+ 		r.writeBackgroundVideo(video)
+ 		r.w("</div>")
+diff --git a/internal/adapters/targets/stylecss/column_separators.go b/internal/adapters/targets/stylecss/column_separators.go
+new file mode 100644
+index 0000000..9aebe10
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/column_separators.go
+@@ -0,0 +1,33 @@
++package stylecss
++
++import "studiora/internal/domain/design"
++
++func ColumnSeparatorClass(n design.Node) string {
++	if n.ColumnSeparators() {
++		return "studiora-column-separators"
++	}
++	return ""
++}
++
++// ColumnSeparatorCSS uses the same 782px switch as both builders. Only a
++// following direct column receives a decorative rule; nested content and
++// authored borders are left to their own rules. WordPress's own optional
++// never-stack class remains authoritative after editing in its native editor.
++const ColumnSeparatorCSS = `
++:where(.studiora-column-separators.is-not-stacked-on-mobile > .wp-block-column + .wp-block-column) {
++  border-inline-start: 1px solid currentColor;
++  border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
++}
++@media (min-width:782px) {
++  :where(.studiora-column-separators > .column + .column, .studiora-column-separators > .wp-block-column + .wp-block-column) {
++    border-inline-start: 1px solid currentColor;
++    border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
++  }
++}
++@media (width < 782px) {
++  :where(.studiora-column-separators > .column + .column, .studiora-column-separators:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
++    border-block-start: 1px solid currentColor;
++    border-block-start-color: color-mix(in srgb, currentColor 28%, transparent);
++  }
++}
++`
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 9273c87..fa3ddd3 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -92,10 +92,18 @@ func (w *blockWriter) node(n design.Node) {
+ 	case design.NodeColumns:
+ 		attrs := map[string]any{}
+ 		width := blockContainerWidth(n, attrs)
++		separators := stylecss.ColumnSeparatorClass(n)
++		if separators != "" {
++			if prev, _ := attrs["className"].(string); prev != "" {
++				attrs["className"] = join(prev, separators)
++			} else {
++				attrs["className"] = separators
++			}
++		}
+ 		c := classed(n, attrs)
+ 		id := blockAnchor(n.Prop("anchor"), attrs)
+ 		w.open("columns", attrs)
+-		w.raw(`<div class="` + join(join("wp-block-columns", width), c) + `"` + id + `>`)
++		w.raw(`<div class="` + join(join(join("wp-block-columns", width), separators), c) + `"` + id + `>`)
+ 		w.nodes(n.Children)
+ 		w.raw(`</div>`)
+ 		w.close("columns")
+diff --git a/internal/adapters/targets/wordpress/contentnodes_test.go b/internal/adapters/targets/wordpress/contentnodes_test.go
+index d84cd2e..2de4bc4 100644
+--- a/internal/adapters/targets/wordpress/contentnodes_test.go
++++ b/internal/adapters/targets/wordpress/contentnodes_test.go
+@@ -200,3 +200,31 @@ func TestSectionPricingUsesEditableCoreTableWithTwoPeriods(t *testing.T) {
+ 	}
+ 	t.Error("adapter did not report the native table billing fallback")
+ }
++
++func TestColumnSeparatorsKeepNativeEditableColumns(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeColumns, Props: map[string]string{
++		"containerWidth": "wide", "columnSeparators": "true",
++	}, Children: []design.Node{
++		{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Left copy"}}}},
++		{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Right copy"}}}},
++	}})
++	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
++	if err != nil {
++		t.Fatal(err)
++	}
++	f := bundles[0].Files
++	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
++	checkBlocks(t, "part", part)
++	for _, want := range []string{
++		`<!-- wp:columns {"align":"wide","className":"studiora-column-separators"} -->`,
++		`class="wp-block-columns alignwide studiora-column-separators"`, `<p>Left copy</p>`, `<p>Right copy</p>`,
++	} {
++		if !strings.Contains(part, want) {
++			t.Errorf("native columns missing %q", want)
++		}
++	}
++	if strings.Count(part, "<!-- wp:column -->") != 2 || strings.Contains(part, "<!-- wp:separator") {
++		t.Fatal("decorative row option changed the editable child blocks")
++	}
++}
+diff --git a/internal/adapters/targets/wordpress/style.go b/internal/adapters/targets/wordpress/style.go
+index 16a655a..91daf15 100644
+--- a/internal/adapters/targets/wordpress/style.go
++++ b/internal/adapters/targets/wordpress/style.go
+@@ -156,6 +156,9 @@ func customCSS(d *design.Document) string {
+ 	if d.UsesDividerRecipes() {
+ 		b.WriteString(stylecss.DividerRecipeCSS)
+ 	}
++	if d.UsesColumnSeparators() {
++		b.WriteString(stylecss.ColumnSeparatorCSS)
++	}
+ 	if len(t.Body) > 0 {
+ 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
+ 	}
+diff --git a/internal/domain/design/divider.go b/internal/domain/design/divider.go
+index 9e350d1..9dbb11a 100644
+--- a/internal/domain/design/divider.go
++++ b/internal/domain/design/divider.go
+@@ -84,10 +84,22 @@ func DividerGap(tokens Tokens, value string) string {
+ 
+ // UsesDividerRecipes leaves legacy output untouched when no new divider is authored.
+ func (d *Document) UsesDividerRecipes() bool {
++	return d.usesDividerDecoration(Node.DividerRecipe)
++}
++
++func (n Node) ColumnSeparators() bool {
++	return n.Type == NodeColumns && n.Prop("columnSeparators") == "true"
++}
++
++func (d *Document) UsesColumnSeparators() bool {
++	return d.usesDividerDecoration(Node.ColumnSeparators)
++}
++
++func (d *Document) usesDividerDecoration(matches func(Node) bool) bool {
+ 	var check func([]Node) bool
+ 	check = func(nodes []Node) bool {
+ 		for _, n := range nodes {
+-			if n.DividerRecipe() || check(n.Children) {
++			if matches(n) || check(n.Children) {
+ 				return true
+ 			}
+ 		}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 78c3313..f2e2740 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -126,7 +126,7 @@ var Vocabulary = map[NodeType]Spec{
+ 		"alignItems":         alignItemsValues,
+ 		"containerWidth":     containerWidthValues,
+ 	}},
+-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues}},
++	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}}},
+ 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
+ 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
+ 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index a7dcefb..b3c340e 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -215,6 +215,12 @@ func portableContent(d *design.Document) []string {
+ 		cover,
+ 		plainCover,
+ 		edge,
++		design.Node{Type: design.NodeColumns, Props: map[string]string{
++			"anchor": "fresh-column-separators", "columnSeparators": "true",
++		}, Children: []design.Node{
++			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First separator column"}}}},
++			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second separator column"}}}},
++		}},
+ 		design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+ 		}, Children: []design.Node{
