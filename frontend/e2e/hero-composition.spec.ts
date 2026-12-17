@@ -72,9 +72,16 @@ test("the localized Hero chooser works by keyboard at common desktop widths and 
     await expect(components.locator("[data-ribbon-keytip]")).toHaveText("I");
     await page.keyboard.press("i");
     await expect(components).toBeFocused();
+    await expect(components).toHaveAttribute("aria-selected", "true");
+    // Focus moves immediately, before the React/ResizeObserver ribbon fit
+    // for the newly selected tab is necessarily visible. Wait for that fit
+    // before deciding which of the real keyboard routes is present.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const sections = page.getByRole("button", { name: "Sections prédéfinies", exact: true });
+    const more = page.getByRole("button", { name: "Autres groupes", exact: true });
+    await expect.poll(async () => await command.isVisible() || await sections.isVisible() || await more.isVisible()).toBe(true);
     if (!await command.isVisible()) {
-      const sections = page.getByRole("button", { name: "Sections prédéfinies", exact: true });
-      if (!await sections.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).press("Enter");
+      if (!await sections.isVisible()) await more.press("Enter");
       await sections.press("Enter");
     }
     await command.press("Enter");
