@@ -1,0 +1,168 @@
+diff --git a/frontend/e2e/list-markers.spec.ts b/frontend/e2e/list-markers.spec.ts
+index acdd800601f9956c5e88ebe64ec3ac4eb5073319..a1538af8f9b68b9ffb31978e72f674f9e5544a3c 100644
+--- a/frontend/e2e/list-markers.spec.ts
++++ b/frontend/e2e/list-markers.spec.ts
+@@ -238,3 +238,109 @@ test("a saved list style protects its palette colour after reopening the project
+   await expect.poll(async () => ((await call("LoadWorkspace", id)).design as Doc).tokens.colors?.some(c => c.slug === "writer-jade")).toBe(false);
+   expect(((await call("LoadWorkspace", id)).design as Doc).schema).toBe(14);
+ });
++
++test("writers save and apply reusable list appearance without changing written content", async ({ page }) => {
++  await page.setViewportSize({ width: 1920, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Reusable list appearance");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const call = async (method: string, ...args: unknown[]) => {
++    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++    const response = await page.request.post(`/call/${key}`, { data: args });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const { design }: { design: Doc } = await call("LoadWorkspace", id);
++  design.pages!.find(p => p.id === "home")!.nodes = [
++    { type: "list", props: { marker: "arrow", markerColor: "accent", anchor: "style-source" }, children: [
++      {type:"list-item", props:{text:"Source marker"}, children:[
++        {type:"list", props:{ordered:"true",numberStyle:"upper-roman",start:"4",reversed:"true"},
++          children:[{type:"list-item",props:{text:"Private source number"}}]},
++      ]},
++    ]},
++    { type: "list", props: { marker: "square", anchor: "style-destination" }, children: [
++      {type:"list-item", props:{text:"Authored destination",rich:'<a href="#style-destination">Authored destination</a>'}, children:[
++        {type:"list", props:{ordered:"true",numberStyle:"decimal",start:"9",reversed:"true"},
++          children:[{type:"list-item",props:{text:"Saved target number"}}]},
++      ]},
++    ]},
++  ];
++  const prepared=await call("SaveDesign",id,design);
++  expect(prepared.issues).toEqual([]);
++  expect(prepared.saved).toBe(true);
++  await page.reload();
++  const canvas=page.frameLocator("iframe.canvas");
++  const source=canvas.locator("ul#style-source");
++  const target=canvas.locator("ul#style-destination");
++  const numbered=target.locator("ol");
++  const tool=page.locator('[data-command="list-styles"]');
++  const openFrom=async (label:string)=>{
++    await canvas.getByText(label,{exact:true}).click();
++    await page.getByRole("tab",{name:"Format",exact:true}).click();
++    await expect(tool).toBeVisible();
++    await tool.click();
++    return page.getByRole("dialog",{name:"List styles",exact:true});
++  };
++  let dialog=await openFrom("Source marker");
++  await expect(dialog.getByText("No styles saved for this list kind.")).toBeVisible();
++  await dialog.getByLabel("New style name").fill("Workshop markers");
++  await dialog.getByRole("button",{name:"Save appearance"}).click();
++  await expect(dialog).toHaveCount(0);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await expect(source).toHaveClass(/studiora-marker-arrow/);
++  await expect(target).toHaveClass(/studiora-marker-square/);
++
++  dialog=await openFrom("Authored destination");
++  await expect(dialog.getByRole("button",{name:"Apply style"})).toBeDisabled();
++  await dialog.getByLabel("Saved style",{exact:true}).selectOption({label:"Workshop markers"});
++  await dialog.getByRole("button",{name:"Apply style"}).click();
++  await expect(dialog).toHaveCount(0);
++  await expect(target).toHaveClass(/studiora-marker-arrow/);
++  await expect(target.getByRole("link",{name:"Authored destination"})).toHaveAttribute("href","#style-destination");
++  await expect(numbered).toHaveAttribute("start","9");
++  await expect(numbered).toHaveAttribute("reversed","");
++  await expect(numbered.locator("li").first()).toHaveCSS("list-style-type","upper-roman");
++  await expect(numbered.getByText("Saved target number")).toBeVisible();
++  await expect(target.getByText("Private source number")).toHaveCount(0);
++  await page.keyboard.press("Control+z");
++  await expect(target).toHaveClass(/studiora-marker-square/);
++  await expect(numbered.locator("li").first()).toHaveCSS("list-style-type","decimal");
++  await page.keyboard.press("Control+Shift+z");
++  await expect(target).toHaveClass(/studiora-marker-arrow/);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(target).toHaveClass(/studiora-marker-arrow/);
++  dialog=await openFrom("Authored destination");
++  await expect(dialog.getByRole("option",{name:"Workshop markers"})).toHaveCount(1);
++  await page.keyboard.press("Escape");
++  await expect(dialog).toHaveCount(0);
++  const after=(await call("LoadWorkspace",id)).design as Doc;
++  expect(after.listStyles).toHaveLength(1);
++  expect(JSON.stringify(after.listStyles)).not.toMatch(/Source marker|Private source number|Authored destination/);
++
++  dialog=await openFrom("Authored destination");
++  await dialog.getByLabel("Saved style",{exact:true}).selectOption({label:"Workshop markers"});
++  await dialog.getByRole("button",{name:"Remove saved style",exact:true}).click();
++  await dialog.getByRole("button",{name:"Remove style",exact:true}).click();
++  await expect(dialog).toHaveCount(0);
++  await expect(target).toHaveClass(/studiora-marker-arrow/);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  expect(((await call("LoadWorkspace",id)).design as Doc).listStyles ?? []).toHaveLength(0);
++  await page.keyboard.press("Control+z");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  expect(((await call("LoadWorkspace",id)).design as Doc).listStyles).toHaveLength(1);
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", {name:"Fermer",exact:true}).click();
++  await expect(canvas.locator("html")).toHaveAttribute("lang","en");
++  await canvas.getByText("Authored destination",{exact:true}).click();
++  await page.getByRole("tab",{name:"Mise en forme",exact:true}).click();
++  await expect(tool).toContainText("Styles de liste");
++  await tool.click();
++  const french=page.getByRole("dialog",{name:"Styles de liste",exact:true});
++  await expect(french.getByLabel("Style enregistré",{exact:true})).toBeVisible();
++  await expect(french.getByRole("button",{name:"Appliquer le style",exact:true})).toBeDisabled();
++});
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index f80fe266fa203fcb00975c52f51159d58c29e798..64ae33aa617bdf4f3322b76e8aac04abbaef54ad 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -485,6 +485,8 @@ const captions: Record<string, string> = {
+   "Indent list item": "Augmenter le retrait",
+   "Outdent list item": "Réduire le retrait",
+   "List nesting": "Niveaux de liste",
++  "List appearance": "Apparence de la liste",
++  "List styles": "Styles de liste",
+   "Number style": "Style de numérotation",
+   "List columns": "Colonnes de la liste",
+   "1 column": "1 colonne",
+diff --git a/frontend/src/studio/ListStylesDialog.tsx b/frontend/src/studio/ListStylesDialog.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f566846e830b4f85bd9c9460af93b0da75c6f5f
+--- /dev/null
++++ b/frontend/src/studio/ListStylesDialog.tsx
+@@ -0,0 +1,100 @@
++import { useId, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { usePrefs } from "../prefs";
++import { getNode, type Doc, type DNode } from "./doc";
++import { applyListStyle, removeListStyle, saveListStyle, type ListStyleEdit } from "./listStyleEdit";
++import { ToolDialog } from "./ToolDialog";
++
++const messages = {
++  en: {
++    title: "List styles",
++    hint: "Reuse markers and numbering appearance. List text, links, and numbering order stay as they are.",
++    saved: "Saved style", choose: "Choose a saved style", empty: "No styles saved for this list kind.",
++    name: "New style name", save: "Save appearance", apply: "Apply style",
++    forget: "Remove saved style", confirm: "Remove style", leave: "Lists already using this appearance won’t change.",
++    errors: {
++      stale: "The selected list changed. Close this dialog and reopen it.",
++      name: "Enter a name of 1–64 characters.",
++      duplicate: "That name is already used in this project.",
++      limit: "This project already has 24 list styles.",
++      ambiguous: "Lists of the same kind at the same level use different appearances.",
++      incompatible: "This list uses an incompatible list kind or presentation.",
++      invalid: "The list appearance is not supported.",
++      palette: "A colour used in this style is missing from the palette.",
++      missing: "This saved style is no longer available.",
++      unchanged: "This list already has that appearance.",
++    },
++  },
++  fr: {
++    title: "Styles de liste",
++    hint: "Réutilisez l’apparence des puces et des numéros sans modifier le texte, les liens ni l’ordre de numérotation.",
++    saved: "Style enregistré", choose: "Choisir un style enregistré", empty: "Aucun style enregistré pour ce type de liste.",
++    name: "Nom du nouveau style", save: "Enregistrer l’apparence", apply: "Appliquer le style",
++    forget: "Retirer le style enregistré", confirm: "Retirer le style", leave: "Les listes qui utilisent déjà cette apparence ne changeront pas.",
++    errors: {
++      stale: "La liste sélectionnée a changé. Fermez cette fenêtre puis rou

@@ -1,0 +1,166 @@
+vrez-la.",
++      name: "Saisissez un nom de 1 à 64 caractères.",
++      duplicate: "Ce nom est déjà utilisé dans ce projet.",
++      limit: "Ce projet contient déjà 24 styles de liste.",
++      ambiguous: "Des listes de même type et de même niveau ont des apparences différentes.",
++      incompatible: "Le type ou la présentation de cette liste n’est pas compatible.",
++      invalid: "Cette apparence de liste n’est pas prise en charge.",
++      palette: "Une couleur de ce style est absente de la palette.",
++      missing: "Ce style enregistré n’est plus disponible.",
++      unchanged: "Cette liste a déjà cette apparence.",
++    },
++  },
++} as const;
++
++type Reason = Extract<ListStyleEdit,{ok:false}>["reason"];
++export default function ListStylesDialog({ doc, selected, opened, latestDoc, onChange, onClose }:{
++  doc: Doc; selected: string; opened:{path:string; original:DNode; selected:string};
++  latestDoc:()=>Doc|null; onChange:(doc:Doc)=>void; onClose:()=>void;
++}) {
++  const copy=messages[usePrefs().interfaceLocale==="fr"?"fr":"en"];
++  const {text}=useText();
++  const id=useId();
++  const [name,setName]=useState("");
++  const [styleId,setStyleId]=useState("");
++  const [reason,setReason]=useState<Reason|null>(null);
++  const [confirm,setConfirm]=useState(false);
++  const fresh= selected===opened.selected && getNode(doc,opened.path)===opened.original;
++  const targetKind=opened.original.props?.ordered==="true"?"numbers":"bullets";
++  const choices=(doc.listStyles??[]).filter(s=>!!s.levels[0]?.[targetKind]);
++  const choice=choices.find(s=>s.id===styleId);
++  const commit=(mode:"save"|"apply"|"remove")=>{
++    const latest=latestDoc();
++    if (!fresh || !latest) {setReason("stale");return;}
++    const change=mode==="save"?saveListStyle(latest,opened.path,opened.original,name):
++      choice?(mode==="remove"?removeListStyle(latest,choice):applyListStyle(latest,opened.path,opened.original,choice.id,choice)):null;
++    if (!change) {setReason("missing");return;}
++    if (change.ok) onChange(change.doc);
++    else setReason(change.reason);
++  };
++  return <ToolDialog title={copy.title} hint={copy.hint} icon="list" size="compact"
++    focusId={choices.length?`${id}-style`:`${id}-name`} onClose={onClose}
++    actions={<button type="button" onClick={onClose}>{text("common.cancel")}</button>}>
++    {!!choices.length ? <div className="field">
++      <label htmlFor={`${id}-style`}>{copy.saved}</label>
++      <select id={`${id}-style`} value={styleId} disabled={!fresh}
++        onChange={e=>{setStyleId(e.target.value);setReason(null);setConfirm(false);}}>
++        <option value="">{copy.choose}</option>
++        {choices.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
++      </select>
++      <div className="row">
++        <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>commit("apply")}>{copy.apply}</button>
++        <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>setConfirm(true)}>{copy.forget}</button>
++      </div>
++      {confirm && <div className="field">
++        <p className="muted small" role="status">{copy.leave}</p>
++        <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>commit("remove")}>{copy.confirm}</button>
++      </div>}
++    </div> : <p className="muted small">{copy.empty}</p>}
++    <label className="field" htmlFor={`${id}-name`}>{copy.name}
++      <input id={`${id}-name`} type="text" disabled={!fresh} value={name}
++        onChange={e=>{setName(e.target.value);setReason(null);}} />
++    </label>
++    <button className="btn small" type="button" disabled={!fresh || !name.trim()} onClick={()=>commit("save")}>{copy.save}</button>
++    {(!fresh || reason) && <p role="status" className="muted small">{copy.errors[fresh?reason!:"stale"]}</p>}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index d5c8dbcb06367c358cf5a77aabc82c20958030d1..5e2ca938a043bcb1796d039278f2745bd7709de6 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -72,6 +72,7 @@ const ConflictReview = lazy(() => import("./ConflictReview"));
+ const GridDataDialog = lazy(() => import("./GridDataDialog"));
+ const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
+ const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
++const ListStylesDialog = lazy(() => import("./ListStylesDialog"));
+ const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
+ const PrefsDialog = lazy(() => import("../PrefsDialog"));
+ const LibraryDialog = lazy(() => import("./LibraryDialog"));
+@@ -1159,6 +1160,14 @@ export function Studio(props: StudioProps) {
+     setPostViewState("");
+   }, [edit, text]);
+ 
++  const [listStyleRequest, setListStyleRequest] = useState<{ path: string; original: DNode; selected: string } | null>(null);
++  const openListStyles = useCallback((path: string) => {
++    if (trayWriting.current || finishCanvasWriting.current?.() === false) return;
++    const latest = docRef.current;
++    const original = latest && getNode(latest, path);
++    if (original?.type === "list") setListStyleRequest({ path, original, selected });
++  }, [selected]);
++
+   const tabs = useMemo(() => {
+     if (!doc) return [];
+     return studioTabs({
+@@ -1246,6 +1255,7 @@ export function Studio(props: StudioProps) {
+       },
+       openGridDataConversion,
+       openPaste: insertionScope ? openPaste : undefined,
++      openListStyles,
+       clipboard: clip,
+       copy: copySelection,
+       paste: pasteClipboard,
+@@ -1257,7 +1267,7 @@ export function Studio(props: StudioProps) {
+         setSelected("");
+       },
+     });
+-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion]);
++  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
+ 
+   if (loadError)
+     return (
+@@ -2005,6 +2015,11 @@ export function Studio(props: StudioProps) {
+             return true;
+           }} />
+         </Suspense>}
++        {listStyleRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
++          <ListStylesDialog doc={doc} selected={selected} opened={listStyleRequest}
++            latestDoc={() => docRef.current} onClose={() => setListStyleRequest(null)}
++            onChange={(next) => { edit(next); setListStyleRequest(null); }} />
++        </Suspense>}
+         {layoutGuideOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+           <LayoutGuideDialog margins={view.layoutGuideMargins} onClose={() => setLayoutGuideOpen(false)} onApply={(layoutGuideMargins) => {
+             setView(previous => ({ ...previous, layoutGuideMargins }));
+diff --git a/frontend/src/studio/listStyleEdit.test.ts b/frontend/src/studio/listStyleEdit.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b0488f0a7294a8bf9400b553c4adcd40e81a06f
+--- /dev/null
++++ b/frontend/src/studio/listStyleEdit.test.ts
+@@ -0,0 +1,90 @@
++import { describe, expect, it } from "vitest";
++import { getNode, type Doc, type DNode } from "./doc";
++import { applyListStyle, removeListStyle, saveListStyle } from "./listStyleEdit";
++
++const at = "page:home/0";
++const list = (props: NonNullable<DNode["props"]>, ...children: DNode[]): DNode => ({ type: "list", props, children });
++const item = (text: string, children: DNode[] = [], extra: NonNullable<DNode["props"]> = {}): DNode => ({ type: "list-item", props: {text, ...extra}, children });
++const doc = (...nodes:DNode[]):Doc => ({
++  schema:13, revision:3, tokens:{colors:[{slug:"accent",name:"Accent",value:"#664488"}]},
++  pages:[{id:"home",nodes}], parts:[],templates:[],menus:[],
++} as unknown as Doc);
++
++describe("reuse native list appearance", () => {
++  it("saves levels and separates kinds without taking source text, item settings, or native ordinals", () => {
++    const source = list({marker:"arrow",markerAlign:"optical",markerColor:"accent",anchor:"source"},
++      item("Private source",[
++        list({ordered:"true",numberStyle:"upper-roman",start:"6",reversed:"true"},item("Nested content")),
++        list({marker:"check"},item("Another branch")),
++      ],{itemMarker:"star"}));
++    const initial=doc(source);
++    const result=saveListStyle(initial,at,source,"  Note markers  ");
++    expect(result).toMatchObject({ok:true,doc:{revision:3,schema:14,listStyles:[
++      {id:"note-markers",name:"Note markers",levels:[{bullets:{marker:"arrow",align:"optical",color:"accent"}},
++        {numbers:{numberStyle:"upper-roman"},bullets:{marker:"check"}}]},
++    ]}});
++    if (!result.ok) return;
++    expect(result.doc.pages).toBe(initial.pages);
++    expect(JSON.stringify(result.doc.listStyles)).not.toMatch(/Private source|Nested content|Another branch|start|anchor|itemMarker/);
++    expect(saveListStyle(result.doc,at,source,"note markers")).toEqual({ok:false,reason:"duplicate"});
++    expect(saveListStyle(initial,at,source,"a\u0007b")).toEqual({ok:false,reason:"name"});
++  });
++
++  it("applies one matching style without renumbering or touching links, other lists, or unmatched depths", () => {
++    const one=list({marker:"arrow",markerColor:"accent"},item("source",[list({ordered:"true",numberStyle:"upper-roman"},item("source number"))]));
++    const deep=list({marker:"square"},item("Keep very deep"));
++    const original=list({marker:"square",markerScale:"large",anchor:"target",visitorSearch:"true"},
++      item("Keep", [list({ordered:"true",start:"9",reversed:"true",numberStyle:"decimal"},item("Keep number",[deep]))],
++        {rich:'<a href="#target">Keep</a>',visit
