@@ -1,0 +1,17 @@
+# PR 86 verification before merge
+
+The draft head 4fa6563c876ae0f1ee1abe2b09554d8449201d2b has exact tree 3e7bf562a17dc25facfcfa19a00f8f74ed0920e5 and sole actual main parent 5ba508b9d52c8a3e9972575de69fa3a860f7d483. Independently fetched PR transient 931ef657fc182461ef3ed70be6953f2f0f6115c9 matches the exact tree with ordered base/head parents. This receipt does not mark the pull request ready or merged.
+
+## Independently exercised both user actions in one project
+
+On an isolated copy of that source, ran the real Studio browser through the desktop Go bridge. Pasted a reversed Roman numbered list starting at 12, carrying nested text, bold text, and a normal external link. In the same page, pasted a separate flat list with a link and used the Inspector to select inline slash separators. Exact generated lists kept separate and both survived authoring save/reopen; the numbered list was never turned into an inline list. The real Go API exported the saved page as a native theme and WordPress XML. Private synthetic package hashes: theme b7ced2e2e2ec8fe0d6786885764acd8dee731240664bf7ca468994303b60c643, content 98af63b8bdfa3e3087438028349db0fb1efe92e6aeb4c85934b1d91f54af4d91.
+
+On a fresh disposable real WordPress 7.2 with signed Debian native PHP 8.4.28, SQLite integration 3.2.1 and official native WordPress Importer 0.9.7, installed that exact theme, imported that exact editor-authored XML and opened the stock block editor. Both were valid native editable Lists. Edited a text item in each with the real WordPress save operation and reopened. Links, inline emphasis, nested native list, reversed Roman numbering start 12, and inline slash styling remained intact. A scriptless visitor before and after verified both edited lists, including actual rotated 20-degree CSS mark from the second inline item, no extra mark on the first, and the inline flex layout with clipping. No visitor followed an external link or placed an order; no user/live project involved.
+
+The actual Drupal Go export from the same authored design produced a theme only. It explicitly reported nested omission at page:home/1/0 and list-inline-theme-only at page:home/2. Checked all archive entries: none contains the authored list strings. This is separate from the hosted actual stock Drupal installs, which used their own guarded fixture.
+
+## Exact hosted witnesses verified so far
+
+- Stock Drupal 11.5.0 [push job 154258204623](https://github.com/elcomware/studiora/actions/runs/50039659709/job/154258204623) and [PR job 154258231632](https://github.com/elcomware/studiora/actions/runs/50039667274/job/154258231632) both succeeded on their independently verified checkout SHAs. Both installed the exact theme, preserved ordinary Drupal-native ordered list numbering, and checked explicit omission of authored fixture content.
+- Real Wails/GTK [job 154258230456](https://github.com/elcomware/studiora/actions/runs/50039667060/job/154258230456) passed original native guest load/refresh and Stop, four existing helpers, all 20 rapid and four queued closes, original interrupted recovery, and prior LOG-018 protection. The expanded formatted draft stayed private while saved bytes stayed untouched, and only explicit Save after review promoted it. Exact release checks passed 3/3 on verified PR transient, advisory plus Mac/Windows production compile only.
+- Both full normal exact CI fans remain mandatory. No installer, tag, binary or production alpha produced.

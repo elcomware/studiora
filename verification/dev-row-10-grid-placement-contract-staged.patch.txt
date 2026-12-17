@@ -1,0 +1,175 @@
+diff --git a/internal/domain/design/grid_placement_spike.go b/internal/domain/design/grid_placement_spike.go
+new file mode 100644
+index 0000000..6790b59
+--- /dev/null
++++ b/internal/domain/design/grid_placement_spike.go
+@@ -0,0 +1,60 @@
++package design
++
++import "fmt"
++
++type GridSlot struct {
++	Row, Column   int
++	Rows, Columns int
++	Covered       bool
++}
++
++func gridSpan(raw string) (int, bool) {
++	if raw == "" {
++		return 1, true
++	}
++	return gridDimension(raw)
++}
++
++// GridPlacement projects the existing row-major cells without modifying the
++// document. Coordinates are logical and one-based, matching CSS Grid lines.
++func (n Node) GridPlacement() ([]GridSlot, error) {
++	columns, rows, ok := n.GridSize()
++	if !ok {
++		return nil, fmt.Errorf("placement needs a grid with validated dimensions")
++	}
++	if len(n.Children) != columns*rows {
++		return nil, fmt.Errorf("grid requires %d cells for placement", columns*rows)
++	}
++	out := make([]GridSlot, len(n.Children))
++	for i, cell := range n.Children {
++		if cell.Type != NodeGroup || cell.Prop("gridCell") != "true" {
++			return nil, fmt.Errorf("grid placement requires marked cells")
++		}
++		rowSpan, rowsOK := gridSpan(cell.Prop("gridRowSpan"))
++		colSpan, colsOK := gridSpan(cell.Prop("gridColumnSpan"))
++		r, c := i/columns+1, i%columns+1
++		if !rowsOK || !colsOK {
++			return nil, fmt.Errorf("span at row %d, column %d must be a whole number between 1 and 12", r, c)
++		}
++		if r+rowSpan-1 > rows || c+colSpan-1 > columns {
++			return nil, fmt.Errorf("span at row %d, column %d extends outside the grid", r, c)
++		}
++		out[i] = GridSlot{Row: r, Column: c, Rows: rowSpan, Columns: colSpan}
++	}
++	for _, anchor := range out {
++		for row := anchor.Row; row < anchor.Row+anchor.Rows; row++ {
++			for col := anchor.Column; col < anchor.Column+anchor.Columns; col++ {
++				if row == anchor.Row && col == anchor.Column {
++					continue
++				}
++				next := (row-1)*columns + col - 1
++				cell := n.Children[next]
++				if out[next].Covered || len(cell.Children) != 0 || len(cell.Props) != 1 {
++					return nil, fmt.Errorf("covered slot at row %d, column %d is not an available blank cell", row, col)
++				}
++				out[next].Covered = true
++			}
++		}
++	}
++	return out, nil
++}
+diff --git a/internal/domain/design/grid_placement_spike_test.go b/internal/domain/design/grid_placement_spike_test.go
+new file mode 100644
+index 0000000..d1e58d9
+--- /dev/null
++++ b/internal/domain/design/grid_placement_spike_test.go
+@@ -0,0 +1,103 @@
++package design
++
++import (
++	"reflect"
++	"strings"
++	"testing"
++)
++
++func fixtureGridSlots(columns, rows string, slots ...Node) Node {
++	return Node{Type: NodeGroup, Props: map[string]string{"layout": "grid", "gridColumns": columns, "gridRows": rows}, Children: slots}
++}
++
++func blankGridSlot() Node {
++	return Node{Type: NodeGroup, Props: map[string]string{"gridCell": "true"}}
++}
++
++func TestGridPlacementPreservesMarkedSlotsAndLogicalReadingOrder(t *testing.T) {
++	a, b, c, d, e, f := blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot()
++	a.Props["gridColumnSpan"] = "2"
++	a.Props["gridRowSpan"] = "2"
++	a.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Lead article"}}}
++	c.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Aside"}}}
++	f.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Last story"}}}
++	grid := fixtureGridSlots("3", "2", a, b, c, d, e, f)
++	actual, err := grid.GridPlacement()
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := []GridSlot{
++		{Row: 1, Column: 1, Rows: 2, Columns: 2},
++		{Row: 1, Column: 2, Rows: 1, Columns: 1, Covered: true},
++		{Row: 1, Column: 3, Rows: 1, Columns: 1},
++		{Row: 2, Column: 1, Rows: 1, Columns: 1, Covered: true},
++		{Row: 2, Column: 2, Rows: 1, Columns: 1, Covered: true},
++		{Row: 2, Column: 3, Rows: 1, Columns: 1},
++	}
++	if !reflect.DeepEqual(actual, want) {
++		t.Fatalf("placement %#v, wanted %#v", actual, want)
++	}
++	if len(grid.Children) != 6 || grid.Children[0].Children[0].Prop("text") != "Lead article" ||
++		grid.Children[2].Children[0].Prop("text") != "Aside" ||
++		grid.Children[5].Children[0].Prop("text") != "Last story" {
++		t.Fatal("authored model mutated in projection")
++	}
++}
++
++func TestGridPlacementRefusesToHideAuthoredWork(t *testing.T) {
++	for _, tc := range []struct {
++		name string
++		edit func(*Node)
++		want string
++	}{
++		{"content", func(n *Node) {
++			n.Children[1].Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Do not discard"}}}
++		}, "covered"},
++		{"anchor-only", func(n *Node) { n.Children[1].Props["anchor"] = "preserve-bookmark" }, "covered"},
++		{"styles-only", func(n *Node) { n.Children[1].Props["background"] = "accent" }, "covered"},
++		{"second-span", func(n *Node) { n.Children[1].Props["gridRowSpan"] = "2" }, "covered"},
++		{"past right", func(n *Node) { n.Children[0].Props["gridColumnSpan"] = "3" }, "outside"},
++		{"past bottom", func(n *Node) { n.Children[0].Props["gridRowSpan"] = "3" }, "outside"},
++		{"noncanonical", func(n *Node) { n.Children[0].Props["gridColumnSpan"] = "03" }, "whole"},
++		{"ordinary group child", func(n *Node) { delete(n.Children[1].Props, "gridCell") }, "marked"},
++		{"missing slot", func(n *Node) { n.Children = n.Children[:3] }, "4 cells"},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			grid := fixtureGridSlots("2", "2", blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot())
++			grid.Children[0].Props["gridColumnSpan"] = "2"
++			tc.edit(&grid)
++			p, err := grid.GridPlacement()
++			if p != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
++				t.Fatalf("expected %q, got %#v/%v", tc.want, p, err)
++			}
++		})
++	}
++}
++
++func TestGridPlacementKeepsLegacyGridColumnsAndRespectsLastRow(t *testing.T) {
++	grid := fixtureGridSlots("2", "2", blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot())
++	if p, err := grid.GridPlacement(); err != nil || !reflect.DeepEqual(p, []GridSlot{
++		{Row: 1, Column: 1, Rows: 1, Columns: 1}, {Row: 1, Column: 2, Rows: 1, Columns: 1},
++		{Row: 2, Column: 1, Rows: 1, Columns: 1}, {Row: 2, Column: 2, Rows: 1, Columns: 1},
++	}) {
++		t.Fatalf("legacy grid changed: %#v / %v", p, err)
++	}
++	grid.Children[2].Props["gridColumnSpan"] = "2"
++	p, err := grid.GridPlacement()
++	if err != nil || p[0].Covered || p[1].Covered || p[2].Covered || !p[3].Covered {
++		t.Fatalf("final row placement: %#v / %v", p, err)
++	}
++}
++
++func TestGridPlacementRejectsOverlapEvenWhenEachAnchorIsUncovered(t *testing.T) {
++	cells := make([]Node, 9)
++	for i := range cells {
++		cells[i] = blankGridSlot()
++	}
++	cells[1].Props["gridRowSpan"] = "3"
++	cells[3].Props["gridColumnSpan"] = "3"
++	p, err := fixtureGridSlots("3", "3", cells...).GridPlacement()
++	if p != nil || err == nil || !strings.Contains(err.Error(), "covered") {
++		t.Fatalf("crossed spans must fail: %#v, %v", p, err)
++	}
++}
