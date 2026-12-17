@@ -200,3 +200,31 @@ func TestSectionPricingUsesEditableCoreTableWithTwoPeriods(t *testing.T) {
 	}
 	t.Error("adapter did not report the native table billing fallback")
 }
+
+func TestColumnSeparatorsKeepNativeEditableColumns(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeColumns, Props: map[string]string{
+		"containerWidth": "wide", "columnSeparators": "true",
+	}, Children: []design.Node{
+		{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Left copy"}}}},
+		{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Right copy"}}}},
+	}})
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := bundles[0].Files
+	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "part", part)
+	for _, want := range []string{
+		`<!-- wp:columns {"align":"wide","className":"studiora-column-separators"} -->`,
+		`class="wp-block-columns alignwide studiora-column-separators"`, `<p>Left copy</p>`, `<p>Right copy</p>`,
+	} {
+		if !strings.Contains(part, want) {
+			t.Errorf("native columns missing %q", want)
+		}
+	}
+	if strings.Count(part, "<!-- wp:column -->") != 2 || strings.Contains(part, "<!-- wp:separator") {
+		t.Fatal("decorative row option changed the editable child blocks")
+	}
+}

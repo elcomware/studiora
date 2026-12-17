@@ -199,6 +199,14 @@ export function NodeInspector(props: {
         ))}
       </div>
       <p className="muted small">{text("inspector.cellsHelp")}</p>
+      <label className="section-pricing-check">
+        <input type="checkbox" checked={node.props?.columnSeparators === "true"} onChange={event => {
+          const current = props.latestDoc();
+          if (current && getNode(current, path)?.type === "columns") {
+            props.onChange(setProp(current, path, "columnSeparators", event.target.checked ? "true" : ""));
+          }
+        }} />{text("inspector.columnSeparators")}
+      </label>
       <ColumnRatioField adding={false} currentCount={node.children?.length ?? 0} onApply={chooseRowLayout} />
     </div>
   );

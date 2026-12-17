@@ -232,6 +232,9 @@ body > :not(.skip-link) + *,
 	if d.UsesDividerRecipes() {
 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
 	}
+	if d.UsesColumnSeparators() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.ColumnSeparatorCSS)
+	}
 	if usesGallery(d) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, galleryCSS)
 	}

@@ -92,10 +92,18 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeColumns:
 		attrs := map[string]any{}
 		width := blockContainerWidth(n, attrs)
+		separators := stylecss.ColumnSeparatorClass(n)
+		if separators != "" {
+			if prev, _ := attrs["className"].(string); prev != "" {
+				attrs["className"] = join(prev, separators)
+			} else {
+				attrs["className"] = separators
+			}
+		}
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
-		w.raw(`<div class="` + join(join("wp-block-columns", width), c) + `"` + id + `>`)
+		w.raw(`<div class="` + join(join(join("wp-block-columns", width), separators), c) + `"` + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")

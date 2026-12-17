@@ -84,10 +84,22 @@ func DividerGap(tokens Tokens, value string) string {
 
 // UsesDividerRecipes leaves legacy output untouched when no new divider is authored.
 func (d *Document) UsesDividerRecipes() bool {
+	return d.usesDividerDecoration(Node.DividerRecipe)
+}
+
+func (n Node) ColumnSeparators() bool {
+	return n.Type == NodeColumns && n.Prop("columnSeparators") == "true"
+}
+
+func (d *Document) UsesColumnSeparators() bool {
+	return d.usesDividerDecoration(Node.ColumnSeparators)
+}
+
+func (d *Document) usesDividerDecoration(matches func(Node) bool) bool {
 	var check func([]Node) bool
 	check = func(nodes []Node) bool {
 		for _, n := range nodes {
-			if n.DividerRecipe() || check(n.Children) {
+			if matches(n) || check(n.Children) {
 				return true
 			}
 		}

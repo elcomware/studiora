@@ -156,6 +156,9 @@ func customCSS(d *design.Document) string {
 	if d.UsesDividerRecipes() {
 		b.WriteString(stylecss.DividerRecipeCSS)
 	}
+	if d.UsesColumnSeparators() {
+		b.WriteString(stylecss.ColumnSeparatorCSS)
+	}
 	if len(t.Body) > 0 {
 		styleOpts.Rules(&b, t, "", ":root body", withoutAssets(t.Body))
 	}

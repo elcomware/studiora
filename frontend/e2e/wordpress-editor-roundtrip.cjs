@@ -50,10 +50,27 @@ assert.match(postID, /^\d+$/);
       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
     };
+    const assertNativeColumnSeparators = async (expected) => {
+      const columns = visitor.locator("#fresh-column-separators");
+      await columns.waitFor({state: "visible"});
+      assert.equal(await columns.locator(":scope > .wp-block-column").count(), 2);
+      const observed = () => columns.evaluate(el => {
+        const one = getComputedStyle(el.children[0]), two = getComputedStyle(el.children[1]);
+        return [one.borderInlineStartWidth, one.borderBlockStartWidth, two.borderInlineStartWidth, two.borderBlockStartWidth, el.children[1].textContent.trim()];
+      });
+      assert.deepEqual(await observed(), ["0px", "0px", "1px", "0px", expected]);
+      await visitor.setViewportSize({width: 390, height: 1000});
+      try {
+        assert.deepEqual(await observed(), ["0px", "0px", "0px", "1px", expected]);
+      } finally {
+        await visitor.setViewportSize({width: 1440, height: 1000});
+      }
+    };
     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
+    await assertNativeColumnSeparators("Second separator column");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -184,6 +201,14 @@ assert.match(postID, /^\d+$/);
       actions.updateBlockAttributes(image.clientId, { caption: rich("Harbour after sunset") });
       actions.updateBlockAttributes(nested.clientId, { content: rich("Ships in three days.") });
       actions.updateBlockAttributes(arrangedImage.clientId, { caption: rich("Edited composition caption") });
+      const ruled = store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-column-separators");
+      const ruledParagraph = ruled?.innerBlocks[1]?.innerBlocks[0];
+      if (!ruled?.isValid || !ruled.attributes.className?.split(" ").includes("studiora-column-separators") ||
+          ruled.innerBlocks.length !== 2 || !ruled.innerBlocks.every(b => b.name === "core/column" && b.isValid) ||
+          ruledParagraph?.name !== "core/paragraph" || !ruledParagraph.isValid) {
+        throw Error("Responsive separators did not keep editable native Columns");
+      }
+      actions.updateBlockAttributes(ruledParagraph.clientId, { content: rich("Edited second separator column") });
       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
       actions.updateBlockAttributes(presetTitle.clientId, { content: rich("Edited native section title") });
       actions.updateBlockAttributes(answer.clientId, { content: rich("Edited native section answer.") });
@@ -292,6 +317,8 @@ assert.match(postID, /^\d+$/);
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
+    await assertNativeColumnSeparators("Edited second separator column");
+    console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");
     console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
   } finally {
