@@ -933,7 +933,10 @@ assert.match(postID, /^\d+$/);
           return {valid:Boolean(list?.isValid && list.innerBlocks.length===3 && [a,b,c].every(i=>i?.isValid) &&
             b.innerBlocks[0]?.isValid && b.innerBlocks[0].innerBlocks[0]?.isValid &&
             html(b.attributes.content).includes("#fresh-feature-availability")),
-            rendered:[a,b,c].map(i=>html(i?.attributes.content).replace(/<[^>]+>/g,"")), detail:html(b?.innerBlocks[0]?.innerBlocks[0]?.attributes.content)};
+            // Gutenberg serializes one newline before the nested list in the second item.
+            // Do not normalize other items or any whitespace within the authored labels.
+            rendered:[html(a?.attributes.content), html(b?.attributes.content).replace(/\n$/, ""), html(c?.attributes.content)]
+              .map(rendered=>rendered.replace(/<[^>]+>/g,"")), detail:html(b?.innerBlocks[0]?.innerBlocks[0]?.attributes.content)};
         })(),
         itemMarker: (() => {
           const list=blocks.find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
