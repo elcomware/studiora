@@ -1,0 +1,39 @@
+diff --git a/frontend/e2e/adjacent-row.spec.ts b/frontend/e2e/adjacent-row.spec.ts
+index 5ef32b7..1fedd17 100644
+--- a/frontend/e2e/adjacent-row.spec.ts
++++ b/frontend/e2e/adjacent-row.spec.ts
+@@ -116,3 +116,34 @@ test("adding a row preserves authored wide and full widths across breakpoints",
+     await expect(wrapper).toHaveCount(0);
+   }
+ });
++
++test("Windows feedback witness: top-level and nested full limits", async ({page}) => {
++  await page.setViewportSize({width:1600,height:980});
++  await page.goto("/");
++  await createProject(page,"Width feedback check");
++  const canvas=page.frameLocator("iframe.canvas");
++  const width=page.getByRole("complementary",{name:"Inspector"}).getByLabel("Container width",{exact:true});
++  const row=canvas.locator(".content > .columns").filter({hasText:"What we do"});
++  await expect(row).toHaveCount(1);
++  await row.evaluate(el=>(el as HTMLElement).click());
++  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
++  await width.selectOption("full");
++  await expect(row).toHaveClass(/studiora-width-full/);
++  console.log("Root full geometry:",JSON.stringify(await row.evaluate(el=>({width:Math.round(el.getBoundingClientRect().width),left:Math.round(el.getBoundingClientRect().left),right:Math.round(el.getBoundingClientRect().right),viewport:el.ownerDocument.documentElement.clientWidth}))));
++
++  await page.getByRole("tab",{name:"Container",exact:true}).click();
++  await page.locator('[data-command="row-add-below"]').click();
++  const wrap=canvas.locator(".content > .group.studiora-width-full").filter({hasText:"What we do"});
++  const nested=wrap.locator(":scope > .columns.studiora-width-full");
++  await expect(nested).toHaveCount(1);
++  await wrap.evaluate(el=>(el as HTMLElement).click());
++  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
++  await width.selectOption("content");
++  const boxed=canvas.locator(".content > .group.studiora-width-content").filter({hasText:"What we do"});
++  await expect(boxed).toHaveCount(1);
++  const props=await boxed.locator(":scope > .columns.studiora-width-full").evaluate(el=>({child:Math.round(el.getBoundingClientRect().width),parent:Math.round(el.parentElement!.getBoundingClientRect().width),viewport:el.ownerDocument.documentElement.clientWidth,scrollWidth:el.ownerDocument.documentElement.scrollWidth}));
++  console.log("Nested full geometry:",JSON.stringify(props));
++  expect(props.child).toBe(props.parent);
++  expect(props.scrollWidth).toBe(props.viewport);
++  expect(props.child).toBeLessThan(props.viewport);
++});

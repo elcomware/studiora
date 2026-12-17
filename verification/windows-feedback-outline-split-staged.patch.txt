@@ -1,0 +1,245 @@
+diff --git a/frontend/e2e/workspace-keyboard.spec.ts b/frontend/e2e/workspace-keyboard.spec.ts
+index e759b18..b4a2fca 100644
+--- a/frontend/e2e/workspace-keyboard.spec.ts
++++ b/frontend/e2e/workspace-keyboard.spec.ts
+@@ -98,3 +98,60 @@ test("a bare Alt reveals tab letters, and a key tip opens the named tab", async
+   await expect(insert).toBeFocused();
+   await expect(keyTip).toHaveCount(0);
+ });
++
++test("resizes Pages and Structure by pointer or keyboard without editing the project", async ({ page }) => {
++  await page.setViewportSize({ width: 1300, height: 850 });
++  await page.goto("/");
++  await createProject(page, "Resizable outline");
++  const outline = page.getByRole("complementary", { name: "Outline" });
++  const upper = outline.locator(".editor-outline-pages");
++  const lower = outline.locator(".editor-page-structure");
++  const splitter = outline.getByRole("separator", { name: "Resize Pages and Structure" });
++  await expect(splitter).toBeVisible();
++  const before = (await upper.boundingBox())!.height;
++  const beforeLower = (await lower.boundingBox())!.height;
++  let at = (await splitter.boundingBox())!;
++  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
++  await page.mouse.down();
++  await page.mouse.move(at.x + at.width / 2, at.y + 90, { steps: 6 });
++  await page.mouse.up();
++  await expect.poll(async () => (await upper.boundingBox())!.height).toBeGreaterThan(before + 25);
++  await expect.poll(async () => (await lower.boundingBox())!.height).toBeLessThan(beforeLower - 25);
++  const grown = (await upper.boundingBox())!.height;
++  at = (await splitter.boundingBox())!;
++  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
++  await page.mouse.down();
++  await page.mouse.move(at.x + at.width / 2, at.y - 70, { steps: 6 });
++  await page.mouse.up();
++  await expect.poll(async () => (await upper.boundingBox())!.height).toBeLessThan(grown - 25);
++  // Enter via keyboard focus so the explanation is discoverable without hover.
++  await page.mouse.move(4, 4);
++  await outline.getByRole("button", { name: "Home", exact: true }).focus();
++  await page.keyboard.press("Tab");
++  await expect(splitter).toBeFocused();
++  await expect(outline.getByRole("tooltip", { name: /drag up or down/i })).toBeVisible();
++  await page.keyboard.press("Escape");
++  await expect(outline.getByRole("tooltip", { name: /drag up or down/i })).toBeHidden();
++  await page.keyboard.press("End");
++  await expect(splitter).toHaveAttribute("aria-valuenow", "65");
++  await page.keyboard.press("Home");
++  await expect(splitter).toHaveAttribute("aria-valuenow", "24");
++  await page.keyboard.press("ArrowDown");
++  await expect(splitter).toHaveAttribute("aria-valuenow", "27");
++  await expect(outline.getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
++  await page.reload();
++  await expect(outline.getByRole("separator", { name: "Resize Pages and Structure" })).toHaveAttribute("aria-valuenow", "27");
++  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" })).toBeVisible();
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  await page.setViewportSize({ width: 1000, height: 600 });
++  const french = page.locator("aside.pages").getByRole("separator", { name: "Redimensionner Pages et Structure" });
++  await expect(french).toBeVisible();
++  await french.focus();
++  await french.press("ArrowDown");
++  await expect(french).toHaveAttribute("aria-valuenow", "30");
++  await expect(french).toHaveAccessibleDescription(/Faites glisser/);
++  await expect(page.locator(".editor-page-structure")).toBeVisible();
++});
+diff --git a/frontend/src/studio/OutlineSplitter.tsx b/frontend/src/studio/OutlineSplitter.tsx
+new file mode 100644
+index 0000000..d6032ad
+--- /dev/null
++++ b/frontend/src/studio/OutlineSplitter.tsx
+@@ -0,0 +1,96 @@
++import { useEffect, useId, useRef, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import "./outline-splitter.css";
++
++const key = "studiora:outline-split-v1";
++const labels = {
++  en: { label: "Resize Pages and Structure", hint: "Drag up or down, or use the Up and Down arrow keys." },
++  fr: { label: "Redimensionner Pages et Structure", hint: "Faites glisser ou utilisez les flèches Haut et Bas." },
++} as const;
++const clamp = (n: number) => Math.min(65, Math.max(24, Math.round(n)));
++function saved() {
++  try {
++    const value = localStorage.getItem(key);
++    const n = Number(value);
++    if (value !== null && Number.isFinite(n)) return clamp(n);
++  } catch { /* storage can be unavailable in a private window */ }
++  return 42;
++}
++
++export default function OutlineSplitter() {
++  const { locale } = useText();
++  const copy = labels[locale];
++  const grip = useRef<HTMLDivElement>(null);
++  const start = useRef<{ pointer: number; y: number; from: number; height: number }>();
++  const [value, setValue] = useState(saved);
++  const current = useRef(value);
++  const [muted, setMuted] = useState(false);
++  const [dragging, setDragging] = useState(false);
++  const hint = useId();
++
++  const update = (n: number) => {
++    const next = clamp(n);
++    current.current = next;
++    grip.current?.parentElement?.style.setProperty("--outline-split", `${next}%`);
++    setValue(next);
++  };
++  const remember = () => {
++    try { localStorage.setItem(key, String(current.current)); } catch { /* optional preference */ }
++  };
++  useEffect(() => {
++    const parent = grip.current?.parentElement;
++    parent?.style.setProperty("--outline-split", `${current.current}%`);
++    return () => { parent?.style.removeProperty("--outline-split"); };
++  }, []);
++  return <div ref={grip} className="outline-splitter" role="separator" tabIndex={0}
++    aria-orientation="horizontal" aria-label={copy.label} aria-describedby={hint}
++    aria-valuemin={24} aria-valuemax={65} aria-valuenow={value}
++    data-muted={muted || dragging || undefined} data-dragging={dragging || undefined}
++    onPointerEnter={() => setMuted(false)} onFocus={() => setMuted(false)}
++    onPointerDown={e => {
++      if (!e.isPrimary || e.button !== 0) return;
++      const host = e.currentTarget.parentElement;
++      if (!host?.clientHeight) return;
++      e.currentTarget.focus({ preventScroll: true });
++      e.currentTarget.setPointerCapture(e.pointerId);
++      start.current = { pointer: e.pointerId, y: e.clientY, from: current.current, height: host.clientHeight };
++      setDragging(true);
++    }}
++    onPointerMove={e => {
++      const drag = start.current;
++      if (drag?.pointer === e.pointerId) update(drag.from + (e.clientY - drag.y) * 100 / drag.height);
++    }}
++    onPointerCancel={e => {
++      const drag = start.current;
++      if (drag?.pointer === e.pointerId) update(drag.from);
++    }}
++    onLostPointerCapture={e => {
++      if (start.current?.pointer !== e.pointerId) return;
++      start.current = undefined;
++      setDragging(false);
++      remember();
++    }}
++    onDoubleClick={() => { update(42); remember(); }}
++    onKeyDown={e => {
++      if (e.key === "Escape") {
++        setMuted(true);
++        if (start.current) {
++          const drag = start.current;
++          update(drag.from);
++          if (e.currentTarget.hasPointerCapture(drag.pointer)) e.currentTarget.releasePointerCapture(drag.pointer);
++        }
++        e.stopPropagation();
++        return;
++      }
++      if (e.altKey || e.ctrlKey || e.metaKey) return;
++      const next = e.key === "ArrowUp" ? current.current - 3 : e.key === "ArrowDown" ? current.current + 3 :
++        e.key === "Home" ? 24 : e.key === "End" ? 65 : undefined;
++      if (next === undefined) return;
++      e.preventDefault();
++      e.stopPropagation();
++      update(next);
++      remember();
++    }}>
++    <span role="tooltip" id={hint}>{copy.hint}</span>
++  </div>;
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 1cf799f..c652019 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -63,6 +63,7 @@ import { describeStructureNode } from "./structureDescription";
+ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
++const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
+ const StructureTool = lazy(() => import("./StructureTool"));
+ const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
+ const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
+@@ -1474,6 +1475,7 @@ export function Studio(props: StudioProps) {
+               onPage={selectOutlinePage}
+               onAdd={createPage}
+             />
++            {page && !postView && !canvasFocus && showPages && <Suspense fallback={null}><OutlineSplitter /></Suspense>}
+             {page && !postView && (
+               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
+                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
+diff --git a/frontend/src/studio/outline-splitter.css b/frontend/src/studio/outline-splitter.css
+new file mode 100644
+index 0000000..ff770ea
+--- /dev/null
++++ b/frontend/src/studio/outline-splitter.css
+@@ -0,0 +1,52 @@
++.pages:has(> .outline-splitter) > .editor-outline-pages {
++  flex: 0 1 var(--outline-split, 42%);
++  max-block-size: none;
++}
++.outline-splitter {
++  position: relative;
++  flex: none;
++  block-size: 15px;
++  margin-block: 2px;
++  border-radius: 2px;
++  color: var(--muted);
++  cursor: row-resize;
++  touch-action: none;
++  user-select: none;
++}
++.outline-splitter::before {
++  content: "";
++  position: absolute;
++  inset-block-start: 50%;
++  inset-inline: 4px;
++  border-block-start: 1px solid var(--line);
++}
++.outline-splitter::after {
++  content: "";
++  position: absolute;
++  inset-block-start: calc(50% - 1px);
++  inset-inline: calc(50% - 10px);
++  block-size: 3px;
++  border-radius: 2px;
++  background: currentColor;
++}
++.outline-splitter:is(:hover, :focus-visible, [data-dragging]) {
++  color: var(--accent);
++}
++.outline-splitter:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
++.outline-splitter > [role="tooltip"] {
++  position: absolute;
++  inset-block-start: 100%;
++  inset-inline: 6px;
++  z-index: 4;
++  visibility: hidden;
++  padding: 6px 8px;
++  background: var(--surface);
++  color: var(--text);
++  border: 1px solid var(--line);
++  border-radius: 2px;
++  box-shadow: 0 3px 9px #0002;
++  font-size: 11px;
++  line-height: 1.35;
++  cursor: default;
++}
++.outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; }
