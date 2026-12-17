@@ -1,0 +1,1604 @@
+diff --git a/docs/EXPORT-CAPABILITIES.md b/docs/EXPORT-CAPABILITIES.md
+index 0dad826b4d59e4c84a207d49cde2644e277e6498..612bbde1f0dbd8ef894913138fd948ade03b5d0a 100644
+--- a/docs/EXPORT-CAPABILITIES.md
++++ b/docs/EXPORT-CAPABILITIES.md
+@@ -12,6 +12,7 @@ Generated from the application registry. This describes the destination export,
+ | `element.listColumns` | emulated | native | emulated | none |
+ | `element.nestedList` | native | native | native | none |
+ | `element.richListItem` | emulated | native | emulated | none |
++| `element.visitorList` | none | native | none | none |
+ | `node.area` | emulated | native | emulated | none |
+ | `node.breadcrumbs` | emulated | native | emulated | none |
+ | `node.button` | native | native | native | none |
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 89cc36083089c52f13d5a8a5b0b99559f3bda780..17a8bb851437eb28619b01a2dec29ebf8fe56242 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -55,6 +55,26 @@ destination capability reports WordPress/Woo editable ordered Image
+ blocks without the Studio layouts, crops or viewer; the Drupal theme-only
+ destination omits this content and names the omission.
+ 
++**Visitor list tools (protected schema 12, DEV-LST-18 partial).** A
++native List with its own existing `anchor` can opt in with
++`visitorSearch`, `visitorCategories`, `visitorInitials` (each `"true"`)
++or an initial `visitorBatch` (the canonical string `"1"` through `"50"`).
++Direct List Items can store a stable `visitorCategoryKey` slug (maximum 32
++characters) and an authored, paired `visitorCategoryLabel` (maximum 60 plain
++characters). A category has one label within an active list. Dormant item
++metadata is retained without generating controls or assets. Plain projects
++keep their existing schema; opted-in documents keep their protected version
++after removal of the feature. A copy retains list content and category labels
++but does not duplicate its public anchor or enable share controls.
++Static HTML adds local controls only to published pages that contain them.
++The parameter names use the authored anchor and the `-q`, `-category`,
++`-letter` or `-page` suffix. An ambiguous rendered ID disables its controls;
++the native items remain in the document with or without JavaScript. Static
++search uses direct item titles, not nested text or the whole site.
++WordPress/WooCommerce export a native editable list without these controls;
++Drupal's theme does not import the authored list. The capability and report
++name these limitations.
++
+ **Divider gallery (additive, DEV-DIV).** Existing Separator and Spacer
+ nodes keep their old behavior. An authored Separator can opt into
+ `dividerKind` (line, text, icon, image, shape, decorative) using the
+diff --git a/frontend/e2e/visitor-list-authoring.spec.ts b/frontend/e2e/visitor-list-authoring.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..dee1c2f4aff4aeba2aa9739422aefb136f21391d
+--- /dev/null
++++ b/frontend/e2e/visitor-list-authoring.spec.ts
+@@ -0,0 +1,98 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { DNode, Doc } from "../src/studio/doc";
++
++test("configures visitor list tools explicitly and keeps category copy and native numbering", async ({page}) => {
++  await page.goto("/");
++  await createProject(page,"Visitor list authoring");
++  const dir = new URL(page.url()).searchParams.get("studio");
++  const rpc = async (method:string,...args:unknown[]) => {
++    const hash = [...`studiora/internal/presentation/desktop.API.${method}`].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
++    const res = await page.request.post(`/call/${hash}`, {data:[dir,...args]});
++    expect(res.ok()).toBe(true);
++    return res.json();
++  };
++  const d:Doc=(await rpc("LoadWorkspace")).design;
++  const home=d.pages!.find(p=>p.home)!;
++  const original:DNode={type:"list",props:{ordered:"true",start:"9",reversed:"true"},children:[
++    {type:"list-item",props:{text:"École et dessin",rich:`<a href="#courses">École et dessin</a>`}},
++    {type:"list-item",props:{text:"Peer item"}},
++  ]};
++  const nodes:DNode[]=[original,{type:"heading",props:{text:"Course list",level:"2",anchor:"courses"}}];
++  expect((await rpc("SaveDesign",{...d,pages:d.pages!.map(p=>p===home?{...p,nodes}:p)})).saved).toBe(true);
++  await page.reload();
++  const before:Doc=(await rpc("LoadWorkspace")).design;
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspector=page.getByRole("complementary",{name:"Inspector",exact:true});
++  const listPath=`page:${home.id}/0`;
++  const row=outline.locator(`[data-outline-path="${listPath}"]`);
++  await row.press("Enter");
++  await inspector.getByRole("tab",{name:"Content",exact:true}).press("Enter");
++  const launcher=inspector.getByRole("button",{name:"Visitor list tools…",exact:true});
++  await expect(launcher).toBeVisible({timeout:3500});
++  await launcher.press("Enter");
++  const dialog=page.getByRole("dialog",{name:"Visitor list tools",exact:true});
++  const anchor=dialog.getByRole("textbox",{name:"List anchor",exact:true});
++  await expect(anchor).toBeFocused();
++  const apply=dialog.getByRole("button",{name:"Apply",exact:true});
++  await dialog.getByRole("checkbox",{name:"Search",exact:true}).check();
++  await expect(apply).toBeDisabled();
++  await anchor.fill("courses");
++  await expect(apply).toBeDisabled();
++  await anchor.fill("learning");
++  await dialog.getByRole("checkbox",{name:"Category filter",exact:true}).check();
++  await dialog.getByRole("checkbox",{name:"Initial filter",exact:true}).check();
++  await dialog.getByRole("textbox",{name:"Items to show first",exact:true}).fill("2");
++  await page.keyboard.press("Escape");
++  await expect(launcher).toBeFocused();
++  expect((await rpc("LoadWorkspace")).design).toEqual(before);
++
++  await launcher.click();
++  await anchor.fill("learning");
++  await dialog.getByRole("checkbox",{name:"Search",exact:true}).check();
++  await dialog.getByRole("checkbox",{name:"Category filter",exact:true}).check();
++  await dialog.getByRole("checkbox",{name:"Initial filter",exact:true}).check();
++  await dialog.getByRole("textbox",{name:"Items to show first",exact:true}).fill("2");
++  await apply.click();
++  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const list=canvas.locator("ol#learning");
++  await expect(list).toHaveAttribute("start","9");
++  await expect(list).toHaveAttribute("reversed","");
++  await expect(list).not.toHaveAttribute("data-studiora-visitor-list","");
++  await expect(list.getByRole("link",{name:"École et dessin"})).toBeVisible();
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(list).toHaveCount(0);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(list).toBeVisible();
++  await expect.poll(async()=>(await rpc("LoadWorkspace")).design.schema).toBe(12);
++  await page.reload();
++  await expect(list).toBeVisible();
++
++  const expand=row.locator("xpath=../..").getByRole("button",{name:/^Expand /});
++  if (await expand.count()) await expand.press("Enter");
++  await outline.locator(`[data-outline-path="${listPath}/0"]`).press("Enter");
++  await inspector.getByRole("tab",{name:"Content",exact:true}).press("Enter");
++  await inspector.getByRole("button",{name:"Edit category…",exact:true}).press("Enter");
++  const category=page.getByRole("dialog",{name:"List item category",exact:true});
++  const categoryApply=category.getByRole("button",{name:"Apply",exact:true});
++  await category.getByRole("textbox",{name:"Category label",exact:true}).fill("فعاليات");
++  await expect(categoryApply).toBeDisabled();
++  await category.getByRole("textbox",{name:"Category ID",exact:true}).fill("events");
++  await categoryApply.click();
++  await expect.poll(async()=>{
++    const saved:Doc=(await rpc("LoadWorkspace")).design;
++    return saved.pages!.find(p=>p.home)!.nodes[0].children![0].props;
++  }).toEqual({text:"École et dessin",rich:`<a href="#courses">École et dessin</a>`,visitorCategoryKey:"events",visitorCategoryLabel:"فعاليات"});
++  await expect(list.getByRole("listitem").nth(1)).toHaveText("Peer item");
++  await page.getByRole("button",{name:"File",exact:true}).click();
++  await page.getByRole("menuitem",{name:/^Preferences/}).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog",{name:"Préférences"}).getByRole("button",{name:"Fermer"}).click();
++  const frenchLauncher=page.getByRole("button",{name:"Modifier la catégorie…",exact:true});
++  await frenchLauncher.press("Enter");
++  const frenchDialog=page.getByRole("dialog",{name:"Catégorie de l’élément",exact:true});
++  await expect(frenchDialog.getByRole("textbox",{name:"Libellé de la catégorie",exact:true})).toBeFocused();
++  await expect(frenchDialog.getByRole("textbox",{name:"Libellé de la catégorie",exact:true})).toHaveValue("فعاليات");
++  await frenchDialog.getByRole("button",{name:"Annuler",exact:true}).click();
++  await expect(frenchLauncher).toBeFocused();
++});
+diff --git a/frontend/e2e/visitor-list-published.spec.ts b/frontend/e2e/visitor-list-published.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd05e33ea914f48795cd5520e53ba21d8912cfca
+--- /dev/null
++++ b/frontend/e2e/visitor-list-published.spec.ts
+@@ -0,0 +1,94 @@
++import { expect, test } from "@playwright/test";
++
++const root = "/__e2e__/visitor-list-runtime/";
++
++test("published list filters preserve ordinals, other lists, and shareable history", async ({ page }) => {
++  const navigation: string[] = [];
++  const api: string[] = [];
++  page.on("request", request => {
++    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigation.push(request.url());
++    if (["fetch", "xhr"].includes(request.resourceType())) api.push(request.url());
++  });
++  await page.goto(root + "?campaign=journal#details");
++  const list = page.locator("ol#guides");
++  const rows = list.locator(":scope > li");
++  const tools = page.locator('[data-list-tools="guides"]');
++  const otherTools = page.locator('[data-list-tools="shops"]');
++  const more = page.locator('[data-list-more="guides"]');
++  await expect(tools.getByRole("searchbox")).toBeVisible({ timeout: 3500 });
++  await expect(rows).toHaveCount(4);
++  await expect(rows.nth(0)).toHaveAttribute("value", "9");
++  await expect(rows.nth(3)).toHaveAttribute("value", "6");
++  await expect(rows.nth(2)).toBeHidden();
++  await expect(list.getByRole("link", {name:"École et dessin"})).toBeVisible();
++  await expect(list.getByText("Détail arqué")).toBeVisible();
++
++  await more.focus();
++  await page.keyboard.press("Enter");
++  await expect(rows.nth(2)).toBeVisible();
++  await expect(rows.nth(2)).toBeFocused();
++  await expect(more).toBeHidden();
++  await expect(page).toHaveURL(/guides-page=2/);
++
++  await tools.getByRole("combobox", { name:"Catégorie" }).selectOption("courses");
++  await expect(rows.nth(1)).toBeHidden();
++  await expect(rows.nth(2)).toBeVisible();
++  await expect(page).toHaveURL(/guides-category=courses/);
++  await tools.getByRole("combobox", { name:"Initiale" }).selectOption("E");
++  await expect(rows.nth(2)).toBeHidden();
++  await expect(rows.nth(3)).toBeVisible();
++  await page.goBack();
++  await expect(rows.nth(2)).toBeVisible();
++  await page.goForward();
++  await expect(rows.nth(2)).toBeHidden();
++  await tools.getByRole("searchbox").fill("ecole");
++  await expect(rows.nth(0)).toBeVisible();
++  await expect(rows.nth(3)).toBeHidden();
++  await expect(otherTools.getByRole("searchbox")).toHaveValue("");
++  await expect(page.locator("ol#shops > li").first()).toBeVisible();
++  const share = new URL(page.url());
++  expect(share.searchParams.get("campaign")).toBe("journal");
++  expect(share.searchParams.get("guides-q")).toBe("ecole");
++  expect(share.searchParams.get("guides-letter")).toBe("E");
++  expect(share.hash).toBe("#details");
++  expect(api).toEqual([]);
++  expect(navigation).toHaveLength(1);
++  const second = await page.context().newPage();
++  try {
++    await second.goto(share.href);
++    await expect(second.locator('[data-list-tools="guides"]').getByRole("searchbox")).toHaveValue("ecole");
++    await expect(second.locator("ol#guides > li").nth(3)).toBeHidden();
++  } finally { await second.close(); }
++});
++
++test("Arabic, a narrow screen, and native no-script and duplicate fallbacks", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({width:390,height:780});
++  await page.goto(root + "ar-eg/");
++  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
++  const list = page.locator("ol#arabic-guides");
++  const tools = page.locator('[data-list-tools="arabic-guides"]');
++  const search = tools.getByRole("searchbox");
++  await expect(search).toBeVisible({ timeout:3500 });
++  await search.fill("البوم");
++  await expect(list.locator(":scope > li").first()).toBeVisible();
++  await expect(list.locator(":scope > li").nth(1)).toBeHidden();
++  await search.fill("مواعيد");
++  await expect(list.getByText("مـواعيد")).toBeVisible();
++  await expect(page.locator("body").evaluate(el => el.scrollWidth)).resolves.toBeLessThanOrEqual(391);
++  await page.goto(root + "contact/?repeat-q=DoesNotMatch");
++  await expect(page.locator('[data-list-tools="repeat"]')).toHaveCount(0);
++  await expect(page.locator("ol#repeat > li")).toHaveCount(3);
++  await expect(page.locator("ol#repeat > li").last()).toBeVisible();
++
++  const noScript = await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const visitor = await noScript.newPage();
++    await visitor.goto(root + "?guides-q=NotThere");
++    await expect(visitor.locator('[data-list-tools="guides"]')).toHaveCount(0);
++    await expect(visitor.locator("ol#guides > li")).toHaveCount(4);
++    await expect(visitor.locator("ol#guides > li").last()).toBeVisible();
++    await expect(visitor.locator("ol#guides")).toHaveAttribute("start", "9");
++    await expect(visitor.locator("ol#guides")).toHaveAttribute("reversed", "");
++    await expect(visitor.locator("ol#guides").getByRole("link", {name:"École et dessin"})).toBeVisible();
++  } finally { await noScript.close(); }
++});
+diff --git a/frontend/src/studio/CapabilityMatrix.tsx b/frontend/src/studio/CapabilityMatrix.tsx
+index 0b89ac55666d202367817a5697e90916829e43d1..c06e22b9304fa2d2e59dfd2276ec6733901a902c 100644
+--- a/frontend/src/studio/CapabilityMatrix.tsx
++++ b/frontend/src/studio/CapabilityMatrix.tsx
+@@ -37,6 +37,7 @@ const tokenLabels: Record<string, string> = {
+ 
+ export function capabilityLabel(feature: string, text: (message: Message) => string, caption: (label: string) => string, locale = "en") {
+   if (feature === "element.richListItem") return locale === "fr" ? "Éléments de liste enrichis" : "Rich list items";
++  if (feature === "element.visitorList") return locale === "fr" ? "Outils de liste pour les visiteurs" : "Visitor list tools";
+   if (features[feature]) return text(features[feature]);
+   const [group, key] = feature.split(".", 2);
+   if (feature === "node.common.anchor") return caption("Anchor");
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 57637d761fa4b8a6b2a492297f30779adc5ea4b9..365dd01afe214d6403e53ba7e58935b2c5396918 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -62,6 +62,7 @@ import { inlineTextTypes } from "./TextWriting";
+ const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+ const DownloadPicker = lazy(() => import("./DownloadPicker"));
+ const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
++const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
+ const containerWidthCopy = {
+   en: {
+     fill: "Fill parent",
+@@ -110,6 +111,7 @@ export default function NodeInspector(props: {
+   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
+   const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
+   const [detailsRequest, setDetailsRequest] = useState<{ path: string; snapshot: DNode }>();
++  const [visitors, setVisitors] = useState<{ path: string; snapshot: DNode }>();
+   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
+   const s = spec(node.type);
+   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
+@@ -403,6 +405,12 @@ export default function NodeInspector(props: {
+           }}><Icon name="export" size={15} /> {caption("Choose downloads")}</button>
+         </div>}
+         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
++        {(node.type === "list" || node.type === "list-item" && parent?.type === "list") && (
++          <div className="field compact"><button type="button" className="btn small" aria-haspopup="dialog" onClick={() => setVisitors({path, snapshot:node})}>
++            {node.type === "list" ? (locale === "fr" ? "Outils de liste pour les visiteurs…" : "Visitor list tools…") :
++              (locale === "fr" ? "Modifier la catégorie…" : "Edit category…")}
++          </button></div>
++        )}
+         {node.type === "list-item" && parent?.type === "list" && <>
+           <div className="field"><button type="button" className="btn small" onClick={() => setDetailsRequest({path, snapshot: node})}>
+             {locale === "fr" ? "Modifier les détails…" : "Edit item details…"}
+@@ -413,7 +421,7 @@ export default function NodeInspector(props: {
+             latestDoc={props.latestDoc} onChange={props.onChange} />
+         </>}
+         {!ready.boxStyles && columnControls}
+-        {ready.s6b && (
++        {ready.s6b && !(node.type === "list" && Object.keys(node.props ?? {}).some(key => key.startsWith("visitor"))) && (
+           <>
+             <FieldControl
+               field={{ key: "anchor", label: text("inspector.anchor"), kind: "text" }}
+@@ -428,6 +436,14 @@ export default function NodeInspector(props: {
+         )}
+         {s?.fields.length === 0 && node.type !== "download-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
+       </div>
++      {visitors && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
++        <VisitorListDialog doc={doc} {...visitors} latest={props.latestDoc}
++          stale={visitors.path !== path || getNode(doc, visitors.path) !== visitors.snapshot}
++          onClose={() => setVisitors(undefined)} onApply={next => {
++            if (visitors.path === path) props.onChange(next, path);
++            setVisitors(undefined);
++          }} />
++      </Suspense>}
+       {detailsRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
+         <ListItemDetailsDialog snapshot={detailsRequest.snapshot}
+           stale={detailsRequest.path !== path || getNode(doc, detailsRequest.path) !== detailsRequest.snapshot}
+diff --git a/frontend/src/studio/VisitorListDialog.tsx b/frontend/src/studio/VisitorListDialog.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1196589b3b94dc8085afcaa9af6d10989e49ea1
+--- /dev/null
++++ b/frontend/src/studio/VisitorListDialog.tsx
+@@ -0,0 +1,119 @@
++import { useId, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { getNode, parentOf, parsePath, updateNode, type DNode, type Doc } from "./doc";
++import { ToolDialog } from "./ToolDialog";
++
++const words = {
++  en:{
++    list:"Visitor list tools", item:"List item category", apply:"Apply",
++    listHint:"Available on published Static HTML. The address includes active filters; keep the anchor stable when people use those links.",
++    itemHint:"Optional. Reuse the same category ID and label for items visitors should find together.",
++    anchor:"List anchor", search:"Search", categories:"Category filter", initial:"Initial filter", batch:"Items to show first",
++    label:"Category label", key:"Category ID", badAnchor:"Use a unique anchor such as campus-events.",
++    badBatch:"Enter a number from 1 to 50, or leave it blank to show all items.",
++    badCategory:"Give the category a plain label and a short ID like events.",
++    categoryConflict:"Use one label for each category ID in this list.",
++    stale:"The selection changed. Close and reopen this window."
++  },
++  fr:{
++    list:"Outils de liste pour les visiteurs", item:"Catégorie de l’élément", apply:"Appliquer",
++    listHint:"Disponible en HTML statique publié. L’adresse contient les filtres actifs ; gardez l’ancre si les liens sont déjà partagés.",
++    itemHint:"Facultatif. Réutilisez le même identifiant et le même libellé pour regrouper des éléments.",
++    anchor:"Ancre de la liste", search:"Recherche", categories:"Filtre par catégorie", initial:"Filtre par initiale", batch:"Nombre d’éléments à afficher d’abord",
++    label:"Libellé de la catégorie", key:"Identifiant de la catégorie", badAnchor:"Utilisez une ancre unique, par exemple evenements-campus.",
++    badBatch:"Saisissez un nombre de 1 à 50 ou laissez vide pour afficher tous les éléments.",
++    badCategory:"Donnez un libellé et un identifiant court, par exemple evenements.",
++    categoryConflict:"Utilisez un seul libellé par identifiant de catégorie dans cette liste.",
++    stale:"La sélection a changé. Fermez et rouvrez cette fenêtre."
++  },
++} as const;
++
++const listFields = ["anchor","visitorSearch","visitorCategories","visitorInitials","visitorBatch"] as const;
++const itemFields = ["visitorCategoryKey","visitorCategoryLabel"] as const;
++type Field = (typeof listFields | typeof itemFields)[number];
++const shortKey = /^[a-z][a-z0-9-]{0,31}$/;
++const publicAnchor = /^[a-z][a-z0-9-]{0,59}$/;
++
++function anchorUsed(doc:Doc, path:string, snapshot:DNode, anchor:string):boolean {
++  const p=parsePath(path);
++  if(!p) return true;
++  const owners=p.scope==="page"?doc.pages:p.scope==="part"?doc.parts:doc.templates;
++  const used=(nodes: DNode[]):boolean=>nodes.some(node =>
++    (node!==snapshot && node.props?.anchor===anchor) || used(node.children??[]));
++  return used(owners?.find(owner=>owner.id===p.id)?.nodes??[]);
++}
++
++function validate(doc:Doc, path:string, snapshot:DNode, value:Partial<Record<Field,string>>, copy:(typeof words)[keyof typeof words]){
++  if(snapshot.type==="list"){
++    const anchor=value.anchor??"";
++    const active=listFields.slice(1).some(key=>value[key]);
++    if((active&&!anchor) || (anchor&&(!publicAnchor.test(anchor)||anchorUsed(doc,path,snapshot,anchor)))) return copy.badAnchor;
++    if(value.visitorBatch&&!/^(?:[1-9]|[1-4][0-9]|50)$/.test(value.visitorBatch)) return copy.badBatch;
++    if(value.visitorCategories){
++      const pairs=new Map<string,string>();
++      for(const {props} of snapshot.children??[]){
++        const key=props?.visitorCategoryKey, label=props?.visitorCategoryLabel;
++        if(!key||!label) continue;
++        if(pairs.has(key)&&pairs.get(key)!==label) return copy.categoryConflict;
++        pairs.set(key,label);
++      }
++    }
++  }else{
++    const key=value.visitorCategoryKey??"", label=value.visitorCategoryLabel??"";
++    if(!!key!==!!label || (key&&(!shortKey.test(key)||[...label].length>60||/[\p{Cc}\p{Cs}]/u.test(label)))) return copy.badCategory;
++    const parent=getNode(doc,parentOf(path));
++    if(key&&parent?.children?.some(node=>node!==snapshot&&node.props?.visitorCategoryKey===key&&node.props?.visitorCategoryLabel!==label)) return copy.categoryConflict;
++  }
++  return "";
++}
++
++export default function VisitorListDialog({doc,path,snapshot,stale,latest,onApply,onClose}:{
++  doc:Doc;path:string;snapshot:DNode;stale:boolean;latest:()=>Doc|null;onApply:(doc:Doc)=>void;onClose:()=>void;
++}){
++  const {text,locale}=useText();
++  const copy=words[locale], id=useId();
++  const list=snapshot.type==="list", keys=list?listFields:itemFields;
++  const [fields,setFields]=useState(()=>Object.fromEntries(keys.map(key=>[key,snapshot.props?.[key]??""])) as Record<Field,string>);
++  const [rejected,setRejected]=useState("");
++  const value=Object.fromEntries(keys.map(key=>[key,fields[key].trim()])) as Partial<Record<Field,string>>;
++  const issue=stale?copy.stale:rejected||validate(doc,path,snapshot,value,copy);
++  const unchanged=keys.every(key=>value[key]===(snapshot.props?.[key]??""));
++  const set=(key:Field,text:string)=>{
++    setRejected("");
++    setFields(prev=>({...prev,[key]:text}));
++  };
++  const apply=()=>{
++    const current=latest();
++    if(!current||getNode(current,path)!==snapshot){setRejected(copy.stale);return;}
++    const error=validate(current,path,snapshot,value,copy);
++    if(error){setRejected(error);return;}
++    const next=updateNode(current,path,node=>{
++      const props={...node.props};
++      for(const key of keys){
++        if(value[key]) props[key]=value[key];
++        else delete props[key];
++      }
++      return {...node,props};
++    });
++    onApply(next);
++  };
++  return <ToolDialog title={list?copy.list:copy.item} hint={list?copy.listHint:copy.itemHint} icon="list" size="compact" focusId={id} onClose={onClose}
++    actions={<><button type="button" onClick={onClose}>{text("common.cancel")}</button>
++      <button type="button" className="primary" disabled={!!issue||unchanged} onClick={apply}>{copy.apply}</button></>}>
++    {list?<><label className="field compact">{copy.anchor}
++      <input id={id} value={fields.anchor} onChange={e=>set("anchor",e.target.value)} maxLength={60} />
++    </label>
++    {([["visitorSearch",copy.search],["visitorCategories",copy.categories],["visitorInitials",copy.initial]] as const).map(([key,label])=>
++      <label className="pref-check" key={key}><input type="checkbox" checked={fields[key]==="true"} onChange={e=>set(key,e.target.checked?"true":"")} />{label}</label>)}
++    <label className="field compact">{copy.batch}
++      <input inputMode="numeric" value={fields.visitorBatch} onChange={e=>set("visitorBatch",e.target.value)} maxLength={2} />
++    </label></>:<>
++    <label className="field compact">{copy.label}
++      <input id={id} value={fields.visitorCategoryLabel} dir="auto" onChange={e=>set("visitorCategoryLabel",e.target.value)} />
++    </label>
++    <label className="field compact">{copy.key}
++      <input value={fields.visitorCategoryKey} onChange={e=>set("visitorCategoryKey",e.target.value)} maxLength={32} />
++    </label></>}
++    {issue&&<p className="small" role="status">{issue}</p>}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/capabilities.ts b/frontend/src/studio/capabilities.ts
+index 20a49f116e1294711d3777e66b212894a21c0fe7..73cbe13822a31134b28a324429e77c6d6e1c857b 100644
+--- a/frontend/src/studio/capabilities.ts
++++ b/frontend/src/studio/capabilities.ts
+@@ -37,6 +37,9 @@ export function authoredFeatures(doc: Doc): Set<string> {
+     else if (node.type === "list" && node.props?.listColumns && !(node.props?.ordered === "true" && node.props?.listSteps)) result.add("element.listColumns");
+     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
+     if (hasListItemDetails(node)) result.add("element.richListItem");
++    if (node.type === "list" && (node.props?.visitorSearch || node.props?.visitorCategories || node.props?.visitorInitials || node.props?.visitorBatch)) {
++      result.add("element.visitorList");
++    }
+     if (gridSizeOf(node)) result.add("container.grid");
+     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
+       result.add("element.dividerGallery");
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 6b8ad7e5a1558597c976045ee178fe3808a6aedc..99e147eaaff9df7932efe55f994fd4a1e1c5842f 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -470,18 +470,18 @@ export function duplicate(doc: Doc, path: string, emptyRow = false): { doc: Doc;
+   if (!p?.indexes.length || !n) return null;
+   if (emptyRow && (n.type !== "columns" || !n.children?.length ||
+       n.children.some(cell => cell.type !== "column" || cell.props?.gridCell === "true"))) return null;
+-  let copy = n;
+-  if (n.type === "columns") {
+-    copy = clone(n);
+-    if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
+-    // Keep existing links aimed at the original public IDs. A new row can
+-    // be assigned new IDs explicitly without introducing duplicate targets.
+-    const resetAnchors = (node: DNode) => {
+-      if (node.props?.anchor) delete node.props.anchor;
+-      node.children?.forEach(resetAnchors);
+-    };
+-    resetAnchors(copy);
+-  }
++  const copy = clone(n);
++  if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
++  // A link keeps pointing to the original. Copied list items retain category
++  // labels, but their controls stay off until the author assigns a new anchor.
++  const resetAnchors = (node: DNode) => {
++    if (node.props?.anchor) {
++      delete node.props.anchor;
++      if (node.type === "list") for (const key in node.props) if (key.startsWith("visitor")) delete node.props[key];
++    }
++    node.children?.forEach(resetAnchors);
++  };
++  resetAnchors(copy);
+   return insert(doc, parentOf(path), copy, p.indexes[p.indexes.length - 1] + 1);
+ }
+ 
+diff --git a/frontend/src/studio/visitorListCopy.test.ts b/frontend/src/studio/visitorListCopy.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..823b363a62d71c4cae0d70ecdda16704da3dbdcf
+--- /dev/null
++++ b/frontend/src/studio/visitorListCopy.test.ts
+@@ -0,0 +1,29 @@
++import starter from "../../../starters/designs/simple.json?raw";
++import { expect, it } from "vitest";
++import { duplicate, getNode, insert, move, type DNode, type Doc } from "./doc";
++
++const list: DNode = {
++  type:"list",props:{anchor:"guides",ordered:"true",reversed:"true",start:"9",visitorSearch:"true",visitorCategories:"true",visitorBatch:"3"},
++  children:[{type:"list-item",props:{text:"Retain me",visitorCategoryKey:"events",visitorCategoryLabel:"Événements"}}],
++};
++
++for (const root of ["list", "group", "columns"]) {
++  it(`copies ${root} without aliasing the original list's shareable controls`, () => {
++    const node: DNode = root === "list" ? list : root === "group" ? {type:"group",children:[list]} : {
++      type:"columns",children:[{type:"column",children:[list]},{type:"column",children:[{type:"paragraph",props:{text:"Retain the peer"}}]}],
++    };
++    const offset = root === "list" ? "" : root === "group" ? "/0" : "/0/0";
++    const source = insert(JSON.parse(starter) as Doc, "page:home", node)!;
++    const copy = duplicate(source.doc,source.path)!;
++    const newList = getNode(copy.doc, copy.path+offset)!;
++    expect(newList.props).toEqual({ordered:"true",reversed:"true",start:"9"});
++    expect(newList.children).toEqual(list.children);
++    expect(getNode(copy.doc,source.path+offset)).toEqual(list);
++  });
++}
++it("retains the original anchor and options when relocating the same native list", () => {
++  const source = insert(JSON.parse(starter) as Doc,"page:home",list)!;
++  const moved = move(source.doc,source.path,-1);
++  expect(moved.path).not.toBe(source.path);
++  expect(getNode(moved.doc,moved.path)).toEqual(list);
++});
+diff --git a/internal/adapters/targets/drupal/capabilities.go b/internal/adapters/targets/drupal/capabilities.go
+index 05f45ab604a585fb707c75ce4fdb0ab500c2469b..ddbd35ecef362f02463c4dbeb1c5473ea8ccbc67 100644
+--- a/internal/adapters/targets/drupal/capabilities.go
++++ b/internal/adapters/targets/drupal/capabilities.go
+@@ -21,6 +21,7 @@ const richListOmissionNote = "The Drupal theme does not install this authored li
+ 
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
++		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "Drupal theme export does not install this authored list or its visitor controls."},
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
+ 		{Feature: "element.richListItem", Support: ports.CapabilityNone, Note: richListOmissionNote},
+ 		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 07f4892501d7fa67c9bc27743393a3cf1e14648d..dfc7d59f060bf92ed2eb315335f89688e352a6f9 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -65,6 +65,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
+ 					Message: "Drupal theme export does not install the authored download list or its file content."})
+ 			}
++			if _, visitors := node.VisitorListOptions(); visitors {
++				issues = append(issues, design.Issue{Path: at, Code: "visitor-list-theme-only", Disposition: "omitted",
++					Message: "Drupal theme export does not install this authored list or its visitor controls."})
++			}
+ 			if _, rich := node.ListItemDetails(); rich {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "rich-list-theme-only", Message: richListOmissionNote})
+ 			}
+diff --git a/internal/adapters/targets/html/anchors.go b/internal/adapters/targets/html/anchors.go
+index 5e2ee64d2d9c2d9b848b02a8b331db1a47dd1e0d..78fa286a6256d3f00d0b3c7be95747e95596b6c9 100644
+--- a/internal/adapters/targets/html/anchors.go
++++ b/internal/adapters/targets/html/anchors.go
+@@ -25,8 +25,12 @@ func walkRenderedNodes(base string, nodes []design.Node, visit func(string, desi
+ 
+ // pageAnchors follows the parts and content that this template renders. The
+ // first owner of each fragment stays in the map even when an ID is repeated.
+-func pageAnchors(d *design.Document, p design.Page, tpl design.Template, preview bool, duplicate func(string, string, string)) map[string]string {
++func pageAnchors(d *design.Document, p design.Page, tpl design.Template, preview bool, duplicate func(anchor, owner, first, visitorOwner string)) map[string]string {
+ 	owners := make(map[string]string)
++	var firstVisitors map[string]bool
++	if duplicate != nil && !preview {
++		firstVisitors = make(map[string]bool)
++	}
+ 	record := func(owner string, node design.Node) {
+ 		anchor := node.Prop("anchor")
+ 		if anchor == "" {
+@@ -34,10 +38,21 @@ func pageAnchors(d *design.Document, p design.Page, tpl design.Template, preview
+ 		}
+ 		if first, exists := owners[anchor]; exists {
+ 			if duplicate != nil {
+-				duplicate(anchor, owner, first)
++				visitorOwner := ""
++				if _, enabled := node.VisitorListOptions(); !preview && enabled {
++					visitorOwner = owner
++				} else if firstVisitors[anchor] {
++					visitorOwner = first
++				}
++				duplicate(anchor, owner, first, visitorOwner)
+ 			}
+ 			return
+ 		}
++		if firstVisitors != nil {
++			if _, enabled := node.VisitorListOptions(); enabled {
++				firstVisitors[anchor] = true
++			}
++		}
+ 		owners[anchor] = owner
+ 	}
+ 	walkPart := func(id string) {
+@@ -70,9 +85,13 @@ func anchorIssues(src ports.Source) []design.Issue {
+ 		if page.Status != design.PagePublished && !src.Preview {
+ 			continue
+ 		}
+-		pageAnchors(src.Design, page, src.Design.TemplateFor(page), src.Preview, func(anchor, owner, first string) {
++		pageAnchors(src.Design, page, src.Design.TemplateFor(page), src.Preview, func(anchor, owner, first, visitorOwner string) {
+ 			issues = append(issues, design.Issue{Path: owner, Message: fmt.Sprintf(
+ 				"The anchor %q also appears at %s on page %q. Links to this fragment reach its first occurrence.", anchor, first, page.Slug)})
++			if visitorOwner != "" {
++				issues = append(issues, design.Issue{Path: visitorOwner, Code: "visitor-list-ambiguous-anchor", Disposition: "fallback",
++					Message: fmt.Sprintf("List controls are disabled on page %q because %q also identifies another element. All native list items remain available.", page.Slug, anchor)})
++			}
+ 		})
+ 	}
+ 	if src.Preview {
+@@ -83,7 +102,7 @@ func anchorIssues(src ports.Source) []design.Issue {
+ 				continue
+ 			}
+ 			seen[tpl.ID] = true
+-			pageAnchors(src.Design, design.Page{}, tpl, true, func(anchor, owner, first string) {
++			pageAnchors(src.Design, design.Page{}, tpl, true, func(anchor, owner, first, _ string) {
+ 				issues = append(issues, design.Issue{Path: owner, Message: fmt.Sprintf(
+ 					"The anchor %q also appears at %s in the %s post preview. Links to this fragment reach its first occurrence.", anchor, first, kind)})
+ 			})
+diff --git a/internal/adapters/targets/html/capabilities.go b/internal/adapters/targets/html/capabilities.go
+index c8c8df946655dc895a260d2f813a6ecc0c73d582..504589a3998b674f6cce9248ecc8ddeaeb74e246 100644
+--- a/internal/adapters/targets/html/capabilities.go
++++ b/internal/adapters/targets/html/capabilities.go
+@@ -7,6 +7,7 @@ import (
+ 
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
++		{Feature: "element.visitorList", Support: ports.CapabilityNative, Note: "Native lists stay readable without JavaScript. The visitor controls run locally on published pages with an unambiguous anchor."},
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
+ 		{Feature: "element.richListItem", Support: ports.CapabilityNative},
+ 		{Feature: "element.listColumns", Support: ports.CapabilityNative},
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index a18ad9abba74c7bc1304d07dd0dc9fbc0b20c516..13fab0c5477d29f4e1ae30fcf5cd3bd9b8e5ef73 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -39,13 +39,14 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 			start += ` start="` + esc(s) + `"`
+ 		}
+ 	}
+-	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n), stylecss.StepListClass(n)), start, m)
++	visitors, visitorAttrs := r.visitorList(n)
++	r.w("<%s%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n), stylecss.StepListClass(n)), start, m, visitorAttrs)
+ 	for i, c := range n.Children {
+ 		if design.SectionSampleCopy(c) && !r.src.Preview {
+ 			continue
+ 		}
+ 		at := fmt.Sprintf("%s/%d", np, i)
+-		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)), r.nodeAttrs(at, c))
++		r.w("<li%s%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)), r.nodeAttrs(at, c), visitorListItemAttrs(c, visitors))
+ 		if n.FeatureListActive() {
+ 			if label := c.FeatureStatusText(r.doc.PageLanguage(r.pageCur)); label != "" {
+ 				r.w("<strong>%s</strong>: ", esc(label))
+diff --git a/internal/adapters/targets/html/studiora-visitor-list.css b/internal/adapters/targets/html/studiora-visitor-list.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..1dc49a520b7e49e92ce619930b5cc3b12fe18527
+--- /dev/null
++++ b/internal/adapters/targets/html/studiora-visitor-list.css
+@@ -0,0 +1,41 @@
++.studiora-visitor-list {
++  min-inline-size: 0;
++  max-inline-size: 100%;
++}
++.studiora-list-tools {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: end;
++  gap: .5rem .75rem;
++  margin-block-end: .75rem;
++}
++.studiora-list-tools label {
++  display: grid;
++  min-inline-size: 0;
++  max-inline-size: 100%;
++  gap: .15rem;
++}
++.studiora-list-tools label:has(input) {
++  flex: 1 1 11rem;
++}
++.studiora-list-tools :is(input, select, button), .studiora-list-more {
++  box-sizing: border-box;
++  min-inline-size: 0;
++  max-inline-size: 100%;
++  min-block-size: 2.5rem;
++  padding: .3rem .6rem;
++  color: FieldText;
++  background: Field;
++  border: 1px solid GrayText;
++  border-radius: .25rem;
++  font: inherit;
++}
++.studiora-list-tools :is(input, select, button):focus-visible, .studiora-list-more:focus-visible {
++  outline: 2px solid Highlight;
++  outline-offset: 2px;
++}
++.studiora-visitor-list > [data-studiora-visitor-list] > li[hidden],
++.studiora-visitor-list > .studiora-list-more[hidden] {
++  display: none !important;
++}
++.studiora-list-status { margin-block: .35rem; }
+diff --git a/internal/adapters/targets/html/studiora-visitor-list.js b/internal/adapters/targets/html/studiora-visitor-list.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb92efa14b6362bab5243104a37933cd1abef26d
+--- /dev/null
++++ b/internal/adapters/targets/html/studiora-visitor-list.js
+@@ -0,0 +1,179 @@
++(() => {
++  const lists = [...document.querySelectorAll("ol[data-studiora-visitor-list], ul[data-studiora-visitor-list]")];
++  const identities = new Map(lists.map(list => [list.id, 0]));
++  for (const element of document.querySelectorAll("[id]")) {
++    if (identities.has(element.id)) identities.set(element.id, identities.get(element.id) + 1);
++  }
++
++  const copy = {
++    en: { search:"Search this list", category:"Category", initial:"Initial", all:"All", reset:"Clear filters", more:"Show more",
++      group:"List options", empty:"No matching items", count:(shown,count)=>`${shown} of ${count} items` },
++    fr: { search:"Rechercher dans la liste", category:"Catégorie", initial:"Initiale", all:"Tout", reset:"Effacer les filtres", more:"Afficher plus",
++      group:"Options de la liste", empty:"Aucun élément correspondant", count:(shown,count)=>`${shown} éléments sur ${count}` },
++    ar: { search:"ابحث في القائمة", category:"الفئة", initial:"الحرف الأول", all:"الكل", reset:"مسح عوامل التصفية", more:"عرض المزيد",
++      group:"خيارات القائمة", empty:"لا توجد نتائج مطابقة", count:(shown,count)=>`${shown} من ${count} عناصر` },
++  };
++  let locale = "en";
++  try { locale = Intl.getCanonicalLocales(document.documentElement.lang || "en")[0] || "en"; } catch {}
++  const language = locale.split("-")[0];
++  const words = copy[language] || copy.en;
++  const numbers = new Intl.NumberFormat(locale);
++  const collator = new Intl.Collator(locale);
++  const fold = value => {
++    const base = String(value).normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase(locale);
++    return (language === "ar" ? base.replace(/[\u0640\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "") : base).trim();
++  };
++  const chars = value => Array.from((value || "").slice(0, 240)).slice(0, 120).join("");
++  const initial = value => Array.from(value)[0] || "";
++
++  for (const list of lists) {
++    const id = list.id;
++    // The same source ID can repeat across a composed template and page.
++    // Even an ordinary non-list element with that ID makes the action ambiguous.
++    if (!/^[a-z][a-z0-9-]{0,59}$/.test(id) || identities.get(id) !== 1) continue;
++    const rows = [...list.children].filter(li => li.tagName === "LI").map(li => ({
++      li, title:fold(li.dataset.listTitle || ""), category:li.dataset.listCategory || "", label:li.dataset.listCategoryLabel || "",
++    }));
++    if (!rows.length) continue;
++    const searchable = list.dataset.listSearch === "true";
++    const categories = new Map();
++    if (list.dataset.listCategories === "true") {
++      for (const {category, label} of rows) {
++        if (/^[a-z][a-z0-9-]{0,31}$/.test(category) && label && !categories.has(category)) categories.set(category,label);
++      }
++    }
++    const initials = list.dataset.listInitials === "true"
++      ? new Set(rows.map(row => initial(row.title)).filter(letter => /^\p{L}$/u.test(letter))) : new Set();
++    const batch = /^[1-9]\d?$/.test(list.dataset.listBatch || "") ? Math.min(50, Number(list.dataset.listBatch)) : 0;
++    const pagination = batch > 0 && rows.length > batch;
++    if (!searchable && !categories.size && !initials.size && !pagination) continue;
++
++    const widget = document.createElement("div");
++    widget.className = "studiora-visitor-list";
++    const tools = document.createElement("div");
++    tools.className = "studiora-list-tools";
++    tools.dataset.listTools = id;
++    tools.setAttribute("role", "group");
++    tools.setAttribute("aria-label", words.group);
++    const field = (label, control) => {
++      const wrap = document.createElement("label");
++      const caption = document.createElement("span");
++      caption.textContent = label;
++      control.setAttribute("aria-controls", id);
++      wrap.append(caption, control);
++      tools.append(wrap);
++      return control;
++    };
++    const options = (label, entries) => {
++      const select = document.createElement("select");
++      for (const [value, text] of [["", words.all], ...entries]) {
++        const option = document.createElement("option");
++        option.value = value;
++        option.textContent = text;
++        select.append(option);
++      }
++      return field(label, select);
++    };
++    const button = label => {
++      const control = document.createElement("button");
++      control.type = "button";
++      control.textContent = label;
++      control.setAttribute("aria-controls", id);
++      return control;
++    };
++    let search;
++    if (searchable) {
++      search = document.createElement("input");
++      search.type = "search";
++      search.maxLength = 120;
++      search.dir = "auto";
++      field(words.search, search);
++    }
++    const category = categories.size ? options(words.category, [...categories].sort((a,b)=>collator.compare(a[1],b[1]))) : null;
++    const letter = initials.size ? options(words.initial, [...initials].sort(collator.compare).map(x=>[x.toLocaleUpperCase(locale),x.toLocaleUpperCase(locale)])) : null;
++    const reset = search || category || letter ? button(words.reset) : null;
++    if (reset) tools.append(reset);
++    const more = pagination ? button(words.more) : null;
++    if (more) {
++      more.className = "studiora-list-more";
++      more.dataset.listMore = id;
++    }
++    const status = document.createElement("p");
++    status.className = "studiora-list-status";
++    status.setAttribute("role", "status");
++
++    if (list.tagName === "OL") {
++      let next = list.hasAttribute("start") ? list.start : list.reversed ? rows.length : 1;
++      for (const {li} of rows) {
++        if (li.hasAttribute("value")) next = li.value;
++        else li.value = next;
++        next += list.reversed ? -1 : 1;
++      }
++    }
++    list.before(widget);
++    widget.append(tools, status, list);
++    if (more) widget.append(more);
++
++    const key = name => `${id}-${name}`;
++    const lastPage = pagination ? Math.ceil(rows.length / batch) : 1;
++    function fromURL() {
++      const params = new URL(location.href).searchParams;
++      const c = params.get(key("category")) || "";
++      const l = fold(chars(params.get(key("letter"))));
++      const p = params.get(key("page")) || "";
++      return { q:search ? chars(params.get(key("q"))) : "",
++        category:categories.has(c) ? c : "", first:initials.has(l) ? l.toLocaleUpperCase(locale) : "",
++        page:pagination && /^[1-9]\d{0,3}$/.test(p) ? Math.min(Number(p),lastPage) : 1 };
++    }
++    let state = fromURL();
++    function show() {
++      if (search && search.value !== state.q) search.value = state.q;
++      if (category) category.value = state.category;
++      if (letter) letter.value = state.first;
++      const tokens = fold(state.q).split(/\s+/u).filter(Boolean);
++      const first = fold(state.first);
++      const hits = rows.filter(row => (!state.category || row.category === state.category) &&
++        (!first || row.title.startsWith(first)) && tokens.every(word=>row.title.includes(word)));
++      const visible = pagination ? hits.slice(0, state.page * batch) : hits;
++      const showing = new Set(visible);
++      const active = document.activeElement;
++      const concealedFocus = rows.some(row => !showing.has(row) && row.li.contains(active));
++      for (const row of rows) row.li.hidden = !showing.has(row);
++      if (more) more.hidden = visible.length >= hits.length;
++      status.textContent = hits.length ? words.count(numbers.format(visible.length), numbers.format(hits.length)) : words.empty;
++      if (concealedFocus) (search || category || letter || more)?.focus();
++      return visible;
++    }
++
++    function write(method) {
++      const target = new URL(location.href);
++      const values = [["q", state.q], ["category",state.category], ["letter",state.first], ["page",state.page > 1 ? String(state.page) : ""]];
++      for (const [name,value] of values) {
++        if (value) target.searchParams.set(key(name),value);
++        else target.searchParams.delete(key(name));
++      }
++      if (target.href !== location.href) history[method](history.state, "", target);
++    }
++
++    function update(patch, method = "pushState") {
++      state = {...state, page:1, ...patch};
++      write(method);
++      return show();
++    }
++    search?.addEventListener("input", ()=>update({q:chars(search.value)}, "replaceState"));
++    category?.addEventListener("change", ()=>update({category:category.value}));
++    letter?.addEventListener("change", ()=>update({first:letter.value}));
++    reset?.addEventListener("click", ()=>update({q:"",category:"",first:""}));
++    more?.addEventListener("click", () => {
++      const next = state.page * batch;
++      const shown = update({page:Math.min(state.page + 1,lastPage)});
++      const firstNew = shown[next]?.li;
++      if (firstNew && more.hidden) {
++        if (!firstNew.hasAttribute("tabindex")) firstNew.tabIndex = -1;
++        firstNew.focus();
++      }
++    });
++    addEventListener("popstate", () => { state=fromURL(); show(); });
++    show();
++  }
++})();
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index cb2f19366e0dbb4f573917d922a8e245df3521d1..ac6668ff1202345420b836c7e5741cbc26431b0d 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -109,6 +109,10 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
+ 		if r.hasGallery && !src.Preview {
+ 			files[path.Join(root, galleryScript)] = []byte(galleryJS)
+ 		}
++		if r.hasVisitorList {
++			files[path.Join(root, visitorListScript)] = []byte(visitorListJS)
++			files[path.Join(root, visitorListStyle)] = []byte(visitorListCSS)
++		}
+ 		if r.megaDisclosure {
+ 			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
+ 		}
+@@ -160,6 +164,7 @@ type renderer struct {
+ 	fragmentIDs       map[string]string
+ 	hasConsent        bool
+ 	hasGallery        bool
++	hasVisitorList    bool
+ 	megaDisclosure    bool
+ 	lazyImages        bool
+ 	faq               faqRender
+@@ -210,6 +215,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
+ 	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
+ 	r.hasConsent = false
+ 	r.hasGallery = false
++	r.hasVisitorList = false
+ 	r.megaDisclosure = false
+ 	r.lazyImages = false
+ 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
+@@ -275,6 +281,10 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
+ 	if r.hasGallery && !r.src.Preview {
+ 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), galleryScript)
+ 	}
++	if r.hasVisitorList {
++		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorListStyle)
++		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), visitorListScript)
++	}
+ 	if r.megaDisclosure {
+ 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)
+ 	}
+diff --git a/internal/adapters/targets/html/visitor_list.go b/internal/adapters/targets/html/visitor_list.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..720b5727c5b0b450a4fe12b7bde77977eac18975
+--- /dev/null
++++ b/internal/adapters/targets/html/visitor_list.go
+@@ -0,0 +1,53 @@
++package html
++
++import (
++	_ "embed"
++	"strconv"
++
++	"studiora/internal/domain/design"
++)
++
++const visitorListScript = "studiora-visitor-list.js"
++const visitorListStyle = "studiora-visitor-list.css"
++
++//go:embed studiora-visitor-list.js
++var visitorListJS string
++
++//go:embed studiora-visitor-list.css
++var visitorListCSS string
++
++func (r *renderer) visitorList(n design.Node) (design.VisitorListOptions, string) {
++	options, enabled := n.VisitorListOptions()
++	if !enabled || r.src.Preview || r.nodeAnchor(n) == "" {
++		return design.VisitorListOptions{}, ""
++	}
++	r.hasVisitorList = true
++	attrs := ` data-studiora-visitor-list=""`
++	if options.Search {
++		attrs += ` data-list-search="true"`
++	}
++	if options.Categories {
++		attrs += ` data-list-categories="true"`
++	}
++	if options.Initials {
++		attrs += ` data-list-initials="true"`
++	}
++	if options.Batch > 0 {
++		attrs += ` data-list-batch="` + strconv.Itoa(options.Batch) + `"`
++	}
++	return options, attrs
++}
++
++func visitorListItemAttrs(n design.Node, options design.VisitorListOptions) string {
++	attrs := ""
++	if options.Search || options.Initials {
++		attrs = ` data-list-title="` + esc(n.Prop("text")) + `"`
++	}
++	if options.Categories {
++		c := n.VisitorListCategory()
++		if c.Key != "" {
++			attrs += ` data-list-category="` + esc(c.Key) + `" data-list-category-label="` + esc(c.Label) + `"`
++		}
++	}
++	return attrs
++}
+diff --git a/internal/adapters/targets/html/visitor_list_test.go b/internal/adapters/targets/html/visitor_list_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3fe933e84e95bdfc7784b5eb56063c3a64457f38
+--- /dev/null
++++ b/internal/adapters/targets/html/visitor_list_test.go
+@@ -0,0 +1,103 @@
++package html
++
++import (
++	"bytes"
++	"reflect"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/ports"
++)
++
++func visitorListForExport() design.Node {
++	return design.Node{Type: design.NodeList, Props: map[string]string{
++		"anchor": "guides", "visitorSearch": "true", "visitorCategories": "true", "visitorInitials": "true", "visitorBatch": "2",
++		"ordered": "true", "start": "9", "reversed": "true",
++	}, Children: []design.Node{
++		{Type: design.NodeListItem, Props: map[string]string{"text": "École & formation", "rich": `<a href="#guide">École &amp; formation</a>`,
++			"visitorCategoryKey": "guides", "visitorCategoryLabel": `Docs & "Guides"`},
++			Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Nested link stays"}}}}}},
++		{Type: design.NodeListItem, Props: map[string]string{"text": "ألبومات المكتبة", "visitorCategoryKey": "events", "visitorCategoryLabel": "فعاليات"}},
++		{Type: design.NodeListItem, Props: map[string]string{"text": "Reference"}},
++	}}
++}
++
++func TestVisitorListPageAndPreviewStayNative(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, visitorListForExport())
++	ready := d.ForWrite()
++	bundle := compile(t, ports.Source{Design: &ready})
++	root := string(bundle.Files["site/index.html"])
++	if start := strings.Index(root, `<ol class="list" reversed start="9" id="guides"`); start < 0 {
++		t.Fatal("native list numbering or anchor lost")
++	}
++	for _, want := range []string{
++		`data-studiora-visitor-list`, `data-list-search="true"`, `data-list-categories="true"`, `data-list-initials="true"`, `data-list-batch="2"`,
++		`data-list-title="École &amp; formation"`, `data-list-category="guides"`, `data-list-category-label="Docs &amp; &#34;Guides&#34;"`,
++		`<a href="#guide">École &amp; formation</a>`, `ألبومات المكتبة`, "Nested link stays",
++		`<script src="studiora-visitor-list.js" defer></script>`, `<link rel="stylesheet" href="studiora-visitor-list.css">`,
++	} {
++		if !strings.Contains(root, want) {
++			t.Errorf("missing %q", want)
++		}
++	}
++	if strings.Contains(root, `<li hidden`) || strings.Contains(root, `aria-hidden="true">ألبومات`) {
++		t.Fatal("scriptless page must show all authored items")
++	}
++	for _, file := range []string{"site/studiora-visitor-list.js", "site/studiora-visitor-list.css"} {
++		if len(bundle.Files[file]) == 0 {
++			t.Errorf("expected local asset %s", file)
++		}
++	}
++	if n := string(bundle.Files["site/about/index.html"]); n == "" || strings.Contains(n, "studiora-visitor-list") {
++		t.Fatal("the unaffected About page did not remain ordinary")
++	}
++	preview := compile(t, ports.Source{Design: &ready, Preview: true})
++	p := string(preview.Files["site/index.html"])
++	if strings.Contains(p, "data-studiora-visitor-list") || strings.Contains(p, "studiora-visitor-list.js") || len(preview.Files["site/studiora-visitor-list.js"]) > 0 ||
++		!strings.Contains(p, "Nested link stays") || !strings.Contains(p, `<ol class="list" reversed start="9" id="guides"`) {
++		t.Fatal("editor preview activated visitor tools or lost its native contents")
++	}
++}
++
++func TestOrdinaryAndDormantVisitorListRenderTheSame(t *testing.T) {
++	d := loadStarter(t, "simple")
++	list := visitorListForExport()
++	list.Props = map[string]string{"anchor": "guides", "ordered": "true", "start": "9", "reversed": "true"}
++	for i := range list.Children {
++		delete(list.Children[i].Props, "visitorCategoryKey")
++		delete(list.Children[i].Props, "visitorCategoryLabel")
++	}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	ordinary := compile(t, ports.Source{Design: d})
++	list.Children[0].Props["visitorCategoryKey"] = "guides"
++	list.Children[0].Props["visitorCategoryLabel"] = "Guides"
++	dormant := d.ForWrite()
++	without := compile(t, ports.Source{Design: &dormant})
++	if !reflect.DeepEqual(ordinary.Files, without.Files) {
++		for name, b := range without.Files {
++			if !bytes.Equal(b, ordinary.Files[name]) {
++				t.Errorf("dormant metadata altered %s", name)
++			}
++		}
++		t.Fatal("dormant category metadata altered ordinary export")
++	}
++}
++
++func TestVisitorListCompatibilityNamesComposedAnchorFallback(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, visitorListForExport())
++	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeHeading, Props: map[string]string{"anchor": "guides", "text": "Header alias", "level": "2"}})
++	ready := d.ForWrite()
++	if err := ready.Validate(); err != nil {
++		t.Fatalf("independent document scopes must remain valid: %v", err)
++	}
++	issues := (Target{}).Compatibility(ports.Source{Design: &ready})
++	for _, issue := range issues {
++		if issue.Code == "visitor-list-ambiguous-anchor" && issue.Disposition == "fallback" && strings.Contains(issue.Message, "guides") {
++			return
++		}
++	}
++	t.Fatalf("missing native-list fallback for composed alias: %#v", issues)
++}
+diff --git a/internal/adapters/targets/wordpress/capabilities.go b/internal/adapters/targets/wordpress/capabilities.go
+index 88d12d589f7fc9f2e80ee1fda9844a79b1eb122d..698907734b1f7b004fe23346b77137e13f8e0d07 100644
+--- a/internal/adapters/targets/wordpress/capabilities.go
++++ b/internal/adapters/targets/wordpress/capabilities.go
+@@ -15,6 +15,7 @@ const richListEditingNote = "Details become editable core blocks inside native l
+ 
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
++		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."},
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
+ 		{Feature: "element.richListItem", Support: ports.CapabilityEmulated, Note: richListEditingNote},
+ 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 78ce1b83578dc39de59edf634eae669b2796d74a..a67ea88137a40e32a3a58641dfb816db8cc7ca59 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -96,6 +96,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
+ 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+ 				}
++				if _, visitors := n.VisitorListOptions(); visitors {
++					out = append(out, design.Issue{Path: np, Code: "visitor-list-native-fallback", Disposition: "fallback",
++						Message: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."})
++				}
+ 				if _, rich := n.ListItemDetails(); rich {
+ 					out = append(out, design.Issue{Path: np, Code: "rich-list-native-content", Disposition: "fallback", Message: richListEditingNote})
+ 				}
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 69b682683e68e066ea2dcbf5496c0a4cdf403f1f..6f006b0551d4e0770868d2b838ddf006ff9d2930 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -41,7 +41,10 @@ const DownloadListSchemaVersion = 10
+ // RichListItemSchemaVersion protects typed rich-list details from older editors.
+ const RichListItemSchemaVersion = 11
+ 
+-const MaxReadableSchemaVersion = RichListItemSchemaVersion
++// VisitorListSchemaVersion protects native list controls and item category metadata.
++const VisitorListSchemaVersion = 12
++
++const MaxReadableSchemaVersion = VisitorListSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -92,10 +95,12 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	d.anyDesignNode(func(n Node) bool {
+ 		_, rich := n.ListItemDetails()
+ 		switch {
++		case n.hasVisitorListMetadata():
++			found = max(found, VisitorListSchemaVersion)
+ 		case rich:
+-			found = RichListItemSchemaVersion
++			found = max(found, RichListItemSchemaVersion)
+ 		case n.Type == NodeDownloadList:
+-			found = DownloadListSchemaVersion
++			found = max(found, DownloadListSchemaVersion)
+ 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
+ 			found = ResourceMenuSchemaVersion
+ 		case found < StepListSchemaVersion && n.StepListPreference() != "":
+diff --git a/internal/domain/design/schema_horizon_test.go b/internal/domain/design/schema_horizon_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d560d55d4e7b264d3d36c95ed3a4633f7d429a11
+--- /dev/null
++++ b/internal/domain/design/schema_horizon_test.go
+@@ -0,0 +1,27 @@
++package design
++
++import "testing"
++
++func TestSchemaHorizonKeepsExistingVersionAcrossMixedNodes(t *testing.T) {
++	download := Node{Type: NodeDownloadList, Props: map[string]string{"downloadSelection": `["site-plan.png"]`}}
++	rich := Node{Type: NodeList, Children: []Node{someRichListItem()}}
++	for _, tc := range []struct {
++		name  string
++		floor int
++		nodes []Node
++	}{
++		{"upgrade rich before download", SchemaVersion, []Node{rich, download}},
++		{"upgrade download before rich", SchemaVersion, []Node{download, rich}},
++		{"retain old rich version after removal with download remaining", RichListItemSchemaVersion, []Node{download}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			d := load(t, "simple")
++			d.Schema = tc.floor
++			d.Pages[0].Nodes = append(d.Pages[0].Nodes, tc.nodes...)
++			next := d.ForWrite()
++			if next.Schema != RichListItemSchemaVersion || next.Validate() != nil {
++				t.Fatalf("write selected schema %d, expected %d; validation: %v", next.Schema, RichListItemSchemaVersion, next.Validate())
++			}
++		})
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 4e174293cabd009d4dfa54c6c100b3ec62b1423a..275f5186821a3eee4a018939dfc396c95fcbfc83 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -378,6 +378,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	if details, ok := n.ListItemDetails(); ok {
+ 		v.listItemDetails(path, details)
+ 	}
++	if n.hasVisitorListMetadata() {
++		v.visitorMetadata(path, n)
++	}
+ 	switch n.Type {
+ 	case NodeGroup:
+ 		v.grid(path, n)
+diff --git a/internal/domain/design/visitor_list.go b/internal/domain/design/visitor_list.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1eeda7b41b42d21e97dbe585e1ef5709f039a7d1
+--- /dev/null
++++ b/internal/domain/design/visitor_list.go
+@@ -0,0 +1,98 @@
++package design
++
++import (
++	"regexp"
++	"strconv"
++)
++
++// VisitorListOptions are optional published controls on a native List. The
++// list's existing anchor is the stable namespace for its shareable state.
++type VisitorListOptions struct {
++	Anchor                       string
++	Search, Categories, Initials bool
++	Batch                        int // 0 means no Show more control.
++}
++
++// VisitorListOptions returns enabled options. Document.Validate checks the
++// underlying stored strings and stable anchor before publishing.
++func (n Node) VisitorListOptions() (VisitorListOptions, bool) {
++	if n.Type != NodeList {
++		return VisitorListOptions{}, false
++	}
++	batch, _ := strconv.Atoi(n.Prop("visitorBatch"))
++	o := VisitorListOptions{
++		Anchor: n.Prop("anchor"), Search: n.Prop("visitorSearch") == "true",
++		Categories: n.Prop("visitorCategories") == "true", Initials: n.Prop("visitorInitials") == "true",
++		Batch: batch,
++	}
++	return o, o.Search || o.Categories || o.Initials || o.Batch > 0
++}
++
++// VisitorListCategory is optional metadata on one direct list item. The key
++// stays stable in shareable URLs while the label can use the authored language.
++type VisitorListCategory struct {
++	Key, Label string
++}
++
++func (n Node) VisitorListCategory() VisitorListCategory {
++	if n.Type != NodeListItem {
++		return VisitorListCategory{}
++	}
++	return VisitorListCategory{Key: n.Prop("visitorCategoryKey"), Label: n.Prop("visitorCategoryLabel")}
++}
++
++func (n Node) hasVisitorListMetadata() bool {
++	switch n.Type {
++	case NodeList:
++		return n.Prop("visitorSearch") != "" || n.Prop("visitorCategories") != "" || n.Prop("visitorInitials") != "" || n.Prop("visitorBatch") != ""
++	case NodeListItem:
++		return n.VisitorListCategory() != (VisitorListCategory{})
++	default:
++		return false
++	}
++}
++
++var visitorCategoryKey = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
++
++func (v *validator) visitorMetadata(path string, n Node) {
++	if v.doc.Schema < VisitorListSchemaVersion {
++		v.add(path, "visitor list requires schema %d", VisitorListSchemaVersion)
++	}
++	switch n.Type {
++	case NodeList:
++		if n.Prop("anchor") == "" {
++			v.add(path, "visitor list needs an anchor for shareable controls")
++		}
++		if raw := n.Prop("visitorBatch"); raw != "" {
++			count, err := strconv.Atoi(raw)
++			if err != nil || count < 1 || count > 50 || strconv.Itoa(count) != raw {
++				v.add(path, "visitorBatch must be a whole number from 1 to 50")
++			}
++		}
++		if n.Prop("visitorCategories") == "true" {
++			labels := make(map[string]string)
++			for _, child := range n.Children {
++				c := child.VisitorListCategory()
++				if c.Key == "" || c.Label == "" {
++					continue
++				}
++				if first, ok := labels[c.Key]; ok && first != c.Label {
++					v.add(path, "visitor category %q must use one label in a list", c.Key)
++					continue
++				}
++				labels[c.Key] = c.Label
++			}
++		}
++	case NodeListItem:
++		c := n.VisitorListCategory()
++		if c.Key == "" || c.Label == "" {
++			v.add(path, "visitor category key and label must be supplied together")
++		}
++		if c.Key != "" && !visitorCategoryKey.MatchString(c.Key) {
++			v.add(path, "visitor category key must be a slug of at most 32 characters")
++		}
++		if c.Label != "" && !validListDetailText(c.Label, 60, false) {
++			v.add(path, "visitor category label must be plain text of at most 60 characters")
++		}
++	}
++}
+diff --git a/internal/domain/design/visitor_list_test.go b/internal/domain/design/visitor_list_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a2ff254d67d7e325c30e5b0e490694b89044ead
+--- /dev/null
++++ b/internal/domain/design/visitor_list_test.go
+@@ -0,0 +1,100 @@
++package design
++
++import (
++	"encoding/json"
++	"reflect"
++	"strings"
++	"testing"
++)
++
++func visitorListFixture() Node {
++	return Node{Type: NodeList, Props: map[string]string{
++		"anchor": "campus-events", "ordered": "true", "start": "9", "reversed": "true",
++		"visitorSearch": "true", "visitorCategories": "true", "visitorInitials": "true", "visitorBatch": "2",
++	}, Children: []Node{
++		{Type: NodeListItem, Props: map[string]string{"text": "ألبومات المكتبة", "visitorCategoryKey": "events", "visitorCategoryLabel": "فعاليات"}},
++		{Type: NodeListItem, Props: map[string]string{"text": "École et formation", "rich": `<a href="#courses">École et formation</a>`, "visitorCategoryKey": "courses", "visitorCategoryLabel": "Formations"}},
++		{Type: NodeListItem, Props: map[string]string{"text": "Reference"}},
++	}}
++}
++
++func visitorListDesign(t *testing.T, nodes ...Node) Document {
++	t.Helper()
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, nodes...)
++	return d
++}
++
++func TestVisitorListWritesOnlyIntentAndRoundTrips(t *testing.T) {
++	old := load(t, "simple")
++	if !reflect.DeepEqual(old, old.ForWrite()) || old.CheckReadableSchema() != nil {
++		t.Fatal("opening an ordinary project changed the format")
++	}
++	list := visitorListFixture()
++	d := visitorListDesign(t, list)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "visitor list requires schema 12") {
++		t.Fatalf("the old format accepted an opt-in or gave the wrong error: %v", err)
++	}
++	ready := d.ForWrite()
++	if ready.Schema != 12 || ready.CheckReadableSchema() != nil || ready.Validate() != nil {
++		t.Fatalf("valid authored visitor list did not upgrade: v%d, %v", ready.Schema, ready.Validate())
++	}
++	raw, err := json.Marshal(ready)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var reopened Document
++	if err := json.Unmarshal(raw, &reopened); err != nil {
++		t.Fatal(err)
++	}
++	if reopened.CheckReadableSchema() != nil || reopened.Validate() != nil ||
++		!reflect.DeepEqual(reopened.Pages[0].Nodes[len(reopened.Pages[0].Nodes)-1], list) {
++		t.Fatalf("reopened design did not keep author intent and native list: %v", reopened.Validate())
++	}
++	reopened.Pages[0].Nodes = reopened.Pages[0].Nodes[:len(reopened.Pages[0].Nodes)-1]
++	if reopened.ForWrite().Schema != 12 {
++		t.Fatal("removing the visitor options downgraded the saved design")
++	}
++}
++
++func TestVisitorListRequiresStableBoundedOptions(t *testing.T) {
++	for _, tc := range []struct {
++		name string
++		edit func(*Node)
++		want string
++	}{
++		{"anchor required", func(n *Node) { delete(n.Props, "anchor") }, "visitor list needs an anchor"},
++		{"existing anchor syntax", func(n *Node) { n.Props["anchor"] = "not valid" }, "anchor must be a slug"},
++		{"wrong boolean", func(n *Node) { n.Props["visitorSearch"] = "yes" }, "valid visitorSearch"},
++		{"batch zero", func(n *Node) { n.Props["visitorBatch"] = "0" }, "visitorBatch must be a whole number from 1 to 50"},
++		{"batch over limit", func(n *Node) { n.Props["visitorBatch"] = "51" }, "visitorBatch must be a whole number from 1 to 50"},
++		{"batch leading zero", func(n *Node) { n.Props["visitorBatch"] = "02" }, "visitorBatch must be a whole number from 1 to 50"},
++		{"breakpoint cannot differ", func(n *Node) { n.Props["visitorSearch@mobile"] = "true" }, "cannot differ per device"},
++		{"category pair required", func(n *Node) { delete(n.Children[0].Props, "visitorCategoryLabel") }, "category key and label"},
++		{"category key bounds", func(n *Node) { n.Children[0].Props["visitorCategoryKey"] = "a" + strings.Repeat("x", 32) }, "category key must be a slug"},
++		{"category label bounds", func(n *Node) { n.Children[0].Props["visitorCategoryLabel"] = strings.Repeat("é", 61) }, "category label must be plain text"},
++		{"category label no controls", func(n *Node) { n.Children[0].Props["visitorCategoryLabel"] = "Unsafe\nlabel" }, "category label must be plain text"},
++		{"category label consistent", func(n *Node) { n.Children[1].Props["visitorCategoryKey"] = "events" }, "one label"},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			list := visitorListFixture()
++			tc.edit(&list)
++			if err := visitorListDesign(t, list).ForWrite().Validate(); err == nil || !strings.Contains(err.Error(), tc.want) {
++				t.Fatalf("wanted %q, got %v", tc.want, err)
++			}
++		})
++	}
++	duplicate := visitorListDesign(t, visitorListFixture(), visitorListFixture()).ForWrite()
++	if err := duplicate.Validate(); err == nil || !strings.Contains(err.Error(), `anchor "campus-events" is already used`) {
++		t.Fatalf("two same-scope lists cannot share their visitor control anchor: %v", err)
++	}
++}
++
++func TestVisitorCategoriesCanBeDormant(t *testing.T) {
++	list := visitorListFixture()
++	list.Props = map[string]string{"ordered": "true"}
++	d := visitorListDesign(t, list).ForWrite()
++	if d.Schema != 12 || d.Validate() != nil {
++		t.Fatalf("turning off controls should keep valid authored labels without requiring an anchor: v%d, %v", d.Schema, d.Validate())
++	}
++}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 0e0f65bf0e88257bbab1441ad8e71f733a53a193..a9564a297b0b31948f30b3d327a042c6557dfc70 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -157,9 +157,9 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+ 		Allowed: map[string][]string{"service": SocialServices}},
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}},
++	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps", "visitorSearch", "visitorCategories", "visitorInitials", "visitorBatch"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}, "visitorSearch": {"", "true"}, "visitorCategories": {"", "true"}, "visitorInitials": {"", "true"}},
+ 		Children: NodeListItem},
+-	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState", "richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
++	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState", "richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL", "visitorCategoryKey", "visitorCategoryLabel"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+ 	NodeDownloadList: {Props: []string{"downloadSelection"}},
+ 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
+ 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 164a5e5b15ee72915fb785013237fec401fbdc64..16861aadb1243422a3d079a6bad66fe0cca2246b 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/rich-list-item.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/visitor-list-published.spec.ts", "e2e/visitor-list-authoring.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/rich-list-item.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -156,6 +156,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
++	mux.HandleFunc("/__e2e__/visitor-list-runtime/", serveVisitorListRuntime(t))
+ 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
+ 	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
+ 	mux.HandleFunc("/__e2e__/fade-rule-export/", serveStaticFixtureExport(parent, "fade-rule-thickness", "/__e2e__/fade-rule-export", ""))
+diff --git a/tests/e2e/visitor_list_runtime_fixture_test.go b/tests/e2e/visitor_list_runtime_fixture_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ae55d06ca28834cd226a96b93d92f3ae1a278d4
+--- /dev/null
++++ b/tests/e2e/visitor_list_runtime_fixture_test.go
+@@ -0,0 +1,85 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"encoding/json"
++	"net/http"
++	"path"
++	"strings"
++	"testing"
++
++	statichtml "studiora/internal/adapters/targets/html"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++	"studiora/starters"
++)
++
++func serveVisitorListRuntime(t *testing.T) http.HandlerFunc {
++	t.Helper()
++	const root = "visitor-list-runtime"
++	raw, err := starters.Designs.ReadFile("designs/simple.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var doc design.Document
++	if err := json.Unmarshal(raw, &doc); err != nil {
++		t.Fatal(err)
++	}
++	item := func(title, rich, key, label string) design.Node {
++		return design.Node{Type: design.NodeListItem, Props: map[string]string{"text": title, "rich": rich, "visitorCategoryKey": key, "visitorCategoryLabel": label}}
++	}
++	list := func(anchor string, nodes ...design.Node) design.Node {
++		return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": anchor, "ordered": "true", "start": "9", "reversed": "true",
++			"visitorSearch": "true", "visitorCategories": "true", "visitorInitials": "true", "visitorBatch": "2"}, Children: nodes}
++	}
++	first := item("École et dessin", `<a href="#details">École et dessin</a>`, "courses", "Formations")
++	first.Children = []design.Node{{Type: design.NodeList, Children: []design.Node{item("Détail arqué", "", "", "")}}}
++	french := list("guides", first,
++		item("Événements", "", "events", "Événements"),
++		item("Atlas", "", "courses", "Formations"),
++		item("Équipe", "", "courses", "Formations"),
++	)
++	other := list("shops", item("Pain", "", "bakery", "Boulangerie"), item("Bureau", "", "office", "Bureaux"), item("Marché", "", "", ""))
++	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, french, other)
++	doc.Site = &design.Site{Language: "fr", Direction: "ltr", Locales: []design.ContentLocale{{Tag: "ar-EG", Label: "العربية", Direction: "rtl"}}}
++	doc.Pages = append(doc.Pages, design.Page{
++		ID: "arabic-home", Title: "أدلّة", Slug: "guides", Language: "ar-EG", TranslationOf: doc.Pages[0].ID, Status: design.PagePublished,
++		Nodes: []design.Node{list("arabic-guides",
++			item("أَلْبُوم المكتبة", "", "library", "المكتبة"),
++			item("التَّعْلِيم والتدريب", "", "training", "التدريب"),
++			item("مـواعيد", "", "events", "فعاليات"),
++			item("الأخبار", "", "", ""),
++		)},
++	})
++	// Two authoring scopes can compose the same ID on an exported page.
++	doc.Parts[0].Nodes = append(doc.Parts[0].Nodes, design.Node{Type: design.NodeHeading,
++		Props: map[string]string{"anchor": "repeat", "text": "Repeated hub", "level": "2"}})
++	for i := range doc.Pages {
++		if doc.Pages[i].Slug == "contact" {
++			doc.Pages[i].Nodes = append(doc.Pages[i].Nodes, list("repeat", item("One", "", "", ""), item("Two", "", "", ""), item("Three", "", "", "")))
++		}
++	}
++	ready := doc.ForWrite()
++	bundles, err := (statichtml.Target{}).Compile(ports.Source{Design: &ready, Slug: root, Kind: project.KindSite})
++	if err != nil || len(bundles) != 1 {
++		t.Fatalf("compile standalone native lists: got %d bundles, %v", len(bundles), err)
++	}
++	files := bundles[0].Files
++	return func(w http.ResponseWriter, r *http.Request) {
++		entry := strings.TrimPrefix(r.URL.Path, "/__e2e__/visitor-list-runtime/")
++		if entry == "" || strings.HasSuffix(entry, "/") {
++			entry += "index.html"
++		}
++		raw, ok := files[root+"/"+entry]
++		kind := map[string]string{".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}[path.Ext(entry)]
++		if !ok || kind == "" || r.Method != http.MethodGet {
++			http.NotFound(w, r)
++			return
++		}
++		w.Header().Set("Content-Type", kind)
++		w.Header().Set("Cache-Control", "no-store")
++		_, _ = w.Write(raw)
++	}
++}
+diff --git a/tests/targetcoverage/visitor_list_test.go b/tests/targetcoverage/visitor_list_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..39f41c284739237d0c126b92ee064d241ec40201
+--- /dev/null
++++ b/tests/targetcoverage/visitor_list_test.go
+@@ -0,0 +1,63 @@
++package targetcoverage
++
++import (
++	"slices"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++)
++
++func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
++	src := vocabularySource(t)
++	src.Live = false
++	src.Kind = project.KindSite
++	src.Design.Pages[0].Nodes = append(src.Design.Pages[0].Nodes, design.Node{
++		Type: design.NodeList, Props: map[string]string{"anchor": "visitor-guide", "visitorSearch": "true", "visitorCategories": "true", "ordered": "true", "start": "9"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Native visitor row", "visitorCategoryKey": "events", "visitorCategoryLabel": "Events"}}},
++	})
++	ready := src.Design.ForWrite()
++	src.Design = &ready
++	for _, target := range registeredTargets(t) {
++		t.Run(target.Info().ID, func(t *testing.T) {
++			id := target.Info().ID
++			support := ports.CapabilityNone
++			if id == "html" {
++				support = ports.CapabilityNative
++			}
++			if !slices.ContainsFunc(target.Info().Capabilities, func(c ports.Capability) bool {
++				return c.Feature == "element.visitorList" && c.Support == support
++			}) {
++				t.Fatalf("%s has no explicit visitor-list support decision", id)
++			}
++			note := map[string]string{"wordpress": "visitor-list-native-fallback", "woocommerce": "visitor-list-native-fallback", "drupal": "visitor-list-theme-only"}[id]
++			if note != "" && !slices.ContainsFunc(target.Compatibility(src), func(i design.Issue) bool {
++				return i.Code == note && strings.HasPrefix(i.Path, "page:")
++			}) {
++				t.Fatalf("%s must report the loss of visitor controls on the authored list", id)
++			}
++			if id == "wordpress" || id == "woocommerce" {
++				bundles, err := target.Compile(src)
++				if err != nil {
++					t.Fatal(err)
++				}
++				found := false
++				for _, bundle := range bundles {
++					for name, raw := range bundle.Files {
++						if strings.Contains(name, "visitor-list") || strings.Contains(string(raw), "data-studiora-visitor-list") {
++							t.Fatal("unsupported visitor controls shipped")
++						}
++						if strings.Contains(string(raw), "Native visitor row") {
++							found = true
++						}
++					}
++				}
++				if !found {
++					t.Fatal("native item disappeared instead of falling back")
++				}
++			}
++		})
++	}
++}
