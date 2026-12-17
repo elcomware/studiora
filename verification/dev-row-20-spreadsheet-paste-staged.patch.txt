@@ -1,9 +1,9 @@
 diff --git a/frontend/e2e/spreadsheet-paste.spec.ts b/frontend/e2e/spreadsheet-paste.spec.ts
 new file mode 100644
-index 0000000..cc1d8f0
+index 0000000..31c739b
 --- /dev/null
 +++ b/frontend/e2e/spreadsheet-paste.spec.ts
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,105 @@
 +import { expect, test } from "@playwright/test";
 +import { createProject } from "./fixtures/create-project";
 +
@@ -89,6 +89,26 @@ index 0000000..cc1d8f0
 +    await guestContext.close();
 +  }
 +});
++
++test("keeps the spreadsheet paste dialog localized without changing authored content", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 970 });
++  await page.goto("/");
++  await createProject(page, "Spreadsheet in French");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  await page.getByRole("tab", { name: "Composants", exact: true }).click();
++  await page.getByRole("button", { name: "Coller des cellules de tableur", exact: true }).click();
++  const dialog = page.getByRole("dialog", { name: "Coller des cellules de tableur" });
++  await dialog.getByRole("textbox", { name: "Cellules du tableur" }).fill("Item\tPrice\nOpen\t4");
++  await dialog.getByRole("radio", { name: "Grille de mise en page", exact: true }).check();
++  await expect(dialog.getByRole("status")).toHaveText("2 lignes × 2 colonnes");
++  await dialog.getByRole("button", { name: "Insérer les cellules", exact: true }).click();
++  const canvas = page.frameLocator("iframe.canvas");
++  await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
++  await expect(canvas.locator("[data-grid-cell]")).toHaveText(["Item", "Price", "Open", "4"]);
++});
 diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
 index c6698fb..9753816 100644
 --- a/frontend/e2e/wordpress-editor-roundtrip.cjs
@@ -144,10 +164,10 @@ index c6698fb..9753816 100644
      console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");
      console.log("Stock WordPress kept distributed native widths and the unselected column before and after save.");
 diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
-index ee2e5e2..0135e47 100644
+index ee2e5e2..e43a9aa 100644
 --- a/frontend/src/i18n/ribbon.ts
 +++ b/frontend/src/i18n/ribbon.ts
-@@ -102,6 +102,23 @@ const captions: Record<string, string> = {
+@@ -102,6 +102,24 @@ const captions: Record<string, string> = {
    "Table Design": "Style du tableau",
    "Table Layout": "Disposition du tableau",
    "Table options": "Options du tableau",
@@ -155,6 +175,7 @@ index ee2e5e2..0135e47 100644
 +  "Spreadsheet cells": "Cellules du tableur",
 +  "Copy a range from your spreadsheet, then paste it below.": "Copiez une plage de votre tableur, puis collez-la ci-dessous.",
 +  "Insert as": "Insérer comme",
++  "Layout grid": "Grille de mise en page",
 +  "Insert cells": "Insérer les cellules",
 +  "A grid styles the first row; a table gives it header semantics.": "La grille met en forme la première ligne. Le tableau en fait un en-tête accessible.",
 +  "Preview of the first four rows and columns": "Aperçu des quatre premières lignes et colonnes",
