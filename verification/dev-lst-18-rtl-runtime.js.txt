@@ -1,0 +1,116 @@
+(() => {
+  const hosts = [...document.querySelectorAll("[data-probe]")];
+  const ids = new Map();
+  for (const host of hosts) {
+    const id = host.dataset.probe;
+    ids.set(id, (ids.get(id) ?? 0) + 1);
+  }
+  for (const host of hosts) {
+    const id = host.dataset.probe;
+    // Ambiguous author IDs leave both native lists untouched.
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(id) || ids.get(id) !== 1) continue;
+    const list = host.querySelector(":scope > ol, :scope > ul");
+    const controls = host.querySelector("[data-controls]");
+    const search = host.querySelector("[data-search]");
+    const group = host.querySelector("[data-group]");
+    const letter = host.querySelector("[data-letter]");
+    const more = host.querySelector("[data-more]");
+    const reset = host.querySelector("[data-reset]");
+    const status = host.querySelector("[data-status]");
+    if (!list || !controls || !search || !group || !letter || !more || !reset || !status) continue;
+    const locale = ["ar-EG", "fr"].includes(host.dataset.locale) ? host.dataset.locale : "en";
+    const fold = value => {
+      const basic = String(value).normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase(locale);
+      return (locale === "ar-EG" ? basic.replace(/[\u0640\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"") : basic).trim();
+    };
+    const batch = Math.min(50, Math.max(1, Number(host.dataset.batch) || 10));
+    const rows = [...list.querySelectorAll(":scope > li")].map(li => ({
+      li,
+      title: fold(li.dataset.title ?? ""),
+      group: li.dataset.category ?? "",
+    }));
+    const alphabet = [...new Set(rows.map(row => Array.from(row.title)[0] ?? "").filter(l => /^\p{L}$/u.test(l)))];
+    const count = new Intl.NumberFormat(locale);
+    const key = field => `${id}-${field}`;
+    const letters = new Set(alphabet);
+    const groups = new Set([...group.options].map(option => option.value));
+    for (const char of alphabet.sort(new Intl.Collator(locale).compare)) {
+      const option = document.createElement("option");
+      option.value = char.toLocaleUpperCase(locale);
+      option.textContent = option.value;
+      letter.append(option);
+    }
+    if (list.tagName === "OL") {
+      const reverse = list.reversed;
+      let ordinal = list.hasAttribute("start") ? list.start : reverse ? rows.length : 1;
+      for (const {li} of rows) {
+        if (li.hasAttribute("value")) ordinal = li.value;
+        else li.value = ordinal;
+        ordinal += reverse ? -1 : 1;
+      }
+    }
+    function bounded(value) { return Array.from(value ?? "").slice(0,120).join(""); }
+    function fromURL(){
+      const params = new URL(location.href).searchParams;
+      const category = params.get(key("category")) ?? "";
+      const first = fold(params.get(key("letter")) ?? "");
+      const page = params.get(key("page")) ?? "";
+      return {
+        q: bounded(params.get(key("q")) ?? ""),
+        category: groups.has(category) ? category : "",
+        first: letters.has(first) ? first.toLocaleUpperCase(locale) : "",
+        page: /^[1-9]\d{0,3}$/.test(page) ? Math.min(Number(page),Math.max(1,Math.ceil(rows.length/batch))) : 1,
+      };
+    }
+    let state = fromURL();
+    function render() {
+      if (search.value !== state.q) search.value = state.q;
+      group.value = state.category;
+      letter.value = state.first;
+      const q = fold(state.q), first = fold(state.first);
+      const words = q.split(/\s+/).filter(Boolean);
+      const matches = rows.filter(row => (!state.category||row.group===state.category) && (!first||row.title.startsWith(first)) && words.every(word=>row.title.includes(word)));
+      const shown = matches.slice(0, state.page * batch);
+      const visible = new Set(shown);
+      for (const row of rows) row.li.hidden = !visible.has(row);
+      more.hidden = shown.length >= matches.length;
+      status.textContent = matches.length ? locale === "fr"
+        ? `${count.format(shown.length)} éléments sur ${count.format(matches.length)}`
+        : locale === "ar-EG" ? `${count.format(shown.length)} من ${count.format(matches.length)} عناصر`
+        : `${count.format(shown.length)} of ${count.format(matches.length)} items`
+        : locale === "fr" ? "Aucun élément correspondant"
+        : locale === "ar-EG" ? "لا توجد نتائج مطابقة" : "No matching items";
+      return shown;
+    }
+    function write(method) {
+      const target = new URL(location.href);
+      for (const [name,value] of [["q",state.q],["category",state.category],["letter",state.first],["page",state.page>1?String(state.page):""]]) {
+        if (value) target.searchParams.set(key(name),value);
+        else target.searchParams.delete(key(name));
+      }
+      if (target.href !== location.href) history[method](history.state,"",target.href);
+    }
+    function update(patch, method="pushState") {
+      state = {...state,page:1,...patch};
+      write(method);
+      return render();
+    }
+    search.addEventListener("input",()=>update({q:bounded(search.value)},"replaceState"));
+    group.addEventListener("change",()=>update({category:group.value}));
+    letter.addEventListener("change",()=>update({first:letter.value}));
+    reset.addEventListener("click",()=>update({q:"",category:"",first:""}));
+    more.addEventListener("click",()=>{
+      const oldPage = state.page;
+      const shown = update({page:oldPage+1});
+      if(more.hidden){
+        const firstNew = shown[oldPage*batch]?.li;
+        const focus = firstNew?.querySelector("a[href],button:not(:disabled)") ?? firstNew;
+        if(focus===firstNew) focus?.setAttribute("tabindex","-1");
+        focus?.focus({preventScroll:true});
+      }
+    });
+    addEventListener("popstate",()=>{state=fromURL();render();});
+    render();
+    controls.hidden=false;
+  }
+})();

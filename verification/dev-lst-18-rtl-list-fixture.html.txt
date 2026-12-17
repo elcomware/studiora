@@ -1,0 +1,26 @@
+<!doctype html><html lang="ar-EG" dir="rtl"><meta charset="utf-8"><title>دليل موارد تجريبي</title>
+<style>[hidden]{display:none!important}body{margin:0;padding:10px;font:16px system-ui}header{display:flex;flex-wrap:wrap;gap:8px;align-items:end}label{display:grid;gap:4px;min-inline-size:0}input,select{max-inline-size:100%}button,input,select{font:inherit}li{margin-block:.3rem}section{min-inline-size:0}</style>
+<main id="content"><h1>دليل الموارد</h1>
+<section lang="ar-EG" dir="rtl" data-probe="arabic" data-locale="ar-EG" data-batch="2">
+<h2>الموارد العربية</h2><header hidden data-controls>
+<label>ابحث عن مورد<input type="search" data-search></label>
+<label>الفئة<select data-group><option value="">الكل</option><option value="guides">أدلة</option><option value="kits">حقائب</option></select></label>
+<label>الحرف الأول<select data-letter><option value="">كل الحروف</option></select></label>
+<button type="button" data-more>عرض المزيد</button><button type="button" data-reset>إعادة الضبط</button><span data-status role="status"></span>
+</header>
+<ol id="arabic" start="9" reversed>
+<li data-title="أُسُس القراءة" data-category="guides"><a href="#content">أُسُس القراءة</a></li>
+<li data-title="دليل الفهم" data-category="guides"><a href="#content">دليل الفهم</a></li>
+<li data-title="إدارة الصَّف" data-category="guides"><a href="#content">إدارة الصَّف</a>
+<ul><li>بطاقة تدريب</li></ul></li>
+<li data-title="بِـطاقة المعلم" data-category="kits"><a href="#content">بِـطاقة المعلم</a></li>
+<li data-title="كراسة القِياس" data-category="kits"><a href="#content">كراسة القِياس</a></li>
+</ol></section>
+<section lang="fr" dir="ltr" data-probe="journal" data-locale="fr" data-batch="3">
+<h2>Le journal</h2><header hidden data-controls>
+<label>Rechercher<input type="search" data-search></label>
+<label>Catégorie<select data-group><option value="">Tout</option><option value="notes">Notes</option></select></label>
+<label>Lettre<select data-letter><option value="">Toutes</option></select></label>
+<button type="button" data-more>Voir plus</button><button type="button" data-reset>Réinitialiser</button><span role="status" data-status></span></header>
+<ul id="journal"><li data-title="Élan collectif" data-category="notes"><a href="#content">Élan collectif</a></li><li data-title="Atelier du vendredi" data-category="notes"><a href="#content">Atelier du vendredi</a></li></ul>
+</section></main><script src="/filter.js"></script></html>
