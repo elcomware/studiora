@@ -1,0 +1,10 @@
+.spreadsheet-preview { margin-block: .5rem 0; overflow-x: auto; }
+.spreadsheet-preview table { border-collapse: collapse; inline-size: 100%; table-layout: fixed; font-size: .875rem; }
+.spreadsheet-preview caption { text-align: start; margin-block-end: .25rem; }
+.spreadsheet-preview :is(td, th) {
+  text-align: start; vertical-align: top; padding: .25rem .4rem;
+  border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.spreadsheet-kind { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: .5rem; }
+.spreadsheet-kind .choice { padding: .375rem .5rem; }
+.spreadsheet-header { margin-block: .625rem .25rem; }

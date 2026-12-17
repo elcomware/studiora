@@ -64,6 +64,7 @@ import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
 const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
+const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
 const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
@@ -986,6 +987,14 @@ export function Studio(props: StudioProps) {
   type MoveRevision = { design: Doc; view: string };
   const moveRevision = useRef<MoveRevision>();
   moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
+  const [spreadsheetRequest, setSpreadsheetRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string } | null>(null);
+  const openSpreadsheet = useCallback(() => {
+    const revision = moveRevision.current;
+    if (revision && insertionScope) setSpreadsheetRequest({ revision, anchor: selected, scope: insertionScope });
+  }, [insertionScope, selected]);
+  const spreadsheetStale = !!spreadsheetRequest && (spreadsheetRequest.revision.design !== moveRevision.current?.design ||
+    spreadsheetRequest.revision.view !== moveRevision.current.view || spreadsheetRequest.scope !== insertionScope ||
+    spreadsheetRequest.anchor !== selected);
   const [moveRequest, setMoveRequest] = useState<(MoveRevision & { source: string }) | null>(null);
   const reportBadMove = useCallback(() => setMessage(text("move.invalid")), [text]);
   const applyMove = useCallback((source: string, target: string, position: MovePosition, expected: MoveRevision) => {
@@ -1187,6 +1196,7 @@ export function Studio(props: StudioProps) {
           updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
         }
       },
+      openSpreadsheet: insertionScope ? openSpreadsheet : undefined,
       clipboard: clip,
       copy: copySelection,
       paste: pasteClipboard,
@@ -1198,7 +1208,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet]);
 
   if (loadError)
     return (
@@ -1894,6 +1904,17 @@ export function Studio(props: StudioProps) {
           </ToolDialog>
           </Suspense>
         )}
+        {spreadsheetRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <SpreadsheetPasteDialog stale={spreadsheetStale} onClose={() => setSpreadsheetRequest(null)} onInsert={(node) => {
+            const latest = docRef.current;
+            if (spreadsheetStale || !latest) return false;
+            const result = insertNear(latest, spreadsheetRequest.anchor, spreadsheetRequest.scope, node);
+            if (!result) return false;
+            edit(result.doc, result.path);
+            setSpreadsheetRequest(null);
+            return true;
+          }} />
+        </Suspense>}
         {layoutGuideOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <LayoutGuideDialog margins={view.layoutGuideMargins} onClose={() => setLayoutGuideOpen(false)} onApply={(layoutGuideMargins) => {
             setView(previous => ({ ...previous, layoutGuideMargins }));

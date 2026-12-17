@@ -291,6 +291,20 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
 		}},
+		design.Node{Type: design.NodeTable, Props: map[string]string{"anchor": "fresh-spreadsheet-table", "header": "true"}, Children: []design.Node{
+			{Type: design.NodeTableRow, Children: []design.Node{
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Spreadsheet item"}},
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Spreadsheet budget"}},
+			}},
+			{Type: design.NodeTableRow, Children: []design.Node{
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Joël"}},
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "=SUM(A1:A2)"}},
+			}},
+			{Type: design.NodeTableRow, Children: []design.Node{
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "<b>Literal</b>"}},
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "3"}},
+			}},
+		}},
 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-copied-widths"}, Children: []design.Node{
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width source"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Copied width destination"}}}},

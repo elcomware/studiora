@@ -86,6 +86,7 @@ export type TabContext = {
   addRowAt?: (path: string, side: RowSide) => void;
   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
+  openSpreadsheet?: () => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
   clipboard: DNode | null;
@@ -2156,7 +2157,12 @@ export function studioTabs(ctx: TabContext): Tab[] {
   content.label = "Elements";
   content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups];
   const premade: Tab = { id: "insert", label: "Components", groups: [
-    { label: "Table", commands: [insertCmd(ctx, "table", "table")] },
+    { label: "Table", commands: [insertCmd(ctx, "table", "table"), {
+      id: "paste-spreadsheet", label: "Paste spreadsheet cells", icon: "table", opensDialog: true, small: true,
+      keywords: "excel sheets numbers clipboard tsv spreadsheet paste coller tableur cellules",
+      disabled: ctx.openSpreadsheet ? undefined : "Add a page first",
+      run: () => ctx.openSpreadsheet?.(),
+    }] },
     { label: "Objects", commands: [
       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
       { ...insertCmd(ctx, "contact-form", "form"), keywords: "contact email enquiry inquiry form message" },

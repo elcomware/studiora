@@ -195,6 +195,13 @@ assert.match(postID, /^\d+$/);
       assert.equal(desktop.scrolls, false);
       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
     };
+    const assertSpreadsheetTable = async first => {
+      const table = visitor.locator("#fresh-spreadsheet-table.wp-block-table table");
+      await table.waitFor({ state: "visible" });
+      assert.deepEqual(await table.locator("thead th").allTextContents(), ["Spreadsheet item", "Spreadsheet budget"]);
+      assert.deepEqual(await table.locator("tbody td").allTextContents(), [first, "=SUM(A1:A2)", "<b>Literal</b>", "3"]);
+      assert.equal(await table.locator("tbody b").count(), 0);
+    };
     const assertCopiedWidths = async text => {
       const row = visitor.locator("#fresh-copied-widths.wp-block-columns");
       await row.waitFor({ state: "visible" });
@@ -265,6 +272,7 @@ assert.match(postID, /^\d+$/);
     await assertNativePhonePairs("First native pair");
     await assertNativePhoneScroll("First native scrolling card");
     await assertDistributedWidths("First distributed native column");
+    await assertSpreadsheetTable("Joël");
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
@@ -481,6 +489,18 @@ assert.match(postID, /^\d+$/);
         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
       }
       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
+      const spreadsheet = topLevel.find(b => b.name === "core/table" && b.attributes.anchor === "fresh-spreadsheet-table");
+      const [heading] = spreadsheet?.attributes.head ?? [];
+      const [first, second] = spreadsheet?.attributes.body ?? [];
+      if (!spreadsheet?.isValid || !heading || !first || !second ||
+        spreadsheet.attributes.head.length !== 1 || spreadsheet.attributes.body.length !== 2 ||
+        [heading, first, second].some(row => row.cells.length !== 2) ||
+        html(heading.cells[0].content) !== "Spreadsheet item" || html(first.cells[0].content) !== "Joël" ||
+        html(first.cells[1].content) !== "=SUM(A1:A2)" || html(second.cells[0].content) !== "&lt;b&gt;Literal&lt;/b&gt;") {
+        throw Error("Spreadsheet import did not keep the native editable table header and plain text.");
+      }
+      const nextBody = [{ ...first, cells: [{ ...first.cells[0], content: rich("Edited native spreadsheet item") }, first.cells[1]] }, second];
+      actions.updateBlockAttributes(spreadsheet.clientId, { body: nextBody });
       const copied = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-copied-widths");
       if (!copied?.isValid || copied.innerBlocks.length !== 3 ||
         !copied.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
@@ -674,6 +694,8 @@ assert.match(postID, /^\d+$/);
     await assertNativePhonePairs("Edited first native pair");
     await assertNativePhoneScroll("Edited first native scrolling card");
     await assertDistributedWidths("Edited first distributed native column");
+    await assertSpreadsheetTable("Edited native spreadsheet item");
+    console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
     await assertCopiedWidths("Edited copied width destination");
     console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");
     console.log("Stock WordPress kept distributed native widths and the unselected column before and after save.");
