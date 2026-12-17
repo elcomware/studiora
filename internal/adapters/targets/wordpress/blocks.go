@@ -9,19 +9,22 @@ import (
 
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
+	"studiora/internal/ports"
 )
 
 // blockWriter turns design nodes into WordPress block markup, the format of
 // block theme templates and parts.
 type blockWriter struct {
-	doc      *design.Document
-	year     int    // Source.Year, for copyright
-	name     string // the site's name
-	slug     string // the theme's slug, for pattern names
-	live     bool
-	language string              // page locale, or project default for shared theme layout
-	siteURL  string              // only set for portable content, where WordPress rewrites it
-	assetURL func(string) string // optional portable Media Library URL
+	doc            *design.Document
+	year           int    // Source.Year, for copyright
+	name           string // the site's name
+	slug           string // the theme's slug, for pattern names
+	live           bool
+	language       string              // page locale, or project default for shared theme layout
+	siteURL        string              // only set for portable content, where WordPress rewrites it
+	assetURL       func(string) string // optional portable Media Library URL
+	downloadSource *ports.Source
+	downloadURL    func(string) string
 	// patterns collects theme patterns for images from the design's
 	// assets (assets.go); nil writes them nowhere.
 	patterns    map[string][]byte
@@ -247,6 +250,8 @@ func (w *blockWriter) node(n design.Node) {
 		w.paragraph(n, "copyright", design.CopyrightText(n, w.name, w.year))
 	case design.NodeSocialLinks:
 		w.socialLinks(n)
+	case design.NodeDownloadList:
+		w.downloadList(n)
 	case design.NodeDescriptionList:
 		w.descriptionList(n)
 	case design.NodeList:

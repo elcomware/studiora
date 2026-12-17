@@ -55,6 +55,9 @@ type ImageVariant struct {
 // ResponsiveMediaPrefix distinguishes generated cache media from project assets.
 const ResponsiveMediaPrefix = "responsive:"
 
+// DownloadMediaPrefix identifies isolated files explicitly selected for publication.
+const DownloadMediaPrefix = "download:"
+
 // Bundle is one compiled output, file paths are slash-separated and include
 // the bundle's top folder (e.g. "acme/style.css").
 type Bundle struct {

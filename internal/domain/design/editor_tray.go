@@ -35,7 +35,10 @@ const StepListSchemaVersion = 8
 // ResourceMenuSchemaVersion protects the menu-backed resource display.
 const ResourceMenuSchemaVersion = 9
 
-const MaxReadableSchemaVersion = ResourceMenuSchemaVersion
+// DownloadListSchemaVersion protects explicit download choices in the design.
+const DownloadListSchemaVersion = 10
+
+const MaxReadableSchemaVersion = DownloadListSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -85,7 +88,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	}
 	d.anyDesignNode(func(n Node) bool {
 		switch {
-		case n.ResourceMenu():
+		case n.Type == NodeDownloadList:
+			found = DownloadListSchemaVersion
+		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
 			found = ResourceMenuSchemaVersion
 		case found < StepListSchemaVersion && n.StepListPreference() != "":
 			found = StepListSchemaVersion

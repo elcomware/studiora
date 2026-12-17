@@ -23,6 +23,7 @@ Generated from the application registry. This describes the destination export, 
 | `node.description-item` | emulated | native | emulated | none |
 | `node.description-list` | emulated | native | emulated | none |
 | `node.details` | emulated | native | emulated | none |
+| `node.download-list` | emulated | native | emulated | none |
 | `node.embed` | emulated | native | emulated | none |
 | `node.group` | emulated | native | emulated | none |
 | `node.heading` | native | native | native | none |

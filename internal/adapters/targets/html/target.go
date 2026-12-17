@@ -115,6 +115,13 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	}
 	if src.Preview {
 		r.previewPosts(files, root)
+	} else {
+		if r.missingDownload != "" {
+			return nil, fmt.Errorf("static export: selected download %q is missing", r.missingDownload)
+		}
+		for name := range r.selectedDownloads {
+			src.ShipDownload(&bundle, path.Join(root, "downloads", name), name)
+		}
 	}
 	if err := addSitemap(src, root, files); err != nil {
 		return nil, fmt.Errorf("static sitemap: %w", err)
@@ -137,24 +144,26 @@ func safeRel(p string) bool {
 }
 
 type renderer struct {
-	src            ports.Source
-	doc            *design.Document
-	pageCur        design.Page     // the page being rendered
-	tplCur         design.Template // its template
-	locales        map[string][]design.Page
-	rootPrefix     string // from the current output directory to the site root
-	postView       postView
-	currentPost    *design.SamplePost
-	repeatedPost   bool
-	shows          int // slideshows on the page so far, for ids
-	resourceMenus  int // private page-local counter for resource descriptions
-	fragmentIDs    map[string]string
-	hasConsent     bool
-	hasGallery     bool
-	megaDisclosure bool
-	lazyImages     bool
-	faq            faqRender
-	b              strings.Builder
+	src               ports.Source
+	doc               *design.Document
+	pageCur           design.Page     // the page being rendered
+	tplCur            design.Template // its template
+	locales           map[string][]design.Page
+	rootPrefix        string // from the current output directory to the site root
+	postView          postView
+	currentPost       *design.SamplePost
+	repeatedPost      bool
+	shows             int             // slideshows on the page so far, for ids
+	resourceMenus     int             // private page-local counter for resource descriptions
+	selectedDownloads map[string]bool // only rows actually rendered in this bundle
+	missingDownload   string
+	fragmentIDs       map[string]string
+	hasConsent        bool
+	hasGallery        bool
+	megaDisclosure    bool
+	lazyImages        bool
+	faq               faqRender
+	b                 strings.Builder
 }
 
 func (r *renderer) included(p design.Page) bool {
@@ -637,6 +646,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		r.socialLinks(np, n, m, sc)
 	case design.NodeCopyright:
 		r.copyright(n, m, sc)
+	case design.NodeDownloadList:
+		r.downloadList(n, m, sc)
 	case design.NodeDescriptionList:
 		r.descriptionList(np, n, m, sc)
 	case design.NodeList:

@@ -187,6 +187,16 @@ func (a *API) AddAsset(ctx context.Context, dir, name string, data []byte) (stud
 	return a.Studio.AddAsset(ctx, dir, name, data)
 }
 
+// DownloadFiles lists stored candidates, separate from the ordinary asset library.
+func (a *API) DownloadFiles(ctx context.Context, dir string) ([]studio.DownloadFile, error) {
+	return a.Studio.DownloadFiles(ctx, dir)
+}
+
+// AddDownloadFile stores a validated private file without selecting it for publication.
+func (a *API) AddDownloadFile(ctx context.Context, dir, name string, data []byte) (studio.DownloadFile, error) {
+	return a.Studio.AddDownloadFile(ctx, dir, name, data)
+}
+
 // RemoveAsset deletes an image the design no longer uses.
 func (a *API) RemoveAsset(ctx context.Context, dir, name string) error {
 	return a.Studio.RemoveAsset(ctx, dir, name)

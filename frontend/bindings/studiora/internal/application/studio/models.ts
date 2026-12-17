@@ -36,6 +36,13 @@ export interface Asset {
     "thumbnailKey"?: string;
 }
 
+export interface DownloadFile {
+    "name": string;
+    "size": number;
+    "mime": string;
+    "modified": string;
+}
+
 /**
  * ExportOptions say how and where an export is written.
  */

@@ -294,6 +294,13 @@ export enum NodeType {
     NodeListItem = "list-item",
 
     /**
+     * props: downloadSelection
+     */
+    NodeDownloadList = "download-list",
+    NodeDescriptionList = "description-list",
+    NodeDescriptionItem = "description-item",
+
+    /**
      * native disclosure; props: summary, open; children: content
      */
     NodeDetails = "details",

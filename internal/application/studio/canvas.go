@@ -51,9 +51,13 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
 		doc = doc.ForWrite()
 	}
 	active := doc.PublishedDesign()
+	downloads, err := s.downloadMetadata(ctx, project.Layout{Root: dir}, active)
+	if err != nil {
+		return ports.CanvasFrame{}, err
+	}
 	return renderer.RenderCanvas(ports.Source{
 		ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: true,
-		Design: &active, AssetMetadata: assets, Year: s.Clock.Now().Year(),
+		Design: &active, AssetMetadata: assets, DownloadMetadata: downloads, Year: s.Clock.Now().Year(),
 	}, pageID, view)
 }
 

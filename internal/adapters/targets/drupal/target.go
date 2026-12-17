@@ -61,6 +61,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			if node.ListInlineSeparator() != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
 			}
+			if node.Type == design.NodeDownloadList {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
+					Message: "Drupal theme export does not install the authored download list or its file content."})
+			}
 			if node.Type == design.NodeDescriptionList {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "description-list-theme-only",
 					Message: "The Drupal theme does not install authored description lists or their paired terms."})

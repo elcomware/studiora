@@ -78,11 +78,20 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			contactVersionNote = cap.Note
 		}
 	}
-	walk := func(scope string, nodes []design.Node) {
+	walk := func(scope string, nodes []design.Node, portablePage bool) {
 		var visit func(string, []design.Node)
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.Type == design.NodeDownloadList {
+					if portablePage {
+						out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "download-list-native-snapshot",
+							Message: "This published list uses native editable blocks and local imported attachments. Later CMS changes do not sync back to Studiora."})
+					} else {
+						out = append(out, design.Issue{Disposition: "omitted", Path: np, Code: "download-list-published-content-only",
+							Message: "Only published page downloads in the portable site content install the list and attachments; drafts, theme regions and live preview do not publish them."})
+					}
+				}
 				if n.ResourceMenu() {
 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
@@ -147,15 +156,15 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit(scope, nodes)
 	}
 	for _, p := range src.Design.Parts {
-		walk("part:"+p.ID, p.Nodes)
+		walk("part:"+p.ID, p.Nodes, false)
 	}
 	for _, t := range src.Design.Templates {
-		walk("template:"+t.ID, t.Nodes)
+		walk("template:"+t.ID, t.Nodes, false)
 	}
 	// Pages reach WordPress on the live site (live content), so their
 	// files are checked as well.
 	for _, p := range src.Design.Pages {
-		walk("page:"+p.ID, p.Nodes)
+		walk("page:"+p.ID, p.Nodes, src.Kind == project.KindSite && !src.Live && p.Status == design.PagePublished)
 	}
 	out = append(out, styleIssues(src)...)
 	out = append(out, siteIssues(src)...)

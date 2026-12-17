@@ -92,8 +92,9 @@ type Source struct {
 	Files     map[string][]byte // plugin projects, paths relative to plugin/
 	Assets    map[string][]byte // bounded prepared media, or in-memory sources
 	// AssetMetadata carries a persisted media inventory without holding bytes.
-	AssetMetadata  map[string]MediaInfo
-	PreparedImages map[string]export.Image
+	AssetMetadata    map[string]MediaInfo
+	DownloadMetadata map[string]MediaInfo
+	PreparedImages   map[string]export.Image
 	// Preview asks for output meant for the Studio canvas: targets that
 	// support it mark every node with data-studiora="<scope>/<path>" and
 	// include draft pages. Exports never set it.
@@ -223,6 +224,29 @@ func (s Source) AssetSize(name string) (int64, bool) {
 	return int64(len(data)), ok
 }
 
+// DownloadInfo resolves metadata only in the separate captured catalog.
+func (s Source) DownloadInfo(name string) (MediaInfo, bool) {
+	if !design.DownloadFilename(name) {
+		return MediaInfo{}, false
+	}
+	info, ok := s.DownloadMetadata[name]
+	return info, ok && info.Size >= 0
+}
+
+// ShipDownload explicitly registers a selected file in this bundle, not a
+// catalog directory. A separate application opener checks its snapshot.
+func (s Source) ShipDownload(b *export.Bundle, dest, name string) bool {
+	info, ok := s.DownloadInfo(name)
+	if !ok {
+		return false
+	}
+	if b.Media == nil {
+		b.Media = map[string]export.MediaRef{}
+	}
+	b.Media[dest] = export.MediaRef{Name: export.DownloadMediaPrefix + name, Size: info.Size, Modified: info.Modified}
+	return true
+}
+
 // AssetNames returns the source inventory in a stable order.
 func (s Source) AssetNames() []string {
 	if s.AssetMetadata != nil {
@@ -267,6 +291,13 @@ type ImageExportTarget interface {
 type MediaInfo struct {
 	Size     int64
 	Modified time.Time
+}
+
+// DownloadMediaStore represents the separate, non-public-by-default file area.
+type DownloadMediaStore interface {
+	ListDownloadMedia(ctx context.Context, layout project.Layout) (map[string]MediaInfo, error)
+	WriteDownloadMedia(ctx context.Context, layout project.Layout, name string, data []byte) error
+	OpenDownloadMedia(ctx context.Context, layout project.Layout, name string, expected MediaInfo) (io.ReadCloser, error)
 }
 
 // ProjectStore persists projects on disk.

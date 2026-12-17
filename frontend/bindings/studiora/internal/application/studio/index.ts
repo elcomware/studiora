@@ -8,6 +8,7 @@ export {
 
 export type {
     Asset,
+    DownloadFile,
     ExportOptions,
     ExportResult,
     LibraryItem,

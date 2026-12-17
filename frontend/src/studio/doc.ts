@@ -1824,6 +1824,10 @@ export const specs: Spec[] = [
     make: () => ({ type: "list-item", props: { text: "New point" } }),
   },
   {
+    type: "download-list", label: "Download list", fields: [],
+    make: () => ({ type: "download-list" }),
+  },
+  {
     type: "description-list", label: "Description list", container: true,
     fields: [{ key: "descriptionLayout", label: "Description layout", kind: "select", options: [
       { value: "", label: "Stacked" }, { value: "columns", label: "Two columns" }, { value: "table", label: "Ruled rows" },
