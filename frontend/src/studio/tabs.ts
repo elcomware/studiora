@@ -1491,6 +1491,15 @@ function baseTabs(ctx: TabContext): Tab[] {
                 if (r) ctx.edit(r.doc, r.path);
               },
             },
+            ...(node.type === "columns" ? [{
+              id: "duplicate-empty",
+              label: "Duplicate empty row",
+              icon: "duplicate" as const,
+              run: () => {
+                const r = duplicate(doc, selected, true);
+                if (r) ctx.edit(r.doc, r.path);
+              },
+            }] : []),
             {
               id: "delete",
               label: "Delete",

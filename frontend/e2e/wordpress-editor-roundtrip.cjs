@@ -102,6 +102,20 @@ assert.match(postID, /^\d+$/);
       const actual = await rows.evaluateAll(nodes => nodes.map(node => [...node.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()])));
       assert.deepEqual(actual, movedRowsExpected(text));
     };
+    const duplicationExpected = edited => [
+      [["35%", "Repeatable native left"], ["65%", "Repeatable native right"]],
+      [["35%", ""], ["65%", ""]],
+      [["35%", edited], ["65%", "Repeatable native right"]],
+    ];
+    const assertDuplicatedRows = async text => {
+      const original = visitor.locator("#fresh-duplicate-original");
+      await original.waitFor({ state: "visible" });
+      assert.equal(await original.count(), 1);
+      const actual = await original.evaluate(node =>
+        [node, node.nextElementSibling, node.nextElementSibling.nextElementSibling]
+          .map(row => [...row.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()])));
+      assert.deepEqual(actual, duplicationExpected(text));
+    };
     const assertNativeFadeRule = async () => {
       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
       await fade.waitFor({state: "visible"});
@@ -133,6 +147,7 @@ assert.match(postID, /^\d+$/);
     await assertAdjacentRows("Original left row content");
     await assertResizedPair("First locally resized column");
     await assertMovedRows("Moved native column copy");
+    await assertDuplicatedRows("Repeatable native left");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -311,6 +326,19 @@ assert.match(postID, /^\d+$/);
           cell.attributes.width === ["50%", "25%"][rowIndex] && cell.innerBlocks[0]?.name === "core/paragraph" &&
           cell.innerBlocks[0].isValid))) throw Error("Moved column rows were not native, editable and width-preserving");
       actions.updateBlockAttributes(movedRows[1].innerBlocks[1].innerBlocks[0].clientId, { content: rich("Edited moved native column copy") });
+      const topLevel = store.getBlocks();
+      const originalIndex = topLevel.findIndex(b => b.attributes.anchor === "fresh-duplicate-original");
+      const duplicates = topLevel.slice(originalIndex, originalIndex + 3);
+      if (originalIndex < 0 || duplicates.length !== 3 || !duplicates.every((row, i) =>
+        row.name === "core/columns" && row.isValid &&
+        (i === 0 || !row.attributes.anchor) && row.innerBlocks.length === 2 &&
+        row.innerBlocks.every((cell, j) => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["35%", "65%"][j] && (i === 1 ? cell.innerBlocks.length === 0 :
+            cell.innerBlocks.length === 1 && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)))) {
+        throw Error("Original, empty copy and full copy were not distinct editable native Columns");
+      }
+      actions.updateBlockAttributes(duplicates[2].innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited only the duplicated row") });
+
 
 
 
@@ -373,6 +401,14 @@ assert.match(postID, /^\d+$/);
             // parent's rich text on save; no other text or node is ignored.
             words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
+        })(),
+        duplicates: (() => {
+          const index = blocks.findIndex(b => b.attributes.anchor === "fresh-duplicate-original");
+          return blocks.slice(index, index + 3).map(row => ({
+            valid: Boolean(row?.name === "core/columns" && row.isValid && row.innerBlocks.every(cell => cell.name === "core/column" && cell.isValid)),
+            anchor: row.attributes.anchor ?? "",
+            cells: row.innerBlocks.map(cell => [cell.attributes.width, html(cell.innerBlocks[0]?.attributes.content ?? "")]),
+          }));
         })(),
         movedRows: ["fresh-moved-source", "fresh-moved-target"].map(anchor => {
           const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === anchor);
@@ -446,6 +482,9 @@ assert.match(postID, /^\d+$/);
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
       dividers: { valid: true, caption: "Edited native divider caption" },
+      duplicates: duplicationExpected("Edited only the duplicated row").map((cells, i) => ({
+        valid: true, anchor: i === 0 ? "fresh-duplicate-original" : "", cells,
+      })),
       movedRows: movedRowsExpected("Edited moved native column copy").map(cells => ({ valid: true, cells })),
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
@@ -465,6 +504,8 @@ assert.match(postID, /^\d+$/);
     await assertAdjacentRows("Edited left row content");
     await assertResizedPair("Edited first resized column");
     await assertMovedRows("Edited moved native column copy");
+    await assertDuplicatedRows("Edited only the duplicated row");
+    console.log("Stock WordPress kept a full row copy, an empty duplicate and the original native row widths before and after save.");
     console.log("Stock WordPress kept the moved native column, both rows and authored widths before and after save.");
     console.log("Stock WordPress kept the resized native column pair and the unchanged neighbouring width before and after save.");
     console.log("Stock WordPress kept the adjacent rows in one native vertical Group, with the original anchor, wide width and two empty cells, before and after save.");

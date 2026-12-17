@@ -265,6 +265,18 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Target donor copy"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Target unchanged after"}}}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-duplicate-original"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native left"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native right"}}}},
+		}},
+		design.Node{Type: design.NodeColumns, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}},
+		}},
+		design.Node{Type: design.NodeColumns, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native left"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native right"}}}},
+		}},
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{

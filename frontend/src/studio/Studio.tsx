@@ -19,6 +19,7 @@ import { useRovingButtons } from "./rovingButtons";
 import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
   addPage,
+  duplicate,
   getNode,
   insert,
   insertNear,
@@ -876,6 +877,12 @@ export function Studio(props: StudioProps) {
   const nodeDeleteKey = useRef<() => void>(() => {});
   nodeDeleteKey.current = () => { if (selected) void deleteNode(selected); };
 
+  const duplicateRowKey = useRef<(() => void) | null>(null);
+  duplicateRowKey.current = selected && doc && getNode(doc, selected)?.type === "columns" ? () => {
+    const r = duplicate(doc, selected);
+    if (r) edit(r.doc, r.path);
+  } : null;
+
   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
   const toggleRibbon = useCallback(() => {
@@ -927,6 +934,12 @@ export function Studio(props: StudioProps) {
     }
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
+    if (k === "d" && !e.shiftKey && !e.altKey && duplicateRowKey.current &&
+        (target?.ownerDocument !== window.document || target?.closest?.(".canvas-input-plane, .canvas-actions, .editor-page-structure"))) {
+      e.preventDefault();
+      if (!e.repeat && !target?.ownerDocument?.getSelection()?.toString()) duplicateRowKey.current();
+      return;
+    }
     if ((k === "c" || k === "v") && !e.shiftKey) {
       if ((target?.ownerDocument?.getSelection()?.toString() ?? window.getSelection()?.toString() ?? "") !== "") return;
       if (k === "c" && keys.current.copy) keys.current.copy();
