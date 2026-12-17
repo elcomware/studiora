@@ -1,0 +1,65 @@
+diff --git a/frontend/e2e/saved-library.spec.ts b/frontend/e2e/fixtures/saved-library.ts
+similarity index 89%
+rename from frontend/e2e/saved-library.spec.ts
+rename to frontend/e2e/fixtures/saved-library.ts
+index 7edfd6e..0c1f199 100644
+--- a/frontend/e2e/saved-library.spec.ts
++++ b/frontend/e2e/fixtures/saved-library.ts
+@@ -1,8 +1,8 @@
+-import { expect, test } from "@playwright/test";
+-import { createProject } from "./fixtures/create-project";
+-import { clickRibbonCommand } from "./fixtures/ribbon";
++import { expect, type Page } from "@playwright/test";
++import { createProject } from "./create-project";
++import { clickRibbonCommand } from "./ribbon";
+ 
+-test("finds accented saved sections and preserves local favourites and successful recent inserts", async ({ page }) => {
++export async function exerciseSavedLibraryBrowsing({ page }: { page: Page }) {
+   await page.setViewportSize({ width: 1700, height: 960 });
+   await page.goto("/");
+   await createProject(page, "Saved library search");
+@@ -72,4 +72,7 @@ test("finds accented saved sections and preserves local favourites and successfu
+   await expect(french.getByRole("button", { name: "Insérées récemment", exact: true })).toBeVisible();
+   await expect(french.getByText("Opening Hours", { exact: true })).toBeVisible();
+   await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
+-});
++  await french.getByRole("button", { name: "Supprimer Opening Hours", exact: true }).click();
++  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click();
++  await expect(french.getByText("Aucune section enregistrée.", { exact: true })).toBeVisible();
++}
+diff --git a/frontend/e2e/studio.spec.ts b/frontend/e2e/studio.spec.ts
+index 60ba8c8..29800c8 100644
+--- a/frontend/e2e/studio.spec.ts
++++ b/frontend/e2e/studio.spec.ts
+@@ -2,8 +2,12 @@ import { readFileSync } from "node:fs";
+ import { expect, test } from "@playwright/test";
+ import { createProject } from "./fixtures/create-project";
+ import { clickRibbonCommand, openRegion } from "./fixtures/ribbon";
++import { exerciseSavedLibraryBrowsing } from "./fixtures/saved-library";
+ 
+ test.use({ actionTimeout: 15_000 });
++// Only these scenarios write to the shared, installation-wide fixture library.
++// Keep them in one file and sequential even if the runner enables full parallelism.
++test.describe.configure({ mode: "default" });
+ 
+ // The M1 path in a real browser engine against the real Go API:
+ // New Project → Studio → select on the canvas → edit → autosave →
+@@ -1451,3 +1455,5 @@ test("switches the desktop interface to French without translating the site", as
+   await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
+   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+ });
++
++test("finds accented saved sections and preserves local favourites and successful recent inserts", exerciseSavedLibraryBrowsing);
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index a354cac..7a02c7f 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/saved-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
