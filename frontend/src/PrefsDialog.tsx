@@ -63,3 +63,5 @@ export function PrefsDialog(props: { onClose: () => void }) {
     </ToolDialog>
   );
 }
+
+export default PrefsDialog;

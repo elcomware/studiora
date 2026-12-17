@@ -105,3 +105,5 @@ export function ColumnDistributionDialog({ request, current, latest, onCancel, o
     </>}
   </ToolDialog>;
 }
+
+export default ColumnDistributionDialog;

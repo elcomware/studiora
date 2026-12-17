@@ -113,6 +113,7 @@ const captions: Record<string, string> = {
   "This selection changed. Close the dialog and choose the block again.": "La sélection a changé. Fermez cette fenêtre et sélectionnez de nouveau le bloc.",
   "This block could not be replaced. Nothing was changed.": "Impossible de remplacer ce bloc. Rien n’a été modifié.",
   "This block contains formatting, structure, or content that cannot be carried over. Nothing will be removed.": "Ce bloc contient une mise en forme, une structure ou du contenu qui ne peut pas être transféré. Rien ne sera supprimé.",
+  "Paste list": "Coller une liste",
   "Paste spreadsheet cells": "Coller des cellules de tableur",
   "Spreadsheet cells": "Cellules du tableur",
   "Copy a range from your spreadsheet, then paste it below.": "Copiez une plage de votre tableur, puis collez-la ci-dessous.",

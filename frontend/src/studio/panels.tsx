@@ -1045,3 +1045,5 @@ function MenuPresets({ doc, onChange }: PanelProps) {
 
 const HeaderPresets = presetPanel("header");
 const FooterPresets = presetPanel("footer");
+
+export default SitePanel;

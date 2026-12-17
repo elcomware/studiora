@@ -14,6 +14,7 @@ const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Cen
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
+		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
 		{Feature: "element.listColumns", Support: ports.CapabilityEmulated, Note: "Native lists remain editable. The exported theme carries their responsive columns through CSS."},
 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
 		{Feature: "style.rowGap", Support: ports.CapabilityEmulated, Note: "The theme carries vertical grid spacing as CSS between stacked, editable Groups."},

@@ -73,3 +73,5 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
     </section>
   </div>;
 }
+
+export default ContainerPicker;

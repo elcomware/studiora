@@ -16,7 +16,7 @@ const markerPrefix = "studiora-marker-"
 // and start even when it stores a marker preference for later.
 func ListMarkerClass(n design.Node) string {
 	marker := n.Prop("marker")
-	if n.Type != design.NodeList || n.Prop("ordered") == "true" || !slices.Contains(design.ListMarkers, marker) {
+	if n.Type != design.NodeList || n.Prop("ordered") == "true" || n.ListInlineSeparator() != "" || !slices.Contains(design.ListMarkers, marker) {
 		return ""
 	}
 	return markerPrefix + marker
@@ -76,6 +76,9 @@ func listMarkerOptical(n design.Node) bool {
 // ListMarkerAppearanceClass keeps native bullets/numbers and styles only
 // their presentation, independent of the list's text styles or glyph choice.
 func ListMarkerAppearanceClass(n design.Node, t design.Tokens) string {
+	if n.ListInlineSeparator() != "" {
+		return ""
+	}
 	var classes []string
 	if tone := listMarkerTone(n, t); tone != "" {
 		classes = append(classes, markerPrefix+"color-"+tone)

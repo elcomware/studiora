@@ -1,3 +1,4 @@
+import { allowsInlineList } from "./listLayout";
 import { gridSizeOf } from "./gridShape";
 import type { DNode, Doc } from "./doc";
 import { galleryLayouts } from "./galleryModel";
@@ -31,7 +32,8 @@ export function authoredFeatures(doc: Doc): Set<string> {
   for (const props of Object.values(doc.tokens.elements ?? {})) styles(props);
   const visit = (node: DNode) => {
     result.add("node." + node.type);
-    if (node.type === "list" && node.props?.listColumns) result.add("element.listColumns");
+    if (allowsInlineList(node) && node.props?.listInlineSeparator) result.add("element.inlineList");
+    else if (node.type === "list" && node.props?.listColumns) result.add("element.listColumns");
     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
     if (gridSizeOf(node)) result.add("container.grid");
     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {

@@ -202,3 +202,5 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
     </div>
   );
 }
+
+export default PageSettings;

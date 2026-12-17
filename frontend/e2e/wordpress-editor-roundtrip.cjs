@@ -50,6 +50,32 @@ assert.match(postID, /^\d+$/);
       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
     };
+    const assertInlineList = async expected => {
+      const list = visitor.locator("ul#fresh-inline-list.wp-block-list.studiora-list-inline-slash");
+      await list.waitFor({ state: "visible" });
+      const items = list.locator(":scope > li");
+      assert.equal(await items.count(), 3);
+      assert.equal(await items.nth(1).textContent(), expected);
+      await assertLinkToContainingAnchor(items.first().locator("a"), "fresh-inline-list");
+      assert.equal(await list.evaluate(el => getComputedStyle(el).display), "flex");
+      assert.equal(await list.evaluate(el => getComputedStyle(el).overflowX), "clip");
+      const glyph = await items.nth(1).evaluate(el => parseFloat(getComputedStyle(el, "::before").blockSize) /
+        parseFloat(getComputedStyle(el.ownerDocument.documentElement).fontSize));
+      assert.ok(Math.abs(glyph - 0.75) < 0.01);
+    };
+    const assertPastedNativeList = async expected => {
+      const list = visitor.locator("ol#fresh-native-pasted-list.wp-block-list");
+      await list.waitFor({ state: "visible" });
+      assert.equal(await list.getAttribute("start"), "12");
+      assert.equal(await list.getAttribute("reversed"), "");
+      assert.equal(await list.evaluate(el => getComputedStyle(el).listStyleType), "upper-roman");
+      const children = list.locator(":scope > li");
+      assert.equal(await children.count(), 2);
+      assert.equal(await children.last().textContent(), expected);
+      assert.equal(await children.first().locator("strong").textContent(), "Alpha");
+      assert.equal(await children.first().locator("a").getAttribute("href"), "https://example.com/about#detail");
+      assert.equal(await children.first().locator("ul > li").textContent(), "Nested list entry");
+    };
     const assertLinkToContainingAnchor = async (link, anchor) => {
       const actual = await link.evaluate((element, id) => ({
         url: element.href,
@@ -316,6 +342,8 @@ assert.match(postID, /^\d+$/);
     await assertConvertedGridTable("Impulse");
     await assertSpreadsheetTable("Joël");
     await assertBalancedList("First balanced native item");
+    await assertPastedNativeList("Beta native item");
+    await assertInlineList("Second inline WordPress item");
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
@@ -465,6 +493,25 @@ assert.match(postID, /^\d+$/);
           opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
         throw Error("Optical marker is not an ordinary native editable List");
       }
+      const inlineList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-inline-list");
+      const [, secondInline] = inlineList?.innerBlocks ?? [];
+      if (!inlineList?.isValid || inlineList.attributes.ordered || inlineList.innerBlocks.length !== 3 ||
+          !inlineList.attributes.className?.includes("studiora-list-inline-slash") ||
+          !secondInline?.isValid || html(secondInline.attributes.content) !== "Second inline WordPress item") {
+        throw Error("Inline presentation did not preserve an editable native list and its styles.");
+      }
+      actions.updateBlockAttributes(secondInline.clientId, { content: rich("Edited inline WordPress item") });
+      const pastedList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-native-pasted-list");
+      const [pastedFirst, pastedSecond] = pastedList?.innerBlocks ?? [];
+      const pastedNested = pastedFirst?.innerBlocks[0];
+      if (!pastedList?.isValid || pastedList.attributes.start !== 12 || !pastedList.attributes.reversed ||
+          pastedList.attributes.type !== "upper-roman" || !pastedFirst?.isValid || !pastedSecond?.isValid ||
+          !pastedNested?.isValid || html(pastedNested.innerBlocks[0]?.attributes.content) !== "Nested list entry" ||
+          !html(pastedFirst.attributes.content).includes("https://example.com/about#detail") ||
+          html(pastedSecond.attributes.content) !== "Beta native item") {
+        throw Error("Pasted native list lost editable list shape, inline link or numbering.");
+      }
+      actions.updateBlockAttributes(pastedSecond.clientId, { content: rich("Edited Beta native item") });
       const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
       actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
       const [listParent, listFollowing] = list?.innerBlocks ?? [];
@@ -731,6 +778,16 @@ assert.match(postID, /^\d+$/);
             fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
             caption: html(caption?.attributes.content) };
         })(),
+        inlineList: (() => {
+          const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-inline-list");
+          return { valid: Boolean(b?.isValid && !b.attributes.ordered && b.attributes.className?.includes("studiora-list-inline-slash") &&
+            b.innerBlocks.length === 3 && b.innerBlocks[1]?.isValid), text: html(b?.innerBlocks[1]?.attributes.content) };
+        })(),
+        pastedList: (() => {
+          const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-native-pasted-list");
+          return { valid: Boolean(b?.isValid && b.attributes.type === "upper-roman" && b.attributes.start === 12 && b.attributes.reversed &&
+            b.innerBlocks[0]?.innerBlocks[0]?.isValid && b.innerBlocks[1]?.isValid), text: html(b?.innerBlocks[1]?.attributes.content) };
+        })(),
         balancedList: (() => {
           const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-balanced-list");
           return { valid: Boolean(b?.isValid && b.attributes.ordered && b.attributes.reversed && b.attributes.start === 24 &&
@@ -772,6 +829,8 @@ assert.match(postID, /^\d+$/);
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
         numbering: [true, 4, true, "upper-roman"] },
+      inlineList: { valid: true, text: "Edited inline WordPress item" },
+      pastedList: { valid: true, text: "Edited Beta native item" },
       balancedList: { valid: true, first: "Edited first balanced native item" },
       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
@@ -795,6 +854,10 @@ assert.match(postID, /^\d+$/);
     console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
     await assertSpreadsheetTable("Edited native spreadsheet item");
     await assertBalancedList("Edited first balanced native item");
+    await assertPastedNativeList("Edited Beta native item");
+    await assertInlineList("Edited inline WordPress item");
+    console.log("Stock WordPress kept native inline list markup, separators and its link before and after editor save.");
+    console.log("Stock WordPress kept the pasted native list's nesting, link, inline emphasis and numbering before and after editor save.");
     console.log("Stock WordPress kept balanced native list columns, numbering and nested content before and after editor save.");
     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
     await assertCopiedWidths("Edited copied width destination");

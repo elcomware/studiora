@@ -65,32 +65,33 @@ import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
-const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
-const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter").then(({ ExpandedTextWriter }) => ({ default: ExpandedTextWriter })));
+const StructureTool = lazy(() => import("./StructureTool"));
+const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
 const GridDataDialog = lazy(() => import("./GridDataDialog"));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
+const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
 const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
-const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+const PrefsDialog = lazy(() => import("../PrefsDialog"));
 const LibraryDialog = lazy(() => import("./LibraryDialog"));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
 const ExportDialog = lazy(() => import("./ExportDialog"));
 import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
 
-const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
+const ElementSource = lazy(() => import("./ElementSource"));
 const MoveDialog = lazy(() => import("./MoveDialog"));
-const ImageTextLayout = lazy(() => import("./ImageTextLayout").then(({ ImageTextLayout }) => ({ default: ImageTextLayout })));
-const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
-const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
-const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
-const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog").then(({ ColumnDistributionDialog }) => ({ default: ColumnDistributionDialog })));
+const ImageTextLayout = lazy(() => import("./ImageTextLayout"));
+const ShapePicker = lazy(() => import("./ShapePicker"));
+const Canvas = lazy(() => import("./Canvas"));
+const ContainerPicker = lazy(() => import("./ContainerPicker"));
+const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog"));
 const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
-const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
-const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
+const SitePanel = lazy(() => import("./panels"));
+const PageSettings = lazy(() => import("./PageSettings"));
 const DividerGallery = lazy(() => import("./DividerGallery"));
 const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
-const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns }) => ({ default: HeroPatterns })));
+const HeroPatterns = lazy(() => import("./HeroPatterns"));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
 // a ribbon of site-region tabs over an outline (pages, templates, parts),
@@ -1015,14 +1016,15 @@ export function Studio(props: StudioProps) {
   }, []);
   const gridDataStale = !!gridDataRequest && (gridDataRequest.revision.design !== moveRevision.current?.design ||
     gridDataRequest.revision.view !== moveRevision.current.view);
-  const [spreadsheetRequest, setSpreadsheetRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string } | null>(null);
-  const openSpreadsheet = useCallback(() => {
+  const [pasteRequest, setPasteRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string; kind: "cells" | "list" } | null>(null);
+  const openPaste = useCallback((kind: "cells" | "list") => {
     const revision = moveRevision.current;
-    if (revision && insertionScope) setSpreadsheetRequest({ revision, anchor: selected, scope: insertionScope });
+    if (revision && insertionScope) setPasteRequest({ revision, anchor: selected, scope: insertionScope, kind });
   }, [insertionScope, selected]);
-  const spreadsheetStale = !!spreadsheetRequest && (spreadsheetRequest.revision.design !== moveRevision.current?.design ||
-    spreadsheetRequest.revision.view !== moveRevision.current.view || spreadsheetRequest.scope !== insertionScope ||
-    spreadsheetRequest.anchor !== selected);
+  const PasteDialog = pasteRequest?.kind === "list" ? ListPasteDialog : SpreadsheetPasteDialog;
+  const pasteStale = !!pasteRequest && (pasteRequest.revision.design !== moveRevision.current?.design ||
+    pasteRequest.revision.view !== moveRevision.current.view || pasteRequest.scope !== insertionScope ||
+    pasteRequest.anchor !== selected);
   const [moveRequest, setMoveRequest] = useState<(MoveRevision & { source: string }) | null>(null);
   const reportBadMove = useCallback(() => setMessage(text("move.invalid")), [text]);
   const applyMove = useCallback((source: string, target: string, position: MovePosition, expected: MoveRevision) => {
@@ -1237,7 +1239,7 @@ export function Studio(props: StudioProps) {
         }
       },
       openGridDataConversion,
-      openSpreadsheet: insertionScope ? openSpreadsheet : undefined,
+      openPaste: insertionScope ? openPaste : undefined,
       clipboard: clip,
       copy: copySelection,
       paste: pasteClipboard,
@@ -1249,7 +1251,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet, openGridDataConversion]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion]);
 
   if (loadError)
     return (
@@ -1967,14 +1969,14 @@ export function Studio(props: StudioProps) {
               return true;
             }} />
         </Suspense>}
-        {spreadsheetRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-          <SpreadsheetPasteDialog stale={spreadsheetStale} onClose={() => setSpreadsheetRequest(null)} onInsert={(node) => {
+        {pasteRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <PasteDialog stale={pasteStale} onClose={() => setPasteRequest(null)} onInsert={(node) => {
             const latest = docRef.current;
-            if (spreadsheetStale || !latest) return false;
-            const result = insertNear(latest, spreadsheetRequest.anchor, spreadsheetRequest.scope, node);
+            if (pasteStale || !latest) return false;
+            const result = insertNear(latest, pasteRequest.anchor, pasteRequest.scope, node);
             if (!result) return false;
             edit(result.doc, result.path);
-            setSpreadsheetRequest(null);
+            setPasteRequest(null);
             return true;
           }} />
         </Suspense>}

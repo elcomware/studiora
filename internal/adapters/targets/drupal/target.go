@@ -54,6 +54,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			if node.Type == design.NodeList && node.Prop("listColumns") != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-columns-theme-only", Message: listColumnsOmissionNote})
 			}
+			if node.ListInlineSeparator() != "" {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
+			}
 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
 			}
