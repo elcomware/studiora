@@ -1,0 +1,1594 @@
+diff --git a/frontend/e2e/adjacent-column.spec.ts b/frontend/e2e/adjacent-column.spec.ts
+new file mode 100644
+index 0000000..f28696e
+--- /dev/null
++++ b/frontend/e2e/adjacent-column.spec.ts
+@@ -0,0 +1,117 @@
++import { expect, test, type Locator, type Page } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++async function copyOf(columns: Locator) {
++  return (await columns.allTextContents()).map(copy => copy.trim());
++}
++
++async function pickOnCanvas(page: Page, element: Locator) {
++  await element.scrollIntoViewIfNeeded();
++  const bounds = (await element.boundingBox())!;
++  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + Math.min(12, bounds.height / 2));
++}
++
++test("adds columns from keyboard context and visible edges without losing content or history", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Contextual columns");
++  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").first();
++  const columns = row.locator(":scope > .column");
++  await expect(columns).toHaveCount(2);
++  const original = await copyOf(columns);
++  await pickOnCanvas(page, columns.first());
++  const host = page.locator(".canvas-input-plane");
++  if (await host.count()) await host.focus();
++  else await page.locator("iframe.canvas").focus();
++  await page.keyboard.press("Shift+F10");
++  const context = page.getByRole("menu", { name: "Element actions" });
++  const insert = context.getByRole("menuitem", { name: "Add column after", exact: true });
++  await expect(insert).toBeVisible();
++  await insert.focus();
++  await page.keyboard.press("Enter");
++  await expect(columns).toHaveCount(3);
++  await expect(columns.nth(1)).toHaveAttribute("data-studiora-selected", "");
++  expect(await copyOf(columns)).toEqual([original[0], "", original[1]]);
++
++  const edge = page.getByRole("button", { name: "Add column before", exact: true }).and(page.locator("[data-column-edge=before]"));
++  await expect(edge).toBeVisible();
++  await edge.click();
++  await expect(columns).toHaveCount(4);
++  await expect(columns.nth(1)).toHaveAttribute("data-studiora-selected", "");
++  expect(await copyOf(columns)).toEqual([original[0], "", "", original[1]]);
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(columns).toHaveCount(3);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect(columns).toHaveCount(4);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(columns).toHaveCount(4);
++  expect(await copyOf(columns)).toEqual([original[0], "", "", original[1]]);
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "contextual-columns-html-site-0.1.0.zip" })).toBeVisible();
++  const visitorContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visitor = await visitorContext.newPage();
++    await visitor.goto("/__e2e__/column-insert-export/");
++    const published = visitor.locator(".content > .columns").first();
++    for (const [width, flow] of [[390, "column"], [1280, "row"]] as const) {
++      await visitor.setViewportSize({ width, height: 900 });
++      await expect(published).toHaveCSS("flex-direction", flow);
++      const written = published.locator(":scope > .column");
++      await expect(written).toHaveCount(4);
++      expect(await copyOf(written)).toEqual([original[0], "", "", original[1]]);
++    }
++    await expect(visitor.locator("[data-column-edge], [data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitorContext.close();
++  }
++});
++
++test("protects authored column widths until confirmed and keeps logical edges in RTL and mobile", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Protect authored widths");
++  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").first();
++  const columns = row.locator(":scope > .column");
++  await expect(columns).toHaveCount(2);
++  await row.evaluate(el => (el as HTMLElement).click());
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Three quarters and one", exact: true }).click();
++  await expect(columns.first()).toHaveAttribute("style", /--basis:\s*75%/);
++  await pickOnCanvas(page, columns.first());
++
++  await page.getByRole("tab", { name: "Container", exact: true }).click();
++  const command = page.locator('[data-command="column-add-before"]');
++  await command.click();
++  const confirm = page.getByRole("alertdialog");
++  await expect(confirm).toContainText("Split the selected column’s width");
++  await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
++  await page.keyboard.press("Escape");
++  await expect(columns).toHaveCount(2);
++  await expect(columns.first()).toHaveAttribute("style", /--basis:\s*75%/);
++  await command.click();
++  await confirm.getByRole("button", { name: "Split and add", exact: true }).click();
++  await expect(columns).toHaveCount(3);
++  await expect(columns.nth(0)).toHaveAttribute("style", /--basis:\s*37\.5%/);
++  await expect(columns.nth(1)).toHaveAttribute("style", /--basis:\s*37\.5%/);
++  await expect(columns.nth(2)).toHaveAttribute("style", /--basis:\s*25%/);
++
++  const before = page.locator("[data-column-edge=before]");
++  const after = page.locator("[data-column-edge=after]");
++  await expect(before).toBeVisible();
++  await row.evaluate(el => { el.dir = "rtl"; });
++  await expect.poll(async () => (await before.boundingBox())!.x > (await after.boundingBox())!.x).toBe(true);
++  await page.getByRole("tab", { name: "View", exact: true }).click();
++  await page.locator('[data-command="view-device-mobile"]').click();
++  await expect(row).toHaveCSS("flex-direction", "column");
++  await expect.poll(async () => {
++    const first = await before.boundingBox(), last = await after.boundingBox();
++    return !!first && !!last && first.y < last.y;
++  }).toBe(true);
++});
+diff --git a/frontend/e2e/adjacent-row.spec.ts b/frontend/e2e/adjacent-row.spec.ts
+new file mode 100644
+index 0000000..5ef32b7
+--- /dev/null
++++ b/frontend/e2e/adjacent-row.spec.ts
+@@ -0,0 +1,118 @@
++import { expect, test, type Locator, type Page } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++async function chooseRow(page: Page, row: Locator) {
++  await row.scrollIntoViewIfNeeded();
++  const bounds = (await row.boundingBox())!;
++  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + Math.min(10, bounds.height / 2));
++}
++
++test("adds rows beside the selected row in one named stack and preserves the export", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Adjacent rows");
++  const canvas = page.frameLocator("iframe.canvas");
++  const directRow = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  await expect(directRow).toHaveCount(1);
++  const before = await directRow.evaluate(el => Math.round(el.getBoundingClientRect().width));
++  const columnCount = await directRow.locator(":scope > .column").count();
++  expect(columnCount).toBeGreaterThan(0);
++  await chooseRow(page, directRow);
++  const host = page.locator(".canvas-input-plane");
++  if (await host.count()) await host.focus();
++  else await page.locator("iframe.canvas").focus();
++  await page.keyboard.press("Shift+F10");
++  const menu = page.getByRole("menu", { name: "Element actions" });
++  const rowBelow = menu.getByRole("menuitem", { name: "Add row below", exact: true });
++  await expect(rowBelow).toBeVisible();
++  await rowBelow.focus();
++  await page.keyboard.press("Enter");
++
++  const stack = canvas.locator(".content > .group").filter({ hasText: "What we do" });
++  const rows = stack.locator(":scope > .columns");
++  await expect(rows).toHaveCount(2);
++  await expect(rows.first().getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++  await expect(rows.nth(1)).toHaveAttribute("data-studiora-selected", "");
++  expect(await rows.first().evaluate(el => Math.round(el.getBoundingClientRect().width))).toBe(before);
++  await expect(rows.nth(1).locator(":scope > .column")).toHaveCount(columnCount);
++  await expect(rows.nth(1)).toHaveText(/^\s*$/);
++
++  const undo = page.getByRole("button", { name: "Undo", exact: true }).first();
++  await undo.click();
++  await expect(directRow).toHaveCount(1);
++  await expect(stack).toHaveCount(0);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect(rows).toHaveCount(2);
++
++  await chooseRow(page, rows.first());
++  await page.getByRole("tab", { name: "Container", exact: true }).click();
++  await page.locator('[data-command="row-add-above"]').click();
++  await expect(rows).toHaveCount(3);
++  await expect(rows.first()).toHaveAttribute("data-studiora-selected", "");
++  await expect(rows.nth(1).getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++  await expect(page.getByRole("button", { name: "Stack of rows", exact: true }).first()).toBeVisible();
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(rows).toHaveCount(3);
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "adjacent-rows-html-site-0.1.0.zip" })).toBeVisible();
++  const visitorContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visitor = await visitorContext.newPage();
++    await visitor.goto("/__e2e__/adjacent-row-export/");
++    const published = visitor.locator(".content > .group").filter({ hasText: "What we do" });
++    for (const [width, flow] of [[390, "column"], [1280, "row"]] as const) {
++      await visitor.setViewportSize({ width, height: 900 });
++      const native = published.locator(":scope > .columns");
++      await expect(published).toHaveCSS("flex-direction", "column");
++      await expect(native).toHaveCount(3);
++      await expect(native.nth(1)).toHaveCSS("flex-direction", flow);
++      await expect(native.nth(1).getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++    }
++    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitorContext.close();
++  }
++});
++
++test("adding a row preserves authored wide and full widths across breakpoints", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Preserve row width");
++  const canvas = page.frameLocator("iframe.canvas");
++  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  await expect(row).toHaveCount(1);
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  for (const mode of ["wide", "full"] as const) {
++    // Selecting the native row itself exposes its Container width property.
++    await row.evaluate(el => (el as HTMLElement).click());
++    await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++    await inspector.getByLabel("Container width", { exact: true }).selectOption(mode);
++    await expect(row).toHaveClass(new RegExp(`studiora-width-${mode}`));
++    const width = await row.evaluate(el => el.getBoundingClientRect().width);
++    expect(width).toBeGreaterThan(720);
++    await page.getByRole("tab", { name: "Container", exact: true }).click();
++    await page.locator('[data-command="row-add-below"]').click({ timeout: 6000 });
++    const wrapper = canvas.locator(`.content > .group.studiora-width-${mode}`).filter({ hasText: "What we do" });
++    const original = wrapper.locator(`:scope > .columns.studiora-width-${mode}`);
++    await expect(wrapper).toHaveCount(1);
++    await expect(wrapper.locator(":scope > .columns")).toHaveCount(2);
++    expect(await original.evaluate(el => el.getBoundingClientRect().width)).toBe(width);
++    await page.locator(".device-tabs").getByRole("button", { name: "Mobile", exact: true }).click();
++    await expect.poll(() => original.evaluate(el => ({
++      width: Math.round(el.getBoundingClientRect().width),
++      viewport: el.ownerDocument.documentElement.clientWidth,
++      overflow: el.ownerDocument.documentElement.scrollWidth,
++    }))).toEqual({ width: 390, viewport: 390, overflow: 390 });
++    await page.locator(".device-tabs").getByRole("button", { name: "Desktop", exact: true }).click();
++    await expect.poll(() => original.evaluate(el => el.getBoundingClientRect().width)).toBe(width);
++    await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++    await expect(row).toHaveCount(1);
++    await expect(wrapper).toHaveCount(0);
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 0fd8c8b..336bb39 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -66,6 +66,25 @@ assert.match(postID, /^\d+$/);
+         await visitor.setViewportSize({width: 1440, height: 1000});
+       }
+     };
++    const assertInsertedColumn = async (lastText) => {
++      const row = visitor.locator("#fresh-inserted-column");
++      await row.waitFor({ state: "visible" });
++      const cells = await row.locator(":scope > .wp-block-column").evaluateAll(columns =>
++        columns.map(column => [column.style.flexBasis, column.textContent.trim()]));
++      assert.deepEqual(cells, [["37.5%", "Before empty native column"], ["37.5%", ""], ["25%", lastText]]);
++    };
++    const assertAdjacentRows = async (leftText) => {
++      const stack = visitor.locator("#fresh-adjacent-row-stack.wp-block-group.alignwide");
++      await stack.waitFor({ state: "visible" });
++      assert.equal(await stack.evaluate(element => getComputedStyle(element).flexDirection), "column");
++      const rows = await stack.locator(":scope > .wp-block-columns").evaluateAll(elements =>
++        elements.map(element => [element.id, [...element.children].map(cell => cell.textContent.trim())]));
++      assert.deepEqual(rows, [["fresh-adjacent-original-row", [leftText, "Original right row content"]], ["", ["", ""]]]);
++      const original = stack.locator(":scope > #fresh-adjacent-original-row.alignwide");
++      const widths = await original.evaluate(el => [Math.round(el.getBoundingClientRect().width), Math.round(el.parentElement.getBoundingClientRect().width)]);
++      assert.deepEqual(widths, [1200, 1200]);
++
++    };
+     const assertNativeFadeRule = async () => {
+       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
+       await fade.waitFor({state: "visible"});
+@@ -93,6 +112,8 @@ assert.match(postID, /^\d+$/);
+     await assertBehindTreatments();
+     await assertOpticalMarker();
+     await assertNativeColumnSeparators("Second separator column");
++    await assertInsertedColumn("After empty native column");
++    await assertAdjacentRows("Original left row content");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+@@ -235,6 +256,29 @@ assert.match(postID, /^\d+$/);
+         throw Error("Responsive separators did not keep editable native Columns");
+       }
+       actions.updateBlockAttributes(ruledParagraph.clientId, { content: rich("Edited second separator column") });
++      const extended = store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-inserted-column");
++      const extendedCells = extended?.innerBlocks ?? [];
++      if (!extended?.isValid || extendedCells.length !== 3 ||
++          !extendedCells.every((cell, index) => cell.name === "core/column" && cell.isValid &&
++            cell.attributes.width === ["37.5%", "37.5%", "25%"][index]) ||
++          extendedCells[1].innerBlocks.length !== 0 || extendedCells[2].innerBlocks[0]?.name !== "core/paragraph") {
++        throw Error("Inserted empty native Column was not editable in source order with preserved widths");
++      }
++      actions.updateBlockAttributes(extendedCells[2].innerBlocks[0].clientId, { content: rich("Edited after empty native column") });
++      const adjacent = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-adjacent-row-stack");
++      const [authoredRow, emptyRow] = adjacent?.innerBlocks ?? [];
++      if (!adjacent?.isValid || adjacent.attributes.layout?.orientation !== "vertical" || adjacent.attributes.align !== "wide" ||
++          adjacent.innerBlocks.length !== 2 || ![authoredRow, emptyRow].every(row =>
++            row?.name === "core/columns" && row.isValid && row.innerBlocks.length === 2 &&
++            row.innerBlocks.every(cell => cell.name === "core/column" && cell.isValid)) ||
++          (authoredRow.attributes.anchor !== "fresh-adjacent-original-row" || authoredRow.attributes.align !== "wide") ||
++          emptyRow.innerBlocks.some(cell => cell.innerBlocks.length) ||
++          authoredRow.innerBlocks[0].innerBlocks[0]?.name !== "core/paragraph") {
++        throw Error("Adjacent rows did not import as a native vertical Group with both editable Columns blocks");
++      }
++      actions.updateBlockAttributes(authoredRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited left row content") });
++
++
+       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
+       actions.updateBlockAttributes(presetTitle.clientId, { content: rich("Edited native section title") });
+       actions.updateBlockAttributes(answer.clientId, { content: rich("Edited native section answer.") });
+@@ -294,6 +338,24 @@ assert.match(postID, /^\d+$/);
+             words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
+             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
+         })(),
++        addedRow: (() => {
++          const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-adjacent-row-stack");
++          const rows = stack?.innerBlocks ?? [];
++          return {
++            valid: Boolean(stack?.isValid && stack.attributes.layout?.orientation === "vertical" && stack.attributes.align === "wide" &&
++              rows[0]?.attributes.align === "wide" && rows.length === 2 &&
++              rows.every(row => row.isValid && row.name === "core/columns" && row.innerBlocks.length === 2 &&
++                row.innerBlocks.every(cell => cell.isValid && cell.name === "core/column"))),
++            anchors: rows.map(row => row.attributes.anchor ?? ""),
++            contents: rows.map(row => row.innerBlocks.map(cell => cell.innerBlocks.map(child => html(child.attributes.content)))),
++          };
++        })(),
++        addedColumn: (() => {
++          const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-inserted-column");
++          const cells = row?.innerBlocks ?? [];
++          return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
++            widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
++        })(),
+         grid: (() => {
+           const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-grid-layout");
+           const cells = group?.innerBlocks ?? [];
+@@ -335,6 +397,8 @@ assert.match(postID, /^\d+$/);
+       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
+       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
+       dividers: { valid: true, caption: "Edited native divider caption" },
++      addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
++      addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
+       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
+         numbering: [true, 4, true, "upper-roman"] },
+@@ -346,6 +410,10 @@ assert.match(postID, /^\d+$/);
+     await assertBehindTreatments();
+     await assertOpticalMarker();
+     await assertNativeColumnSeparators("Edited second separator column");
++    await assertInsertedColumn("Edited after empty native column");
++    await assertAdjacentRows("Edited left row content");
++    console.log("Stock WordPress kept the adjacent rows in one native vertical Group, with the original anchor, wide width and two empty cells, before and after save.");
++    console.log("Stock WordPress kept the inserted empty native Column, its neighbours and their widths before and after save.");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("Edited first native grid cell body");
+     console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
+diff --git a/frontend/src/dialogs.tsx b/frontend/src/dialogs.tsx
+index c069bf1..e4a24f3 100644
+--- a/frontend/src/dialogs.tsx
++++ b/frontend/src/dialogs.tsx
+@@ -10,7 +10,7 @@ import { useText } from "./i18n/InterfaceLanguage";
+ 
+ type Request =
+   | { kind: "text"; message: string; initial: string; ok?: string; resolve: (v: string | null) => void }
+-  | { kind: "confirm"; message: string; ok?: string; danger: boolean; resolve: (v: boolean) => void };
++  | { kind: "confirm"; message: string; ok?: string; danger: boolean; initialFocus?: "cancel"; resolve: (v: boolean) => void };
+ 
+ let queue: Request[] = [];
+ let notify: (() => void) | null = null;
+@@ -24,7 +24,7 @@ export function askText(message: string, initial = "", ok?: string): Promise<str
+   return new Promise((resolve) => push({ kind: "text", message, initial, ok, resolve }));
+ }
+ 
+-export function askConfirm(message: string, opts: { ok?: string; danger?: boolean; signal?: AbortSignal } = {}): Promise<boolean> {
++export function askConfirm(message: string, opts: { ok?: string; danger?: boolean; initialFocus?: "cancel"; signal?: AbortSignal } = {}): Promise<boolean> {
+   if (opts.signal?.aborted) return Promise.resolve(false);
+   return new Promise((resolve) => {
+     const abort = () => {
+@@ -33,7 +33,7 @@ export function askConfirm(message: string, opts: { ok?: string; danger?: boolea
+       notify?.();
+     };
+     const request: Extract<Request, { kind: "confirm" }> = {
+-      kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false,
++      kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false, initialFocus: opts.initialFocus,
+       resolve: (answer) => {
+         opts.signal?.removeEventListener("abort", abort);
+         resolve(answer);
+@@ -75,7 +75,7 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
+       className="app-dialog"
+       role={req.kind === "confirm" ? "alertdialog" : "dialog"}
+       labelledBy="app-dialog-message"
+-      focusId={req.kind === "text" ? "app-dialog-input" : req.danger ? "app-dialog-cancel" : "app-dialog-ok"}
++      focusId={req.kind === "text" ? "app-dialog-input" : (req.danger || req.initialFocus === "cancel") ? "app-dialog-cancel" : "app-dialog-ok"}
+       selectInput={req.kind === "text"}
+       dismissOnBackdrop
+       onDismiss={cancel}
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index f01171d..2d52f47 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -3,6 +3,16 @@ import type { InterfaceLocale } from "./messages";
+ // Ribbon descriptors keep stable IDs and their English search vocabulary.
+ // These captions are app-owned UI labels, never names from the project.
+ const captions: Record<string, string> = {
++  "Add row above": "Ajouter une rangée au-dessus",
++  "Add row below": "Ajouter une rangée en dessous",
++  "Stack of rows": "Pile de rangées",
++  "Wrapping it would change how this row fills the page. Choose a standard-width row or use a vertical stack.": "L’encapsuler modifierait sa largeur dans la page. Choisissez une rangée de largeur standard ou utilisez une pile verticale.",
++  "This layout does not support adding a row beside the selection.": "Cette disposition ne permet pas d’ajouter une rangée à côté de la sélection.",
++
++  "Add column before": "Ajouter une colonne avant",
++  "Add column after": "Ajouter une colonne après",
++  "Limit: 12 columns": "Limite : 12 colonnes",
++
+   "Image with text": "Image et texte",
+   "Open a page to add an image with text": "Ouvrez une page pour ajouter une image et du texte",
+   "Image and text layout": "Disposition de l’image et du texte",
+diff --git a/frontend/src/studio/Canvas.tsx b/frontend/src/studio/Canvas.tsx
+index 702c5d2..12bcdd6 100644
+--- a/frontend/src/studio/Canvas.tsx
++++ b/frontend/src/studio/Canvas.tsx
+@@ -2,7 +2,9 @@ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
+ import { unfinishedMediaMessage } from "./unfinishedMedia";
+ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+-import { getNode, type Doc, type PostView } from "./doc";
++import { getNode, rowOf, type Doc, type PostView } from "./doc";
++import type { RowSide } from "./adjacentRows";
++import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
+ import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
+ import { watchGridGapGuides, type GridGapAxis } from "./gridGapGuides";
+ import { updateCanvas, type CanvasMarkup } from "./canvasDom";
+@@ -14,7 +16,7 @@ import type { DragMove } from "./dragMove";
+ import "./canvas-view.css";
+ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
+ import type { WritingValue } from "./TextWriting";
+-import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
++import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
+ 
+ // Grid spacing is in document pixels, just like rulers and guides.
+ const GRID_STEP = 24;
+@@ -78,6 +80,8 @@ export function Canvas(props: {
+   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
+   onMeasure?: (element: RenderedElement | null) => void;
+   onAddAt?: (path: string) => void;
++  onAddColumn?: (path: string, side: ColumnSide) => void;
++  onAddRow?: (path: string, side: RowSide) => void;
+   onDeleteAt?: (path: string) => void;
+   onMoveAt?: (path: string, displayed?: Doc) => void;
+   dragMove?: DragMove;
+@@ -117,6 +121,7 @@ export function Canvas(props: {
+   const worker = useRef<Work<CanvasDraft>>();
+   const originalDirection = useRef("");
+   const appliedView = useRef<CanvasDraft>();
++  const requestColumnEdges = useRef<(() => void) | undefined>();
+   const continueListWriting = useRef("");
+   const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
+   const writingRef = useRef(writing);
+@@ -395,6 +400,7 @@ export function Canvas(props: {
+         mark(doc, revealNext.current);
+         revealNext.current = false;
+         requestMeasure.current?.();
++        requestColumnEdges.current?.();
+         track();
+         setFailed(null);
+         setReady(true);
+@@ -534,6 +540,13 @@ export function Canvas(props: {
+   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
+   // Table structure still uses its table ribbon, Outline and context menu.
+   const hasQuickActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
++  const columnMode = props.onAddColumn ? columnInsertionAvailability(design, props.selected) : "unavailable";
++  const selectedColumn = columnMode === "available"
++    ? columnSelectionAt(design, props.selected) : "";
++  const addColumn = (path: string, side: ColumnSide) => {
++    if (!displayedDesign() || !writingRef.current.finish()) return;
++    props.onAddColumn?.(path, side);
++  };
+   const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
+   return (
+     <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
+@@ -697,10 +710,18 @@ export function Canvas(props: {
+                 }}
+               />
+             )}
++            {!props.previewOnly && ready && document && selectedColumn && !writing.active && (
++              <ColumnEdgeActions doc={document} path={selectedColumn} scale={scale} fresh={() => !!displayedDesign()}
++                queueMeasure={requestColumnEdges} onAdd={addColumn} />
++            )}
+             {ready && document && context && context.path === props.selected && (
+               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+-                onMove={props.onMoveAt && moveAt} />
++                onMove={props.onMoveAt && moveAt} onAddColumn={columnMode !== "unavailable" ? addColumn : undefined}
++                columnLimit={columnMode === "limit"}
++                onAddRow={props.onAddRow && rowOf(design, context.path).startsWith("page:") ? (path, side) => {
++                  if (displayedDesign() && writingRef.current.finish()) props.onAddRow?.(path, side);
++                } : undefined} />
+             )}
+             {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
+             {failed && (
+diff --git a/frontend/src/studio/CanvasActions.tsx b/frontend/src/studio/CanvasActions.tsx
+index f505aab..ec4bd47 100644
+--- a/frontend/src/studio/CanvasActions.tsx
++++ b/frontend/src/studio/CanvasActions.tsx
+@@ -1,5 +1,7 @@
+-import { useLayoutEffect, useRef, type RefObject } from "react";
++import { useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
++import type { ColumnSide } from "./columnSelection";
++import type { RowSide } from "./adjacentRows";
+ import { Icon } from "./icons";
+ import "./canvas-actions.css";
+ 
+@@ -34,17 +36,20 @@ export function CanvasActions({ path, onAdd, onDelete, onMove, onDragStart, onDr
+ 
+ export type CanvasContext = { path: string; x: number; y: number };
+ 
+-export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove }: {
++export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove, onAddColumn, columnLimit, onAddRow }: {
+   doc: Document;
+   frame: RefObject<HTMLIFrameElement>;
+   point: CanvasContext;
+   scale: number;
+   onDismiss: () => void;
++  onAddColumn?: (path: string, side: ColumnSide) => void;
++  onAddRow?: (path: string, side: RowSide) => void;
++  columnLimit?: boolean;
+   onAdd?: (path: string) => void;
+   onDelete?: (path: string) => void;
+   onMove?: (path: string) => void;
+ }) {
+-  const { text } = useText();
++  const { caption, text } = useText();
+   const menu = useRef<HTMLDivElement>(null);
+   const dismiss = useRef(onDismiss);
+   dismiss.current = onDismiss;
+@@ -93,6 +98,114 @@ export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd,
+       {onMove && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(false); onMove(point.path); }}>
+         <span aria-hidden="true">↕</span><span>{text("move.title")}</span>
+       </button>}
++      {onAddColumn && (["before", "after"] as const).map(side =>
++        <button key={side} type="button" role="menuitem" tabIndex={-1}
++          aria-disabled={columnLimit || undefined}
++          title={columnLimit ? caption("Limit: 12 columns") : undefined}
++          onClick={() => { if (!columnLimit) { close(true); onAddColumn(point.path, side); } }}>
++          <Icon name="new" size={16} /><span>{caption(side === "before" ? "Add column before" : "Add column after")}</span>
++        </button>
++      )}
++      {onAddRow && (["above", "below"] as const).map(side =>
++        <button key={side} type="button" role="menuitem" tabIndex={-1}
++          onClick={() => { close(true); onAddRow(point.path, side); }}>
++          <Icon name="new" size={16} /><span>{caption(side === "above" ? "Add row above" : "Add row below")}</span>
++        </button>
++      )}
+     </div>
+   );
+ }
++
++type ColumnEdge = { side: ColumnSide; x: number; y: number };
++
++// Host-side chrome beside the rendered column, not buttons in the authored
++// iframe. Use the rendered flow (including RTL and the mobile stack) rather
++// than assuming left/right from the interface language.
++export function ColumnEdgeActions({ doc, path, scale, fresh, queueMeasure, onAdd }: {
++  doc: Document;
++  path: string;
++  scale: number;
++  fresh: () => boolean;
++  queueMeasure: MutableRefObject<(() => void) | undefined>;
++  onAdd: (path: string, side: ColumnSide) => void;
++}) {
++  const { caption } = useText();
++  const [edges, setEdges] = useState<ColumnEdge[]>([]);
++  const live = useRef(fresh);
++  live.current = fresh;
++  useLayoutEffect(() => {
++    const win = doc.defaultView;
++    if (!win) return;
++    let scheduled = 0;
++    let column: HTMLElement | null = null;
++    let row: HTMLElement | null = null;
++    const resize = new ResizeObserver(queue);
++    const direction = new MutationObserver(queue);
++    const scan = () => {
++      scheduled = 0;
++      const node = live.current() ? doc.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`) : null;
++      const parent = node?.parentElement ?? null;
++      if (node !== column || parent !== row) {
++        resize.disconnect();
++        direction.disconnect();
++        column = node;
++        row = parent;
++        if (column && row) {
++          resize.observe(column);
++          resize.observe(row);
++          direction.observe(row, { attributes: true, attributeFilter: ["dir", "class", "style"] });
++          direction.observe(doc.documentElement, { attributes: true, attributeFilter: ["dir"] });
++        }
++      }
++      const next: ColumnEdge[] = [];
++      if (column && row) {
++        const box = column.getBoundingClientRect();
++        const { flexDirection, direction } = win.getComputedStyle(row);
++        const horizontal = flexDirection.startsWith("row");
++        const reverse = flexDirection.endsWith("reverse") !== (horizontal && direction === "rtl");
++        const w = doc.documentElement.clientWidth, h = doc.documentElement.clientHeight;
++        const left = Math.max(0, box.left), right = Math.min(w, box.right);
++        const top = Math.max(0, box.top), bottom = Math.min(h, box.bottom);
++        const clamp = (value: number, max: number) => Math.max(14, Math.min(max * scale - 14, value * scale));
++        if (right > left && bottom > top && (horizontal ? box.width : box.height) * scale >= 29) {
++          for (const side of ["before", "after"] as const) {
++            const start = (side === "before") !== reverse;
++            const edge = horizontal ? (start ? box.left : box.right) : (start ? box.top : box.bottom);
++            if (edge < 0 || edge > (horizontal ? w : h)) continue;
++            next.push({ side,
++              x: clamp(horizontal ? edge : (left + right) / 2, w),
++              y: clamp(horizontal ? (top + bottom) / 2 : edge, h),
++            });
++          }
++        }
++      }
++      setEdges(previous => previous.length === next.length &&
++        previous.every((edge, i) => edge.side === next[i].side && edge.x === next[i].x && edge.y === next[i].y)
++        ? previous : next);
++    };
++    function queue() {
++      if (!scheduled) scheduled = requestAnimationFrame(scan);
++    }
++    queueMeasure.current = queue;
++    win.addEventListener("scroll", queue, { passive: true });
++    win.addEventListener("resize", queue);
++    scan();
++    return () => {
++      if (scheduled) cancelAnimationFrame(scheduled);
++      resize.disconnect();
++      direction.disconnect();
++      win.removeEventListener("scroll", queue);
++      win.removeEventListener("resize", queue);
++      queueMeasure.current = undefined;
++    };
++  }, [doc, path, scale, queueMeasure]);
++
++  return edges.map(({ side, x, y }) => {
++    const label = caption(side === "before" ? "Add column before" : "Add column after");
++    return <button key={side} type="button" className="canvas-column-edge" data-column-edge={side}
++      style={{ left: x, top: y }} aria-label={label} title={label}
++      onClick={() => { if (live.current()) onAdd(path, side); }}>
++      <Icon name="new" size={15} />
++    </button>;
++  });
++}
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index edc5585..c339ea3 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -16,7 +16,7 @@ import type { RenderedElement } from "./measurements";
+ import { inheritedStyle, inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
+ import { structureIcon } from "./Outline";
+ import { Icon } from "./icons";
+-import { describeStructureNode } from "./StructureTool";
++import { describeStructureNode } from "./structureDescription";
+ import { PropertySection } from "./PropertySection";
+ import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
+ import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
+diff --git a/frontend/src/studio/Outline.tsx b/frontend/src/studio/Outline.tsx
+index 5c195ef..cc637b8 100644
+--- a/frontend/src/studio/Outline.tsx
++++ b/frontend/src/studio/Outline.tsx
+@@ -1,3 +1,4 @@
++import { isRowStack } from "./structureDescription";
+ import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { spec, type DNode, type Page } from "./doc";
+@@ -200,7 +201,7 @@ export function matchingOutlinePaths(nodes: DNode[] | null, scope: string, query
+       const path = `${parent}/${index}`;
+       const childMatches = visit(node.children, path);
+       const description = details?.(node);
+-      const words = [node.type, caption(spec(node.type)?.label ?? node.type), nodeContent(node),
++      const words = [node.type, caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type), nodeContent(node),
+         node.props?.anchor ? `#${node.props.anchor}` : "", node.props?.alt,
+         typeof description === "string" ? description : ""];
+       if (childMatches || normalizeOutlineSearch(words.join(" ")).includes(query)) {
+@@ -254,7 +255,8 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
+   const activeDescendant = selected.startsWith(`${path}/`);
+   const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
+   const kind = node.type === "group" && node.props?.layout === "grid" ? text("containers.addGrid") :
+-    node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") : caption(spec(node.type)?.label ?? node.type);
++    node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") :
++      caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type);
+   const content = nodeContent(node);
+   const label = content ? `${kind}: ${content.slice(0, 100)}` : kind;
+   const details = renderNodeDetails?.(node);
+diff --git a/frontend/src/studio/StructureTool.test.ts b/frontend/src/studio/StructureTool.test.ts
+index 2455e70..6fefefc 100644
+--- a/frontend/src/studio/StructureTool.test.ts
++++ b/frontend/src/studio/StructureTool.test.ts
+@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
+ import { describe, expect, it } from "vitest";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { makeRow, type Doc } from "./doc";
+-import { describeStructureNode, StructureTool } from "./StructureTool";
++import { StructureTool } from "./StructureTool";
++import { describeStructureNode } from "./structureDescription";
+ 
+ const english: Pick<ReturnType<typeof useText>, "caption" | "text" | "number"> = {
+   caption: (label) => label,
+diff --git a/frontend/src/studio/StructureTool.tsx b/frontend/src/studio/StructureTool.tsx
+index dd1dad2..8f86272 100644
+--- a/frontend/src/studio/StructureTool.tsx
++++ b/frontend/src/studio/StructureTool.tsx
+@@ -1,7 +1,7 @@
+-import { gridSizeOf } from "./gridShape";
+ import { useId, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+-import { columnLayouts, layoutOf, type DNode, type Doc } from "./doc";
++import type { DNode, Doc } from "./doc";
++import { describeStructureNode } from "./structureDescription";
+ import { Icon } from "./icons";
+ import { matchingOutlinePaths, NodeOutline, normalizeOutlineSearch, OutlineSearch } from "./Outline";
+ import "./structure-tool.css";
+@@ -15,40 +15,6 @@ type StructureToolProps = {
+ 
+ type Labels = Pick<ReturnType<typeof useText>, "text" | "caption" | "number">;
+ 
+-function elementCount(count: number, { text, number }: Labels) {
+-  return count === 1 ? text("studio.structureElementOne") :
+-    text("studio.structureElementCount", { count: number.format(count) });
+-}
+-
+-export function describeStructureNode(node: DNode, labels: Labels): string {
+-  const { text, caption, number } = labels;
+-  if (node.type === "group") {
+-    const layout = node.props?.layout;
+-    const grid = gridSizeOf(node);
+-    if (grid) return `${text("containers.addGrid")} · ${number.format(grid.columns)} × ${number.format(grid.rows)}`;
+-    if (node.props?.gridCell === "true") return text("containers.gridCell");
+-    const kind = layout === "wrap" ? text("containers.addWrap") : layout === "row" ? text("inspector.kindRow") :
+-      layout === "constrained" ? text("inspector.kindConstrained") : text("inspector.kindStack");
+-    const tag = node.props?.tag;
+-    return [tag && tag !== "div" ? `<${tag}>` : "", kind, elementCount(node.children?.length ?? 0, labels)]
+-      .filter(Boolean).join(" · ");
+-  }
+-  if (node.type === "column") {
+-    const width = node.props?.width;
+-    if (width) return text("studio.structureWidth", { width });
+-    return text("studio.structureFlexible");
+-  }
+-  if (node.type !== "columns") return "";
+-
+-  const count = node.children?.length ?? 0;
+-  const layout = columnLayouts.find((entry) => entry.id === layoutOf(node));
+-  // Equal presets already include the count in their localized name.
+-  if (layout && !layout.id.includes("-")) return caption(layout.label);
+-  const cells = count === 1 ? text("studio.structureCellOne") :
+-    text("studio.structureCellCount", { count: number.format(count) });
+-  return `${layout ? caption(layout.label) : text("studio.structureCustomLayout")} · ${cells}`;
+-}
+-
+ export function StructureTool({ doc, selected, onSelect, onAdd }: StructureToolProps) {
+   const labels = useText();
+   const templatesID = useId();
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index dd521d2..36de545 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -10,6 +10,8 @@ import { shell } from "../shell";
+ import { AssetsContext, useAssets } from "./assets";
+ import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
+ import type { Guides } from "./Canvas";
++import type { ColumnSide } from "./columnSelection";
++import type { RowSide } from "./adjacentRows";
+ import type { GridGapGuide } from "./gridGapGuides";
+ import { moveWorkspaceFocus } from "./workspaceFocus";
+ import { useRovingButtons } from "./rovingButtons";
+@@ -50,14 +52,15 @@ import { panelTitles } from "./panelCatalog";
+ import { TextWritingDialog, type WritingValue } from "./TextWriting";
+ import { richTypes } from "./richtext";
+ import { ToolDialog } from "./ToolDialog";
+-import { applyColumnRemoval, planColumnRemoval, type ColumnRemoval } from "./columnRemoval";
++import type { ColumnRemoval } from "./columnRemoval";
+ import { createDragMove } from "./dragMove";
+ import { containerPlacement, insertContainer } from "./containerPlacement";
+-import { StructureTool, describeStructureNode } from "./StructureTool";
++import { describeStructureNode } from "./structureDescription";
+ import { studioTabs, type Panel } from "./tabs";
+ import { ImageTextLayout } from "./ImageTextLayout";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
++const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+ const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
+ const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
+@@ -771,6 +774,42 @@ export function Studio(props: StudioProps) {
+     show({ ...future[0], revision: cur.revision });
+   }, [future, show]);
+ 
++  const addingLayout = useRef(false);
++  const addColumnAt = useCallback(async (path: string, side: ColumnSide) => {
++    const current = docRef.current;
++    if (!current || addingLayout.current || trayWriting.current) return;
++    addingLayout.current = true;
++    try {
++      const { prepareAdjacentColumn } = await import("./adjacentColumns");
++      const inserted = await prepareAdjacentColumn(current, () => docRef.current, path, side, prefs.interfaceLocale);
++      if (inserted === "stale") setMessage(text("canvas.selectionChanged"));
++      else if (inserted) edit(inserted.doc, inserted.path);
++    } catch (cause) {
++      setMessage(errorMessage(cause));
++    } finally {
++      addingLayout.current = false;
++    }
++  }, [edit, prefs.interfaceLocale, text]);
++
++  const addRowAt = useCallback(async (path: string, side: RowSide) => {
++    const original = docRef.current;
++    if (!original || addingLayout.current || trayWriting.current) return;
++    addingLayout.current = true;
++    try {
++      const { prepareAdjacentRow } = await import("./adjacentRows");
++      const inserted = prepareAdjacentRow(original, docRef.current, path, side);
++      if (inserted === "stale") setMessage(text("canvas.selectionChanged"));
++      else if (inserted === "width-sensitive") setMessage(caption(
++        "Wrapping it would change how this row fills the page. Choose a standard-width row or use a vertical stack."));
++      else if (typeof inserted === "string") setMessage(caption("This layout does not support adding a row beside the selection."));
++      else { setMessage(""); edit(inserted.doc, inserted.path); }
++    } catch (cause) {
++      setMessage(errorMessage(cause));
++    } finally {
++      addingLayout.current = false;
++    }
++  }, [caption, edit, text]);
++
+   const deletingNode = useRef(false);
+   const [columnRemoval, setColumnRemoval] = useState<ColumnRemoval | null>(null);
+   const deleteNode = useCallback(async (path: string) => {
+@@ -779,14 +818,25 @@ export function Studio(props: StudioProps) {
+     const node = current && getNode(current, path);
+     if (!current || !node) return;
+     if (node.type === "column") {
+-      const plan = planColumnRemoval(current, path);
+-      if (!plan?.destinations.length) {
+-        setMessage(text("columnRemove.last"));
+-      } else if (plan.filled) {
+-        setColumnRemoval(plan);
+-      } else {
+-        const result = applyColumnRemoval(current, plan, { action: "delete" });
+-        if (result) edit(result.doc, result.path);
++      deletingNode.current = true;
++      try {
++        const { applyColumnRemoval, planColumnRemoval } = await import("./columnRemoval");
++        const latest = docRef.current;
++        if (!latest || !sameNode(getNode(latest, path), node)) {
++          setMessage(text("canvas.selectionChanged"));
++          return;
++        }
++        const plan = planColumnRemoval(latest, path);
++        if (!plan?.destinations.length) setMessage(text("columnRemove.last"));
++        else if (plan.filled) setColumnRemoval(plan);
++        else {
++          const result = applyColumnRemoval(latest, plan, { action: "delete" });
++          if (result) edit(result.doc, result.path);
++        }
++      } catch (cause) {
++        setMessage(errorMessage(cause));
++      } finally {
++        deletingNode.current = false;
+       }
+       return;
+     }
+@@ -1021,6 +1071,8 @@ export function Studio(props: StudioProps) {
+       activateTab: setTab,
+       viewGroups,
+       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
++      addColumnAt,
++      addRowAt,
+       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
+       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
+       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
+@@ -1099,7 +1151,7 @@ export function Studio(props: StudioProps) {
+         setSelected("");
+       },
+     });
+-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
++  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt]);
+ 
+   if (loadError)
+     return (
+@@ -1378,6 +1430,8 @@ export function Studio(props: StudioProps) {
+                 finishWriting={finishCanvasWriting}
+                 onMeasure={onMeasure}
+                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
++                onAddColumn={addColumnAt}
++                onAddRow={addRowAt}
+                 onDeleteAt={deleteNode}
+                 onMoveAt={openMove}
+                 dragMove={dragMove}
+@@ -1583,7 +1637,8 @@ export function Studio(props: StudioProps) {
+         {columnRemoval && (
+           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+             <ColumnRemovalDialog plan={columnRemoval} stale={getNode(doc, columnRemoval.path) !== columnRemoval.row}
+-              onCancel={() => setColumnRemoval(null)} onRemove={(choice) => {
++              onCancel={() => setColumnRemoval(null)} onRemove={async (choice) => {
++                const { applyColumnRemoval } = await import("./columnRemoval");
+                 const current = docRef.current;
+                 const applied = current && applyColumnRemoval(current, columnRemoval, choice);
+                 if (!applied) { setMessage(text("canvas.selectionChanged")); return; }
+@@ -1756,12 +1811,14 @@ export function Studio(props: StudioProps) {
+               <button type="button" onClick={() => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined })}>
+                 {text("templateGallery.title")}
+               </button>
++              <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+               <StructureTool
+                 doc={doc}
+                 selected={selected}
+                 onSelect={(path) => { setSelected(path); setTool(null); }}
+                 onAdd={(scope, type) => { addNode(scope, type); setTool(null); }}
+               />
++              </Suspense>
+               </>
+             ) : (
+               <SitePanel
+diff --git a/frontend/src/studio/adjacentColumns.ts b/frontend/src/studio/adjacentColumns.ts
+new file mode 100644
+index 0000000..4c9c849
+--- /dev/null
++++ b/frontend/src/studio/adjacentColumns.ts
+@@ -0,0 +1,87 @@
++import { askConfirm } from "../dialogs";
++import type { InterfaceLocale } from "../i18n/messages";
++import { maxColumns } from "./columnWidths";
++import { getNode, insert, sameNode, type DNode, type Doc } from "./doc";
++import { adjacentColumnTarget, type ColumnSide } from "./columnSelection";
++
++export type ColumnInsertionMode = "unavailable" | "limit" | "equal" | "split" | "custom";
++type ColumnWidthChoice = "split" | "equalize";
++
++function percentageThousandths(width: string): number {
++  const match = /^(\d{1,3})(?:\.(\d{1,3}))?%$/.exec(width);
++  if (!match) return 0;
++  const value = Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
++  return value <= 100_000 ? value : 0;
++}
++
++export function columnInsertionMode(doc: Doc, path: string): ColumnInsertionMode {
++  const target = adjacentColumnTarget(doc, path);
++  if (!target) return "unavailable";
++  if (target.cells.length >= maxColumns) return "limit";
++  const widths = target.cells.map((cell) => cell.props?.width ?? "");
++  if (widths.every((width) => width === "")) return "equal";
++  const shares = widths.map(percentageThousandths);
++  // The standard 66.66% + 33.33% preset totals 99.99%. Accept it without
++  // rewriting either sibling or the authored total.
++  return shares[target.index] >= 2 && shares.every((share) => share > 0) &&
++    Math.abs(shares.reduce((total, share) => total + share, 0) - 100_000) <= 10 ? "split" : "custom";
++}
++
++// Insert exactly one empty native column. Explicit width changes are never
++// inferred from a click; the caller must supply the user's chosen policy.
++export function insertAdjacentColumn(doc: Doc, path: string, side: ColumnSide, widthChoice?: ColumnWidthChoice) {
++  const target = adjacentColumnTarget(doc, path);
++  if (!target) return null;
++  const mode = columnInsertionMode(doc, path);
++  if (mode !== "equal" && !(mode === "split" && widthChoice === "split") &&
++      !(mode === "custom" && widthChoice === "equalize")) return null;
++  const { row, cells, index } = target;
++  const at = index + (side === "after" ? 1 : 0);
++  const added: DNode = { type: "column", children: [] };
++  let originalWidth = "";
++  if (mode === "split") {
++    const share = percentageThousandths(cells[index].props?.width ?? "");
++    const half = Math.floor(share / 2);
++    added.props = { width: `${half / 1000}%` };
++    originalWidth = `${(share - half) / 1000}%`;
++  }
++  const result = insert(doc, row, added, at);
++  if (!result || mode === "equal") return result;
++  const nextCells = getNode(result.doc, row)!.children!;
++  if (mode === "split") {
++    const keep = nextCells[index + (side === "before" ? 1 : 0)];
++    keep.props = { ...keep.props, width: originalWidth };
++  } else {
++    for (const cell of nextCells) {
++      if (!cell.props || !("width" in cell.props)) continue;
++      delete cell.props.width;
++      if (!Object.keys(cell.props).length) delete cell.props;
++    }
++  }
++  return result;
++}
++
++// The confirmation copy and write operation load only when someone adds a
++// column. Reading, selecting and navigating the ribbon stay synchronous.
++export async function prepareAdjacentColumn(
++  original: Doc, latest: () => Doc | null, path: string, side: ColumnSide, locale: InterfaceLocale,
++) {
++  const target = adjacentColumnTarget(original, path);
++  if (!target) return null;
++  const mode = columnInsertionMode(original, path);
++  if (mode === "unavailable" || mode === "limit") return null;
++  let choice: ColumnWidthChoice | undefined;
++  if (mode === "split" || mode === "custom") {
++    const fr = locale === "fr";
++    const [message, ok] = mode === "split" ? (fr
++      ? ["Partager la largeur de la colonne sélectionnée avec la nouvelle ? Les autres colonnes, les styles et le contenu restent inchangés.", "Partager et ajouter"]
++      : ["Split the selected column’s width between it and the new column? Other columns, styles and content stay as they are.", "Split and add"]) : (fr
++      ? ["Cette rangée utilise des largeurs personnalisées. Répartir la largeur en parts égales et ajouter la nouvelle colonne ? Le contenu et les autres styles sont conservés.", "Égaliser les largeurs et ajouter"]
++      : ["This row uses custom widths. Reset the column widths to equal shares and add the new column? Content and other styles are kept.", "Use equal widths and add"]);
++    if (!(await askConfirm(message, { ok, initialFocus: "cancel" }))) return null;
++    choice = mode === "split" ? "split" : "equalize";
++  }
++  const doc = latest();
++  if (!doc || !sameNode(getNode(doc, target.row), getNode(original, target.row))) return "stale" as const;
++  return insertAdjacentColumn(doc, path, side, choice);
++}
+diff --git a/frontend/src/studio/adjacentRows.test.ts b/frontend/src/studio/adjacentRows.test.ts
+new file mode 100644
+index 0000000..0934cfa
+--- /dev/null
++++ b/frontend/src/studio/adjacentRows.test.ts
+@@ -0,0 +1,130 @@
++import starter from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import { getNode, insert, type DNode, type Doc } from "./doc";
++import { makeGrid } from "./gridShape";
++import { adjacentRowPlan, insertAdjacentRow } from "./adjacentRows";
++
++const draft = (): Doc => JSON.parse(starter);
++const row = (weights: string[] = ["", ""], props: DNode["props"] = {}): DNode => ({
++  type: "columns",
++  props: { anchor: "safety-row", columnSeparators: "true", ...props },
++  children: weights.map((width, i) => ({
++    type: "column",
++    props: { ...(width ? { width } : {}), anchor: `safety-column-${i}` },
++    children: [{ type: "paragraph", props: { anchor: `safety-copy-${i}`, text: `Old content ${i}` } }],
++  })),
++});
++
++describe("adjacent rows", () => {
++  it.each([["above", 0], ["below", 1]] as const)("wraps and inserts a row %s without altering the original or unrelated siblings", (side, at) => {
++    const initial = insert(draft(), "page:about", row(["75%", "25%"]), 1)!;
++    const oldPage = initial.doc.pages!.find(page => page.id === "about")!;
++    const oldRow = getNode(initial.doc, initial.path);
++    const receipt = insertAdjacentRow(initial.doc, `${initial.path}/0/0`, side)!;
++    expect(receipt.path).toBe(`${initial.path}/${at}`);
++    expect(receipt.original).toBe(`${initial.path}/${1 - at}`);
++    const next = receipt.doc.pages!.find(page => page.id === "about")!;
++    expect(next.nodes?.slice(0, 1)).toEqual(oldPage.nodes?.slice(0, 1));
++    expect(next.nodes?.slice(2)).toEqual(oldPage.nodes?.slice(2));
++    expect(getNode(receipt.doc, initial.path)?.props).toEqual({ layout: "stack" });
++    expect(getNode(receipt.doc, receipt.original)).toBe(oldRow);
++    expect(getNode(receipt.doc, receipt.path)).toEqual({
++      type: "columns", children: [
++        { type: "column", props: { width: "75%" }, children: [] },
++        { type: "column", props: { width: "25%" }, children: [] },
++      ],
++    });
++    expect(getNode(initial.doc, initial.path)).toBe(oldRow);
++  });
++
++  it("adds a sibling below a row already inside a vertical Stack without a second wrapper", () => {
++    const selected = row(["", "", ""]);
++    const following: DNode = { type: "paragraph", props: { anchor: "following", text: "Leave me in place" } };
++    const initial = insert(draft(), "page:about", {
++      type: "group", props: { layout: "stack", gap: "32px", anchor: "existing-stack" }, children: [selected, following],
++    })!;
++    const receipt = insertAdjacentRow(initial.doc, `${initial.path}/0`, "below")!;
++    expect(receipt.path).toBe(`${initial.path}/1`);
++    expect(receipt.original).toBe(`${initial.path}/0`);
++    expect(getNode(receipt.doc, initial.path)?.props).toEqual(getNode(initial.doc, initial.path)?.props);
++    expect(getNode(receipt.doc, receipt.original)).toBe(getNode(initial.doc, receipt.original));
++    expect(getNode(receipt.doc, `${initial.path}/2`)).toEqual(following);
++    expect(getNode(receipt.doc, receipt.path)?.children).toEqual(
++      Array.from({ length: 3 }, () => ({ type: "column", children: [] })),
++    );
++  });
++
++  it("copies only supported widths and leaves mixed or fixed values untouched on the old row", () => {
++    const initial = insert(draft(), "page:about", row(["240px", "", "50%"]))!;
++    const receipt = insertAdjacentRow(initial.doc, initial.path, "below")!;
++    expect(getNode(receipt.doc, receipt.path)?.children).toEqual(
++      Array.from({ length: 3 }, () => ({ type: "column", children: [] })),
++    );
++    expect(getNode(receipt.doc, receipt.original)).toBe(getNode(initial.doc, initial.path));
++    expect(getNode(receipt.doc, receipt.original)?.children?.map(cell => cell.props?.width))
++      .toEqual(["240px", undefined, "50%"]);
++  });
++
++  it.each(["wide", "full"] as const)(
++    "carries the explicit top-level %s width on the new Stack without changing the old row", width => {
++      const initial = insert(draft(), "page:about", row(["", ""], { containerWidth: width }))!;
++      expect(adjacentRowPlan(initial.doc, initial.path)).toBe("wrap");
++      const receipt = insertAdjacentRow(initial.doc, initial.path, "above")!;
++      expect(getNode(receipt.doc, initial.path)?.props).toEqual({ layout: "stack", containerWidth: width });
++      expect(getNode(receipt.doc, receipt.original)).toBe(getNode(initial.doc, initial.path));
++      expect(getNode(receipt.doc, receipt.original)?.props?.containerWidth).toBe(width);
++      expect(getNode(receipt.doc, receipt.path)?.props).toBeUndefined();
++    },
++  );
++
++  it.each([{ "boxWidth@tablet": "40vw" }, { minWidth: "480px" }, { advancedCss: "max-width: 95%" }])(
++    "refuses to relocate a row with unproven custom sizing: %j", props => {
++      const initial = insert(draft(), "page:about", row(["", ""], props))!;
++      expect(adjacentRowPlan(initial.doc, initial.path)).toBe("width-sensitive");
++      expect(insertAdjacentRow(initial.doc, initial.path, "above")).toBeNull();
++      expect(getNode(initial.doc, initial.path)?.props).toMatchObject(props);
++    },
++  );
++
++  it("refuses unproven nested width carriers or custom rules", () => {
++    const nested = insert(draft(), "page:about", { type: "group", children: [row(["", ""], { containerWidth: "full" })] })!;
++    expect(adjacentRowPlan(nested.doc, `${nested.path}/0`)).toBe("width-sensitive");
++    const withCSS = draft();
++    withCSS.site = { ...withCSS.site, customCss: ".content > .columns { width: 80%; }" };
++    const custom = insert(withCSS, "page:about", row(["", ""], { containerWidth: "wide" }))!;
++    expect(adjacentRowPlan(custom.doc, custom.path)).toBe("width-sensitive");
++  });
++
++  it("inserts into an ordinary column without changing its dimensions or other children", () => {
++    const outer = row(["50%", "50%"]);
++    outer.children![0].children!.push(row());
++    const initial = insert(draft(), "page:about", outer)!;
++    const path = `${initial.path}/0/1`;
++    const receipt = insertAdjacentRow(initial.doc, path, "below")!;
++    expect(getNode(receipt.doc, `${initial.path}/0`)?.props?.width).toBe("50%");
++    expect(getNode(receipt.doc, `${initial.path}/0/0`)?.props?.text).toBe("Old content 0");
++    expect(receipt.original).toBe(`${path}/0`);
++  });
++
++  it("does not replace a row in a horizontal Group, a managed slot, or a non-page owner", () => {
++    for (const props of [{ layout: "row" }, { layout: "stack", sectionSlot: "body" }]) {
++      const initial = insert(draft(), "page:about", { type: "group", props, children: [row()] })!;
++      expect(adjacentRowPlan(initial.doc, `${initial.path}/0`)).toBe("restricted");
++      expect(insertAdjacentRow(initial.doc, `${initial.path}/0`, "below")).toBeNull();
++    }
++    const grid = makeGrid({ columns: 2, rows: 1 })!;
++    grid.children![0].children = [row()];
++    const inGrid = insert(draft(), "page:about", grid)!;
++    expect(adjacentRowPlan(inGrid.doc, `${inGrid.path}/0/0`)).toBe("restricted");
++    expect(insertAdjacentRow(inGrid.doc, `${inGrid.path}/0/0`, "above")).toBeNull();
++    const inHeader = insert(draft(), "part:header", row())!;
++    expect(adjacentRowPlan(inHeader.doc, inHeader.path)).toBe("restricted");
++    expect(insertAdjacentRow(inHeader.doc, inHeader.path, "below")).toBeNull();
++  });
++
++  it("does not interpret an empty path segment or stale descendant as a valid row", () => {
++    const initial = insert(draft(), "page:about", row())!;
++    expect(adjacentRowPlan(initial.doc, `${initial.path}/`)).toBe("unavailable");
++    expect(insertAdjacentRow(initial.doc, `${initial.path}/0/99`, "above")).toBeNull();
++  });
++});
+diff --git a/frontend/src/studio/adjacentRows.ts b/frontend/src/studio/adjacentRows.ts
+new file mode 100644
+index 0000000..7a1fd70
+--- /dev/null
++++ b/frontend/src/studio/adjacentRows.ts
+@@ -0,0 +1,100 @@
++import { maxColumns } from "./columnWidths";
++import { formatPath, getNode, parentOf, parsePath, rowOf, sameNode, updateNode, type DNode, type Doc } from "./doc";
++
++export type RowSide = "above" | "below";
++type RowPlacement = "stack" | "wrap";
++type RowWidth = "wide" | "full";
++type RejectedRow = "unavailable" | "restricted" | "width-sensitive";
++export type RowPlan = RowPlacement | RejectedRow;
++export type RowReceipt = { doc: Doc; path: string; original: string };
++
++const managedStack = (node: DNode) => Boolean(
++  node.props?.gridCell === "true" || node.props?.sectionSlot || node.props?.sectionCategory ||
++  node.props?.imageTextLayout || node.props?.layout === "grid",
++);
++
++// Responsive/custom sizing or positioning may depend on the current
++// containing block. Do not silently change that ownership.
++const customWidthOwnership = (row: DNode) => Object.entries(row.props ?? {}).some(([key, value]) =>
++  !!value && (/^(?:boxWidth|minWidth|maxWidth|advancedCss|position)(?:@|$)/.test(key) || key.startsWith("containerWidth@")),
++);
++
++function resolveRow(doc: Doc, selection: string): {
++  path: string; row: DNode; parentPath: string; mode: RowPlacement; carryWidth?: RowWidth;
++} | RejectedRow {
++  const parsed = parsePath(selection);
++  if (!parsed || formatPath(parsed) !== selection || !getNode(doc, selection)) return "unavailable";
++  const path = rowOf(doc, selection);
++  const row = getNode(doc, path);
++  if (!row?.children?.length || row.children.length > maxColumns || row.children.some(cell => cell.type !== "column"))
++    return "unavailable";
++  if (parsed.scope !== "page") return "restricted";
++  const parentPath = parentOf(path);
++  const parent = getNode(doc, parentPath);
++  // A dedicated layout may depend on its exact children. In the first
++  // slice only ordinary page, vertical Group and Column scopes change.
++  for (let at = parentPath; at.includes("/"); at = parentOf(at)) {
++    const ancestor = getNode(doc, at);
++    if (!ancestor || !["group", "column", "columns"].includes(ancestor.type) || managedStack(ancestor)) return "restricted";
++  }
++  if (parent?.type === "group" && parent.props?.layout === "stack") return { path, row, parentPath, mode: "stack" };
++  if (parent && (parent.type !== "column" &&
++      !(parent.type === "group" && (!parent.props?.layout || parent.props.layout === "constrained")))) return "restricted";
++  if (customWidthOwnership(row)) return "width-sensitive";
++  const width = row.props?.containerWidth;
++  const carryWidth = width === "wide" || width === "full" ? width : undefined;
++  // At page root, both HTML and WordPress use the direct child's width to
++  // free the parent layout. Let the new wrapper carry the same preset
++  // without removing it from the original row. Custom/nested cases have
++  // not established the equivalent container geometry.
++  if (carryWidth && (parent || doc.site?.customCss?.trim())) return "width-sensitive";
++  return { path, row, parentPath, mode: "wrap", carryWidth };
++}
++
++export function adjacentRowPlan(doc: Doc, selection: string): RowPlan {
++  const resolved = resolveRow(doc, selection);
++  return typeof resolved === "string" ? resolved : resolved.mode;
++}
++
++function newRowMatching(row: DNode): DNode {
++  const widths = row.children!.map(cell => cell.props?.width ?? "");
++  const percentages = widths.every(width => /^(?:100|[1-9]?[0-9])(?:\.\d{1,3})?%$/.test(width) && parseFloat(width) > 0);
++  const total = widths.reduce((value, width) => value + parseFloat(width), 0);
++  const copyShares = percentages && Math.abs(total - 100) <= 0.010001;
++  return {
++    type: "columns",
++    children: widths.map(width => ({ type: "column", ...(copyShares ? { props: { width } } : {}), children: [] })),
++  };
++}
++
++export function insertAdjacentRow(doc: Doc, selection: string, side: RowSide): RowReceipt | null {
++  const target = resolveRow(doc, selection);
++  if (typeof target === "string") return null;
++  const { mode, path, row, parentPath, carryWidth } = target;
++  const added = newRowMatching(row);
++  const below = side === "below";
++  if (mode === "stack") {
++    const original = Number(path.slice(path.lastIndexOf("/") + 1));
++    const at = original + (below ? 1 : 0);
++    const next = updateNode(doc, parentPath, parent => ({
++      ...parent,
++      children: [...parent.children!.slice(0, at), added, ...parent.children!.slice(at)],
++    }));
++    return { doc: next, path: `${parentPath}/${at}`, original: `${parentPath}/${original + (below ? 0 : 1)}` };
++  }
++  const next = updateNode(doc, path, current => ({
++    type: "group", props: { layout: "stack", ...(carryWidth ? { containerWidth: carryWidth } : {}) },
++    children: below ? [current, added] : [added, current],
++  }));
++  return { doc: next, path: `${path}/${below ? 1 : 0}`, original: `${path}/${below ? 0 : 1}` };
++}
++
++// A lazy command must not reuse its old index after a different row moved
++// there, or undo another edit that arrived while the module was loading.
++export function prepareAdjacentRow(original: Doc, latest: Doc | null, selection: string, side: RowSide) {
++  const target = resolveRow(original, selection);
++  if (typeof target === "string") return target;
++  if (!latest || !sameNode(getNode(latest, target.path), target.row) ||
++      !sameNode(getNode(latest, target.parentPath), getNode(original, target.parentPath))) return "stale";
++  return insertAdjacentRow(latest, selection, side) ?? "restricted";
++}
+diff --git a/frontend/src/studio/canvas-actions.css b/frontend/src/studio/canvas-actions.css
+index 4ea0279..840db58 100644
+--- a/frontend/src/studio/canvas-actions.css
++++ b/frontend/src/studio/canvas-actions.css
+@@ -85,3 +85,23 @@
+ .move-dialog-form { display: grid; gap: .75rem; max-inline-size: 30rem; }
+ .move-dialog-form select { inline-size: 100%; }
+ .move-dialog-form button { justify-self: start; }
++
++.canvas-column-edge {
++  position: absolute;
++  z-index: 3;
++  translate: -50% -50%;
++  display: grid;
++  place-items: center;
++  inline-size: 27px;
++  block-size: 27px;
++  padding: 0;
++  border: 1px solid var(--line);
++  border-radius: 50%;
++  color: var(--accent);
++  background: var(--surface);
++  box-shadow: 0 2px 7px rgb(15 26 44 / 16%);
++}
++.canvas-column-edge .icon { margin: 0; }
++.canvas-column-edge:hover { background: var(--hover); }
++.canvas-column-edge:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
++.canvas-context button[aria-disabled="true"] { cursor: default; opacity: .58; }
+diff --git a/frontend/src/studio/columnSelection.ts b/frontend/src/studio/columnSelection.ts
+new file mode 100644
+index 0000000..7585c2a
+--- /dev/null
++++ b/frontend/src/studio/columnSelection.ts
+@@ -0,0 +1,32 @@
++import { maxColumns } from "./columnWidths";
++import { formatPath, getNode, parentOf, parsePath, type Doc } from "./doc";
++
++export type ColumnSide = "before" | "after";
++
++// Find the actual selected column or its nearest enclosing column, without
++// interpreting a malformed path as a different position or crossing a row.
++export function columnSelectionAt(doc: Doc, path: string): string {
++  const parsed = parsePath(path);
++  if (!parsed || formatPath(parsed) !== path || !getNode(doc, path)) return "";
++  for (let at = path; at.includes("/"); at = parentOf(at)) {
++    const candidate = getNode(doc, at);
++    if (candidate?.type === "columns") break;
++    if (candidate?.type === "column" && getNode(doc, parentOf(at))?.type === "columns") return at;
++  }
++  return "";
++}
++
++export function adjacentColumnTarget(doc: Doc, path: string) {
++  const column = columnSelectionAt(doc, path);
++  if (!column) return null;
++  const row = parentOf(column);
++  const cells = getNode(doc, row)?.children;
++  if (!cells?.length || cells.some((cell) => cell.type !== "column")) return null;
++  const index = Number(column.slice(column.lastIndexOf("/") + 1));
++  return { row, cells, index };
++}
++
++export function columnInsertionAvailability(doc: Doc, path: string) {
++  const target = adjacentColumnTarget(doc, path);
++  return !target ? "unavailable" : target.cells.length >= maxColumns ? "limit" : "available";
++}
+diff --git a/frontend/src/studio/doc.test.ts b/frontend/src/studio/doc.test.ts
+index 1f9c473..1adc70a 100644
+--- a/frontend/src/studio/doc.test.ts
++++ b/frontend/src/studio/doc.test.ts
+@@ -3,6 +3,7 @@ import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
+ import samplesGo from "../../../internal/domain/design/samples.go?raw";
+ import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
+ import { describe, expect, it } from "vitest";
++import { columnInsertionMode, insertAdjacentColumn } from "./adjacentColumns";
+ import { ready } from "./ready";
+ import {
+   addPostTemplates,
+@@ -383,6 +384,95 @@ describe("rows and cells (R6)", () => {
+   });
+ });
+ 
++describe("contextual column insertion", () => {
++  const rowWith = (widths: string[]) => insert(simple(), "page:about", {
++    type: "columns",
++    props: { columnSeparator: "true" },
++    children: widths.map((width, i) => ({
++      type: "column",
++      props: { ...(width ? { width } : {}), anchor: `column-${i}` },
++      children: [{ type: "paragraph", props: { text: `Original ${i}` } }],
++    })),
++  })!;
++
++  it.each([[0, "before", 0], [1, "after", 2], [2, "after", 3]] as const)(
++    "adds one empty cell beside existing cell %i without moving anything else",
++    (cell, side, destination) => {
++      const r = rowWith(["", "", ""]);
++      const before = getNode(r.doc, r.path)!;
++      const selection = `${r.path}/${cell}/0`;
++      expect(columnInsertionMode(r.doc, selection)).toBe("equal");
++      const result = insertAdjacentColumn(r.doc, selection, side)!;
++      expect(result.path).toBe(`${r.path}/${destination}`);
++      const row = getNode(result.doc, r.path)!;
++      expect(row.props).toEqual(before.props);
++      expect(row.children).toHaveLength(4);
++      expect(row.children![destination]).toEqual({ type: "column", children: [] });
++      expect(row.children!.filter((_, i) => i !== destination)).toEqual(before.children);
++      expect(before.children).toHaveLength(3);
++    },
++  );
++
++  it("shares only the selected authored percentage after an explicit width choice", () => {
++    const r = rowWith(["66.66%", "33.33%"]);
++    const selected = `${r.path}/1`;
++    expect(columnInsertionMode(r.doc, selected)).toBe("split");
++    expect(insertAdjacentColumn(r.doc, selected, "before")).toBeNull();
++    const result = insertAdjacentColumn(r.doc, selected, "before", "split")!;
++    const row = getNode(result.doc, r.path)!;
++    expect(row.children!.map((cell) => cell.props?.width)).toEqual(["66.66%", "16.665%", "16.665%"]);
++    expect(row.children![1]).toEqual({ type: "column", props: { width: "16.665%" }, children: [] });
++    expect(row.children![2].props?.anchor).toBe("column-1");
++    expect(row.children![2].children).toEqual([{ type: "paragraph", props: { text: "Original 1" } }]);
++    expect(getNode(r.doc, selected)?.props?.width).toBe("33.33%");
++  });
++
++  it("allocates the odd thousandth to the original cell", () => {
++    const r = rowWith(["50.003%", "49.997%"]);
++    const result = insertAdjacentColumn(r.doc, `${r.path}/0`, "after", "split")!;
++    expect(getNode(result.doc, r.path)?.children?.map((c) => c.props?.width))
++      .toEqual(["25.002%", "25.001%", "49.997%"]);
++  });
++
++  it("preserves fixed and automatic sizing unless an explicit equalize action replaces the width props", () => {
++    const r = rowWith(["240px", "", "50%"]);
++    const selected = `${r.path}/1`;
++    expect(columnInsertionMode(r.doc, selected)).toBe("custom");
++    expect(insertAdjacentColumn(r.doc, selected, "after")).toBeNull();
++    expect(insertAdjacentColumn(r.doc, selected, "after", "split")).toBeNull();
++    const result = insertAdjacentColumn(r.doc, selected, "after", "equalize")!;
++    const children = getNode(result.doc, r.path)!.children!;
++    expect(children.map((c) => c.props?.width)).toEqual([undefined, undefined, undefined, undefined]);
++    expect(children.map((c) => c.props?.anchor)).toEqual(["column-0", "column-1", undefined, "column-2"]);
++    expect(children.map((c) => c.children?.[0]?.props?.text)).toEqual(["Original 0", "Original 1", undefined, "Original 2"]);
++    expect(getNode(r.doc, `${r.path}/0`)?.props?.width).toBe("240px");
++  });
++
++  it("cannot split a zero-sized share or exceed twelve cells", () => {
++    const narrow = rowWith(["99.999%", "0.001%"]);
++    expect(columnInsertionMode(narrow.doc, `${narrow.path}/1`)).toBe("custom");
++    expect(insertAdjacentColumn(narrow.doc, `${narrow.path}/1`, "after", "split")).toBeNull();
++    const r = rowWith(Array.from({ length: 11 }, () => ""));
++    const at = `${r.path}/10`;
++    const result = insertAdjacentColumn(r.doc, at, "after")!;
++    expect(result.path).toBe(`${r.path}/11`);
++    expect(columnInsertionMode(result.doc, result.path)).toBe("limit");
++    expect(insertAdjacentColumn(result.doc, result.path, "after", "equalize")).toBeNull();
++  });
++
++  it("does not fall back to a nearby column for an invalid path or malformed row", () => {
++    const r = rowWith(["", ""]);
++    expect(columnInsertionMode(r.doc, r.path)).toBe("unavailable");
++    expect(columnInsertionMode(r.doc, `${r.path}/1/99`)).toBe("unavailable");
++    expect(columnInsertionMode(r.doc, `${r.path}/`)).toBe("unavailable");
++    const malformed = insert(simple(), "page:about", {
++      type: "columns",
++      children: [{ type: "column" }, { type: "paragraph", props: { text: "Do not move" } }],
++    })!;
++    expect(insertAdjacentColumn(malformed.doc, `${malformed.path}/0`, "after")).toBeNull();
++  });
++});
++
+ describe("page title (R6)", () => {
+   it("hides the page title, then shows it again above the content slot", () => {
+     const d = simple();
+diff --git a/frontend/src/studio/structureDescription.ts b/frontend/src/studio/structureDescription.ts
+new file mode 100644
+index 0000000..63cc3a1
+--- /dev/null
++++ b/frontend/src/studio/structureDescription.ts
+@@ -0,0 +1,44 @@
++import type { useText } from "../i18n/InterfaceLanguage";
++import { columnLayouts, layoutOf, type DNode } from "./doc";
++import { gridSizeOf } from "./gridShape";
++
++export function isRowStack(node: DNode): boolean {
++  return node.type === "group" && node.props?.layout === "stack" &&
++    (node.children?.length ?? 0) > 1 && node.children!.every(child => child.type === "columns");
++}
++
++type Labels = Pick<ReturnType<typeof useText>, "text" | "caption" | "number">;
++
++function elementCount(count: number, { text, number }: Labels) {
++  return count === 1 ? text("studio.structureElementOne") :
++    text("studio.structureElementCount", { count: number.format(count) });
++}
++
++export function describeStructureNode(node: DNode, labels: Labels): string {
++  const { text, caption, number } = labels;
++  if (node.type === "group") {
++    const layout = node.props?.layout;
++    const grid = gridSizeOf(node);
++    if (grid) return `${text("containers.addGrid")} · ${number.format(grid.columns)} × ${number.format(grid.rows)}`;
++    if (node.props?.gridCell === "true") return text("containers.gridCell");
++    const kind = isRowStack(node) ? caption("Stack of rows") : layout === "wrap" ? text("containers.addWrap") : layout === "row" ? text("inspector.kindRow") :
++      layout === "constrained" ? text("inspector.kindConstrained") : text("inspector.kindStack");
++    const tag = node.props?.tag;
++    return [tag && tag !== "div" ? `<${tag}>` : "", kind, elementCount(node.children?.length ?? 0, labels)]
++      .filter(Boolean).join(" · ");
++  }
++  if (node.type === "column") {
++    const width = node.props?.width;
++    if (width) return text("studio.structureWidth", { width });
++    return text("studio.structureFlexible");
++  }
++  if (node.type !== "columns") return "";
++
++  const count = node.children?.length ?? 0;
++  const layout = columnLayouts.find((entry) => entry.id === layoutOf(node));
++  // Equal presets already include the count in their localized name.
++  if (layout && !layout.id.includes("-")) return caption(layout.label);
++  const cells = count === 1 ? text("studio.structureCellOne") :
++    text("studio.structureCellCount", { count: number.format(count) });
++  return `${layout ? caption(layout.label) : text("studio.structureCustomLayout")} · ${cells}`;
++}
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 4621b6f..c59d9ce 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -45,6 +45,9 @@ import {
+   postTemplate,
+   primaryLanguage,
+ } from "./doc";
++import { maxColumns } from "./columnWidths";
++import type { ColumnSide } from "./columnSelection";
++import type { RowSide } from "./adjacentRows";
+ import type { Command, Group, Tab } from "./Ribbon";
+ import { containerPlacement } from "./containerPlacement";
+ import { addMenu, addItem } from "./menus";
+@@ -79,6 +82,8 @@ export type TabContext = {
+   addPage: () => void;
+   deletePage: () => void;
+   insertElement: (type: string, overrides?: Record<string, string>) => void;
++  addColumnAt?: (path: string, side: ColumnSide) => void;
++  addRowAt?: (path: string, side: RowSide) => void;
+   openContainers: (columnsOnly: boolean, anchor?: string) => void;
+   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
+   // R23: the copied element, if any; copy the selection; paste after it.
+@@ -2033,11 +2038,29 @@ export function studioTabs(ctx: TabContext): Tab[] {
+   let box = ctx.selected;
+   while (box.includes("/") && !["group", "columns", "column"].includes(getNode(ctx.doc, box)?.type ?? ""))
+     box = parentOf(box);
++  const row = rowOf(ctx.doc, ctx.selected);
++  const columnCount = row && row !== ctx.selected ? getNode(ctx.doc, row)?.children?.length ?? 0 : 0;
++  const adjacentColumns: Command[] = ctx.addColumnAt && columnCount
++    ? (["before", "after"] as const).map(side => ({
++      id: `column-add-${side}`, label: side === "before" ? "Add column before" : "Add column after",
++      icon: "new", small: true,
++      disabled: columnCount >= maxColumns ? "Limit: 12 columns" : undefined,
++      run: () => ctx.addColumnAt?.(ctx.selected, side),
++    }))
++    : [];
++  const adjacentRows: Command[] = row.startsWith("page:") && ctx.addRowAt
++    ? (["above", "below"] as const).map(side => ({
++      id: `row-add-${side}`, label: side === "above" ? "Add row above" : "Add row below",
++      icon: "new", small: true, run: () => ctx.addRowAt?.(ctx.selected, side),
++    }))
++    : [];
+   const containerTab: Tab = {
+     id: "container", label: "Container", groups: [
+       { label: "Layout boxes", commands: [containerCmd(ctx)] },
+       { label: "Selection", commands: [
+         rowsCmd(ctx),
++        ...adjacentColumns,
++        ...adjacentRows,
+         {
+           id: "select-container",
+           label: "Select page container",
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index ac7fa70..23ac8c3 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -128,6 +128,8 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc(responsivePhotosURL, responsivePhotos(parent, svc.API))
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
++	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
++	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index b3c340e..25e4a32 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -221,6 +221,29 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First separator column"}}}},
+ 			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second separator column"}}}},
+ 		}},
++		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-inserted-column"}, Children: []design.Node{
++			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Before empty native column"}},
++			}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "After empty native column"}},
++			}},
++		}},
++		design.Node{Type: design.NodeGroup, Props: map[string]string{"anchor": "fresh-adjacent-row-stack", "layout": "stack", "containerWidth": "wide"}, Children: []design.Node{
++			{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-adjacent-original-row", "containerWidth": "wide"}, Children: []design.Node{
++				{Type: design.NodeColumn, Children: []design.Node{
++					{Type: design.NodeParagraph, Props: map[string]string{"text": "Original left row content"}},
++				}},
++				{Type: design.NodeColumn, Children: []design.Node{
++					{Type: design.NodeParagraph, Props: map[string]string{"text": "Original right row content"}},
++				}},
++			}},
++			{Type: design.NodeColumns, Children: []design.Node{
++				{Type: design.NodeColumn},
++				{Type: design.NodeColumn},
++			}},
++		}},
+ 		design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+ 		}, Children: []design.Node{
