@@ -3,6 +3,8 @@ import { allowsInlineList } from "./listLayout";
 import { InlineListField } from "./InlineListField";
 import { ListItemMarkerField } from "./ListItemMarkerField";
 import { FeatureListField } from "./FeatureListField";
+import { StepListField } from "./StepListField";
+import { stepListStyle } from "./stepList";
 import { itemMarkerMode } from "./listItemMarker";
 import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
@@ -129,7 +131,7 @@ export function NodeInspector(props: {
   const gridSize = gridSizeOf(node);
   const inlineActive = allowsInlineList(node) && !!node.props?.listInlineSeparator;
   const layoutFields = fieldsFor("layout").filter(field => (!gridSize || (field.key !== "layout" && field.key !== "gap")) &&
-    (!inlineActive || field.key !== "listColumns"));
+    ((!inlineActive && !stepListStyle(node)) || field.key !== "listColumns"));
   const inlineField = node.type === "list" && <InlineListField node={node} active={inlineActive} onChange={(value) => {
     const latest = props.latestDoc();
     const current = latest && getNode(latest, path);
@@ -399,6 +401,7 @@ export function NodeInspector(props: {
                   {inlineField}
                   {markerField}
                   {featureField}
+                  {node.type === "list" && <StepListField doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />}
                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
                     {text("containers.gridSpanOpen")}
                   </button>}

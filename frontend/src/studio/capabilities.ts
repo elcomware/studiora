@@ -33,7 +33,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
   const visit = (node: DNode) => {
     result.add("node." + node.type);
     if (allowsInlineList(node) && node.props?.listInlineSeparator) result.add("element.inlineList");
-    else if (node.type === "list" && node.props?.listColumns) result.add("element.listColumns");
+    else if (node.type === "list" && node.props?.listColumns && !(node.props?.ordered === "true" && node.props?.listSteps)) result.add("element.listColumns");
     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
     if (gridSizeOf(node)) result.add("container.grid");
     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {

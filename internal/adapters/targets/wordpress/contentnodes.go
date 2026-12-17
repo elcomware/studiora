@@ -44,7 +44,7 @@ func (w *blockWriter) list(n design.Node) {
 		style = ` style="list-style-type:` + esc(numberStyle) + `"`
 	}
 	marker := strings.TrimSpace(join(stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, w.doc.Tokens)))
-	marker = strings.TrimSpace(join(join(marker, stylecss.ListColumnsClass(n)), stylecss.ListInlineClass(n)))
+	marker = strings.TrimSpace(join(join(join(marker, stylecss.ListColumnsClass(n)), stylecss.ListInlineClass(n)), stylecss.StepListClass(n)))
 	if marker != "" {
 		attrs["className"] = marker
 	}

@@ -354,6 +354,17 @@ assert.match(postID, /^\d+$/);
         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
       }
     };
+    const assertNativeSteps = async (last) => {
+      const list=visitor.locator("ol#fresh-steps-list.wp-block-list.studiora-steps-circle");
+      await list.waitFor({state:"visible"});
+      const checked=await list.evaluate(el=>{
+        const rows=[...el.children];
+        return {start:el.getAttribute("start"), reversed:el.hasAttribute("reversed"),
+          body:rows.map(x=>x.textContent.trim()), lastLine:getComputedStyle(rows.at(-1),"::after").content,
+          firstLine:getComputedStyle(rows[0],"::after").content};
+      });
+      assert.deepEqual(checked,{start:"9",reversed:true,body:["Native step nine","Read the native step eight",last],lastLine:"none",firstLine:'""'});
+    };
     const assertNativeDescriptions = async (last) => {
       const list=visitor.locator("#fresh-description-list.wp-block-group");
       await list.waitFor({state:"visible"});
@@ -437,6 +448,7 @@ assert.match(postID, /^\d+$/);
     await assertOneItemMarker("Native marked reporting");
     await assertNativeFeatureStates("Historical backup");
     await assertNativeDescriptions("Two working days");
+    await assertNativeSteps("Native step seven");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -617,6 +629,15 @@ assert.match(postID, /^\d+$/);
         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
       }
       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
+      const nativeSteps=store.getBlocks().find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-steps-list");
+      const stepItems=nativeSteps?.innerBlocks ?? [];
+      if(!nativeSteps?.isValid || !nativeSteps.attributes.ordered || !nativeSteps.attributes.reversed ||
+         nativeSteps.attributes.start !== 9 || !nativeSteps.attributes.className?.includes("studiora-steps-circle") ||
+         stepItems.length !== 3 || !stepItems.every(step=>step.name==="core/list-item" && step.isValid) ||
+         !html(stepItems[1].attributes.content).includes("#fresh-steps-list")){
+        throw Error("The styled steps must remain an editable native reversed ordered list");
+      }
+      actions.updateBlockAttributes(stepItems[2].clientId,{content:rich("Edited native step seven")});
       const description=store.getBlocks().find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
       const descriptionPairs=description?.innerBlocks ?? [];
       if(!description?.isValid || descriptionPairs.length!==2 ||
@@ -947,6 +968,14 @@ assert.match(postID, /^\d+$/);
           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
         })(),
+        stepList: (() => {
+          const steps=blocks.find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-steps-list");
+          const a=steps?.innerBlocks ?? [];
+          return {valid:Boolean(steps?.isValid && steps.attributes.ordered && steps.attributes.reversed &&
+            steps.attributes.start===9 && steps.attributes.className?.includes("studiora-steps-circle") &&
+            a.length===3 && a.every(b=>b.name==="core/list-item" && b.isValid) &&
+            html(a[1]?.attributes.content).includes("#fresh-steps-list")), last:html(a[2]?.attributes.content)};
+        })(),
         descriptions: (() => {
           const list=blocks.find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
           const [a,b]=list?.innerBlocks ?? [];
@@ -1062,6 +1091,7 @@ assert.match(postID, /^\d+$/);
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+      stepList: { valid:true, last:"Edited native step seven" },
       descriptions: { valid:true, term:"<strong>Service hours</strong>", edited:"Edited response time" },
       featureStates: { valid:true, rendered:["Included: Priority support","Not included: Express delivery details","Partly included: Edited historical backup"], detail:"Separate native detail" },
       itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
@@ -1122,6 +1152,8 @@ assert.match(postID, /^\d+$/);
     await assertOneItemMarker("Edited native marked reporting");
     await assertNativeFeatureStates("Edited historical backup");
     await assertNativeDescriptions("Edited response time");
+    await assertNativeSteps("Edited native step seven");
+    console.log("Stock WordPress kept styled steps as a reversed editable native list before and after editor save.");
     console.log("Stock WordPress kept each description as a native editable term/explanation pair through save.");
     console.log("Stock WordPress kept readable availability, native nesting and the article edit before and after editor save.");
     console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");

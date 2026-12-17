@@ -51,7 +51,11 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-marker-theme-only",
 					Message: "Drupal theme export does not install this authored list or its marker colour, size and spacing."})
 			}
-			if node.Type == design.NodeList && node.Prop("listColumns") != "" {
+			if node.StepListStyle() != "" {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-steps-theme-only",
+					Message: "The Drupal theme does not install this authored step list or its connecting line."})
+			}
+			if node.ActiveListColumns() != 0 {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-columns-theme-only", Message: listColumnsOmissionNote})
 			}
 			if node.ListInlineSeparator() != "" {
