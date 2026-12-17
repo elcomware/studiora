@@ -277,6 +277,19 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native left"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native right"}}}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-native-align-row", "alignItems": "start"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall first native column"}},
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall native column second line"}},
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall native column third line"}},
+			}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%", "alignSelf": "center", "alignSelf@mobile": "auto"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Centred native column copy"}},
+			}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Unchanged aligned neighbour"}},
+			}},
+		}},
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{

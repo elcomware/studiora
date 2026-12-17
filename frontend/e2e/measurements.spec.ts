@@ -311,3 +311,58 @@ test("keeps localized scope names and two-digit counts together in a narrow insp
   expect(new Set(boxes.map(b => b.top)).size).toBe(2);
   expect(boxes.every(b => b.labelRight <= b.right && b.badgeRight <= b.right && b.labelHeight < 20 && b.badgeHeight < 20)).toBe(true);
 });
+
+test("centres just one native columns item and resets it without altering its siblings", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Native column alignment");
+  const canvas = page.frameLocator("iframe.canvas");
+  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await row.evaluate(el => (el as HTMLElement).click());
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
+  const children = row.locator(":scope > .column");
+  await expect(children).toHaveCount(3);
+  await inspector.getByRole("group", { name: "Align items vertically", exact: true })
+    .getByRole("button", { name: "Top", exact: true }).click();
+  await expect(row).toHaveCSS("align-items", /^(?:flex|flow)-start$/);
+  const short = children.nth(2);
+  await short.evaluate(el => (el as HTMLElement).click());
+  const item = inspector.getByRole("group", { name: "Item alignment", exact: true });
+  const top = () => short.evaluate(el => el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top);
+  expect(Math.abs(await top())).toBeLessThan(2);
+  await item.getByRole("button", { name: "Middle", exact: true }).click();
+  await expect(short).toHaveCSS("align-self", "center");
+  await expect.poll(top).toBeGreaterThan(5);
+  await expect(children.nth(0)).toHaveCSS("align-self", "auto");
+  await expect(children.nth(1)).toHaveCSS("align-self", "auto");
+  await item.getByRole("button", { name: "Use default", exact: true }).click();
+  await expect(short).toHaveCSS("align-self", "auto");
+  await expect.poll(() => top().then(Math.abs)).toBeLessThan(2);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(short).toHaveCSS("align-self", "center");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(short).toHaveCSS("align-self", "center");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "native-column-alignment-html-site-0.1.0.zip" })).toBeVisible();
+  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const exported = await visitor.newPage();
+    await exported.setViewportSize({ width: 1280, height: 900 });
+    await exported.goto("/__e2e__/native-column-alignment/");
+    const published = exported.locator(".content > .columns > .column");
+    await expect(published).toHaveCount(3);
+    await expect(published.nth(2)).toHaveCSS("align-self", "center");
+    await expect(published.nth(0)).toHaveCSS("align-self", "auto");
+    await expect(published.nth(1)).toHaveCSS("align-self", "auto");
+    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
+  } finally {
+    await visitor.close();
+  }
+});

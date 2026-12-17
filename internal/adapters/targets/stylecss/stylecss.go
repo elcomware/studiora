@@ -34,6 +34,8 @@ type Options struct {
 	// Preview dims hidden content instead of removing it, so the canvas can
 	// still select it.
 	Preview bool
+	// Native Columns can impose an important default; explicit row alignment must outrank it.
+	ColumnAlignmentImportant bool
 }
 
 // Styled reports whether a node prop takes part in the node's style class.
@@ -208,14 +210,24 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 		}
 	}
 	if a := props["alignItems"]; a != "" {
-		out = append(out, "align-items: "+justifyValue(a))
+		value := justifyValue(a)
+		if nt == design.NodeColumns && o.ColumnAlignmentImportant {
+			value += " !important"
+		}
+		out = append(out, "align-items: "+value)
 	}
 	// Resolve a scope's shorthand first, axes next, and sides last. A
 	// later device rule still overrides the whole earlier scope.
 	out = append(out, axes...)
 	out = append(out, sides...)
 	if declarations, err := design.ElementDeclarations(props["advancedCss"]); err == nil {
-		out = append(out, declarations...)
+		for _, declaration := range declarations {
+			// Retain the scope's normal typed-before-advanced precedence.
+			if nt == design.NodeColumns && o.ColumnAlignmentImportant && strings.HasPrefix(declaration, "align-items: ") {
+				declaration += " !important"
+			}
+			out = append(out, declaration)
+		}
 	}
 	return out
 }
