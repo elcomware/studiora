@@ -705,3 +705,20 @@ export interface Tokens {
      */
     "elements"?: { [_ in string]?: { [_ in string]?: string } | null } | null;
 }
+
+/**
+ * WriterCopy is a local list entry. It never includes private draft text.
+ */
+export interface WriterCopy {
+    "session": string;
+    "generation": number;
+}
+
+export interface WriterReview {
+    /**
+     * Plain is always available to copy for a valid checkpoint. A nil Design
+     * means the positional target cannot safely be proven unchanged.
+     */
+    "plain": string;
+    "design"?: Document | null;
+}

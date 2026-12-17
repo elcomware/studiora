@@ -71,4 +71,5 @@ export interface ShellInfo {
      * Browser: no native folder dialog, so folders are typed as paths.
      */
     "browser": boolean;
+    "nativeWriter": boolean;
 }

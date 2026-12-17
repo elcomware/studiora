@@ -384,6 +384,91 @@ def expanded_shutdown(app, project, original):
     print("Native SIGTERM kept plain and bold expanded writing privately without changing saved project bytes.", flush=True)
 
 
+def expanded_hard_stop(app, binary, log, project, baseline):
+    original = project.read_bytes()
+    private = Path(os.environ["XDG_CONFIG_HOME"]) / "studiora" / "writer-recovery"
+    canceled = "Canceled private writer checkpoint must not reappear"
+    recover = "Native hard-stop checkpoint stays private until explicit Save"
+
+    def records(plain):
+        found = []
+        for path in private.glob("*/*.json"):
+            try:
+                item = json.loads(path.read_text())
+            except FileNotFoundError:
+                continue
+            if item.get("plain") == plain:
+                found.append((path, item))
+        return found
+
+    def wait_record(plain, rich=None):
+        end = monotonic() + 16
+        while monotonic() < end:
+            for path, item in records(plain):
+                if rich is None or item.get("rich") == rich:
+                    if (path.stat().st_mode & 0o777) != 0o600:
+                        raise AssertionError("Native checkpoint was not owner-only")
+                    return
+            sleep(.1)
+        raise AssertionError("Timed out waiting for the exact private writer checkpoint")
+
+    type_expanded_heading(canceled)
+    wait_record(canceled)
+    click("Cancel")
+    end = monotonic() + 10
+    while records(canceled) and monotonic() < end:
+        sleep(.1)
+    if records(canceled) or project.read_bytes() != original:
+        raise AssertionError("An explicit Cancel retained the writer copy or changed site.json")
+
+    type_expanded_heading(recover)
+    send("key", "--clearmodifiers", "ctrl+a")
+    sleep(.15)
+    click_at_visible_bounds(app.pid, "Bold", BUTTONS | {"toggle button"})
+    wait_record(recover, f"<strong>{recover}</strong>")
+    if project.read_bytes() != original:
+        raise AssertionError("Native checkpoint wrote the primary design")
+    app.kill()
+    if app.wait(timeout=8) != -signal.SIGKILL:
+        raise AssertionError("The disposable GUI fixture did not terminate abruptly")
+    print("Hard stop preserved a private plain and bold checkpoint; Cancel removed its own copy.", flush=True)
+
+    reopened = subprocess.Popen([binary], stdout=log, stderr=log)
+    try:
+        click(PROJECT, prefix=True)
+        click("Open Studio")
+        wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
+             "original saved canvas heading", timeout=15)
+        click_at_visible_bounds(reopened.pid, "Review recovered writing", BUTTONS)
+        wait(lambda n: n.name == "Recovered text" and visible(n) and recover in info(n),
+             "native read-only writer checkpoint")
+        click_at_visible_bounds(reopened.pid, "Review on canvas", BUTTONS)
+        wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == recover,
+             "recovered writer heading in native canvas", timeout=12)
+        if project.read_bytes() != original:
+            raise AssertionError("Review silently replaced the saved design")
+        click_at_visible_bounds(reopened.pid, "Save recovered writing", BUTTONS)
+        end = monotonic() + 12
+        while monotonic() < end:
+            saved = json.loads(project.read_text())
+            if (saved["revision"] > baseline["revision"] and any(
+                props.get("text") == recover and props.get("rich") == f"<strong>{recover}</strong>"
+                for props in heading_values(saved)
+            ) and not records(recover)):
+                print("Native reopened the private checkpoint; only explicit Save committed and cleared it.", flush=True)
+                return
+            sleep(.1)
+        raise AssertionError("Explicit native recovery save did not preserve formatting and clear the slot")
+    finally:
+        if reopened.poll() is None:
+            reopened.terminate()
+            try:
+                reopened.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                reopened.kill()
+                reopened.wait()
+
+
 def exact_expanded_value(value):
     return any(props.get("text") == EXPANDED_SIGNAL and props.get("rich") == f"<strong>{EXPANDED_SIGNAL}</strong>"
                for props in heading_values(value))
@@ -666,6 +751,9 @@ def main():
                     receipt(project, "Native keyboard persistence failed", TYPED)
                     screenshot("typed-after")
                     raise
+            if "--expanded-hard-stop" in sys.argv[3:]:
+                expanded_hard_stop(app, sys.argv[1], log, project, baseline)
+                return
             if "--expanded-shutdown" in sys.argv[3:]:
                 original = project.read_bytes()
                 expanded_shutdown(app, project, original)

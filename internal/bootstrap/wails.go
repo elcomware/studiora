@@ -24,6 +24,17 @@ func init() {
 	application.RegisterEvent[int](nativeShutdownEvent)
 }
 
+// checkpointBindings never exposes native draft APIs through the server
+// shell or the HTTP test bridge for the shared editor service.
+func checkpointBindings(s *Services, browser bool) []application.Service {
+	services := []application.Service{application.NewService(s.API)}
+	s.API.NativeWriter = !browser && s.NativeWriter != nil
+	if s.API.NativeWriter {
+		services = append(services, application.NewService(s.NativeWriter))
+	}
+	return services
+}
+
 // Run builds the app and blocks until it quits.
 //
 // The app has one window (ADR 0010): the project list and Studio take turns
@@ -48,7 +59,7 @@ func Run(assets fs.FS) error {
 	opts := application.Options{
 		Name:        "Studiora",
 		Description: "Visual site, theme and plugin builder for any CMS",
-		Services:    []application.Service{application.NewService(svc.API)},
+		Services:    checkpointBindings(svc, browserShell),
 		Assets:      application.AssetOptions{Handler: svc.Handler(application.AssetFileServerFS(assets))},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		OnShutdown:  svc.Shutdown,

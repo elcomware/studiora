@@ -26,6 +26,7 @@ import (
 	"studiora/internal/adapters/targets/woocommerce"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/adapters/targets/wordpress/playground"
+	"studiora/internal/adapters/writercheckpoint"
 	"studiora/internal/application/projects"
 	"studiora/internal/application/studio"
 	"studiora/internal/presentation/desktop"
@@ -69,11 +70,12 @@ func DefaultPaths() (Paths, error) {
 // Services is the wired object graph, separate from Wails so it can be
 // built and tested headless.
 type Services struct {
-	stopOnce sync.Once
-	API      *desktop.API
-	Preview  desktop.PreviewHandler
-	Starters desktop.StarterPreviewHandler
-	Targets  *registry.Registry
+	stopOnce     sync.Once
+	API          *desktop.API
+	Preview      desktop.PreviewHandler
+	Starters     desktop.StarterPreviewHandler
+	Targets      *registry.Registry
+	NativeWriter *studio.WriterCheckpoints
 	// Runtimes are stopped on shutdown.
 	Runtimes []interface{ StopAll(context.Context) error }
 	// CompanionDir is the extracted companion plugin (WordPress target).
@@ -131,7 +133,9 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 	}
 	return &Services{
 		API: api, Preview: desktop.PreviewHandler{Studio: studioSvc}, Starters: desktop.StarterPreviewHandler{Projects: projectSvc},
-		Targets:      targets,
+		Targets: targets,
+		NativeWriter: &studio.WriterCheckpoints{Studio: studioSvc,
+			Storage: &writercheckpoint.Store{Dir: filepath.Join(p.Config, "writer-recovery")}},
 		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime},
 		CompanionDir: companionDir,
 	}, nil
