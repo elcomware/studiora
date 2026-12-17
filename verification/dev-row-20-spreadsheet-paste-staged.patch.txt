@@ -194,7 +194,7 @@ index ee2e5e2..e43a9aa 100644
    "Advanced code": "Code avancé",
 diff --git a/frontend/src/studio/SpreadsheetPasteDialog.tsx b/frontend/src/studio/SpreadsheetPasteDialog.tsx
 new file mode 100644
-index 0000000..00ae140
+index 0000000..0f234d0
 --- /dev/null
 +++ b/frontend/src/studio/SpreadsheetPasteDialog.tsx
 @@ -0,0 +1,74 @@
@@ -245,18 +245,18 @@ index 0000000..00ae140
 +    </>}>
 +    <label className="field compact" htmlFor={`${id}-cells`}>
 +      {caption("Spreadsheet cells")}
-+      <textarea id={`${id}-cells`} rows={4} wrap="off" spellCheck={false} value={raw}
++      <textarea id={`${id}-cells`} rows={3} wrap="off" spellCheck={false} value={raw}
 +        aria-describedby={`${id}-summary`}
 +        onChange={event => { setRaw(event.target.value); setInsertError(false); }} />
 +    </label>
-+    <fieldset className="choices">
++    <fieldset className="choices spreadsheet-kind">
 +      <legend>{caption("Insert as")}</legend>
 +      {(["table", "grid"] as const).map(kind => <label className="choice" key={kind}>
 +        <input type="radio" name={id} checked={kind === target} onChange={() => { setTarget(kind); setInsertError(false); }} />
 +        {caption(kind === "grid" ? "Layout grid" : "Table")}
 +      </label>)}
 +    </fieldset>
-+    <label className="choice">
++    <label className="pref-check spreadsheet-header">
 +      <input type="checkbox" checked={header} onChange={event => { setHeader(event.target.checked); setInsertError(false); }} />
 +      {caption("First row is a header")}
 +    </label>
@@ -336,10 +336,10 @@ index 686433f..0909904 100644
              setView(previous => ({ ...previous, layoutGuideMargins }));
 diff --git a/frontend/src/studio/spreadsheet-paste.css b/frontend/src/studio/spreadsheet-paste.css
 new file mode 100644
-index 0000000..83dcb47
+index 0000000..8606584
 --- /dev/null
 +++ b/frontend/src/studio/spreadsheet-paste.css
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,10 @@
 +.spreadsheet-preview { margin-block: .5rem 0; overflow-x: auto; }
 +.spreadsheet-preview table { border-collapse: collapse; inline-size: 100%; table-layout: fixed; font-size: .875rem; }
 +.spreadsheet-preview caption { text-align: start; margin-block-end: .25rem; }
@@ -347,6 +347,9 @@ index 0000000..83dcb47
 +  text-align: start; vertical-align: top; padding: .25rem .4rem;
 +  border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap;
 +}
++.spreadsheet-kind { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: .5rem; }
++.spreadsheet-kind .choice { padding: .375rem .5rem; }
++.spreadsheet-header { margin-block: .625rem .25rem; }
 diff --git a/frontend/src/studio/spreadsheetCells.test.ts b/frontend/src/studio/spreadsheetCells.test.ts
 new file mode 100644
 index 0000000..c0e673d
