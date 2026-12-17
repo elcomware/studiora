@@ -1,0 +1,73 @@
+const { chromium }=require(process.env.PLAYWRIGHT_ROOT || "playwright-core");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const crypto=require("node:crypto");
+const base=process.env.PROOF_BASE || "http://127.0.0.1:18745/wordpress";
+const sha=x=>crypto.createHash("sha256").update(x).digest("hex");
+const wanted=sha(fs.readFileSync(process.env.PROOF_PNG));
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
+ try{
+  const editor=await b.newPage();
+  const guest=await b.newPage({javaScriptEnabled:false,acceptDownloads:true});
+  await editor.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+  await guest.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+  await editor.goto(base+"/wp-login.php");
+  await editor.locator("#user_login").fill(process.env.PROOF_USER);
+  await editor.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+  await Promise.all([editor.waitForURL("**/wp-admin/**"),editor.locator("#wp-submit").click()]);
+  async function open(id) {
+    await editor.goto(base+`/wp-admin/post.php?post=${id}&action=edit`);
+    await editor.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(x=>x.name==="core/list"),undefined,{timeout:45000});
+  }
+  async function model(shouldEdit) {
+    return editor.evaluate(async edit=>{
+      const blocks=wp.data.select("core/block-editor").getBlocks();
+      const node=blocks.find(n=>n.name==="core/list");const item=node.innerBlocks[0];
+      if(!node.isValid||!item?.isValid||item.name!=="core/list-item") throw Error(JSON.stringify(blocks));
+      const before=item.attributes.content?.toHTMLString?.()??String(item.attributes.content);
+      if(edit){
+        const wrap=document.createElement("template");
+        wrap.innerHTML=before;
+        const link=wrap.content.querySelector("a");
+        if(!link)throw Error("native editor lost the link");
+        link.textContent=link.textContent.replace(/ \(revised\)$/,"")+" (revised)";
+        const rich=wp.richText?.RichTextData?.fromHTMLString(wrap.innerHTML)??wrap.innerHTML;
+        wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content:rich});
+        const ret=await wp.data.dispatch("core/editor").savePost();
+        if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("WP actual editor save failed");
+      }
+      return before;
+    },shouldEdit);
+  }
+  async function body(id) {
+    const resp=await guest.goto(base+`/?page_id=${id}`);
+    assert.equal(resp.status(),200);
+    const anchor=guest.locator("main .wp-block-list a").first();
+    await anchor.waitFor();
+    const href=new URL(await anchor.getAttribute("href"),guest.url());
+    assert.equal(href.origin,new URL(base).origin);
+    assert.match(href.pathname,/\/wp-content\/uploads\/2026\/12\/map\.png$/);
+    const payload=await guest.request.get(href.href);
+    assert.equal(payload.status(),200);assert.equal(sha(await payload.body()),wanted);
+    return {href:href.pathname,download:await anchor.getAttribute("download"),time:await guest.locator("main .wp-block-list time").count(),text:(await anchor.textContent()).trim(),listText:(await guest.locator("main .wp-block-list").first().textContent()).trim()};
+  }
+  for(const id of [402,403]){
+    const first=await body(id); await open(id);
+    const before=await model(true); await open(id);
+    const after=await model(false); const last=await body(id);
+    assert.match(last.text,/\(revised\)$/);assert.equal(last.href,first.href);
+    assert.match(last.listText,/PNG, \d+ bytes\. Modified 16 December 2026/);
+    if(id===402){
+      assert.equal(last.download,"");
+      assert.equal(last.time,1);
+      const anchor=guest.locator("main .wp-block-list a").first();
+      const [download]=await Promise.all([guest.waitForEvent("download"),anchor.press("Enter")]);
+      assert.equal(download.suggestedFilename(),"map.png");
+      assert.equal(sha(fs.readFileSync(await download.path())),wanted);
+      console.log("Guest keyboard download completed; same 69-byte PNG after native edit/save.");
+    }
+    console.log(JSON.stringify({id,first,before,after,last,sha:wanted}));
+  }
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
