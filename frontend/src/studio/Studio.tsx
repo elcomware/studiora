@@ -66,7 +66,7 @@ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSe
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
 const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
-const ConflictReview = lazy(() => import("./ConflictReview").then(({ ConflictReview }) => ({ default: ConflictReview })));
+const ConflictReview = lazy(() => import("./ConflictReview"));
 const GridDataDialog = lazy(() => import("./GridDataDialog"));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
 const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
@@ -88,7 +88,7 @@ const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog")
 const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
 const DesktopProjectHeader = lazy(() => import("./DesktopProjectHeader"));
 const PluginStudio = lazy(() => import("./PluginStudio"));
-const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
+const NodeInspector = lazy(() => import("./Inspector"));
 const SitePanel = lazy(() => import("./panels"));
 const PageSettings = lazy(() => import("./PageSettings"));
 const DividerGallery = lazy(() => import("./DividerGallery"));

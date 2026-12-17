@@ -8,8 +8,8 @@ import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { shell, studioDirFromURL, studioPath } from "./shell";
 import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
 
-const NewProject = lazy(() => import("./screens/NewProject").then(({ NewProject }) => ({ default: NewProject })));
-const ProjectPanel = lazy(() => import("./screens/ProjectPanel").then(({ ProjectPanel }) => ({ default: ProjectPanel })));
+const NewProject = lazy(() => import("./screens/NewProject"));
+const ProjectPanel = lazy(() => import("./screens/ProjectPanel"));
 
 type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
 

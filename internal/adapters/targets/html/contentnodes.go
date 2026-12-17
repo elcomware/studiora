@@ -56,12 +56,32 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 		} else {
 			r.w("%s", richText(c))
 		}
+		if details, ok := c.ListItemDetails(); ok {
+			r.richListItem(details)
+		}
 		if len(c.Children) > 0 {
 			r.nodes(at, c.Children)
 		}
 		r.w("</li>")
 	}
 	r.w("</%s>", tag)
+}
+
+func (r *renderer) richListItem(d design.ListItemDetails) {
+	r.w(`<div class="studiora-rich-list-item">`)
+	if d.Summary != "" {
+		r.w("<p>%s</p>", esc(d.Summary))
+	}
+	if d.Badge != "" {
+		r.w(`<p class="studiora-rich-list-badge"><strong>%s</strong></p>`, esc(d.Badge))
+	}
+	if d.Image != "" {
+		r.w(`<img src="%s" alt="%s"%s>`, esc(r.assetSrc(d.Image)), esc(d.Alt), r.imageAttrs(d.Image, r.lazyImages))
+	}
+	if d.ActionLabel != "" {
+		r.w(`<div class="buttons"><a class="button is-outline" href="%s">%s</a></div>`, esc(d.Link), esc(d.ActionLabel))
+	}
+	r.w("</div>")
 }
 
 func (r *renderer) quote(n design.Node, m, sc string) {

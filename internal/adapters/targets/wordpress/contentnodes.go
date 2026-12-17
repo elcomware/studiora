@@ -75,6 +75,9 @@ func (w *blockWriter) list(n design.Node) {
 			}
 		}
 		w.raw(richText(c))
+		if details, ok := c.ListItemDetails(); ok {
+			w.richListItem(details)
+		}
 		if len(c.Children) > 0 {
 			w.nodes(c.Children)
 		}
@@ -83,6 +86,25 @@ func (w *blockWriter) list(n design.Node) {
 	}
 	w.raw(fmt.Sprintf(`</%s>`, tag))
 	w.close("list")
+}
+
+func (w *blockWriter) richListItem(d design.ListItemDetails) {
+	w.plainGroup("studiora-rich-list-item", "", func() {
+		if d.Summary != "" {
+			w.node(design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": d.Summary}})
+		}
+		if d.Badge != "" {
+			w.open("paragraph", map[string]any{"className": "studiora-rich-list-badge"})
+			w.raw(`<p class="studiora-rich-list-badge"><strong>` + esc(d.Badge) + "</strong></p>")
+			w.close("paragraph")
+		}
+		if d.Image != "" {
+			w.node(design.Node{Type: design.NodeImage, Props: map[string]string{"src": d.Image, "alt": d.Alt}})
+		}
+		if d.ActionLabel != "" {
+			w.node(design.Node{Type: design.NodeButton, Props: map[string]string{"text": d.ActionLabel, "url": d.Link, "style": "outline"}})
+		}
+	})
 }
 
 func (w *blockWriter) quote(n design.Node) {

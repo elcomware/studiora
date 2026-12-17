@@ -38,7 +38,10 @@ const ResourceMenuSchemaVersion = 9
 // DownloadListSchemaVersion protects explicit download choices in the design.
 const DownloadListSchemaVersion = 10
 
-const MaxReadableSchemaVersion = DownloadListSchemaVersion
+// RichListItemSchemaVersion protects typed rich-list details from older editors.
+const RichListItemSchemaVersion = 11
+
+const MaxReadableSchemaVersion = RichListItemSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -87,7 +90,10 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
+		_, rich := n.ListItemDetails()
 		switch {
+		case rich:
+			found = RichListItemSchemaVersion
 		case n.Type == NodeDownloadList:
 			found = DownloadListSchemaVersion
 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():

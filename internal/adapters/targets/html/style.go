@@ -289,6 +289,7 @@ body > :not(.skip-link) + *,
 	b.WriteString(stylecss.ListInlineCSS(d))
 	b.WriteString(stylecss.ListItemMarkerCSS(d))
 	b.WriteString(stylecss.FeatureStateCSS(d))
+	b.WriteString(stylecss.RichListItemCSS(d))
 	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.StepListCSS(d))
 	if d.UsesResourceMenus() {

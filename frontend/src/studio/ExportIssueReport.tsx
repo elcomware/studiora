@@ -8,9 +8,9 @@ import { unfinishedMediaMessage } from "./unfinishedMedia";
 export function ExportIssueReport({ doc, target, issues, onJump }: {
   doc?: Doc | null; target?: TargetChoice; issues: Issue[]; onJump?: (path: string) => void;
 }) {
-  const { text, number, caption } = useText();
+  const { text, number, caption, locale } = useText();
   const report = buildExportReport(doc, target?.capabilities ?? [], issues);
-  const label = (key: string) => capabilityLabel(key, text, caption);
+  const label = (key: string) => capabilityLabel(key, text, caption, locale);
   const locationName = (location: ReportEntry["locations"][number]) =>
     location.owner
       ? location.node ? `${location.owner} · ${caption(spec(location.node)?.label ?? location.node)}` : location.owner
@@ -19,9 +19,12 @@ export function ExportIssueReport({ doc, target, issues, onJump }: {
   const rows = (entries: ReportEntry[]) => <ul className="export-report-entries">
     {entries.map(({ issue, count, locations }) => {
       const message = issue.code === "section-sample-copy" ? "export.sectionSample" : issue.code && unfinishedMediaMessage[issue.code];
+      const richNote = locale === "fr" && (issue.code === "rich-list-native-content"
+        ? "Les détails sont modifiables dans les blocs de liste importés. Pour ajouter un nouvel élément enrichi, utilisez Studiora."
+        : issue.code === "rich-list-theme-only" ? "Le thème Drupal n’installe pas cet élément de liste ni ses détails." : "");
       const visibleLocations = locations.filter(({ path }) => !path.startsWith("target:"));
       return <li key={issue.code || issue.message}>
-        <span>{message ? text(message) : issue.message}</span>
+        <span>{richNote || (message ? text(message) : issue.message)}</span>
         {count > 1 && <small className="muted"> {text("export.reportCount", { count: number.format(count) })}</small>}
         {visibleLocations.length > 0 && <ul className="export-report-locations">
           {visibleLocations.map((location) => <li key={location.path}>

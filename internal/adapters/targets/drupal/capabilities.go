@@ -17,9 +17,12 @@ const gridOmissionNote = "The Drupal theme does not install this authored grid o
 
 const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
 
+const richListOmissionNote = "The Drupal theme does not install this authored list item or its rich details."
+
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
+		{Feature: "element.richListItem", Support: ports.CapabilityNone, Note: richListOmissionNote},
 		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},
 		{Feature: "element.listColumns", Support: ports.CapabilityNone, Note: listColumnsOmissionNote},
 		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},

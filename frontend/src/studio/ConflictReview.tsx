@@ -18,7 +18,7 @@ function Snapshot(props: { label: string; doc: Doc }) {
   );
 }
 
-export function ConflictReview(props: {
+export default function ConflictReview(props: {
   local: Doc;
   remote: Doc;
   busy: boolean;
