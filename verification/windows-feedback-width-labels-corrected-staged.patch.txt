@@ -1,0 +1,148 @@
+diff --git a/frontend/e2e/adjacent-row.spec.ts b/frontend/e2e/adjacent-row.spec.ts
+index 5ef32b7..b313a82 100644
+--- a/frontend/e2e/adjacent-row.spec.ts
++++ b/frontend/e2e/adjacent-row.spec.ts
+@@ -116,3 +116,49 @@ test("adding a row preserves authored wide and full widths across breakpoints",
+     await expect(wrapper).toHaveCount(0);
+   }
+ });
++
++test("distinguishes page-edge Full width from nested Fill parent", async ({page}) => {
++  await page.setViewportSize({width:1600,height:980});
++  await page.goto("/");
++  await createProject(page,"Width feedback check");
++  const canvas=page.frameLocator("iframe.canvas");
++  const width=page.getByRole("complementary",{name:"Inspector"}).getByLabel("Container width",{exact:true});
++  const row=canvas.locator(".content > .columns").filter({hasText:"What we do"});
++  await expect(row).toHaveCount(1);
++  await row.evaluate(el=>(el as HTMLElement).click());
++  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
++  await expect(width.locator('option[value="full"]')).toHaveText("Full width");
++  await width.selectOption("full");
++  await expect(row).toHaveClass(/studiora-width-full/);
++  const rootSize = await row.evaluate(el => ({ width: Math.round(el.getBoundingClientRect().width), viewport: el.ownerDocument.documentElement.clientWidth }));
++  expect(rootSize.width).toBe(rootSize.viewport);
++
++
++  await page.getByRole("tab",{name:"Container",exact:true}).click();
++  await page.locator('[data-command="row-add-below"]').click();
++  const wrap=canvas.locator(".content > .group.studiora-width-full").filter({hasText:"What we do"});
++  const nested=wrap.locator(":scope > .columns.studiora-width-full");
++  await expect(nested).toHaveCount(1);
++  await wrap.evaluate(el=>(el as HTMLElement).click());
++  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
++  await width.selectOption("content");
++  const boxed=canvas.locator(".content > .group.studiora-width-content").filter({hasText:"What we do"});
++  await expect(boxed).toHaveCount(1);
++  const nestedFull = boxed.locator(":scope > .columns.studiora-width-full");
++  await nestedFull.evaluate(el => (el as HTMLElement).click());
++  await page.getByRole("complementary",{name:"Inspector"}).getByRole("tab",{name:"Layout",exact:true}).click();
++  await expect(width.locator('option[value="full"]')).toHaveText("Fill parent", { timeout: 2000 });
++  await expect(width).toHaveAccessibleDescription(/outermost container.*full width/i);
++  const props = await nestedFull.evaluate(el=>({child:Math.round(el.getBoundingClientRect().width),parent:Math.round(el.parentElement!.getBoundingClientRect().width),viewport:el.ownerDocument.documentElement.clientWidth,scrollWidth:el.ownerDocument.documentElement.scrollWidth}));
++  expect(props.child).toBe(props.parent);
++  expect(props.scrollWidth).toBe(props.viewport);
++  expect(props.child).toBeLessThan(props.viewport);
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  const frenchWidth = page.locator(".inspector select").filter({ has: page.locator('option[value="full"]') });
++  await expect(frenchWidth.locator('option[value="full"]')).toHaveText("Remplir le parent");
++  await expect(frenchWidth).toHaveValue("full");
++  await expect(frenchWidth).toHaveAccessibleDescription(/conteneur extérieur.*Pleine largeur/i);
++});
+diff --git a/frontend/e2e/container-width.spec.ts b/frontend/e2e/container-width.spec.ts
+index e34e452..b064453 100644
+--- a/frontend/e2e/container-width.spec.ts
++++ b/frontend/e2e/container-width.spec.ts
+@@ -19,7 +19,8 @@ test("sets outer and inner container widths without overflowing or reloading the
+   await addSection();
+   await iframe.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforePreset: el.contentDocument }));
+   await field.selectOption("full");
+-  await expect(inspector.getByText(/fills the parent, not necessarily the viewport/i)).toBeVisible();
++  await expect(field.locator('option[value="full"]')).toHaveText("Full width");
++  await expect(field).toHaveAccessibleDescription(/uses the available page width/i);
+   const outer = canvas.locator("section.studiora-width-full");
+   await expect(outer).toBeAttached();
+   await addSection();
+@@ -37,6 +38,8 @@ test("sets outer and inner container widths without overflowing or reloading the
+   const innerPath = await inner.getAttribute("data-studiora");
+   await addSection();
+   await field.selectOption("full");
++  await expect(field.locator('option[value="full"]')).toHaveText("Fill parent");
++  await expect(field).toHaveAccessibleDescription(/outermost container.*full width/i);
+   const nestedFull = inner.locator("section.studiora-width-full");
+   await expect(nestedFull).toHaveCSS("width", "720px");
+   // Continue editing the inner group without changing the outer or nested widths.
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 7f4752f..fef6bd0 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -929,7 +929,6 @@ export const english = {
+   "inspector.widthWide": "Wide",
+   "inspector.widthFull": "Full width",
+   "inspector.widthPresetHelp": "Content and Wide use the site’s width settings. Both fit inside the parent.",
+-  "inspector.widthFullHelp": "Fills the parent, not necessarily the viewport. For a full-bleed background with readable content, put a Content-width group inside.",
+   "inspector.elementAppearance": "Element appearance",
+   "inspector.playback": "Playback",
+   "alignment.start": "Start",
+@@ -2148,7 +2147,6 @@ export const french: Record<Message, string> = {
+   "inspector.widthWide": "Large",
+   "inspector.widthFull": "Pleine largeur",
+   "inspector.widthPresetHelp": "Contenu et Large utilisent les largeurs définies pour le site, sans dépasser le bloc parent.",
+-  "inspector.widthFullHelp": "Remplit le bloc parent, pas forcément la fenêtre. Pour un fond pleine largeur et un texte lisible, insérez un groupe de largeur Contenu.",
+   "inspector.elementAppearance": "Apparence de l’élément",
+   "inspector.playback": "Lecture",
+   "alignment.start": "Début",
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index b9b75db..57637d7 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -62,6 +62,21 @@ import { inlineTextTypes } from "./TextWriting";
+ const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+ const DownloadPicker = lazy(() => import("./DownloadPicker"));
+ const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
++const containerWidthCopy = {
++  en: {
++    fill: "Fill parent",
++    root: "Uses the available page width. Put a Content-width group inside to keep text readable.",
++    nested: "Fills this parent, not the whole canvas. For edge-to-edge, select the outermost container in Structure and choose Full width.",
++    other: "Fills the surrounding container in this template or part.",
++  },
++  fr: {
++    fill: "Remplir le parent",
++    root: "Utilise la largeur disponible de la page. Pour garder le texte lisible, insérez un groupe de largeur Contenu.",
++    nested: "Remplit le bloc parent, pas tout le canevas. Pour aller jusqu’aux bords, sélectionnez le conteneur extérieur dans Structure et choisissez Pleine largeur.",
++    other: "Remplit le conteneur parent dans ce modèle ou cet élément réutilisable.",
++  },
++} as const;
++
+ 
+ export default function NodeInspector(props: {
+   projectDir: string;
+@@ -192,6 +207,8 @@ export default function NodeInspector(props: {
+       }}
+     />
+   );
++  const outerPageContainer = p?.scope === "page" && p.indexes.length === 1;
++  const widthCopy = containerWidthCopy[locale];
+   const widthPresets = (node.type === "group" || node.type === "columns") && (
+     <div className="field">
+       <label htmlFor={`${id}-container-width`}>{text("inspector.containerWidth")}</label>
+@@ -201,11 +218,11 @@ export default function NodeInspector(props: {
+         <option value="">{text("inspector.widthDefault")}</option>
+         <option value="content">{text("inspector.widthContent")}</option>
+         <option value="wide">{text("inspector.widthWide")}</option>
+-        <option value="full">{text("inspector.widthFull")}</option>
++        <option value="full">{outerPageContainer ? text("inspector.widthFull") : widthCopy.fill}</option>
+       </select>
+-      <p id={`${id}-container-width-help`} className="muted small">{text(
+-        node.props?.containerWidth === "full" ? "inspector.widthFullHelp" : "inspector.widthPresetHelp"
+-      )}</p>
++      <p id={`${id}-container-width-help`} className="muted small">{node.props?.containerWidth === "full"
++        ? outerPageContainer ? widthCopy.root : p?.scope === "page" ? widthCopy.nested : widthCopy.other
++        : text("inspector.widthPresetHelp")}</p>
+     </div>
+   );
+   const chooseRowLayout = (layout: string) => {
