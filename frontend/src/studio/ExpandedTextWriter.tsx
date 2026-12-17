@@ -9,6 +9,7 @@ export function ExpandedTextWriter(props: {
   colours: RichColour[];
   required: boolean;
   closeBlocked?: boolean;
+  closeNotice?: string;
   onDraftChange?: (value: WritingValue) => void;
   onApply: (value: WritingValue) => void;
   onClose: () => void;
@@ -20,7 +21,7 @@ export function ExpandedTextWriter(props: {
   return (
     <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="gallery" stable
       focusId={id} onClose={props.onClose}
-      status={props.closeBlocked ? <span role="alert">{text("writing.applyBeforeClosing")}</span> :
+      status={props.closeNotice || props.closeBlocked ? <span role="alert">{props.closeNotice || text("writing.applyBeforeClosing")}</span> :
         invalid ? <span role="status">{text("writing.textRequired")}</span> : undefined}
       actions={<>
         <button type="button" onClick={props.onClose}>{text("common.cancel")}</button>

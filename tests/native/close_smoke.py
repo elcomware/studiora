@@ -20,6 +20,8 @@ TEXT = "Pending native edit saved on window close"
 TYPED = "Native keyboard writing keeps the whole line"
 FAILED_CLOSE = "Full text retained after the close write fails"
 EXPANDED = "Unapplied expanded writing survives a native close attempt"
+EXPANDED_SIGNAL = "Formatted draft kept privately across a native shutdown"
+DISCARDED_DRAFT = "Discarded draft never becomes a recovery copy"
 BLOCKED = "Your text is still here. Apply it or cancel this edit before closing."
 
 
@@ -319,15 +321,72 @@ def nested_list_case(app, binary, log, project, baseline):
     print("Native list indent kept both items and the nesting across close and reopen.", flush=True)
 
 
-def fixture_headings(value):
+def heading_values(value):
     if isinstance(value, dict):
         if value.get("type") == "heading":
-            yield (value.get("props") or {}).get("text")
+            yield value.get("props") or {}
         for child in value.values():
-            yield from fixture_headings(child)
+            yield from heading_values(child)
     elif isinstance(value, list):
         for child in value:
-            yield from fixture_headings(child)
+            yield from heading_values(child)
+
+
+def fixture_headings(value):
+    return (props.get("text") for props in heading_values(value))
+
+
+def type_expanded_heading(value):
+    click("Expand editor")
+    wait(lambda n: n.name == "Text" and visible(n)
+                    and n.getState().contains(pyatspi.STATE_EDITABLE)
+                    and n.getState().contains(pyatspi.STATE_FOCUSED), "focused expanded writer")
+    send("key", "--clearmodifiers", "ctrl+a")
+    send("type", "--clearmodifiers", "--delay", "0", value)
+    wait(lambda n: n.name == "Text" and visible(n) and value in info(n), "unapplied expanded writing")
+
+
+def expanded_shutdown(app, project, original):
+    history = project.parent / "history"
+    type_expanded_heading(DISCARDED_DRAFT)
+    click("Cancel")
+    wait(lambda n: n.name == "Expand editor" and n.getRoleName() in BUTTONS and visible(n),
+         "inspector after cancelling expanded writing")
+    if project.read_bytes() != original or any(
+        DISCARDED_DRAFT in path.read_text() for path in history.glob("*.json")
+    ):
+        raise AssertionError("Cancelling expanded writing persisted the discarded draft")
+
+    type_expanded_heading(EXPANDED_SIGNAL)
+    send("key", "--clearmodifiers", "ctrl+a")
+    sleep(.15)
+    click_at_visible_bounds(app.pid, "Bold", BUTTONS | {"toggle button"})
+    # Let the native input and formatting events reach the writer before signaling.
+    sleep(1.5)
+    if project.read_bytes() != original:
+        raise AssertionError("Expanded writing changed site.json before shutdown")
+    print("Native expanded writer contains a formatted, unapplied draft before SIGTERM.", flush=True)
+    app.send_signal(signal.SIGTERM)
+    try:
+        if app.wait(timeout=8) != 0:
+            raise AssertionError("SIGTERM did not exit with a clean private recovery")
+    except subprocess.TimeoutExpired as exc:
+        receipt(project, "SIGTERM left the expanded draft blocked in the live app", EXPANDED_SIGNAL)
+        raise AssertionError("SIGTERM did not exit while the unapplied expanded writer was open") from exc
+    if project.read_bytes() != original:
+        raise AssertionError("Native shutdown replaced site.json instead of writing private history")
+
+    versions = [json.loads(path.read_text()) for path in history.glob("*.json")]
+    if any(DISCARDED_DRAFT in json.dumps(version) for version in versions):
+        raise AssertionError("Native recovery contained unrelated discarded writing")
+    if not any(version.get("draft") is True and version.get("interrupted") is True and exact_expanded_value(version.get("design")) for version in versions):
+        raise AssertionError("Private history did not contain the complete formatted writer draft")
+    print("Native SIGTERM kept plain and bold expanded writing privately without changing saved project bytes.", flush=True)
+
+
+def exact_expanded_value(value):
+    return any(props.get("text") == EXPANDED_SIGNAL and props.get("rich") == f"<strong>{EXPANDED_SIGNAL}</strong>"
+               for props in heading_values(value))
 
 
 def focus_editor(node, description):
@@ -607,6 +666,29 @@ def main():
                     receipt(project, "Native keyboard persistence failed", TYPED)
                     screenshot("typed-after")
                     raise
+            if "--expanded-shutdown" in sys.argv[3:]:
+                original = project.read_bytes()
+                expanded_shutdown(app, project, original)
+                app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+                click(PROJECT, prefix=True)
+                click("Open Studio")
+                wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
+                     "original heading before reviewing private expanded draft", timeout=12)
+                click_at_visible_bounds(app.pid, "Review recovery copy", BUTTONS)
+                wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == EXPANDED_SIGNAL,
+                     "recovered expanded heading in the real native canvas", timeout=12)
+                if project.read_bytes() != original:
+                    raise AssertionError("Review promoted the expanded draft without an explicit save")
+                focus_x_window(app.pid)
+                send("key", "--clearmodifiers", "ctrl+s")
+                end = monotonic() + 12
+                while monotonic() < end:
+                    final = json.loads(project.read_text())
+                    if final["revision"] > baseline["revision"] and exact_expanded_value(final):
+                        print("Native expanded recovery was announced and reviewed; only Save wrote the formatted draft.", flush=True)
+                        return
+                    sleep(.12)
+                raise AssertionError("Explicit native save did not preserve the reviewed expanded draft")
             if "--expanded-writer" in sys.argv[3:]:
                 click("Expand editor")
                 # The modal focuses its rich-text box on mount. Check the
