@@ -83,6 +83,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.boxHeight` | emulated | native | emulated | none |
 | `style.boxWidth` | emulated | native | emulated | none |
 | `style.color` | emulated | native | emulated | none |
+| `style.columnGap` | emulated | native | emulated | none |
 | `style.fontFamily` | emulated | native | emulated | none |
 | `style.fontSize` | emulated | native | emulated | none |
 | `style.fontWeight` | emulated | native | emulated | none |
@@ -116,6 +117,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.paddingY` | emulated | native | emulated | none |
 | `style.position` | emulated | native | emulated | none |
 | `style.rotate` | emulated | native | emulated | none |
+| `style.rowGap` | emulated | native | emulated | none |
 | `style.shadow` | emulated | native | emulated | none |
 | `style.textAlign` | emulated | native | emulated | none |
 | `style.textTransform` | emulated | native | emulated | none |

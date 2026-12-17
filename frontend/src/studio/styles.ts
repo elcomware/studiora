@@ -161,9 +161,15 @@ export const styleSections: {
 
 export const styleProps: StyleProp[] = [
   ...styleSections.flatMap((s) => s.props),
+  // Grid has one staged Inspector control for these properties.
+  { key: "rowGap", label: "Row gap", kind: "length" },
+  { key: "columnGap", label: "Column gap", kind: "length" },
   { key: "advancedCss", label: "Advanced CSS", kind: "declarations" },
 ];
-const styleTabByKey = new Map(styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)));
+const styleTabByKey = new Map([
+  ...styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)),
+  ["rowGap", "layout"] as const, ["columnGap", "layout"] as const,
+]);
 export const inspectorStyleTab = (key: string): StyleTab => styleTabByKey.get(key) ?? "appearance";
 
 // wholeProps cannot differ per device and apply only to containers and the

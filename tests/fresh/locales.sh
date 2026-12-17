@@ -80,3 +80,10 @@ python3 "$here/locales_markup.py" "$en_url" "$fr_url" "${english_file}" "$(save 
 [ "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/?page_id=$draft_id")" = 404 ] ||
   fail "a draft translation is publicly accessible"
 pass "native multilingual pages render on distinct WordPress URLs; draft and unrelated content unchanged"
+
+# Exercise Polylang's real first-run wizard window deterministically. Its
+# admin_init redirect exits successfully before WP-CLI can activate another
+# plugin if that command infers an admin screen. Do not let timing determine
+# whether the following companion lifecycle is exercised.
+wp --context=cli transient set pll_activation_redirect studiora-stock-fixture 120 >/dev/null ||
+  fail "could not stage the Polylang onboarding redirect"

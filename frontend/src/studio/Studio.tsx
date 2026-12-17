@@ -10,6 +10,7 @@ import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import type { Guides } from "./Canvas";
+import type { GridGapGuide } from "./gridGapGuides";
 import { moveWorkspaceFocus } from "./workspaceFocus";
 import { useRovingButtons } from "./rovingButtons";
 import { sameMeasurement, type RenderedElement } from "./measurements";
@@ -123,6 +124,7 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  const [gridGapGuide, setGridGapGuide] = useState<GridGapGuide | null>(null);
   const [imageInsert, setImageInsert] = useState<{ anchor: string; fallback: string; type?: "image" | "site-logo"; exact?: boolean; index?: number } | null>(null);
   const finishCanvasWriting = useRef<() => boolean>();
   const canvasText = useRef<((path: string) => void)>();
@@ -1383,6 +1385,7 @@ export function Studio(props: StudioProps) {
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
                 showGrid={view.gridOn}
+                gridGapAxis={showInspector && !canvasFocus && inspectorView.tab === "layout" && gridGapGuide?.path === selected ? gridGapGuide.axis : undefined}
                 guides={view.guides}
                 onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
                 rtl={rtlPreview}
@@ -1542,6 +1545,7 @@ export function Studio(props: StudioProps) {
                 view={inspectorView}
                 onView={updateInspectorView}
                 onDeleteColumn={deleteNode}
+                onGridGapGuide={showInspector && !canvasFocus && inspectorView.tab === "layout" ? setGridGapGuide : undefined}
                 onChange={edit}
               />
               </Suspense>

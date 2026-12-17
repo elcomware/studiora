@@ -12,5 +12,6 @@ func gridFixture() design.Node {
 	}
 	return design.Node{Type: design.NodeGroup, Props: map[string]string{
 		"anchor": "fresh-grid-layout", "layout": "grid", "gridColumns": "2", "gridRows": "1",
+		"gap": "14px", "rowGap": "32px", "columnGap": "11px",
 	}, Children: cells}
 }

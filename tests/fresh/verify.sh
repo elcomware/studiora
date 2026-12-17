@@ -398,7 +398,11 @@ pass "block '$first' renders on a page with no PHP errors"
 fi
 
 cp_out=$(dc run --rm -T --user 0 cli sh -c 'cp -r /exports/studiora /var/www/html/wp-content/plugins/studiora && chown -R 33:33 /var/www/html/wp-content/plugins/studiora' 2>&1) || fail "copy plugin: $cp_out"
-wp plugin activate studiora >/dev/null || fail "companion plugin did not activate"
+# Activate from a CLI context, not an inferred admin screen. In particular,
+# Polylang's first-run admin redirect can exit before WP-CLI dispatches the
+# activation with no stderr and a successful exit code.
+wp --context=cli plugin activate studiora || fail "companion plugin did not activate"
+wp --context=cli plugin is-active studiora || fail "companion activation did not persist"
 # Emit hook and route state from the same process if the contract probe fails.
 # A second wp eval may bootstrap differently and hide intermittent failures.
 status=$(wp eval '

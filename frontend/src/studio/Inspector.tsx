@@ -1,5 +1,6 @@
 import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
+import type { GridGapGuide } from "./gridGapGuides";
 import { EmbedSourceField } from "./EmbedSourceField";
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -61,6 +62,7 @@ export function NodeInspector(props: {
   onView: (patch: Partial<InspectorView>) => void;
   onChange: (doc: Doc, select?: string) => void;
   onDeleteColumn: (column: string) => void;
+  onGridGapGuide?: (value: GridGapGuide | null) => void;
 }) {
   const { doc, path } = props;
   const { text, caption, number } = useText();
@@ -102,7 +104,7 @@ export function NodeInspector(props: {
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
   const gridSize = gridSizeOf(node);
-  const layoutFields = fieldsFor("layout").filter(field => !gridSize || field.key !== "layout");
+  const layoutFields = fieldsFor("layout").filter(field => !gridSize || (field.key !== "layout" && field.key !== "gap"));
   const appearanceFields = fieldsFor("appearance");
   const motionFields = fieldsFor("motion");
   const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
@@ -338,7 +340,15 @@ export function NodeInspector(props: {
                   {widthPresets}
                   {layoutFields.map(renderField)}
                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
-                    node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))} />}
+                    node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
+                    guidePath={path} guide={props.onGridGapGuide}
+                    onGapChange={values => {
+                      const latest = props.latestDoc();
+                      if (!latest || !gridSizeOf(getNode(latest, path))) return;
+                      let next = latest;
+                      for (const [key, value] of Object.entries(values)) next = setProp(next, path, key, value);
+                      if (next !== latest) props.onChange(next);
+                    }} />}
                   {columnControls}
                   {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
                     onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}

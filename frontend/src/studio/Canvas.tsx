@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } f
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, type Doc, type PostView } from "./doc";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
+import { watchGridGapGuides, type GridGapAxis } from "./gridGapGuides";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { canvasPayload, type CanvasDraft } from "./canvasDraft";
@@ -87,6 +88,7 @@ export function Canvas(props: {
   rulers?: boolean;
   showGuides?: boolean;
   showGrid?: boolean;
+  gridGapAxis?: GridGapAxis;
   guides?: Guides;
   onGuides?: (g: Guides) => void;
   // rtl shows the page right to left (atlas Preview RTL) without changing
@@ -195,6 +197,11 @@ export function Canvas(props: {
   }, [document, props.selected]);
   useEffect(() => { if (document) mark(document, false); }, [document, props.issuePaths, text]);
   useEffect(() => { if (document) applyDirection(document); }, [document, props.rtl]);
+  useEffect(() => {
+    if (document && props.selected && props.gridGapAxis && !props.previewOnly) {
+      return watchGridGapGuides(document, props.selected, props.gridGapAxis);
+    }
+  }, [document, props.selected, props.gridGapAxis, props.previewOnly]);
 
   useEffect(() => {
     const doc = document;
