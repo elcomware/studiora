@@ -1,0 +1,169 @@
+diff --git a/frontend/e2e/interrupted-recovery.spec.ts b/frontend/e2e/interrupted-recovery.spec.ts
+index 07d8f01..db62b49 100644
+--- a/frontend/e2e/interrupted-recovery.spec.ts
++++ b/frontend/e2e/interrupted-recovery.spec.ts
+@@ -66,9 +66,30 @@ test("announces interrupted copies, dismisses without deletion, and saves only o
+   await expect(review).toBeEnabled();
+   await review.click();
+   await expect(canvas.getByRole("heading", { name: expected, exact: true })).toBeVisible();
+-  await expect(page.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
++  const header = page.locator(".quickbar");
++  const identity = header.locator(".project-identity");
++  const state = header.locator(".project-save-state");
++  await expect(identity.getByText("Native Recovery Notice", { exact: true })).toBeVisible();
++  await expect(state.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
++  await expect(header.locator(".project-shortcuts").getByRole("button", { name: "Undo", exact: true })).toBeVisible();
++  const apply = state.getByRole("button", { name: "Save", exact: true });
++  await expect(apply).toBeEnabled();
++  const groupBounds = () => header.evaluate(bar => [...bar.querySelectorAll<HTMLElement>(".project-shortcuts, .project-identity, .project-save-state")].map(el => {
++    const b = el.getBoundingClientRect();
++    return [b.left, b.right, b.top, b.bottom];
++  }));
++  for (const width of [1366, 760]) {
++    await page.setViewportSize({ width, height: 900 });
++    const [shortcuts, title, recovery] = await groupBounds();
++    expect(shortcuts[1]).toBeLessThanOrEqual(title[0]);
++    expect(title[1]).toBeLessThanOrEqual(recovery[0]);
++    expect(recovery[1]).toBeLessThanOrEqual(width);
++    expect(shortcuts[2]).toBeCloseTo(title[2], 1);
++  }
++  const shot = process.env.STUDIORA_HEADER_SCREENSHOT;
++  if (shot) { await page.setViewportSize({ width: 1366, height: 900 }); await header.screenshot({ path: shot }); }
+   expect(await getDesign()).toEqual(saved);
+-  await page.keyboard.press("Control+s");
++  await apply.click();
+   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+   await reload();
+   await expect(review).toHaveCount(0);
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 68672b4..4ace0a3 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1280,16 +1280,17 @@ export function Studio(props: StudioProps) {
+     if (r) edit(r.doc, r.path);
+   };
+ 
+-  // The quick actions sit in the desktop title bar; in a browser the
+-  // browser is the title bar, so they move to the end of the tab row.
+-  const quick = (
++  const saveSlot = <SaveSlot status={status} onReview={openConflict} show={!tool} />;
++  const browserDraftButton = status === "saved" && browserDrafts.length > 0 && (
++    <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
++      {text("studio.reviewBrowserDrafts")}
++    </button>
++  );
++
++  // Keep editing actions stable across save states. The desktop reserves a
++  // separate area for document identity and recovery; the web uses its own tabs.
++  const shortcuts = (
+     <>
+-      <SaveSlot status={status} onReview={openConflict} show={!tool} />
+-      {status === "saved" && browserDrafts.length > 0 && (
+-        <button type="button" className="link" onClick={() => setBrowserDraftsOpen(true)}>
+-          {text("studio.reviewBrowserDrafts")}
+-        </button>
+-      )}
+       <button
+         className="icon-button"
+         onClick={undo}
+@@ -1339,16 +1340,28 @@ export function Studio(props: StudioProps) {
+     <AssetsContext.Provider value={assets}>
+       <div className="studio">
+         {browser === false && (
+-          <header className="quickbar">
+-            <BackButton onBack={props.onBack} />
+-            {quick}
+-            <div className="grow title">
++          <header className="quickbar studio-project-bar">
++            <div className="project-shortcuts">
++              <BackButton onBack={props.onBack} />
++              <div className="project-editing-actions">{shortcuts}</div>
++            </div>
++            <div className="project-identity" title={ws.manifest.name}>
+               <img className="app-icon" src={brandMark} alt="" height={16} />
+-              <strong>{ws.manifest.name}</strong> <span className="muted">— Studiora</span>
++              <strong>{ws.manifest.name}</strong>
++            </div>
++            <div className="project-save-state">
++              {saveSlot}
++              {browserDraftButton}
++              {status === "recovered" && !tool && (
++                <button className="project-recovery-save" type="button" onClick={requestSave}
++                  title={text("studio.recovered")}>
++                  <Icon name="save" size={14} /> {text("file.save")}
++                </button>
++              )}
++              <span className="badge project-target" title={text("studio.homeCMSHint")}>
++                {home?.name ?? ws.manifest.target}
++              </span>
+             </div>
+-            <span className="badge" title={text("studio.homeCMSHint")}>
+-              {home?.name ?? ws.manifest.target}
+-            </span>
+           </header>
+         )}
+         <Ribbon
+@@ -1372,7 +1385,9 @@ export function Studio(props: StudioProps) {
+           trailing={
+             browser && (
+               <div className="quick-inline">
+-                {quick}
++                {saveSlot}
++                {browserDraftButton}
++                {shortcuts}
+                 <BackButton onBack={props.onBack} />
+               </div>
+             )
+diff --git a/frontend/src/styles.css b/frontend/src/styles.css
+index 9cebf16..a7a48a0 100644
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -567,6 +567,48 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color:
+ .brand { display: flex; align-items: center; gap: 8px; font-family: "Montserrat", "Segoe UI", "Noto Sans", sans-serif; letter-spacing: .02em; }
+ .brand img, .quickbar .app-icon, .about-brand img { flex: none; }
+ .quickbar .title { display: flex; align-items: center; gap: 6px; }
++.studio .studio-project-bar {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
++  align-items: stretch;
++  gap: .7rem;
++  min-block-size: 34px;
++  padding: 3px 10px;
++  background: var(--surface);
++  color: var(--text);
++  border-block-end: 1px solid var(--line);
++}
++.studio-project-bar > div { display: flex; align-items: center; min-inline-size: 0; }
++.studio-project-bar .project-shortcuts { gap: .4rem; }
++.studio-project-bar .project-shortcuts .back { white-space: nowrap; }
++.studio-project-bar .project-editing-actions {
++  display: flex;
++  align-items: center;
++  gap: 1px;
++  padding-inline-start: .4rem;
++  border-inline-start: 1px solid var(--line);
++}
++.studio-project-bar .project-identity { justify-content: center; gap: .42rem; }
++.studio-project-bar .project-identity strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++.studio-project-bar .project-save-state { justify-content: flex-end; gap: .45rem; }
++.studio-project-bar .save-slot .save { justify-content: flex-end; }
++.studio-project-bar .project-target { flex: none; white-space: nowrap; }
++.studio-project-bar .project-recovery-save {
++  display: inline-flex;
++  align-items: center;
++  flex: none;
++  gap: 4px;
++  min-block-size: 24px;
++  color: var(--accent);
++  background: var(--hover);
++  border: 1px solid var(--hover-line);
++  font-weight: 600;
++}
++.studio-project-bar .project-recovery-save:hover:not(:disabled) { background: var(--pressed); }
++@media (max-width: 900px) {
++  .studio-project-bar .project-target { display: none; }
++}
++
+ .about-brand { display: flex; align-items: center; gap: 12px; }
+ .ribbon-tabs .ribbon-help { width: 22px; height: 22px; padding: 0; margin: 0 4px 3px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--brand-cobalt); font-weight: 700; line-height: 1; align-self: center; }
+ .ribbon-tabs .ribbon-help:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
