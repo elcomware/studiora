@@ -360,6 +360,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 			}
 		}
 	}
+	if n.StepListPreference() != "" && v.doc.Schema < StepListSchemaVersion {
+		v.add(path, "step style requires schema %d", StepListSchemaVersion)
+	}
 	if n.isDescriptionNode() && v.doc.Schema < DescriptionListSchemaVersion {
 		v.add(path, "description list requires schema %d", DescriptionListSchemaVersion)
 	}

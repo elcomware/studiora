@@ -12,10 +12,6 @@ func (n Node) hasExplicitGridSpan() bool {
 	return n.Prop("gridColumnSpan") != "" || n.Prop("gridRowSpan") != ""
 }
 
-func (d Document) hasExplicitGridPlacement() bool {
-	return d.anyDesignNode(Node.hasExplicitGridSpan, true)
-}
-
 // UsesSpannedGrid gates placement CSS in public output without visiting
 // every node of ordinary version-one or version-two documents.
 func (d Document) UsesSpannedGrid() bool {

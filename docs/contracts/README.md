@@ -648,6 +648,21 @@ Static HTML and WordPress/WooCommerce keep the native List Item with the
 single override class; the Drupal theme reports the authored-page omission.
 A project that has used the option stays on schema 5 when it is cleared.
 
+Schema 8 protects the optional `listSteps` preference on a List
+(`circle`, `square`, `large`). It decorates an ordered sequence only;
+the browser still owns the native counter and the design keeps authored
+`start`, reversal, number style, words, links and nesting. A connector
+joins adjacent direct steps and stops at the final direct step.
+Short numbers use compact markers. Three-to-six character labels widen
+when the list has room. Very long numbers, narrow lists with wide labels,
+print, forced colors, and engines without the required CSS keep legible
+native numbering instead of clipping it. Number style and author settings
+remain saved. Balanced columns stay inactive while the single-track
+step timeline is enabled. WordPress and
+WooCommerce use native list blocks with the theme's decorative CSS;
+Drupal's theme does not install the authored list.
+
+
 Schema 6 adds `featureList: "true"` on a List and optional `featureState`
 (`included`, `excluded`, `partial`) on each List Item. A feature list
 uses readable text in the authored page language in addition to a

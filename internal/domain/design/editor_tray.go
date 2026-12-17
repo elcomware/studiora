@@ -29,7 +29,10 @@ const FeatureListSchemaVersion = 6
 // typed paired terms and their definitions.
 const DescriptionListSchemaVersion = 7
 
-const MaxReadableSchemaVersion = DescriptionListSchemaVersion
+// StepListSchemaVersion protects the authored timeline preference.
+const StepListSchemaVersion = 8
+
+const MaxReadableSchemaVersion = StepListSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -50,24 +53,7 @@ type HeldSectionContent struct {
 // ForWrite selectively upgrades editor documents without downgrading the
 // version once the tray was used. Unknown versions stay unknown for the guard.
 func (d Document) ForWrite() Document {
-	if d.Schema >= DescriptionListSchemaVersion {
-		return d
-	}
-	if d.usesDescriptionLists(true) {
-		d.Schema = DescriptionListSchemaVersion
-	} else if d.Schema == FeatureListSchemaVersion || d.usesFeatureLists(true) {
-		d.Schema = FeatureListSchemaVersion
-	} else if d.Schema == ListItemMarkerSchemaVersion || d.usesItemMarkers(true) {
-		d.Schema = ListItemMarkerSchemaVersion
-	} else if d.Schema == GridFollowSchemaVersion || d.usesGridFollow(true) {
-		d.Schema = GridFollowSchemaVersion
-	} else if d.Schema == GridPlacementSchemaVersion || d.hasExplicitGridPlacement() {
-		d.Schema = GridPlacementSchemaVersion
-	} else if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
-		d.Schema = EditorTraySchemaVersion
-	} else {
-		d.Schema = SchemaVersion
-	}
+	d.Schema = d.protectedSchema(d.Schema, true)
 	return d
 }
 
@@ -76,23 +62,42 @@ func (d Document) ForWrite() Document {
 func (d Document) PublishedDesign() Document {
 	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
-	if d.Schema == DescriptionListSchemaVersion && hadPrivateSections && !d.usesDescriptionLists(false) {
-		d.Schema = FeatureListSchemaVersion
-	}
-	if d.Schema == FeatureListSchemaVersion && hadPrivateSections && !d.usesFeatureLists(false) {
-		d.Schema = ListItemMarkerSchemaVersion
-	}
-	if d.Schema == ListItemMarkerSchemaVersion && hadPrivateSections && !d.usesItemMarkers(false) {
-		d.Schema = GridFollowSchemaVersion
-	}
-	if d.Schema == GridFollowSchemaVersion && hadPrivateSections && !d.usesGridFollow(false) {
-		d.Schema = GridPlacementSchemaVersion
-	}
-	if d.Schema == EditorTraySchemaVersion ||
-		(d.Schema == GridPlacementSchemaVersion && hadPrivateSections && !d.hasExplicitGridPlacement()) {
+	if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
+	} else if hadPrivateSections && d.Schema > EditorTraySchemaVersion && d.Schema <= MaxReadableSchemaVersion {
+		d.Schema = d.protectedSchema(SchemaVersion, false)
 	}
 	return d
+}
+
+// Do one pass when upgrading an old document, regardless of how many
+// separately versioned features it contains. Existing versions are sticky.
+func (d Document) protectedSchema(floor int, private bool) int {
+	found := max(SchemaVersion, floor)
+	if found >= MaxReadableSchemaVersion {
+		return found
+	}
+	if private && len(d.EditorTray) != 0 {
+		found = max(found, EditorTraySchemaVersion)
+	}
+	d.anyDesignNode(func(n Node) bool {
+		switch {
+		case n.StepListPreference() != "":
+			found = StepListSchemaVersion
+		case found < DescriptionListSchemaVersion && n.isDescriptionNode():
+			found = DescriptionListSchemaVersion
+		case found < FeatureListSchemaVersion && (n.FeatureListWanted() || n.HasFeatureState()):
+			found = FeatureListSchemaVersion
+		case found < ListItemMarkerSchemaVersion && n.ListItemMarker() != "":
+			found = ListItemMarkerSchemaVersion
+		case found < GridFollowSchemaVersion && n.FollowsParentGridColumns():
+			found = GridFollowSchemaVersion
+		case found < GridPlacementSchemaVersion && n.hasExplicitGridSpan():
+			found = GridPlacementSchemaVersion
+		}
+		return found == MaxReadableSchemaVersion
+	}, private)
+	return found
 }
 
 func (v *validator) editorTray() {

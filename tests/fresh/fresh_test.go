@@ -371,6 +371,7 @@ func portableContent(d *design.Document) []string {
 		itemMarkerFixture(),
 		featureStateFixture(),
 		descriptionListFixture(),
+		stepTimelineFixture(),
 		opticalListFixture(),
 		balancedListFixture(),
 		pastedNativeListFixture(),
