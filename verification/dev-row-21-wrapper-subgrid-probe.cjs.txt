@@ -1,0 +1,10 @@
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const css=`
+body{margin:0}.parent{display:grid;grid-template-columns:120px 200px 80px;column-gap:12px}
+.cell{grid-column:2/span 2;min-inline-size:0}.nested{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-inline-size:0}
+.i{min-inline-size:0}.cell,.nested{row-gap:4px}
+@media(min-width:64rem){.on.cell{display:grid;grid-template-columns:subgrid}.on.cell>.nested{grid-column:1/-1;grid-template-columns:subgrid}}
+@media(max-width:63.999rem){.parent,.nested{grid-template-columns:minmax(0,1fr)}.cell{grid-column:auto}}
+`;
+(async()=>{for(const [name,engine,opt] of [['Chromium',chromium,{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}],['WebKit',webkit,{}]]){const browser=await engine.launch(opt);try{for(const d of ['ltr','rtl'])for(const width of [1120,390]){const page=await browser.newPage({viewport:{width,height:250}});await page.setContent(`<html dir=${d}><style>${css}</style><div class=parent><div>a</div><div class="on cell"><div class=nested><div class=i>Title</div><div class=i>Price</div></div></div></div><div class=parent><div>a</div><div class=cell><div class=nested><div class=i>Title</div><div class=i>Price</div></div></div></div>`);const get=async(sel)=>page.locator(sel).evaluateAll(xs=>xs.map(n=>{const b=n.getBoundingClientRect();return [b.x,b.width,b.y]}));const on=await get('.on .i'),off=await get('.cell:not(.on) .i');if(width>1024){assert.deepEqual(on.map(x=>x.slice(0,2)),d==='ltr'?[[132,200],[344,80]]:[[788,200],[696,80]]);assert.deepEqual(off.map(x=>x[1]),[146,146]);assert.equal(on[0][2],on[1][2]);}else{for(const pairs of [on,off]){assert.deepEqual(pairs.map(x=>x[1]),[390,390]);assert.equal(pairs[0][0],pairs[1][0]);assert.ok(pairs[0][2]<pairs[1][2]);}}console.log(name,d,width,'pass',JSON.stringify(on));await page.close();}}finally{await browser.close();}}})().catch(err=>{console.error(err);process.exitCode=1});
