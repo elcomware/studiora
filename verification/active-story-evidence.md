@@ -2,7 +2,7 @@
 
 Read this with the canonical 1,114 story IDs in [USER-STORIES](../docs/USER-STORIES.md) and the [delivery map](story-delivery-map.md). This file overrides only the evidence status of the IDs named below; all other stories retain the catalogue’s starting label and remain in their delivery lane. Catalogue Stages 0–4/Beta, delivery Phases 1–5, and roadmap M0–M11 are separate. Must is a 1.0 story priority, not by itself a private-alpha requirement. [The release checklist](private-alpha-release-checklist.md) tracks the agreed release gate separately.
 
-Updated 17 Dec, 01:22 UTC. “Partial” includes local-only, adapter fallback, or an acceptance detail still missing. No row can be marked Done without exact behavioral proof at its stated scope.
+Updated 17 Dec, 01:35 UTC. “Partial” includes local-only, adapter fallback, or an acceptance detail still missing. No row can be marked Done without exact behavioral proof at its stated scope.
 
 | Story ID | Delivery | Status | Verified slice | Remaining acceptance |
 |---|---|---|---|---|
@@ -29,7 +29,7 @@ Updated 17 Dec, 01:22 UTC. “Partial” includes local-only, adapter fallback, 
 | DEV-LST-05 | 5F | Partial | #49 merged independent palette and relative marker size. #53 merged opt-in horizontal gap, retained exact native list numbering and measured LTR/RTL movement. Real stock WordPress rendered and retained colour, size and spacing after editable block save/reopen; Woo actual hosted fixture passed; Drupal names the theme-only omission. | #56 verified and merged explicit optional first-line alignment for decorative unordered arrows/chevrons only, native lists preserved in both real WordPress editor roundtrips. Other markers and ordered vertical positioning remain outside the verified slice. |
 | DEV-ROW-04 | 5E / M2 | Partial | #50 merged 1–12 typed/step counts, staged until Apply, and populated-cell confirmation. Both hosted browsers visibly ran the numeric and shrink scenarios. | Broader row-layout acceptance remains. |
 | DEV-ROW-05 | 5E / M2 | Partial | #50 merged selected-column merge, explicit move/delete, keyboard cancel and undo; both hosted browser suites included the actual test cases. #49 covered resize safety. | Keep full release and cross-target acceptance separate. |
-| DEV-ROW-09 | 5E / M2 | Partial | [Staged exact local proof](dev-row-09-linked-grid-gaps-proof.md) for linked/split gaps, no draft writes, preserved cell content after Undo/Redo and reopen, both browser engines, scriptless archive and real native-stacked WordPress guest rendering. | Staged after Fade; exact local Chromium/WebKit, guest WordPress and installed Drupal proved. Hosted gates and hover/focus gap guides remain open. Native stacked Group fallback is not a grid layout. |
+| DEV-ROW-09 | 5E / M2 | Partial | [Combined staged proof](dev-row-09-grid-gaps-combined-proof.md) for linked/split gaps, actual hover/focus guides, no draft writes, preserved cell content, both real browser engines, scriptless archive, real guest stacked WordPress and clean theme-only Drupal. | One draft after Fade; hosted gates and any separate device-specific Inspector editing remain open. Native stacked Group fallback is not a grid layout. |
 
 # Integration receipts
 - #48 merged at b1886279943fc2cb5c5ab54618b18faaaca3fc74 after exact hosted checks for optional Hero fields and divider replacement. Broader stories remain open.
@@ -59,3 +59,5 @@ Updated 17 Dec, 01:22 UTC. “Partial” includes local-only, adapter fallback, 
 - #63 guarded squash merged at `546a7501d0c659561dfb1e4d87b59fdb0549327a`, tree `d40fccbd3bbfb0ad8e9d3160748e6698ef336f4b`. [Exact receipts](pr63-responsive-shape-heights-merge.md). [Complete Phase 5D substory audit](phase-5d-divider-story-audit.md).
 
 - #64 guarded squash merged at `ff5aacd2778d9a504ed96f5c0ee673a466e067aa`, exact tree `787443b153a8ad6865ab85b15cd99885288028a5`. [Exact receipts](pr64-divider-image-retention-merge.md). #65 is now the fading-divider source draft.
+
+[Full 21-story Phase 5E row, column and grid audit](phase-5e-row-story-audit.md).
