@@ -1,0 +1,418 @@
+diff --git a/frontend/e2e/measurements.spec.ts b/frontend/e2e/measurements.spec.ts
+index c2acdc5..9d5bb4a 100644
+--- a/frontend/e2e/measurements.spec.ts
++++ b/frontend/e2e/measurements.spec.ts
+@@ -1,4 +1,4 @@
+-import { expect, test } from "@playwright/test";
++import { expect, test, type Locator } from "@playwright/test";
+ import { createProject } from "./fixtures/create-project";
+ 
+ test("shows actual canvas measurements and edits dimensions by typing or nudging", async ({ page }) => {
+@@ -423,3 +423,65 @@ test("keeps an opted-in row side by side on phones without changing the default"
+     await visitor.close();
+   }
+ });
++
++test("lays an odd phone row in pairs without changing its desktop widths", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Phone pairs policy");
++  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
++  const children = row.locator(":scope > .column");
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await row.evaluate(el => (el as HTMLElement).click());
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
++  await expect(children).toHaveCount(3);
++  const measure = (items: Locator) => items.evaluateAll(els => els.map(el => {
++    const rect = el.getBoundingClientRect();
++    const css = getComputedStyle(el);
++    return { x: rect.x, y: rect.y, width: rect.width, inline: css.borderInlineStartWidth, block: css.borderBlockStartWidth,
++      content: el.textContent?.trim() };
++  }));
++  await inspector.getByLabel("Separators between columns").check();
++  await expect(children.nth(1)).toHaveCSS("border-inline-start-width", "1px");
++  const before = await measure(children);
++  expect(before[1].width).toBeGreaterThan(before[0].width);
++  const mode = inspector.getByLabel("Phone layout", { exact: true });
++  await mode.selectOption({ label: "Two per row" });
++  await expect(row).toHaveCSS("display", "flex");
++  const devices = page.locator(".device-tabs");
++  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
++  await expect(row).toHaveCSS("display", "grid");
++  const pairs = await measure(children);
++  expect(pairs.map(x => x.content)).toEqual(before.map(x => x.content));
++  expect(pairs[0].y).toBe(pairs[1].y);
++  expect(pairs[2].y).toBeGreaterThan(pairs[0].y);
++  expect(pairs[2].x).toBe(pairs[0].x);
++  expect(pairs.every(x => Math.abs(x.width - pairs[0].width) < .1)).toBe(true);
++  expect(pairs.slice(1).map(x => [x.inline, x.block])).toEqual([["1px","0px"],["0px","1px"]]);
++  await devices.getByRole("button", { name: "Desktop", exact: true }).click();
++  await expect(row).toHaveCSS("display", "flex");
++  expect((await measure(children)).map(x => x.width)).toEqual(before.map(x => x.width));
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await output.getByRole("radio", { name: /^Static HTML/ }).check();
++  await output.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(output.locator("code", { hasText: "phone-pairs-policy-html-site-0.1.0.zip" })).toBeVisible();
++  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const exported = await visitor.newPage();
++    await exported.setViewportSize({ width: 390, height: 820 });
++    await exported.goto("/__e2e__/phone-pairs-policy/");
++    const published = exported.locator(".content > .columns").filter({ hasText: "What we do" });
++    await expect(published).toHaveCSS("display", "grid");
++    await exported.locator("html").evaluate(el => { (el as HTMLElement).dir = "rtl"; });
++    const rtl = await measure(published.locator(":scope > .column"));
++    expect(rtl[0].x).toBeGreaterThan(rtl[1].x);
++    expect(rtl[0].x).toBe(rtl[2].x);
++    expect(rtl.map(x => x.content)).toEqual(before.map(x => x.content));
++    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitor.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index cb5cf64..5dfe8f4 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -140,6 +140,33 @@ assert.match(postID, /^\d+$/);
+       assert.ok(defaultRow.cells[1].firstEdge > defaultRow.cells[0].firstEdge);
+       await visitor.setViewportSize({ width: 1440, height: 1000 });
+     };
++    const assertNativePhonePairs = async text => {
++      const row = visitor.locator("#fresh-phone-pairs.wp-block-columns.studiora-columns-pairs");
++      await row.waitFor({ state: "visible" });
++      const read = node => ({
++        display: getComputedStyle(node).display,
++        cells: [...node.children].map(cell => {
++          const r = cell.getBoundingClientRect(), css = getComputedStyle(cell);
++          return { x: r.x, y: r.y, w: r.width, inline: css.borderInlineStartWidth,
++            block: css.borderBlockStartWidth, text: cell.textContent.trim(), basis: cell.style.flexBasis };
++        }),
++      });
++      await visitor.setViewportSize({ width: 390, height: 1000 });
++      const { display, cells } = await row.evaluate(read);
++      assert.equal(display, "grid");
++      assert.deepEqual(cells.map(c => c.text), [text, "Second native pair", "Odd last native pair"]);
++      assert.equal(cells[0].y, cells[1].y);
++      assert.ok(cells[2].y > cells[0].y);
++      assert.equal(cells[2].x, cells[0].x);
++      assert.ok(cells.every(c => Math.abs(c.w - cells[0].w) < .1));
++      assert.deepEqual(cells.slice(1).map(c => [c.inline, c.block]), [["1px","0px"],["0px","1px"]]);
++      await visitor.setViewportSize({ width: 1440, height: 1000 });
++      const desktop = await row.evaluate(read);
++      assert.equal(desktop.display, "flex");
++      assert.equal(new Set(desktop.cells.map(c => c.y)).size, 1);
++      assert.ok(desktop.cells[1].w > desktop.cells[0].w);
++      assert.deepEqual(desktop.cells.map(c => c.basis), ["25%","50%","25%"]);
++    };
+     const assertNativeColumnAlignment = async text => {
+       const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
+       await row.waitFor({ state: "visible" });
+@@ -195,6 +222,7 @@ assert.match(postID, /^\d+$/);
+     await assertDuplicatedRows("Repeatable native left");
+     await assertNativeColumnAlignment("Centred native column copy");
+     await assertNativePhoneKeep("First native phone column");
++    await assertNativePhonePairs("First native pair");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+@@ -393,6 +421,14 @@ assert.match(postID, /^\d+$/);
+         throw Error("Keep did not preserve the native editable Columns option and titled content.");
+       }
+       actions.updateBlockAttributes(phoneRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native phone column") });
++      const pairs = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-phone-pairs");
++      if (!pairs?.isValid || pairs.attributes.isStackedOnMobile === false ||
++        !pairs.attributes.className?.includes("studiora-columns-pairs") || pairs.innerBlocks.length !== 3 ||
++        !pairs.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
++          cell.attributes.width === ["25%", "50%", "25%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
++        throw Error("Two per row did not retain valid native Columns, stack fallback, and authored widths.");
++      }
++      actions.updateBlockAttributes(pairs.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native pair") });
+       const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
+       if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
+         cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+@@ -569,6 +605,8 @@ assert.match(postID, /^\d+$/);
+     await assertDuplicatedRows("Edited only the duplicated row");
+     await assertNativeColumnAlignment("Edited centred native column copy");
+     await assertNativePhoneKeep("Edited first native phone column");
++    await assertNativePhonePairs("Edited first native pair");
++    console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");
+     console.log("Stock WordPress kept an opted-in phone row beside its sibling and the default row stacked before and after save.");
+     console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");
+     console.log("Stock WordPress kept a full row copy, an empty duplicate and the original native row widths before and after save.");
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 1d40ae4..1387888 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -860,6 +860,7 @@ export const english = {
+   "inspector.phoneRowLayout": "Phone layout",
+   "inspector.phoneRowStack": "Stack (default)",
+   "inspector.phoneRowKeep": "Keep side by side",
++  "inspector.phoneRowPairs": "Two per row",
+   "inspector.cellsHelp": "Reducing a row asks before moving content from filled columns.",
+   "inspector.mergeColumnsTitle": "Merge column content?",
+   "inspector.mergeColumnsHint": "The content from all removed columns will move to the end of the last column you keep, in the same order.",
+@@ -2059,6 +2060,7 @@ export const french: Record<Message, string> = {
+   "inspector.phoneRowLayout": "Disposition sur téléphone",
+   "inspector.phoneRowStack": "Empiler (par défaut)",
+   "inspector.phoneRowKeep": "Garder côte à côte",
++  "inspector.phoneRowPairs": "Deux par ligne",
+   "inspector.cellsHelp": "Une confirmation est demandée avant de déplacer le contenu des colonnes remplies.",
+   "inspector.mergeColumnsTitle": "Fusionner le contenu des colonnes ?",
+   "inspector.mergeColumnsHint": "Le contenu des colonnes supprimées sera ajouté à la fin de la dernière colonne conservée, dans le même ordre.",
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index c7d6fae..f1393d0 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -214,12 +214,13 @@ export function NodeInspector(props: {
+         field={{ key: "mobileColumns", kind: "select", label: text("inspector.phoneRowLayout"), options: [
+           { value: "", label: text("inspector.phoneRowStack") },
+           { value: "keep", label: text("inspector.phoneRowKeep") },
++          { value: "pairs", label: text("inspector.phoneRowPairs") },
+         ] }}
+         doc={doc}
+         value={node.props?.mobileColumns ?? ""}
+         onChange={value => {
+           const current = props.latestDoc();
+-          if (current && getNode(current, path) === node && (value === "" || value === "keep")) {
++          if (current && getNode(current, path) === node && (value === "" || value === "keep" || value === "pairs")) {
+             props.onChange(setProp(current, path, "mobileColumns", value));
+           }
+         }}
+diff --git a/frontend/src/studio/boxAlignment.ts b/frontend/src/studio/boxAlignment.ts
+index 68ab188..0747f3c 100644
+--- a/frontend/src/studio/boxAlignment.ts
++++ b/frontend/src/studio/boxAlignment.ts
+@@ -13,7 +13,7 @@ export const scopeValue = (node: DNode, key: string, device: Device) =>
+   node.props?.[styleKey(key, device)] ?? inheritedStyle(node, key, device);
+ 
+ export function arrangementOf(node: DNode, device: Device): "row" | "stack" | null {
+-  if (node.type === "columns") return device === "mobile" && node.props?.mobileColumns !== "keep" ? "stack" : "row";
++  if (node.type === "columns") return device === "mobile" && node.props?.mobileColumns !== "keep" && node.props?.mobileColumns !== "pairs" ? "stack" : "row";
+   if (node.type !== "group") return null;
+   const layout = scopeValue(node, "layout", device);
+   return layout === "row" || layout === "stack" ? layout : null;
+diff --git a/internal/adapters/targets/html/divider_test.go b/internal/adapters/targets/html/divider_test.go
+index afaaf9b..14b922c 100644
+--- a/internal/adapters/targets/html/divider_test.go
++++ b/internal/adapters/targets/html/divider_test.go
+@@ -131,7 +131,7 @@ func TestMobileKeepIsOptInInPreviewAndExport(t *testing.T) {
+ 			t.Errorf("preview=%t: mobile Keep must apply only to the authored row", preview)
+ 		}
+ 		if !strings.Contains(css, ".columns.studiora-columns-keep { flex-direction: row; }") ||
+-			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep) > .column + .column") {
++			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column") {
+ 			t.Errorf("preview=%t: mobile Keep lost the row direction or separator axis", preview)
+ 		}
+ 	}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index e7c9ef6..7694b7f 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -234,6 +234,7 @@ body > :not(.skip-link) + *,
+ }
+ }
+ `)
++	fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.PhoneColumnPairsCSS)
+ 	if d.UsesDividerRecipes() {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
+ 	}
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 54f2e07..088aec4 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -511,7 +511,7 @@ func (r *renderer) node(np string, n design.Node) {
+ 		if n.Prop("mobileColumns") == "keep" {
+ 			mobileClass = "studiora-columns-keep"
+ 		}
+-		r.w("<div%s%s>\n", classAttr("columns", mobileClass, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
++		r.w("<div%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
+ 		r.nodes(np, n.Children)
+ 		r.writeBackgroundVideo(video)
+ 		r.w("</div>")
+diff --git a/internal/adapters/targets/stylecss/column_separators.go b/internal/adapters/targets/stylecss/column_separators.go
+index f40a845..006137f 100644
+--- a/internal/adapters/targets/stylecss/column_separators.go
++++ b/internal/adapters/targets/stylecss/column_separators.go
+@@ -29,7 +29,15 @@ const ColumnSeparatorCSS = `
+     border-inline-start: 1px solid currentColor;
+     border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
+   }
+-  :where(.studiora-column-separators:not(.studiora-columns-keep) > .column + .column, .studiora-column-separators:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
++  :where(.studiora-column-separators.studiora-columns-pairs > .column:nth-child(even),
++         .studiora-column-separators.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column:nth-child(even)) {
++    border-inline-start: 1px solid currentColor;
++    border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
++  }
++  :where(.studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column,
++         .studiora-column-separators:not(.is-not-stacked-on-mobile, .studiora-columns-pairs) > .wp-block-column + .wp-block-column,
++         .studiora-column-separators.studiora-columns-pairs > .column:nth-child(n+3),
++         .studiora-column-separators.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column:nth-child(n+3)) {
+     border-block-start: 1px solid currentColor;
+     border-block-start-color: color-mix(in srgb, currentColor 28%, transparent);
+   }
+diff --git a/internal/adapters/targets/stylecss/phone_columns.go b/internal/adapters/targets/stylecss/phone_columns.go
+new file mode 100644
+index 0000000..d9dac61
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/phone_columns.go
+@@ -0,0 +1,29 @@
++package stylecss
++
++import "studiora/internal/domain/design"
++
++// PhoneColumnPairsClass opts this row into two mobile tracks without
++// changing the document order, desktop widths or WordPress core markup.
++func PhoneColumnPairsClass(n design.Node) string {
++	if n.Type == design.NodeColumns && n.Prop("mobileColumns") == "pairs" {
++		return "studiora-columns-pairs"
++	}
++	return ""
++}
++
++// A native WordPress editor decision to turn stacking off still wins. In
++// other themes the unchanged core block keeps its ordinary stack fallback.
++const PhoneColumnPairsCSS = `
++@media (width < 782px) {
++  .columns.studiora-columns-pairs,
++  .wp-block-columns.studiora-columns-pairs:not(.is-not-stacked-on-mobile) {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++  :where(.columns.studiora-columns-pairs > .column,
++         .wp-block-columns.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column) {
++    min-inline-size: 0;
++    overflow-wrap: anywhere;
++  }
++}
++`
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 6296532..30cc71c 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -97,18 +97,23 @@ func (w *blockWriter) node(n design.Node) {
+ 			attrs["isStackedOnMobile"] = false
+ 			mobileClass = "is-not-stacked-on-mobile"
+ 		}
++		mobilePairs := stylecss.PhoneColumnPairsClass(n)
+ 		separators := stylecss.ColumnSeparatorClass(n)
++		decoration := mobilePairs
+ 		if separators != "" {
+-			if prev, _ := attrs["className"].(string); prev != "" {
+-				attrs["className"] = join(prev, separators)
++			if decoration == "" {
++				decoration = separators
+ 			} else {
+-				attrs["className"] = separators
++				decoration = join(decoration, separators)
+ 			}
+ 		}
++		if decoration != "" {
++			attrs["className"] = decoration
++		}
+ 		c := classed(n, attrs)
+ 		id := blockAnchor(n.Prop("anchor"), attrs)
+ 		w.open("columns", attrs)
+-		w.raw(`<div class="` + join(join(join(join("wp-block-columns", mobileClass), width), separators), c) + `"` + id + `>`)
++		w.raw(`<div class="` + join(join(join(join("wp-block-columns", mobileClass), width), decoration), c) + `"` + id + `>`)
+ 		w.nodes(n.Children)
+ 		w.raw(`</div>`)
+ 		w.close("columns")
+diff --git a/internal/adapters/targets/wordpress/contentnodes_test.go b/internal/adapters/targets/wordpress/contentnodes_test.go
+index ef149dd..ea2e2d3 100644
+--- a/internal/adapters/targets/wordpress/contentnodes_test.go
++++ b/internal/adapters/targets/wordpress/contentnodes_test.go
+@@ -259,3 +259,34 @@ func TestMobileKeepUsesNativeColumnSetting(t *testing.T) {
+ 		t.Fatal("the setting must only change the explicitly opted-in row")
+ 	}
+ }
++
++func TestMobilePairsPreserveNativeColumnsAndStackFallback(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeColumns, Props: map[string]string{"mobileColumns": "pairs", "columnSeparators": "true"}, Children: []design.Node{
++		{Type: design.NodeColumn, Props: map[string]string{"width": "40%"}},
++		{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}},
++		{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}},
++	}})
++	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
++	if err != nil {
++		t.Fatal(err)
++	}
++	f := bundles[0].Files
++	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
++	checkBlocks(t, "part", part)
++	class := "studiora-columns-pairs studiora-column-separators"
++	if !strings.Contains(part, `<!-- wp:columns {"className":"`+class+`"} -->`) ||
++		!strings.Contains(part, `class="wp-block-columns `+class+`"`) || strings.Contains(part, "is-not-stacked-on-mobile") {
++		t.Fatalf("paired layout must keep genuinely editable core Columns and default stack without the theme: %s", part)
++	}
++	for _, width := range []string{"40%", "35%", "25%"} {
++		if !strings.Contains(part, "flex-basis:"+width) {
++			t.Errorf("native desktop width %s changed", width)
++		}
++	}
++	theme := string(f["bake/theme.json"])
++	if !strings.Contains(theme, ".wp-block-columns.studiora-columns-pairs:not(.is-not-stacked-on-mobile)") ||
++		!strings.Contains(theme, "repeat(2, minmax(0, 1fr))") {
++		t.Fatal("phone-only authored pair layout is missing, or ignores native Keep")
++	}
++}
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index c0bbdbb..4f18eaa 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -130,6 +130,9 @@ func layoutCSS(d *design.Document) string {
+ 	}
+ 	// Lists and quotes as the canvas draws them (html/style.go): the block
+ 	// gap above, nothing below or beside, the same indent and quote size.
++	if usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnPairsClass(n) != "" }) {
++		b.WriteString(stylecss.PhoneColumnPairsCSS)
++	}
+ 	if usesNode(d, func(n design.Node) bool { return n.Type == design.NodeColumns && n.Prop("mobileColumns") == "keep" }) {
+ 		b.WriteString("@media (width < 782px) { .wp-block-columns.is-not-stacked-on-mobile > .wp-block-column { overflow-wrap: anywhere; } }\n")
+ 	}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 2758b70..ad526cc 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -126,7 +126,7 @@ var Vocabulary = map[NodeType]Spec{
+ 		"alignItems":         alignItemsValues,
+ 		"containerWidth":     containerWidthValues,
+ 	}},
+-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep"}}},
++	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs"}}},
+ 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
+ 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
+ 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index ebcaa9b..f72b2ca 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -133,6 +133,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))
+ 	mux.HandleFunc("/__e2e__/phone-row-policy/", serveStaticFixtureExport(parent, "phone-row-policy", "/__e2e__/phone-row-policy", ""))
++	mux.HandleFunc("/__e2e__/phone-pairs-policy/", serveStaticFixtureExport(parent, "phone-pairs-policy", "/__e2e__/phone-pairs-policy", ""))
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index fedb3a4..952b443 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -281,6 +281,11 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First native phone column"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Secondnativephonecolumnwithanunbrokenlocalisedlabel"}}}},
+ 		}},
++		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-phone-pairs", "mobileColumns": "pairs", "columnSeparators": "true"}, Children: []design.Node{
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First native pair"}}}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native pair"}}}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Odd last native pair"}}}},
++		}},
+ 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-native-align-row", "alignItems": "start"}, Children: []design.Node{
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{
+ 				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall first native column"}},
