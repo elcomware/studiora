@@ -1,0 +1,11 @@
+# DEV-DIV-06: optional decoration between columns, following the stack
+
+[Draft #61](https://github.com/elcomware/studiora/pull/61) exact `1adb74a7911b85a522c20f55de93e5bf4f67d93e` tree `591ae2e409eb08702de0a31550df383cefd47929` on current product parent `1861bc0635481841136381fb01c0799c3ee841df`. The same 14 staged blobs were independently SHA-verified, including raw patch `verification/dev-div-06-column-separators-staged.patch.txt` at `ae8f89db55c3abf156a295bf8a2e5c4093c562bb`, Git blob `72cba872e904bc4af04e2c3ab299bcda764cca89`.
+
+One optional native checkbox on the row layout, in English/French. A thin decorative logical border only affects following direct columns: inline start when side by side and block start when stacked. No fake Separator blocks or added nodes, no numbers changed, no default styles emitted without an opted-in row. WordPress native editable class plus existing authored-width semantics and explicit native never-stack support. Explicit author border rules retain their normal precedence. Drupal theme-only means this is not a Drupal authored-pages addition.
+
+- Go/Chromium red on absent property and control; local green 25 internal packages, 12 named browser cases including actual keyboard/persist/reopen/undo, RTL/stack and French, 255 frontend tests/typecheck/build and 179,261/180,000 initial JS gzip. Native editable WordPress markup tests, real Go fresh-fixture compile and JS syntax also pass locally.
+- In a clean disposable project, actual native Node WordPress Playground and the generated scriptless Static HTML ZIP each rendered in Chromium without page scripts. Computed borders were correct at 390, 781, 782, 1440 px in both directions, no first-column rule, correct orientation and stack position, all 16 checks passing (31.99s). Fixture Go and visitor scripts saved at `229b74f443cf4b99014ebf8ae2260025cb21c6da` and `c31c9bfb6e201740665ac568ae6ff3b871458f06`.
+- Stock WordPress visitor before and after an actual native Columns child edit now has a separate real browser assertion, including its actual stacked CSS. Not claimed yet. Require exact hosted `Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.` in both stock runs, normal real Woo checkout without order, prior cases and other exact checks.
+
+No production installer or artifact published.
