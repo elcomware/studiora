@@ -7,7 +7,11 @@ hr.studiora-divider { border: 0; border-block-start: var(--divider-thickness) va
 .studiora-divider:is([data-divider-style="dotted"],.divider-style-dotted) { --divider-rule: dotted; }
 .studiora-divider:is([data-divider-style="double"],.divider-style-double) { --divider-rule: double; --divider-thickness: 4px; }
 .studiora-divider:is([data-divider-style="groove"],.divider-style-groove) { --divider-rule: groove; --divider-thickness: 4px; }
-hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border: 0; height: 2px; background: linear-gradient(90deg, transparent,currentColor,transparent); }
+/* Paint through the transparent rule without overriding an authored width. */
+hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: transparent; background: linear-gradient(90deg, transparent,currentColor,transparent); }
+@media (forced-colors: active) {
+  hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: CanvasText; background: none; }
+}
 .studiora-divider:is(.divider-kind-text,.divider-kind-icon,.divider-kind-image) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--divider-gap,0.75rem); border: 0; min-width: 0; }
 .studiora-divider:is(.divider-kind-text,.divider-kind-icon,.divider-kind-image)::before,
 .studiora-divider:is(.divider-kind-text,.divider-kind-icon,.divider-kind-image)::after { content: ""; min-width: 0; border-block-start: var(--divider-thickness) var(--divider-rule) currentColor; }

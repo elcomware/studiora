@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'internal/adapters/targets/drupal/**'
+      - 'internal/adapters/targets/stylecss/divider.css'
       - 'internal/adapters/archive/**'
       - 'internal/adapters/fsstore/**'
       - 'internal/domain/design/**'
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - 'internal/adapters/targets/drupal/**'
+      - 'internal/adapters/targets/stylecss/divider.css'
       - 'internal/adapters/archive/**'
       - 'internal/adapters/fsstore/**'
       - 'internal/domain/design/**'

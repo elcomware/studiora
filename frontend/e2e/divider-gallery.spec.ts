@@ -469,3 +469,69 @@ test("an authored image divider keeps its project image when repositioned", asyn
     await visitorContext.close();
   }
 });
+
+test("a fading divider respects authored thickness in its draft and exported line", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto("/");
+  await createProject(page, "Fade rule thickness");
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  let writes = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
+  });
+  await page.getByRole("tab", {name:"Elements",exact:true}).click();
+  await page.locator('[data-command="divider-gallery"]').press("Enter");
+  const gallery = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
+  await gallery.getByRole("combobox", {name:"Divider family",exact:true}).selectOption("lines");
+  await gallery.getByRole("button", {name:"Fading rule",exact:true}).press("Enter");
+  const light = gallery.locator('[data-divider-preview="light"] hr');
+  const dark = gallery.locator('[data-divider-preview="dark"] hr');
+  const height = (element: Locator) => element.evaluate(el => el.getBoundingClientRect().height);
+  await expect.poll(() => height(light)).toBe(2);
+  await gallery.getByRole("textbox", {name:"Thickness",exact:true}).fill("11px");
+  await gallery.getByRole("textbox", {name:"Width",exact:true}).fill("63%");
+  await gallery.getByRole("combobox", {name:"Colour",exact:true}).selectOption("accent");
+  await gallery.getByRole("combobox", {name:"Alignment",exact:true}).selectOption("end");
+  await expect.poll(() => height(light)).toBe(11);
+  await expect.poll(() => height(dark)).toBe(11);
+  const authored = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator('hr[data-divider-style="fade"]');
+  await expect(authored).toHaveCount(0);
+  expect(writes).toBe(0);
+  await gallery.getByRole("button", {name:"Insert divider",exact:true}).press("Enter");
+  await expect.poll(() => height(authored)).toBe(11);
+  await expect(authored).toHaveAttribute("aria-hidden", "true");
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  expect(writes).toBe(1);
+  await page.reload();
+  await expect.poll(() => height(authored)).toBe(11);
+  await expect(authored).toHaveClass(/divider-align-end/);
+  await expect(authored).toHaveCSS("color", "rgb(56, 88, 233)");
+  await expect.poll(() => authored.evaluate(el => el.getBoundingClientRect().width / el.parentElement!.clientWidth)).toBeCloseTo(0.63, 2);
+
+  await page.getByRole("button", {name:"File",exact:true}).click();
+  await page.getByRole("menuitem", {name:/^Export…/}).click();
+  const exported = page.getByRole("dialog", {name:"Export as…",exact:true});
+  await exported.getByRole("radio", {name:/^Static HTML/}).check();
+  await exported.getByRole("button", {name:"Export",exact:true}).click();
+  await expect(exported.locator("code", {hasText:"fade-rule-thickness-html-site-0.1.0.zip"})).toBeVisible();
+  const context = await browser.newContext({baseURL,javaScriptEnabled:false});
+  try {
+    const visitor = await context.newPage();
+    await visitor.goto("/__e2e__/fade-rule-export/");
+    const published = visitor.locator('hr[data-divider-style="fade"]');
+    for (const width of [390,1280]) {
+      await visitor.setViewportSize({width,height:840});
+      await expect.poll(() => height(published)).toBe(11);
+      await expect(published).toHaveCSS("background-image", /linear-gradient/);
+    }
+    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
+    await visitor.emulateMedia({forcedColors:"active"});
+    await expect.poll(() => height(published)).toBe(11);
+    await expect(published).toHaveCSS("background-image","none");
+    await expect(published).toHaveCSS("border-block-start-style","solid");
+    await expect(published).not.toHaveCSS("border-block-start-color","rgba(0, 0, 0, 0)");
+    await expect(published).toHaveAttribute("aria-hidden","true");
+  } finally {
+    await context.close();
+  }
+});

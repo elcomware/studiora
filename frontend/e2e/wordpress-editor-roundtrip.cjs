@@ -66,11 +66,19 @@ assert.match(postID, /^\d+$/);
         await visitor.setViewportSize({width: 1440, height: 1000});
       }
     };
+    const assertNativeFadeRule = async () => {
+      const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
+      await fade.waitFor({state: "visible"});
+      const [height, background] = await fade.evaluate(el => [el.getBoundingClientRect().height, getComputedStyle(el).backgroundImage]);
+      assert.equal(height, 11, "the native fading rule uses the authored thickness");
+      assert.match(background, /linear-gradient/);
+    };
     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
     await assertNativeColumnSeparators("Second separator column");
+    await assertNativeFadeRule();
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -159,9 +167,11 @@ assert.match(postID, /^\d+$/);
       actions.updateBlockAttributes(pier.clientId, { caption: rich("Edited native gallery pier caption"), alt: "Edited gallery pier" });
       const dividers = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-dividers");
       const rule = dividers?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-double-rule");
+      const fade = dividers?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-fade-rule");
       const label = dividers?.innerBlocks.find(b => b.name === "core/paragraph" && html(b.attributes.content) === "An authored divider caption");
       const spacer = dividers?.innerBlocks.find(b => b.name === "core/spacer");
       if (!dividers?.isValid || !rule?.isValid || !rule.attributes.className?.includes("divider-style-double") ||
+          !fade?.isValid || !fade.attributes.className?.includes("divider-style-fade") ||
           !label?.isValid || !spacer?.isValid || spacer.attributes.height !== "36px") {
         throw Error("Divider fallback did not import native editable separator, caption and base spacer");
       }
@@ -278,8 +288,10 @@ assert.match(postID, /^\d+$/);
         dividers: (() => {
           const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-dividers");
           const rule = group?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-double-rule");
+          const fade = group?.innerBlocks.find(b => b.name === "core/separator" && b.attributes.anchor === "fresh-fade-rule");
           const caption = group?.innerBlocks.find(b => b.name === "core/paragraph");
-          return { valid: Boolean(group?.isValid && rule?.isValid && rule.attributes.className?.includes("divider-style-double") && caption?.isValid),
+          return { valid: Boolean(group?.isValid && rule?.isValid && rule.attributes.className?.includes("divider-style-double") &&
+            fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
             caption: html(caption?.attributes.content) };
         })(),
         gallery: (() => {
@@ -318,6 +330,8 @@ assert.match(postID, /^\d+$/);
     await assertBehindTreatments();
     await assertOpticalMarker();
     await assertNativeColumnSeparators("Edited second separator column");
+    await assertNativeFadeRule();
+    console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");
     console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");
     console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
     console.log("Stock WordPress styled native list markers without recolouring text before and after editor save.");
