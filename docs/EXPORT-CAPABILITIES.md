@@ -12,7 +12,7 @@ Generated from the application registry. This describes the destination export, 
 | `element.listColumns` | emulated | native | emulated | none |
 | `element.nestedList` | native | native | native | none |
 | `element.richListItem` | emulated | native | emulated | none |
-| `element.visitorList` | none | native | none | none |
+| `element.visitorList` | emulated | native | emulated | none |
 | `node.area` | emulated | native | emulated | none |
 | `node.breadcrumbs` | emulated | native | emulated | none |
 | `node.button` | native | native | native | none |

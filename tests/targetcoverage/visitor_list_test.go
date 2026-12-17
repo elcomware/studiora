@@ -10,7 +10,7 @@ import (
 	"studiora/internal/ports"
 )
 
-func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
+func TestVisitorListAdaptersDeclareActualRuntimeAndFallback(t *testing.T) {
 	src := vocabularySource(t)
 	src.Live = false
 	src.Kind = project.KindSite
@@ -24,19 +24,22 @@ func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			id := target.Info().ID
 			support := ports.CapabilityNone
-			if id == "html" {
+			switch id {
+			case "html":
 				support = ports.CapabilityNative
+			case "wordpress", "woocommerce":
+				support = ports.CapabilityEmulated
 			}
 			if !slices.ContainsFunc(target.Info().Capabilities, func(c ports.Capability) bool {
 				return c.Feature == "element.visitorList" && c.Support == support
 			}) {
 				t.Fatalf("%s has no explicit visitor-list support decision", id)
 			}
-			note := map[string]string{"wordpress": "visitor-list-native-fallback", "woocommerce": "visitor-list-native-fallback", "drupal": "visitor-list-theme-only"}[id]
+			note := map[string]string{"wordpress": "visitor-list-theme-runtime", "woocommerce": "visitor-list-theme-runtime", "drupal": "visitor-list-theme-only"}[id]
 			if note != "" && !slices.ContainsFunc(target.Compatibility(src), func(i design.Issue) bool {
 				return i.Code == note && strings.HasPrefix(i.Path, "page:")
 			}) {
-				t.Fatalf("%s must report the loss of visitor controls on the authored list", id)
+				t.Fatalf("%s must describe the authored list’s visitor behavior", id)
 			}
 			if id == "wordpress" || id == "woocommerce" {
 				bundles, err := target.Compile(src)
@@ -46,16 +49,14 @@ func TestVisitorListAdaptersDeclareActualFallback(t *testing.T) {
 				found := false
 				for _, bundle := range bundles {
 					for name, raw := range bundle.Files {
-						if strings.Contains(name, "visitor-list") || strings.Contains(string(raw), "data-studiora-visitor-list") {
-							t.Fatal("unsupported visitor controls shipped")
-						}
-						if strings.Contains(string(raw), "Native visitor row") {
+						if strings.HasSuffix(name, ".xml") && strings.Contains(string(raw), "Native visitor row") &&
+							strings.Contains(string(raw), "studiora-vlist-native") && strings.Contains(string(raw), "wp:list-item") {
 							found = true
 						}
 					}
 				}
-				if !found {
-					t.Fatal("native item disappeared instead of falling back")
+				if !found || len(bundles[0].Files[bundles[0].Root+"/studiora-visitor-list.php"]) == 0 {
+					t.Fatal("the editable WXR list or its generated local theme hook disappeared")
 				}
 			}
 		})
