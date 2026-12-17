@@ -1,0 +1,77 @@
+diff --git a/frontend/e2e/hero-composition.spec.ts b/frontend/e2e/hero-composition.spec.ts
+index 8b03202d136331f530ed268e0a11041bafde86f5..f04f0a9781c887bfd807e4f67afe656f277f63b2 100644
+--- a/frontend/e2e/hero-composition.spec.ts
++++ b/frontend/e2e/hero-composition.spec.ts
+@@ -253,8 +253,11 @@ test("a new Hero can open the cinematic gallery without uploading or inserting u
+   await category.selectOption("faq");
+   await expect(launch).toHaveCount(0);
+   await category.selectOption("hero");
++  await library.evaluate(dialog => dialog.setAttribute("data-focus-probe", "section-flow"));
+   await launch.press("Enter");
+   await expect(patterns.getByRole("button", { name: "Close", exact: true })).toBeFocused();
++  await expect(patterns).toHaveAttribute("data-focus-probe", "section-flow");
++  await expect(page.locator("dialog[open]")).toHaveCount(1);
+   const choose = patterns.getByRole("button", { name: /^Cinematic video/ });
+   await expect(choose).toBeVisible();
+   await expect(library).toBeHidden();
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 2c6925b94ab3926b4a022aeb44d946cabbde5a0c..4909e4c0ac24b8d0e7c3a2c8aa68de4747657d70 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -171,7 +171,7 @@ export function Studio(props: StudioProps) {
+   // postView shows a post template on the canvas with sample posts (S7).
+   const [postView, setPostViewState] = useState<PostView>("");
+   useEffect(() => setPostViewState(""), [pageId]);
+-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; dividerOriginal?: DNode; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
++  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; dividerOriginal?: DNode; sectionFlow?: true; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+   const [device, setDevice] = useState(1280);
+   const [zoom, setZoom] = useState<number | null>(null);
+   const [scale, setScale] = useState(1);
+@@ -1823,7 +1823,9 @@ export function Studio(props: StudioProps) {
+         {tool && (
+           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+           <ToolDialog
+-            key={tool.panel}
++            // Preserve the native modal and its original opener through the library handoff.
++            key={tool.sectionFlow ? "section-library" : tool.panel}
++            refocusClose={tool.sectionFlow}
+             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
+             size={["containers", "hero-patterns", "template-gallery", "section-library", "divider-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
+               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
+@@ -1917,7 +1919,7 @@ export function Studio(props: StudioProps) {
+                 trayBusy={trayBusy} onCommitTray={commitSectionTray}
+                 onOpenHeroPatterns={() => {
+                   if (!tool.section && tool.pageId && tool.pageId === page?.id)
+-                    setTool({ panel: "hero-patterns", pageId: tool.pageId });
++                    setTool({ panel: "hero-patterns", pageId: tool.pageId, sectionFlow: true });
+                 }} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
+                   const latest = docRef.current;
+                   if (trayWriting.current || !latest || !tool.pageId || tool.pageId !== page?.id) return false;
+diff --git a/frontend/src/studio/ToolDialog.tsx b/frontend/src/studio/ToolDialog.tsx
+index b2c22ef840bac7e9fb56ec09e5bbb0b893f3a1d2..c107c69df93efc0db49dcb7694bd637f68b92f30 100644
+--- a/frontend/src/studio/ToolDialog.tsx
++++ b/frontend/src/studio/ToolDialog.tsx
+@@ -1,4 +1,4 @@
+-import { createContext, useContext, useId, useState, type ReactNode } from "react";
++import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
+ import { createPortal } from "react-dom";
+ import { ModalSurface } from "../ModalSurface";
+ import { useText } from "../i18n/InterfaceLanguage";
+@@ -23,6 +23,7 @@ export function ToolDialog(props: {
+   icon?: IconName;
+   stable?: boolean;
+   focusId?: string;
++  refocusClose?: boolean;
+   onClose: () => void;
+   closeDisabled?: boolean;
+   status?: ReactNode;
+@@ -35,6 +36,9 @@ export function ToolDialog(props: {
+   const { text } = useText();
+   const hint = props.hint ?? (props.status ? text("tool.autosave") : undefined);
+   const label = text("common.close");
++  useLayoutEffect(() => {
++    if (props.refocusClose) document.getElementById(`${id}-close`)?.focus({ preventScroll: true });
++  }, [id, props.refocusClose]);
+   return (
+     <ModalSurface
+       className={`studio-tool-dialog studio-tool-${props.size ?? "standard"}${props.stable ? " studio-tool-stable" : ""}`}
