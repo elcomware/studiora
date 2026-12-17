@@ -291,6 +291,16 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
 		}},
+		design.Node{Type: design.NodeTable, Props: map[string]string{"anchor": "fresh-grid-converted-table", "header": "true"}, Children: []design.Node{
+			{Type: design.NodeTableRow, Children: []design.Node{
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Term"}},
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Meaning", "rich": "<em>Meaning</em>"}},
+			}},
+			{Type: design.NodeTableRow, Children: []design.Node{
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Élan"}},
+				{Type: design.NodeTableCell, Props: map[string]string{"text": "Impulse"}},
+			}},
+		}},
 		design.Node{Type: design.NodeTable, Props: map[string]string{"anchor": "fresh-spreadsheet-table", "header": "true"}, Children: []design.Node{
 			{Type: design.NodeTableRow, Children: []design.Node{
 				{Type: design.NodeTableCell, Props: map[string]string{"text": "Spreadsheet item"}},

@@ -62,6 +62,7 @@ export function NodeInspector(props: {
   onView: (patch: Partial<InspectorView>) => void;
   onChange: (doc: Doc, select?: string) => void;
   onDeleteColumn: (column: string) => void;
+  onGridDataConversion?: (path: string) => void;
   onGridGapGuide?: (value: GridGapGuide | null) => void;
 }) {
   const { doc, path } = props;
@@ -358,6 +359,7 @@ export function NodeInspector(props: {
                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
                     guidePath={path} guide={props.onGridGapGuide}
+                    onConvertData={props.onGridDataConversion ? () => props.onGridDataConversion?.(path) : undefined}
                     onGapChange={values => {
                       const latest = props.latestDoc();
                       if (!latest || !gridSizeOf(getNode(latest, path))) return;

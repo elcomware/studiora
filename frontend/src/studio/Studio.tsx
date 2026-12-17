@@ -25,6 +25,7 @@ import {
   getNode,
   insert,
   insertNear,
+  insertable,
   issuesAt,
   moveTo,
   type MovePosition,
@@ -36,6 +37,7 @@ import {
   sameNode,
   setProp,
   spec,
+  updateNode,
   type Doc,
   type DNode,
   type PostView,
@@ -64,6 +66,7 @@ import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
 const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
+const GridDataDialog = lazy(() => import("./GridDataDialog").then(({ GridDataDialog }) => ({ default: GridDataDialog })));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
 const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
@@ -987,6 +990,15 @@ export function Studio(props: StudioProps) {
   type MoveRevision = { design: Doc; view: string };
   const moveRevision = useRef<MoveRevision>();
   moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
+  const [gridDataRequest, setGridDataRequest] = useState<{ revision: MoveRevision; node: DNode; path: string; into: "table" | "grid" } | null>(null);
+  const openGridDataConversion = useCallback((path: string, into: "table" | "grid") => {
+    const revision = moveRevision.current;
+    const latest = docRef.current;
+    const node = latest && getNode(latest, path);
+    if (revision && node) setGridDataRequest({ revision, node, path, into });
+  }, []);
+  const gridDataStale = !!gridDataRequest && (gridDataRequest.revision.design !== moveRevision.current?.design ||
+    gridDataRequest.revision.view !== moveRevision.current.view);
   const [spreadsheetRequest, setSpreadsheetRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string } | null>(null);
   const openSpreadsheet = useCallback(() => {
     const revision = moveRevision.current;
@@ -1196,6 +1208,7 @@ export function Studio(props: StudioProps) {
           updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
         }
       },
+      openGridDataConversion,
       openSpreadsheet: insertionScope ? openSpreadsheet : undefined,
       clipboard: clip,
       copy: copySelection,
@@ -1208,7 +1221,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet, openGridDataConversion]);
 
   if (loadError)
     return (
@@ -1660,6 +1673,7 @@ export function Studio(props: StudioProps) {
                 view={inspectorView}
                 onView={updateInspectorView}
                 onDeleteColumn={deleteNode}
+                onGridDataConversion={path => openGridDataConversion(path, "table")}
                 onGridGapGuide={showInspector && !canvasFocus && inspectorView.tab === "layout" ? setGridGapGuide : undefined}
                 onChange={edit}
               />
@@ -1904,6 +1918,24 @@ export function Studio(props: StudioProps) {
           </ToolDialog>
           </Suspense>
         )}
+        {gridDataRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <GridDataDialog source={gridDataRequest.node} into={gridDataRequest.into} stale={gridDataStale}
+            onClose={() => setGridDataRequest(null)} onConvert={(node) => {
+              const latest = docRef.current, revision = moveRevision.current;
+              const { path } = gridDataRequest;
+              if (!latest || !revision || revision.design !== gridDataRequest.revision.design ||
+                revision.view !== gridDataRequest.revision.view || getNode(latest, path) !== gridDataRequest.node) return false;
+              const slot = parsePath(path);
+              if (!slot) return false;
+              const parentType = slot.indexes.length > 1 ? getNode(latest, parentOf(path))?.type : undefined;
+              if (!insertable(latest, slot.scope, parentType).some(option => option.type === node.type)) return false;
+              const next = updateNode(latest, path, () => node);
+              if (next === latest) return false;
+              edit(next, path);
+              setGridDataRequest(null);
+              return true;
+            }} />
+        </Suspense>}
         {spreadsheetRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <SpreadsheetPasteDialog stale={spreadsheetStale} onClose={() => setSpreadsheetRequest(null)} onInsert={(node) => {
             const latest = docRef.current;
