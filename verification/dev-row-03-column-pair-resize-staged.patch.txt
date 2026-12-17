@@ -1,0 +1,868 @@
+diff --git a/frontend/e2e/column-pair-resize.spec.ts b/frontend/e2e/column-pair-resize.spec.ts
+new file mode 100644
+index 0000000..a9c0974
+--- /dev/null
++++ b/frontend/e2e/column-pair-resize.spec.ts
+@@ -0,0 +1,169 @@
++import { expect, test, type Locator, type Page } from "@playwright/test";
++import axe from "axe-core";
++import type { AxeResults } from "axe-core";
++import { createProject } from "./fixtures/create-project";
++
++async function pickRow(page: Page, row: Locator) {
++  await row.scrollIntoViewIfNeeded();
++  const bounds = (await row.boundingBox())!;
++  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + Math.min(10, bounds.height / 2));
++}
++
++const sizes = (row: Locator) => row.locator(":scope > .column").evaluateAll(cells =>
++  cells.map(cell => Math.round(cell.getBoundingClientRect().width)));
++
++test("resizes a rendered column pair with no draft writes and keeps one undo", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Resize a native column pair");
++  const canvas = page.frameLocator("iframe.canvas");
++  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  await expect(row.locator(":scope > .column")).toHaveCount(2);
++  await pickRow(page, row);
++  const handle = page.getByRole("separator", { name: "Resize adjacent columns", exact: true });
++  await expect(handle).toBeVisible();
++  await expect(handle).toHaveAttribute("aria-valuenow", "50");
++  await page.evaluate(axe.source);
++  const violations = await handle.evaluate(async element => {
++    const runtime = (window as typeof window & { axe: { run: (element: Element) => Promise<AxeResults> } }).axe;
++    return (await runtime.run(element)).violations.map(violation => violation.id);
++  });
++  expect(violations).toEqual([]);
++  const original = await sizes(row);
++
++  let writes = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
++  });
++
++  const bounds = (await handle.boundingBox())!;
++  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
++  await page.mouse.move(x, y);
++  await page.mouse.down();
++  await page.mouse.move(x + 90, y, { steps: 6 });
++  await expect.poll(async () => (await sizes(row))[0]).toBeGreaterThan(original[0] + 35);
++  await expect(handle).not.toHaveAttribute("aria-valuenow", "50");
++  expect(writes).toBe(0);
++  await page.keyboard.press("Escape");
++  await page.mouse.up();
++  await expect.poll(() => sizes(row)).toEqual(original);
++  expect(writes).toBe(0);
++
++  await page.mouse.move(x, y);
++  await page.mouse.down();
++  await page.mouse.move(x - 75, y, { steps: 5 });
++  await page.mouse.up();
++  await expect.poll(async () => (await sizes(row))[0]).toBeLessThan(original[0] - 30);
++  const resized = await sizes(row);
++  expect(resized[0] + resized[1]).toBeCloseTo(original[0] + original[1], -1);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  expect(writes).toBe(1);
++
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect.poll(() => sizes(row)).toEqual(original);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect.poll(() => sizes(row)).toEqual(resized);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect.poll(() => sizes(row)).toEqual(resized);
++  await expect(row.getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++
++  const authored = await row.locator(":scope > .column").evaluateAll(cells => cells.map(cell =>
++    (cell as HTMLElement).style.getPropertyValue("--basis").trim(),
++  ));
++  expect(authored.every(value => /^\d+(?:\.\d+)?%$/.test(value))).toBe(true);
++  expect(authored.reduce((total, width) => total + parseFloat(width), 0)).toBeCloseTo(100);
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "resize-a-native-column-pair-html-site-0.1.0.zip" })).toBeVisible();
++  const visitorContext = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visitor = await visitorContext.newPage();
++    await visitor.goto("/__e2e__/column-pair-export/");
++    const rendered = visitor.locator(".content > .columns").filter({ hasText: "What we do" });
++    await expect(rendered).toBeVisible();
++    const applied = () => rendered.locator(":scope > .column").evaluateAll(cells => cells.map(cell =>
++      (cell as HTMLElement).style.getPropertyValue("--basis").trim(),
++    ));
++    await visitor.setViewportSize({ width: 1280, height: 900 });
++    expect(await applied()).toEqual(authored);
++    await expect(rendered).toHaveCSS("flex-direction", "row");
++    await visitor.setViewportSize({ width: 390, height: 900 });
++    expect(await applied()).toEqual(authored);
++    await expect(rendered).toHaveCSS("flex-direction", "column");
++    await expect(visitor.locator("[data-column-resize], [data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitorContext.close();
++  }
++});
++
++test("uses the visual RTL direction for keyboard editing and hides the handle on a mobile stack", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Resize columns with a keyboard");
++  const canvas = page.frameLocator("iframe.canvas");
++  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  await expect(row.locator(":scope > .column")).toHaveCount(2);
++  await pickRow(page, row);
++  await page.getByRole("tab", { name: "View", exact: true }).click();
++  await page.locator('[data-command="view-rtl"]').click();
++  const handle = page.getByRole("separator", { name: "Resize adjacent columns", exact: true });
++  await expect(handle).toBeVisible();
++  await expect(row).toHaveCSS("direction", "rtl");
++  await handle.press("Shift+ArrowLeft");
++  await expect(handle).toHaveAttribute("aria-valuenow", "55");
++  await handle.press("ArrowRight");
++  await expect(handle).toHaveAttribute("aria-valuenow", "54");
++  await page.locator('[data-command="view-device-mobile"]').click();
++  await expect(row).toHaveCSS("flex-direction", "column");
++  await expect(handle).toHaveCount(0);
++});
++
++test("drags a weighted pair without changing its neighbour and Alt bypasses the snap", async ({ page }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Resize weighted tracks");
++  const canvas = page.frameLocator("iframe.canvas");
++  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
++  await expect(row).toHaveCount(1);
++  await row.evaluate(el => (el as HTMLElement).click());
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
++  const cells = row.locator(":scope > .column");
++  await expect(cells).toHaveCount(3);
++  const original = await sizes(row);
++  await expect(cells.first()).toHaveAttribute("style", /--basis:\s*25%/);
++  const joint = page.locator('[data-column-resize="1"]');
++  await expect(joint).toBeVisible();
++  const b = (await joint.boundingBox())!;
++  const x = b.x + b.width / 2, y = b.y + b.height / 2;
++  // Move toward an equal local split (37.5% of the row per cell);
++  // the unselected cell already owns exactly 25% of the row.
++  const scale = Number(await page.locator("iframe.canvas").getAttribute("data-scale"));
++  const pairWidth = await cells.nth(1).evaluate(el =>
++    el.getBoundingClientRect().width + el.nextElementSibling!.getBoundingClientRect().width);
++  const dx = -0.165 * pairWidth * scale;
++  await page.mouse.move(x, y);
++  await page.mouse.down();
++  await page.mouse.move(x + dx, y, { steps: 5 });
++  await expect(joint).toHaveAttribute("aria-valuenow", "37.5");
++  const preview = await sizes(row);
++  expect(preview[0]).toBe(original[0]);
++  expect(preview[1]).toBeLessThan(original[1]);
++  expect(preview[2]).toBeGreaterThan(original[2]);
++  await page.keyboard.down("Alt");
++  await page.mouse.move(x + dx + 2, y);
++  await expect(joint).not.toHaveAttribute("aria-valuenow", "37.5");
++  await page.mouse.up();
++  await page.keyboard.up("Alt");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await expect(cells.first()).toHaveAttribute("style", /--basis:\s*25%/);
++  const widths = await cells.evaluateAll(nodes => nodes.map(el => parseFloat((el as HTMLElement).style.getPropertyValue("--basis"))));
++  expect(widths[1]).not.toBe(37.5);
++  expect(widths[1] + widths[2]).toBeCloseTo(75, 3);
++  expect((await sizes(row))[0]).toBe(original[0]);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 336bb39..62f324a 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -85,6 +85,13 @@ assert.match(postID, /^\d+$/);
+       assert.deepEqual(widths, [1200, 1200]);
+ 
+     };
++    const assertResizedPair = async (firstText) => {
++      const row = visitor.locator("#fresh-resized-column-pair.wp-block-columns");
++      await row.waitFor({ state: "visible" });
++      const columns = await row.locator(":scope > .wp-block-column").evaluateAll(cells =>
++        cells.map(cell => [cell.style.flexBasis, cell.textContent.trim()]));
++      assert.deepEqual(columns, [["25%", "Unchanged native neighbour"], ["46%", firstText], ["29%", "Second locally resized column"]]);
++    };
+     const assertNativeFadeRule = async () => {
+       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
+       await fade.waitFor({state: "visible"});
+@@ -114,6 +121,7 @@ assert.match(postID, /^\d+$/);
+     await assertNativeColumnSeparators("Second separator column");
+     await assertInsertedColumn("After empty native column");
+     await assertAdjacentRows("Original left row content");
++    await assertResizedPair("First locally resized column");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+@@ -277,6 +285,15 @@ assert.match(postID, /^\d+$/);
+         throw Error("Adjacent rows did not import as a native vertical Group with both editable Columns blocks");
+       }
+       actions.updateBlockAttributes(authoredRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited left row content") });
++      const resized = store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-resized-column-pair");
++      const resizedCells = resized?.innerBlocks ?? [];
++      if (!resized?.isValid || resizedCells.length !== 3 ||
++          !resizedCells.every((cell, index) => cell.name === "core/column" && cell.isValid &&
++            cell.attributes.width === ["25%", "46%", "29%"][index] && cell.innerBlocks[0]?.name === "core/paragraph")) {
++        throw Error("Resized pair and its unchanged neighbour did not import as valid native Columns widths");
++      }
++      actions.updateBlockAttributes(resizedCells[1].innerBlocks[0].clientId, { content: rich("Edited first resized column") });
++
+ 
+ 
+       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
+@@ -338,6 +355,13 @@ assert.match(postID, /^\d+$/);
+             words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
+             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
+         })(),
++        resizedPair: (() => {
++          const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-resized-column-pair");
++          const cells = row?.innerBlocks ?? [];
++          return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
++            widths: cells.map(cell => cell.attributes.width),
++            copy: cells.map(cell => html(cell.innerBlocks[0]?.attributes.content)) };
++        })(),
+         addedRow: (() => {
+           const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-adjacent-row-stack");
+           const rows = stack?.innerBlocks ?? [];
+@@ -397,6 +421,7 @@ assert.match(postID, /^\d+$/);
+       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
+       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
+       dividers: { valid: true, caption: "Edited native divider caption" },
++      resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
+       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
+@@ -412,6 +437,8 @@ assert.match(postID, /^\d+$/);
+     await assertNativeColumnSeparators("Edited second separator column");
+     await assertInsertedColumn("Edited after empty native column");
+     await assertAdjacentRows("Edited left row content");
++    await assertResizedPair("Edited first resized column");
++    console.log("Stock WordPress kept the resized native column pair and the unchanged neighbouring width before and after save.");
+     console.log("Stock WordPress kept the adjacent rows in one native vertical Group, with the original anchor, wide width and two empty cells, before and after save.");
+     console.log("Stock WordPress kept the inserted empty native Column, its neighbours and their widths before and after save.");
+     await assertNativeFadeRule();
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 2d52f47..794c06b 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -3,6 +3,7 @@ import type { InterfaceLocale } from "./messages";
+ // Ribbon descriptors keep stable IDs and their English search vocabulary.
+ // These captions are app-owned UI labels, never names from the project.
+ const captions: Record<string, string> = {
++  "Resize adjacent columns": "Redimensionner les colonnes adjacentes",
+   "Add row above": "Ajouter une rangée au-dessus",
+   "Add row below": "Ajouter une rangée en dessous",
+   "Stack of rows": "Pile de rangées",
+diff --git a/frontend/src/studio/Canvas.tsx b/frontend/src/studio/Canvas.tsx
+index 12bcdd6..9a09f99 100644
+--- a/frontend/src/studio/Canvas.tsx
++++ b/frontend/src/studio/Canvas.tsx
+@@ -1,3 +1,5 @@
++import { ColumnPairHandles } from "./ColumnPairHandles";
++import type { PairPlan } from "./columnPairResize";
+ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
+ import { unfinishedMediaMessage } from "./unfinishedMedia";
+ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+@@ -82,6 +84,7 @@ export function Canvas(props: {
+   onAddAt?: (path: string) => void;
+   onAddColumn?: (path: string, side: ColumnSide) => void;
+   onAddRow?: (path: string, side: RowSide) => void;
++  onResizeColumns?: (plan: PairPlan, width: number) => void;
+   onDeleteAt?: (path: string) => void;
+   onMoveAt?: (path: string, displayed?: Doc) => void;
+   dragMove?: DragMove;
+@@ -122,6 +125,7 @@ export function Canvas(props: {
+   const originalDirection = useRef("");
+   const appliedView = useRef<CanvasDraft>();
+   const requestColumnEdges = useRef<(() => void) | undefined>();
++  const requestPairHandles = useRef<(() => void) | undefined>();
+   const continueListWriting = useRef("");
+   const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
+   const writingRef = useRef(writing);
+@@ -401,6 +405,7 @@ export function Canvas(props: {
+         revealNext.current = false;
+         requestMeasure.current?.();
+         requestColumnEdges.current?.();
++        requestPairHandles.current?.();
+         track();
+         setFailed(null);
+         setReady(true);
+@@ -547,6 +552,7 @@ export function Canvas(props: {
+     if (!displayedDesign() || !writingRef.current.finish()) return;
+     props.onAddColumn?.(path, side);
+   };
++  const resizeRow = props.onResizeColumns && rowOf(design, props.selected);
+   const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
+   return (
+     <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
+@@ -714,6 +720,10 @@ export function Canvas(props: {
+               <ColumnEdgeActions doc={document} path={selectedColumn} scale={scale} fresh={() => !!displayedDesign()}
+                 queueMeasure={requestColumnEdges} onAdd={addColumn} />
+             )}
++            {!props.previewOnly && ready && document && resizeRow && !context && !writing.active && props.onResizeColumns && (
++              <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
++                scale={scale} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
++            )}
+             {ready && document && context && context.path === props.selected && (
+               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
+                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
+diff --git a/frontend/src/studio/ColumnPairHandles.tsx b/frontend/src/studio/ColumnPairHandles.tsx
+new file mode 100644
+index 0000000..fa23fdc
+--- /dev/null
++++ b/frontend/src/studio/ColumnPairHandles.tsx
+@@ -0,0 +1,193 @@
++import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { dragColumnPair, measurePair, planColumnPair, stepColumnPair, type PairFrame, type PairPlan } from "./columnPairResize";
++import { columnSelectionAt } from "./columnSelection";
++import type { Doc } from "./doc";
++import "./column-pair-handles.css";
++
++type Joint = { plan: PairPlan; frame: PairFrame; elements: [HTMLElement, HTMLElement]; y: number };
++type Gesture = {
++  joint: Joint;
++  handle: HTMLDivElement;
++  id: number;
++  x: number;
++  value: number;
++  restore: () => void;
++};
++
++const basis = "--basis";
++
++function retainBasis(elements: Joint["elements"]): () => void {
++  const old = elements.map(node => ({
++    node, value: node.style.getPropertyValue(basis), priority: node.style.getPropertyPriority(basis),
++    inline: node.hasAttribute("style"),
++  }));
++  return () => {
++    for (const { node, value, priority, inline } of old) {
++      if (value) node.style.setProperty(basis, value, priority);
++      else node.style.removeProperty(basis);
++      if (!inline && !node.style.length) node.removeAttribute("style");
++    }
++  };
++}
++
++export function ColumnPairHandles({ doc, design, rowPath, selection, scale, refresh, fresh, commit }: {
++  doc: Document;
++  design: Doc;
++  rowPath: string;
++  selection: string;
++  scale: number;
++  refresh: MutableRefObject<(() => void) | undefined>;
++  fresh: () => boolean;
++  commit: (plan: PairPlan, width: number) => void;
++}) {
++  const { caption, number, text } = useText();
++  const [joints, setJoints] = useState<Joint[]>([]);
++  const [preview, setPreview] = useState<{ boundary: number; first: number }>();
++  const gesture = useRef<Gesture>();
++  const current = useRef({ fresh, commit });
++  current.current = { fresh, commit };
++
++  const finish = (apply: boolean) => {
++    const drag = gesture.current;
++    if (!drag) return;
++    gesture.current = undefined;
++    drag.restore();
++    if (drag.handle.hasPointerCapture(drag.id)) drag.handle.releasePointerCapture(drag.id);
++    setPreview(undefined);
++    refresh.current?.();
++    if (apply && drag.value !== drag.joint.plan.first && current.current.fresh())
++      current.current.commit(drag.joint.plan, drag.value);
++  };
++
++  useLayoutEffect(() => {
++    const view = doc.defaultView;
++    if (!view) return;
++    let row: HTMLElement | null = null;
++    let observed: HTMLElement[] = [];
++    let raf = 0;
++    const resize = new ResizeObserver(queue);
++    const attributes = new MutationObserver(queue);
++    const selected = columnSelectionAt(design, selection);
++    const selectedIndex = selected ? Number(selected.slice(selected.lastIndexOf("/") + 1)) : -1;
++
++    function scan() {
++      raf = 0;
++      const nextRow = current.current.fresh() ? doc.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(rowPath)}"]`) : null;
++      const children = nextRow ? [...nextRow.querySelectorAll<HTMLElement>(":scope > .column[data-studiora]")] : [];
++      if (nextRow !== row || children.length !== observed.length || children.some((node, i) => node !== observed[i])) {
++        if (gesture.current) finish(false);
++        resize.disconnect();
++        attributes.disconnect();
++        row = nextRow;
++        observed = children;
++        if (row) {
++          resize.observe(row);
++          for (const child of observed) resize.observe(child);
++          attributes.observe(row, { attributes: true, attributeFilter: ["dir", "class", "style"] });
++          attributes.observe(doc.documentElement, { attributes: true, attributeFilter: ["dir"] });
++        }
++      }
++
++      const next: Joint[] = [];
++      if (row && view) {
++        const { flexDirection, direction } = view.getComputedStyle(row);
++        const { clientWidth, clientHeight } = doc.documentElement;
++        if (flexDirection === "row") {
++          for (let i = 0; i < observed.length - 1; i++) {
++            if (selectedIndex >= 0 && selectedIndex !== i && selectedIndex !== i + 1) continue;
++            const a = observed[i], b = observed[i + 1];
++            if (a.dataset.studiora !== `${rowPath}/${i}` || b.dataset.studiora !== `${rowPath}/${i + 1}`) continue;
++            const plan = planColumnPair(design, rowPath, i);
++            if (!plan) continue;
++            // Keep the pointer's original conversion for the whole drag.
++            // Track live separator coordinates for the editor overlay only.
++            const frame = measurePair(plan, a.getBoundingClientRect(), b.getBoundingClientRect(),
++              direction === "rtl" ? "rtl" : "ltr", scale);
++            if (!frame || frame.boundary * scale < 14 || (clientWidth - frame.boundary) * scale < 14) continue;
++            const top = Math.max(0, frame.top), bottom = Math.min(clientHeight, frame.bottom);
++            if (bottom - top < 12) continue;
++            const y = Math.max(15, Math.min(clientHeight * scale - 15, (top + Math.min(16, (bottom - top) / 4)) * scale));
++            next.push({ plan, frame, elements: [a, b], y });
++          }
++        }
++      }
++      const drag = gesture.current;
++      if (drag && !next.some(joint => joint.plan.boundary === drag.joint.plan.boundary &&
++          joint.frame.direction === drag.joint.frame.direction)) finish(false);
++      setJoints(next);
++    }
++    function queue() {
++      if (!raf) raf = requestAnimationFrame(scan);
++    }
++    const cancelOnWindowChange = () => { finish(false); queue(); };
++    refresh.current = queue;
++    view.addEventListener("scroll", queue, { passive: true });
++    view.addEventListener("resize", cancelOnWindowChange);
++    window.addEventListener("blur", cancelOnWindowChange);
++    queue();
++    return () => {
++      refresh.current = undefined;
++      finish(false);
++      if (raf) cancelAnimationFrame(raf);
++      resize.disconnect();
++      attributes.disconnect();
++      view.removeEventListener("scroll", queue);
++      view.removeEventListener("resize", cancelOnWindowChange);
++      window.removeEventListener("blur", cancelOnWindowChange);
++    };
++  }, [doc, design, rowPath, selection, scale, refresh]);
++
++  return joints.map(joint => {
++    const { plan, frame, elements, y } = joint;
++    const first = preview?.boundary === plan.boundary ? preview.first : plan.first;
++    const shares = [first, plan.total - first].map(value => `${number.format(value / 1000)}%`);
++    const label = caption("Resize adjacent columns");
++    return <div key={plan.boundary} role="separator" tabIndex={0} aria-label={label}
++      aria-orientation="vertical" aria-valuemin={frame.minimum / 1000} aria-valuemax={frame.maximum / 1000}
++      aria-valuenow={first / 1000}
++      aria-valuetext={shares.map((value, i) => `${text("columnRemove.numbered", { number: number.format(plan.boundary + i + 1) })}: ${value}`).join(", ")}
++      className="column-pair-handle" data-column-resize={plan.boundary} data-resizing={preview?.boundary === plan.boundary || undefined}
++      style={{ left: frame.boundary * scale, top: y }}
++      onPointerDown={event => {
++        if (event.button !== 0 || gesture.current || !current.current.fresh()) return;
++        event.preventDefault();
++        const handle = event.currentTarget;
++        handle.focus({ preventScroll: true });
++        handle.setPointerCapture(event.pointerId);
++        gesture.current = { joint, handle, id: event.pointerId, x: event.clientX, value: plan.first, restore: retainBasis(elements) };
++      }}
++      onPointerMove={event => {
++        const drag = gesture.current;
++        if (!drag || drag.id !== event.pointerId) return;
++        if (!current.current.fresh()) { finish(false); return; }
++        const value = dragColumnPair(drag.joint.plan, drag.joint.frame, event.clientX - drag.x, event.altKey);
++        if (drag.value === value) return;
++        drag.value = value;
++        drag.joint.elements[0].style.setProperty(basis, `${value / 1000}%`);
++        drag.joint.elements[1].style.setProperty(basis, `${(drag.joint.plan.total - value) / 1000}%`);
++        setPreview({ boundary: drag.joint.plan.boundary, first: value });
++        refresh.current?.();
++      }}
++      onPointerUp={event => { if (gesture.current?.id === event.pointerId) finish(true); }}
++      onPointerCancel={event => { if (gesture.current?.id === event.pointerId) finish(false); }}
++      onLostPointerCapture={event => { if (gesture.current?.id === event.pointerId) finish(false); }}
++      onKeyDown={event => {
++        if (event.key === "Escape" && gesture.current) {
++          event.preventDefault();
++          event.stopPropagation();
++          finish(false);
++          return;
++        }
++        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
++        event.preventDefault();
++        event.stopPropagation();
++        if (!event.repeat && !gesture.current && current.current.fresh()) {
++          const next = stepColumnPair(plan, frame, plan.first, event.key, event.shiftKey);
++          if (next !== plan.first) current.current.commit(plan, next);
++        }
++      }}>
++      <span className="column-pair-value" aria-hidden="true">{shares.join(" / ")}</span>
++    </div>;
++  });
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 36de545..d1fc45c 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1,3 +1,4 @@
++import type { PairPlan } from "./columnPairResize";
+ import { changeListLevel } from "./listEditing";
+ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import brandMark from "../assets/studiora-mark.png";
+@@ -774,6 +775,17 @@ export function Studio(props: StudioProps) {
+     show({ ...future[0], revision: cur.revision });
+   }, [future, show]);
+ 
++  const resizeColumns = useCallback(async (plan: PairPlan, width: number) => {
++    try {
++      const { commitColumnPair } = await import("./columnPairResize");
++      const current = docRef.current;
++      const next = current && commitColumnPair(current, plan, width);
++      if (next) edit(next);
++    } catch (cause) {
++      setMessage(errorMessage(cause));
++    }
++  }, [edit]);
++
+   const addingLayout = useRef(false);
+   const addColumnAt = useCallback(async (path: string, side: ColumnSide) => {
+     const current = docRef.current;
+@@ -1432,6 +1444,7 @@ export function Studio(props: StudioProps) {
+                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
+                 onAddColumn={addColumnAt}
+                 onAddRow={addRowAt}
++                onResizeColumns={resizeColumns}
+                 onDeleteAt={deleteNode}
+                 onMoveAt={openMove}
+                 dragMove={dragMove}
+diff --git a/frontend/src/studio/column-pair-handles.css b/frontend/src/studio/column-pair-handles.css
+new file mode 100644
+index 0000000..258b756
+--- /dev/null
++++ b/frontend/src/studio/column-pair-handles.css
+@@ -0,0 +1,40 @@
++.column-pair-handle {
++  position: absolute;
++  z-index: 4;
++  translate: -50% -50%;
++  inline-size: 24px;
++  block-size: 28px;
++  border-radius: 3px;
++  cursor: col-resize;
++  touch-action: none;
++  user-select: none;
++}
++.column-pair-handle::before {
++  position: absolute;
++  content: "";
++  inset: 2px calc(50% - 2px);
++  border-radius: 3px;
++  background: var(--accent);
++  box-shadow: 0 0 0 1px var(--surface);
++}
++.column-pair-handle:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: -2px;
++}
++.column-pair-value {
++  position: absolute;
++  inset-block-end: 100%;
++  left: 50%;
++  translate: -50% 0;
++  z-index: 1;
++  visibility: hidden;
++  white-space: nowrap;
++  padding: 3px 6px;
++  border: 1px solid var(--line);
++  border-radius: 3px;
++  background: var(--surface);
++  color: var(--text);
++  font: 11px/1.2 system-ui, sans-serif;
++  pointer-events: none;
++}
++.column-pair-handle:is(:hover,:focus-visible,[data-resizing]) .column-pair-value { visibility: visible; }
+diff --git a/frontend/src/studio/columnPairResize.test.ts b/frontend/src/studio/columnPairResize.test.ts
+new file mode 100644
+index 0000000..e1f499a
+--- /dev/null
++++ b/frontend/src/studio/columnPairResize.test.ts
+@@ -0,0 +1,99 @@
++import starter from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import { getNode, insert, setProp, type DNode, type Doc } from "./doc";
++import { measurePair, planColumnPair, dragColumnPair, stepColumnPair, commitColumnPair } from "./columnPairResize";
++
++const doc = (): Doc => JSON.parse(starter);
++const fixture = (widths: string[], extras: Record<string, string> = {}) => insert(doc(), "page:about", {
++  type: "columns", props: { anchor: "retained-row", gap: "24px", ...extras },
++  children: widths.map((width, i): DNode => ({
++    type: "column", props: { anchor: `old-cell-${i}`, ...(width ? { width } : {}) },
++    children: [{ type: "paragraph", props: { text: `Copy ${i}` } }],
++  })),
++})!;
++
++const ltr = [{ left: 20, right: 220, top: 40, bottom: 220 }, { left: 244, right: 544, top: 40, bottom: 220 }] as const;
++const rtl = [ltr[1], ltr[0]] as const;
++
++describe("adjacent column resizing", () => {
++  it("changes one pair in a proportional row and preserves older authored widths, content and sibling identity", () => {
++    const f = fixture(["25.000%", "50%", "25%"]);
++    const original = getNode(f.doc, f.path)!;
++    const plan = planColumnPair(f.doc, f.path, 1)!;
++    expect([plan.first, plan.total, plan.prefix]).toEqual([50000, 75000, 25000]);
++    const next = commitColumnPair(f.doc, plan, 46000)!;
++    const row = getNode(next, f.path)!;
++    expect(row.props).toEqual(original.props);
++    expect(row.children?.map(c => c.props?.width)).toEqual(["25.000%", "46%", "29%"]);
++    expect(row.children?.map(c => c.props?.anchor)).toEqual(["old-cell-0", "old-cell-1", "old-cell-2"]);
++    expect(row.children?.map(c => c.children?.[0]?.props?.text)).toEqual(["Copy 0", "Copy 1", "Copy 2"]);
++    expect(row.children?.[0]).toBe(original.children?.[0]);
++    expect(getNode(f.doc, f.path)?.children?.[1].props?.width).toBe("50%");
++  });
++
++  it("treats exactly two automatic columns as equal without a write until a user changes the split", () => {
++    const f = fixture(["", ""]);
++    const plan = planColumnPair(f.doc, f.path, 0)!;
++    expect([plan.first, plan.total]).toEqual([50000, 100000]);
++    expect(commitColumnPair(f.doc, plan, 50000)).toBeNull();
++    expect(getNode(commitColumnPair(f.doc, plan, 55000)!, f.path)?.children?.map(c => c.props?.width)).toEqual(["55%", "45%"]);
++  });
++
++  it.each([
++    ["", "", ""], ["40%", "", "25%"], ["240px", "60%"], ["0%", "100%"], ["38%", "48%"],
++  ])("never silently normalizes unsupported widths %j", (...widths: string[]) => {
++    const f = fixture(widths);
++    expect(planColumnPair(f.doc, f.path, 0)).toBeNull();
++  });
++
++  it("does not act on a stale row or invalid position even with a previous drag plan", () => {
++    const f = fixture(["66.66%", "33.33%"]);
++    const plan = planColumnPair(f.doc, f.path, 0)!;
++    expect(plan.total).toBe(99990);
++    expect(planColumnPair(f.doc, `${f.path}/`, 0)).toBeNull();
++    expect(planColumnPair(f.doc, f.path, 1)).toBeNull();
++    expect(commitColumnPair(setProp(f.doc, `${f.path}/0/0`, "text", "later edit"), plan, 40000)).toBeNull();
++    expect(commitColumnPair(f.doc, plan, 99990)).toBeNull();
++    expect(commitColumnPair(f.doc, plan, Number.NaN)).toBeNull();
++  });
++
++  it("uses the two rendered widths, not the gap, and follows visual RTL while source order stays fixed", () => {
++    const f = fixture(["25%", "50%", "25%"]);
++    const plan = planColumnPair(f.doc, f.path, 1)!;
++    const normal = measurePair(plan, ltr[0], ltr[1], "ltr", 0.8)!;
++    const reverse = measurePair(plan, rtl[0], rtl[1], "rtl", 0.8)!;
++    expect([normal.span, normal.boundary, reverse.span, reverse.boundary]).toEqual([500, 232, 500, 232]);
++    expect(dragColumnPair(plan, normal, 40, true)).toBe(57500);
++    expect(dragColumnPair(plan, reverse, 40, true)).toBe(42500);
++    expect(stepColumnPair(plan, normal, 50000, "ArrowLeft")).toBe(49000);
++    expect(stepColumnPair(plan, reverse, 50000, "ArrowLeft", true)).toBe(55000);
++  });
++
++  it("snaps near twelfths and common local splits but Alt keeps a precise drag", () => {
++    const f = fixture(["50%", "50%"]);
++    const plan = planColumnPair(f.doc, f.path, 0)!;
++    const frame = measurePair(plan, ltr[0], ltr[1], "ltr", 1)!;
++    // 80px is 16 points in 500px: nearby grid snap is 66 2/3%.
++    expect(dragColumnPair(plan, frame, 80, false)).toBe(66667);
++    expect(dragColumnPair(plan, frame, 80, true)).toBe(66000);
++    const weighted = fixture(["25%", "50%", "25%"]);
++    const narrow = planColumnPair(weighted.doc, weighted.path, 1)!;
++    const local = measurePair(narrow, ltr[0], ltr[1], "ltr", 1)!;
++    expect(dragColumnPair(narrow, local, -81, false)).toBe(37500);
++    expect(dragColumnPair(narrow, local, -81, true)).toBe(37850);
++    expect(dragColumnPair(narrow, local, 0, false)).toBe(50000);
++  });
++
++  it("clamps both columns to a visible minimum and rejects overlaps or a mobile stack", () => {
++    const f = fixture(["50%", "50%"]);
++    const plan = planColumnPair(f.doc, f.path, 0)!;
++    const frame = measurePair(plan, ltr[0], ltr[1], "ltr", 1)!;
++    expect([frame.minimum, frame.maximum]).toEqual([9600, 90400]);
++    expect(dragColumnPair(plan, frame, -10000, true)).toBe(9600);
++    expect(stepColumnPair(plan, frame, 50000, "End")).toBe(90400);
++    expect(measurePair(plan, ltr[0], { ...ltr[0], top: 250, bottom: 420 }, "ltr", 1)).toBeNull();
++    expect(measurePair(plan, ltr[0], { ...ltr[1], left: 200 }, "ltr", 1)).toBeNull();
++    const sliver = { left: 0, right: 39, top: 20, bottom: 220 };
++    expect(measurePair(plan, sliver, { ...sliver, left: 51, right: 90 }, "ltr", 1)).toBeNull();
++  });
++});
+diff --git a/frontend/src/studio/columnPairResize.ts b/frontend/src/studio/columnPairResize.ts
+new file mode 100644
+index 0000000..e7c4c15
+--- /dev/null
++++ b/frontend/src/studio/columnPairResize.ts
+@@ -0,0 +1,121 @@
++import { maxColumns } from "./columnWidths";
++import { formatPath, getNode, parsePath, sameNode, updateNode, type DNode, type Doc } from "./doc";
++
++const ROW = 100_000; // thousandths of a percent
++const MIN_TRACK = 48; // canvas CSS pixels
++const SNAP_RADIUS = 6; // visible, host-space pixels
++
++export type PairPlan = {
++  path: string;
++  original: DNode;
++  boundary: number;
++  prefix: number;
++  first: number;
++  total: number;
++};
++type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
++export type PairFrame = {
++  span: number;
++  boundary: number;
++  top: number;
++  bottom: number;
++  direction: 1 | -1;
++  scale: number;
++  minimum: number;
++  maximum: number;
++};
++
++function percentageUnits(width: string): number {
++  const match = /^(\d{1,3})(?:\.(\d{1,3}))?%$/.exec(width);
++  if (!match) return NaN;
++  return Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
++}
++
++function needsWidthReview(node: DNode): boolean {
++  return Object.entries(node.props ?? {}).some(([key, value]) => !!value &&
++    (/^(?:advancedCss|boxWidth|minWidth|maxWidth|position|hidden)(?:@|$)/.test(key) || key.startsWith("width@")));
++}
++
++// A normal two-cell row can express its implicit 50/50 with no siblings
++// affected. More automatic cells, mixed units and author CSS are not
++// silently converted just because the pointer crossed one boundary.
++export function planColumnPair(doc: Doc, path: string, boundary: number): PairPlan | null {
++  const p = parsePath(path);
++  if (!p || p.scope !== "page" || formatPath(p) !== path || doc.site?.customCss?.trim()) return null;
++  const original = getNode(doc, path);
++  const cells = original?.children;
++  if (original?.type !== "columns" || !cells || cells.length < 2 || cells.length > maxColumns ||
++      !Number.isInteger(boundary) || boundary < 0 || boundary >= cells.length - 1 ||
++      needsWidthReview(original) || cells.some(cell => cell.type !== "column" || needsWidthReview(cell))) return null;
++
++  const widths = cells.map(cell => cell.props?.width ?? "");
++  const values = widths.length === 2 && widths.every(width => width === "") ? [ROW / 2, ROW / 2] : widths.map(percentageUnits);
++  if (values.some(width => !Number.isFinite(width) || width <= 0 || width > ROW) ||
++      Math.abs(values.reduce((a, b) => a + b, 0) - ROW) > 10) return null;
++
++  return {
++    path, original, boundary, first: values[boundary],
++    prefix: values.slice(0, boundary).reduce((a, b) => a + b, 0),
++    total: values[boundary] + values[boundary + 1],
++  };
++}
++
++// Use measured CSS pixels. The gap does not resize either neighbour. A
++// stacked, hidden, overlapped or too-small pair has no useful handle.
++export function measurePair(plan: PairPlan, a: Box, b: Box, direction: "ltr" | "rtl", scale: number): PairFrame | null {
++  const top = Math.max(a.top, b.top);
++  const bottom = Math.min(a.bottom, b.bottom);
++  const span = a.right - a.left + b.right - b.left;
++  const before = direction === "rtl" ? b.right : a.right;
++  const after = direction === "rtl" ? a.left : b.left;
++  if (![top, bottom, span, scale, before, after].every(Number.isFinite) ||
++      bottom - top < 16 || a.right <= a.left || b.right <= b.left || span <= MIN_TRACK * 2 || scale <= 0 || before > after + 1) return null;
++  const minimum = Math.max(1, Math.ceil(plan.total * MIN_TRACK / span));
++  const maximum = plan.total - minimum;
++  // Don't start a gesture from a value the first small motion would make jump.
++  if (minimum >= maximum || plan.first < minimum || plan.first > maximum) return null;
++  return { span, boundary: (before + after) / 2, top, bottom, scale, direction: direction === "rtl" ? -1 : 1, minimum, maximum };
++}
++
++const bound = (value: number, { minimum, maximum }: PairFrame) => Math.max(minimum, Math.min(maximum, Math.round(value)));
++
++export function dragColumnPair(plan: PairPlan, frame: PairFrame, dx: number, unsnapped: boolean): number {
++  if (!Number.isFinite(dx) || dx === 0) return plan.first;
++  const value = bound(plan.first + dx * frame.direction / frame.scale * plan.total / frame.span, frame);
++  if (unsnapped) return value;
++  const candidates = [
++    ...[1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4].map(ratio => Math.round(plan.total * ratio)),
++    ...Array.from({ length: 11 }, (_, i) => Math.round(ROW * (i + 1) / 12) - plan.prefix),
++  ];
++  let distance = SNAP_RADIUS;
++  let closest = value;
++  for (const point of candidates) {
++    if (point < frame.minimum || point > frame.maximum) continue;
++    const pixels = Math.abs(point - value) / plan.total * frame.span * frame.scale;
++    if (pixels <= distance) { closest = point; distance = pixels; }
++  }
++  return closest;
++}
++
++export function stepColumnPair(_: PairPlan, frame: PairFrame, value: number, key: string, coarse = false): number {
++  if (key === "Home") return frame.minimum;
++  if (key === "End") return frame.maximum;
++  if (key !== "ArrowLeft" && key !== "ArrowRight") return value;
++  const side = key === "ArrowRight" ? 1 : -1;
++  return bound(value + side * frame.direction * (coarse ? 5_000 : 1_000), frame);
++}
++
++export function commitColumnPair(doc: Doc, plan: PairPlan, first: number): Doc | null {
++  if (!Number.isInteger(first) || first < 1 || first >= plan.total || first === plan.first ||
++      !sameNode(getNode(doc, plan.path), plan.original)) return null;
++  // Revalidate the full target before changing the current editor document.
++  const current = planColumnPair(doc, plan.path, plan.boundary);
++  if (!current || current.total !== plan.total || current.first !== plan.first) return null;
++  return updateNode(doc, plan.path, row => ({
++    ...row,
++    children: row.children!.map((cell, index) => {
++      const width = index === plan.boundary ? first : index === plan.boundary + 1 ? plan.total - first : undefined;
++      return width === undefined ? cell : { ...cell, props: { ...cell.props, width: `${width / 1000}%` } };
++    }),
++  }));
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 23ac8c3..f982252 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -129,6 +129,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
++	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 25e4a32..e13bae8 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -244,6 +244,17 @@ func portableContent(d *design.Document) []string {
+ 				{Type: design.NodeColumn},
+ 			}},
+ 		}},
++		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-resized-column-pair"}, Children: []design.Node{
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Unchanged native neighbour"}},
++			}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "46%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "First locally resized column"}},
++			}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "29%"}, Children: []design.Node{
++				{Type: design.NodeParagraph, Props: map[string]string{"text": "Second locally resized column"}},
++			}},
++		}},
+ 		design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
+ 		}, Children: []design.Node{
