@@ -1,0 +1,959 @@
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 0290681..0beb8eb 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -648,6 +648,22 @@ Static HTML and WordPress/WooCommerce keep the native List Item with the
+ single override class; the Drupal theme reports the authored-page omission.
+ A project that has used the option stays on schema 5 when it is cleared.
+ 
++Schema 9 protects the optional `menuDisplay: "resources"` preference on
++a Menu node. Default Navigation keeps its existing orientation, overlay,
++and submenu behavior. Resource links read the selected authored menu at
++render/export time, retaining native link order, nested lists and known
++icons, with the outside-site cue only for a distinct known declared
++website origin. Unknown origin never gets an external cue. Unpublished
++destinations are omitted without losing surviving linked descendants.
++Switching back restores the saved navigation controls.
++
++Static HTML and the Studio canvas carry the styling and keyboard cues.
++WordPress/WooCommerce emit a plain editable native list snapshot; later
++edits to destination navigation do not resync that list. Re-export from
++Studio after changing the source menu. Drupal theme export does not
++install the authored resource list. File/folder and collection providers
++are separate from this menu-only mode.
++
+ Schema 8 protects the optional `listSteps` preference on a List
+ (`circle`, `square`, `large`). It decorates an ordered sequence only;
+ the browser still owns the native counter and the design keeps authored
+diff --git a/frontend/e2e/resource-menu.spec.ts b/frontend/e2e/resource-menu.spec.ts
+new file mode 100644
+index 0000000..2955c75
+--- /dev/null
++++ b/frontend/e2e/resource-menu.spec.ts
+@@ -0,0 +1,71 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { Doc } from "../src/studio/doc";
++
++test("binds resource links to the selected menu without changing the normal menu", async ({page,browser,baseURL})=>{
++  await page.setViewportSize({width:1540,height:940});
++  await page.goto("/");
++  await createProject(page,"Resource menu proof");
++  const id=new URL(page.url()).searchParams.get("studio");
++  const call=async(method:string,...args:unknown[])=>{
++    const key=[...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
++    const r=await page.request.post(`/call/${key}`,{data:[id,...args]});expect(r.ok()).toBe(true);return r.json();
++  };
++  const doc:Doc=(await call("LoadWorkspace")).design,home=doc.pages!.find(p=>p.home)!;
++  doc.site={...doc.site,seo:{baseUrl:"https://community.example.test"}};
++  doc.menus![0].items=[
++    {label:"Opening hours",page:home.id,anchor:"hours"},
++    {label:"Library guides",url:"https://library.example.test/",items:[{label:"Browse catalog",url:"https://library.example.test/catalog"}]},
++    {label:"Email the librarian",url:"mailto:library@example.test"},
++  ];
++  home.nodes=[
++    {type:"heading",props:{anchor:"hours",text:"Opening hours"}},
++    {type:"menu",props:{anchor:"resource-proof",menu:doc.menus![0].id,overlay:"always"}},
++  ];
++  const seeded=await call("SaveDesign",doc);
++  expect(seeded.saved).toBe(true);expect(seeded.issues).toEqual([]);
++  await page.reload();
++  const frame=page.frameLocator("iframe.canvas:not(.template-preview-frame)"), resource=frame.locator("nav#resource-proof");
++  await expect(resource.locator(".menu-overlay")).toHaveCount(1);
++  await page.locator(`[data-outline-path="page:${home.id}/1"]`).press("Enter");
++  const inspector=page.getByRole("complementary",{name:"Inspector"});
++  await inspector.getByRole("tab",{name:"Content",exact:true}).click();
++  const display=inspector.getByRole("combobox",{name:"Menu display",exact:true});
++  await expect(display).toBeVisible({timeout:5000});
++  await display.selectOption("resources");
++  await expect(resource).toHaveClass(/studiora-resource-list/);
++  await expect(resource.locator(".menu-overlay")).toHaveCount(0);
++  await expect(frame.locator("header .menu")).not.toHaveClass(/studiora-resource-list/);
++  await expect(inspector.getByRole("combobox",{name:"Collapse behind a menu button"})).toHaveCount(0);
++  const library=resource.getByRole("link",{name:"Library guides",exact:true});
++  await expect(library).toHaveAccessibleDescription("External site");
++  await expect(resource.getByRole("link",{name:"Email the librarian",exact:true})).not.toHaveAccessibleDescription("External site");
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(resource.locator(".menu-overlay")).toHaveCount(1);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(resource).toHaveClass(/studiora-resource-list/);
++  await page.getByRole("tab",{name:"Menu",exact:true}).click();
++  await page.locator('[data-command="menu-editor"]').click();
++  const menu=page.getByRole("dialog",{name:"Menu items"});
++  await menu.getByRole("button",{name:"Library guides",exact:true}).click();
++  await menu.getByRole("textbox",{name:"Label of Library guides",exact:true}).fill("Regional library guides");
++  await expect(menu.getByText("All changes saved",{exact:true})).toBeVisible();
++  await menu.getByRole("button",{name:"Close",exact:true}).click();
++  await expect(resource.getByRole("link",{name:"Regional library guides",exact:true})).toBeVisible();
++  const stored=(await call("LoadWorkspace")).design;
++  expect(stored.schema).toBe(9);
++  expect(stored.pages.find((p:{id:string})=>p.id===home.id).nodes[1].props.overlay).toBe("always");
++  await page.reload();
++  await expect(resource.getByRole("link",{name:"Regional library guides",exact:true})).toBeVisible();
++  expect((await call("ExportAs","html")).artifacts).toHaveLength(1);
++  const guest=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:360,height:560}});
++  try{
++    const visit=await guest.newPage();await visit.goto("/__e2e__/resource-menu/");
++    const list=visit.locator("nav#resource-proof");
++    await expect(list.getByRole("link",{name:"Regional library guides",exact:true})).toHaveAccessibleDescription("External site");
++    await expect(list.getByRole("link",{name:"Opening hours",exact:true})).toHaveAttribute("href",/#hours$/);
++    await expect(list.getByRole("link",{name:"Browse catalog",exact:true})).toHaveAttribute("href","https://library.example.test/catalog");
++    await expect(list.locator("a[target]")).toHaveCount(0);
++  }finally{await guest.close();}
++});
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 884659d..dc2e2dc 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -302,6 +302,10 @@ const captions: Record<string, string> = {
+   Spacing: "Espacement",
+   "Start at": "Commencer à",
+   "Start at (seconds)": "Commencer à (secondes)",
++  "Menu display": "Affichage du menu",
++  "Navigation menu": "Menu de navigation",
++  "Resource links": "Liens de ressources",
++  "Resource links follow the selected menu.": "Les liens de ressources suivent le menu sélectionné.",
+   "Submenus open": "Ouverture des sous-menus",
+   "Table cell": "Cellule de tableau",
+   "Table header cells": "Cellules d’en-tête de tableau",
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 7ee2f55..ff5a22a 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -124,9 +124,11 @@ export function NodeInspector(props: {
+ 
+   const arrangement = arrangementOf(node, props.view.device);
+   const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
++  const resourceMenu = node.type === "menu" && node.props?.menuDisplay === "resources";
+   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
+     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
+     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
++    !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
+     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
+   const contentFields = fieldsFor("content");
+   const gridSize = gridSizeOf(node);
+@@ -365,6 +367,7 @@ export function NodeInspector(props: {
+           </div>
+         )}
+         {contentFields.map(renderField)}
++        {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
+         {node.type === "list-item" && parent?.type === "list" && <>
+           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
+             latestDoc={props.latestDoc} onChange={props.onChange} />
+diff --git a/frontend/src/studio/canvasDraft.ts b/frontend/src/studio/canvasDraft.ts
+index 15f64db..506c9fb 100644
+--- a/frontend/src/studio/canvasDraft.ts
++++ b/frontend/src/studio/canvasDraft.ts
+@@ -11,10 +11,14 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
+   const partsById = new Map((design.parts ?? []).map((part) => [part.id, part]));
+   const partIds = new Set<string>();
+   const menuIds = new Set<string>();
++  let resourceMenu = false;
+   const walk = (nodes: DNode[] | null | undefined) => {
+     for (const node of nodes ?? []) {
+       if (node.type === "part") includePart(node.props?.ref);
+-      if (node.type === "menu" && node.props?.menu) menuIds.add(node.props.menu);
++      if (node.type === "menu" && node.props?.menu) {
++        menuIds.add(node.props.menu);
++        if (node.props.menuDisplay === "resources") resourceMenu = true;
++      }
+       walk(node.children);
+     }
+   };
+@@ -38,6 +42,7 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
+         locales: design.site.locales,
+         direction: design.site.direction,
+         customCss: design.site.customCss,
++        seo: resourceMenu && design.site.seo?.baseUrl ? { baseUrl: design.site.seo.baseUrl } : undefined,
+       } : design.site,
+       pages: design.pages?.map((page) => (!view && page === activePage) ? page : ({
+         id: page.id, slug: page.slug, title: page.title, status: page.status,
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 5a286e3..b49bb6a 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -1688,6 +1688,9 @@ export const specs: Spec[] = [
+     label: "Menu",
+     fields: [
+       { key: "menu", label: "Menu", kind: "menu", required: true },
++      { key: "menuDisplay", label: "Menu display", kind: "select", options: [
++        { value: "", label: "Navigation menu" }, { value: "resources", label: "Resource links" },
++      ] },
+       {
+         key: "orientation",
+         label: "Orientation",
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 2b0a63c..5aaf3a7 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -93,6 +93,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "gallery-theme-only",
+ 					Message: galleryOmissionNote})
+ 			}
++			if node.ResourceMenu() {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "resource-menu-theme-only",
++					Message: "Drupal theme export does not install the authored resource list or its menu binding."})
++			}
+ 			if _, ok := node.Pricing(); ok {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "pricing-theme-only",
+ 					Message: "Drupal theme export does not install this pricing comparison or its billing switch."})
+diff --git a/internal/adapters/targets/html/resource_menu.go b/internal/adapters/targets/html/resource_menu.go
+new file mode 100644
+index 0000000..cdb7cc5
+--- /dev/null
++++ b/internal/adapters/targets/html/resource_menu.go
+@@ -0,0 +1,100 @@
++package html
++
++import (
++	"fmt"
++	"strings"
++
++	"studiora/internal/domain/design"
++)
++
++func (r *renderer) resourceMenu(node design.Node, attrs, sc string) {
++	menu, err := design.ProjectResourceMenu(*r.doc, node.Prop("menu"))
++	if err != nil {
++		return
++	}
++	if len(menu.Entries) == 0 {
++		if r.src.Preview {
++			r.w("<p%s%s>No published links in this menu.</p>", classAttr("studiora-resource-list", sc), attrs)
++		}
++		return
++	}
++	r.resourceMenus++
++	id := fmt.Sprintf("studiora:resource-outside:%d", r.resourceMenus)
++	r.w(`<nav%s aria-label="%s"%s>`, classAttr("studiora-resource-list", sc), esc(menu.Name), attrs)
++	if hasOutsideResource(menu.Entries) {
++		label := resourceOutsideLabel(r.doc.PageLanguage(r.pageCur))
++		r.w(`<span id="%s" class="screen-reader-text">%s</span>`, esc(id), esc(label))
++	}
++	r.resourceItems(menu.Entries, id)
++	r.w("</nav>")
++}
++
++func hasOutsideResource(items []design.ResourceEntry) bool {
++	for _, e := range items {
++		if e.Relation == design.ResourceOutside || hasOutsideResource(e.Children) {
++			return true
++		}
++	}
++	return false
++}
++
++func resourceOutsideLabel(language string) string {
++	language, _, _ = strings.Cut(strings.ToLower(language), "-")
++	switch language {
++	case "fr":
++		return "Site externe"
++	case "pt":
++		return "Site externo"
++	case "ar":
++		return "موقع خارجي"
++	case "es":
++		return "Sitio externo"
++	default:
++		return "External site"
++	}
++}
++
++func (r *renderer) resourceItems(items []design.ResourceEntry, id string) {
++	if len(items) == 0 {
++		return
++	}
++	r.w("<ul>")
++	for _, e := range items {
++		href := e.URL
++		if e.PageID != "" {
++			if p, ok := r.doc.Page(e.PageID); ok && r.included(p) {
++				if e.Anchor != "" {
++					href = r.exactPageHref(p) + "#" + e.Anchor
++				} else {
++					href = r.pageHref(e.PageID)
++				}
++			}
++		}
++		r.w("<li>")
++		if href != "" {
++			desc, mark := "", ""
++			if e.Relation == design.ResourceOutside {
++				desc = ` aria-describedby="` + esc(id) + `"`
++				mark = `<span class="studiora-resource-mark" aria-hidden="true">↗</span>`
++			}
++			r.w(`<a href="%s"%s>%s%s</a>`, esc(href), desc, r.menuLinkLabel(e.Icon, esc(e.Label)), mark)
++		} else {
++			r.w("<span>%s</span>", esc(e.Label))
++		}
++		r.resourceItems(e.Children, id)
++		r.w("</li>")
++	}
++	r.w("</ul>")
++}
++
++const resourceMenuCSS = `
++.studiora-resource-list ul { padding-inline-start: 1.5em; }
++.studiora-resource-list li + li { margin-block-start: .32em; }
++.studiora-resource-list li > ul { margin-block-start: .28em; }
++.studiora-resource-list a { text-decoration: underline; text-underline-offset: .18em; overflow-wrap: anywhere; }
++.studiora-resource-list a:hover { text-decoration-thickness: .12em; }
++.studiora-resource-list a:focus-visible { outline: 2px solid currentColor; outline-offset: .15em; }
++.studiora-resource-list .menu-item-icon { display: inline-block; max-inline-size: 1em; margin-inline-end: .35em; vertical-align: -.1em; }
++.studiora-resource-list .menu-item-icon img { inline-size: 1em; block-size: 1em; object-fit: contain; }
++.studiora-resource-mark { margin-inline-start: .32em; font-size: .82em; }
++`
+diff --git a/internal/adapters/targets/html/sitenodes.go b/internal/adapters/targets/html/sitenodes.go
+index 47c2e77..706f520 100644
+--- a/internal/adapters/targets/html/sitenodes.go
++++ b/internal/adapters/targets/html/sitenodes.go
+@@ -115,6 +115,10 @@ const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" w
+ // always uses the toggle; "never" never does. A details element is the
+ // toggle, so it works without script.
+ func (r *renderer) menu(n design.Node, m, sc string) {
++	if n.ResourceMenu() {
++		r.resourceMenu(n, m, sc)
++		return
++	}
+ 	menu, _ := r.doc.Menu(n.Prop("menu"))
+ 	overlay := n.Prop("overlay")
+ 	if overlay == "" {
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 5b3e9a2..297035d 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -291,6 +291,9 @@ body > :not(.skip-link) + *,
+ 	b.WriteString(stylecss.FeatureStateCSS(d))
+ 	b.WriteString(stylecss.DescriptionListCSS(d))
+ 	b.WriteString(stylecss.StepListCSS(d))
++	if d.UsesResourceMenus() {
++		b.WriteString(resourceMenuCSS)
++	}
+ 	b.WriteString(stylecss.BackgroundVideoCSS)
+ 	b.WriteString(stylecss.ImageTextCSS(d))
+ 	b.WriteString(stylecss.SectionCSS(d))
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 4e2b11d..7f95ad1 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -147,6 +147,7 @@ type renderer struct {
+ 	currentPost    *design.SamplePost
+ 	repeatedPost   bool
+ 	shows          int // slideshows on the page so far, for ids
++	resourceMenus  int // private page-local counter for resource descriptions
+ 	fragmentIDs    map[string]string
+ 	hasConsent     bool
+ 	hasGallery     bool
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 68d8ce9..9ed110f 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -419,6 +419,10 @@ func (w *blockWriter) group(n design.Node) {
+ // menu writes a Navigation block with the menu's links inline, so the theme
+ // carries its menu without depending on imported content.
+ func (w *blockWriter) menu(n design.Node) {
++	if n.ResourceMenu() {
++		w.resourceMenu(n)
++		return
++	}
+ 	m, _ := w.doc.Menu(n.Prop("menu"))
+ 	overlay := n.Prop("overlay")
+ 	if overlay == "" {
+diff --git a/internal/adapters/targets/wordpress/resource_menu.go b/internal/adapters/targets/wordpress/resource_menu.go
+new file mode 100644
+index 0000000..95299be
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/resource_menu.go
+@@ -0,0 +1,36 @@
++package wordpress
++
++import (
++	"maps"
++	"studiora/internal/domain/design"
++)
++
++// Native WordPress and WooCommerce get a plain editable snapshot, not a
++// navigation block and not icons or HTML stored as authored rich text.
++func (w *blockWriter) resourceMenu(node design.Node) {
++	plan, err := design.ProjectResourceMenu(*w.doc, node.Prop("menu"))
++	if err != nil || len(plan.Entries) == 0 {
++		return
++	}
++	var items func([]design.ResourceEntry) []design.Node
++	items = func(entries []design.ResourceEntry) []design.Node {
++		out := make([]design.Node, 0, len(entries))
++		for _, e := range entries {
++			href := e.URL
++			if e.PageID != "" {
++				href = w.pageURL(e.PageID)
++				if e.Anchor != "" {
++					href += "#" + e.Anchor
++				}
++			}
++			text := design.InlineRich([]design.Inline{{Tag: "a", Href: href, Children: []design.Inline{{Text: e.Label}}}})
++			li := design.Node{Type: design.NodeListItem, Props: map[string]string{"text": e.Label, "rich": text}}
++			if len(e.Children) > 0 {
++				li.Children = []design.Node{{Type: design.NodeList, Children: items(e.Children)}}
++			}
++			out = append(out, li)
++		}
++		return out
++	}
++	w.list(design.Node{Type: design.NodeList, Props: maps.Clone(node.Props), Children: items(plan.Entries)})
++}
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 9c20d99..067bb41 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 		visit = func(p string, ns []design.Node) {
+ 			for i, n := range ns {
+ 				np := fmt.Sprintf("%s/%d", p, i)
++				if n.ResourceMenu() {
++					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
++						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
++				}
+ 				if n.Type == design.NodeDescriptionList {
+ 					out = append(out, design.Issue{Path: np, Code: "description-list-groups", Disposition: "fallback",
+ 						Message: "Each description pair remains editable as a WordPress Group with separate term and explanation paragraphs, rather than a semantic description list."})
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 8e14446..3ba6cb0 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -32,7 +32,10 @@ const DescriptionListSchemaVersion = 7
+ // StepListSchemaVersion protects the authored timeline preference.
+ const StepListSchemaVersion = 8
+ 
+-const MaxReadableSchemaVersion = StepListSchemaVersion
++// ResourceMenuSchemaVersion protects the menu-backed resource display.
++const ResourceMenuSchemaVersion = 9
++
++const MaxReadableSchemaVersion = ResourceMenuSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -82,7 +85,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
+ 		switch {
+-		case n.StepListPreference() != "":
++		case n.ResourceMenu():
++			found = ResourceMenuSchemaVersion
++		case found < StepListSchemaVersion && n.StepListPreference() != "":
+ 			found = StepListSchemaVersion
+ 		case found < DescriptionListSchemaVersion && n.isDescriptionNode():
+ 			found = DescriptionListSchemaVersion
+diff --git a/internal/domain/design/resource_menu.go b/internal/domain/design/resource_menu.go
+new file mode 100644
+index 0000000..a15a6af
+--- /dev/null
++++ b/internal/domain/design/resource_menu.go
+@@ -0,0 +1,204 @@
++package design
++
++import (
++	"errors"
++	"net"
++	"net/netip"
++	"net/url"
++	"strconv"
++	"strings"
++)
++
++// ResourceRelation describes a destination. It does not set target or rel.
++type ResourceRelation string
++
++const (
++	ResourceSite    ResourceRelation = "site"
++	ResourceOutside ResourceRelation = "external"
++	ResourceContact ResourceRelation = "contact"
++	ResourceUnknown ResourceRelation = "unknown"
++)
++
++var (
++	ErrResourceMenuMissing = errors.New("resource list menu is missing")
++	ErrResourceMenuLimit   = errors.New("resource list menu exceeds 3 levels or 512 items")
++)
++
++// ResourceEntry keeps the destination typed. Each adapter resolves PageID and
++// Anchor using its own locale and route rules, rather than transplanting a URL.
++type ResourceEntry struct {
++	Label    string
++	PageID   string
++	Anchor   string
++	URL      string
++	Icon     string
++	Relation ResourceRelation
++	Children []ResourceEntry
++}
++
++type ResourceMenuProjection struct {
++	Name    string
++	Entries []ResourceEntry
++	Omitted int
++}
++
++// ProjectResourceMenu is the menu-first read path for a future resource-list
++// binding. It does not write a snapshot into the menu or edit any source entry.
++// Public descendants of unpublished or invalid destinations retain their
++// relative reading order without publishing the rejected parent's label.
++func ProjectResourceMenu(doc Document, id string) (ResourceMenuProjection, error) {
++	menu, ok := doc.Menu(id)
++	if !ok {
++		return ResourceMenuProjection{}, ErrResourceMenuMissing
++	}
++	index := make(map[string]struct{}, len(doc.Pages))
++	for _, p := range doc.Pages {
++		if p.Status == PagePublished {
++			index[p.ID] = struct{}{}
++		}
++	}
++	origin := ""
++	if doc.Site != nil && doc.Site.SEO != nil {
++		if raw, ok := SEOBaseURL(doc.Site.SEO.BaseURL); ok {
++			origin, _ = resourceWebOrigin(raw)
++		}
++	}
++	result := ResourceMenuProjection{Name: menu.Name}
++	visited := 0
++	var project func([]MenuItem, int) ([]ResourceEntry, error)
++	project = func(items []MenuItem, depth int) ([]ResourceEntry, error) {
++		if len(items) == 0 {
++			return nil, nil
++		}
++		if depth > 3 || len(items) > 512-visited {
++			return nil, ErrResourceMenuLimit
++		}
++		visited += len(items)
++		out := make([]ResourceEntry, 0, len(items))
++		for _, source := range items {
++			children, err := project(source.Items, depth+1)
++			if err != nil {
++				return nil, err
++			}
++			entry, ok := resourceEntryFromMenu(source, index, origin)
++			if !ok {
++				result.Omitted++
++				out = append(out, children...)
++				continue
++			}
++			entry.Children = children
++			out = append(out, entry)
++		}
++		return out, nil
++	}
++	entries, err := project(menu.Items, 1)
++	if err != nil {
++		return ResourceMenuProjection{}, err
++	}
++	result.Entries = entries
++	return result, nil
++}
++
++func resourceEntryFromMenu(src MenuItem, published map[string]struct{}, origin string) (ResourceEntry, bool) {
++	label := strings.TrimSpace(src.Label)
++	if label == "" {
++		return ResourceEntry{}, false
++	}
++	entry := ResourceEntry{Label: label}
++	if _, ok := Icons[src.Icon]; ok || (LocalIcon(src.Icon) && !strings.Contains(src.Icon, "..")) {
++		entry.Icon = src.Icon
++	}
++	if src.Page != "" {
++		_, found := published[src.Page]
++		if !found || src.URL != "" || (src.Anchor != "" && !slugRe.MatchString(src.Anchor)) {
++			return ResourceEntry{}, false
++		}
++		entry.PageID, entry.Anchor, entry.Relation = src.Page, src.Anchor, ResourceSite
++		return entry, true
++	}
++	href := strings.TrimSpace(src.URL)
++	if src.Anchor != "" || !SafeURL(href) || strings.ContainsAny(href, "\\\r\n\t") {
++		return ResourceEntry{}, false
++	}
++	u, err := url.Parse(href)
++	if err != nil || u.User != nil {
++		return ResourceEntry{}, false
++	}
++	entry.URL = href
++	switch strings.ToLower(u.Scheme) {
++	case "":
++		entry.Relation = ResourceSite
++	case "mailto", "tel":
++		entry.Relation = ResourceContact
++	case "http", "https":
++		key, ok := resourceWebOrigin(href)
++		entry.Relation = ResourceUnknown
++		if ok && origin != "" {
++			if origin == key {
++				entry.Relation = ResourceSite
++			} else {
++				entry.Relation = ResourceOutside
++			}
++		}
++	default:
++		return ResourceEntry{}, false
++	}
++	return entry, true
++}
++
++func resourceWebOrigin(href string) (string, bool) {
++	u, err := url.Parse(href)
++	if err != nil || u.User != nil {
++		return "", false
++	}
++	scheme := strings.ToLower(u.Scheme)
++	if scheme != "http" && scheme != "https" {
++		return "", false
++	}
++	host := strings.ToLower(u.Hostname())
++	if host == "" {
++		return "", false
++	}
++	if ip, err := netip.ParseAddr(host); err == nil && ip.Zone() == "" {
++		host = ip.String()
++	} else {
++		// Let a full browser/adapter resolve non-ASCII or noncanonical numeric hosts.
++		// This prototype never claims an outside-site relation for those.
++		numeric := true
++		for _, c := range host {
++			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.') {
++				return "", false
++			}
++			if !(c >= '0' && c <= '9' || c == '.') {
++				numeric = false
++			}
++		}
++		if numeric {
++			return "", false
++		}
++	}
++	port := u.Port()
++	if port == "" {
++		if scheme == "https" {
++			port = "443"
++		} else {
++			port = "80"
++		}
++	} else {
++		value, err := strconv.Atoi(port)
++		if err != nil || value < 1 || value > 65535 {
++			return "", false
++		}
++		port = strconv.Itoa(value)
++	}
++	return scheme + "://" + net.JoinHostPort(host, port), true
++}
++
++// ResourceMenu changes only the display of a native menu node, not its data source.
++func (n Node) ResourceMenu() bool {
++	return n.Type == NodeMenu && n.Prop("menuDisplay") == "resources"
++}
++
++func (d Document) UsesResourceMenus() bool {
++	return d.Schema >= ResourceMenuSchemaVersion && d.anyDesignNode(Node.ResourceMenu, false)
++}
+diff --git a/internal/domain/design/resource_menu_mode_test.go b/internal/domain/design/resource_menu_mode_test.go
+new file mode 100644
+index 0000000..d2982af
+--- /dev/null
++++ b/internal/domain/design/resource_menu_mode_test.go
+@@ -0,0 +1,25 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestResourceMenuModeRequiresAndPreservesSchemaNine(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeMenu, Props: map[string]string{
++		"menu": d.Menus[0].ID, "menuDisplay": "resources", "overlay": "always", "submenu": "mega", "orientation": "vertical",
++	}})
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "resource menu requires schema 9") {
++		t.Fatalf("new mode must not save without its version: %v", err)
++	}
++	ready := d.ForWrite()
++	if ready.Schema != 9 || ready.Validate() != nil || ready.CheckReadableSchema() != nil || !ready.UsesResourceMenus() {
++		t.Fatalf("resource projection cannot be saved: %d %v", ready.Schema, ready.Validate())
++	}
++	n := ready.Pages[0].Nodes[len(ready.Pages[0].Nodes)-1]
++	delete(n.Props, "menuDisplay")
++	if again := ready.ForWrite(); again.Schema != 9 || again.Validate() != nil || again.UsesResourceMenus() || n.Prop("overlay") != "always" || n.Prop("submenu") != "mega" || n.Prop("orientation") != "vertical" {
++		t.Fatalf("switching back lost the old menu settings or version: %#v; %v", n, again.Validate())
++	}
++}
+diff --git a/internal/domain/design/resource_menu_test.go b/internal/domain/design/resource_menu_test.go
+new file mode 100644
+index 0000000..55a13c1
+--- /dev/null
++++ b/internal/domain/design/resource_menu_test.go
+@@ -0,0 +1,122 @@
++package design
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"strings"
++	"testing"
++)
++
++func TestResourceMenuProjectionTracksPublishedMenuAndRetainsTargets(t *testing.T) {
++	doc := Document{
++		Site:  &Site{SEO: &SiteSEO{BaseURL: "https://example.test/client/"}},
++		Pages: []Page{{ID: "about", Slug: "about", Status: PagePublished}, {ID: "draft", Slug: "draft"}},
++		Menus: []Menu{{ID: "resources", Name: "Community resources", Items: []MenuItem{
++			{Label: "About & services", Page: "about", Anchor: "services", Icon: "globe", PanelImage: "assets/hero.png"},
++			{Label: "Never shown draft", Page: "draft", Items: []MenuItem{{Label: "Local contacts", URL: "/contact", Icon: "assets/icon-contact.svg"}}},
++			{Label: "Skip missing destination", Page: "missing"},
++			{Label: "National library", URL: "https://library.test/collections", Items: []MenuItem{{Label: "Write to the librarian", URL: "mailto:library@example.test"}, {Label: "Same origin", URL: "https://EXAMPLE.test:443/guide"}}},
++			{Label: "Ignore unknown icon", URL: "#directory", Icon: "missing-icon"},
++			{Label: "Bad web service", URL: "ftp://files.example.test/"},
++			{Label: "Both destinations", Page: "about", URL: "/another"},
++		}}},
++	}
++	before, _ := json.Marshal(doc)
++	got, err := ProjectResourceMenu(doc, "resources")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got.Name != "Community resources" || got.Omitted != 4 || len(got.Entries) != 4 {
++		t.Fatalf("wrong menu: %#v", got)
++	}
++	names := []string{}
++	for _, row := range got.Entries {
++		names = append(names, row.Label)
++	}
++	if strings.Join(names, "|") != "About & services|Local contacts|National library|Ignore unknown icon" {
++		t.Fatalf("order %+v", names)
++	}
++	a, c, b, f := got.Entries[0], got.Entries[1], got.Entries[2], got.Entries[3]
++	if a.PageID != "about" || a.Anchor != "services" || a.URL != "" || a.Icon != "globe" || a.Relation != ResourceSite {
++		t.Fatalf("lost typed target: %#v", a)
++	}
++	if c.URL != "/contact" || c.Icon != "assets/icon-contact.svg" || c.Relation != ResourceSite {
++		t.Fatalf("lost promoted child: %#v", c)
++	}
++	if b.Relation != ResourceOutside || len(b.Children) != 2 || b.Children[0].Relation != ResourceContact || b.Children[1].Relation != ResourceSite {
++		t.Fatalf("wrong absolute relation: %#v", b)
++	}
++	if f.Relation != ResourceSite || f.Icon != "" {
++		t.Fatalf("unexpected fragment/icon: %#v", f)
++	}
++	got.Entries[0].Label = "independent query"
++	got.Entries[2].Children[0].URL = "/rewritten-only-in-view"
++	after, _ := json.Marshal(doc)
++	if !bytes.Equal(before, after) {
++		t.Fatal("projection changed the source document")
++	}
++	doc.Menus[0].Items[0].Label = "Updated in the menu editor"
++	latest, err := ProjectResourceMenu(doc, "resources")
++	if err != nil || latest.Entries[0].Label != "Updated in the menu editor" {
++		t.Fatalf("not resolved at read time: %#v, %v", latest, err)
++	}
++}
++
++func TestResourceMenuClassificationIsConservativeWithoutAnExactWebsiteOrigin(t *testing.T) {
++	tests := []struct {
++		base, href string
++		want       ResourceRelation
++	}{
++		{"https://sample.test/subfolder/", "https://sample.test:443/other", ResourceSite},
++		{"https://sample.test", "https://sample.test:444/path", ResourceOutside},
++		{"https://sample.test", "http://sample.test/path", ResourceOutside},
++		{"https://sample.test", "https://docs.sample.test/path", ResourceOutside},
++		{"https://sample.test.", "https://sample.test/path", ResourceOutside},
++		{"https://[2001:db8::1]", "https://[2001:0DB8:0:0:0:0:0:1]:443/path", ResourceSite},
++		{"https://[::ffff:192.0.2.1]", "https://192.0.2.1/path", ResourceOutside},
++		{"", "https://sample.test/path", ResourceUnknown},
++		{"https://sample.test/?configured=wrong", "https://sample.test/path", ResourceUnknown},
++		{"https://bücher.test", "https://xn--bcher-kva.test/path", ResourceUnknown},
++		{"https://sample.test", "/resources", ResourceSite},
++		{"", "tel:+12025550100", ResourceContact},
++	}
++	for _, tc := range tests {
++		t.Run(tc.base+" "+tc.href, func(t *testing.T) {
++			doc := Document{Site: &Site{SEO: &SiteSEO{BaseURL: tc.base}}, Menus: []Menu{{ID: "m", Items: []MenuItem{{Label: "Resource", URL: tc.href}}}}}
++			out, err := ProjectResourceMenu(doc, "m")
++			if err != nil || len(out.Entries) != 1 || out.Entries[0].Relation != tc.want {
++				t.Fatalf("got %#v, %v; want %s", out, err, tc.want)
++			}
++		})
++	}
++}
++
++func TestResourceMenuProjectionFailsRatherThanTruncatingAnOversizedBinding(t *testing.T) {
++	doc := Document{}
++	if _, err := ProjectResourceMenu(doc, "missing"); !errors.Is(err, ErrResourceMenuMissing) {
++		t.Fatalf("missing menu: %v", err)
++	}
++	item := MenuItem{Label: "Child", URL: "/safe"}
++	deep := item
++	for i := 0; i < 3; i++ {
++		deep = MenuItem{Label: "Parent", URL: "/parent", Items: []MenuItem{deep}}
++	}
++	doc.Menus = []Menu{{ID: "m", Items: []MenuItem{deep}}}
++	if _, err := ProjectResourceMenu(doc, "m"); !errors.Is(err, ErrResourceMenuLimit) {
++		t.Fatalf("deep menu: %v", err)
++	}
++	rows := make([]MenuItem, 513)
++	for i := range rows {
++		rows[i] = item
++	}
++	doc.Menus[0].Items = rows
++	if _, err := ProjectResourceMenu(doc, "m"); !errors.Is(err, ErrResourceMenuLimit) {
++		t.Fatalf("large menu: %v", err)
++	}
++	doc.Menus[0].Items = rows[:512]
++	out, err := ProjectResourceMenu(doc, "m")
++	if err != nil || len(out.Entries) != 512 {
++		t.Fatalf("bounded menu rejected: %v, rows %d", err, len(out.Entries))
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index aa2964d..b1592c3 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -410,6 +410,13 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	case NodeMenu:
+ 		if _, ok := v.doc.Menu(n.Prop("menu")); !ok {
+ 			v.add(path, "unknown menu %q", n.Prop("menu"))
++		} else if n.ResourceMenu() {
++			if v.doc.Schema < ResourceMenuSchemaVersion {
++				v.add(path, "resource menu requires schema %d", ResourceMenuSchemaVersion)
++			}
++			if _, err := ProjectResourceMenu(v.doc, n.Prop("menu")); err != nil {
++				v.add(path, "%v", err)
++			}
+ 		}
+ 	case NodeButton:
+ 		v.link(path, n.Prop("page"), n.Prop("url"))
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 9590655..833a358 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -138,7 +138,8 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops}},
+ 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
+ 	NodeLanguageSwitcher: {Props: []string{"label"}},
+-	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
++	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay"}, Allowed: map[string][]string{
++		"menuDisplay": {"", "resources"},
+ 		"orientation": {"", "horizontal", "vertical"},
+ 		// overlay: when the menu collapses behind a toggle button.
+ 		"overlay": {"", "mobile", "always", "never"},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index cc9c683..37d7c75 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -151,6 +151,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
+ 	mux.HandleFunc("/__e2e__/sorted-list/", serveStaticFixtureExport(parent, "native-list-order-proof", "/__e2e__/sorted-list", ""))
+ 	mux.HandleFunc("/__e2e__/nudged-list/", serveStaticFixtureExport(parent, "native-list-nudge", "/__e2e__/nudged-list", ""))
++	mux.HandleFunc("/__e2e__/resource-menu/", serveStaticFixtureExport(parent, "resource-menu-proof", "/__e2e__/resource-menu", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
+diff --git a/tests/targetcoverage/resource_menu_mode_test.go b/tests/targetcoverage/resource_menu_mode_test.go
+new file mode 100644
+index 0000000..a9d4d09
+--- /dev/null
++++ b/tests/targetcoverage/resource_menu_mode_test.go
+@@ -0,0 +1,85 @@
++package targetcoverage
++
++import (
++	"strings"
++	"studiora/internal/domain/design"
++	"testing"
++)
++
++func TestResourceMenuModeBindsTheCurrentMenuWithHonestNativeFallback(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			s := source(t)
++			d := s.Design
++			d.Site = &design.Site{Language: "fr", Direction: "rtl", SEO: &design.SiteSEO{BaseURL: "https://community.example.test"}}
++			home := d.Pages[0].ID
++			d.Pages[0].Nodes = []design.Node{
++				{Type: design.NodeHeading, Props: map[string]string{"anchor": "hours", "text": "Hours"}},
++				{Type: design.NodeMenu, Props: map[string]string{"menu": "main", "menuDisplay": "resources", "overlay": "always", "submenu": "mega", "anchor": "resources-mode"}},
++			}
++			d.Menus = []design.Menu{{ID: "main", Name: "Resources", Items: []design.MenuItem{
++				{Label: "Current hours", Page: home, Anchor: "hours", Icon: "globe"},
++				{Label: "Published library", URL: "https://library.example.test", Items: []design.MenuItem{{Label: "Library catalog", URL: "https://library.example.test/catalog"}}},
++				{Label: "Contact the library", URL: "mailto:library@example.test"},
++			}}}
++			fixed := d.ForWrite()
++			s.Design = &fixed
++			out := compile(t, target, s)
++			if id == "drupal" {
++				for _, notice := range target.Compatibility(s) {
++					if notice.Code == "resource-menu-theme-only" {
++						return
++					}
++				}
++				t.Fatal("missing explicit theme-only resource content omission")
++			}
++			markup := compiledPage(t, target, out, s.Slug)
++			for _, want := range []string{"resources-mode", "Current hours", "Published library", "Library catalog", "Contact the library", "/catalog", "#hours"} {
++				if !strings.Contains(markup, want) {
++					t.Errorf("missing %s", want)
++				}
++			}
++			if isWordPressGridTarget(id) {
++				for _, want := range []string{"<!-- wp:list", "<!-- wp:list-item", "mailto:library@example.test"} {
++					if !strings.Contains(markup, want) {
++						t.Errorf("missing editable native %s", want)
++					}
++				}
++				if strings.Contains(markup, "aria-describedby") {
++					t.Fatal("static presentation leaked into native inline snapshot")
++				}
++				found := false
++				for _, notice := range target.Compatibility(s) {
++					found = found || notice.Code == "resource-menu-native-snapshot"
++				}
++				if !found {
++					t.Fatal("missing WordPress/Woo native snapshot notice")
++				}
++			} else {
++				for _, want := range []string{"studiora-resource-list", "studiora-resource-mark", "Site externe", "aria-describedby", "aria-hidden", "<ul"} {
++					if !strings.Contains(markup, want) {
++						t.Errorf("missing static resource detail %s", want)
++					}
++				}
++				if at := strings.Index(markup, "studiora-resource-list"); at >= 0 {
++					if end := strings.Index(markup[at:], "</nav>"); end >= 0 {
++						markup = markup[at : at+end]
++					}
++				}
++				for _, avoid := range []string{"has-studiora-mega", "menu-overlay", "target=\"_blank\""} {
++					if strings.Contains(markup, avoid) {
++						t.Errorf("dormant menu behavior leaked %s", avoid)
++					}
++				}
++			}
++			d.Menus[0].Items[1].Label = "Renamed library in its menu"
++			fixed = d.ForWrite()
++			s.Design = &fixed
++			updated := compiledPage(t, target, compile(t, target, s), s.Slug)
++			if !strings.Contains(updated, "Renamed library in its menu") || strings.Contains(updated, "Published library") {
++				t.Fatal("menu projection is no longer read-through")
++			}
++		})
++	}
++}
