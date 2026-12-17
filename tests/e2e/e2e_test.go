@@ -128,6 +128,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc(responsivePhotosURL, responsivePhotos(parent, svc.API))
 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))

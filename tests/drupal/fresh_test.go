@@ -52,6 +52,7 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 	}
 	const omittedHero = "This Studio hero is not installed in Drupal"
 	const omittedDivider = "fixture-authored-fade"
+	const omittedGrid = "fixture-authored-grid-gaps"
 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
 	}, Children: []design.Node{
@@ -65,6 +66,9 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{
 		"dividerKind": "line", "dividerStyle": "fade", "borderWidth": "11px", "anchor": omittedDivider,
 	}})
+	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"layout": "grid", "gridColumns": "1", "gridRows": "1", "rowGap": "32px", "columnGap": "11px", "anchor": omittedGrid,
+	}, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}}}})
 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
 	target := drupal.Target{}
 	omitted := false
@@ -141,6 +145,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 	if strings.Contains(page, omittedDivider) {
 		t.Fatal("theme-only installation unexpectedly imported an authored divider")
 	}
+	if strings.Contains(page, omittedGrid) {
+		t.Fatal("theme-only installation unexpectedly imported an authored grid")
+	}
 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
 		if !strings.Contains(page, marker) {
 			t.Errorf("rendered page lacks %q", marker)
@@ -159,5 +166,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 		t.Error("attached theme stylesheet did not carry the shared fade rule and forced-colors fallback")
 	}
 	t.Log("Drupal served the shared fading-divider stylesheet without installing the authored divider.")
+	if !strings.Contains(css, "column-gap: 11px; row-gap: 32px") {
+		t.Error("attached theme stylesheet did not carry the authored grid gap values")
+	}
+	t.Log("Drupal served the shared grid gap stylesheet without installing the authored grid.")
 	t.Logf("Drupal 11.5.0 activated %s and served native content, site navigation and the design stylesheet", rootName)
 }

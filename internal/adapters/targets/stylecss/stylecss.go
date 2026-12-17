@@ -160,6 +160,10 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			out = append(out, "rotate: "+v+"deg")
 		case "gap":
 			out = append(out, "--gap: "+v, "gap: "+v)
+		case "rowGap":
+			axes = append(axes, "row-gap: "+v)
+		case "columnGap":
+			axes = append(axes, "column-gap: "+v)
 		case "width":
 			if nt == design.NodeColumn {
 				out = append(out, "--basis: "+v, "flex: 0 1 "+v)

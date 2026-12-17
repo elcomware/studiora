@@ -100,6 +100,8 @@ var StyleProps = map[string]StyleProp{
 	"maxHeight":     {Kind: KindLength},
 	"minHeight":     {Kind: KindLength},
 	"maxWidth":      {Kind: KindLength},
+	"rowGap":        {Kind: KindLength},
+	"columnGap":     {Kind: KindLength},
 	"fontSize":      {Kind: KindFontSize},
 	"fontFamily":    {Kind: KindFont},
 	"fontWeight":    {Kind: KindEnum, Values: []string{"100", "200", "300", "400", "500", "600", "700", "800", "900"}},

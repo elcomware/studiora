@@ -1,6 +1,146 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
+test("grid gaps start linked and keep distinct row and column values after reopening", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto("/");
+  await createProject(page, "Grid gap fixture");
+  const tab = page.getByRole("tab", {name:"Container",exact:true});
+  await tab.click();
+  await page.locator('[data-command="container-add"]').press("Enter");
+  const picker = page.getByRole("dialog", {name:"Add container",exact:true});
+  await picker.getByRole("button", {name:"Grid",exact:true}).press("Enter");
+  await picker.getByRole("spinbutton", {name:"Columns",exact:true}).fill("2");
+  await picker.getByRole("spinbutton", {name:"Rows",exact:true}).fill("2");
+  await picker.getByRole("button", {name:"Insert grid",exact:true}).press("Enter");
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const grid = canvas.locator("[data-studiora-grid]");
+  const cells = grid.locator(":scope > [data-grid-cell]");
+  await expect(cells).toHaveCount(4);
+  // The scriptless WebKit canvas translates real pointer events at its host plane.
+  await cells.last().scrollIntoViewIfNeeded();
+  const cell = (await cells.last().boundingBox())!;
+  await page.mouse.click(cell.x + cell.width / 2, cell.y + cell.height / 2);
+  await page.getByRole("tab", {name:"Elements",exact:true}).click();
+  await page.locator('[data-command="insert-heading"]').click();
+  await expect(cells.last().getByRole("heading", {name:"Heading",exact:true})).toBeVisible();
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  let writes = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
+  });
+  const inspector = page.locator("aside.inspector");
+  const selectGridLayout = async () => {
+    const outline = page.getByRole("complementary", {name:"Outline",exact:true});
+    await outline.getByRole("button", {name:"Grid",exact:true}).press("Enter");
+    await inspector.getByRole("tab", {name:"Layout",exact:true}).click();
+  };
+  await selectGridLayout();
+  const linked = inspector.getByRole("checkbox", {name:"Link row and column gaps",exact:true});
+  const apply = inspector.getByRole("button", {name:"Apply grid spacing",exact:true});
+  const gap = (name: string) => inspector.getByRole("textbox", {name,exact:true});
+  const rowGuide = canvas.locator('[data-grid-gap-band="row"]');
+  const columnGuide = canvas.locator('[data-grid-gap-band="column"]');
+  const values = () => grid.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.rowGap, style.columnGap];
+  });
+  await expect(linked).toBeChecked();
+  const initial = await values();
+  expect(initial[0]).toBe(initial[1]);
+  await gap("Grid gap").fill("14px");
+  expect(await values()).toEqual(initial);
+  expect(writes).toBe(0);
+  await apply.press("Enter");
+  await expect.poll(values).toEqual(["14px","14px"]);
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  expect(writes).toBe(1);
+  await page.mouse.move(1, 1);
+  await gap("Grid gap").focus();
+  await expect(rowGuide).toHaveCount(1);
+  await expect(columnGuide).toHaveCount(1);
+  await expect(rowGuide).toHaveCSS("height","14px");
+  await expect(columnGuide).toHaveCSS("width","14px");
+  await linked.focus();
+  await expect(canvas.locator("[data-grid-gap-band]")).toHaveCount(0);
+  await linked.uncheck();
+  await expect(gap("Row gap")).toHaveValue("14px");
+  await expect(gap("Column gap")).toHaveValue("14px");
+  await gap("Row gap").fill("32px");
+  await gap("Column gap").fill("invalid");
+  await expect(apply).toBeDisabled();
+  await expect(inspector.getByText("Enter a size such as 24px, 1rem or 60%.", {exact:true})).toBeVisible();
+  await gap("Column gap").fill("11px");
+  expect(await values()).toEqual(["14px","14px"]);
+  expect(writes).toBe(1);
+  await apply.press("Enter");
+  await expect.poll(values).toEqual(["32px","11px"]);
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  expect(writes).toBe(2);
+  await page.mouse.move(1, 1);
+  await gap("Row gap").focus();
+  await expect(rowGuide).toHaveCSS("height","32px");
+  await expect(columnGuide).toHaveCount(0);
+  await linked.focus();
+  await expect(rowGuide).toHaveCount(0);
+  await gap("Column gap").hover();
+  await expect(columnGuide).toHaveCSS("width","11px");
+  await expect(rowGuide).toHaveCount(0);
+  await expect(columnGuide).toHaveCSS("pointer-events","none");
+  await page.mouse.move(1, 1);
+  await expect(columnGuide).toHaveCount(0);
+  await page.locator(".device-tabs").getByRole("button", {name:"Mobile",exact:true}).click();
+  await gap("Row gap").focus();
+  await expect(rowGuide).toHaveCount(3);
+  await gap("Column gap").focus();
+  await expect(canvas.locator("[data-grid-gap-band]")).toHaveCount(0);
+  await page.locator(".device-tabs").getByRole("button", {name:"Desktop",exact:true}).click();
+  await gap("Column gap").focus();
+  await expect(columnGuide).toHaveCount(1);
+  await inspector.getByRole("tab", {name:"Content",exact:true}).click();
+  await expect(canvas.locator("[data-grid-gap-band]")).toHaveCount(0);
+  await inspector.getByRole("tab", {name:"Layout",exact:true}).click();
+  await expect(canvas.locator("[data-grid-gap-band]")).toHaveCount(0);
+  expect(writes).toBe(2);
+  await page.getByRole("button", {name:"Undo",exact:true}).click();
+  await expect.poll(values).toEqual(["14px","14px"]);
+  await page.getByRole("button", {name:"Redo",exact:true}).click();
+  await expect.poll(values).toEqual(["32px","11px"]);
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  await page.reload();
+  await expect.poll(values).toEqual(["32px","11px"]);
+  await expect(cells).toHaveCount(4);
+  await expect(cells.last().getByRole("heading", {name:"Heading",exact:true})).toBeVisible();
+  await selectGridLayout();
+  await expect(linked).not.toBeChecked();
+  await expect(gap("Row gap")).toHaveValue("32px");
+  await expect(gap("Column gap")).toHaveValue("11px");
+
+  await page.getByRole("button", {name:"File",exact:true}).click();
+  await page.getByRole("menuitem", {name:/^Export…/}).click();
+  const exported = page.getByRole("dialog", {name:"Export as…",exact:true});
+  await exported.getByRole("radio", {name:/^Static HTML/}).check();
+  await exported.getByRole("button", {name:"Export",exact:true}).click();
+  await expect(exported.locator("code", {hasText:"grid-gap-fixture-html-site-0.1.0.zip"})).toBeVisible();
+  const context = await browser.newContext({baseURL,javaScriptEnabled:false});
+  try {
+    const visitor = await context.newPage();
+    await visitor.goto("/__e2e__/grid-gap-export/");
+    const published = visitor.locator("[data-studiora-grid]");
+    for (const width of [390,1280]) {
+      await visitor.setViewportSize({width,height:840});
+      await expect(published).toHaveCSS("row-gap","32px");
+      await expect(published).toHaveCSS("column-gap","11px");
+      await expect(published.locator(":scope > [data-grid-cell]")).toHaveCount(4);
+      await expect(published.locator(":scope > [data-grid-cell]").last().getByRole("heading", {name:"Heading",exact:true})).toBeVisible();
+    }
+    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
+    await expect(visitor.locator("[data-grid-gap-band]")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test.use({ actionTimeout: 8_000 });
 
 test("the Container picker previews a 4 by 3 grid without changing the project between choices", async ({ page, browser, baseURL }) => {

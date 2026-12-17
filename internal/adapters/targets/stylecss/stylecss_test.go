@@ -81,6 +81,18 @@ func TestBoxDimensionsCompileAndKeepColumnBasisDistinct(t *testing.T) {
 	}
 }
 
+func TestGridAxisGapsOverrideSharedGapWithinTheirDevice(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeGroup, ".grid", map[string]string{
+		"layout": "grid", "gap": "14px", "rowGap": "32px", "columnGap": "11px", "gap@mobile": "8px", "rowGap@mobile": "19px",
+	})
+	for _, want := range []string{"gap: 14px; column-gap: 11px; row-gap: 32px", "gap: 8px; row-gap: 19px"} {
+		if !strings.Contains(b.String(), want) {
+			t.Fatalf("missing ordered grid gaps %q in %s", want, b.String())
+		}
+	}
+}
+
 func TestMobileOverridesDoNotCascadeToLargerScreens(t *testing.T) {
 	var b strings.Builder
 	opts.Rules(&b, tokens, design.NodeGroup, ".x", map[string]string{

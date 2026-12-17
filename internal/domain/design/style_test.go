@@ -157,6 +157,19 @@ func TestBoxDimensionsAcceptResponsiveLengths(t *testing.T) {
 	}
 }
 
+func TestGridGapLengthsValidateAndRejectUnsafeDeclarations(t *testing.T) {
+	valid := withProps(load(t, "simple"), map[string]string{"rowGap": "2rem", "columnGap@mobile": "10px"})
+	if got := issues(t, valid); len(got) != 0 {
+		t.Fatalf("valid grid gaps refused: %v", got)
+	}
+	for _, bad := range []string{"-8px", "11px; color: red"} {
+		invalid := withProps(load(t, "simple"), map[string]string{"columnGap": bad})
+		if got := strings.Join(issues(t, invalid), "\n"); !strings.Contains(got, "columnGap must be a CSS length") {
+			t.Fatalf("invalid column gap %q not rejected: %s", bad, got)
+		}
+	}
+}
+
 func TestDirectionalSpacing(t *testing.T) {
 	d := withProps(s1(t), map[string]string{
 		"paddingTop": "s", "paddingRight": "0", "paddingBottom": "1em", "paddingLeft": "1%",

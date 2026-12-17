@@ -73,12 +73,28 @@ assert.match(postID, /^\d+$/);
       assert.equal(height, 11, "the native fading rule uses the authored thickness");
       assert.match(background, /linear-gradient/);
     };
+    const assertStackedGridSpacing = async (firstText) => {
+      const group = visitor.locator("#fresh-grid-layout.wp-block-group");
+      await group.waitFor({state: "visible"});
+      const measure = element => {
+        const style = getComputedStyle(element), [first, second] = [...element.children];
+        const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
+        return [style.display, style.flexDirection, style.rowGap, Math.round(b.top - a.bottom),
+          Math.round(a.left - b.left), first.textContent.trim(), second.textContent.trim()];
+      };
+      for (const width of [390,1440]) {
+        await visitor.setViewportSize({width,height:1000});
+        assert.deepEqual(await group.evaluate(measure),
+          ["flex", "column", "32px", 32, 0, firstText, "Second native grid cell body"]);
+      }
+    };
     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
     await assertNativeColumnSeparators("Second separator column");
     await assertNativeFadeRule();
+    await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -331,6 +347,8 @@ assert.match(postID, /^\d+$/);
     await assertOpticalMarker();
     await assertNativeColumnSeparators("Edited second separator column");
     await assertNativeFadeRule();
+    await assertStackedGridSpacing("Edited first native grid cell body");
+    console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
     console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");
     console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");
     console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");

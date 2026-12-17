@@ -28,8 +28,10 @@
 
 .grid-structure-fields { display: grid; gap: .5rem; }
 .grid-structure-fields fieldset { display: flex; flex-wrap: wrap; gap: .4rem; min-inline-size: 0; }
-.grid-structure-fields fieldset > label { display: grid; }
-.grid-structure-fields fieldset input { inline-size: 4rem; }
+.grid-spacing-fields > .section-pricing-check { display: flex; flex-basis: 100%; gap: 6px; align-items: start; }
+.grid-spacing-fields > .field { flex: 1 1 105px; min-inline-size: 0; }
+.grid-structure-fields fieldset:not(.grid-spacing-fields) > label { display: grid; }
+.grid-structure-fields fieldset:not(.grid-spacing-fields) input { inline-size: 4rem; }
 .grid-structure-fields > label { display: grid; gap: .2rem; }
 
 .container-picker-grid-choice { display: grid; align-content: start; gap: 4px; }
