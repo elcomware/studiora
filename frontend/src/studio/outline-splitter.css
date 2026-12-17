@@ -1,0 +1,52 @@
+.pages:has(> .outline-splitter) > .editor-outline-pages {
+  flex: 0 1 var(--outline-split, 42%);
+  max-block-size: none;
+}
+.outline-splitter {
+  position: relative;
+  flex: none;
+  block-size: 15px;
+  margin-block: 2px;
+  border-radius: 2px;
+  color: var(--muted);
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+.outline-splitter::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 4px;
+  border-block-start: 1px solid var(--line);
+}
+.outline-splitter::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - 1px);
+  inset-inline: calc(50% - 10px);
+  block-size: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.outline-splitter:is(:hover, :focus-visible, [data-dragging]) {
+  color: var(--accent);
+}
+.outline-splitter:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.outline-splitter > [role="tooltip"] {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 6px;
+  z-index: 4;
+  visibility: hidden;
+  padding: 6px 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 3px 9px #0002;
+  font-size: 11px;
+  line-height: 1.35;
+  cursor: default;
+}
+.outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; }
