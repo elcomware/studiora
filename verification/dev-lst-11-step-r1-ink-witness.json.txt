@@ -1,0 +1,134 @@
+[
+  {
+    "engine": "Chromium",
+    "direction": "ltr",
+    "style": "decimal",
+    "start": 9,
+    "spansOutside": false,
+    "ink": 9.2,
+    "space": 30,
+    "blue": 51,
+    "escaped": 0
+  },
+  {
+    "engine": "Chromium",
+    "direction": "ltr",
+    "style": "decimal",
+    "start": 999999,
+    "spansOutside": true,
+    "ink": 54.9,
+    "space": 30,
+    "blue": 309,
+    "escaped": 127
+  },
+  {
+    "engine": "Chromium",
+    "direction": "ltr",
+    "style": "upper-roman",
+    "start": 3888,
+    "spansOutside": true,
+    "ink": 157.2,
+    "space": 30,
+    "blue": 780,
+    "escaped": 602
+  },
+  {
+    "engine": "Chromium",
+    "direction": "rtl",
+    "style": "decimal",
+    "start": 9,
+    "spansOutside": false,
+    "ink": 9.2,
+    "space": 30,
+    "blue": 51,
+    "escaped": 0
+  },
+  {
+    "engine": "Chromium",
+    "direction": "rtl",
+    "style": "decimal",
+    "start": 999999,
+    "spansOutside": true,
+    "ink": 54.9,
+    "space": 30,
+    "blue": 305,
+    "escaped": 131
+  },
+  {
+    "engine": "Chromium",
+    "direction": "rtl",
+    "style": "upper-roman",
+    "start": 3888,
+    "spansOutside": true,
+    "ink": 157.2,
+    "space": 30,
+    "blue": 772,
+    "escaped": 618
+  },
+  {
+    "engine": "WebKit",
+    "direction": "ltr",
+    "style": "decimal",
+    "start": 9,
+    "spansOutside": false,
+    "ink": 10,
+    "space": 30,
+    "blue": 47,
+    "escaped": 0
+  },
+  {
+    "engine": "WebKit",
+    "direction": "ltr",
+    "style": "decimal",
+    "start": 999999,
+    "spansOutside": true,
+    "ink": 59.9,
+    "space": 30,
+    "blue": 290,
+    "escaped": 142
+  },
+  {
+    "engine": "WebKit",
+    "direction": "ltr",
+    "style": "upper-roman",
+    "start": 3888,
+    "spansOutside": true,
+    "ink": 157.9,
+    "space": 30,
+    "blue": 694,
+    "escaped": 529
+  },
+  {
+    "engine": "WebKit",
+    "direction": "rtl",
+    "style": "decimal",
+    "start": 9,
+    "spansOutside": false,
+    "ink": 10,
+    "space": 30,
+    "blue": 47,
+    "escaped": 0
+  },
+  {
+    "engine": "WebKit",
+    "direction": "rtl",
+    "style": "decimal",
+    "start": 999999,
+    "spansOutside": true,
+    "ink": 59.9,
+    "space": 30,
+    "blue": 289,
+    "escaped": 148
+  },
+  {
+    "engine": "WebKit",
+    "direction": "rtl",
+    "style": "upper-roman",
+    "start": 3888,
+    "spansOutside": true,
+    "ink": 157.9,
+    "space": 30,
+    "blue": 688,
+    "escaped": 557
+  }
+]

@@ -1,0 +1,387 @@
+diff --git a/frontend/e2e/list-sort.spec.ts b/frontend/e2e/list-sort.spec.ts
+new file mode 100644
+index 0000000..5a40b47
+--- /dev/null
++++ b/frontend/e2e/list-sort.spec.ts
+@@ -0,0 +1,84 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { Doc, DNode } from "../src/studio/doc";
++
++test("sorts only the direct entries of a native list and keeps the selected item and nested link", async ({page,browser,baseURL})=>{
++  await page.setViewportSize({width:1560,height:960});
++  await page.goto("/");
++  await createProject(page,"Native list order proof");
++  const id=new URL(page.url()).searchParams.get("studio");
++  const call=async(method:string,...args:unknown[])=>{
++    const key=[...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
++    const r=await page.request.post(`/call/${key}`,{data:[id,...args]});
++    expect(r.ok()).toBe(true);return r.json();
++  };
++  const doc:Doc=(await call("LoadWorkspace")).design, home=doc.pages!.find(p=>p.home)!;
++  const node:DNode={type:"list",props:{anchor:"sort-proof",ordered:"true",start:"9",reversed:"true"},children:[
++    {type:"list-item",props:{text:"Zèbre"},children:[{type:"list",children:[
++      {type:"list-item",props:{text:"Zebra nested link",rich:'<a href="#sort-proof">Zebra nested link</a>'}},
++      {type:"list-item",props:{text:"Aardvark nested"}},
++    ]}]},
++    {type:"list-item",props:{text:"Guide 10",rich:"<strong>Guide 10</strong>"}},
++    {type:"list-item",props:{text:"Guide 2"}},
++    {type:"list-item",props:{text:"École"}},
++  ]};
++  const stored=await call("SaveDesign",{...doc,site:{...doc.site,language:"fr"},pages:doc.pages!.map(p=>p===home?{...p,nodes:[node]}:p)});
++  expect(stored.saved).toBe(true);expect(stored.issues).toEqual([]);
++  const before=(await call("LoadWorkspace")).design;
++  await page.reload();
++  const outline=page.getByRole("complementary",{name:"Outline"});
++  const inspector=page.getByRole("complementary",{name:"Inspector"});
++  const frame=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const list=frame.locator("ol#sort-proof");
++  const labels=list.locator(":scope > li > [data-studiora-list-copy]");
++  const choose=async()=>{
++    const line=outline.locator(".outline-node-line").filter({has:page.locator(`[data-outline-path="page:${home.id}/0"]`)});
++    const expand=line.locator("button[aria-expanded]");
++    if (await expand.getAttribute("aria-expanded")==="false") await expand.press("Enter");
++    await outline.getByRole("button",{name:"List item: Zèbre",exact:true}).press("Enter");
++    await inspector.getByRole("tab",{name:"Content",exact:true}).click();
++    await inspector.getByRole("button",{name:"Sort list A to Z…",exact:true}).press("Enter");
++  };
++  const dialog=page.getByRole("dialog",{name:"Sort list A to Z",exact:true});
++  await expect(labels).toHaveText(["Zèbre","Guide 10","Guide 2","École"]);
++  await choose();
++  await expect(dialog).toBeVisible();
++  await expect(dialog.getByRole("list",{name:"Order after sorting"}).getByRole("listitem")).toHaveText(["École","Guide 2","Guide 10","Zèbre"]);
++  await expect(labels).toHaveText(["Zèbre","Guide 10","Guide 2","École"]);
++  await dialog.getByRole("button",{name:"Cancel",exact:true}).press("Enter");
++  await expect(dialog).toHaveCount(0);
++  expect((await call("LoadWorkspace")).design).toEqual(before);
++  await choose();
++  await dialog.getByRole("button",{name:"Apply sort",exact:true}).press("Enter");
++  await expect(labels).toHaveText(["École","Guide 2","Guide 10","Zèbre"]);
++  await expect(list).toHaveAttribute("start","9");await expect(list).toHaveAttribute("reversed","");
++  await expect(list.locator(":scope > li").last().locator("ul > li")).toHaveText(["Zebra nested link","Aardvark nested"]);
++  await expect(list.getByRole("link",{name:"Zebra nested link"})).toHaveAttribute("href","#sort-proof");
++  await expect(labels.nth(2).locator("strong")).toHaveText("Guide 10");
++  await expect(outline.locator(`[data-outline-path="page:${home.id}/0/3"]`)).toHaveClass(/active/);
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(labels).toHaveText(["Zèbre","Guide 10","Guide 2","École"]);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(labels).toHaveText(["École","Guide 2","Guide 10","Zèbre"]);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(labels).toHaveText(["École","Guide 2","Guide 10","Zèbre"]);
++  const exported=await call("ExportAs","html");
++  expect(exported.artifacts).toHaveLength(1);
++  const visitor=await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const guest=await visitor.newPage();
++    await guest.goto("/__e2e__/sorted-list/");
++    const ordered=guest.locator("ol#sort-proof");
++    await expect(ordered).toHaveAttribute("start","9");
++    await expect(ordered).toHaveAttribute("reversed","");
++    const published=ordered.locator(":scope > li");
++    expect(await published.evaluateAll(items=>items.map(item=>item.firstChild?.textContent?.trim())))
++      .toEqual(["École","Guide 2","Guide 10","Zèbre"]);
++    await expect(published.last().locator("ul > li")).toHaveText(["Zebra nested link","Aardvark nested"]);
++    await expect(published.last().getByRole("link",{name:"Zebra nested link"})).toHaveAttribute("href","#sort-proof");
++  } finally {
++    await visitor.close();
++  }
++});
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index da3fa08..7ee2f55 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -28,6 +28,7 @@ import { Icon } from "./icons";
+ import { describeStructureNode } from "./structureDescription";
+ import { PropertySection } from "./PropertySection";
+ import { ListTypeConversion } from "./ListTypeConversion";
++import { ListSort } from "./ListSort";
+ import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
+ import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
+ import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
+@@ -364,9 +365,12 @@ export function NodeInspector(props: {
+           </div>
+         )}
+         {contentFields.map(renderField)}
+-        {node.type === "list-item" && parent?.type === "list" &&
++        {node.type === "list-item" && parent?.type === "list" && <>
+           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
+-            latestDoc={props.latestDoc} onChange={props.onChange} />}
++            latestDoc={props.latestDoc} onChange={props.onChange} />
++          <ListSort key={`sort:${path}`} path={parentPath} list={parent} item={index} doc={doc}
++            latestDoc={props.latestDoc} onChange={props.onChange} />
++        </>}
+         {!ready.boxStyles && columnControls}
+         {ready.s6b && (
+           <>
+diff --git a/frontend/src/studio/ListSort.tsx b/frontend/src/studio/ListSort.tsx
+new file mode 100644
+index 0000000..a2b492d
+--- /dev/null
++++ b/frontend/src/studio/ListSort.tsx
+@@ -0,0 +1,75 @@
++import { useMemo, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { usePrefs } from "../prefs";
++import { getNode, type DNode, type Doc } from "./doc";
++import { applyListSort, listSortLanguage } from "./listSortEdit";
++import { planListSort } from "./listSortPlan";
++import { ToolDialog } from "./ToolDialog";
++
++const labels = {
++  en: {
++    open: "Sort list A to Z…", title: "Sort list A to Z", apply: "Apply sort",
++    hint: "Sort this list only. Links and nested lists stay with their items. Numbers follow the new order.",
++    preview: "Order after sorting", blank: "Empty item", more: "{count} more items",
++    unchanged: "This list is already in order.",
++    stale: "This list or its language changed. Close and open the preview again.",
++    sample: "Review the sample items before sorting the list.",
++    "missing-label": "Give every formatted item a text label before sorting.",
++    "not-list": "Choose an editable list.",
++  },
++  fr: {
++    open: "Trier la liste de A à Z…", title: "Trier la liste de A à Z", apply: "Appliquer le tri",
++    hint: "Seule cette liste est triée. Les liens et sous-listes restent avec leurs éléments. Les numéros suivent le nouvel ordre.",
++    preview: "Ordre après tri", blank: "Élément vide", more: "{count} autres éléments",
++    unchanged: "Cette liste est déjà dans l’ordre.",
++    stale: "Cette liste ou sa langue a changé. Fermez puis rouvrez l’aperçu.",
++    sample: "Validez les éléments d’exemple avant de trier la liste.",
++    "missing-label": "Donnez un libellé à chaque élément mis en forme avant de trier.",
++    "not-list": "Choisissez une liste modifiable.",
++  },
++} as const;
++
++type Props = {
++  path: string;
++  list: DNode;
++  item: number;
++  doc: Doc;
++  latestDoc: () => Doc | null;
++  onChange: (doc: Doc, selected: string) => void;
++};
++
++export function ListSort({ path, list, item, doc, latestDoc, onChange }: Props) {
++  const { text, number } = useText();
++  const copy = labels[usePrefs().interfaceLocale === "fr" ? "fr" : "en"];
++  const [opened, setOpened] = useState<{ list: DNode; path: string; language: string; item: number }>();
++  const [rejected, setRejected] = useState(false);
++  const plan = useMemo(() => opened && planListSort(opened.list, opened.language), [opened]);
++  if ((list.children?.length ?? 0) < 2 && !opened) return null;
++  const close = () => { setOpened(undefined); setRejected(false); };
++  const stale = opened && (rejected || getNode(doc, opened.path) !== opened.list ||
++    listSortLanguage(doc, opened.path) !== opened.language);
++  const status = stale ? copy.stale : plan && !plan.ok ? copy[plan.reason] :
++    plan?.ok && plan.node === opened?.list ? copy.unchanged : "";
++  const shown = plan && plan.ok ? plan.node.children?.slice(0, 10) ?? [] : [];
++  const hidden = plan && plan.ok ? (plan.node.children?.length ?? 0) - shown.length : 0;
++  return <div className="field">
++    <button type="button" className="btn small" onClick={() => setOpened({
++      list, path, item, language: listSortLanguage(doc, path),
++    })}>{copy.open}</button>
++    {opened && <ToolDialog title={copy.title} hint={copy.hint} icon="list" size="compact" onClose={close}
++      actions={<><button type="button" onClick={close}>{text("common.cancel")}</button>
++        <button type="button" className="primary" disabled={!!status || !plan?.ok} onClick={() => {
++          const current = latestDoc();
++          const result = current && applyListSort(current, opened.path, opened.list, opened.language, opened.item);
++          if (!result?.ok) { setRejected(true); return; }
++          close();
++          if (result.doc !== current) onChange(result.doc, result.path);
++        }}>{copy.apply}</button></>}>
++      {!!status && <p role="status" className="small">{status}</p>}
++      {!!shown.length && <ol aria-label={copy.preview} lang={opened.language}>
++        {shown.map((row, i) => <li key={i}><bdi>{row.props?.text?.trim().slice(0, 120) || copy.blank}</bdi></li>)}
++      </ol>}
++      {hidden > 0 && <p className="muted small">{copy.more.replace("{count}", number.format(hidden))}</p>}
++    </ToolDialog>}
++  </div>;
++}
+diff --git a/frontend/src/studio/listSortEdit.test.ts b/frontend/src/studio/listSortEdit.test.ts
+new file mode 100644
+index 0000000..330d043
+--- /dev/null
++++ b/frontend/src/studio/listSortEdit.test.ts
+@@ -0,0 +1,34 @@
++import { describe, expect, it } from "vitest";
++import { getNode, setProp, type DNode, type Doc } from "./doc";
++import { applyListSort, listSortLanguage } from "./listSortEdit";
++const testDoc = () => {
++  const list:DNode={type:"list",children:["Zed","Åke"].map(text=>({type:"list-item",props:{text}}))};
++  return {list,doc:{pages:[{id:"translated",language:"sv",nodes:[list,{type:"paragraph",props:{text:"Original"}}]}],site:{language:"fr",locales:[{tag:"sv",label:"Svenska"}]}} as Doc};
++};
++const path="page:translated/0";
++describe("list sort scoped transaction",()=>{
++  it("uses registered page language and the site's language as a default",()=>{
++    const {doc}=testDoc();
++    expect(listSortLanguage(doc,path)).toBe("sv");
++    expect(listSortLanguage(doc,"part:sidebar/0")).toBe("fr");
++    expect(listSortLanguage({...doc,site:{language:"fr"}},path)).toBe("fr");
++  });
++  it("keeps disjoint edits, maps the selected original row, and is a no-op when already sorted",()=>{
++    const {doc,list}=testDoc();
++    expect(applyListSort(doc,path,list,"sv",0)).toEqual({ok:true,doc,path:path+"/0"});
++    const fr={...doc,site:{language:"fr"}};
++    const neighbor=setProp(fr,"page:translated/1","text","Later edit");
++    const sorted=applyListSort(neighbor,path,list,"fr",0);
++    expect(sorted.ok&&sorted.path).toBe(path+"/1");
++    expect(sorted.ok&&getNode(sorted.doc,path+"/1")).toBe(list.children?.[0]);
++    expect(sorted.ok&&getNode(sorted.doc,"page:translated/1")?.props?.text).toBe("Later edit");
++  });
++  it("rejects changed snapshots, newly changed page language, noncanonical paths and invalid selection",()=>{
++    const {doc,list}=testDoc();
++    const changed=setProp(doc,path+"/0","text","Changed");
++    expect(applyListSort(changed,path,list,"sv",0)).toEqual({ok:false,reason:"stale"});
++    expect(applyListSort({...doc,site:{language:"fr"}},path,list,"sv",0)).toEqual({ok:false,reason:"stale"});
++    expect(applyListSort(doc,"page:translated/00",list,"sv",0)).toEqual({ok:false,reason:"stale"});
++    expect(applyListSort(doc,path,list,"sv",2)).toEqual({ok:false,reason:"stale"});
++  });
++});
+diff --git a/frontend/src/studio/listSortEdit.ts b/frontend/src/studio/listSortEdit.ts
+new file mode 100644
+index 0000000..0c7cd7b
+--- /dev/null
++++ b/frontend/src/studio/listSortEdit.ts
+@@ -0,0 +1,23 @@
++import { alternateLanguage, formatPath, getNode, parsePath, primaryLanguage, updateNode, type DNode, type Doc } from "./doc";
++import { planListSort } from "./listSortPlan";
++
++export function listSortLanguage(doc: Doc, listPath: string): string {
++  const scope = parsePath(listPath);
++  const page = scope?.scope === "page" ? doc.pages?.find(entry => entry.id === scope.id) : undefined;
++  return (page && alternateLanguage(doc, page)) || primaryLanguage(doc);
++}
++
++export function applyListSort(doc: Doc, listPath: string, snapshot: DNode, language: string, item: number) {
++  const where = parsePath(listPath);
++  if (!where?.indexes.length || formatPath(where) !== listPath || getNode(doc, listPath) !== snapshot ||
++      language !== listSortLanguage(doc, listPath) || !Number.isInteger(item) || item < 0 ||
++      item >= (snapshot.children?.length ?? 0)) return { ok: false, reason: "stale" } as const;
++  const plan = planListSort(snapshot, language);
++  if (!plan.ok) return plan;
++  const moved = plan.originalAtNewIndex.indexOf(item);
++  return {
++    ok: true,
++    doc: plan.node === snapshot ? doc : updateNode(doc, listPath, () => plan.node),
++    path: formatPath({ ...where, indexes: [...where.indexes, moved] }),
++  } as const;
++}
+diff --git a/frontend/src/studio/listSortPlan.test.ts b/frontend/src/studio/listSortPlan.test.ts
+new file mode 100644
+index 0000000..3abd104
+--- /dev/null
++++ b/frontend/src/studio/listSortPlan.test.ts
+@@ -0,0 +1,47 @@
++import { describe, expect, it } from "vitest";
++import type { DNode } from "./doc";
++import { planListSort } from "./listSortPlan";
++
++const item = (text: string, props: Record<string,string> = {}, children: DNode[] = []): DNode =>
++  ({type:"list-item",props:{text,...props},children});
++const list = (children: DNode[], props: Record<string,string> = {}): DNode =>
++  ({type:"list",props,children});
++describe("native list A–Z plan",()=>{
++  it("moves direct nodes whole, keeping each link, status, nested list and native numbering preferences",()=>{
++    const nested=list([item("Zebra"),item("Aardvark")],{anchor:"nested"});
++    const zebra=item("Zebra",{rich:'<a href="/zebra">Zebra</a>',anchor:"zebra",itemMarker:"star"},[nested]);
++    const apricot=item("Apricot",{featureState:"included"});
++    const source=list([zebra,apricot],{ordered:"true",start:"9",reversed:"true",numberStyle:"upper-roman",listSteps:"circle",anchor:"top"});
++    const sorted=planListSort(source,"en");
++    expect(sorted.ok).toBe(true);
++    if (!sorted.ok) return;
++    expect(sorted.node.children?.[0]).toBe(apricot);
++    expect(sorted.node.children?.[1]).toBe(zebra);
++    expect(sorted.node.children?.[1]?.children?.[0]).toBe(nested);
++    expect(sorted.node.props).toBe(source.props);
++    expect(sorted.originalAtNewIndex).toEqual([1,0]);
++    expect(source.children).toEqual([zebra,apricot]);
++  });
++  it("uses authored language, natural digit order, stable accent/case ties and moves blanks last",()=>{
++    const elements=["Åke","Zed","Alfa","Guide 10","Guide 2","École","ecole"," "].map(x=>item(x));
++    const name=(x:DNode)=>x.props?.text;
++    const sv=planListSort(list(elements),"sv");
++    const fr=planListSort(list(elements),"fr");
++    expect(sv.ok&&sv.node.children?.map(name)).toEqual(["Alfa","École","ecole","Guide 2","Guide 10","Zed","Åke"," "]);
++    expect(fr.ok&&fr.node.children?.map(name)).toEqual(["Åke","Alfa","École","ecole","Guide 2","Guide 10","Zed"," "]);
++    expect(planListSort(list([item("Zed"),item("Åke")]),"invalid_!")).toMatchObject({ok:true,originalAtNewIndex:[1,0]});
++  });
++  it("does not replace unchanged nodes or leave duplicate labels ambiguous",()=>{
++    const a=item("École",{anchor:"one"}), b=item("ecole",{anchor:"two"});
++    const source=list([a,b,item("Zed")]);
++    const sorted=planListSort(source,"fr");
++    expect(sorted.ok&&sorted.node).toBe(source);
++    expect(sorted.ok&&sorted.originalAtNewIndex).toEqual([0,1,2]);
++  });
++  it("refuses non-lists, mixed children, demo placeholders and rich-only text without guessing",()=>{
++    expect(planListSort({type:"paragraph",props:{text:"a"}},"en")).toEqual({ok:false,reason:"not-list"});
++    expect(planListSort(list([{type:"paragraph"}]),"en")).toEqual({ok:false,reason:"not-list"});
++    expect(planListSort(list([item("Placeholder",{sectionSample:"true"}),item("Real")]),"en")).toEqual({ok:false,reason:"sample"});
++    expect(planListSort(list([item("",{rich:"<em>Old project copy</em>"}),item("Real")]),"en")).toEqual({ok:false,reason:"missing-label"});
++  });
++});
+diff --git a/frontend/src/studio/listSortPlan.ts b/frontend/src/studio/listSortPlan.ts
+new file mode 100644
+index 0000000..1c084cc
+--- /dev/null
++++ b/frontend/src/studio/listSortPlan.ts
+@@ -0,0 +1,40 @@
++import type { DNode } from "./doc";
++
++type ListSortPlan =
++  | { ok: true; node: DNode; originalAtNewIndex: number[] }
++  | { ok: false; reason: "not-list" | "sample" | "missing-label" };
++
++function labelCollator(language: string): Intl.Collator {
++  const options: Intl.CollatorOptions = { sensitivity: "base", numeric: true };
++  try {
++    if (Intl.Collator.supportedLocalesOf([language]).length) return new Intl.Collator(language, options);
++  } catch (error) {
++    if (!(error instanceof RangeError)) throw error;
++  }
++  return new Intl.Collator("en", options);
++}
++
++// Direct children only: the native list owns counters; entries own their formatting, anchor and nested list.
++export function planListSort(node: DNode, language: string): ListSortPlan {
++  const children = node.children ?? [];
++  if (node.type !== "list" || children.some(item => item.type !== "list-item")) {
++    return { ok: false, reason: "not-list" };
++  }
++  if (children.some(item => item.props?.sectionSample === "true")) return { ok: false, reason: "sample" };
++  const rows = children.map((item, index) => ({ item, index, label: item.props?.text?.trim() ?? "" }));
++  if (rows.some(({ item, label }) => !label && item.props?.rich?.trim())) {
++    return { ok: false, reason: "missing-label" };
++  }
++  const collation = labelCollator(language);
++  rows.sort((a, b) => {
++    if (!a.label || !b.label) return Number(!a.label) - Number(!b.label) || a.index - b.index;
++    return collation.compare(a.label, b.label) || a.index - b.index;
++  });
++  const originalAtNewIndex = rows.map(row => row.index);
++  return {
++    ok: true,
++    node: originalAtNewIndex.every((index, position) => index === position)
++      ? node : { ...node, children: rows.map(row => row.item) },
++    originalAtNewIndex,
++  };
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 647e2be..5bdfac8 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -149,6 +149,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
+ 	mux.HandleFunc("/__e2e__/step-width/", serveStaticFixtureExport(parent, "step-width-proof", "/__e2e__/step-width", ""))
+ 	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
++	mux.HandleFunc("/__e2e__/sorted-list/", serveStaticFixtureExport(parent, "native-list-order-proof", "/__e2e__/sorted-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))

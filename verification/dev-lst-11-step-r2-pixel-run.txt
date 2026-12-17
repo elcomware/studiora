@@ -1,0 +1,2 @@
+Chromium: 36 real mobile/desktop, LTR/RTL, style and numbering combinations passed; bounded glyph pixels or visible native markers, keyboard link and connector last-row / continuity.
+WebKit: 36 real mobile/desktop, LTR/RTL, style and numbering combinations passed; bounded glyph pixels or visible native markers, keyboard link and connector last-row / continuity.
