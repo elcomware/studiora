@@ -1,0 +1,540 @@
+diff --git a/frontend/e2e/grid-data-conversion.spec.ts b/frontend/e2e/grid-data-conversion.spec.ts
+new file mode 100644
+index 0000000..017a116
+--- /dev/null
++++ b/frontend/e2e/grid-data-conversion.spec.ts
+@@ -0,0 +1,75 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++test("converts a text grid to a semantic table and back without dropping authored data", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1650, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Grid data conversion");
++  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
++  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
++  await page.getByRole("button", { name: "Paste spreadsheet cells", exact: true }).click();
++  const paste = page.getByRole("dialog", { name: "Paste spreadsheet cells" });
++  await paste.getByRole("textbox", { name: "Spreadsheet cells" }).fill("Term\tMeaning\nÉlan\tImpulse");
++  await paste.getByRole("radio", { name: "Layout grid", exact: true }).check();
++  await paste.getByRole("button", { name: "Insert cells", exact: true }).click();
++
++  const canvas = page.frameLocator("iframe.canvas");
++  const grid = canvas.locator("[data-studiora-grid]").filter({ hasText: "Élan" });
++  const table = canvas.getByRole("table").filter({ hasText: "Élan" });
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await expect(grid.locator("[data-grid-cell]")).toHaveText(["Term", "Meaning", "Élan", "Impulse"]);
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("button", { name: "Convert to data table", exact: true }).click({ timeout: 4000 });
++  const toTable = page.getByRole("dialog", { name: "Convert to data table", exact: true });
++  await toTable.getByRole("checkbox", { name: "First row is a header" }).check();
++  await toTable.getByRole("button", { name: "Convert", exact: true }).click();
++  await expect(table.getByRole("columnheader", { name: "Term", exact: true })).toBeVisible();
++  await expect(table.getByRole("cell", { name: "Impulse", exact: true })).toBeVisible();
++  await expect(grid).toHaveCount(0);
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(grid).toBeVisible();
++  await expect(table).toHaveCount(0);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect(table).toBeVisible();
++  await table.getByRole("cell", { name: "Impulse", exact: true }).click();
++
++  await ribbon.getByRole("tab", { name: "Table Layout", exact: true }).click({ timeout: 5000 });
++  await page.getByRole("button", { name: "Convert to layout grid", exact: true }).click();
++  const toGrid = page.getByRole("dialog", { name: "Convert to layout grid", exact: true });
++  await expect(toGrid).toContainText("The header becomes a bold first row; it is no longer a table header.");
++  await toGrid.getByRole("button", { name: "Convert", exact: true }).click();
++  await expect(grid.locator("[data-grid-cell]")).toHaveText(["Term", "Meaning", "Élan", "Impulse"]);
++  await expect(grid.getByText("Term", { exact: true })).toHaveCSS("font-weight", "600");
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(table.getByRole("columnheader", { name: "Term", exact: true })).toBeVisible();
++  await table.getByRole("cell", { name: "Impulse", exact: true }).click();
++  await ribbon.getByRole("tab", { name: "Table Layout", exact: true }).click({ timeout: 5000 });
++  await page.getByRole("button", { name: "Select table", exact: true }).click({ timeout: 5000 });
++  await inspector.getByRole("tab", { name: "Content", exact: true }).click({ timeout: 5000 });
++  await inspector.locator("#f-caption").fill("Important caption", { timeout: 5000 });
++  await expect(table.locator("caption")).toHaveText("Important caption");
++  await ribbon.getByRole("tab", { name: "Table Layout", exact: true }).click();
++  await page.getByRole("button", { name: "Convert to layout grid", exact: true }).click();
++  await expect(toGrid.getByRole("button", { name: "Convert", exact: true })).toBeDisabled();
++  await expect(toGrid.getByRole("status")).toContainText("This block contains");
++  await toGrid.getByRole("button", { name: "Cancel", exact: true }).click();
++  await expect(table.locator("caption")).toHaveText("Important caption");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
++  await exported.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(exported.locator("code", { hasText: "grid-data-conversion-html-site-0.1.0.zip" })).toBeVisible();
++  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const visitor = await guest.newPage();
++    await visitor.goto("/__e2e__/grid-data-export/");
++    await expect(visitor.getByRole("columnheader", { name: "Term", exact: true })).toBeVisible();
++    await expect(visitor.getByRole("cell", { name: "Impulse", exact: true })).toBeVisible();
++    await expect(visitor.locator("caption", { hasText: "Important caption" })).toBeVisible();
++  } finally {
++    await guest.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 9753816..7e9b226 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -195,6 +195,13 @@ assert.match(postID, /^\d+$/);
+       assert.equal(desktop.scrolls, false);
+       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
+     };
++    const assertConvertedGridTable = async value => {
++      const table = visitor.locator("#fresh-grid-converted-table.wp-block-table table");
++      await table.waitFor({ state: "visible" });
++      assert.deepEqual(await table.locator("thead th").allTextContents(), ["Term", "Meaning"]);
++      assert.equal(await table.locator("thead th em").textContent(), "Meaning");
++      assert.deepEqual(await table.locator("tbody td").allTextContents(), ["Élan", value]);
++    };
+     const assertSpreadsheetTable = async first => {
+       const table = visitor.locator("#fresh-spreadsheet-table.wp-block-table table");
+       await table.waitFor({ state: "visible" });
+@@ -272,6 +279,7 @@ assert.match(postID, /^\d+$/);
+     await assertNativePhonePairs("First native pair");
+     await assertNativePhoneScroll("First native scrolling card");
+     await assertDistributedWidths("First distributed native column");
++    await assertConvertedGridTable("Impulse");
+     await assertSpreadsheetTable("Joël");
+     await assertCopiedWidths("Copied width destination");
+     await assertNativeFadeRule();
+@@ -489,6 +497,17 @@ assert.match(postID, /^\d+$/);
+         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
+       }
+       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
++      const convertedGrid = topLevel.find(b => b.name === "core/table" && b.attributes.anchor === "fresh-grid-converted-table");
++      const [gridHead] = convertedGrid?.attributes.head ?? [];
++      const [gridRow] = convertedGrid?.attributes.body ?? [];
++      if (!convertedGrid?.isValid || convertedGrid.attributes.head.length !== 1 || convertedGrid.attributes.body.length !== 1 ||
++          gridHead?.cells.length !== 2 || gridRow?.cells.length !== 2 ||
++          html(gridHead.cells[0].content) !== "Term" || html(gridHead.cells[1].content) !== "<em>Meaning</em>" ||
++          html(gridRow.cells[0].content) !== "Élan" || html(gridRow.cells[1].content) !== "Impulse") {
++        throw Error("Converted grid did not retain a native editable table with its rich header, dimensions and reading order.");
++      }
++      actions.updateBlockAttributes(convertedGrid.clientId, {body: [{...gridRow, cells: [gridRow.cells[0],
++        {...gridRow.cells[1], content: rich("Edited converted grid data")}]}]});
+       const spreadsheet = topLevel.find(b => b.name === "core/table" && b.attributes.anchor === "fresh-spreadsheet-table");
+       const [heading] = spreadsheet?.attributes.head ?? [];
+       const [first, second] = spreadsheet?.attributes.body ?? [];
+@@ -694,6 +713,8 @@ assert.match(postID, /^\d+$/);
+     await assertNativePhonePairs("Edited first native pair");
+     await assertNativePhoneScroll("Edited first native scrolling card");
+     await assertDistributedWidths("Edited first distributed native column");
++    await assertConvertedGridTable("Edited converted grid data");
++    console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
+     await assertSpreadsheetTable("Edited native spreadsheet item");
+     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
+     await assertCopiedWidths("Edited copied width destination");
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index e43a9aa..6402acd 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -102,6 +102,15 @@ const captions: Record<string, string> = {
+   "Table Design": "Style du tableau",
+   "Table Layout": "Disposition du tableau",
+   "Table options": "Options du tableau",
++  "Convert": "Convertir",
++  "Convert to data table": "Convertir en tableau de données",
++  "Convert to layout grid": "Convertir en grille de mise en page",
++  "The same cells stay in the same order. You can undo the conversion.": "Les cellules restent dans le même ordre. Vous pouvez annuler la conversion.",
++  "The header becomes a bold first row; it is no longer a table header.": "L’en-tête devient une première ligne en gras. Ce n’est plus un en-tête de tableau.",
++  "WordPress exports layout-grid cells as editable stacked groups.": "WordPress exporte les cellules de grille en groupes empilés modifiables.",
++  "This selection changed. Close the dialog and choose the block again.": "La sélection a changé. Fermez cette fenêtre et sélectionnez de nouveau le bloc.",
++  "This block could not be replaced. Nothing was changed.": "Impossible de remplacer ce bloc. Rien n’a été modifié.",
++  "This block contains formatting, structure, or content that cannot be carried over. Nothing will be removed.": "Ce bloc contient une mise en forme, une structure ou du contenu qui ne peut pas être transféré. Rien ne sera supprimé.",
+   "Paste spreadsheet cells": "Coller des cellules de tableur",
+   "Spreadsheet cells": "Cellules du tableur",
+   "Copy a range from your spreadsheet, then paste it below.": "Copiez une plage de votre tableur, puis collez-la ci-dessous.",
+diff --git a/frontend/src/studio/GridControls.tsx b/frontend/src/studio/GridControls.tsx
+index 9a199e3..26466b4 100644
+--- a/frontend/src/studio/GridControls.tsx
++++ b/frontend/src/studio/GridControls.tsx
+@@ -54,11 +54,12 @@ function GridGapFields({ props, onApply, guide, guidePath }: {
+   </fieldset>;
+ }
+ 
+-export function GridControls({ node, onChange, onGapChange, guidePath, guide }: {
++export function GridControls({ node, onChange, onGapChange, guidePath, guide, onConvertData }: {
+   node: DNode; onChange: (node: DNode) => void; onGapChange: (values: GapValues) => void;
+   guidePath: string; guide?: (value: GridGapGuide | null) => void;
++  onConvertData?: () => void;
+ }) {
+-  const { text } = useText();
++  const { text, caption } = useText();
+   const size = gridSizeOf(node);
+   const [draft, setDraft] = useState({ columns: size ? String(size.columns) : "", rows: size ? String(size.rows) : "" });
+   const [confirm, setConfirm] = useState(false);
+@@ -85,6 +86,9 @@ export function GridControls({ node, onChange, onGapChange, guidePath, guide }:
+     </fieldset>}
+     {size && <GridGapFields key={JSON.stringify([node.props?.gap, node.props?.rowGap, node.props?.columnGap])}
+       props={node.props ?? {}} onApply={onGapChange} guidePath={guidePath} guide={guide} />}
++    {size && canConvert && onConvertData && <button type="button" aria-haspopup="dialog" onClick={onConvertData}>
++      {caption("Convert to data table")}
++    </button>}
+     {canConvert && <label>{text("containers.convert")}<select value="" onChange={(event) => {
+       const choice = event.target.value;
+       if (choice === "row" || choice === "stack" || choice === "wrap" || choice === "grid") {
+diff --git a/frontend/src/studio/GridDataDialog.tsx b/frontend/src/studio/GridDataDialog.tsx
+new file mode 100644
+index 0000000..824bea8
+--- /dev/null
++++ b/frontend/src/studio/GridDataDialog.tsx
+@@ -0,0 +1,43 @@
++import { useId, useMemo, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { ToolDialog } from "./ToolDialog";
++import { convertGridData } from "./gridTable";
++import { gridSizeOf } from "./gridShape";
++import type { DNode } from "./doc";
++
++export function GridDataDialog({ source, into, stale, onClose, onConvert }: {
++  source: DNode;
++  into: "table" | "grid";
++  stale: boolean;
++  onClose: () => void;
++  onConvert: (node: DNode) => boolean;
++}) {
++  const { caption, number, text } = useText();
++  const cancel = useId();
++  const size = gridSizeOf(source) ?? { rows: source.children?.length ?? 0, columns: source.children?.[0]?.children?.length ?? 0 };
++  const [header, setHeader] = useState(false);
++  const [error, setError] = useState(false);
++  const converted = useMemo(() => convertGridData(source, into, header), [source, into, header]);
++  const message = stale ? caption("This selection changed. Close the dialog and choose the block again.")
++    : error ? caption("This block could not be replaced. Nothing was changed.")
++    : converted ? "" : caption("This block contains formatting, structure, or content that cannot be carried over. Nothing will be removed.");
++  return <ToolDialog size="compact" icon="table" focusId={cancel}
++    title={caption(into === "table" ? "Convert to data table" : "Convert to layout grid")}
++    hint={caption("The same cells stay in the same order. You can undo the conversion.")}
++    onClose={onClose} actions={<>
++      <button id={cancel} type="button" onClick={onClose}>{text("common.cancel")}</button>
++      <button type="button" className="primary" disabled={!converted || stale} onClick={() => {
++        if (converted && !stale && !onConvert(converted)) setError(true);
++      }}>{caption("Convert")}</button>
++    </>}>
++    <p>{caption("{rows} rows × {columns} columns").replace("{rows}", number.format(size.rows)).replace("{columns}", number.format(size.columns))}</p>
++    {into === "table" ? <label className="pref-check">
++      <input type="checkbox" checked={header} onChange={e => { setHeader(e.target.checked); setError(false); }} />
++      {caption("First row is a header")}
++    </label> : <>
++      {source.props?.header === "true" && <p>{caption("The header becomes a bold first row; it is no longer a table header.")}</p>}
++      <p className="muted small">{caption("WordPress exports layout-grid cells as editable stacked groups.")}</p>
++    </>}
++    {message && <p className="muted small" role="status">{message}</p>}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 9f8fade..c9724b4 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -62,6 +62,7 @@ export function NodeInspector(props: {
+   onView: (patch: Partial<InspectorView>) => void;
+   onChange: (doc: Doc, select?: string) => void;
+   onDeleteColumn: (column: string) => void;
++  onGridDataConversion?: (path: string) => void;
+   onGridGapGuide?: (value: GridGapGuide | null) => void;
+ }) {
+   const { doc, path } = props;
+@@ -358,6 +359,7 @@ export function NodeInspector(props: {
+                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
+                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
+                     guidePath={path} guide={props.onGridGapGuide}
++                    onConvertData={props.onGridDataConversion ? () => props.onGridDataConversion?.(path) : undefined}
+                     onGapChange={values => {
+                       const latest = props.latestDoc();
+                       if (!latest || !gridSizeOf(getNode(latest, path))) return;
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 0909904..eceda0c 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -25,6 +25,7 @@ import {
+   getNode,
+   insert,
+   insertNear,
++  insertable,
+   issuesAt,
+   moveTo,
+   type MovePosition,
+@@ -36,6 +37,7 @@ import {
+   sameNode,
+   setProp,
+   spec,
++  updateNode,
+   type Doc,
+   type DNode,
+   type PostView,
+@@ -64,6 +66,7 @@ import { studioTabs, type Panel } from "./tabs";
+ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
+ 
+ const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
++const GridDataDialog = lazy(() => import("./GridDataDialog").then(({ GridDataDialog }) => ({ default: GridDataDialog })));
+ const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
+ const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+@@ -987,6 +990,15 @@ export function Studio(props: StudioProps) {
+   type MoveRevision = { design: Doc; view: string };
+   const moveRevision = useRef<MoveRevision>();
+   moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
++  const [gridDataRequest, setGridDataRequest] = useState<{ revision: MoveRevision; node: DNode; path: string; into: "table" | "grid" } | null>(null);
++  const openGridDataConversion = useCallback((path: string, into: "table" | "grid") => {
++    const revision = moveRevision.current;
++    const latest = docRef.current;
++    const node = latest && getNode(latest, path);
++    if (revision && node) setGridDataRequest({ revision, node, path, into });
++  }, []);
++  const gridDataStale = !!gridDataRequest && (gridDataRequest.revision.design !== moveRevision.current?.design ||
++    gridDataRequest.revision.view !== moveRevision.current.view);
+   const [spreadsheetRequest, setSpreadsheetRequest] = useState<{ revision: MoveRevision; anchor: string; scope: string } | null>(null);
+   const openSpreadsheet = useCallback(() => {
+     const revision = moveRevision.current;
+@@ -1196,6 +1208,7 @@ export function Studio(props: StudioProps) {
+           updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
+         }
+       },
++      openGridDataConversion,
+       openSpreadsheet: insertionScope ? openSpreadsheet : undefined,
+       clipboard: clip,
+       copy: copySelection,
+@@ -1208,7 +1221,7 @@ export function Studio(props: StudioProps) {
+         setSelected("");
+       },
+     });
+-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet]);
++  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openSpreadsheet, openGridDataConversion]);
+ 
+   if (loadError)
+     return (
+@@ -1660,6 +1673,7 @@ export function Studio(props: StudioProps) {
+                 view={inspectorView}
+                 onView={updateInspectorView}
+                 onDeleteColumn={deleteNode}
++                onGridDataConversion={path => openGridDataConversion(path, "table")}
+                 onGridGapGuide={showInspector && !canvasFocus && inspectorView.tab === "layout" ? setGridGapGuide : undefined}
+                 onChange={edit}
+               />
+@@ -1904,6 +1918,24 @@ export function Studio(props: StudioProps) {
+           </ToolDialog>
+           </Suspense>
+         )}
++        {gridDataRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
++          <GridDataDialog source={gridDataRequest.node} into={gridDataRequest.into} stale={gridDataStale}
++            onClose={() => setGridDataRequest(null)} onConvert={(node) => {
++              const latest = docRef.current, revision = moveRevision.current;
++              const { path } = gridDataRequest;
++              if (!latest || !revision || revision.design !== gridDataRequest.revision.design ||
++                revision.view !== gridDataRequest.revision.view || getNode(latest, path) !== gridDataRequest.node) return false;
++              const slot = parsePath(path);
++              if (!slot) return false;
++              const parentType = slot.indexes.length > 1 ? getNode(latest, parentOf(path))?.type : undefined;
++              if (!insertable(latest, slot.scope, parentType).some(option => option.type === node.type)) return false;
++              const next = updateNode(latest, path, () => node);
++              if (next === latest) return false;
++              edit(next, path);
++              setGridDataRequest(null);
++              return true;
++            }} />
++        </Suspense>}
+         {spreadsheetRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+           <SpreadsheetPasteDialog stale={spreadsheetStale} onClose={() => setSpreadsheetRequest(null)} onInsert={(node) => {
+             const latest = docRef.current;
+diff --git a/frontend/src/studio/gridTable.test.ts b/frontend/src/studio/gridTable.test.ts
+new file mode 100644
+index 0000000..a12bd45
+--- /dev/null
++++ b/frontend/src/studio/gridTable.test.ts
+@@ -0,0 +1,58 @@
++import { expect, it } from "vitest";
++import { convertGridData } from "./gridTable";
++import { makeGrid } from "./gridShape";
++import type { DNode } from "./doc";
++
++const input = () => makeGrid({ columns: 2, rows: 2 })!;
++const paragraph = (props: Record<string, string>): DNode => ({ type: "paragraph", props });
++
++it("keeps row order, anchor and empty coordinates across a native header table and back", () => {
++  const grid = input();
++  grid.props!.anchor = "pricelist";
++  grid.children![0].children = [paragraph({ text: "Name" })];
++  grid.children![1].children = [paragraph({ text: "Fee", rich: "<em>Fee</em>" })];
++  grid.children![2].children = [paragraph({ text: "Guide" })];
++  const result = convertGridData(grid, "table", true);
++  expect(result?.props).toEqual({ anchor: "pricelist", header: "true" });
++  expect(result?.children?.map(r => r.children?.map(c => c.props?.text ?? ""))).toEqual([["Name", "Fee"], ["Guide", ""]]);
++  expect(result?.children?.[0]?.children?.[1].props?.rich).toBe("<em>Fee</em>");
++  const again = convertGridData(result!, "grid", false);
++  expect(again?.props).toEqual({ ...input().props, anchor: "pricelist" });
++  expect(again?.children?.map(c => c.children?.[0]?.props?.text ?? "")).toEqual(["Name","Fee","Guide",""]);
++  expect(again?.children?.[0]?.children?.[0].props?.fontWeight).toBe("600");
++  expect(convertGridData(again!, "table", true)).toEqual(result);
++});
++it("does not drop a deliberate bold header if No header was chosen", () => {
++  const grid = input();
++  grid.children![0].children = [paragraph({ text: "Name", fontWeight: "600" })];
++  expect(convertGridData(grid, "table", false)).toBeNull();
++  expect(convertGridData(grid, "table", true)?.props?.header).toBe("true");
++});
++it("refuses image content, multi-node cells and non-header author styles", () => {
++  for (const children of [
++    [{ type: "image", props: { src: "demo.svg" } }],
++    [paragraph({ text: "First" }), paragraph({ text: "Second" })],
++    [paragraph({ text: "Important", fontWeight: "800" })],
++  ]) {
++    const grid = input();
++    grid.children![0].children = children;
++    expect(convertGridData(grid, "table", true)).toBeNull();
++  }
++});
++it("keeps styled cells, captions and table-only semantics out of lossy conversions", () => {
++  const grid = input();
++  grid.children![0].props!.background = "yellow";
++  expect(convertGridData(grid, "table", false)).toBeNull();
++  const table = convertGridData(input(), "table", true)!;
++  for (const props of [{ caption: "Keep me" }, { rowHeaders: "true" }, { boxWidth: "1200px" }]) {
++    expect(convertGridData({ ...table, props }, "grid", false)).toBeNull();
++  }
++});
++it("refuses ragged native tables and does not truncate a tall table", () => {
++  const table = convertGridData(input(), "table", false)!;
++  table.children![0].children!.pop();
++  expect(convertGridData(table, "grid", false)).toBeNull();
++  table.children![0].children!.push({ type: "table-cell" });
++  const tall = { ...table, children: Array.from({ length: 13 }, () => table.children![0]) };
++  expect(convertGridData(tall, "grid", false)).toBeNull();
++});
+diff --git a/frontend/src/studio/gridTable.ts b/frontend/src/studio/gridTable.ts
+new file mode 100644
+index 0000000..1624085
+--- /dev/null
++++ b/frontend/src/studio/gridTable.ts
+@@ -0,0 +1,56 @@
++import type { DNode } from "./doc";
++import { gridSizeOf, makeGrid } from "./gridShape";
++
++function only(node: DNode, keys: readonly string[]): boolean {
++  return Object.keys(node.props ?? {}).every(key => keys.includes(key));
++}
++
++function textProps(node?: DNode): Record<string, string> {
++  const props: Record<string, string> = {};
++  for (const key of ["text", "rich"]) {
++    const value = node?.props?.[key];
++    if (value !== undefined) props[key] = value;
++  }
++  return props;
++}
++
++export function convertGridData(node: DNode, into: "table" | "grid", header: boolean): DNode | null {
++  const retained = node.props?.anchor === undefined ? {} : { anchor: node.props.anchor };
++  if (into === "table") {
++    const size = gridSizeOf(node), cells = node.children ?? [];
++    if (!size || cells.length !== size.columns * size.rows || !only(node, ["layout", "gridRows", "gridColumns", "anchor"])) return null;
++    const rows: DNode[] = [];
++    for (let r = 0; r < size.rows; r++) {
++      const children: DNode[] = [];
++      for (const cell of cells.slice(r * size.columns, (r + 1) * size.columns)) {
++        if (cell.type !== "group" || cell.props?.gridCell !== "true" || !only(cell, ["gridCell"]) || (cell.children?.length ?? 0) > 1) return null;
++        const copy = cell.children?.[0];
++        if (copy && (copy.type !== "paragraph" || copy.children?.length ||
++          !only(copy, ["text", "rich", "fontWeight"]) ||
++          (copy.props?.fontWeight !== undefined && !(header && r === 0 && copy.props.fontWeight === "600")))) return null;
++        children.push({ type: "table-cell", props: textProps(copy) });
++      }
++      rows.push({ type: "table-row", children });
++    }
++    return { type: "table", props: { ...retained, ...(header ? { header: "true" } : {}) }, children: rows };
++  }
++  const rows = node.children ?? [];
++  if (node.type !== "table" || !only(node, ["anchor", "header"]) || !["", "true"].includes(node.props?.header ?? "")) return null;
++  const columns = rows[0]?.children?.length ?? 0;
++  const grid = makeGrid({ columns, rows: rows.length });
++  if (!grid?.children) return null;
++  for (let r = 0; r < rows.length; r++) {
++    const row = rows[r], children = row.children ?? [];
++    if (row.type !== "table-row" || !only(row, []) || children.length !== columns) return null;
++    for (let c = 0; c < children.length; c++) {
++      const cell = children[c];
++      if (cell.type !== "table-cell" || cell.children?.length || !only(cell, ["text", "rich"])) return null;
++      const props = textProps(cell);
++      if (Object.keys(props).length && (props.text || props.rich)) {
++        if (node.props?.header === "true" && r === 0) props.fontWeight = "600";
++        grid.children[r * columns + c].children = [{ type: "paragraph", props }];
++      }
++    }
++  }
++  return { ...grid, props: { ...grid.props, ...retained } };
++}
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 7f21daa..accd916 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -87,6 +87,7 @@ export type TabContext = {
+   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
+   openContainers: (columnsOnly: boolean, anchor?: string) => void;
+   openSpreadsheet?: () => void;
++  openGridDataConversion?: (path: string, into: "table" | "grid") => void;
+   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
+   // R23: the copied element, if any; copy the selection; paste after it.
+   clipboard: DNode | null;
+@@ -1807,6 +1808,13 @@ function tableTab(ctx: TabContext, t: { table: string; row: number; col: number
+             run: () => ctx.select(t.table),
+             pressed: ctx.selected === t.table,
+           },
++          {
++            id: "table-to-layout-grid",
++            label: "Convert to layout grid",
++            icon: "table",
++            opensDialog: true,
++            run: () => ctx.openGridDataConversion?.(t.table, "grid"),
++          },
+         ],
+       },
+     ],
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index f167bae..7a02c7f 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -129,6 +129,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
++	mux.HandleFunc("/__e2e__/grid-data-export/", serveStaticFixtureExport(parent, "grid-data-conversion", "/__e2e__/grid-data-export", ""))
+ 	mux.HandleFunc("/__e2e__/spreadsheet-export/", serveStaticFixtureExport(parent, "spreadsheet-cells", "/__e2e__/spreadsheet-export", ""))
+ 	mux.HandleFunc("/__e2e__/layout-guide-export/", serveStaticFixtureExport(parent, "layout-columns", "/__e2e__/layout-guide-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index e103a4b..43f6410 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -291,6 +291,16 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
+ 		}},
++		design.Node{Type: design.NodeTable, Props: map[string]string{"anchor": "fresh-grid-converted-table", "header": "true"}, Children: []design.Node{
++			{Type: design.NodeTableRow, Children: []design.Node{
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Term"}},
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Meaning", "rich": "<em>Meaning</em>"}},
++			}},
++			{Type: design.NodeTableRow, Children: []design.Node{
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Élan"}},
++				{Type: design.NodeTableCell, Props: map[string]string{"text": "Impulse"}},
++			}},
++		}},
+ 		design.Node{Type: design.NodeTable, Props: map[string]string{"anchor": "fresh-spreadsheet-table", "header": "true"}, Children: []design.Node{
+ 			{Type: design.NodeTableRow, Children: []design.Node{
+ 				{Type: design.NodeTableCell, Props: map[string]string{"text": "Spreadsheet item"}},
