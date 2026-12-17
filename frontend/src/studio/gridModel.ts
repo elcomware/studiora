@@ -36,6 +36,7 @@ export function convertGrid(node: DNode, into: "grid" | "row" | "stack" | "wrap"
   const props = { ...node.props };
   delete props.gridRows;
   delete props.gridColumns;
+  delete props.gridFollowParentColumns;
   if (into !== "grid") return { ...node, props: { ...props, layout: into }, children: (node.children ?? []).map(unmark) };
   const existing = node.children ?? [];
   if (existing.length > GRID_LIMIT ** 2) return null;

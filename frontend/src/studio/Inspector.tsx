@@ -1,3 +1,4 @@
+import { GridFollowField } from "./GridFollowField";
 import { allowsInlineList } from "./listLayout";
 import { InlineListField } from "./InlineListField";
 import { GridControls } from "./GridControls";
@@ -402,6 +403,7 @@ export function NodeInspector(props: {
                       for (const [key, value] of Object.entries(values)) next = setProp(next, path, key, value);
                       if (next !== latest) props.onChange(next);
                     }} />}
+                  {gridSize && <GridFollowField doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />}
                   {columnControls}
                   {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
                     onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}

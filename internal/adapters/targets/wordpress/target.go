@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.FollowsParentGridColumns() {
+					out = append(out, design.Issue{Path: np, Code: "grid-follow-stack-only", Disposition: "fallback",
+						Message: "This nested grid becomes editable stacked Groups. Following the parent grid’s desktop columns and column gap is not exported."})
+				}
 				if n.SpannedGridPlacement() != nil {
 					out = append(out, design.Issue{Path: np, Code: "grid-span-stack-only", Disposition: "fallback",
 						Message: "Spanned grid cells become editable Groups in a vertical stack in reading order. The desktop spans do not carry over."})

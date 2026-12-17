@@ -485,6 +485,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if n.Prop("gridCell") == "true" {
 			m += " data-grid-cell"
 			if position != nil {
+				if n.CanFollowGridSlot(*position) && n.Children[0].FollowsParentGridColumns() {
+					m += " data-grid-column-bridge"
+				}
 				style = append(style, fmt.Sprintf("--studiora-column-start:%d;--studiora-column-span:%d;--studiora-row-start:%d;--studiora-row-span:%d",
 					position.Column, position.Columns, position.Row, position.Rows))
 				if n.GridCellVacant() {

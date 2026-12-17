@@ -280,6 +280,9 @@ body > :not(.skip-link) + *,
 	elementRules(&b, t, preview)
 	b.WriteString(stylecss.WaveDividerCSS(".separator:where(.is-style-wave)"))
 	nodeRules(&b, d, preview)
+	if d.UsesSpannedGrid() && d.UsesGridFollow() {
+		b.WriteString(gridFollowColumnsCSS)
+	}
 	b.WriteString(stylecss.ListMarkerCSS())
 	b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOptions(preview).Vars.Color))
 	b.WriteString(stylecss.ListColumnsCSS(d))
@@ -312,5 +315,23 @@ const gridPlacementCSS = `[data-grid-placement] > [data-grid-vacant] { display: 
     grid-row: var(--studiora-row-start) / span var(--studiora-row-span);
   }
   [data-grid-placement] > [data-grid-vacant] { display: block; }
+}
+`
+
+// Grid placement applies at the same breakpoint. On smaller widths, both
+// the bridge and its child keep their ordinary parent-independent layout.
+const gridFollowColumnsCSS = `@supports (grid-template-columns: subgrid) {
+  @media (min-width: 64rem) {
+    [data-grid-placement] > [data-grid-column-bridge] {
+      display: grid;
+      grid-template-columns: subgrid;
+      column-gap: normal;
+    }
+    [data-grid-column-bridge] > [data-studiora-grid] {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      column-gap: normal;
+    }
+  }
 }
 `

@@ -14,7 +14,11 @@ const EditorTraySchemaVersion = 2
 // editors that cannot preserve those placements during a transaction.
 const GridPlacementSchemaVersion = 3
 
-const MaxReadableSchemaVersion = GridPlacementSchemaVersion
+// GridFollowSchemaVersion preserves a nested grid's opt-in even when
+// changes in its surrounding layout make it temporarily inactive.
+const GridFollowSchemaVersion = 4
+
+const MaxReadableSchemaVersion = GridFollowSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -35,10 +39,12 @@ type HeldSectionContent struct {
 // ForWrite selectively upgrades editor documents without downgrading the
 // version once the tray was used. Unknown versions stay unknown for the guard.
 func (d Document) ForWrite() Document {
-	if d.Schema >= GridPlacementSchemaVersion {
+	if d.Schema >= GridFollowSchemaVersion {
 		return d
 	}
-	if d.hasExplicitGridPlacement() {
+	if d.usesGridFollow(true) {
+		d.Schema = GridFollowSchemaVersion
+	} else if d.Schema == GridPlacementSchemaVersion || d.hasExplicitGridPlacement() {
 		d.Schema = GridPlacementSchemaVersion
 	} else if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
 		d.Schema = EditorTraySchemaVersion
@@ -53,6 +59,9 @@ func (d Document) ForWrite() Document {
 func (d Document) PublishedDesign() Document {
 	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
+	if d.Schema == GridFollowSchemaVersion && hadPrivateSections && !d.usesGridFollow(false) {
+		d.Schema = GridPlacementSchemaVersion
+	}
 	if d.Schema == EditorTraySchemaVersion ||
 		(d.Schema == GridPlacementSchemaVersion && hadPrivateSections && !d.hasExplicitGridPlacement()) {
 		d.Schema = SchemaVersion

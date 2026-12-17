@@ -15,7 +15,7 @@ import. It records explicit removals in the durable history. The app retains con
 than deleting them during migration.
 
 
-## 2. Design document: `design/site.json` schema 1
+## 2. Design document: `design/site.json` (schema 1 with protected extensions)
 Defined in [PROJECT-FORMAT.md](../PROJECT-FORMAT.md) and
 `internal/domain/design`. The node vocabulary is part of the contract. The
 frontend mirror (`frontend/src/studio/doc.ts`) is tested against the Go list.
@@ -596,6 +596,31 @@ The editor offers an undoable resize. It never truncates populated/styled
 cells: the author can cancel or retain displaced cells nested in their
 nearest remaining cell. Conversion to an ordinary Group layout removes
 only grid markers/dimensions and keeps the nested authored content.
+
+### Protected grid placement and nested column alignment (schemas 3 and 4)
+
+Schema 3 adds `gridColumnSpan` and `gridRowSpan` to a marked grid cell.
+The canonical bounds are 1–12; a span cannot leave the parent rectangle,
+overlap another span, or cover authored/styled cells. Covered blank slots
+stay in the document so positions and reading order remain stable.
+
+Schema 4 adds the optional `gridFollowParentColumns: "true"` to a Grid.
+Ordinary projects stay on their existing version; selecting this option
+raises the stored project to schema 4 and unchecking it does not downgrade
+the stored project. Older readers must reject an unknown newer schema
+before writing. As with other protected data, a private editor tray is
+omitted from public projection and does not alone require its schema in
+that projection.
+
+The option acts only on the single direct Grid inside an ordinary cell
+spanning an equal number of desktop parent columns, at least two, and
+without custom desktop inline box geometry. A moved or modified grid
+keeps its opted-in state but uses its ordinary independent layout until
+eligible again. Static HTML and canvas styling use CSS subgrid from the
+desktop placement breakpoint. They keep the nested grid's normal tablet
+and phone layout, row gap and document order. WordPress and WooCommerce
+report editable stacked Groups instead of inherited tracks; Drupal
+reports that the theme does not install the authored layout.
 
 ### Nested list nodes and indicators
 
