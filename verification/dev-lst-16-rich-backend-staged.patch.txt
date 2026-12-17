@@ -1,0 +1,431 @@
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index 76219cfe988cbf882c4ca23e9fa10f0ea10d8a44..a18ad9abba74c7bc1304d07dd0dc9fbc0b20c516 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -56,6 +56,9 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 		} else {
+ 			r.w("%s", richText(c))
+ 		}
++		if details, ok := c.ListItemDetails(); ok {
++			r.richListItem(details)
++		}
+ 		if len(c.Children) > 0 {
+ 			r.nodes(at, c.Children)
+ 		}
+@@ -64,6 +67,23 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 	r.w("</%s>", tag)
+ }
+ 
++func (r *renderer) richListItem(d design.ListItemDetails) {
++	r.w(`<div class="studiora-rich-list-item">`)
++	if d.Summary != "" {
++		r.w("<p>%s</p>", esc(d.Summary))
++	}
++	if d.Badge != "" {
++		r.w(`<p class="studiora-rich-list-badge"><strong>%s</strong></p>`, esc(d.Badge))
++	}
++	if d.Image != "" {
++		r.w(`<img src="%s" alt="%s"%s>`, esc(r.assetSrc(d.Image)), esc(d.Alt), r.imageAttrs(d.Image, r.lazyImages))
++	}
++	if d.ActionLabel != "" {
++		r.w(`<div class="buttons"><a class="button is-outline" href="%s">%s</a></div>`, esc(d.Link), esc(d.ActionLabel))
++	}
++	r.w("</div>")
++}
++
+ func (r *renderer) quote(n design.Node, m, sc string) {
+ 	r.w("<blockquote%s%s><p>%s</p>", classAttr("quote", alignClass(n), sc), m, richText(n))
+ 	if c := n.Prop("cite"); c != "" {
+diff --git a/internal/adapters/targets/html/rich_list_item_test.go b/internal/adapters/targets/html/rich_list_item_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c55a271ee174878405917a96808548e237352c3
+--- /dev/null
++++ b/internal/adapters/targets/html/rich_list_item_test.go
+@@ -0,0 +1,43 @@
++package html
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/ports"
++)
++
++func TestRichListItemKeepsNativeOrderPreviewAndExport(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
++		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{
++			"text": "Existing title", "rich": "Existing <a href=\"#title\">title</a>",
++			"richItemSummary": "Bring water & a map", "richItemBadge": "New",
++			"richItemImage": "assets/campus.png", "richItemAlt": "Campus map",
++			"richItemAction": "Ask a question", "richItemURL": "#questions",
++		}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Nested point"}}}}}}, {Type: design.NodeListItem, Props: map[string]string{"text": "Peer item"}}},
++	})
++	protected := d.ForWrite()
++	for _, preview := range []bool{false, true} {
++		p := string(compile(t, ports.Source{Design: &protected, Preview: preview, Assets: map[string][]byte{"campus.png": {1}}}).Files["site/index.html"])
++		at := -1
++		for _, want := range []string{
++			`<ol class="list" reversed start="4"`,
++			`Existing <a href="#title">title</a>`,
++			`<div class="studiora-rich-list-item">`, `Bring water &amp; a map`,
++			`<strong>New</strong>`, `src="assets/campus.png" alt="Campus map"`,
++			`href="#questions">Ask a question</a>`, `Nested point`, `Peer item`,
++		} {
++			next := strings.Index(p, want)
++			if next <= at {
++				t.Fatalf("preview %v: absent/out-of-order %q", preview, want)
++			}
++			at = next
++		}
++		if strings.Contains(p, `data-studiora-list-copy>Existing <a href="#title">title</a><div`) {
++			t.Fatal("extra details must not be captured by inline editing")
++		}
++	}
++}
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 11c56cd0813df7f00c7715ed310372a32a089e5c..045b0072de9e96cf38a074cd330b9502f5541a67 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -75,6 +75,9 @@ func (w *blockWriter) list(n design.Node) {
+ 			}
+ 		}
+ 		w.raw(richText(c))
++		if details, ok := c.ListItemDetails(); ok {
++			w.richListItem(details)
++		}
+ 		if len(c.Children) > 0 {
+ 			w.nodes(c.Children)
+ 		}
+@@ -85,6 +88,25 @@ func (w *blockWriter) list(n design.Node) {
+ 	w.close("list")
+ }
+ 
++func (w *blockWriter) richListItem(d design.ListItemDetails) {
++	w.plainGroup("studiora-rich-list-item", "", func() {
++		if d.Summary != "" {
++			w.node(design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": d.Summary}})
++		}
++		if d.Badge != "" {
++			w.open("paragraph", map[string]any{"className": "studiora-rich-list-badge"})
++			w.raw(`<p class="studiora-rich-list-badge"><strong>` + esc(d.Badge) + "</strong></p>")
++			w.close("paragraph")
++		}
++		if d.Image != "" {
++			w.node(design.Node{Type: design.NodeImage, Props: map[string]string{"src": d.Image, "alt": d.Alt}})
++		}
++		if d.ActionLabel != "" {
++			w.node(design.Node{Type: design.NodeButton, Props: map[string]string{"text": d.ActionLabel, "url": d.Link, "style": "outline"}})
++		}
++	})
++}
++
+ func (w *blockWriter) quote(n design.Node) {
+ 	attrs := map[string]any{}
+ 	class := "wp-block-quote"
+diff --git a/internal/adapters/targets/wordpress/rich_list_item_test.go b/internal/adapters/targets/wordpress/rich_list_item_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5a8e1a1e2bdc9653485a84e611f5d7186be7c1b7
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/rich_list_item_test.go
+@@ -0,0 +1,41 @@
++package wordpress
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++func TestRichListItemProducesNativePortableBlocks(t *testing.T) {
++	d := loadStarter(t, "simple")
++	list := design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true"}, Children: []design.Node{
++		{Type: design.NodeListItem, Props: map[string]string{
++			"text": "Existing title", "rich": "Existing <a href=\"#title\">title</a>",
++			"richItemSummary": "Bring water & a map", "richItemBadge": "New",
++			"richItemImage": "assets/campus.png", "richItemAlt": "Campus map",
++			"richItemAction": "Ask a question", "richItemURL": "#questions",
++		}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Nested point"}}}}}},
++		{Type: design.NodeListItem, Props: map[string]string{"text": "Peer item"}},
++	}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	protected := d.ForWrite()
++	if err := protected.Validate(); err != nil {
++		t.Fatal(err)
++	}
++	w := &blockWriter{doc: &protected, slug: "sample", patterns: map[string][]byte{}, assetURL: func(name string) string { return "https://sample.test/wp-content/uploads/" + name }}
++	w.list(list)
++	got := w.b.String()
++	at := -1
++	for _, want := range []string{`<ol reversed start="4" class="wp-block-list">`, `Existing <a href="#title">title</a>`, `<!-- wp:group`, `Bring water &amp; a map`, `<strong>New</strong>`, `<!-- wp:image`, `src="https://sample.test/wp-content/uploads/campus.png" alt="Campus map"`, `<!-- wp:buttons`, `href="#questions">Ask a question</a>`, `<!-- /wp:group -->`, `Nested point`, `Peer item`} {
++		next := strings.Index(got, want)
++		if next <= at {
++			t.Fatalf("absent/out-of-order %q in %s", want, got)
++		}
++		at = next
++	}
++	if len(w.patterns) != 0 || strings.Contains(got, `<!-- wp:html`) {
++		t.Fatalf("portable content should have only native editable blocks: %s", got)
++	}
++	checkBlocks(t, "rich-native-list", got)
++}
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index a05b9ef5a6727258086aad3b155c09a01a73dc99..69b682683e68e066ea2dcbf5496c0a4cdf403f1f 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -38,7 +38,10 @@ const ResourceMenuSchemaVersion = 9
+ // DownloadListSchemaVersion protects explicit download choices in the design.
+ const DownloadListSchemaVersion = 10
+ 
+-const MaxReadableSchemaVersion = DownloadListSchemaVersion
++// RichListItemSchemaVersion protects typed rich-list details from older editors.
++const RichListItemSchemaVersion = 11
++
++const MaxReadableSchemaVersion = RichListItemSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -87,7 +90,10 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 		found = max(found, EditorTraySchemaVersion)
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
++		_, rich := n.ListItemDetails()
+ 		switch {
++		case rich:
++			found = RichListItemSchemaVersion
+ 		case n.Type == NodeDownloadList:
+ 			found = DownloadListSchemaVersion
+ 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
+diff --git a/internal/domain/design/list_layout.go b/internal/domain/design/list_layout.go
+index 54d7876945457b6af8a7bd596cfdf6c2db52b33e..20b03fdacdc537c524552da09ad7297e3c9781f1 100644
+--- a/internal/domain/design/list_layout.go
++++ b/internal/domain/design/list_layout.go
+@@ -1,7 +1,7 @@
+ package design
+ 
+ // ListInlineSeparator applies only to a flat unordered list. A temporarily
+-// numbered or nested list keeps the preference without losing its numbering,
++// numbered, rich or nested list keeps the preference without losing its numbering,
+ // nesting, or previous marker and column choices.
+ func (n Node) ListInlineSeparator() string {
+ 	if n.Type != NodeList || n.Prop("ordered") == "true" {
+@@ -11,7 +11,7 @@ func (n Node) ListInlineSeparator() string {
+ 	switch value {
+ 	case "dot", "bar", "slash":
+ 		for _, item := range n.Children {
+-			if len(item.Children) > 0 {
++			if _, rich := item.ListItemDetails(); rich || len(item.Children) > 0 {
+ 				return ""
+ 			}
+ 		}
+diff --git a/internal/domain/design/rich_list_item.go b/internal/domain/design/rich_list_item.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6df2c4381a6a26761b2bb5a240488aab32774c88
+--- /dev/null
++++ b/internal/domain/design/rich_list_item.go
+@@ -0,0 +1,73 @@
++package design
++
++import (
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++// ListItemDetails leaves a list item's existing title and nested children
++// unchanged. These values are plain content, not arbitrary nested blocks.
++type ListItemDetails struct {
++	Summary, Badge    string
++	Image, Alt        string
++	ActionLabel, Link string
++}
++
++// ListItemDetails returns the separately authored details and whether any
++// were supplied. Their complete validation belongs to Document.Validate.
++func (n Node) ListItemDetails() (ListItemDetails, bool) {
++	if n.Type != NodeListItem {
++		return ListItemDetails{}, false
++	}
++	d := ListItemDetails{
++		Summary: n.Prop("richItemSummary"), Badge: n.Prop("richItemBadge"),
++		Image: n.Prop("richItemImage"), Alt: n.Prop("richItemAlt"),
++		ActionLabel: n.Prop("richItemAction"), Link: n.Prop("richItemURL"),
++	}
++	return d, d != (ListItemDetails{})
++}
++
++func (v *validator) listItemDetails(path string, d ListItemDetails) {
++	if v.doc.Schema < RichListItemSchemaVersion {
++		v.add(path, "rich list item requires schema %d", RichListItemSchemaVersion)
++	}
++	for _, field := range []struct {
++		name, value string
++		max         int
++		multiline   bool
++	}{
++		{"summary", d.Summary, 400, true},
++		{"badge", d.Badge, 48, false},
++		{"alt text", d.Alt, 180, false},
++		{"action label", d.ActionLabel, 80, false},
++	} {
++		if field.value != "" && !validListDetailText(field.value, field.max, field.multiline) {
++			v.add(path, "rich item %s needs plain text of at most %d characters", field.name, field.max)
++		}
++	}
++	if (d.Image == "") != (d.Alt == "") {
++		v.add(path, "rich item image and alt text must be provided together")
++	}
++	if d.Image != "" && (len(d.Image) > 160 || !MenuPanelImage(d.Image)) {
++		v.add(path, "rich item image must be a named local raster asset")
++	}
++	if (d.ActionLabel == "") != (d.Link == "") {
++		v.add(path, "rich item action label and destination must be provided together")
++	}
++	if d.Link != "" && (!validListDetailText(d.Link, 2048, false) || strings.Contains(d.Link, "\\") || !SafeURL(d.Link)) {
++		v.add(path, "rich item needs a safe action destination")
++	}
++}
++
++func validListDetailText(s string, maxRunes int, multiline bool) bool {
++	if !utf8.ValidString(s) || strings.TrimSpace(s) != s || utf8.RuneCountInString(s) > maxRunes {
++		return false
++	}
++	for _, r := range s {
++		if unicode.IsControl(r) && (!multiline || r != '\n') {
++			return false
++		}
++	}
++	return true
++}
+diff --git a/internal/domain/design/rich_list_item_test.go b/internal/domain/design/rich_list_item_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b6e6b2340cb0f4acb75de1209f888619d8bef2a
+--- /dev/null
++++ b/internal/domain/design/rich_list_item_test.go
+@@ -0,0 +1,96 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func someRichListItem() Node {
++	return Node{
++		Type: NodeListItem,
++		Props: map[string]string{
++			"text": "Existing title", "rich": "<strong>Existing</strong> <a href=\"#title\">title</a>",
++			"richItemSummary": "Bring water. أهلاً", "richItemBadge": "New",
++			"richItemImage": "assets/guide.png", "richItemAlt": "Campus map",
++			"richItemAction": "Ask a question", "richItemURL": "#questions",
++		},
++		Children: []Node{{Type: NodeList, Children: []Node{{Type: NodeListItem, Props: map[string]string{"text": "Nested point"}}}}},
++	}
++}
++
++func appendRichListForTest(t *testing.T, item Node) Document {
++	t.Helper()
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true"}, Children: []Node{
++		item, {Type: NodeListItem, Props: map[string]string{"text": "Unchanged peer"}},
++	}})
++	return d
++}
++
++func TestRichListItemProtectsTypedContent(t *testing.T) {
++	n := someRichListItem()
++	d := appendRichListForTest(t, n)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "requires schema 11") {
++		t.Errorf("rich list item must be protected from older readers: %v", err)
++	}
++	writable := d.ForWrite()
++	if writable.Schema != 11 || writable.CheckReadableSchema() != nil || writable.Validate() != nil {
++		t.Fatalf("invalid upgraded design: version %d, issues %v", writable.Schema, writable.Validate())
++	}
++	if got := writable.AssetUses("guide.png"); got != 1 {
++		t.Fatalf("local image should count as owned by this item, got %d", got)
++	}
++	after := writable.Pages[0].Nodes[len(writable.Pages[0].Nodes)-1]
++	if after.Prop("start") != "4" || after.Prop("reversed") != "true" || after.Children[0].Children[0].Children[0].Prop("text") != "Nested point" || after.Children[1].Prop("text") != "Unchanged peer" || after.Children[0].Prop("rich") != n.Prop("rich") {
++		t.Fatalf("original list content changed: %#v", after)
++	}
++	after.Children[0].Props = map[string]string{"text": "Existing title"}
++	if writable.ForWrite().Schema != 11 {
++		t.Fatal("schema was downgraded after removing rich detail")
++	}
++}
++
++func TestRichListItemRejectsInvalidOptionalFields(t *testing.T) {
++	for _, tc := range []struct{ name, key, value, problem string }{
++		{"remote image", "richItemImage", "https://example.test/photo.png", "local raster"},
++		{"path traversal", "richItemImage", "assets/../photo.png", "local raster"},
++		{"image without alt", "richItemAlt", "", "alt text"},
++		{"alt without image", "richItemImage", "", "alt text"},
++		{"action without label", "richItemAction", "", "action label and destination"},
++		{"label without destination", "richItemURL", "", "action label and destination"},
++		{"unsupported scheme", "richItemURL", "unknown:reference", "safe action destination"},
++		{"ambiguous path", "richItemURL", `/\elsewhere.test`, "safe action destination"},
++		{"long badge", "richItemBadge", strings.Repeat("é", 49), "badge"},
++		{"control in plain heading", "richItemAction", "Ask\x00", "action label"},
++		{"device-specific", "richItemBadge@mobile", "New", "cannot differ"},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			n := someRichListItem()
++			n.Props[tc.key] = tc.value
++			err := appendRichListForTest(t, n).ForWrite().Validate()
++			if err == nil || !strings.Contains(err.Error(), tc.problem) {
++				t.Fatalf("wanted %q, got %v", tc.problem, err)
++			}
++		})
++	}
++	t.Run("foreign node", func(t *testing.T) {
++		d := load(t, "simple")
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeParagraph, Props: map[string]string{"text": "A paragraph", "richItemBadge": "New"}})
++		if e := d.ForWrite().Validate(); e == nil || !strings.Contains(e.Error(), "has no property") {
++			t.Fatalf("foreign property accepted: %v", e)
++		}
++	})
++}
++
++func TestRichListItemMakesInlinePresentationDormantWithoutErasingIt(t *testing.T) {
++	item := someRichListItem()
++	item.Children = nil
++	list := Node{Type: NodeList, Props: map[string]string{"listInlineSeparator": "dot"}, Children: []Node{item}}
++	if got := list.ListInlineSeparator(); got != "" {
++		t.Fatalf("card should not inline as %q", got)
++	}
++	list.Children[0].Props = map[string]string{"text": "Plain item"}
++	if got := list.ListInlineSeparator(); got != "dot" {
++		t.Fatalf("authored inline choice did not return, got %q", got)
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index e5044d8f87a5fff52dd3e7914f52f873e66b4d2b..4e174293cabd009d4dfa54c6c100b3ec62b1423a 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -375,6 +375,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	if n.Type == NodeListItem && n.Prop("itemMarker") != "" && v.doc.Schema < ListItemMarkerSchemaVersion {
+ 		v.add(path, "item marker requires schema %d", ListItemMarkerSchemaVersion)
+ 	}
++	if details, ok := n.ListItemDetails(); ok {
++		v.listItemDetails(path, details)
++	}
+ 	switch n.Type {
+ 	case NodeGroup:
+ 		v.grid(path, n)
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 1447c25a708e97c76802fb4b19f14d8bfe35529c..0e0f65bf0e88257bbab1441ad8e71f733a53a193 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -159,7 +159,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+ 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}},
+ 		Children: NodeListItem},
+-	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
++	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState", "richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+ 	NodeDownloadList: {Props: []string{"downloadSelection"}},
+ 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
+ 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
