@@ -1,14 +1,15 @@
 import type { CapabilityAdvisory } from "./capabilities";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { BackArrow } from "./BackArrow";
 import { useText } from "../i18n/InterfaceLanguage";
-import { commandMatcher } from "../i18n/ribbon";
 import { useRovingButtons } from "./rovingButtons";
 import { useRibbonKeyTips } from "./ribbonKeyTips";
 import { reconcileRibbon, runRibbonCommand, type CommandRoute } from "./ribbonSnapshot";
 import "./ribbon-collapse.css";
 import "./ribbon-responsive.css";
+
+const CommandSearch = lazy(() => import("./CommandSearch"));
 
 // The ribbon: tabs for the site's regions, each with groups of commands
 // (docs/STUDIO-RIBBON.md). It is data driven: Studio passes the commands,
@@ -84,7 +85,8 @@ export function Ribbon(props: {
   // onHelp shows the "?" button at the right end of the tab row.
   onHelp?: () => void;
 }) {
-  const { text, caption } = useText();
+  const labels = useText();
+  const { text, caption } = labels;
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(false);
@@ -211,7 +213,10 @@ export function Ribbon(props: {
         )}
         {props.fileOpen && props.fileMenu}
       </div>
-      {props.palette && <CommandSearch tabs={view} onReveal={props.onActivate} onClose={() => props.onPalette(false)} />}
+      {props.palette && <Suspense fallback={null}>
+        <CommandSearch tabs={view} label={c => commandLabel(c, labels)} description={c => capabilityDescription(c, labels)}
+          onReveal={props.onActivate} onClose={() => props.onPalette(false)} />
+      </Suspense>}
       <div className={showingPeek ? "ribbon-dock ribbon-dock-peek" : "ribbon-dock"}>
         <div
           className="ribbon-panel"
@@ -460,107 +465,5 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
       {advisory && !c.unavailable && <small className="cmd-capability" aria-hidden="true" data-capability={c.capability?.support}>!</small>}
     </button>
-  );
-}
-
-// CommandSearch finds any command by name or keyword and runs it, or, for
-// an unavailable one, says when it comes. It opens over the Studio as a
-// small dialog, so the ribbon keeps only the region tabs' commands.
-function CommandSearch(props: { tabs: Tab[]; onReveal: (tab: string) => void; onClose: () => void }) {
-  const labels = useText();
-  const { text, caption } = labels;
-  const [q, setQ] = useState("");
-  const [cursor, setCursor] = useState(0);
-  const box = useRef<HTMLInputElement>(null);
-  const resultsId = useId();
-  const all = useMemo(
-    () => props.tabs.flatMap((t) => t.groups.flatMap((g) => g.commands.map((c) => ({ c, tab: t, group: g.label })))),
-    [props.tabs],
-  );
-  const hits = useMemo(() => {
-    const matches = commandMatcher(q);
-    return all
-      .filter(({ c, tab, group }) =>
-        matches(c.label, commandLabel(c, labels), c.action ?? "", c.keywords ?? "", tab.label, caption(tab.label), group, caption(group)),
-      )
-      .slice(0, 8);
-  }, [q, all, labels, caption]);
-
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    const input = box.current;
-    input?.focus();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected &&
-        (document.activeElement === document.body || document.activeElement === input)) opener.focus();
-    };
-  }, []);
-
-  const choose = (i: number) => {
-    const hit = hits[i];
-    if (!hit) return;
-    props.onReveal(hit.tab.id);
-    if (hit.c.run && !hit.c.disabled) hit.c.run();
-    props.onClose();
-  };
-
-  return (
-    <div className="cmd-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className="cmd-search" role="dialog" aria-label={text("ribbon.find")}>
-        <Icon name="search" />
-        <input
-          ref={box}
-          type="search"
-          placeholder={text("ribbon.findHint")}
-          aria-label={text("ribbon.find")}
-          aria-controls={q && hits.length ? resultsId : undefined}
-          aria-activedescendant={q && hits[cursor] ? `${resultsId}-${cursor}` : undefined}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setCursor(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") setCursor((c) => Math.min(c + 1, Math.max(0, hits.length - 1)));
-            else if (e.key === "ArrowUp") setCursor((c) => Math.max(c - 1, 0));
-            else if (e.key === "Enter") choose(cursor);
-            else if (e.key === "Escape") props.onClose();
-            else return;
-            e.preventDefault();
-          }}
-        />
-        {q && hits.length === 0 && <p className="cmd-no-results muted" role="status">{text("ribbon.noCommand")}</p>}
-        {!!q && hits.length > 0 && (
-          <ul id={resultsId} className="cmd-results" role="listbox" aria-label={text("ribbon.commands")}>
-            {hits.map(({ c, tab, group }, i) => (
-              <li
-                key={tab.id + c.id}
-                id={`${resultsId}-${i}`}
-                role="option"
-                aria-selected={i === cursor}
-                aria-description={capabilityDescription(c, labels)}
-                title={capabilityDescription(c, labels)}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  choose(i);
-                }}
-              >
-                <Icon name={c.icon} />
-                <span className="grow">
-                  {commandLabel(c, labels)}{" "}
-                  <small className="muted">
-                    · {caption(tab.label)} › {caption(group)}
-                  </small>
-                </span>
-                {c.capability && !c.unavailable && <small className="muted" aria-hidden="true">!</small>}
-                {c.unavailable && <small className="soon">{caption(c.unavailable)}</small>}
-                {c.disabled && !c.unavailable && <small className="muted">{caption(c.disabled)}</small>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {!q && <p className="muted small">{text("ribbon.searchHelp")}</p>}
-      </div>
-    </div>
   );
 }
