@@ -60,7 +60,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
 			}
-			if _, _, ok := node.GridSize(); ok {
+			if node.SpannedGridPlacement() != nil {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "grid-span-theme-only",
+					Message: "The Drupal theme does not install this authored grid, its cell contents or its spans."})
+			} else if _, _, ok := node.GridSize(); ok {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: gridOmissionNote})
 			}
 			if node.DividerRecipe() {

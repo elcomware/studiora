@@ -266,3 +266,23 @@ func TestSaveDesignKeepsTraySchemaOnOlderUndoSnapshot(t *testing.T) {
 		t.Fatalf("undo downgraded a tray project: schema %d, err %v", undone.Schema, err)
 	}
 }
+
+func TestSaveDesignKeepsGridSchemaOnLegacyUndoSnapshot(t *testing.T) {
+	l := project.Layout{Root: t.TempDir()}
+	s := &Store{}
+	base, err := s.SaveDesign(ctx, l, design.Document{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	activated := base
+	activated.Schema = 3
+	activated, err = s.SaveDesign(ctx, l, activated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.Revision = activated.Revision
+	undone, err := s.SaveDesign(ctx, l, base)
+	if err != nil || undone.Schema != 3 {
+		t.Fatalf("undo downgraded prepared grid geometry format: %d, %v", undone.Schema, err)
+	}
+}

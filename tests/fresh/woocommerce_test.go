@@ -43,6 +43,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 			galleryFixture(),
 			dividerFixture(),
 			gridFixture(),
+			spannedGridFixture(),
 			nestedListFixture(),
 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
@@ -50,6 +51,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
 	})
 	doc.Site = &design.Site{Storefront: &design.StorefrontLayouts{Catalog: "studio-store-layout", Product: "studio-store-layout", Checkout: "studio-store-layout",
 		ProductFields: []design.ProductField{design.ProductTitle, design.ProductPrice, design.ProductPurchase, design.ProductDetails}}}
+	doc = doc.ForWrite()
 	bundles, err := (woocommerce.Target{}).Compile(ports.Source{
 		Kind: project.KindTheme, Design: &doc, Slug: "studiora-store", Name: "Studiora Store Fixture",
 		Assets: map[string][]byte{"studiora-fixture.png": png, "studiora-gallery-second.png": png},

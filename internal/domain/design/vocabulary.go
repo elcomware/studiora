@@ -106,7 +106,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell", "gridColumnSpan", "gridRowSpan"}, Allowed: map[string][]string{
 		"imageTextLayout":    imageTextLayouts,
 		"imageTextTreatment": imageTextBehindOptions["imageTextTreatment"],
 		"imageTextOpacity":   imageTextBehindOptions["imageTextOpacity"],

@@ -101,7 +101,7 @@ func (v *validator) add(path, format string, a ...any) {
 
 func (v *validator) run() {
 	d := v.doc
-	if d.Schema != SchemaVersion && d.Schema != EditorTraySchemaVersion {
+	if d.Schema < SchemaVersion || d.Schema > MaxReadableSchemaVersion {
 		v.add("schema", "unsupported schema %d (this build reads up to %d)", d.Schema, MaxReadableSchemaVersion)
 		return
 	}

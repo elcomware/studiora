@@ -1,5 +1,6 @@
 import { applyColumnTransfer, columnTransfer } from "./columnMove";
 import { gridSizeOf } from "./gridShape";
+import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
 import { maxColumns, weightedColumns } from "./columnWidths";
 import glyphs from "../../../internal/domain/design/icons.json";
 // Pure helpers over the design document (design/site.json). Every edit in
@@ -244,6 +245,9 @@ export function updateNode(doc: Doc, path: string, update: (node: DNode) => DNod
 }
 
 export function setProp(doc: Doc, path: string, key: string, value: string): Doc {
+  if (key === "gridColumnSpan" || key === "gridRowSpan" || blockedGridDestination(doc, path)) return doc;
+  if (value && (key === "imageTextLayout" || key === "galleryLayout" || key === "pricingData") &&
+      hasGridPlacement(getNode(doc, path))) return doc;
   return updateNode(doc, path, node => {
     if (key === "layout" && gridSizeOf(node)) return node;
     const props: Props = { ...(node.props ?? {}) };
@@ -281,12 +285,24 @@ function detachImageTextSequence(node: DNode): DNode {
   return node;
 }
 
+// Generic mutations may edit an actual cell, but never a covered slot.
+function blockedGridDestination(doc: Doc, path: string): boolean {
+  const cell = getNode(doc, path);
+  if (cell?.props?.gridCell !== "true") return false;
+  const owner = getNode(doc, parentOf(path));
+  if (!owner || !hasGridPlacement(owner)) return false;
+  const indexes = parsePath(path)?.indexes;
+  const at = indexes?.[indexes.length - 1];
+  const placement = readGridPlacement(owner);
+  return !placement || at === undefined || placement.covered.has(at);
+}
+
 // insert adds node into a container (path of a node) or a scope root
 // ("page:home") at index (default: end). Returns the new doc and the
 // inserted node's path, or null when the target cannot hold children.
 export function insert(doc: Doc, into: string, node: DNode, index?: number): { doc: Doc; path: string } | null {
   const p = parsePath(into);
-  if (!p || node.props?.gridCell === "true") return null;
+  if (!p || node.props?.gridCell === "true" || blockedGridDestination(doc, into)) return null;
   const target = getNode(doc, into);
   if (node.type === "list-item" && target?.type !== "list") return null;
   if (target?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
@@ -340,6 +356,7 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   const fromParent = parentOf(source);
   const into = position === "inside" ? target : parentOf(target);
   const parent = getNode(doc, into);
+  if (blockedGridDestination(doc, into) || (node.props?.gridCell === "true" && hasGridPlacement(parent))) return null;
   if (parent && !spec(parent.type)?.container) return null;
   if (parent?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
   if (node.props?.gridCell === "true" && into !== fromParent) return null;

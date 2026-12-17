@@ -10,7 +10,11 @@ import (
 // section content. A build that does not understand the tray must not save it.
 const EditorTraySchemaVersion = 2
 
-const MaxReadableSchemaVersion = EditorTraySchemaVersion
+// GridPlacementSchemaVersion protects explicit grid geometry from older
+// editors that cannot preserve those placements during a transaction.
+const GridPlacementSchemaVersion = 3
+
+const MaxReadableSchemaVersion = GridPlacementSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -31,10 +35,12 @@ type HeldSectionContent struct {
 // ForWrite selectively upgrades editor documents without downgrading the
 // version once the tray was used. Unknown versions stay unknown for the guard.
 func (d Document) ForWrite() Document {
-	if d.Schema > MaxReadableSchemaVersion {
+	if d.Schema >= GridPlacementSchemaVersion {
 		return d
 	}
-	if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
+	if d.hasExplicitGridPlacement() {
+		d.Schema = GridPlacementSchemaVersion
+	} else if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
 		d.Schema = EditorTraySchemaVersion
 	} else {
 		d.Schema = SchemaVersion
@@ -45,8 +51,10 @@ func (d Document) ForWrite() Document {
 // PublishedDesign projects only active content. It does not mutate the saved
 // design, its history or any asset data.
 func (d Document) PublishedDesign() Document {
+	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
-	if d.Schema == EditorTraySchemaVersion {
+	if d.Schema == EditorTraySchemaVersion ||
+		(d.Schema == GridPlacementSchemaVersion && hadPrivateSections && !d.hasExplicitGridPlacement()) {
 		d.Schema = SchemaVersion
 	}
 	return d
@@ -57,7 +65,7 @@ func (v *validator) editorTray() {
 	if len(entries) == 0 {
 		return
 	}
-	if v.doc.Schema != EditorTraySchemaVersion {
+	if v.doc.Schema < EditorTraySchemaVersion {
 		v.add("editorTray", "editor tray requires schema %d", EditorTraySchemaVersion)
 		return
 	}

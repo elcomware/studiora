@@ -235,6 +235,9 @@ body > :not(.skip-link) + *,
 }
 `)
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+	if d.UsesSpannedGrid() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, gridPlacementCSS)
+	}
 	if d.UsesDividerRecipes() {
 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
 	}
@@ -300,4 +303,14 @@ body > :not(.skip-link) + *,
 // When a direct page block opts into Wide or Full, expand just that slot;
 // its default-width children stay constrained by the slot’s own layout.
 const pageContentWidths = `.is-constrained > .content:where(:has(> :is(.studiora-width-wide, .studiora-width-full))) { max-width: none; }
+`
+
+const gridPlacementCSS = `[data-grid-placement] > [data-grid-vacant] { display: none; }
+@media (min-width: 64rem) {
+  [data-grid-placement] > [data-grid-cell] {
+    grid-column: var(--studiora-column-start) / span var(--studiora-column-span);
+    grid-row: var(--studiora-row-start) / span var(--studiora-row-span);
+  }
+  [data-grid-placement] > [data-grid-vacant] { display: block; }
+}
 `

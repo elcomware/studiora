@@ -4,6 +4,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { DNode, Props } from "./doc";
 import { MeasurementInput } from "./MeasurementInput";
 import { gridDimension, gridSizeOf, GRID_LIMIT } from "./gridShape";
+import { hasGridPlacement } from "./gridPlacement";
 import { convertGrid, planGridResize } from "./gridModel";
 import type { GridGapAxis, GridGapGuide } from "./gridGapGuides";
 
@@ -65,10 +66,12 @@ export function GridControls({ node, onChange, onGapChange, guidePath, guide, on
   const [confirm, setConfirm] = useState(false);
   const columns = gridDimension(draft.columns), rows = gridDimension(draft.rows);
   const plan = size && columns != null && rows != null ? planGridResize(node, { columns, rows }) : null;
-  const canConvert = !node.props?.sectionCategory && !node.props?.imageTextLayout && !node.props?.gridCell;
+  const placed = hasGridPlacement(node);
+  const canConvert = !placed && !node.props?.sectionCategory && !node.props?.imageTextLayout && !node.props?.gridCell;
   return <div className="grid-structure-fields">
-    {size && <fieldset>
+    {size && <fieldset disabled={placed}>
       <legend>{text("containers.gridDimensions")}</legend>
+      {placed && <p className="muted small">{text("containers.gridSpanResizeHint")}</p>}
       {(["columns", "rows"] as const).map(axis => <label key={axis}>
         {text(axis === "columns" ? "containers.gridColumns" : "containers.gridRows")}
         <input type="number" min={1} max={GRID_LIMIT} step={1} value={draft[axis]}

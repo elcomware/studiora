@@ -399,6 +399,13 @@ func (w *blockWriter) group(n design.Node) {
 		if !placed {
 			w.table(pricing.Table())
 		}
+	} else if placement := n.SpannedGridPlacement(); placement != nil {
+		for i, slot := range placement {
+			child := n.Children[i]
+			if !slot.Covered && !child.GridCellVacant() {
+				w.node(child)
+			}
+		}
 	} else {
 		w.nodes(n.Children)
 	}

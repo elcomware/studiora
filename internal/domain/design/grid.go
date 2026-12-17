@@ -21,6 +21,14 @@ func (n Node) GridSize() (columns, rows int, ok bool) {
 }
 
 func (v *validator) grid(path string, n Node) {
+	if n.hasExplicitGridSpan() {
+		if !v.parentGrid || n.Prop("gridCell") != "true" {
+			v.add(path, "grid geometry belongs only to a marked cell inside a grid")
+		}
+		if v.doc.Schema < GridPlacementSchemaVersion {
+			v.add(path, "grid geometry requires schema %d", GridPlacementSchemaVersion)
+		}
+	}
 	if n.Prop("gridCell") == "true" && !v.parentGrid {
 		v.add(path, "gridCell belongs only inside a grid")
 	}
@@ -44,6 +52,16 @@ func (v *validator) grid(path string, n Node) {
 	for _, child := range n.Children {
 		if child.Type != NodeGroup || child.Prop("gridCell") != "true" {
 			v.add(path, "grid may only contain marked Group cells")
+			break
+		}
+	}
+	for _, child := range n.Children {
+		if child.hasExplicitGridSpan() {
+			if _, err := n.GridPlacement(); err != nil {
+				v.add(path, "%v", err)
+			} else if n.SpannedGridPlacement() != nil && (n.Prop("imageTextLayout") != "" || n.Prop("galleryLayout") != "" || n.Prop("pricingData") != "") {
+				v.add(path, "explicit grid spans cannot combine with an image, gallery or pricing layout on the same group")
+			}
 			break
 		}
 	}

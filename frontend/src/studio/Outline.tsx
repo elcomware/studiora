@@ -1,3 +1,4 @@
+import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
 import { isRowStack } from "./structureDescription";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -195,11 +196,12 @@ function nodeContent(node: DNode): string {
 export function matchingOutlinePaths(nodes: DNode[] | null, scope: string, query: string,
   caption: (text: string) => string, details?: (node: DNode) => ReactNode): Set<string> {
   const paths = new Set<string>();
-  const visit = (entries: DNode[] | null | undefined, parent: string) => {
+  const visit = (entries: DNode[] | null | undefined, parent: string, covered?: ReadonlySet<number>): boolean => {
     let matched = false;
     entries?.forEach((node, index) => {
+      if (covered?.has(index)) return;
       const path = `${parent}/${index}`;
-      const childMatches = visit(node.children, path);
+      const childMatches = visit(node.children, path, coveredGridCells(node));
       const description = details?.(node);
       const words = [node.type, caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type), nodeContent(node),
         node.props?.anchor ? `#${node.props.anchor}` : "", node.props?.alt,
@@ -236,13 +238,17 @@ export function NodeOutline({ filter = "", ...props }: NodeOutlineProps & { filt
     : <OutlineBranch {...props} paths={paths} />;
 }
 
-type BranchProps = NodeOutlineProps & { paths?: ReadonlySet<string> };
+function coveredGridCells(node: DNode): ReadonlySet<number> | undefined {
+  return hasGridPlacement(node) ? readGridPlacement(node)?.covered : undefined;
+}
 
-function OutlineBranch({ nodes, scope, paths, ...props }: BranchProps) {
+type BranchProps = NodeOutlineProps & { paths?: ReadonlySet<string>; covered?: ReadonlySet<number> };
+
+function OutlineBranch({ nodes, scope, paths, covered, ...props }: BranchProps) {
   if (!nodes?.length) return null;
   return <ul className="tree outline-nodes">{nodes.map((node, index) => {
     const path = `${scope}/${index}`;
-    return !paths || paths.has(path) ? <OutlineNode key={path} {...props} node={node} path={path} paths={paths} /> : null;
+    return !covered?.has(index) && (!paths || paths.has(path)) ? <OutlineNode key={path} {...props} node={node} path={path} paths={paths} /> : null;
   })}</ul>;
 }
 
@@ -251,7 +257,8 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
 }) {
   const { text, caption } = useText();
   const [choice, setChoice] = useState<{ selection: string; open: boolean }>();
-  const hasChildren = Boolean(node.children?.some((_, index) => !paths || paths.has(`${path}/${index}`)));
+  const covered = coveredGridCells(node);
+  const hasChildren = Boolean(node.children?.some((_, index) => !covered?.has(index) && (!paths || paths.has(`${path}/${index}`))));
   const activeDescendant = selected.startsWith(`${path}/`);
   const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
   const kind = node.type === "group" && node.props?.layout === "grid" ? text("containers.addGrid") :
@@ -287,6 +294,6 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
         <span aria-hidden="true">↕</span>
       </button>}
     </div>
-    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
+    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} covered={covered} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
   </li>;
 }

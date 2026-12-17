@@ -245,9 +245,7 @@ func (a *API) SaveRecoveryElsewhere(title string, doc design.Document) (string, 
 	if err := doc.CheckReadableSchema(); err != nil {
 		return "", err
 	}
-	if len(doc.EditorTray) > 0 {
-		doc = doc.ForWrite()
-	}
+	doc = doc.ForWrite()
 	dir, err := a.Dialogs.ChooseFolder(title)
 	if err != nil || dir == "" {
 		return "", err

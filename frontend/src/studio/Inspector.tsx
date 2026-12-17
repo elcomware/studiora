@@ -4,7 +4,7 @@ import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
 import type { GridGapGuide } from "./gridGapGuides";
 import { EmbedSourceField } from "./EmbedSourceField";
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
@@ -50,6 +50,8 @@ import {
 import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 
+const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+
 export function NodeInspector(props: {
   doc: Doc;
   path: string;
@@ -78,11 +80,13 @@ export function NodeInspector(props: {
   const [advancedCSS, setAdvancedCSS] = useState(false);
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
+  const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
   const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
   const index = p.indexes[p.indexes.length - 1];
+  const gridCellOwner = node.props?.gridCell === "true" && gridSizeOf(parent) ? parent : undefined;
   const owners = p.scope === "page" ? doc.pages : p.scope === "part" ? doc.parts : doc.templates;
   const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
 
@@ -358,18 +362,25 @@ export function NodeInspector(props: {
         )}
         {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
+      {spanRequest && <Suspense fallback={null}>
+        <GridSpanDialog doc={doc} {...spanRequest} latest={props.latestDoc} onApply={props.onChange}
+          onClose={() => setSpanRequest(undefined)} />
+      </Suspense>}
       {ready.boxStyles && (
         <StyleEditor doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice}
           onChange={(d) => props.onChange(d)}
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
               layout: <>
-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {widthPresets}
                   {layoutFields.map(renderField)}
                   {inlineField}
+                  {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
+                    {text("containers.gridSpanOpen")}
+                  </button>}
                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
                     guidePath={path} guide={props.onGridGapGuide}
