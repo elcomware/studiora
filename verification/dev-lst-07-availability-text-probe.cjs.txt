@@ -1,0 +1,31 @@
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const options={en:[["Included","Standard support"],["Not included","Priority delivery"],["Partly included","Imported records"]],fr:[["Inclus","Assistance standard"],["Non inclus","Livraison prioritaire"],["Partiellement inclus","Dossiers importés"]]};
+const markup=(lang,dir)=>`<html lang="${lang}" dir="${dir}"><style>
+ul { list-style-type: disc; padding-inline-start:2rem; }
+.status { font-weight:600; color:#234; background:#e7eff2; }
+@media(forced-colors:active){ .status { color:CanvasText; background:Canvas; border:1px solid CanvasText; } }
+</style><ol id="ordinary" start=7><li>Original ordinary number</li></ol>
+<ul id="availability">${options[lang].map(([label,item],i)=>`<li><strong class="status">${label}</strong>: ${i===1?`<a href="#details">${item}</a>`:item}${i===2?`<ul><li>${lang==='fr'?'Détail conservé':'Nested detail retained'}</li></ul>`:''}</li>`).join('')}</ul><p id="details">Details</p>`;
+(async()=>{for(const [name,engine,opt] of [['Chromium',chromium,{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}],['WebKit',webkit,{}]]){
+ const b=await engine.launch(opt);try{
+ for(const lang of ['en','fr'])for(const dir of ['ltr','rtl'])for(const styled of [true,false]){
+  const p=await b.newPage({viewport:{width:390,height:530},javaScriptEnabled:false});
+  let html=markup(lang,dir);
+  if(!styled)html=html.replace(/<style>[\s\S]*?<\/style>/g,'');
+  await p.setContent(html);
+  const list=p.locator('#availability');
+  const expected=options[lang];
+  for(const i of [0,1,2]){
+   assert.ok((await list.locator(':scope > li').nth(i).textContent()).startsWith(expected[i].join(': ')));
+  }
+  const ax=await list.ariaSnapshot();
+  assert.equal((ax.match(/listitem:/g)||[]).length,4);
+  for(const [state] of expected)assert.ok(ax.includes(state));
+  assert.match(ax,/link .*:/);
+  const other=p.locator('ol#ordinary');assert.equal(await other.getAttribute('start'),'7');
+  await p.keyboard.press('Tab');assert.equal(await p.locator(':focus').innerText(),expected[1][1]);
+  console.log(name,lang,dir,styled?'styled':'unstyled','semantic states and same keyboard link'); await p.close();
+ }
+ }finally{await b.close();}
+}})().catch(e=>{console.error(e);process.exitCode=1});
