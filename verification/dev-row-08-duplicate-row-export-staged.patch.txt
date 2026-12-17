@@ -1,0 +1,232 @@
+diff --git a/frontend/e2e/duplicate-row.spec.ts b/frontend/e2e/duplicate-row.spec.ts
+new file mode 100644
+index 0000000..9e423b7
+--- /dev/null
++++ b/frontend/e2e/duplicate-row.spec.ts
+@@ -0,0 +1,63 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++
++test("duplicates a weighted native row with the shortcut or as an empty skeleton", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Duplicate authored rows");
++  const canvas = page.frameLocator("iframe.canvas");
++  const rows = canvas.locator(".content > .columns");
++  await expect(rows).toHaveCount(1);
++  await rows.first().evaluate(el => (el as HTMLElement).click());
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
++  await inspector.getByLabel(/^Anchor/).fill("one-original-row");
++  await expect(rows.first()).toHaveAttribute("id", "one-original-row");
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
++  const focused = page.locator(".editor-page-structure button[data-outline-path='page:home/0']");
++  await focused.focus();
++  await focused.press("Control+d");
++  await expect(rows).toHaveCount(2);
++  await expect(rows.nth(1).getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++  await expect(rows.nth(1)).toHaveAttribute("data-studiora-selected", "");
++  await expect(canvas.locator("#one-original-row")).toHaveCount(1);
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(rows).toHaveCount(1);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect(rows).toHaveCount(2);
++  await rows.first().evaluate(el => (el as HTMLElement).click());
++  await page.getByRole("tab", { name: "Format", exact: true }).click();
++  await page.locator('[data-command="duplicate-empty"]').click();
++  await expect(rows).toHaveCount(3);
++  const empty = rows.nth(1);
++  await expect(empty).toHaveAttribute("data-studiora-selected", "");
++  await expect(empty.locator(":scope > .column")).toHaveCount(3);
++  await expect(empty).toHaveText(/^\s*$/);
++  expect(await empty.locator(":scope > .column").evaluateAll(cells =>
++    cells.map(cell => (cell as HTMLElement).style.getPropertyValue("--basis").trim()))).toEqual(["25%", "50%", "25%"]);
++  await expect(rows.first().getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(rows).toHaveCount(3);
++  await expect(empty).toHaveText(/^\s*$/);
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await output.getByRole("radio", { name: /^Static HTML/ }).check();
++  await output.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(output.locator("code", { hasText: "duplicate-authored-rows-html-site-0.1.0.zip" })).toBeVisible();
++  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const exported = await visitor.newPage();
++    await exported.goto("/__e2e__/duplicate-row-export/");
++    const authored = exported.locator(".content > .columns");
++    await expect(authored).toHaveCount(3);
++    await expect(authored.nth(1)).toHaveText(/^\s*$/);
++    await expect(authored.nth(2).getByRole("heading", { name: "What we do", exact: true })).toBeVisible();
++    await expect(exported.locator("#one-original-row")).toHaveCount(1);
++    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await visitor.close();
++  }
++});
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 794c06b..d3dc9da 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -363,6 +363,7 @@ const captions: Record<string, string> = {
+   Delete: "Supprimer",
+   "Delete page": "Supprimer la page",
+   Duplicate: "Dupliquer",
++  "Duplicate empty row": "Dupliquer la rangée vide",
+   Edit: "Modifier",
+   Editor: "Éditeur",
+   Effects: "Effets",
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 5f22edc..aa60e3d 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -19,6 +19,7 @@ import { useRovingButtons } from "./rovingButtons";
+ import { sameMeasurement, type RenderedElement } from "./measurements";
+ import {
+   addPage,
++  duplicate,
+   getNode,
+   insert,
+   insertNear,
+@@ -876,6 +877,12 @@ export function Studio(props: StudioProps) {
+   const nodeDeleteKey = useRef<() => void>(() => {});
+   nodeDeleteKey.current = () => { if (selected) void deleteNode(selected); };
+ 
++  const duplicateRowKey = useRef<(() => void) | null>(null);
++  duplicateRowKey.current = selected && doc && getNode(doc, selected)?.type === "columns" ? () => {
++    const r = duplicate(doc, selected);
++    if (r) edit(r.doc, r.path);
++  } : null;
++
+   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
+   keys.current = { ...keys.current, undo, redo };
+   const toggleRibbon = useCallback(() => {
+@@ -927,6 +934,12 @@ export function Studio(props: StudioProps) {
+     }
+     if (!(e.ctrlKey || e.metaKey)) return;
+     const k = e.key.toLowerCase();
++    if (k === "d" && !e.shiftKey && !e.altKey && duplicateRowKey.current &&
++        (target?.ownerDocument !== window.document || target?.closest?.(".canvas-input-plane, .canvas-actions, .editor-page-structure"))) {
++      e.preventDefault();
++      if (!e.repeat && !target?.ownerDocument?.getSelection()?.toString()) duplicateRowKey.current();
++      return;
++    }
+     if ((k === "c" || k === "v") && !e.shiftKey) {
+       if ((target?.ownerDocument?.getSelection()?.toString() ?? window.getSelection()?.toString() ?? "") !== "") return;
+       if (k === "c" && keys.current.copy) keys.current.copy();
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 63442f6..4175c20 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -445,11 +445,25 @@ export function parentOf(path: string): string {
+ }
+ 
+ // duplicate inserts a copy of a node right after it.
+-export function duplicate(doc: Doc, path: string): { doc: Doc; path: string } | null {
+-  const p = parsePath(path);
++export function duplicate(doc: Doc, path: string, emptyRow = false): { doc: Doc; path: string } | null {
++  const p = movePath(path);
+   const n = getNode(doc, path);
+-  if (!p || !n) return null;
+-  return insert(doc, parentOf(path), n, p.indexes[p.indexes.length - 1] + 1);
++  if (!p?.indexes.length || !n) return null;
++  if (emptyRow && (n.type !== "columns" || !n.children?.length ||
++      n.children.some(cell => cell.type !== "column" || cell.props?.gridCell === "true"))) return null;
++  let copy = n;
++  if (n.type === "columns") {
++    copy = clone(n);
++    if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
++    // Keep existing links aimed at the original public IDs. A new row can
++    // be assigned new IDs explicitly without introducing duplicate targets.
++    const resetAnchors = (node: DNode) => {
++      if (node.props?.anchor) delete node.props.anchor;
++      node.children?.forEach(resetAnchors);
++    };
++    resetAnchors(copy);
++  }
++  return insert(doc, parentOf(path), copy, p.indexes[p.indexes.length - 1] + 1);
+ }
+ 
+ // findFirst returns the path of the first node of a type in a scope
+diff --git a/frontend/src/studio/duplicateRow.test.ts b/frontend/src/studio/duplicateRow.test.ts
+new file mode 100644
+index 0000000..f7b164f
+--- /dev/null
++++ b/frontend/src/studio/duplicateRow.test.ts
+@@ -0,0 +1,32 @@
++import starter from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import { duplicate, getNode, insert, type Doc } from "./doc";
++
++describe("duplicate a row as content or as an empty skeleton", () => {
++  const fixture = () => insert(JSON.parse(starter) as Doc, "page:about", {
++    type: "columns", props: { anchor: "row-cut", columnGap: "24px" },
++    children: [
++      { type: "column", props: { width: "35%" }, children: [{ type: "heading", props: { text: "Keep this content", anchor: "heading-cut" } }] },
++      { type: "column", props: { width: "65%" }, children: [{ type: "paragraph", props: { text: "Keep this too" } }] },
++    ],
++  })!;
++  it("copies content and widths below without duplicating unique public anchors", () => {
++    const f = fixture();
++    const r = duplicate(f.doc, f.path)!;
++    const copy = getNode(r.doc, r.path)!;
++    expect(copy.children?.map(n => n.props?.width)).toEqual(["35%", "65%"]);
++    expect(copy.children?.[0].children?.[0].props?.text).toBe("Keep this content");
++    expect(copy.props?.anchor).not.toBe("row-cut");
++    expect(copy.children?.[0].children?.[0].props?.anchor).not.toBe("heading-cut");
++    expect(getNode(r.doc, f.path)?.props?.anchor).toBe("row-cut");
++  });
++  it("copies only the empty authored column structure on request", () => {
++    const f = fixture();
++    const r = duplicate(f.doc, f.path, true)!;
++    const copy = getNode(r.doc, r.path)!;
++    expect(copy.props).toEqual({ columnGap: "24px" });
++    expect(copy.children?.map(n => [n.props?.width, n.children])).toEqual([["35%", []], ["65%", []]]);
++    expect(getNode(r.doc, f.path)?.children?.[0].children?.[0].props?.text).toBe("Keep this content");
++    expect(duplicate(f.doc, f.path + "/0", true)).toBeNull();
++  });
++});
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index c59d9ce..ab47dc6 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -1491,6 +1491,15 @@ function baseTabs(ctx: TabContext): Tab[] {
+                 if (r) ctx.edit(r.doc, r.path);
+               },
+             },
++            ...(node.type === "columns" ? [{
++              id: "duplicate-empty",
++              label: "Duplicate empty row",
++              icon: "duplicate" as const,
++              run: () => {
++                const r = duplicate(doc, selected, true);
++                if (r) ctx.edit(r.doc, r.path);
++              },
++            }] : []),
+             {
+               id: "delete",
+               label: "Delete",
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 367a4a2..a96df1f 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -130,6 +130,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
++	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
