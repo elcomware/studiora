@@ -1,0 +1,258 @@
+nUses.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..567b8ef2a7a96418386281371e2e9f29f32e4f67
+--- /dev/null
++++ b/frontend/src/studio/tokenUses.ts
+@@ -0,0 +1,40 @@
++import type { DNode, Doc, TokenList } from "./doc";
++
++// Which node props hold a slug of each token list. Spacing slugs are words
++// of a box value ("md 2rem").
++const tokenProps: Record<TokenList, string[]> = {
++  colors: ["background", "color", "borderColor", "markerColor"],
++  fonts: ["fontFamily"],
++  fontSizes: ["fontSize"],
++  spacing: ["padding", "margin", "borderRadius"],
++};
++
++// tokenUses counts what refers to a token: the base style and node props
++// (responsive variants included), so a token in use is never removed.
++export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
++  const b = doc.tokens.base;
++  let n = 0;
++  if (list === "colors") {
++    n += [b.background, b.text].filter((v) => v === slug).length;
++    for (const style of doc.listStyles ?? []) for (const level of style.levels)
++      n += Number(level.bullets?.color === slug) + Number(level.numbers?.color === slug);
++  }
++  if (list === "fonts") n += [b.font, b.headingFont].filter((v) => v === slug).length;
++  const keys = tokenProps[list];
++  const count = (props: Record<string, string | undefined> | null | undefined) => {
++    for (const [k, v] of Object.entries(props ?? {})) {
++      if (!keys.includes(k.split("@")[0])) continue;
++      if (v && (list === "spacing" ? v.split(/\s+/).includes(slug) : v === slug)) n++;
++    }
++  };
++  const walk = (nodes: DNode[] | null | undefined) => {
++    for (const node of nodes ?? []) {
++      count(node.props);
++      walk(node.children);
++    }
++  };
++  for (const owner of [...(doc.pages ?? []), ...(doc.parts ?? []), ...(doc.templates ?? [])]) walk(owner.nodes);
++  count(doc.tokens.body);
++  for (const m of Object.values(doc.tokens.elements ?? {})) count(m);
++  return n;
++}
+diff --git a/internal/adapters/fsstore/list_styles_test.go b/internal/adapters/fsstore/list_styles_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c888415ba7f7cf77d0d6f2bb659f714cbd5f4f0
+--- /dev/null
++++ b/internal/adapters/fsstore/list_styles_test.go
+@@ -0,0 +1,47 @@
++package fsstore
++
++import (
++	"bytes"
++	"encoding/json"
++	"os"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++func TestStoreKeepsListStyleCatalogAndProtectsOlderUndo(t *testing.T) {
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	base, err := s.SaveDesign(ctx, l, design.Document{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	draft := base
++	if err := json.Unmarshal([]byte(`{"listStyles":[{"id":"notice","name":"Private Notice","levels":[{"numbers":{"numberStyle":"lower-roman"}}]}]}`), &draft); err != nil {
++		t.Fatal(err)
++	}
++	saved, err := s.SaveDesign(ctx, l, draft)
++	if err != nil || saved.Schema != 14 {
++		t.Fatalf("catalog not protected: %d %v", saved.Schema, err)
++	}
++	reopened, err := s.LoadDesign(ctx, l)
++	if err != nil || reopened.Schema != 14 || reopened.Revision != saved.Revision {
++		t.Fatalf("reopen mismatch: %d %v", reopened.Schema, err)
++	}
++	raw, err := os.ReadFile(l.Design())
++	if err != nil || !bytes.Contains(raw, []byte("Private Notice")) {
++		t.Fatalf("catalog missing on disk: %v", err)
++	}
++	base.Revision = saved.Revision
++	undone, err := s.SaveDesign(ctx, l, base)
++	if err != nil || undone.Schema != 14 {
++		t.Fatalf("undo erased fallback guard: %d %v", undone.Schema, err)
++	}
++	redo := reopened
++	redo.Revision = undone.Revision
++	redone, err := s.SaveDesign(ctx, l, redo)
++	if err != nil || redone.Schema != 14 || redone.Revision != undone.Revision+1 {
++		t.Fatalf("cannot restore style in new revision: %d %v", redone.Revision, err)
++	}
++}
+diff --git a/internal/application/studio/list_styles_test.go b/internal/application/studio/list_styles_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..e074462fbae6c0a08a46c43f31b9910e001888f2
+--- /dev/null
++++ b/internal/application/studio/list_styles_test.go
+@@ -0,0 +1,99 @@
++package studio
++
++import (
++	"bytes"
++	"encoding/json"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"studiora/internal/adapters/targets/drupal"
++	"studiora/internal/adapters/targets/html"
++	"studiora/internal/adapters/targets/registry"
++	"studiora/internal/adapters/targets/woocommerce"
++	"studiora/internal/adapters/targets/wordpress"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++func TestSavedListStylesStayInPrivateProjectAndHistoryOnly(t *testing.T) {
++	e := newEnv()
++	e.studio.Targets = registry.New().Add(html.Target{}, nil).Add(wordpress.Target{}, e.rt).Add(woocommerce.Target{}, nil).Add(drupal.Target{}, nil)
++	dir := e.create(t, project.KindSite, "simple")
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	const secret = "Private named appearance 75919"
++	w.Design.ListStyles = []design.SavedListStyle{
++		{ID: "notice", Name: secret, Levels: []design.ListStyleLevel{{Bullets: &design.ListStyleAppearance{Marker: "chevron", Color: "accent", Align: "optical"}}}},
++	}
++	saved, err := e.studio.SaveDesign(ctx, dir, *w.Design)
++	if err != nil || saved.Design.Schema != design.ListStyleSchemaVersion {
++		t.Fatalf("private save schema %d %v", saved.Design.Schema, err)
++	}
++	w, err = e.studio.Load(ctx, dir)
++	if err != nil || len(w.Design.ListStyles) != 1 || w.Design.ListStyles[0].Name != secret {
++		t.Fatalf("load did not restore style catalog: %v", err)
++	}
++	snapshot, err := e.studio.SaveVersion(ctx, dir, "Keep author settings")
++	if err != nil {
++		t.Fatal(err)
++	}
++	history, err := e.studio.ReadVersion(ctx, dir, snapshot.ID)
++	if err != nil || len(history.ListStyles) != 1 || history.ListStyles[0].Name != secret {
++		t.Fatalf("history lost catalog: %v", err)
++	}
++	active, err := e.studio.source(ctx, w.Manifest, dir, false)
++	if err != nil || active.Design == nil || len(active.Design.ListStyles) != 0 || active.Design.Schema != design.SchemaVersion {
++		t.Fatalf("target source leaked private metadata or horizon: %v", err)
++	}
++	rejectPrivate := func(label string, b []byte) {
++		t.Helper()
++		if bytes.Contains(b, []byte(secret)) || bytes.Contains(b, []byte("listStyles")) {
++			t.Errorf("%s emitted the studio-only catalog", label)
++		}
++	}
++	canvas, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *w.Design, w.Design.Pages[0].ID, "")
++	if err != nil {
++		t.Fatal(err)
++	}
++	raw, err := json.Marshal(canvas)
++	if err != nil {
++		t.Fatal(err)
++	}
++	rejectPrivate("canvas", raw)
++	checkFolder := func(label, path string) {
++		t.Helper()
++		n := 0
++		err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
++			if err != nil || d.IsDir() {
++				return err
++			}
++			b, err := os.ReadFile(p)
++			if err != nil {
++				return err
++			}
++			n++
++			rejectPrivate(label, b)
++			return nil
++		})
++		if err != nil || n == 0 {
++			t.Fatalf("empty or unreadable %s output: %v", label, err)
++		}
++	}
++	for _, target := range []string{"html", "wordpress", "woocommerce", "drupal"} {
++		out, err := e.studio.ExportTo(ctx, dir, target, ExportOptions{Folder: true, Dest: t.TempDir()})
++		if err != nil || len(out.Artifacts) == 0 {
++			t.Fatalf("export %s: %v", target, err)
++		}
++		for _, a := range out.Artifacts {
++			checkFolder(target, a.Path)
++		}
++	}
++	if _, err := e.studio.StartLive(ctx, dir); err != nil || len(e.rt.started) != 1 {
++		t.Fatalf("start local fixture live build: %v", err)
++	}
++	checkFolder("live build", e.rt.started[0].BuildDir)
++}
+diff --git a/internal/domain/design/design.go b/internal/domain/design/design.go
+index 79427aef5351d7aa18a61aa7219decfb6c574100..5bf2db5cd01f0364498e95ba8c4873ae5e4a85d2 100644
+--- a/internal/domain/design/design.go
++++ b/internal/domain/design/design.go
+@@ -30,6 +30,8 @@ type Document struct {
+ 	Site *Site `json:"site,omitempty"`
+ 	// EditorTray stays in Studio saves and private history only.
+ 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
++	// ListStyles are project-private editor appearance snapshots.
++	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
+ }
+ 
+ // Site holds website-wide settings every target applies (S5, atlas
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 5a6f53737e7522570104035850682316f7bae33c..3c2db2f6b899df9b0d0a509cef9fe44a8ec04725 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -47,7 +47,10 @@ const VisitorListSchemaVersion = 12
+ // PDFDownloadSchemaVersion protects a selected PDF from older raster-only editors.
+ const PDFDownloadSchemaVersion = 13
+ 
+-const MaxReadableSchemaVersion = PDFDownloadSchemaVersion
++// ListStyleSchemaVersion protects project-private reusable list appearance.
++const ListStyleSchemaVersion = 14
++
++const MaxReadableSchemaVersion = ListStyleSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -77,7 +80,10 @@ func (d Document) ForWrite() Document {
+ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
+-	if d.Schema == EditorTraySchemaVersion {
++	d.ListStyles = nil
++	if d.Schema == ListStyleSchemaVersion {
++		d.Schema = d.protectedSchema(SchemaVersion, false)
++	} else if d.Schema == EditorTraySchemaVersion {
+ 		d.Schema = SchemaVersion
+ 	} else if hadPrivateSections && d.Schema > EditorTraySchemaVersion && d.Schema <= MaxReadableSchemaVersion {
+ 		d.Schema = d.protectedSchema(SchemaVersion, false)
+@@ -92,6 +98,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	if found >= MaxReadableSchemaVersion {
+ 		return found
+ 	}
++	if private && len(d.ListStyles) != 0 {
++		return ListStyleSchemaVersion
++	}
+ 	if private && len(d.EditorTray) != 0 {
+ 		found = max(found, EditorTraySchemaVersion)
+ 	}
+diff --git a/internal/domain/design/list_styles.go b/internal/domain/design/list_styles.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..17e8255c5a607c28381faf7c8cf45573f7

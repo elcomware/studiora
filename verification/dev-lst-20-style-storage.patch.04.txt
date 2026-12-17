@@ -1,0 +1,3 @@
+tring, ids []string, re *regexp.Regexp) {
+ 		seen := map[string]bool{}
+ 		for i, id := range ids {
