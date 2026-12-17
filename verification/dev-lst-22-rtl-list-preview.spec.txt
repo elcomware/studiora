@@ -1,0 +1,70 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+import type { Doc, DNode } from "../src/studio/doc";
+
+test("preview-only direction mirrors native and optical list markers without changing the saved site", async ({page}) => {
+  await page.setViewportSize({width:1560,height:960});
+  await page.goto("/");
+  await createProject(page,"Direction preview proof");
+  const id=new URL(page.url()).searchParams.get("studio");
+  const call=async(method:string,...args:unknown[])=>{
+    const key=[...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
+    const res=await page.request.post(`/call/${key}`,{data:[id,...args]});
+    expect(res.ok()).toBe(true);return res.json();
+  };
+  const doc:Doc=(await call("LoadWorkspace")).design;
+  const home=doc.pages!.find(p=>p.home)!;
+  const nodes:DNode[]=[
+    {type:"list",props:{anchor:"arrow-example",marker:"arrow",markerAlign:"optical"},children:[
+      {type:"list-item",props:{text:"Outer link",rich:'<a href="#arrow-example">Outer link</a>'},children:[
+        {type:"list",props:{marker:"chevron"},children:[
+          {type:"list-item",props:{text:"Nested link",rich:'<a href="#arrow-example">Nested link</a>'}},
+        ]},
+      ]},
+      {type:"list-item",props:{text:"Second"}},
+    ]},
+    {type:"list",props:{anchor:"sequence",ordered:"true",start:"9",reversed:"true",listSteps:"circle"},children:[
+      {type:"list-item",props:{text:"First step"}},
+      {type:"list-item",props:{text:"Last step"}},
+    ]},
+  ];
+  const seed=await call("SaveDesign",{...doc,site:{...doc.site,language:"en",direction:"ltr"},
+    pages:doc.pages!.map(p=>p===home?{...p,nodes}:p)});
+  expect(seed.issues).toEqual([]);expect(seed.saved).toBe(true);
+  const before=(await call("LoadWorkspace")).design;
+  await page.reload();
+  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const html=canvas.locator("html");
+  const arrow=canvas.locator("ul#arrow-example > li").first();
+  const inset=arrow.locator("ul > li").first();
+  const sequence=canvas.locator("ol#sequence");
+  const summary=async()=>arrow.evaluate(el=>{
+    const own=getComputedStyle(el), optical=getComputedStyle(el,"::before");
+    const inner=el.querySelector("ul > li") as HTMLElement, innerBox=inner.getBoundingClientRect();
+    const outerBox=el.getBoundingClientRect();
+    return {direction:own.direction,marker:own.listStyleType,transform:optical.transform,
+      innerMarker:getComputedStyle(inner).listStyleType,
+      onLogicalStart:own.direction==="rtl"?innerBox.right<outerBox.right:innerBox.left>outerBox.left};
+  });
+  const links=canvas.locator("ul#arrow-example a");
+  await expect(links).toHaveText(["Outer link","Nested link"]);
+  await expect.poll(summary).toEqual({direction:"ltr",marker:'"→  "',transform:"none",innerMarker:'"›  "',onLogicalStart:true});
+  const view=page.getByRole("tab",{name:"View",exact:true});
+  await view.press("Enter");
+  const rtl=page.locator('[data-command="view-rtl"]');
+  await rtl.press("Enter");
+  await expect(html).toHaveAttribute("dir","rtl");
+  await expect(rtl).toHaveAttribute("aria-pressed","true");
+  await expect.poll(summary).toEqual({direction:"rtl",marker:'"←  "',transform:"matrix(-1, 0, 0, 1, 0, 0)",innerMarker:'"‹  "',onLogicalStart:true});
+  await expect(links).toHaveText(["Outer link","Nested link"]);
+  await expect(inset.getByRole("link",{name:"Nested link"})).toHaveAttribute("href","#arrow-example");
+  await expect(sequence).toHaveAttribute("start","9");
+  await expect(sequence).toHaveAttribute("reversed","");
+  await expect(sequence.locator(":scope > li")).toHaveText(["First step","Last step"]);
+  expect((await call("LoadWorkspace")).design).toEqual(before);
+  await rtl.press("Enter");
+  await expect(rtl).toHaveAttribute("aria-pressed","false");
+  await expect.poll(summary).toEqual({direction:"ltr",marker:'"→  "',transform:"none",innerMarker:'"›  "',onLogicalStart:true});
+  expect((await call("LoadWorkspace")).design).toEqual(before);
+});
