@@ -140,6 +140,33 @@ assert.match(postID, /^\d+$/);
       assert.ok(defaultRow.cells[1].firstEdge > defaultRow.cells[0].firstEdge);
       await visitor.setViewportSize({ width: 1440, height: 1000 });
     };
+    const assertNativePhonePairs = async text => {
+      const row = visitor.locator("#fresh-phone-pairs.wp-block-columns.studiora-columns-pairs");
+      await row.waitFor({ state: "visible" });
+      const read = node => ({
+        display: getComputedStyle(node).display,
+        cells: [...node.children].map(cell => {
+          const r = cell.getBoundingClientRect(), css = getComputedStyle(cell);
+          return { x: r.x, y: r.y, w: r.width, inline: css.borderInlineStartWidth,
+            block: css.borderBlockStartWidth, text: cell.textContent.trim(), basis: cell.style.flexBasis };
+        }),
+      });
+      await visitor.setViewportSize({ width: 390, height: 1000 });
+      const { display, cells } = await row.evaluate(read);
+      assert.equal(display, "grid");
+      assert.deepEqual(cells.map(c => c.text), [text, "Second native pair", "Odd last native pair"]);
+      assert.equal(cells[0].y, cells[1].y);
+      assert.ok(cells[2].y > cells[0].y);
+      assert.equal(cells[2].x, cells[0].x);
+      assert.ok(cells.every(c => Math.abs(c.w - cells[0].w) < .1));
+      assert.deepEqual(cells.slice(1).map(c => [c.inline, c.block]), [["1px","0px"],["0px","1px"]]);
+      await visitor.setViewportSize({ width: 1440, height: 1000 });
+      const desktop = await row.evaluate(read);
+      assert.equal(desktop.display, "flex");
+      assert.equal(new Set(desktop.cells.map(c => c.y)).size, 1);
+      assert.ok(desktop.cells[1].w > desktop.cells[0].w);
+      assert.deepEqual(desktop.cells.map(c => c.basis), ["25%","50%","25%"]);
+    };
     const assertNativeColumnAlignment = async text => {
       const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
       await row.waitFor({ state: "visible" });
@@ -195,6 +222,7 @@ assert.match(postID, /^\d+$/);
     await assertDuplicatedRows("Repeatable native left");
     await assertNativeColumnAlignment("Centred native column copy");
     await assertNativePhoneKeep("First native phone column");
+    await assertNativePhonePairs("First native pair");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -393,6 +421,15 @@ assert.match(postID, /^\d+$/);
         throw Error("Keep did not preserve the native editable Columns option and titled content.");
       }
       actions.updateBlockAttributes(phoneRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native phone column") });
+      const pairs = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-phone-pairs");
+      if (!pairs?.isValid || pairs.attributes.isStackedOnMobile === false ||
+        !pairs.attributes.className?.includes("studiora-columns-pairs") ||
+        !pairs.attributes.className?.includes("studiora-width-content") || pairs.innerBlocks.length !== 3 ||
+        !pairs.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["25%", "50%", "25%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+        throw Error("Two per row did not retain valid native Columns, stack fallback, and authored widths.");
+      }
+      actions.updateBlockAttributes(pairs.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native pair") });
       const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
       if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
         cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
@@ -569,6 +606,8 @@ assert.match(postID, /^\d+$/);
     await assertDuplicatedRows("Edited only the duplicated row");
     await assertNativeColumnAlignment("Edited centred native column copy");
     await assertNativePhoneKeep("Edited first native phone column");
+    await assertNativePhonePairs("Edited first native pair");
+    console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");
     console.log("Stock WordPress kept an opted-in phone row beside its sibling and the default row stacked before and after save.");
     console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");
     console.log("Stock WordPress kept a full row copy, an empty duplicate and the original native row widths before and after save.");

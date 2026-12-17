@@ -29,7 +29,15 @@ const ColumnSeparatorCSS = `
     border-inline-start: 1px solid currentColor;
     border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
   }
-  :where(.studiora-column-separators:not(.studiora-columns-keep) > .column + .column, .studiora-column-separators:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
+  :where(.studiora-column-separators.studiora-columns-pairs > .column:nth-child(even),
+         .studiora-column-separators.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column:nth-child(even)) {
+    border-inline-start: 1px solid currentColor;
+    border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
+  }
+  :where(.studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column,
+         .studiora-column-separators:not(.is-not-stacked-on-mobile, .studiora-columns-pairs) > .wp-block-column + .wp-block-column,
+         .studiora-column-separators.studiora-columns-pairs > .column:nth-child(n+3),
+         .studiora-column-separators.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column:nth-child(n+3)) {
     border-block-start: 1px solid currentColor;
     border-block-start-color: color-mix(in srgb, currentColor 28%, transparent);
   }

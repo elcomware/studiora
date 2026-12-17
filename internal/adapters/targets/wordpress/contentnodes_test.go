@@ -259,3 +259,34 @@ func TestMobileKeepUsesNativeColumnSetting(t *testing.T) {
 		t.Fatal("the setting must only change the explicitly opted-in row")
 	}
 }
+
+func TestMobilePairsPreserveNativeColumnsAndStackFallback(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeColumns, Props: map[string]string{"mobileColumns": "pairs", "columnSeparators": "true", "containerWidth": "content"}, Children: []design.Node{
+		{Type: design.NodeColumn, Props: map[string]string{"width": "40%"}},
+		{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}},
+		{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}},
+	}})
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := bundles[0].Files
+	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "part", part)
+	class := "studiora-width-content studiora-columns-pairs studiora-column-separators"
+	if !strings.Contains(part, `<!-- wp:columns {"className":"`+class+`"} -->`) ||
+		!strings.Contains(part, `class="wp-block-columns `+class+`"`) || strings.Contains(part, "is-not-stacked-on-mobile") {
+		t.Fatalf("paired layout must keep genuinely editable core Columns and default stack without the theme: %s", part)
+	}
+	for _, width := range []string{"40%", "35%", "25%"} {
+		if !strings.Contains(part, "flex-basis:"+width) {
+			t.Errorf("native desktop width %s changed", width)
+		}
+	}
+	theme := string(f["bake/theme.json"])
+	if !strings.Contains(theme, ".wp-block-columns.studiora-columns-pairs:not(.is-not-stacked-on-mobile)") ||
+		!strings.Contains(theme, "repeat(2, minmax(0, 1fr))") {
+		t.Fatal("phone-only authored pair layout is missing, or ignores native Keep")
+	}
+}
