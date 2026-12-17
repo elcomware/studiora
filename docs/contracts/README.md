@@ -71,9 +71,12 @@ The parameter names use the authored anchor and the `-q`, `-category`,
 `-letter` or `-page` suffix. An ambiguous rendered ID disables its controls;
 the native items remain in the document with or without JavaScript. Static
 search uses direct item titles, not nested text or the whole site.
-WordPress/WooCommerce export a native editable list without these controls;
-Drupal's theme does not import the authored list. The capability and report
-name these limitations.
+WordPress/WooCommerce keep native editable list items and anchors. Tagged
+native blocks load the generated theme's local visitor controls only on
+pages where those blocks are rendered. Title edits in the CMS remain
+searchable; edit list controls and category labels in Studiora. A theme
+switch or JavaScript off leaves the native list readable. Drupal's theme
+does not import the authored list; the export report names that omission.
 
 **Divider gallery (additive, DEV-DIV).** Existing Separator and Spacer
 nodes keep their old behavior. An authored Separator can opt into

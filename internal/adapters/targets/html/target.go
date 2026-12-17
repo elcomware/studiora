@@ -18,6 +18,7 @@ import (
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
+	"studiora/internal/adapters/targets/visitorlist"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -110,8 +111,8 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			files[path.Join(root, galleryScript)] = []byte(galleryJS)
 		}
 		if r.hasVisitorList {
-			files[path.Join(root, visitorListScript)] = []byte(visitorListJS)
-			files[path.Join(root, visitorListStyle)] = []byte(visitorListCSS)
+			files[path.Join(root, visitorlist.Script)] = []byte(visitorlist.JS)
+			files[path.Join(root, visitorlist.Style)] = []byte(visitorlist.CSS)
 		}
 		if r.megaDisclosure {
 			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
@@ -282,8 +283,8 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), galleryScript)
 	}
 	if r.hasVisitorList {
-		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorListStyle)
-		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), visitorListScript)
+		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorlist.Style)
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), visitorlist.Script)
 	}
 	if r.megaDisclosure {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)

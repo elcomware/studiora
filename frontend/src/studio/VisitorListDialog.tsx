@@ -6,7 +6,7 @@ import { ToolDialog } from "./ToolDialog";
 const words = {
   en:{
     list:"Visitor list tools", item:"List item category", apply:"Apply",
-    listHint:"Available on published Static HTML. The address includes active filters; keep the anchor stable when people use those links.",
+    listHint:"Works in Static HTML and on WordPress or WooCommerce with the generated theme. Shared addresses include the active filters; keep the anchor stable.",
     itemHint:"Optional. Reuse the same category ID and label for items visitors should find together.",
     anchor:"List anchor", search:"Search", categories:"Category filter", initial:"Initial filter", batch:"Items to show first",
     label:"Category label", key:"Category ID", badAnchor:"Use a unique anchor such as campus-events.",
@@ -17,7 +17,7 @@ const words = {
   },
   fr:{
     list:"Outils de liste pour les visiteurs", item:"Catégorie de l’élément", apply:"Appliquer",
-    listHint:"Disponible en HTML statique publié. L’adresse contient les filtres actifs ; gardez l’ancre si les liens sont déjà partagés.",
+    listHint:"Disponible en HTML statique et avec le thème généré sur WordPress ou WooCommerce. L’adresse contient les filtres actifs ; conservez l’ancre.",
     itemHint:"Facultatif. Réutilisez le même identifiant et le même libellé pour regrouper des éléments.",
     anchor:"Ancre de la liste", search:"Recherche", categories:"Filtre par catégorie", initial:"Filtre par initiale", batch:"Nombre d’éléments à afficher d’abord",
     label:"Libellé de la catégorie", key:"Identifiant de la catégorie", badAnchor:"Utilisez une ancre unique, par exemple evenements-campus.",

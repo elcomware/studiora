@@ -1,20 +1,10 @@
 package html
 
 import (
-	_ "embed"
 	"strconv"
 
 	"studiora/internal/domain/design"
 )
-
-const visitorListScript = "studiora-visitor-list.js"
-const visitorListStyle = "studiora-visitor-list.css"
-
-//go:embed studiora-visitor-list.js
-var visitorListJS string
-
-//go:embed studiora-visitor-list.css
-var visitorListCSS string
 
 func (r *renderer) visitorList(n design.Node) (design.VisitorListOptions, string) {
 	options, enabled := n.VisitorListOptions()

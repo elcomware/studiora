@@ -15,6 +15,7 @@ import (
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/adapters/targets/visitorlist"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -97,8 +98,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
 				}
 				if _, visitors := n.VisitorListOptions(); visitors {
-					out = append(out, design.Issue{Path: np, Code: "visitor-list-native-fallback", Disposition: "fallback",
-						Message: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."})
+					out = append(out, design.Issue{Path: np, Code: "visitor-list-theme-runtime", Message: visitorListEditingNote})
 				}
 				if _, rich := n.ListItemDetails(); rich {
 					out = append(out, design.Issue{Path: np, Code: "rich-list-native-content", Disposition: "fallback", Message: richListEditingNote})
@@ -297,9 +297,16 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
+		VisitorList: usesNode(d, func(n design.Node) bool { _, active := n.VisitorListOptions(); return active }),
 	}
 	if f.FAQ {
 		put("studiora-faq.php", faqView)
+	}
+	if f.VisitorList {
+		put(visitorlist.Script, []byte(visitorlist.JS))
+		put(visitorlist.Style, []byte(visitorlist.CSS))
+		put("studiora-visitor-native.js", visitorNativeBridge)
+		put("studiora-visitor-list.php", visitorListHook)
 	}
 	if f.Locales {
 		put("studiora-locales.php", localeView)

@@ -45,6 +45,8 @@ func (w *blockWriter) list(n design.Node) {
 	}
 	marker := strings.TrimSpace(join(stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, w.doc.Tokens)))
 	marker = strings.TrimSpace(join(join(join(marker, stylecss.ListColumnsClass(n)), stylecss.ListInlineClass(n)), stylecss.StepListClass(n)))
+	visitor, _ := n.VisitorListOptions()
+	marker = strings.TrimSpace(join(marker, nativeVisitorListClass(visitor)))
 	if marker != "" {
 		attrs["className"] = marker
 	}
@@ -58,6 +60,9 @@ func (w *blockWriter) list(n design.Node) {
 		}
 		a := map[string]any{}
 		marker := strings.TrimSpace(join(stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)))
+		if visitor.Categories && visitor.Anchor != "" {
+			marker = strings.TrimSpace(join(marker, nativeVisitorItemClass(c.VisitorListCategory())))
+		}
 		if marker != "" {
 			a["className"] = marker
 		}
