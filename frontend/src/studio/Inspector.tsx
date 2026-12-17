@@ -215,12 +215,13 @@ export function NodeInspector(props: {
           { value: "", label: text("inspector.phoneRowStack") },
           { value: "keep", label: text("inspector.phoneRowKeep") },
           { value: "pairs", label: text("inspector.phoneRowPairs") },
+          { value: "scroll", label: text("inspector.phoneRowScroll") },
         ] }}
         doc={doc}
         value={node.props?.mobileColumns ?? ""}
         onChange={value => {
           const current = props.latestDoc();
-          if (current && getNode(current, path) === node && (value === "" || value === "keep" || value === "pairs")) {
+          if (current && getNode(current, path) === node && (value === "" || value === "keep" || value === "pairs" || value === "scroll")) {
             props.onChange(setProp(current, path, "mobileColumns", value));
           }
         }}

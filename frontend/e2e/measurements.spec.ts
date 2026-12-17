@@ -485,3 +485,57 @@ test("lays an odd phone row in pairs without changing its desktop widths", async
     await visitor.close();
   }
 });
+
+test("makes a phone row scroll by keyboard without scrolling the whole page", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Phone scroll policy");
+  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await row.evaluate(el => (el as HTMLElement).click());
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
+  await inspector.getByLabel("Separators between columns").check();
+  const mode = inspector.getByLabel("Phone layout", { exact: true });
+  await mode.selectOption({ label: "Scroll horizontally" });
+  await expect(row).not.toHaveCSS("overflow-x", "auto");
+  await page.locator(".device-tabs").getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(row).toHaveCSS("overflow-x", "auto");
+  await expect(row.locator(":scope > .column").nth(1)).toHaveCSS("border-inline-start-width", "1px");
+  await expect(row).not.toHaveAttribute("tabindex", "0");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "phone-scroll-policy-html-site-0.1.0.zip" })).toBeVisible();
+  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const exported = await visitor.newPage();
+    await exported.setViewportSize({ width: 390, height: 820 });
+    await exported.goto("/__e2e__/phone-scroll-policy/");
+    const region = exported.getByRole("region", { name: "Scrollable columns", exact: true });
+    await expect(region).toHaveAttribute("tabindex", "0");
+    await region.focus();
+    await expect(region).toBeFocused();
+    await expect(region).toHaveCSS("outline-style", "solid");
+    for (let i=0;i<4;i++) await exported.keyboard.press("ArrowRight");
+    await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeGreaterThan(35);
+    await exported.keyboard.press("Tab");
+    await expect(region).not.toBeFocused();
+    expect(await exported.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await exported.locator("html").evaluate(el => { (el as HTMLElement).dir = "rtl"; });
+    await region.evaluate(el => { el.scrollLeft = 0; });
+    await region.focus();
+    for (let i=0;i<4;i++) await exported.keyboard.press("ArrowLeft");
+    await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeLessThan(-35);
+    expect(await exported.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await exported.setViewportSize({ width: 1180, height: 820 });
+    const desktop = await region.evaluate(el => ({ overflow: el.scrollWidth - el.clientWidth, css: getComputedStyle(el).overflowX }));
+    expect(desktop.overflow).toBeLessThanOrEqual(1);
+    expect(desktop.css).not.toBe("auto");
+  } finally {
+    await visitor.close();
+  }
+});

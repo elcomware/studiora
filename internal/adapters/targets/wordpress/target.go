@@ -263,8 +263,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
 		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
-		ImageHooks: themeImageSizesPHP(src.PreparedImages),
-		FAQ:        usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
+		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
+		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
+		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
 	}
 	if f.FAQ {
 		put("studiora-faq.php", faqView)

@@ -13,7 +13,7 @@ export const scopeValue = (node: DNode, key: string, device: Device) =>
   node.props?.[styleKey(key, device)] ?? inheritedStyle(node, key, device);
 
 export function arrangementOf(node: DNode, device: Device): "row" | "stack" | null {
-  if (node.type === "columns") return device === "mobile" && node.props?.mobileColumns !== "keep" && node.props?.mobileColumns !== "pairs" ? "stack" : "row";
+  if (node.type === "columns") return device === "mobile" && node.props?.mobileColumns !== "keep" && node.props?.mobileColumns !== "pairs" && node.props?.mobileColumns !== "scroll" ? "stack" : "row";
   if (node.type !== "group") return null;
   const layout = scopeValue(node, "layout", device);
   return layout === "row" || layout === "stack" ? layout : null;

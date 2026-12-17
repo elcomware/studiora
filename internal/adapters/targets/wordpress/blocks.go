@@ -100,6 +100,9 @@ func (w *blockWriter) node(n design.Node) {
 		mobilePairs := stylecss.PhoneColumnPairsClass(n)
 		separators := stylecss.ColumnSeparatorClass(n)
 		decoration := mobilePairs
+		if scroll := stylecss.PhoneColumnScrollClass(n); scroll != "" {
+			decoration = scroll
+		}
 		if separators != "" {
 			if decoration == "" {
 				decoration = separators

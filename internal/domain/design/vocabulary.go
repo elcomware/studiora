@@ -126,7 +126,7 @@ var Vocabulary = map[NodeType]Spec{
 		"alignItems":         alignItemsValues,
 		"containerWidth":     containerWidthValues,
 	}},
-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs"}}},
+	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs", "scroll"}}},
 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},

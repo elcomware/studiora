@@ -134,6 +134,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))
 	mux.HandleFunc("/__e2e__/phone-row-policy/", serveStaticFixtureExport(parent, "phone-row-policy", "/__e2e__/phone-row-policy", ""))
 	mux.HandleFunc("/__e2e__/phone-pairs-policy/", serveStaticFixtureExport(parent, "phone-pairs-policy", "/__e2e__/phone-pairs-policy", ""))
+	mux.HandleFunc("/__e2e__/phone-scroll-policy/", serveStaticFixtureExport(parent, "phone-scroll-policy", "/__e2e__/phone-scroll-policy", ""))
 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))

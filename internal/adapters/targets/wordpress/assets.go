@@ -189,10 +189,11 @@ type themeFeatures struct {
 	Site        siteThemeFiles
 	Videos      themeVideos
 	ImageHooks  string
+	PhoneScroll bool
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.ToTop || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -236,6 +237,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	f.Site.writeHooks(&b, slug, f.CSS)
 	f.Videos.writeHooks(&b)
 	b.WriteString(f.ImageHooks)
+	if f.PhoneScroll {
+		b.WriteString(phoneColumnsPHP)
+	}
 	if f.Anchors {
 		writeAnchorHook(&b)
 	}
