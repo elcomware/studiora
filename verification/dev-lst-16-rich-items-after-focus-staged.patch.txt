@@ -1,0 +1,1164 @@
+diff --git a/frontend/e2e/rich-list-item.spec.ts b/frontend/e2e/rich-list-item.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..4d37d874c617e6b0b2920de969e11a00d42c1e20
+--- /dev/null
++++ b/frontend/e2e/rich-list-item.spec.ts
+@@ -0,0 +1,99 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { DNode, Doc } from "../src/studio/doc";
++
++test("edits optional rich list details without replacing the original native item",async ({page})=>{
++  await page.setViewportSize({width:1540,height:940});
++  await page.goto("/");
++  await createProject(page,"Rich item proof");
++  const dir=new URL(page.url()).searchParams.get("studio");
++  const rpc=async(method:string,...args:unknown[])=>{
++    const hash=[...`studiora/internal/presentation/desktop.API.${method}`].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
++    const req=await page.request.post(`/call/${hash}`,{data:[dir,...args]});expect(req.ok()).toBe(true);return req.json();
++  };
++  const img=await rpc("AddAsset","Campus map.png","iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNw7wgBAAI9ASRwZc/nAAAAAElFTkSuQmCC");
++  expect(img.name).toBe("campus-map.png");
++  const d:Doc=(await rpc("LoadWorkspace")).design;
++  const home=d.pages!.find(p=>p.home)!;
++  const item:DNode={type:"list-item",props:{text:"Existing title",rich:'Existing <a href="#context">title</a>'},children:[
++    {type:"list",children:[{type:"list-item",props:{text:"Nested detail"}}]},
++  ]};
++  const nodes:DNode[]=[{type:"list",props:{anchor:"resources",ordered:"true",reversed:"true",start:"4"},children:[item,{type:"list-item",props:{text:"Ordinary peer"}}]},
++    {type:"heading",props:{text:"Questions",level:"2",anchor:"questions"}}];
++  const result=await rpc("SaveDesign",{...d,pages:d.pages!.map(p=>p===home?{...p,nodes}:p)});
++  expect(result.saved).toBe(true);
++  await page.reload();
++  const before:Doc=(await rpc("LoadWorkspace")).design;
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspector=page.getByRole("complementary",{name:"Inspector",exact:true});
++  const frame=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const list=frame.locator("ol#resources");
++  const li=list.locator(":scope>li").first();
++  const detail=li.locator(".studiora-rich-list-item");
++  const openListItem=async(lang:"en"|"fr"="en")=>{
++    const listPath=`page:${home.id}/0`;
++    const listRow=outline.locator(`[data-outline-path="${listPath}"]`);
++    const disclosure=listRow.locator("xpath=../..").getByRole("button",{name:lang==="en"?/^Expand /:/^Développer /});
++    if(await disclosure.count()) await disclosure.press("Enter");
++    await outline.locator(`[data-outline-path="${listPath}/0"]`).press("Enter");
++    await inspector.getByRole("tab",{name:lang==="en"?"Content":"Contenu",exact:true}).press("Enter");
++  };
++  const launch=inspector.getByRole("button",{name:"Edit item details…",exact:true});
++  const dialog=page.getByRole("dialog",{name:"List item details",exact:true});
++  const first=dialog.getByRole("textbox",{name:"Summary",exact:true});
++  const apply=dialog.getByRole("button",{name:"Apply details",exact:true});
++  await openListItem();
++  await expect(launch).toBeVisible();
++  await launch.press("Enter");
++  await expect(first).toBeFocused();
++  await first.fill("This will be cancelled");
++  await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
++  await expect(launch).toBeFocused();
++  expect((await rpc("LoadWorkspace")).design).toEqual(before);
++  await launch.press("Enter");
++  await first.fill("Bring water and a guide");
++  await dialog.getByLabel("Badge",{exact:true}).fill("New");
++  await dialog.getByRole("combobox",{name:"Project image",exact:true}).selectOption("campus-map.png");
++  await expect(apply).toBeDisabled();
++  await dialog.getByLabel("Image description",{exact:true}).fill("Campus map");
++  await dialog.getByLabel("Button label",{exact:true}).fill("Ask a question");
++  await dialog.getByLabel("Button destination",{exact:true}).fill("unsupported:link");
++  await expect(apply).toBeDisabled();
++  await dialog.getByLabel("Button destination",{exact:true}).fill("#questions");
++  await apply.click();
++  await expect(detail).toContainText("Bring water and a guide");
++  await expect(detail.getByRole("img",{name:"Campus map",exact:true})).toBeVisible();
++  await expect(detail.getByRole("link",{name:"Ask a question",exact:true})).toHaveAttribute("href","#questions");
++  await expect(li.getByRole("link",{name:"title",exact:true})).toHaveAttribute("href","#context");
++  await expect(li.locator(":scope>ul>li")).toHaveText("Nested detail");
++  await expect(list).toHaveAttribute("start","4");
++  await expect(list).toHaveAttribute("reversed","");
++  await expect(list.locator(":scope>li").nth(1)).toHaveText("Ordinary peer");
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(detail).toHaveCount(0);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(detail).toBeVisible();
++  await expect.poll(async()=> (await rpc("LoadWorkspace")).design.schema).toBe(11);
++  await page.reload();
++  await expect(detail.getByRole("link",{name:"Ask a question",exact:true})).toBeVisible();
++  await openListItem();
++  await launch.click();
++  await expect(first).toHaveValue("Bring water and a guide");
++  await dialog.getByRole("combobox",{name:"Project image",exact:true}).selectOption("");
++  await dialog.getByLabel("Button label",{exact:true}).fill("");
++  await dialog.getByLabel("Button destination",{exact:true}).fill("");
++  await apply.click();
++  await expect(detail.getByRole("img")).toHaveCount(0);
++  await expect(detail.getByRole("link")).toHaveCount(0);
++  await expect(detail).toContainText("New");
++  await expect(li.locator(":scope>ul>li")).toHaveText("Nested detail");
++  await page.getByRole("button",{name:"File",exact:true}).click();
++  await page.getByRole("menuitem",{name:/^Preferences/}).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog",{name:"Préférences"}).getByRole("button",{name:"Fermer"}).click();
++  await page.getByRole("button",{name:"Modifier les détails…",exact:true}).press("Enter");
++  const fr=page.getByRole("dialog",{name:"Détails de l’élément de liste",exact:true});
++  await expect(fr.getByRole("textbox",{name:"Résumé",exact:true})).toBeFocused();
++  await expect(fr.getByRole("textbox",{name:"Résumé",exact:true})).toHaveValue("Bring water and a guide");
++  await fr.getByRole("button",{name:"Annuler",exact:true}).click();
++});
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index f6d24d3dc529e2f6c71034ba3c76f3f687ffc7d3..b7147a12ca97e401504e27928f2fd40c1000e0b5 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -8,8 +8,8 @@ import { Desktop, errorMessage, type RecentEntry } from "./api";
+ import { shell, studioDirFromURL, studioPath } from "./shell";
+ import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
+ 
+-const NewProject = lazy(() => import("./screens/NewProject").then(({ NewProject }) => ({ default: NewProject })));
+-const ProjectPanel = lazy(() => import("./screens/ProjectPanel").then(({ ProjectPanel }) => ({ default: ProjectPanel })));
++const NewProject = lazy(() => import("./screens/NewProject"));
++const ProjectPanel = lazy(() => import("./screens/ProjectPanel"));
+ 
+ type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
+ 
+diff --git a/frontend/src/screens/NewProject.tsx b/frontend/src/screens/NewProject.tsx
+index b69bd3d99babeb04e04c68cde75cf1d1239405ab..77b10eb2c6a549200a1d94bf98e9d3b4baaa013c 100644
+--- a/frontend/src/screens/NewProject.tsx
++++ b/frontend/src/screens/NewProject.tsx
+@@ -12,7 +12,7 @@ type Destination = { key: string; dir: string; error?: string };
+ 
+ const kindIcon: Record<Kind, IconName> = { site: "page", theme: "template", plugin: "part" };
+ 
+-export function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (dir: string) => void }) {
++export default function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (dir: string) => void }) {
+   const { text } = useText();
+   const [draft, setDraft] = useState(initialWizard);
+   const [catalog, setCatalog] = useState<Catalog>();
+diff --git a/frontend/src/screens/ProjectPanel.tsx b/frontend/src/screens/ProjectPanel.tsx
+index a7aa3aa9987e6c83cf9402a07ce0507f0307f519..db97ce8bba0a2352d6a12c95611cfd874aa2ff8e 100644
+--- a/frontend/src/screens/ProjectPanel.tsx
++++ b/frontend/src/screens/ProjectPanel.tsx
+@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { Desktop, errorMessage, type Workspace } from "../api";
+ 
+-export function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
++export default function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
+   const { text } = useText();
+   const [ws, setWs] = useState<Workspace | null>(null);
+   const [busy, setBusy] = useState(false);
+diff --git a/frontend/src/studio/CapabilityMatrix.tsx b/frontend/src/studio/CapabilityMatrix.tsx
+index 643157e0fd9c470b55431ba538a9d2667f8a6b2b..0b89ac55666d202367817a5697e90916829e43d1 100644
+--- a/frontend/src/studio/CapabilityMatrix.tsx
++++ b/frontend/src/studio/CapabilityMatrix.tsx
+@@ -35,7 +35,8 @@ const tokenLabels: Record<string, string> = {
+   spacing: "Spacing scale", body: "Body", elements: "Element defaults",
+ };
+ 
+-export function capabilityLabel(feature: string, text: (message: Message) => string, caption: (label: string) => string) {
++export function capabilityLabel(feature: string, text: (message: Message) => string, caption: (label: string) => string, locale = "en") {
++  if (feature === "element.richListItem") return locale === "fr" ? "Éléments de liste enrichis" : "Rich list items";
+   if (features[feature]) return text(features[feature]);
+   const [group, key] = feature.split(".", 2);
+   if (feature === "node.common.anchor") return caption("Anchor");
+@@ -46,7 +47,7 @@ export function capabilityLabel(feature: string, text: (message: Message) => str
+ }
+ 
+ export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetChoice[] }) {
+-  const { text, caption } = useText();
++  const { text, caption, locale } = useText();
+   const [usedOnly, setUsedOnly] = useState(true);
+   const result = capabilityRows(doc, targets, usedOnly);
+   if (!result.targets.some((target) => target.capabilities?.length)) return null;
+@@ -66,7 +67,7 @@ export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetCh
+             </th>)}
+           </tr></thead>
+           <tbody>{result.rows.map((row) => <tr key={row.feature}>
+-            <th scope="row">{capabilityLabel(row.feature, text, caption)}</th>
++            <th scope="row">{capabilityLabel(row.feature, text, caption, locale)}</th>
+             {row.cells.map((cell, index) => <td key={result.targets[index].id} title={cell?.note}>
+               {text(cell && states[cell.support] ? states[cell.support] : "export.capabilityUnverified")}
+               {cell?.companion && <small className="muted">{cell.companion}</small>}
+diff --git a/frontend/src/studio/ConflictReview.tsx b/frontend/src/studio/ConflictReview.tsx
+index ced16aa1c691c2d9136827374dcd5ad5800107fe..81ddd22c76e8c6da67fe0ca78773bc57f7e4adbb 100644
+--- a/frontend/src/studio/ConflictReview.tsx
++++ b/frontend/src/studio/ConflictReview.tsx
+@@ -18,7 +18,7 @@ function Snapshot(props: { label: string; doc: Doc }) {
+   );
+ }
+ 
+-export function ConflictReview(props: {
++export default function ConflictReview(props: {
+   local: Doc;
+   remote: Doc;
+   busy: boolean;
+diff --git a/frontend/src/studio/ExportIssueReport.tsx b/frontend/src/studio/ExportIssueReport.tsx
+index 1ee49b6e0b3110af86e1774d4f8d60c8b3f3b9e6..55cbfe89c5cf272471c02af4136890f8916d35d6 100644
+--- a/frontend/src/studio/ExportIssueReport.tsx
++++ b/frontend/src/studio/ExportIssueReport.tsx
+@@ -8,9 +8,9 @@ import { unfinishedMediaMessage } from "./unfinishedMedia";
+ export function ExportIssueReport({ doc, target, issues, onJump }: {
+   doc?: Doc | null; target?: TargetChoice; issues: Issue[]; onJump?: (path: string) => void;
+ }) {
+-  const { text, number, caption } = useText();
++  const { text, number, caption, locale } = useText();
+   const report = buildExportReport(doc, target?.capabilities ?? [], issues);
+-  const label = (key: string) => capabilityLabel(key, text, caption);
++  const label = (key: string) => capabilityLabel(key, text, caption, locale);
+   const locationName = (location: ReportEntry["locations"][number]) =>
+     location.owner
+       ? location.node ? `${location.owner} · ${caption(spec(location.node)?.label ?? location.node)}` : location.owner
+@@ -19,9 +19,12 @@ export function ExportIssueReport({ doc, target, issues, onJump }: {
+   const rows = (entries: ReportEntry[]) => <ul className="export-report-entries">
+     {entries.map(({ issue, count, locations }) => {
+       const message = issue.code === "section-sample-copy" ? "export.sectionSample" : issue.code && unfinishedMediaMessage[issue.code];
++      const richNote = locale === "fr" && (issue.code === "rich-list-native-content"
++        ? "Les détails sont modifiables dans les blocs de liste importés. Pour ajouter un nouvel élément enrichi, utilisez Studiora."
++        : issue.code === "rich-list-theme-only" ? "Le thème Drupal n’installe pas cet élément de liste ni ses détails." : "");
+       const visibleLocations = locations.filter(({ path }) => !path.startsWith("target:"));
+       return <li key={issue.code || issue.message}>
+-        <span>{message ? text(message) : issue.message}</span>
++        <span>{richNote || (message ? text(message) : issue.message)}</span>
+         {count > 1 && <small className="muted"> {text("export.reportCount", { count: number.format(count) })}</small>}
+         {visibleLocations.length > 0 && <ul className="export-report-locations">
+           {visibleLocations.map((location) => <li key={location.path}>
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index d4154be2afdb8be78b19dfe9464570eba67ebb49..b9b75dbf16e00ca04ec49c940c8d6c46dc34e6af 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -1,5 +1,6 @@
+ import { GridFollowField } from "./GridFollowField";
+ import { allowsInlineList } from "./listLayout";
++import { applyListItemDetails } from "./listItemDetailsEdit";
+ import { InlineListField } from "./InlineListField";
+ import { ListItemMarkerField } from "./ListItemMarkerField";
+ import { FeatureListField } from "./FeatureListField";
+@@ -60,8 +61,9 @@ import { inlineTextTypes } from "./TextWriting";
+ 
+ const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+ const DownloadPicker = lazy(() => import("./DownloadPicker"));
++const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
+ 
+-export function NodeInspector(props: {
++export default function NodeInspector(props: {
+   projectDir: string;
+   doc: Doc;
+   path: string;
+@@ -81,7 +83,7 @@ export function NodeInspector(props: {
+   onGridGapGuide?: (value: GridGapGuide | null) => void;
+ }) {
+   const { doc, path } = props;
+-  const { text, caption, number } = useText();
++  const { text, caption, number, locale } = useText();
+   const node = getNode(doc, path);
+   const p = parsePath(path);
+   const id = useId();
+@@ -92,6 +94,7 @@ export function NodeInspector(props: {
+   const [adding, setAdding] = useState<"" | "inside" | "after">("");
+   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
+   const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
++  const [detailsRequest, setDetailsRequest] = useState<{ path: string; snapshot: DNode }>();
+   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
+   const s = spec(node.type);
+   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
+@@ -384,6 +387,9 @@ export function NodeInspector(props: {
+         </div>}
+         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
+         {node.type === "list-item" && parent?.type === "list" && <>
++          <div className="field"><button type="button" className="btn small" onClick={() => setDetailsRequest({path, snapshot: node})}>
++            {locale === "fr" ? "Modifier les détails…" : "Edit item details…"}
++          </button></div>
+           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
+             latestDoc={props.latestDoc} onChange={props.onChange} />
+           <ListSort key={`sort:${path}`} path={parentPath} list={parent} item={index} doc={doc}
+@@ -405,6 +411,19 @@ export function NodeInspector(props: {
+         )}
+         {s?.fields.length === 0 && node.type !== "download-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
+       </div>
++      {detailsRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
++        <ListItemDetailsDialog snapshot={detailsRequest.snapshot}
++          stale={detailsRequest.path !== path || getNode(doc, detailsRequest.path) !== detailsRequest.snapshot}
++          onClose={() => setDetailsRequest(undefined)} onApply={details => {
++            const latest = props.latestDoc();
++            if (!latest || detailsRequest.path !== path) return false;
++            const next = applyListItemDetails(latest, path, detailsRequest.snapshot, details);
++            if (!next) return false;
++            setDetailsRequest(undefined);
++            if (next !== latest) props.onChange(next, path);
++            return true;
++          }} />
++      </Suspense>}
+       {downloadRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
+         <DownloadPicker dir={props.projectDir} initial={downloadRequest.names} onClose={() => setDownloadRequest(undefined)}
+           onApply={(names) => {
+diff --git a/frontend/src/studio/ListItemDetailsDialog.tsx b/frontend/src/studio/ListItemDetailsDialog.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf0b30224a50adae1a8263806397679d3edcdd83
+--- /dev/null
++++ b/frontend/src/studio/ListItemDetailsDialog.tsx
+@@ -0,0 +1,94 @@
++import { useId, useState } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import { assetOf, assetRef, useAssetsContext } from "./assets";
++import { listItemDetails, listItemDetailKeys, type ListItemDetailKey, type ListItemDetails } from "./listItemDetails";
++import { safeURL } from "./richtext";
++import { ToolDialog } from "./ToolDialog";
++import type { DNode } from "./doc";
++
++const labels = {
++  en: {
++    title: "List item details", hint: "Add optional details without replacing the item’s title or nested list.",
++    summary: "Summary", badge: "Badge", image: "Project image", alt: "Image description",
++    action: "Button label", destination: "Button destination", apply: "Apply details", noImage: "No image",
++    cannotFind: "Choose an existing project image or remove this image.", needAlt: "Describe the image before applying.",
++    text: "Keep the text within each field’s character limit.", needLink: "Give the button both a label and a destination.",
++    badLink: "Use a valid web address, site path or page section.", stale: "This item changed. Close this window and reopen it.",
++  },
++  fr: {
++    title: "Détails de l’élément de liste", hint: "Ajoutez des détails sans remplacer le titre ni la sous-liste de cet élément.",
++    summary: "Résumé", badge: "Badge", image: "Image du projet", alt: "Description de l’image",
++    action: "Libellé du bouton", destination: "Destination du bouton", apply: "Appliquer les détails", noImage: "Aucune image",
++    cannotFind: "Choisissez une image existante du projet ou retirez cette image.", needAlt: "Décrivez l’image avant d’appliquer les détails.",
++    text: "Respectez la limite de caractères de chaque champ.", needLink: "Donnez au bouton un libellé et une destination.",
++    badLink: "Utilisez une adresse web valide, un chemin du site ou une section de page.", stale: "Cet élément a changé. Fermez et rouvrez cette fenêtre.",
++  },
++} as const;
++
++const limits = { richItemSummary: 400, richItemBadge: 48, richItemAlt: 180, richItemAction: 80, richItemURL: 2048 } as const;
++const raster = (name: string) => name.length <= 153 && /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp|gif|avif)$/.test(name) && !name.includes("..");
++const controls = /[\p{Cc}\p{Cs}]/u;
++
++function validLink(value: string) {
++  if (!safeURL(value) || value.includes("\\")) return false;
++  if (!/^https?:\/\//i.test(value)) return true;
++  try { return !!new URL(value).hostname; } catch { return false; }
++}
++
++export default function ListItemDetailsDialog({ snapshot, stale, onClose, onApply }: {
++  snapshot: DNode; stale: boolean; onClose: () => void; onApply: (details: ListItemDetails) => boolean;
++}) {
++  const { text, locale } = useText();
++  const copy = labels[locale];
++  const id = useId();
++  const media = useAssetsContext();
++  const [fields, setFields] = useState(() => listItemDetails(snapshot));
++  const [rejected, setRejected] = useState(false);
++  const images = media?.list.filter(a => a.kind === "image" && raster(a.name)) ?? [];
++  const initial = listItemDetails(snapshot);
++  const value = Object.fromEntries(listItemDetailKeys.map(key => [key, fields[key].trim()])) as ListItemDetails;
++  const selected = assetOf(value.richItemImage);
++  const known = images.some(a => a.name === selected);
++  const textInvalid = (Object.keys(limits) as (keyof typeof limits)[]).some(key =>
++    [...value[key]].length > limits[key] || controls.test(key === "richItemSummary" ? value[key].replace(/\n/g, "") : value[key]));
++  const issue = stale || rejected ? copy.stale :
++    value.richItemImage && !known ? copy.cannotFind :
++    !!value.richItemImage !== !!value.richItemAlt ? copy.needAlt :
++    textInvalid ? copy.text :
++    !!value.richItemAction !== !!value.richItemURL ? copy.needLink :
++    value.richItemURL && !validLink(value.richItemURL) ? copy.badLink : "";
++  const unchanged = listItemDetailKeys.every(key => initial[key] === value[key]);
++  const edit = (key: ListItemDetailKey, value: string) => setFields(fields => ({ ...fields, [key]: value }));
++
++  return <ToolDialog title={copy.title} hint={copy.hint} icon="list" size="compact" focusId={`${id}-summary`} onClose={onClose}
++    actions={<><button type="button" onClick={onClose}>{text("common.cancel")}</button>
++      <button type="button" className="primary" disabled={!!issue || unchanged}
++        onClick={() => { if (!onApply(value)) setRejected(true); }}>{copy.apply}</button></>}>
++    <div className="field compact"><label htmlFor={`${id}-summary`}>{copy.summary}</label>
++      <textarea id={`${id}-summary`} rows={3} value={fields.richItemSummary} onChange={e => edit("richItemSummary", e.target.value)} />
++    </div>
++    <label className="field compact">{copy.badge}
++      <input value={fields.richItemBadge} onChange={e => edit("richItemBadge", e.target.value)} />
++    </label>
++    <div className="field compact"><label htmlFor={`${id}-image`}>{copy.image}</label>
++      <select id={`${id}-image`} value={selected} onChange={e => {
++        const image = e.currentTarget.value;
++        setFields(fields => ({ ...fields, richItemImage: image ? assetRef(image) : "", richItemAlt: "" }));
++      }}>
++        <option value="">{copy.noImage}</option>
++        {selected && !known && <option value={selected} disabled>{selected}</option>}
++        {images.map(({name}) => <option key={name} value={name}>{name}</option>)}
++      </select>
++    </div>
++    {!!selected && <label className="field compact">{copy.alt}
++      <input value={fields.richItemAlt} onChange={e => edit("richItemAlt", e.target.value)} />
++    </label>}
++    <label className="field compact">{copy.action}
++      <input value={fields.richItemAction} onChange={e => edit("richItemAction", e.target.value)} />
++    </label>
++    <label className="field compact">{copy.destination}
++      <input value={fields.richItemURL} placeholder="#contact" onChange={e => edit("richItemURL", e.target.value)} />
++    </label>
++    {issue && <p className="small" role="status">{issue}</p>}
++  </ToolDialog>;
++}
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 4909e4c0ac24b8d0e7c3a2c8aa68de4747657d70..1cf799f4baacc524735322167c153261c58ed623 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -66,7 +66,7 @@ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSe
+ const StructureTool = lazy(() => import("./StructureTool"));
+ const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
+ const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
+-const ConflictReview = lazy(() => import("./ConflictReview").then(({ ConflictReview }) => ({ default: ConflictReview })));
++const ConflictReview = lazy(() => import("./ConflictReview"));
+ const GridDataDialog = lazy(() => import("./GridDataDialog"));
+ const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
+ const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
+@@ -88,7 +88,7 @@ const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog")
+ const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
+ const DesktopProjectHeader = lazy(() => import("./DesktopProjectHeader"));
+ const PluginStudio = lazy(() => import("./PluginStudio"));
+-const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
++const NodeInspector = lazy(() => import("./Inspector"));
+ const SitePanel = lazy(() => import("./panels"));
+ const PageSettings = lazy(() => import("./PageSettings"));
+ const DividerGallery = lazy(() => import("./DividerGallery"));
+diff --git a/frontend/src/studio/capabilities.ts b/frontend/src/studio/capabilities.ts
+index 8f131d454069ebc6407c674966ad70e3543d88a2..20a49f116e1294711d3777e66b212894a21c0fe7 100644
+--- a/frontend/src/studio/capabilities.ts
++++ b/frontend/src/studio/capabilities.ts
+@@ -1,4 +1,5 @@
+ import { allowsInlineList } from "./listLayout";
++import { hasListItemDetails } from "./listItemDetails";
+ import { gridSizeOf } from "./gridShape";
+ import type { DNode, Doc } from "./doc";
+ import { galleryLayouts } from "./galleryModel";
+@@ -35,6 +36,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
+     if (allowsInlineList(node) && node.props?.listInlineSeparator) result.add("element.inlineList");
+     else if (node.type === "list" && node.props?.listColumns && !(node.props?.ordered === "true" && node.props?.listSteps)) result.add("element.listColumns");
+     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
++    if (hasListItemDetails(node)) result.add("element.richListItem");
+     if (gridSizeOf(node)) result.add("container.grid");
+     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
+       result.add("element.dividerGallery");
+diff --git a/frontend/src/studio/listItemDetails.ts b/frontend/src/studio/listItemDetails.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..653a90edfe6d5b4fbe2654e2f1bc678fa697f81e
+--- /dev/null
++++ b/frontend/src/studio/listItemDetails.ts
+@@ -0,0 +1,21 @@
++import type { DNode } from "./doc";
++
++export const listItemDetailKeys = ["richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL"] as const;
++export type ListItemDetailKey = typeof listItemDetailKeys[number];
++export type ListItemDetails = Record<ListItemDetailKey, string>;
++
++// Paired descriptions/URLs cannot appear on accepted nodes without their
++// owning image or action. Inspect only the four actual rendered details.
++export function hasListItemDetails(node: DNode) {
++  const p = node.props;
++  return node.type === "list-item" && !!(p?.richItemSummary || p?.richItemBadge || p?.richItemImage || p?.richItemAction);
++}
++
++export function listItemDetails(node: DNode): ListItemDetails {
++  const props = node.props;
++  return {
++    richItemSummary: props?.richItemSummary ?? "", richItemBadge: props?.richItemBadge ?? "",
++    richItemImage: props?.richItemImage ?? "", richItemAlt: props?.richItemAlt ?? "",
++    richItemAction: props?.richItemAction ?? "", richItemURL: props?.richItemURL ?? "",
++  };
++}
+diff --git a/frontend/src/studio/listItemDetailsEdit.test.ts b/frontend/src/studio/listItemDetailsEdit.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..040cd252b45e1cc107bc41f0d65b154d23d0b22c
+--- /dev/null
++++ b/frontend/src/studio/listItemDetailsEdit.test.ts
+@@ -0,0 +1,54 @@
++import {expect,it} from "vitest";
++import {getNode, updateNode, type DNode, type Doc} from "./doc";
++import {hasListItemDetails, listItemDetails} from "./listItemDetails";
++import {applyListItemDetails} from "./listItemDetailsEdit";
++import {allowsInlineList} from "./listLayout";
++import {planListSort} from "./listSortPlan";
++import {planListTypeChange} from "./listTypePlan";
++import {changeListLevel,nudgeListItem} from "./listEditing";
++
++const plain=(text:string):DNode=>({type:"list-item",props:{text}});
++const target:DNode={ ...plain("Zebra guide"),props:{text:"Zebra guide",rich:'<a href="#guide">Zebra guide</a>'},children:[{type:"list",children:[plain("Nested")]}] };
++const peer=plain("Apple guide");
++const list:DNode={type:"list",props:{ordered:"true",start:"4",reversed:"true"},children:[target,peer]};
++const source={pages:[{id:"home",nodes:[list]}]} as unknown as Doc;
++const path="page:home/0/0";
++const details={...listItemDetails(target),richItemSummary:"Article introduction",richItemImage:"assets/campus.png",richItemAlt:"Campus map"};
++
++it("applies only requested details to the live original item and rejects a stale or noncanonical path",()=>{
++  const next=applyListItemDetails(source,path,target,details)!;
++  const result=getNode(next,path)!;
++  expect(result.props).toMatchObject({text:"Zebra guide",rich:target.props!.rich,...Object.fromEntries(Object.entries(details).filter(([,v])=>v))});
++  expect(result.children).toBe(target.children);
++  expect(getNode(next,"page:home/0/1")).toBe(peer);
++  expect(getNode(next,"page:home/0")!.props).toBe(list.props);
++  expect(getNode(source,path)).toBe(target);
++  expect(applyListItemDetails(next,path,target,details)).toBeNull();
++  expect(applyListItemDetails(source,"page:home/0/00",target,details)).toBeNull();
++  expect(applyListItemDetails(next,path,result,details)).toBe(next);
++  const disjoint=updateNode(source,"page:home/0/1",n=>({...n,props:{text:"Other update"}}));
++  expect(getNode(applyListItemDetails(disjoint,path,target,details)!,"page:home/0/1")?.props?.text).toBe("Other update");
++  const cleared=applyListItemDetails(next,path,result,listItemDetails(target))!;
++  expect(getNode(cleared,path)).toEqual(target);
++});
++
++it("retains exact details when sorting, moving, changing list kind or nesting",()=>{
++  const d=applyListItemDetails(source,path,target,details)!;
++  const item=getNode(d,path)!;
++  const before=getNode(d,"page:home/0")!;
++  const sort=planListSort(before,"en");
++  expect(sort.ok && sort.node.children?.[1]).toBe(item);
++  const type=planListTypeChange(before,{first:0,last:0,picked:0,kind:"bullets"});
++  expect(type.ok && type.sections[0].children?.[0]).toBe(item);
++  const moved=nudgeListItem(d,path,item,1)!;
++  expect(getNode(moved.doc,moved.path)).toBe(item);
++  const indent=changeListLevel(moved.doc,moved.path,"indent")!;
++  expect(getNode(indent.doc,indent.path)).toEqual(item);
++  const outdent=changeListLevel(indent.doc,indent.path,"outdent")!;
++  expect(getNode(outdent.doc,outdent.path)).toEqual(item);
++  const flat:DNode={type:"list",props:{listInlineSeparator:"dot"},children:[{...item,children:[]}]};
++  expect(hasListItemDetails(flat.children![0])).toBe(true);
++  expect(allowsInlineList(flat)).toBe(false);
++  expect(allowsInlineList({...flat,children:[plain("Plain")]})).toBe(true);
++  expect(flat.props?.listInlineSeparator).toBe("dot");
++});
+diff --git a/frontend/src/studio/listItemDetailsEdit.ts b/frontend/src/studio/listItemDetailsEdit.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..21bb40ff90dc6e5925c4a0e9053ed6a2b30edfbb
+--- /dev/null
++++ b/frontend/src/studio/listItemDetailsEdit.ts
+@@ -0,0 +1,20 @@
++import {formatPath, getNode, parentOf, parsePath, updateNode, type DNode, type Doc} from "./doc";
++import {listItemDetails, listItemDetailKeys, type ListItemDetails} from "./listItemDetails";
++
++// The dialogue captures an immutable item. Do not apply staged details to a
++// moved/replaced item, but preserve later edits to unrelated siblings.
++export function applyListItemDetails(doc: Doc, path: string, snapshot: DNode, details: ListItemDetails): Doc | null {
++  const where = parsePath(path);
++  if (!where || formatPath(where) !== path || snapshot.type !== "list-item" ||
++      getNode(doc, parentOf(path))?.type !== "list" || getNode(doc, path) !== snapshot) return null;
++  const previous = listItemDetails(snapshot);
++  if (listItemDetailKeys.every(key => previous[key] === details[key])) return doc;
++  return updateNode(doc, path, item => {
++    const props = {...item.props};
++    for (const key of listItemDetailKeys) {
++      if (details[key]) props[key] = details[key];
++      else delete props[key];
++    }
++    return {...item, props};
++  });
++}
+diff --git a/frontend/src/studio/listLayout.ts b/frontend/src/studio/listLayout.ts
+index 88d5074963479ac821639e447f63c845548d125d..7923f2e6291fe901b80c212c3ccbed8700e2d648 100644
+--- a/frontend/src/studio/listLayout.ts
++++ b/frontend/src/studio/listLayout.ts
+@@ -1,4 +1,5 @@
+ import type { DNode } from "./doc";
++import { hasListItemDetails } from "./listItemDetails";
+ 
+ export const allowsInlineList = (node: DNode) => node.type === "list" &&
+-  node.props?.ordered !== "true" && !node.children?.some(item => item.children?.length);
++  node.props?.ordered !== "true" && !node.children?.some(item => item.children?.length || hasListItemDetails(item));
+diff --git a/internal/adapters/targets/drupal/capabilities.go b/internal/adapters/targets/drupal/capabilities.go
+index d4983ce2796616f3d757ff63ac21414254376e6b..05f45ab604a585fb707c75ce4fdb0ab500c2469b 100644
+--- a/internal/adapters/targets/drupal/capabilities.go
++++ b/internal/adapters/targets/drupal/capabilities.go
+@@ -17,9 +17,12 @@ const gridOmissionNote = "The Drupal theme does not install this authored grid o
+ 
+ const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
+ 
++const richListOmissionNote = "The Drupal theme does not install this authored list item or its rich details."
++
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
++		{Feature: "element.richListItem", Support: ports.CapabilityNone, Note: richListOmissionNote},
+ 		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},
+ 		{Feature: "element.listColumns", Support: ports.CapabilityNone, Note: listColumnsOmissionNote},
+ 		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 16d31fcb632441ef6ea31a59d5f7ab1a4e64239b..07f4892501d7fa67c9bc27743393a3cf1e14648d 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -65,6 +65,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
+ 					Message: "Drupal theme export does not install the authored download list or its file content."})
+ 			}
++			if _, rich := node.ListItemDetails(); rich {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "rich-list-theme-only", Message: richListOmissionNote})
++			}
+ 			if node.Type == design.NodeDescriptionList {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "description-list-theme-only",
+ 					Message: "The Drupal theme does not install authored description lists or their paired terms."})
+diff --git a/internal/adapters/targets/html/capabilities.go b/internal/adapters/targets/html/capabilities.go
+index a4dbdb48a0bfab0186ad7d3cff8a88e427927fd0..c8c8df946655dc895a260d2f813a6ecc0c73d582 100644
+--- a/internal/adapters/targets/html/capabilities.go
++++ b/internal/adapters/targets/html/capabilities.go
+@@ -8,6 +8,7 @@ import (
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
++		{Feature: "element.richListItem", Support: ports.CapabilityNative},
+ 		{Feature: "element.listColumns", Support: ports.CapabilityNative},
+ 		{Feature: "element.inlineList", Support: ports.CapabilityNative},
+ 		{Feature: "container.grid", Support: ports.CapabilityNative},
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index 76219cfe988cbf882c4ca23e9fa10f0ea10d8a44..a18ad9abba74c7bc1304d07dd0dc9fbc0b20c516 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -56,6 +56,9 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 		} else {
+ 			r.w("%s", richText(c))
+ 		}
++		if details, ok := c.ListItemDetails(); ok {
++			r.richListItem(details)
++		}
+ 		if len(c.Children) > 0 {
+ 			r.nodes(at, c.Children)
+ 		}
+@@ -64,6 +67,23 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 	r.w("</%s>", tag)
+ }
+ 
++func (r *renderer) richListItem(d design.ListItemDetails) {
++	r.w(`<div class="studiora-rich-list-item">`)
++	if d.Summary != "" {
++		r.w("<p>%s</p>", esc(d.Summary))
++	}
++	if d.Badge != "" {
++		r.w(`<p class="studiora-rich-list-badge"><strong>%s</strong></p>`, esc(d.Badge))
++	}
++	if d.Image != "" {
++		r.w(`<img src="%s" alt="%s"%s>`, esc(r.assetSrc(d.Image)), esc(d.Alt), r.imageAttrs(d.Image, r.lazyImages))
++	}
++	if d.ActionLabel != "" {
++		r.w(`<div class="buttons"><a class="button is-outline" href="%s">%s</a></div>`, esc(d.Link), esc(d.ActionLabel))
++	}
++	r.w("</div>")
++}
++
+ func (r *renderer) quote(n design.Node, m, sc string) {
+ 	r.w("<blockquote%s%s><p>%s</p>", classAttr("quote", alignClass(n), sc), m, richText(n))
+ 	if c := n.Prop("cite"); c != "" {
+diff --git a/internal/adapters/targets/html/rich_list_item_test.go b/internal/adapters/targets/html/rich_list_item_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5e772be5ac905fdb1b773738f38a987d9aa505d5
+--- /dev/null
++++ b/internal/adapters/targets/html/rich_list_item_test.go
+@@ -0,0 +1,62 @@
++package html
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/ports"
++)
++
++func TestRichListItemKeepsNativeOrderPreviewAndExport(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
++		Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{
++			"text": "Existing title", "rich": "Existing <a href=\"#title\">title</a>",
++			"richItemSummary": "Bring water & a map", "richItemBadge": "New",
++			"richItemImage": "assets/campus.png", "richItemAlt": "Campus map",
++			"richItemAction": "Ask a question", "richItemURL": "#questions",
++		}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Nested point"}}}}}}, {Type: design.NodeListItem, Props: map[string]string{"text": "Peer item"}}},
++	})
++	protected := d.ForWrite()
++	for _, preview := range []bool{false, true} {
++		p := string(compile(t, ports.Source{Design: &protected, Preview: preview, Assets: map[string][]byte{"campus.png": {1}}}).Files["site/index.html"])
++		at := -1
++		for _, want := range []string{
++			`<ol class="list" reversed start="4"`,
++			`Existing <a href="#title">title</a>`,
++			`<div class="studiora-rich-list-item">`, `Bring water &amp; a map`,
++			`<strong>New</strong>`, `src="assets/campus.png" alt="Campus map"`,
++			`href="#questions">Ask a question</a>`, `Nested point`, `Peer item`,
++		} {
++			next := strings.Index(p, want)
++			if next <= at {
++				t.Fatalf("preview %v: absent/out-of-order %q", preview, want)
++			}
++			at = next
++		}
++		if strings.Contains(p, `data-studiora-list-copy>Existing <a href="#title">title</a><div`) {
++			t.Fatal("extra details must not be captured by inline editing")
++		}
++	}
++}
++
++func TestRichListStylesDoNotChangePlainExport(t *testing.T) {
++	d := loadStarter(t, "simple")
++	plain := compile(t, ports.Source{Design: d})
++	if strings.Contains(string(plain.Files["site/"+Stylesheet]), "studiora-rich-list-item") {
++		t.Fatal("plain export gained styles for unused rich details")
++	}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeList, Children: []design.Node{
++		{Type: design.NodeListItem, Props: map[string]string{"text": "Read this", "richItemSummary": "First visit"}},
++	}})
++	protected := d.ForWrite()
++	with := compile(t, ports.Source{Design: &protected})
++	css := string(with.Files["site/"+Stylesheet])
++	for _, part := range []string{".studiora-rich-list-item", "border-inline-start", "white-space: pre-line", ".studiora-rich-list-badge"} {
++		if !strings.Contains(css, part) {
++			t.Errorf("missing scoped rich item rule %s", part)
++		}
++	}
++}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 297035df880f8967f343d3f42e3d9da212b2c901..ddf71cbaa2fce1d1e17c5d5ad3d9ba09c362836b 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -289,6 +289,7 @@ body > :not(.skip-link) + *,
+ 	b.WriteString(stylecss.ListInlineCSS(d))
+ 	b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 	b.WriteString(stylecss.FeatureStateCSS(d))
++	b.WriteString(stylecss.RichListItemCSS(d))
+ 	b.WriteString(stylecss.DescriptionListCSS(d))
+ 	b.WriteString(stylecss.StepListCSS(d))
+ 	if d.UsesResourceMenus() {
+diff --git a/internal/adapters/targets/stylecss/richlist.go b/internal/adapters/targets/stylecss/richlist.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..deb1229a351639a55b2e0932b333c4ceb0a62393
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/richlist.go
+@@ -0,0 +1,16 @@
++package stylecss
++
++import "studiora/internal/domain/design"
++
++func RichListItemCSS(d *design.Document) string {
++	if !d.UsesRichListItems() {
++		return ""
++	}
++	return `
++:root .studiora-rich-list-item { display: grid; gap: .55em; margin-block: .4em .75em; padding-inline-start: .7em; border-inline-start: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 30%, transparent); overflow-wrap: anywhere; }
++:root .studiora-rich-list-item > * { margin: 0; }
++:root .studiora-rich-list-item > p { white-space: pre-line; }
++:root .studiora-rich-list-item :is(img, figure) { max-inline-size: min(100%, 20rem); block-size: auto; }
++:root .studiora-rich-list-item > .studiora-rich-list-badge { inline-size: fit-content; max-inline-size: 100%; font-size: .85em; padding: .125em .45em; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 38%, transparent); border-radius: .25em; }
++`
++}
+diff --git a/internal/adapters/targets/wordpress/capabilities.go b/internal/adapters/targets/wordpress/capabilities.go
+index c411ad5fad5a724bded13c276d78353bfe31d5c2..88d12d589f7fc9f2e80ee1fda9844a79b1eb122d 100644
+--- a/internal/adapters/targets/wordpress/capabilities.go
++++ b/internal/adapters/targets/wordpress/capabilities.go
+@@ -11,9 +11,12 @@ const gridFallbackNote = "Each grid cell exports as an editable Group in a verti
+ 
+ const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Center text, images and icons stay available as separate content; edge shapes and decorative compositions are simplified, Spacer height is not responsive, and separator semantics follow the destination."
+ 
++const richListEditingNote = "Details become editable core blocks inside native list items. In WordPress, the normal inserter cannot add another detail Group to those items; add new rich items in Studiora."
++
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
++		{Feature: "element.richListItem", Support: ports.CapabilityEmulated, Note: richListEditingNote},
+ 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
+ 		{Feature: "element.listColumns", Support: ports.CapabilityEmulated, Note: "Native lists remain editable. The exported theme carries their responsive columns through CSS."},
+ 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 11c56cd0813df7f00c7715ed310372a32a089e5c..045b0072de9e96cf38a074cd330b9502f5541a67 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -75,6 +75,9 @@ func (w *blockWriter) list(n design.Node) {
+ 			}
+ 		}
+ 		w.raw(richText(c))
++		if details, ok := c.ListItemDetails(); ok {
++			w.richListItem(details)
++		}
+ 		if len(c.Children) > 0 {
+ 			w.nodes(c.Children)
+ 		}
+@@ -85,6 +88,25 @@ func (w *blockWriter) list(n design.Node) {
+ 	w.close("list")
+ }
+ 
++func (w *blockWriter) richListItem(d design.ListItemDetails) {
++	w.plainGroup("studiora-rich-list-item", "", func() {
++		if d.Summary != "" {
++			w.node(design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": d.Summary}})
++		}
++		if d.Badge != "" {
++			w.open("paragraph", map[string]any{"className": "studiora-rich-list-badge"})
++			w.raw(`<p class="studiora-rich-list-badge"><strong>` + esc(d.Badge) + "</strong></p>")
++			w.close("paragraph")
++		}
++		if d.Image != "" {
++			w.node(design.Node{Type: design.NodeImage, Props: map[string]string{"src": d.Image, "alt": d.Alt}})
++		}
++		if d.ActionLabel != "" {
++			w.node(design.Node{Type: design.NodeButton, Props: map[string]string{"text": d.ActionLabel, "url": d.Link, "style": "outline"}})
++		}
++	})
++}
++
+ func (w *blockWriter) quote(n design.Node) {
+ 	attrs := map[string]any{}
+ 	class := "wp-block-quote"
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index ee6680fb62c42e5d7b1926fcb9bf8a2bb7ab5b2d..a6cbd95374957eaf14148075855a1d0d4ff2a181 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -148,6 +148,7 @@ func layoutCSS(d *design.Document) string {
+ 		b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 		b.WriteString(stylecss.FeatureStateCSS(d))
+ 	}
++	b.WriteString(stylecss.RichListItemCSS(d))
+ 	b.WriteString(stylecss.DescriptionListCSS(d))
+ 	b.WriteString(stylecss.StepListCSS(d))
+ 	if usesType(d, design.NodeQuote) {
+diff --git a/internal/adapters/targets/wordpress/rich_list_item_test.go b/internal/adapters/targets/wordpress/rich_list_item_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..14c0e745194352340713cce539fd33f7a8c66649
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/rich_list_item_test.go
+@@ -0,0 +1,60 @@
++package wordpress
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/ports"
++
++	"studiora/internal/domain/design"
++)
++
++func TestRichListItemProducesNativePortableBlocks(t *testing.T) {
++	d := loadStarter(t, "simple")
++	list := design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true"}, Children: []design.Node{
++		{Type: design.NodeListItem, Props: map[string]string{
++			"text": "Existing title", "rich": "Existing <a href=\"#title\">title</a>",
++			"richItemSummary": "Bring water & a map", "richItemBadge": "New",
++			"richItemImage": "assets/campus.png", "richItemAlt": "Campus map",
++			"richItemAction": "Ask a question", "richItemURL": "#questions",
++		}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Nested point"}}}}}},
++		{Type: design.NodeListItem, Props: map[string]string{"text": "Peer item"}},
++	}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	protected := d.ForWrite()
++	if err := protected.Validate(); err != nil {
++		t.Fatal(err)
++	}
++	w := &blockWriter{doc: &protected, slug: "sample", patterns: map[string][]byte{}, assetURL: func(name string) string { return "https://sample.test/wp-content/uploads/" + name }}
++	w.list(list)
++	got := w.b.String()
++	at := -1
++	for _, want := range []string{`<ol reversed start="4" class="wp-block-list">`, `Existing <a href="#title">title</a>`, `<!-- wp:group`, `Bring water &amp; a map`, `<strong>New</strong>`, `<!-- wp:image`, `src="https://sample.test/wp-content/uploads/campus.png" alt="Campus map"`, `<!-- wp:buttons`, `href="#questions">Ask a question</a>`, `<!-- /wp:group -->`, `Nested point`, `Peer item`} {
++		next := strings.Index(got, want)
++		if next <= at {
++			t.Fatalf("absent/out-of-order %q in %s", want, got)
++		}
++		at = next
++	}
++	if len(w.patterns) != 0 || strings.Contains(got, `<!-- wp:html`) {
++		t.Fatalf("portable content should have only native editable blocks: %s", got)
++	}
++	checkBlocks(t, "rich-native-list", got)
++}
++
++func TestRichListCompatibilityExplainsNativeInsertionLimit(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeList, Children: []design.Node{
++		{Type: design.NodeListItem, Props: map[string]string{"text": "Old title", "richItemSummary": "New detail"}},
++	}})
++	protected := d.ForWrite()
++	if css := layoutCSS(&protected); !strings.Contains(css, ".studiora-rich-list-item") {
++		t.Error("theme lost scoped rich-list appearance")
++	}
++	for _, issue := range (Target{}).Compatibility(ports.Source{Design: &protected}) {
++		if issue.Code == "rich-list-native-content" && issue.Disposition == "fallback" && strings.Contains(issue.Message, "cannot add") {
++			return
++		}
++	}
++	t.Error("missing exact WordPress explanation")
++}
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 76b3fe2129cdba2a235f85a1e0382772d7c045b1..78ce1b83578dc39de59edf634eae669b2796d74a 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -96,6 +96,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
+ 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+ 				}
++				if _, rich := n.ListItemDetails(); rich {
++					out = append(out, design.Issue{Path: np, Code: "rich-list-native-content", Disposition: "fallback", Message: richListEditingNote})
++				}
+ 				if n.Type == design.NodeDescriptionList {
+ 					out = append(out, design.Issue{Path: np, Code: "description-list-groups", Disposition: "fallback",
+ 						Message: "Each description pair remains editable as a WordPress Group with separate term and explanation paragraphs, rather than a semantic description list."})
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index a05b9ef5a6727258086aad3b155c09a01a73dc99..69b682683e68e066ea2dcbf5496c0a4cdf403f1f 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -38,7 +38,10 @@ const ResourceMenuSchemaVersion = 9
+ // DownloadListSchemaVersion protects explicit download choices in the design.
+ const DownloadListSchemaVersion = 10
+ 
+-const MaxReadableSchemaVersion = DownloadListSchemaVersion
++// RichListItemSchemaVersion protects typed rich-list details from older editors.
++const RichListItemSchemaVersion = 11
++
++const MaxReadableSchemaVersion = RichListItemSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -87,7 +90,10 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 		found = max(found, EditorTraySchemaVersion)
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
++		_, rich := n.ListItemDetails()
+ 		switch {
++		case rich:
++			found = RichListItemSchemaVersion
+ 		case n.Type == NodeDownloadList:
+ 			found = DownloadListSchemaVersion
+ 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
+diff --git a/internal/domain/design/list_layout.go b/internal/domain/design/list_layout.go
+index 54d7876945457b6af8a7bd596cfdf6c2db52b33e..20b03fdacdc537c524552da09ad7297e3c9781f1 100644
+--- a/internal/domain/design/list_layout.go
++++ b/internal/domain/design/list_layout.go
+@@ -1,7 +1,7 @@
+ package design
+ 
+ // ListInlineSeparator applies only to a flat unordered list. A temporarily
+-// numbered or nested list keeps the preference without losing its numbering,
++// numbered, rich or nested list keeps the preference without losing its numbering,
+ // nesting, or previous marker and column choices.
+ func (n Node) ListInlineSeparator() string {
+ 	if n.Type != NodeList || n.Prop("ordered") == "true" {
+@@ -11,7 +11,7 @@ func (n Node) ListInlineSeparator() string {
+ 	switch value {
+ 	case "dot", "bar", "slash":
+ 		for _, item := range n.Children {
+-			if len(item.Children) > 0 {
++			if _, rich := item.ListItemDetails(); rich || len(item.Children) > 0 {
+ 				return ""
+ 			}
+ 		}
+diff --git a/internal/domain/design/rich_list_item.go b/internal/domain/design/rich_list_item.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..11de92d66ff806361f73174a385de236ede9f9f4
+--- /dev/null
++++ b/internal/domain/design/rich_list_item.go
+@@ -0,0 +1,81 @@
++package design
++
++import (
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++// ListItemDetails leaves a list item's existing title and nested children
++// unchanged. These values are plain content, not arbitrary nested blocks.
++type ListItemDetails struct {
++	Summary, Badge    string
++	Image, Alt        string
++	ActionLabel, Link string
++}
++
++// ListItemDetails returns the separately authored details and whether any
++// were supplied. Their complete validation belongs to Document.Validate.
++func (n Node) ListItemDetails() (ListItemDetails, bool) {
++	if n.Type != NodeListItem {
++		return ListItemDetails{}, false
++	}
++	d := ListItemDetails{
++		Summary: n.Prop("richItemSummary"), Badge: n.Prop("richItemBadge"),
++		Image: n.Prop("richItemImage"), Alt: n.Prop("richItemAlt"),
++		ActionLabel: n.Prop("richItemAction"), Link: n.Prop("richItemURL"),
++	}
++	return d, d != (ListItemDetails{})
++}
++
++func (v *validator) listItemDetails(path string, d ListItemDetails) {
++	if v.doc.Schema < RichListItemSchemaVersion {
++		v.add(path, "rich list item requires schema %d", RichListItemSchemaVersion)
++	}
++	for _, field := range []struct {
++		name, value string
++		max         int
++		multiline   bool
++	}{
++		{"summary", d.Summary, 400, true},
++		{"badge", d.Badge, 48, false},
++		{"alt text", d.Alt, 180, false},
++		{"action label", d.ActionLabel, 80, false},
++	} {
++		if field.value != "" && !validListDetailText(field.value, field.max, field.multiline) {
++			v.add(path, "rich item %s needs plain text of at most %d characters", field.name, field.max)
++		}
++	}
++	if (d.Image == "") != (d.Alt == "") {
++		v.add(path, "rich item image and alt text must be provided together")
++	}
++	if d.Image != "" && (len(d.Image) > 160 || !MenuPanelImage(d.Image)) {
++		v.add(path, "rich item image must be a named local raster asset")
++	}
++	if (d.ActionLabel == "") != (d.Link == "") {
++		v.add(path, "rich item action label and destination must be provided together")
++	}
++	if d.Link != "" && (!validListDetailText(d.Link, 2048, false) || strings.Contains(d.Link, "\\") || !SafeURL(d.Link)) {
++		v.add(path, "rich item needs a safe action destination")
++	}
++}
++
++func validListDetailText(s string, maxRunes int, multiline bool) bool {
++	if !utf8.ValidString(s) || strings.TrimSpace(s) != s || utf8.RuneCountInString(s) > maxRunes {
++		return false
++	}
++	for _, r := range s {
++		if unicode.IsControl(r) && (!multiline || r != '\n') {
++			return false
++		}
++	}
++	return true
++}
++
++// UsesRichListItems lets adapters omit these rules from ordinary projects.
++func (d Document) UsesRichListItems() bool {
++	return d.Schema >= RichListItemSchemaVersion && d.anyDesignNode(func(n Node) bool {
++		_, ok := n.ListItemDetails()
++		return ok
++	}, false)
++}
+diff --git a/internal/domain/design/rich_list_item_test.go b/internal/domain/design/rich_list_item_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b6e6b2340cb0f4acb75de1209f888619d8bef2a
+--- /dev/null
++++ b/internal/domain/design/rich_list_item_test.go
+@@ -0,0 +1,96 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func someRichListItem() Node {
++	return Node{
++		Type: NodeListItem,
++		Props: map[string]string{
++			"text": "Existing title", "rich": "<strong>Existing</strong> <a href=\"#title\">title</a>",
++			"richItemSummary": "Bring water. أهلاً", "richItemBadge": "New",
++			"richItemImage": "assets/guide.png", "richItemAlt": "Campus map",
++			"richItemAction": "Ask a question", "richItemURL": "#questions",
++		},
++		Children: []Node{{Type: NodeList, Children: []Node{{Type: NodeListItem, Props: map[string]string{"text": "Nested point"}}}}},
++	}
++}
++
++func appendRichListForTest(t *testing.T, item Node) Document {
++	t.Helper()
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true"}, Children: []Node{
++		item, {Type: NodeListItem, Props: map[string]string{"text": "Unchanged peer"}},
++	}})
++	return d
++}
++
++func TestRichListItemProtectsTypedContent(t *testing.T) {
++	n := someRichListItem()
++	d := appendRichListForTest(t, n)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "requires schema 11") {
++		t.Errorf("rich list item must be protected from older readers: %v", err)
++	}
++	writable := d.ForWrite()
++	if writable.Schema != 11 || writable.CheckReadableSchema() != nil || writable.Validate() != nil {
++		t.Fatalf("invalid upgraded design: version %d, issues %v", writable.Schema, writable.Validate())
++	}
++	if got := writable.AssetUses("guide.png"); got != 1 {
++		t.Fatalf("local image should count as owned by this item, got %d", got)
++	}
++	after := writable.Pages[0].Nodes[len(writable.Pages[0].Nodes)-1]
++	if after.Prop("start") != "4" || after.Prop("reversed") != "true" || after.Children[0].Children[0].Children[0].Prop("text") != "Nested point" || after.Children[1].Prop("text") != "Unchanged peer" || after.Children[0].Prop("rich") != n.Prop("rich") {
++		t.Fatalf("original list content changed: %#v", after)
++	}
++	after.Children[0].Props = map[string]string{"text": "Existing title"}
++	if writable.ForWrite().Schema != 11 {
++		t.Fatal("schema was downgraded after removing rich detail")
++	}
++}
++
++func TestRichListItemRejectsInvalidOptionalFields(t *testing.T) {
++	for _, tc := range []struct{ name, key, value, problem string }{
++		{"remote image", "richItemImage", "https://example.test/photo.png", "local raster"},
++		{"path traversal", "richItemImage", "assets/../photo.png", "local raster"},
++		{"image without alt", "richItemAlt", "", "alt text"},
++		{"alt without image", "richItemImage", "", "alt text"},
++		{"action without label", "richItemAction", "", "action label and destination"},
++		{"label without destination", "richItemURL", "", "action label and destination"},
++		{"unsupported scheme", "richItemURL", "unknown:reference", "safe action destination"},
++		{"ambiguous path", "richItemURL", `/\elsewhere.test`, "safe action destination"},
++		{"long badge", "richItemBadge", strings.Repeat("é", 49), "badge"},
++		{"control in plain heading", "richItemAction", "Ask\x00", "action label"},
++		{"device-specific", "richItemBadge@mobile", "New", "cannot differ"},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			n := someRichListItem()
++			n.Props[tc.key] = tc.value
++			err := appendRichListForTest(t, n).ForWrite().Validate()
++			if err == nil || !strings.Contains(err.Error(), tc.problem) {
++				t.Fatalf("wanted %q, got %v", tc.problem, err)
++			}
++		})
++	}
++	t.Run("foreign node", func(t *testing.T) {
++		d := load(t, "simple")
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeParagraph, Props: map[string]string{"text": "A paragraph", "richItemBadge": "New"}})
++		if e := d.ForWrite().Validate(); e == nil || !strings.Contains(e.Error(), "has no property") {
++			t.Fatalf("foreign property accepted: %v", e)
++		}
++	})
++}
++
++func TestRichListItemMakesInlinePresentationDormantWithoutErasingIt(t *testing.T) {
++	item := someRichListItem()
++	item.Children = nil
++	list := Node{Type: NodeList, Props: map[string]string{"listInlineSeparator": "dot"}, Children: []Node{item}}
++	if got := list.ListInlineSeparator(); got != "" {
++		t.Fatalf("card should not inline as %q", got)
++	}
++	list.Children[0].Props = map[string]string{"text": "Plain item"}
++	if got := list.ListInlineSeparator(); got != "dot" {
++		t.Fatalf("authored inline choice did not return, got %q", got)
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index e5044d8f87a5fff52dd3e7914f52f873e66b4d2b..4e174293cabd009d4dfa54c6c100b3ec62b1423a 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -375,6 +375,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	if n.Type == NodeListItem && n.Prop("itemMarker") != "" && v.doc.Schema < ListItemMarkerSchemaVersion {
+ 		v.add(path, "item marker requires schema %d", ListItemMarkerSchemaVersion)
+ 	}
++	if details, ok := n.ListItemDetails(); ok {
++		v.listItemDetails(path, details)
++	}
+ 	switch n.Type {
+ 	case NodeGroup:
+ 		v.grid(path, n)
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 1447c25a708e97c76802fb4b19f14d8bfe35529c..0e0f65bf0e88257bbab1441ad8e71f733a53a193 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -159,7 +159,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+ 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}},
+ 		Children: NodeListItem},
+-	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
++	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState", "richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+ 	NodeDownloadList: {Props: []string{"downloadSelection"}},
+ 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
+ 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 8354110a7b1205a61e30220e2a47a1425a5ca10d..164a5e5b15ee72915fb785013237fec401fbdc64 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/rich-list-item.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
