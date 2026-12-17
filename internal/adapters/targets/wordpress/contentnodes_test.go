@@ -290,3 +290,29 @@ func TestMobilePairsPreserveNativeColumnsAndStackFallback(t *testing.T) {
 		t.Fatal("phone-only authored pair layout is missing, or ignores native Keep")
 	}
 }
+
+func TestMobileScrollKeepsNativeMarkupAndOnlyLabelsPublicRows(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeColumns, Props: map[string]string{"mobileColumns": "scroll"}, Children: []design.Node{
+		{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}},
+		{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}},
+	}})
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := bundles[0].Files
+	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "part", part)
+	if !strings.Contains(part, `<!-- wp:columns {"className":"studiora-columns-scroll"} -->`) ||
+		!strings.Contains(part, `class="wp-block-columns studiora-columns-scroll"`) ||
+		strings.Contains(part, "tabindex=") || strings.Contains(part, "is-not-stacked-on-mobile") {
+		t.Fatal("scroll must stay a valid native block with stack fallback")
+	}
+	php := string(f["bake/functions.php"])
+	for _, value := range []string{"render_block_core/columns", "WP_HTML_Tag_Processor", "studiora-columns-scroll", "isStackedOnMobile", "tabindex", "aria-label"} {
+		if !strings.Contains(php, value) {
+			t.Errorf("public hook missing %q", value)
+		}
+	}
+}

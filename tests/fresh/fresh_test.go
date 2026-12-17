@@ -286,6 +286,11 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native pair"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Odd last native pair"}}}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-phone-scroll", "mobileColumns": "scroll", "columnSeparators": "true"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First native scrolling card"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
+		}},
 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-native-align-row", "alignItems": "start"}, Children: []design.Node{
 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{
 				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall first native column"}},

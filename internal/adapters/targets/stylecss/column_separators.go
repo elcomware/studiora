@@ -25,7 +25,9 @@ const ColumnSeparatorCSS = `
   }
 }
 @media (width < 782px) {
-  :where(.studiora-column-separators.studiora-columns-keep > .column + .column) {
+  :where(.studiora-column-separators.studiora-columns-keep > .column + .column,
+         .studiora-column-separators.studiora-columns-scroll > .column + .column,
+         .studiora-column-separators.studiora-columns-scroll:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
     border-inline-start: 1px solid currentColor;
     border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
   }
@@ -34,8 +36,8 @@ const ColumnSeparatorCSS = `
     border-inline-start: 1px solid currentColor;
     border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
   }
-  :where(.studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column,
-         .studiora-column-separators:not(.is-not-stacked-on-mobile, .studiora-columns-pairs) > .wp-block-column + .wp-block-column,
+  :where(.studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs, .studiora-columns-scroll) > .column + .column,
+         .studiora-column-separators:not(.is-not-stacked-on-mobile, .studiora-columns-pairs, .studiora-columns-scroll) > .wp-block-column + .wp-block-column,
          .studiora-column-separators.studiora-columns-pairs > .column:nth-child(n+3),
          .studiora-column-separators.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column:nth-child(n+3)) {
     border-block-start: 1px solid currentColor;

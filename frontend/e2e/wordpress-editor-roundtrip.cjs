@@ -167,6 +167,34 @@ assert.match(postID, /^\d+$/);
       assert.ok(desktop.cells[1].w > desktop.cells[0].w);
       assert.deepEqual(desktop.cells.map(c => c.basis), ["25%","50%","25%"]);
     };
+    const assertNativePhoneScroll = async text => {
+      const row = visitor.locator("#fresh-phone-scroll.wp-block-columns.studiora-columns-scroll");
+      await row.waitFor({ state: "visible" });
+      assert.equal(await row.getAttribute("role"), "region");
+      assert.equal(await row.getAttribute("aria-label"), "Scrollable columns");
+      assert.equal(await row.getAttribute("tabindex"), "0");
+      await visitor.setViewportSize({ width: 390, height: 1000 });
+      const read = el => ({
+        widths: [...el.children].map(child => child.style.flexBasis),
+        text: [...el.children].map(child => child.textContent.trim()),
+        scrolls: el.scrollWidth > el.clientWidth + 120,
+        overflow: getComputedStyle(el).overflowX,
+      });
+      const mobile = await row.evaluate(read);
+      assert.equal(mobile.overflow, "auto");
+      assert.equal(mobile.scrolls, true);
+      assert.deepEqual(mobile.text, [text, "Second native scrolling card", "Third native scrolling card"]);
+      await row.evaluate(el => { el.scrollLeft = 0; });
+      await row.focus();
+      for (let i = 0; i < 4; i++) await visitor.keyboard.press("ArrowRight");
+      await visitor.waitForFunction(() => document.querySelector("#fresh-phone-scroll")?.scrollLeft > 35);
+      await visitor.keyboard.press("Tab");
+      assert.equal(await row.evaluate(el => el.ownerDocument.activeElement === el), false);
+      await visitor.setViewportSize({ width: 1440, height: 1000 });
+      const desktop = await row.evaluate(read);
+      assert.equal(desktop.scrolls, false);
+      assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
+    };
     const assertNativeColumnAlignment = async text => {
       const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
       await row.waitFor({ state: "visible" });
@@ -223,6 +251,7 @@ assert.match(postID, /^\d+$/);
     await assertNativeColumnAlignment("Centred native column copy");
     await assertNativePhoneKeep("First native phone column");
     await assertNativePhonePairs("First native pair");
+    await assertNativePhoneScroll("First native scrolling card");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -430,6 +459,14 @@ assert.match(postID, /^\d+$/);
         throw Error("Two per row did not retain valid native Columns, stack fallback, and authored widths.");
       }
       actions.updateBlockAttributes(pairs.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native pair") });
+      const scroll = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-phone-scroll");
+      if (!scroll?.isValid || scroll.attributes.isStackedOnMobile === false ||
+        !scroll.attributes.className?.includes("studiora-columns-scroll") || scroll.innerBlocks.length !== 3 ||
+        !scroll.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["25%", "50%", "25%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+        throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
+      }
+      actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
       const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
       if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
         cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
@@ -607,6 +644,8 @@ assert.match(postID, /^\d+$/);
     await assertNativeColumnAlignment("Edited centred native column copy");
     await assertNativePhoneKeep("Edited first native phone column");
     await assertNativePhonePairs("Edited first native pair");
+    await assertNativePhoneScroll("Edited first native scrolling card");
+    console.log("Stock WordPress kept keyboard-scrolling phone columns and native desktop widths before and after save.");
     console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");
     console.log("Stock WordPress kept an opted-in phone row beside its sibling and the default row stacked before and after save.");
     console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");

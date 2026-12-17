@@ -234,7 +234,7 @@ body > :not(.skip-link) + *,
 }
 }
 `)
-	fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.PhoneColumnPairsCSS)
+	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
 	if d.UsesDividerRecipes() {
 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
 	}

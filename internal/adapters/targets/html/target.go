@@ -511,7 +511,17 @@ func (r *renderer) node(np string, n design.Node) {
 		if n.Prop("mobileColumns") == "keep" {
 			mobileClass = "studiora-columns-keep"
 		}
-		r.w("<div%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
+		scroll := stylecss.PhoneColumnScrollClass(n)
+		focus := ""
+		if scroll != "" && len(n.Children) > 1 && !r.src.Preview {
+			label := "Scrollable columns"
+			language, _, _ := strings.Cut(r.doc.PageLanguage(r.pageCur), "-")
+			if strings.EqualFold(language, "fr") {
+				label = "Colonnes défilantes"
+			}
+			focus = ` tabindex="0" role="region" aria-label="` + esc(label) + `"`
+		}
+		r.w("<div%s%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), scroll, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m, focus)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
