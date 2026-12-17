@@ -354,6 +354,19 @@ assert.match(postID, /^\d+$/);
         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
       }
     };
+    const assertFollowGridFallback = async (price) => {
+      const stack = visitor.locator("#fresh-follow-grid.wp-block-group");
+      await stack.waitFor({state: "visible"});
+      assert.equal(await stack.evaluate(element => element.closest("[data-grid-column-bridge]") !== null), false);
+      for (const width of [390,1440]) {
+        await visitor.setViewportSize({width,height:1000});
+        assert.deepEqual(await stack.evaluate(element => {
+          const style = getComputedStyle(element), [a,b]=[...element.children];
+          return [style.flexDirection, style.rowGap, Math.round(b.getBoundingClientRect().top-a.getBoundingClientRect().bottom),
+            a.textContent.trim(), b.textContent.trim()];
+        }), ["column", "24px", 24, "Nested native title", price]);
+      }
+    };
     // The importer installs this page as the homepage. Check that canonical
     // route so literal fragments and imported root-relative links are equivalent.
     await visitor.goto(new URL("/", baseURL).href);
@@ -381,6 +394,7 @@ assert.match(postID, /^\d+$/);
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     await assertSpannedGridFallback("Spanned native middle");
+    await assertFollowGridFallback("Nested native price");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -561,6 +575,22 @@ assert.match(postID, /^\d+$/);
         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
       }
       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
+      const findFollow = blocks => {
+        for (const b of blocks ?? []) {
+          if (b.name === "core/group" && b.attributes.anchor === "fresh-follow-grid") return b;
+          const child = findFollow(b.innerBlocks);
+          if (child) return child;
+        }
+      };
+      const followed = findFollow(store.getBlocks());
+      const stacks = followed?.innerBlocks ?? [];
+      if (!followed?.isValid || followed.attributes.layout?.orientation !== "vertical" || stacks.length !== 2 ||
+          stacks.some((c,i) => c.name !== "core/group" || !c.isValid || c.innerBlocks.length !== 1 ||
+            c.innerBlocks[0].name !== "core/paragraph" || !c.innerBlocks[0].isValid ||
+            html(c.innerBlocks[0].attributes.content) !== ["Nested native title", "Nested native price"][i])) {
+        throw Error("Nested parent-column layout did not import as a valid independent editable stack");
+      }
+      actions.updateBlockAttributes(stacks[1].innerBlocks[0].clientId, { content: rich("Edited nested native price") });
       const list = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-nested-list");
       const opticalList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-optical-list");
       if (!opticalList?.isValid || !opticalList.attributes.className?.includes("studiora-marker-optical") ||
@@ -840,6 +870,20 @@ assert.match(postID, /^\d+$/);
           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
         })(),
+        followGrid: (() => {
+          const findFollow = nodes => {
+            for (const b of nodes ?? []) {
+              if (b.name === "core/group" && b.attributes.anchor === "fresh-follow-grid") return b;
+              const child = findFollow(b.innerBlocks);
+              if (child) return child;
+            }
+          };
+          const root = findFollow(blocks), cells=root?.innerBlocks ?? [];
+          return { valid: Boolean(root?.isValid && root.attributes.layout?.orientation === "vertical" &&
+            cells.length === 2 && cells.every(c => c.name === "core/group" && c.isValid &&
+              c.innerBlocks.length === 1 && c.innerBlocks[0].name === "core/paragraph" && c.innerBlocks[0].isValid)),
+            bodies: cells.map(c => html(c.innerBlocks[0]?.attributes.content)) };
+        })(),
         spannedGrid: (() => {
           const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-spanned-grid");
           const cells = stack?.innerBlocks ?? [];
@@ -912,6 +956,7 @@ assert.match(postID, /^\d+$/);
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+      followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
       spannedGrid: { valid: true, bodies: ["Spanned native lead", "Edited spanned native middle", "Spanned native tail"] },
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
@@ -964,6 +1009,8 @@ assert.match(postID, /^\d+$/);
     await assertNativeFadeRule();
     await assertStackedGridSpacing("Edited first native grid cell body");
     await assertSpannedGridFallback("Edited spanned native middle");
+    await assertFollowGridFallback("Edited nested native price");
+    console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
     console.log("Stock WordPress kept exactly three editable grid-span Groups, reading order and 18px stacking before and after editor save.");
     console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
     console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");

@@ -77,6 +77,9 @@ pass "WooCommerce renders native Grid Groups in reading order"
 [[ $single == *'id="fresh-spanned-grid"'*'Spanned native lead'*'Spanned native middle'*'Spanned native tail'* ]] ||
   fail "WooCommerce lost authored content or reading order in the stacked grid-span fallback"
 pass "WooCommerce renders the grid-span fallback in reading order"
+[[ $single == *'id="fresh-follow-grid"'*'Nested native title'*'Nested native price'* ]] ||
+  fail "WooCommerce lost the nested native stack or its reading order"
+pass "WooCommerce renders the nested grid as ordered editable-content markup"
 [[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
   fail "WooCommerce lost the nested list content or its reading order"
 pass "WooCommerce renders native nested lists in reading order"

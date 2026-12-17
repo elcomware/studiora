@@ -32,3 +32,16 @@ func spannedGridFixture() design.Node {
 		"anchor": "fresh-spanned-grid", "layout": "grid", "gridColumns": "3", "gridRows": "2", "rowGap": "18px",
 	}, Children: cells}
 }
+
+func followGridFixture() design.Node {
+	group := func(props map[string]string, children ...design.Node) design.Node {
+		return design.Node{Type: design.NodeGroup, Props: props, Children: children}
+	}
+	cell := func(text string) design.Node {
+		return group(map[string]string{"gridCell": "true"}, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": text}})
+	}
+	nested := group(map[string]string{"anchor": "fresh-follow-grid", "layout": "grid", "gridColumns": "2", "gridRows": "1", "gridFollowParentColumns": "true", "rowGap": "24px"},
+		cell("Nested native title"), cell("Nested native price"))
+	return group(map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1"},
+		group(map[string]string{"gridCell": "true", "gridColumnSpan": "2"}, nested), group(map[string]string{"gridCell": "true"}))
+}

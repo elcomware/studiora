@@ -21,6 +21,14 @@ func (n Node) GridSize() (columns, rows int, ok bool) {
 }
 
 func (v *validator) grid(path string, n Node) {
+	if n.Prop("gridFollowParentColumns") != "" {
+		if _, _, ok := n.GridSize(); !ok {
+			v.add(path, "following parent columns belongs only to a grid")
+		}
+		if v.doc.Schema < GridFollowSchemaVersion {
+			v.add(path, "following parent columns requires schema %d", GridFollowSchemaVersion)
+		}
+	}
 	if n.hasExplicitGridSpan() {
 		if !v.parentGrid || n.Prop("gridCell") != "true" {
 			v.add(path, "grid geometry belongs only to a marked cell inside a grid")
