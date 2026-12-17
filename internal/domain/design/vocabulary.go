@@ -138,7 +138,8 @@ var Vocabulary = map[NodeType]Spec{
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
-	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu"}, Allowed: map[string][]string{
+	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay"}, Allowed: map[string][]string{
+		"menuDisplay": {"", "resources"},
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
 		"overlay": {"", "mobile", "always", "never"},

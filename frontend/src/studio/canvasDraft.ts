@@ -11,10 +11,14 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
   const partsById = new Map((design.parts ?? []).map((part) => [part.id, part]));
   const partIds = new Set<string>();
   const menuIds = new Set<string>();
+  let resourceMenu = false;
   const walk = (nodes: DNode[] | null | undefined) => {
     for (const node of nodes ?? []) {
       if (node.type === "part") includePart(node.props?.ref);
-      if (node.type === "menu" && node.props?.menu) menuIds.add(node.props.menu);
+      if (node.type === "menu" && node.props?.menu) {
+        menuIds.add(node.props.menu);
+        if (node.props.menuDisplay === "resources") resourceMenu = true;
+      }
       walk(node.children);
     }
   };
@@ -38,6 +42,7 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
         locales: design.site.locales,
         direction: design.site.direction,
         customCss: design.site.customCss,
+        seo: resourceMenu && design.site.seo?.baseUrl ? { baseUrl: design.site.seo.baseUrl } : undefined,
       } : design.site,
       pages: design.pages?.map((page) => (!view && page === activePage) ? page : ({
         id: page.id, slug: page.slug, title: page.title, status: page.status,

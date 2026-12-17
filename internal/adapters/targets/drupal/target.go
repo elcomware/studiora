@@ -93,6 +93,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "gallery-theme-only",
 					Message: galleryOmissionNote})
 			}
+			if node.ResourceMenu() {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "resource-menu-theme-only",
+					Message: "Drupal theme export does not install the authored resource list or its menu binding."})
+			}
 			if _, ok := node.Pricing(); ok {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "pricing-theme-only",
 					Message: "Drupal theme export does not install this pricing comparison or its billing switch."})

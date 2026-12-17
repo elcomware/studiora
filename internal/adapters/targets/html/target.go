@@ -147,6 +147,7 @@ type renderer struct {
 	currentPost    *design.SamplePost
 	repeatedPost   bool
 	shows          int // slideshows on the page so far, for ids
+	resourceMenus  int // private page-local counter for resource descriptions
 	fragmentIDs    map[string]string
 	hasConsent     bool
 	hasGallery     bool

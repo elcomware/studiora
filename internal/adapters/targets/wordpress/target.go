@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.ResourceMenu() {
+					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
+						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+				}
 				if n.Type == design.NodeDescriptionList {
 					out = append(out, design.Issue{Path: np, Code: "description-list-groups", Disposition: "fallback",
 						Message: "Each description pair remains editable as a WordPress Group with separate term and explanation paragraphs, rather than a semantic description list."})

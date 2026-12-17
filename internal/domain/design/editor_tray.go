@@ -32,7 +32,10 @@ const DescriptionListSchemaVersion = 7
 // StepListSchemaVersion protects the authored timeline preference.
 const StepListSchemaVersion = 8
 
-const MaxReadableSchemaVersion = StepListSchemaVersion
+// ResourceMenuSchemaVersion protects the menu-backed resource display.
+const ResourceMenuSchemaVersion = 9
+
+const MaxReadableSchemaVersion = ResourceMenuSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -82,7 +85,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	}
 	d.anyDesignNode(func(n Node) bool {
 		switch {
-		case n.StepListPreference() != "":
+		case n.ResourceMenu():
+			found = ResourceMenuSchemaVersion
+		case found < StepListSchemaVersion && n.StepListPreference() != "":
 			found = StepListSchemaVersion
 		case found < DescriptionListSchemaVersion && n.isDescriptionNode():
 			found = DescriptionListSchemaVersion

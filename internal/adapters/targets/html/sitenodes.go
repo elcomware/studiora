@@ -115,6 +115,10 @@ const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" w
 // always uses the toggle; "never" never does. A details element is the
 // toggle, so it works without script.
 func (r *renderer) menu(n design.Node, m, sc string) {
+	if n.ResourceMenu() {
+		r.resourceMenu(n, m, sc)
+		return
+	}
 	menu, _ := r.doc.Menu(n.Prop("menu"))
 	overlay := n.Prop("overlay")
 	if overlay == "" {

@@ -648,6 +648,22 @@ Static HTML and WordPress/WooCommerce keep the native List Item with the
 single override class; the Drupal theme reports the authored-page omission.
 A project that has used the option stays on schema 5 when it is cleared.
 
+Schema 9 protects the optional `menuDisplay: "resources"` preference on
+a Menu node. Default Navigation keeps its existing orientation, overlay,
+and submenu behavior. Resource links read the selected authored menu at
+render/export time, retaining native link order, nested lists and known
+icons, with the outside-site cue only for a distinct known declared
+website origin. Unknown origin never gets an external cue. Unpublished
+destinations are omitted without losing surviving linked descendants.
+Switching back restores the saved navigation controls.
+
+Static HTML and the Studio canvas carry the styling and keyboard cues.
+WordPress/WooCommerce emit a plain editable native list snapshot; later
+edits to destination navigation do not resync that list. Re-export from
+Studio after changing the source menu. Drupal theme export does not
+install the authored resource list. File/folder and collection providers
+are separate from this menu-only mode.
+
 Schema 8 protects the optional `listSteps` preference on a List
 (`circle`, `square`, `large`). It decorates an ordered sequence only;
 the browser still owns the native counter and the design keeps authored
