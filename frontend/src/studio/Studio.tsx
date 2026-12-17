@@ -1,4 +1,5 @@
 import type { PairPlan } from "./columnPairResize";
+import type { DistributionPlan } from "./columnDistribution";
 import { changeListLevel } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
@@ -74,6 +75,7 @@ const ImageTextLayout = lazy(() => import("./ImageTextLayout").then(({ ImageText
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
 const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
 const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
+const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog").then(({ ColumnDistributionDialog }) => ({ default: ColumnDistributionDialog })));
 const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog").then(({ ColumnRemovalDialog }) => ({ default: ColumnRemovalDialog })));
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
@@ -823,6 +825,16 @@ export function Studio(props: StudioProps) {
     }
   }, [caption, edit, text]);
 
+  const [columnDistribution, setColumnDistribution] = useState<DistributionPlan | null>(null);
+  const openColumnDistribution = useCallback(async (path: string) => {
+    if (trayWriting.current) return;
+    const { planColumnDistribution } = await import("./columnDistribution");
+    const current = docRef.current;
+    const plan = current && planColumnDistribution(current, path);
+    if (plan) setColumnDistribution(plan);
+    else setMessage(text("columnDistribution.unsupported"));
+  }, [text]);
+
   const deletingNode = useRef(false);
   const [columnRemoval, setColumnRemoval] = useState<ColumnRemoval | null>(null);
   const deleteNode = useCallback(async (path: string) => {
@@ -1098,6 +1110,7 @@ export function Studio(props: StudioProps) {
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
       addColumnAt,
       addRowAt,
+      openColumnDistribution,
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
@@ -1176,7 +1189,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution]);
 
   if (loadError)
     return (
@@ -1662,6 +1675,21 @@ export function Studio(props: StudioProps) {
             applyText(textDraft.path, value, textDraft.node);
             closeExpandedWriter();
           }} />}
+        {columnDistribution && (
+          <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+            <ColumnDistributionDialog plan={columnDistribution}
+              stale={!sameNode(getNode(doc, columnDistribution.path), columnDistribution.original)}
+              onCancel={() => setColumnDistribution(null)}
+              onApply={async (indices) => {
+                const { distributeColumnWidths } = await import("./columnDistribution");
+                const current = docRef.current;
+                const next = current && distributeColumnWidths(current, columnDistribution, indices);
+                if (!next) { setMessage(text("canvas.selectionChanged")); return; }
+                setColumnDistribution(null);
+                edit(next, columnDistribution.path);
+              }} />
+          </Suspense>
+        )}
         {columnRemoval && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
             <ColumnRemovalDialog plan={columnRemoval} stale={getNode(doc, columnRemoval.path) !== columnRemoval.row}

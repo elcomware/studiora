@@ -539,3 +539,54 @@ test("makes a phone row scroll by keyboard without scrolling the whole page", as
     await visitor.close();
   }
 });
+
+test("distributes only the selected columns and keeps the other width", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Distribute column widths");
+  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
+  const cells = row.locator(":scope > .column");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await row.evaluate(el => (el as HTMLElement).click());
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
+  const read = (columns: Locator) => columns.evaluateAll(els =>
+    els.map(el => (el as HTMLElement).style.getPropertyValue("--basis").trim()));
+  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
+  const copy = await cells.allTextContents();
+  await page.getByRole("tab", { name: "Container", exact: true }).click();
+  await page.locator('[data-command="distribute-column-widths"]').click();
+  const dialog = page.getByRole("dialog", { name: "Distribute column widths", exact: true });
+  const apply = dialog.getByRole("button", { name: "Distribute", exact: true });
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Column 1, 25%" }).check();
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Column 2, 50%" }).check();
+  await apply.click();
+  await expect(dialog).not.toBeVisible();
+  await expect.poll(() => read(cells)).toEqual(["37.5%", "37.5%", "25%"]);
+  expect(await cells.allTextContents()).toEqual(copy);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(() => read(cells)).toEqual(["25%", "50%", "25%"]);
+  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
+  await expect.poll(() => read(cells)).toEqual(["37.5%", "37.5%", "25%"]);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect.poll(() => read(cells)).toEqual(["37.5%", "37.5%", "25%"]);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "distribute-column-widths-html-site-0.1.0.zip" })).toBeVisible();
+  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const exported = await visitor.newPage();
+    await exported.goto("/__e2e__/distribute-column-widths/");
+    const actual = exported.locator(".content > .columns > .column");
+    await expect.poll(() => read(actual)).toEqual(["37.5%", "37.5%", "25%"]);
+    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
+  } finally {
+    await visitor.close();
+  }
+});

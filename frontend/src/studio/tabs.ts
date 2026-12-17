@@ -84,6 +84,7 @@ export type TabContext = {
   insertElement: (type: string, overrides?: Record<string, string>) => void;
   addColumnAt?: (path: string, side: ColumnSide) => void;
   addRowAt?: (path: string, side: RowSide) => void;
+  openColumnDistribution?: (row: string) => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
@@ -2070,6 +2071,10 @@ export function studioTabs(ctx: TabContext): Tab[] {
         rowsCmd(ctx),
         ...adjacentColumns,
         ...adjacentRows,
+        ...(row.startsWith("page:") && ctx.openColumnDistribution && (getNode(ctx.doc, row)?.children?.length ?? 0) > 1 ? [{
+          id: "distribute-column-widths", label: "Distribute column widths", icon: "columns" as const, small: true,
+          run: () => ctx.openColumnDistribution?.(row),
+        }] : []),
         {
           id: "select-container",
           label: "Select page container",
