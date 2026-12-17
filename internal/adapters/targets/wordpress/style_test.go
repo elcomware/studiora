@@ -279,3 +279,34 @@ func TestOptionalOuterRegionsCompileToNativePartsInTemplateOrder(t *testing.T) {
 		t.Fatal("unused outer parts must not render in templates")
 	}
 }
+
+func TestAuthoredColumnRowsOverruleNativeAlignmentOnlyWhenExplicit(t *testing.T) {
+	d := loadStarter(t, "simple")
+	authored := design.Node{Type: design.NodeColumns, Props: map[string]string{
+		"alignItems": "start", "alignItems@mobile": "end",
+	}, Children: []design.Node{
+		{Type: design.NodeColumn, Props: map[string]string{"alignSelf": "center", "alignSelf@mobile": "auto"}},
+		{Type: design.NodeColumn},
+	}}
+	group := design.Node{Type: design.NodeGroup, Props: map[string]string{"layout": "row", "alignItems": "start"}}
+	defaultRow := design.Node{Type: design.NodeColumns, Props: map[string]string{"gap": "32px"}, Children: []design.Node{{Type: design.NodeColumn}}}
+	advanced := design.Node{Type: design.NodeColumns, Props: map[string]string{"alignItems": "start", "advancedCss": "align-items: center; opacity: .9"}}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, authored, group, defaultRow, advanced)
+	css := customCSS(d)
+	for _, want := range []string{
+		":root ." + stylecss.Class(authored) + " { align-items: flex-start !important; }",
+		":root ." + stylecss.Class(authored) + " { align-items: flex-end !important; }",
+		":root ." + stylecss.Class(authored.Children[0]) + " { align-self: center; }",
+		":root ." + stylecss.Class(advanced) + " { align-items: flex-start !important; align-items: center !important; opacity: .9; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("missing scoped rule: %s", want)
+		}
+	}
+	if strings.Contains(css, ":root ."+stylecss.Class(group)+" { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start !important; }") {
+		t.Error("ordinary groups should not force their authored alignment")
+	}
+	if strings.Contains(css, ":root ."+stylecss.Class(defaultRow)+" { align-items:") {
+		t.Error("unset rows should keep stock WordPress alignment")
+	}
+}

@@ -20,7 +20,7 @@ import (
 // Selectors start with :root so they outrank WordPress's own block and
 // element styles (mostly :root :where(...), specificity 0,1,0).
 
-var styleOpts = stylecss.Options{Vars: stylecss.Vars{
+var styleOpts = stylecss.Options{ColumnAlignmentImportant: true, Vars: stylecss.Vars{
 	Color:   func(s string) string { return "var(--wp--preset--color--" + s + ")" },
 	Font:    func(s string) string { return "var(--wp--preset--font-family--" + s + ")" },
 	Size:    func(s string) string { return "var(--wp--preset--font-size--" + s + ")" },

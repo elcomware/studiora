@@ -116,6 +116,27 @@ assert.match(postID, /^\d+$/);
           .map(row => [...row.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()])));
       assert.deepEqual(actual, duplicationExpected(text));
     };
+    const assertNativeColumnAlignment = async text => {
+      const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
+      await row.waitFor({ state: "visible" });
+      const read = node => {
+        const children = [...node.children];
+        return { alignment: getComputedStyle(node).alignItems,
+          positions: children.map(el => getComputedStyle(el).alignSelf),
+          tops: children.map(el => Math.round(el.getBoundingClientRect().top - node.getBoundingClientRect().top)),
+          texts: children.map(el => el.textContent.trim()) };
+      };
+      await visitor.setViewportSize({ width: 1440, height: 1000 });
+      const desktop = await row.evaluate(read);
+      assert.match(desktop.alignment, /^(?:(?:flex|flow)-)?start$/);
+      assert.deepEqual(desktop.positions, ["auto", "center", "auto"]);
+      assert.equal(desktop.tops[0], desktop.tops[2]);
+      assert.ok(desktop.tops[1] > desktop.tops[0] + 5);
+      assert.equal(desktop.texts[1], text);
+      await visitor.setViewportSize({ width: 390, height: 1000 });
+      assert.deepEqual((await row.evaluate(read)).positions, ["auto", "auto", "auto"]);
+      await visitor.setViewportSize({ width: 1440, height: 1000 });
+    };
     const assertNativeFadeRule = async () => {
       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
       await fade.waitFor({state: "visible"});
@@ -148,6 +169,7 @@ assert.match(postID, /^\d+$/);
     await assertResizedPair("First locally resized column");
     await assertMovedRows("Moved native column copy");
     await assertDuplicatedRows("Repeatable native left");
+    await assertNativeColumnAlignment("Centred native column copy");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -338,6 +360,13 @@ assert.match(postID, /^\d+$/);
         throw Error("Original, empty copy and full copy were not distinct editable native Columns");
       }
       actions.updateBlockAttributes(duplicates[2].innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited only the duplicated row") });
+      const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
+      if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
+        cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+        throw Error("The alignment override did not retain valid native Columns");
+      }
+      actions.updateBlockAttributes(alignRow.innerBlocks[1].innerBlocks[0].clientId, { content: rich("Edited centred native column copy") });
+
 
 
 
@@ -505,6 +534,8 @@ assert.match(postID, /^\d+$/);
     await assertResizedPair("Edited first resized column");
     await assertMovedRows("Edited moved native column copy");
     await assertDuplicatedRows("Edited only the duplicated row");
+    await assertNativeColumnAlignment("Edited centred native column copy");
+    console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");
     console.log("Stock WordPress kept a full row copy, an empty duplicate and the original native row widths before and after save.");
     console.log("Stock WordPress kept the moved native column, both rows and authored widths before and after save.");
     console.log("Stock WordPress kept the resized native column pair and the unchanged neighbouring width before and after save.");
