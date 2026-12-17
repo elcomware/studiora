@@ -1,0 +1,9 @@
+# #102 accepted: Hero gallery keyboard focus
+
+When the Section Library opens cinematic Hero patterns it keeps one native dialog, moves focus to Close, and Escape returns to the original ribbon command. The direct Hero path remains independent and opening a preview does not write content or upload media.
+
+Expected-head squash `bd66b0e6b0e81b717be71f4dc5996959f7b10631`, independently fetched with sole prior main `64db95fa91c5472ade102fb2698ee4ea89fd5930`. Exact tree `16a282d21e3759cb8f30a454444317c2f44da4d4` is identical to source `d1b1bc7a96e13642551a2392c8487af70bfaca29` and real merge `e2ba2efcb1ec5ac6fe63982647fa4024a077821c`, ordered prior main and source. Both fresh guards passed before and after Ready, with no applicable CODEOWNERS, requested reviewers/teams, reviews or review threads.
+
+The two normal runs (50132253833 / 50132264745) each passed 6/6. Actual Chromium (154586577706 / 154592993947) passed 204+2 including the localized keyboard chooser and cinematic transition without insertion. Fresh stock WordPress/WooCommerce (154586577802 / 154592994102) verified editable native save and real hydrated guest checkout without an order. The locale (154586577767 / 154592994016), Nginx static (154586577882 / 154592994193) and actual fidelity (154586577859 / 154592994012) gates passed. Native Linux (154582496876) verified original guest preview updates, Stop, 20 rapid and four queued edits, normal SIGTERM and private hard-stop Cancel/explicit Save. Advisories and Windows/macOS compile (154582495679 / 154582495962 / 154582496127) passed. Frontend only; no new Drupal-target path or native Windows keyboard acceptance.
+
+[Active #103 draft](https://github.com/elcomware/studiora/pull/103) is the separately tested rich-list candidate, not merged. Manual M1 and exact privately delivered final installers remain open. No public release.
