@@ -167,3 +167,5 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
     </ToolDialog>
   );
 }
+
+export default ExportDialog;

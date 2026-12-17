@@ -67,23 +67,23 @@ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSe
 
 const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter").then(({ ExpandedTextWriter }) => ({ default: ExpandedTextWriter })));
-const GridDataDialog = lazy(() => import("./GridDataDialog").then(({ GridDataDialog }) => ({ default: GridDataDialog })));
-const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
-const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
+const GridDataDialog = lazy(() => import("./GridDataDialog"));
+const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
+const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
-const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
-const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
-const ExportDialog = lazy(() => import("./ExportDialog").then(({ ExportDialog }) => ({ default: ExportDialog })));
+const LibraryDialog = lazy(() => import("./LibraryDialog"));
+const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
+const ExportDialog = lazy(() => import("./ExportDialog"));
 import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
 
 const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
-const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
+const MoveDialog = lazy(() => import("./MoveDialog"));
 const ImageTextLayout = lazy(() => import("./ImageTextLayout").then(({ ImageTextLayout }) => ({ default: ImageTextLayout })));
 const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
 const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
 const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
 const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog").then(({ ColumnDistributionDialog }) => ({ default: ColumnDistributionDialog })));
-const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog").then(({ ColumnRemovalDialog }) => ({ default: ColumnRemovalDialog })));
+const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
 const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
 const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
 const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
@@ -176,11 +176,13 @@ export function Studio(props: StudioProps) {
   const outlineRows = useRef<HTMLElement>(null);
   const [showInspector, setShowInspector] = useState(true);
   const narrowWorkspace = useRef(false);
+  const [previousPanels, setPreviousPanels] = useState<[boolean, boolean, boolean]>();
   useEffect(() => {
     const windowWidth = window.matchMedia("(max-width: 760px)");
     const adjust = () => {
       const wasNarrow = narrowWorkspace.current;
       narrowWorkspace.current = windowWidth.matches;
+      if (wasNarrow !== windowWidth.matches) setPreviousPanels(undefined);
       if (windowWidth.matches && !wasNarrow) {
         setShowPages(false);
         setShowInspector(false);
@@ -190,6 +192,12 @@ export function Studio(props: StudioProps) {
     windowWidth.addEventListener("change", adjust);
     return () => windowWidth.removeEventListener("change", adjust);
   }, []);
+  // Once another panel action changes the restored arrangement, don't offer a
+  // stale undo. Selection alone does not invalidate a still-default arrangement.
+  useEffect(() => {
+    const open = !narrowWorkspace.current;
+    if (previousPanels && (canvasFocus || showPages !== open || showInspector !== open)) setPreviousPanels(undefined);
+  }, [previousPanels, canvasFocus, showPages, showInspector]);
   const showOutline = useCallback(() => {
     if (narrowWorkspace.current) setShowInspector(false);
     setShowPages(true);
@@ -1090,6 +1098,16 @@ export function Studio(props: StudioProps) {
         run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
         run: () => { if (canvasFocus) { setCanvasFocus(false); showProperties(); } else if (showInspector) setShowInspector(false); else showProperties(); } },
+      { id: "view-reset-workspace", label: previousPanels ? "Undo workspace reset" : "Reset workspace panels", icon: "sidebar", small: true,
+        run: () => {
+          const previous = previousPanels;
+          const defaults = !narrowWorkspace.current;
+          if (!previous && !canvasFocus && showPages === defaults && showInspector === defaults) return;
+          setPreviousPanels(previous ? undefined : [canvasFocus, showPages, showInspector]);
+          setCanvasFocus(previous?.[0] ?? false);
+          setShowPages(previous?.[1] ?? defaults);
+          setShowInspector(previous?.[2] ?? defaults);
+        } },
     ] },
     { label: "Canvas aids", commands: [
       { id: "view-rulers", label: "Rulers", icon: "width", small: true, pressed: view.rulers, run: () => toggleCanvasView("rulers") },
@@ -1107,7 +1125,7 @@ export function Studio(props: StudioProps) {
         disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
       { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
     ] },
-  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
+  ], [canvasFocus, device, page, showPages, showInspector, previousPanels, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
 
   const selectOutlinePage = useCallback((id: string) => {
     setPageId(id);

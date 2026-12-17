@@ -41,3 +41,5 @@ export function GridDataDialog({ source, into, stale, onClose, onConvert }: {
     {message && <p className="muted small" role="status">{message}</p>}
   </ToolDialog>;
 }
+
+export default GridDataDialog;
