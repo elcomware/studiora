@@ -1,0 +1,970 @@
+diff --git a/frontend/e2e/grid-follow.spec.ts b/frontend/e2e/grid-follow.spec.ts
+new file mode 100644
+index 0000000..451f67e
+--- /dev/null
++++ b/frontend/e2e/grid-follow.spec.ts
+@@ -0,0 +1,77 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { DNode, Doc, Props } from "../src/studio/doc";
++
++function group(props: Props, ...children: DNode[]): DNode { return { type: "group", props, children }; }
++function cell(props: Props, ...children: DNode[]): DNode { return group({ ...props, gridCell: "true" }, ...children); }
++function paragraph(text: string): DNode { return { type: "paragraph", props: { text } }; }
++
++test("a nested grid follows matching desktop columns and keeps its mobile layout after reopen", async ({ page }) => {
++  await page.setViewportSize({ width: 1860, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Follow Parent Columns Proof");
++  const dir = new URL(page.url()).searchParams.get("studio");
++  const call = async (id: number, ...args: unknown[]) => {
++    const response = await page.request.post(`/call/${id}`, { data: [dir, ...args] });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const before: Doc = (await call(1548551897)).design;
++  const home = before.pages?.find(p => p.home);
++  const parent = group({anchor:"grid-outer", layout:"grid", gridColumns:"3", gridRows:"1", columnGap:"12px"},
++    cell({},paragraph("Lead panel")),
++    cell({gridColumnSpan:"2"}, group({anchor:"grid-inner", layout:"grid", gridColumns:"2", gridRows:"1", columnGap:"34px", rowGap:"27px"},
++      cell({},paragraph("Nested title")),cell({},paragraph("Nested price")))),
++    cell({}));
++  const seeded = await call(2022586983, {...before, pages: before.pages?.map(p=>p===home?{...p,nodes:[parent]}:p)});
++  expect(seeded.saved).toBe(true);
++  expect(seeded.design.schema).toBe(3);
++  await page.reload();
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const outer = canvas.locator("#grid-outer");
++  const nested = canvas.locator("#grid-inner");
++  const bridge = outer.locator(":scope > [data-grid-cell]").nth(1);
++  const outline = page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspector = page.getByRole("complementary",{name:"Inspector",exact:true});
++  const targetPath= `page:${home?.id}/0/1/0`;
++  const selection=outline.locator(`[data-outline-path="${targetPath}"]`);
++  const activate = async () => {
++    for(const path of [`page:${home?.id}/0`,`page:${home?.id}/0/1`]){
++      const row=outline.locator(`[data-outline-path="${path}"]`);
++      // Selecting the next child is separate from expanding this branch.
++      const item = row.locator("xpath=../..");
++      const expand=item.getByRole("button",{name:/^Expand /});
++      if(await expand.count()) await expand.first().press("Enter");
++    }
++    await selection.press("Enter");
++    await inspector.getByRole("tab",{name:"Layout",exact:true}).press("Enter");
++  };
++  await expect(nested.getByText("Nested title",{exact:true})).toBeVisible();
++  await activate();
++  const follow=inspector.getByRole("checkbox",{name:"Follow parent columns",exact:true});
++  await expect(follow).not.toBeChecked();
++  await expect(nested).toHaveCSS("column-gap","34px");
++  await follow.press("Space");
++  await expect(follow).toBeChecked();
++  await expect(bridge).toHaveAttribute("data-grid-column-bridge","");
++  await expect.poll(() => nested.evaluate(el => getComputedStyle(el).gridTemplateColumns)).toContain("subgrid");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  const saved: Doc = (await call(1548551897)).design;
++  expect(saved.schema).toBe(4);
++  expect(saved.revision).toBe(seeded.design.revision+1);
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(bridge).not.toHaveAttribute("data-grid-column-bridge");
++  await expect(follow).not.toBeChecked();
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(bridge).toHaveAttribute("data-grid-column-bridge","");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(bridge).toHaveAttribute("data-grid-column-bridge","");
++  await activate();
++  await expect(follow).toBeChecked();
++  await page.locator(".device-tabs").getByRole("button",{name:"Mobile",exact:true}).click();
++  await expect(nested).toHaveCSS("column-gap","34px");
++  await expect(nested).toHaveCSS("row-gap","27px");
++  const y = await nested.locator(":scope > [data-grid-cell]").evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top));
++  expect(y[1]).toBeGreaterThan(y[0]);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 877094c..4f2eb0d 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -354,6 +354,19 @@ assert.match(postID, /^\d+$/);
+         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
+       }
+     };
++    const assertFollowGridFallback = async (price) => {
++      const stack = visitor.locator("#fresh-follow-grid.wp-block-group");
++      await stack.waitFor({state: "visible"});
++      assert.equal(await stack.evaluate(element => element.closest("[data-grid-column-bridge]") !== null), false);
++      for (const width of [390,1440]) {
++        await visitor.setViewportSize({width,height:1000});
++        assert.deepEqual(await stack.evaluate(element => {
++          const style = getComputedStyle(element), [a,b]=[...element.children];
++          return [style.flexDirection, style.rowGap, Math.round(b.getBoundingClientRect().top-a.getBoundingClientRect().bottom),
++            a.textContent.trim(), b.textContent.trim()];
++        }), ["column", "24px", 24, "Nested native title", price]);
++      }
++    };
+     // The importer installs this page as the homepage. Check that canonical
+     // route so literal fragments and imported root-relative links are equivalent.
+     await visitor.goto(new URL("/", baseURL).href);
+@@ -381,6 +394,7 @@ assert.match(postID, /^\d+$/);
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     await assertSpannedGridFallback("Spanned native middle");
++    await assertFollowGridFallback("Nested native price");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -561,6 +575,22 @@ assert.match(postID, /^\d+$/);
+         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
+       }
+       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
++      const findFollow = blocks => {
++        for (const b of blocks ?? []) {
++          if (b.name === "core/group" && b.attributes.anchor === "fresh-follow-grid") return b;
++          const child = findFollow(b.innerBlocks);
++          if (child) return child;
++        }
++      };
++      const followed = findFollow(store.getBlocks());
++      const stacks = followed?.innerBlocks ?? [];
++      if (!followed?.isValid || followed.attributes.layout?.orientation !== "vertical" || stacks.length !== 2 ||
++          stacks.some((c,i) => c.name !== "core/group" || !c.isValid || c.innerBlocks.length !== 1 ||
++            c.innerBlocks[0].name !== "core/paragraph" || !c.innerBlocks[0].isValid ||
++            html(c.innerBlocks[0].attributes.content) !== ["Nested native title", "Nested native price"][i])) {
++        throw Error("Nested parent-column layout did not import as a valid independent editable stack");
++      }
++      actions.updateBlockAttributes(stacks[1].innerBlocks[0].clientId, { content: rich("Edited nested native price") });
+       const list = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-nested-list");
+       const opticalList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-optical-list");
+       if (!opticalList?.isValid || !opticalList.attributes.className?.includes("studiora-marker-optical") ||
+@@ -840,6 +870,20 @@ assert.match(postID, /^\d+$/);
+           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
+         })(),
++        followGrid: (() => {
++          const findFollow = nodes => {
++            for (const b of nodes ?? []) {
++              if (b.name === "core/group" && b.attributes.anchor === "fresh-follow-grid") return b;
++              const child = findFollow(b.innerBlocks);
++              if (child) return child;
++            }
++          };
++          const root = findFollow(blocks), cells=root?.innerBlocks ?? [];
++          return { valid: Boolean(root?.isValid && root.attributes.layout?.orientation === "vertical" &&
++            cells.length === 2 && cells.every(c => c.name === "core/group" && c.isValid &&
++              c.innerBlocks.length === 1 && c.innerBlocks[0].name === "core/paragraph" && c.innerBlocks[0].isValid)),
++            bodies: cells.map(c => html(c.innerBlocks[0]?.attributes.content)) };
++        })(),
+         spannedGrid: (() => {
+           const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-spanned-grid");
+           const cells = stack?.innerBlocks ?? [];
+@@ -912,6 +956,7 @@ assert.match(postID, /^\d+$/);
+       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
+       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
++      followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
+       spannedGrid: { valid: true, bodies: ["Spanned native lead", "Edited spanned native middle", "Spanned native tail"] },
+       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
+       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
+@@ -964,6 +1009,8 @@ assert.match(postID, /^\d+$/);
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("Edited first native grid cell body");
+     await assertSpannedGridFallback("Edited spanned native middle");
++    await assertFollowGridFallback("Edited nested native price");
++    console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
+     console.log("Stock WordPress kept exactly three editable grid-span Groups, reading order and 18px stacking before and after editor save.");
+     console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
+     console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");
+diff --git a/frontend/src/studio/GridFollowField.tsx b/frontend/src/studio/GridFollowField.tsx
+new file mode 100644
+index 0000000..cb7164a
+--- /dev/null
++++ b/frontend/src/studio/GridFollowField.tsx
+@@ -0,0 +1,43 @@
++import { useId } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import type { DNode, Doc } from "./doc";
++import { gridFollowControl, updateGridFollow } from "./gridFollow";
++
++const words = {
++  en: {
++    title: "Follow parent columns",
++    active: "On desktop this grid uses its parent's column widths and gap. Tablet and phone keep their own layout. WordPress exports editable stacked groups.",
++    blocked: "Needs one grid in a plain cell with a matching span and no custom desktop width or inset.",
++    dormant: "Paused: the parent span or desktop box changed. Uncheck to remove this setting.",
++  },
++  fr: {
++    title: "Suivre les colonnes parentes",
++    active: "Sur ordinateur, cette grille reprend les largeurs et l’espacement de la grille parente. Sur tablette et téléphone, elle garde sa disposition. WordPress exporte des groupes empilés modifiables.",
++    blocked: "La cellule doit contenir une seule grille, couvrir le même nombre de colonnes et ne pas avoir de largeur ou retrait personnalisé sur ordinateur.",
++    dormant: "En pause : la cellule ou la disposition sur ordinateur a changé. Décochez pour supprimer ce réglage.",
++  },
++};
++
++export function GridFollowField({ doc, path, node, latest, onChange }: {
++  doc: Doc; path: string; node: DNode; latest: () => Doc | null; onChange: (doc: Doc) => void;
++}) {
++  const id = useId();
++  const { locale } = useText();
++  const copy = words[locale === "fr" ? "fr" : "en"];
++  const status = gridFollowControl(doc, path);
++  if (status === "hidden") return null;
++  const hint = status === "eligible" ? copy.active : status === "dormant" ? copy.dormant : copy.blocked;
++  return <div className="field">
++    <label className="section-pricing-check">
++      <input type="checkbox" aria-describedby={id} checked={node.props?.gridFollowParentColumns === "true"}
++        disabled={status === "unavailable"} onChange={event => {
++          const current = latest();
++          if (!current) return;
++          const next = updateGridFollow(current, path, node, event.target.checked);
++          if (next !== current) onChange(next);
++        }} />
++      {copy.title}
++    </label>
++    <p className="muted small" id={id}>{hint}</p>
++  </div>;
++}
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 8ea9268..4d8a2d5 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -1,3 +1,4 @@
++import { GridFollowField } from "./GridFollowField";
+ import { allowsInlineList } from "./listLayout";
+ import { InlineListField } from "./InlineListField";
+ import { GridControls } from "./GridControls";
+@@ -402,6 +403,7 @@ export function NodeInspector(props: {
+                       for (const [key, value] of Object.entries(values)) next = setProp(next, path, key, value);
+                       if (next !== latest) props.onChange(next);
+                     }} />}
++                  {gridSize && <GridFollowField doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />}
+                   {columnControls}
+                   {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
+                     onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
+diff --git a/frontend/src/studio/gridFollow.test.ts b/frontend/src/studio/gridFollow.test.ts
+new file mode 100644
+index 0000000..be76db6
+--- /dev/null
++++ b/frontend/src/studio/gridFollow.test.ts
+@@ -0,0 +1,60 @@
++import { describe, expect, it } from "vitest";
++import { type DNode, type Doc } from "./doc";
++import { gridFollowControl, updateGridFollow } from "./gridFollow";
++import { convertGrid } from "./gridModel";
++import { makeGrid } from "./gridShape";
++
++const path = "page:home/0/0/0";
++function document(): Doc {
++  const parent = makeGrid({ columns: 3, rows: 1 })!;
++  parent.children![0].props!.gridColumnSpan = "2";
++  parent.children![0].children = [makeGrid({ columns: 2, rows: 1 })!];
++  return { schema: 3, revision: 8, tokens: {}, pages: [{ id: "home", nodes: [parent] }] } as Doc;
++}
++function parent(doc: Doc): DNode { return doc.pages![0].nodes![0]; }
++function nested(doc: Doc): DNode { return parent(doc).children![0].children![0]; }
++
++describe("nested grid desktop follow", () => {
++  it("shows an unchecked option for the one direct grid filling two parent tracks", () => {
++    const doc = document();
++    nested(doc).props!["paddingX@mobile"] = "6px";
++    expect(gridFollowControl(doc,path)).toBe("eligible");
++    expect(gridFollowControl(doc,"page:home/0")).toBe("hidden");
++    expect(gridFollowControl(doc,"page:home/0/0/0/0")).toBe("hidden");
++    const next = updateGridFollow(doc,path,nested(doc),true);
++    expect(nested(next).props!.gridFollowParentColumns).toBe("true");
++    expect(nested(doc).props!.gridFollowParentColumns).toBeUndefined();
++    expect(updateGridFollow(next,path,nested(next),true)).toBe(next);
++    expect(updateGridFollow(next,path,nested(doc),false)).toBe(next);
++    expect(nested(updateGridFollow(next,path,nested(next),false)).props!.gridFollowParentColumns).toBeUndefined();
++  });
++
++  it("keeps saved intent dormant and removable if the parent changes, never enabling it by mistake", () => {
++    const doc = document();
++    const next = updateGridFollow(doc,path,nested(doc),true);
++    parent(next).children![0].props!.gap = "15px";
++    expect(gridFollowControl(next,path)).toBe("dormant");
++    expect(updateGridFollow(next,path,nested(next),true)).toBe(next);
++    expect(nested(updateGridFollow(next,path,nested(next),false)).props!.gridFollowParentColumns).toBeUndefined();
++    delete parent(next).children![0].props!.gap;
++    expect(gridFollowControl(next,path)).toBe("eligible");
++    expect(convertGrid(nested(next),"row")?.props!.gridFollowParentColumns).toBeUndefined();
++  });
++
++  it("does not use a row-only span, styled wrapper, extra sibling or mismatched template", () => {
++    for (const change of [
++      (d:Doc)=>delete parent(d).children![0].props!.gridColumnSpan,
++      (d:Doc)=>parent(d).children![0].props!.tag = "aside",
++      (d:Doc)=>parent(d).children![0].children!.push({type:"paragraph",props:{text:"Do not move"}}),
++      (d:Doc)=>nested(d).props!.gridColumns = "3",
++      (d:Doc)=>nested(d).props!["boxWidth@desktop"] = "60%",
++      (d:Doc)=>parent(d).children![1].props!.anchor = "retained-anchor",
++      (d:Doc)=>nested(d).children![1] = {type:"paragraph",props:{text:"Keep"}},
++    ]) {
++      const doc=document();
++      change(doc);
++      expect(gridFollowControl(doc,path)).toBe("unavailable");
++      expect(updateGridFollow(doc,path,nested(doc),true)).toBe(doc);
++    }
++  });
++});
+diff --git a/frontend/src/studio/gridFollow.ts b/frontend/src/studio/gridFollow.ts
+new file mode 100644
+index 0000000..2c14ad7
+--- /dev/null
++++ b/frontend/src/studio/gridFollow.ts
+@@ -0,0 +1,48 @@
++import { formatPath, getNode, parsePath, setProp, type DNode, type Doc } from "./doc";
++import { readGridPlacement } from "./gridPlacement";
++import { gridSizeOf } from "./gridShape";
++
++type FollowControl = "hidden" | "eligible" | "unavailable" | "dormant";
++const allowedBridgeProps = new Set(["gridCell", "gridColumnSpan", "gridRowSpan"]);
++const desktopBoxProps = new Set(["containerWidth", "boxWidth", "minWidth", "maxWidth",
++  "padding", "paddingLeft", "paddingRight", "paddingX", "margin", "marginLeft", "marginRight", "marginX",
++  "borderWidth", "position", "offsetLeft", "offsetRight", "advancedCss"]);
++function hasDesktopBox(node: DNode): boolean {
++  return Object.entries(node.props ?? {}).some(([key, value]) => {
++    const [base, device] = key.split("@", 2);
++    return !!value && (!device || device === "desktop") && desktopBoxProps.has(base);
++  });
++}
++
++export function gridFollowControl(doc: Doc, path: string): FollowControl {
++  const selected = getNode(doc, path), size = gridSizeOf(selected);
++  if (!selected || !size) return "hidden";
++  const wanted = selected.props?.gridFollowParentColumns === "true";
++  const unavailable = wanted ? "dormant" : "unavailable";
++  const where = parsePath(path);
++  if (!where || where.indexes.length < 3) return wanted ? "dormant" : "hidden";
++  const outer = getNode(doc, formatPath({ ...where, indexes: where.indexes.slice(0, -2) }));
++  const index = where.indexes[where.indexes.length - 2];
++  const bridge = outer?.children?.[index];
++  if (!outer || !gridSizeOf(outer) || bridge?.type !== "group" || bridge.props?.gridCell !== "true") {
++    return wanted ? "dormant" : "hidden";
++  }
++  const placement = readGridPlacement(outer);
++  const span = placement?.spans.find(slot => slot.at === index);
++  if (!span || span.columns < 2 || placement?.covered.has(index) || span.columns !== size.columns ||
++      bridge.children?.length !== 1 || bridge.children[0] !== selected ||
++      Object.keys(bridge.props ?? {}).some(key => bridge.props?.[key] !== undefined && !allowedBridgeProps.has(key)) ||
++      selected.props?.imageTextLayout || selected.props?.galleryLayout || selected.props?.pricingData ||
++      hasDesktopBox(selected) || !readGridPlacement(selected)) {
++    return unavailable;
++  }
++  return "eligible";
++}
++
++export function updateGridFollow(doc: Doc, path: string, snapshot: DNode, active: boolean): Doc {
++  const current = getNode(doc, path);
++  if (!current || current !== snapshot || !gridSizeOf(current) ||
++      active === (current.props?.gridFollowParentColumns === "true") ||
++      (active && gridFollowControl(doc, path) !== "eligible")) return doc;
++  return setProp(doc, path, "gridFollowParentColumns", active ? "true" : "");
++}
+diff --git a/frontend/src/studio/gridModel.ts b/frontend/src/studio/gridModel.ts
+index a2ef059..2b77003 100644
+--- a/frontend/src/studio/gridModel.ts
++++ b/frontend/src/studio/gridModel.ts
+@@ -36,6 +36,7 @@ export function convertGrid(node: DNode, into: "grid" | "row" | "stack" | "wrap"
+   const props = { ...node.props };
+   delete props.gridRows;
+   delete props.gridColumns;
++  delete props.gridFollowParentColumns;
+   if (into !== "grid") return { ...node, props: { ...props, layout: into }, children: (node.children ?? []).map(unmark) };
+   const existing = node.children ?? [];
+   if (existing.length > GRID_LIMIT ** 2) return null;
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 253e9f6..afa356d 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -60,6 +60,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
+ 			}
++			if node.FollowsParentGridColumns() {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "grid-follow-theme-only",
++					Message: "The Drupal theme does not install this authored nested grid or its parent-column alignment."})
++			}
+ 			if node.SpannedGridPlacement() != nil {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "grid-span-theme-only",
+ 					Message: "The Drupal theme does not install this authored grid, its cell contents or its spans."})
+diff --git a/internal/adapters/targets/html/grid_subgrid_test.go b/internal/adapters/targets/html/grid_subgrid_test.go
+new file mode 100644
+index 0000000..2eb1384
+--- /dev/null
++++ b/internal/adapters/targets/html/grid_subgrid_test.go
+@@ -0,0 +1,83 @@
++package html
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/ports"
++)
++
++func TestNestedGridFollowsOnlyEligibleParentColumns(t *testing.T) {
++	node := func(kind design.NodeType, props map[string]string, children ...design.Node) design.Node {
++		return design.Node{Type: kind, Props: props, Children: children}
++	}
++	cell := func(p map[string]string, children ...design.Node) design.Node {
++		if p == nil {
++			p = map[string]string{}
++		}
++		p["gridCell"] = "true"
++		return node(design.NodeGroup, p, children...)
++	}
++	text := func(s string) design.Node { return node(design.NodeParagraph, map[string]string{"text": s}) }
++	for _, dir := range []string{"ltr", "rtl"} {
++		for _, state := range []string{"on", "off", "dormant"} {
++			t.Run(dir+"/"+state, func(t *testing.T) {
++				childProps := map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1", "columnGap": "34px", "rowGap": "27px", "anchor": "nested"}
++				if state != "off" {
++					childProps["gridFollowParentColumns"] = "true"
++				}
++				child := node(design.NodeGroup, childProps, cell(nil, text("Nested title")), cell(nil, text("Nested price")))
++				bridge := map[string]string{"gridColumnSpan": "2"}
++				if state == "dormant" {
++					bridge["gap"] = "15px"
++				}
++				parent := node(design.NodeGroup, map[string]string{"layout": "grid", "gridColumns": "3", "gridRows": "1", "columnGap": "12px", "anchor": "parent-grid"}, cell(nil, text("Lead panel")), cell(bridge, child), cell(nil))
++				d := loadStarter(t, "simple")
++				d.Site = &design.Site{Direction: dir, Language: "en"}
++				d.Pages[0].Nodes = []design.Node{parent}
++				write := d.ForWrite()
++				if err := write.Validate(); err != nil {
++					t.Fatal(err)
++				}
++				for _, preview := range []bool{false, true} {
++					b := compile(t, ports.Source{Name: "Subgrid proof", Slug: "probe", Design: &write, Preview: preview})
++					page := string(b.Files["probe/index.html"])
++					css := string(b.Files["probe/"+Stylesheet])
++					if got := strings.Count(page, " data-grid-column-bridge"); (state == "on" && got != 1) || (state != "on" && got != 0) {
++						t.Errorf("state %s, preview %v: bridge count %d", state, preview, got)
++					}
++					if state == "on" && (!strings.Contains(css, "grid-template-columns: subgrid") || !strings.Contains(css, "column-gap: normal")) {
++						t.Error("desktop follow CSS missing")
++					}
++					if state == "off" && strings.Contains(css, "grid-template-columns: subgrid") {
++						t.Error("ordinary projects should not ship dormant CSS")
++					}
++					prev := 0
++					for _, s := range []string{"Lead panel", "Nested title", "Nested price"} {
++						at := strings.Index(page, s)
++						if at <= prev {
++							t.Fatalf("%s out of document order", s)
++						}
++						prev = at
++					}
++					if !preview {
++						if dest := os.Getenv("STUDIORA_SUBGRID_PROBE_DIR"); dest != "" {
++							for name, data := range b.Files {
++								path := filepath.Join(dest, dir, state, name)
++								if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
++									t.Fatal(err)
++								}
++								if err := os.WriteFile(path, data, 0o600); err != nil {
++									t.Fatal(err)
++								}
++							}
++						}
++					}
++				}
++			})
++		}
++	}
++}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index d09a895..4d20ae6 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -280,6 +280,9 @@ body > :not(.skip-link) + *,
+ 	elementRules(&b, t, preview)
+ 	b.WriteString(stylecss.WaveDividerCSS(".separator:where(.is-style-wave)"))
+ 	nodeRules(&b, d, preview)
++	if d.UsesSpannedGrid() && d.UsesGridFollow() {
++		b.WriteString(gridFollowColumnsCSS)
++	}
+ 	b.WriteString(stylecss.ListMarkerCSS())
+ 	b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOptions(preview).Vars.Color))
+ 	b.WriteString(stylecss.ListColumnsCSS(d))
+@@ -314,3 +317,21 @@ const gridPlacementCSS = `[data-grid-placement] > [data-grid-vacant] { display:
+   [data-grid-placement] > [data-grid-vacant] { display: block; }
+ }
+ `
++
++// Grid placement applies at the same breakpoint. On smaller widths, both
++// the bridge and its child keep their ordinary parent-independent layout.
++const gridFollowColumnsCSS = `@supports (grid-template-columns: subgrid) {
++  @media (min-width: 64rem) {
++    [data-grid-placement] > [data-grid-column-bridge] {
++      display: grid;
++      grid-template-columns: subgrid;
++      column-gap: normal;
++    }
++    [data-grid-column-bridge] > [data-studiora-grid] {
++      grid-column: 1 / -1;
++      grid-template-columns: subgrid;
++      column-gap: normal;
++    }
++  }
++}
++`
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 2981b7d..6d42223 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -485,6 +485,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
+ 		if n.Prop("gridCell") == "true" {
+ 			m += " data-grid-cell"
+ 			if position != nil {
++				if n.CanFollowGridSlot(*position) && n.Children[0].FollowsParentGridColumns() {
++					m += " data-grid-column-bridge"
++				}
+ 				style = append(style, fmt.Sprintf("--studiora-column-start:%d;--studiora-column-span:%d;--studiora-row-start:%d;--studiora-row-span:%d",
+ 					position.Column, position.Columns, position.Row, position.Rows))
+ 				if n.GridCellVacant() {
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 460fa3f..ed14e4f 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -83,6 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 		visit = func(p string, ns []design.Node) {
+ 			for i, n := range ns {
+ 				np := fmt.Sprintf("%s/%d", p, i)
++				if n.FollowsParentGridColumns() {
++					out = append(out, design.Issue{Path: np, Code: "grid-follow-stack-only", Disposition: "fallback",
++						Message: "This nested grid becomes editable stacked Groups. Following the parent grid’s desktop columns and column gap is not exported."})
++				}
+ 				if n.SpannedGridPlacement() != nil {
+ 					out = append(out, design.Issue{Path: np, Code: "grid-span-stack-only", Disposition: "fallback",
+ 						Message: "Spanned grid cells become editable Groups in a vertical stack in reading order. The desktop spans do not carry over."})
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 47d18d1..81667e8 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -14,7 +14,11 @@ const EditorTraySchemaVersion = 2
+ // editors that cannot preserve those placements during a transaction.
+ const GridPlacementSchemaVersion = 3
+ 
+-const MaxReadableSchemaVersion = GridPlacementSchemaVersion
++// GridFollowSchemaVersion preserves a nested grid's opt-in even when
++// changes in its surrounding layout make it temporarily inactive.
++const GridFollowSchemaVersion = 4
++
++const MaxReadableSchemaVersion = GridFollowSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -35,10 +39,12 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
+-	if d.Schema >= GridPlacementSchemaVersion {
++	if d.Schema >= GridFollowSchemaVersion {
+ 		return d
+ 	}
+-	if d.hasExplicitGridPlacement() {
++	if d.usesGridFollow(true) {
++		d.Schema = GridFollowSchemaVersion
++	} else if d.Schema == GridPlacementSchemaVersion || d.hasExplicitGridPlacement() {
+ 		d.Schema = GridPlacementSchemaVersion
+ 	} else if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
+ 		d.Schema = EditorTraySchemaVersion
+@@ -53,6 +59,9 @@ func (d Document) ForWrite() Document {
+ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
++	if d.Schema == GridFollowSchemaVersion && hadPrivateSections && !d.usesGridFollow(false) {
++		d.Schema = GridPlacementSchemaVersion
++	}
+ 	if d.Schema == EditorTraySchemaVersion ||
+ 		(d.Schema == GridPlacementSchemaVersion && hadPrivateSections && !d.hasExplicitGridPlacement()) {
+ 		d.Schema = SchemaVersion
+diff --git a/internal/domain/design/grid.go b/internal/domain/design/grid.go
+index 0cf9f11..78c8e4d 100644
+--- a/internal/domain/design/grid.go
++++ b/internal/domain/design/grid.go
+@@ -21,6 +21,14 @@ func (n Node) GridSize() (columns, rows int, ok bool) {
+ }
+ 
+ func (v *validator) grid(path string, n Node) {
++	if n.Prop("gridFollowParentColumns") != "" {
++		if _, _, ok := n.GridSize(); !ok {
++			v.add(path, "following parent columns belongs only to a grid")
++		}
++		if v.doc.Schema < GridFollowSchemaVersion {
++			v.add(path, "following parent columns requires schema %d", GridFollowSchemaVersion)
++		}
++	}
+ 	if n.hasExplicitGridSpan() {
+ 		if !v.parentGrid || n.Prop("gridCell") != "true" {
+ 			v.add(path, "grid geometry belongs only to a marked cell inside a grid")
+diff --git a/internal/domain/design/grid_subgrid.go b/internal/domain/design/grid_subgrid.go
+new file mode 100644
+index 0000000..ba86aae
+--- /dev/null
++++ b/internal/domain/design/grid_subgrid.go
+@@ -0,0 +1,69 @@
++package design
++
++import "strings"
++
++// CanBridgeGridColumns reports whether a normal cell wrapper can forward a
++// validated multi-column placement to one direct nested grid.
++func (n Node) CanBridgeGridColumns(index int) bool {
++	slots := n.SpannedGridPlacement()
++	if index < 0 || index >= len(slots) {
++		return false
++	}
++	return n.Children[index].CanFollowGridSlot(slots[index])
++}
++
++// CanFollowGridSlot accepts a slot already projected by SpannedGridPlacement,
++// so renderers can reuse the validated placement for the entire parent grid.
++func (n Node) CanFollowGridSlot(slot GridSlot) bool {
++	if slot.Covered || slot.Columns < 2 || n.Type != NodeGroup || n.Prop("gridCell") != "true" || len(n.Children) != 1 {
++		return false
++	}
++	for key := range n.Props {
++		switch key {
++		case "gridCell", "gridColumnSpan", "gridRowSpan":
++		default:
++			return false
++		}
++	}
++	child := n.Children[0]
++	columns, _, ok := child.GridSize()
++	if !ok || columns != slot.Columns || child.Prop("imageTextLayout") != "" ||
++		child.Prop("galleryLayout") != "" || child.Prop("pricingData") != "" || !child.allowsGridFollowBox() {
++		return false
++	}
++	_, err := child.GridPlacement()
++	return err == nil
++}
++
++// Inherited tracks need an intact desktop inline box. A styled nested
++// grid stays independent rather than silently ignoring its authored geometry.
++func (n Node) allowsGridFollowBox() bool {
++	for key, value := range n.Props {
++		base, device, _ := strings.Cut(key, "@")
++		if value == "" || (device != "" && device != "desktop") {
++			continue
++		}
++		switch base {
++		case "containerWidth", "boxWidth", "minWidth", "maxWidth",
++			"padding", "paddingLeft", "paddingRight", "paddingX",
++			"margin", "marginLeft", "marginRight", "marginX",
++			"borderWidth", "position", "offsetLeft", "offsetRight", "advancedCss":
++			return false
++		}
++	}
++	return true
++}
++
++// FollowsParentGridColumns reports saved intent, not current eligibility.
++func (n Node) FollowsParentGridColumns() bool {
++	return n.Prop("gridFollowParentColumns") == "true"
++}
++
++func (d Document) usesGridFollow(includePrivate bool) bool {
++	return d.anyGridNode(Node.FollowsParentGridColumns, includePrivate)
++}
++
++// UsesGridFollow checks for authored nested-grid follow intent in rendered scopes.
++func (d Document) UsesGridFollow() bool {
++	return d.Schema >= GridFollowSchemaVersion && d.usesGridFollow(false)
++}
+diff --git a/internal/domain/design/grid_subgrid_test.go b/internal/domain/design/grid_subgrid_test.go
+new file mode 100644
+index 0000000..0dcc8e1
+--- /dev/null
++++ b/internal/domain/design/grid_subgrid_test.go
+@@ -0,0 +1,91 @@
++package design
++
++import "testing"
++
++func TestGridColumnBridgeEligibility(t *testing.T) {
++	for _, tc := range []struct {
++		name   string
++		mutate func(*Node)
++		ok     bool
++	}{
++		{"sole matching nested grid", func(*Node) {}, true},
++		{"desktop sizing stays untouched", func(n *Node) { n.Children[0].Children[0].Props["boxWidth@desktop"] = "60%" }, false},
++		{"phone-specific sizing stays compatible", func(n *Node) { n.Children[0].Children[0].Props["paddingX@mobile"] = "6px" }, true},
++		{"mismatched columns", func(n *Node) { n.Children[0].Children[0].Props["gridColumns"] = "3" }, false},
++		{"another child would change layout", func(n *Node) { n.Children[0].Children = append(n.Children[0].Children, Node{Type: NodeParagraph}) }, false},
++		{"custom wrapper spacing", func(n *Node) { n.Children[0].Props["gap"] = "4rem" }, false},
++		{"custom semantic bridge wrapper", func(n *Node) { n.Children[0].Props["tag"] = "aside" }, false},
++		{"only one parent track", func(n *Node) { delete(n.Children[0].Props, "gridColumnSpan") }, false},
++		{"invalid initial placement", func(n *Node) { n.Children[1].Props["ariaLabel"] = "Occupied" }, false},
++		{"malformed nested slot", func(n *Node) { n.Children[0].Children[0].Children[1] = Node{Type: NodeParagraph} }, false},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			cell := func() Node { return Node{Type: NodeGroup, Props: map[string]string{"gridCell": "true"}} }
++			grid := func(cols string, cells ...Node) Node {
++				return Node{Type: NodeGroup, Props: map[string]string{"layout": "grid", "gridColumns": cols, "gridRows": "1"}, Children: cells}
++			}
++			parent := grid("3", cell(), cell(), cell())
++			parent.Children[0].Props["gridColumnSpan"] = "2"
++			parent.Children[0].Children = []Node{grid("2", cell(), cell())}
++			tc.mutate(&parent)
++			if got := parent.CanBridgeGridColumns(0); got != tc.ok {
++				t.Fatalf("eligible = %v, expected %v", got, tc.ok)
++			}
++			for _, i := range []int{-1, 1, 2, 3} {
++				if parent.CanBridgeGridColumns(i) {
++					t.Fatalf("slot %d erroneously eligible", i)
++				}
++			}
++		})
++	}
++}
++
++func requestedSubgrid() Node {
++	grid := fixtureGridSlots("2", "1", blankGridSlot(), blankGridSlot())
++	grid.Props["gridFollowParentColumns"] = "true"
++	return grid
++}
++
++func TestGridFollowIntentIsProtectedEvenWhenDormant(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, requestedSubgrid())
++	if d.Validate() == nil {
++		t.Fatal("version one accepted newer grid intent")
++	}
++	d = d.ForWrite()
++	if d.Schema != 4 || d.CheckReadableSchema() != nil || d.Validate() != nil {
++		t.Fatalf("dormant intent should be recoverable in schema four: %d, %v", d.Schema, d.Validate())
++	}
++	if p := d.PublishedDesign(); p.Schema != 4 || p.Validate() != nil {
++		t.Fatalf("public dormant intent changed version or is invalid: %d, %v", p.Schema, p.Validate())
++	}
++	grid := &d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1]
++	grid.Props["gridFollowParentColumns"] = "on"
++	if d.Validate() == nil {
++		t.Fatal("accepted arbitrary opt-in value")
++	}
++	grid.Props["gridFollowParentColumns"] = "true"
++	delete(grid.Props, "layout")
++	delete(grid.Props, "gridColumns")
++	delete(grid.Props, "gridRows")
++	grid.Children = nil
++	if d.Validate() == nil {
++		t.Fatal("accepted grid intent on a non-grid group")
++	}
++	delete(grid.Props, "gridFollowParentColumns")
++	if d.ForWrite().Schema != 4 {
++		t.Fatal("removing the option lowered the protected project schema")
++	}
++}
++
++func TestGridFollowIntentInTrayDoesNotChangePublicVersion(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, gridWithGeometryForSchemaTests())
++	d.EditorTray = []HeldSectionContent{{ID: "subgrid-held", PageID: d.Pages[0].ID,
++		Body: Node{Type: NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []Node{requestedSubgrid()}}}}
++	d = d.ForWrite()
++	p := d.PublishedDesign()
++	if d.Schema != 4 || d.Validate() != nil || p.Schema != 3 || p.Validate() != nil || len(p.EditorTray) != 0 || len(d.EditorTray) != 1 {
++		t.Fatalf("private intent and public geometry not separated: private %d %v; public %d %v", d.Schema, d.Validate(), p.Schema, p.Validate())
++	}
++}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index f7a5809..9a9a707 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -106,25 +106,26 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell", "gridColumnSpan", "gridRowSpan"}, Allowed: map[string][]string{
+-		"imageTextLayout":    imageTextLayouts,
+-		"imageTextTreatment": imageTextBehindOptions["imageTextTreatment"],
+-		"imageTextOpacity":   imageTextBehindOptions["imageTextOpacity"],
+-		"imageTextSide":      imageTextBehindOptions["imageTextSide"],
+-		"imageTextFocal":     imageTextBehindOptions["imageTextFocal"],
+-		"sectionCategory":    sectionCategories,
+-		"sectionFrame":       sectionFrames,
+-		"sectionSlot":        sectionSlots,
+-		"faqMode":            {"", "single", "multiple"},
+-		"galleryLayout":      galleryLayouts,
+-		"imageTextBleed":     {"", "true"},
+-		"imageTextRole":      {"", "media", "copy"},
+-		"tag":                {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+-		"layout":             {"", "stack", "row", "constrained", "grid", "wrap"},
+-		"gridCell":           {"", "true"},
+-		"justify":            {"", "start", "center", "end", "space-between"},
+-		"alignItems":         alignItemsValues,
+-		"containerWidth":     containerWidthValues,
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
++		"imageTextLayout":         imageTextLayouts,
++		"imageTextTreatment":      imageTextBehindOptions["imageTextTreatment"],
++		"imageTextOpacity":        imageTextBehindOptions["imageTextOpacity"],
++		"imageTextSide":           imageTextBehindOptions["imageTextSide"],
++		"imageTextFocal":          imageTextBehindOptions["imageTextFocal"],
++		"sectionCategory":         sectionCategories,
++		"sectionFrame":            sectionFrames,
++		"sectionSlot":             sectionSlots,
++		"faqMode":                 {"", "single", "multiple"},
++		"galleryLayout":           galleryLayouts,
++		"imageTextBleed":          {"", "true"},
++		"imageTextRole":           {"", "media", "copy"},
++		"tag":                     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
++		"layout":                  {"", "stack", "row", "constrained", "grid", "wrap"},
++		"gridCell":                {"", "true"},
++		"gridFollowParentColumns": {"", "true"},
++		"justify":                 {"", "start", "center", "end", "space-between"},
++		"alignItems":              alignItemsValues,
++		"containerWidth":          containerWidthValues,
+ 	}},
+ 	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs", "scroll"}}},
+ 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 0ac64e4..b25e7f3 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index ec8e51a..076447e 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -366,6 +366,7 @@ func portableContent(d *design.Document) []string {
+ 		dividerFixture(),
+ 		gridFixture(),
+ 		spannedGridFixture(),
++		followGridFixture(),
+ 		nestedListFixture(),
+ 		opticalListFixture(),
+ 		balancedListFixture(),
+diff --git a/tests/fresh/grid_fixture_test.go b/tests/fresh/grid_fixture_test.go
+index 7b9cbfa..539efe4 100644
+--- a/tests/fresh/grid_fixture_test.go
++++ b/tests/fresh/grid_fixture_test.go
+@@ -32,3 +32,16 @@ func spannedGridFixture() design.Node {
+ 		"anchor": "fresh-spanned-grid", "layout": "grid", "gridColumns": "3", "gridRows": "2", "rowGap": "18px",
+ 	}, Children: cells}
+ }
++
++func followGridFixture() design.Node {
++	group := func(props map[string]string, children ...design.Node) design.Node {
++		return design.Node{Type: design.NodeGroup, Props: props, Children: children}
++	}
++	cell := func(text string) design.Node {
++		return group(map[string]string{"gridCell": "true"}, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": text}})
++	}
++	nested := group(map[string]string{"anchor": "fresh-follow-grid", "layout": "grid", "gridColumns": "2", "gridRows": "1", "gridFollowParentColumns": "true", "rowGap": "24px"},
++		cell("Nested native title"), cell("Nested native price"))
++	return group(map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1"},
++		group(map[string]string{"gridCell": "true", "gridColumnSpan": "2"}, nested), group(map[string]string{"gridCell": "true"}))
++}
+diff --git a/tests/fresh/woocommerce.sh b/tests/fresh/woocommerce.sh
+index e363f14..3207a74 100644
+--- a/tests/fresh/woocommerce.sh
++++ b/tests/fresh/woocommerce.sh
+@@ -77,6 +77,9 @@ pass "WooCommerce renders native Grid Groups in reading order"
+ [[ $single == *'id="fresh-spanned-grid"'*'Spanned native lead'*'Spanned native middle'*'Spanned native tail'* ]] ||
+   fail "WooCommerce lost authored content or reading order in the stacked grid-span fallback"
+ pass "WooCommerce renders the grid-span fallback in reading order"
++[[ $single == *'id="fresh-follow-grid"'*'Nested native title'*'Nested native price'* ]] ||
++  fail "WooCommerce lost the nested native stack or its reading order"
++pass "WooCommerce renders the nested grid as ordered editable-content markup"
+ [[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
+   fail "WooCommerce lost the nested list content or its reading order"
+ pass "WooCommerce renders native nested lists in reading order"
+diff --git a/tests/fresh/woocommerce_test.go b/tests/fresh/woocommerce_test.go
+index 45ecc16..a6d892f 100644
+--- a/tests/fresh/woocommerce_test.go
++++ b/tests/fresh/woocommerce_test.go
+@@ -44,6 +44,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
+ 			dividerFixture(),
+ 			gridFixture(),
+ 			spannedGridFixture(),
++			followGridFixture(),
+ 			nestedListFixture(),
+ 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+ 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
+diff --git a/tests/targetcoverage/grid_follow_test.go b/tests/targetcoverage/grid_follow_test.go
+new file mode 100644
+index 0000000..5ed41c6
+--- /dev/null
++++ b/tests/targetcoverage/grid_follow_test.go
+@@ -0,0 +1,66 @@
++package targetcoverage
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++func TestNestedGridFollowCompatibilityMatchesOutput(t *testing.T) {
++	cell := func(p map[string]string, children ...design.Node) design.Node {
++		if p == nil {
++			p = map[string]string{}
++		}
++		p["gridCell"] = "true"
++		return design.Node{Type: design.NodeGroup, Props: p, Children: children}
++	}
++	text := func(s string) design.Node {
++		return design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": s}}
++	}
++	child := design.Node{Type: design.NodeGroup, Props: map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1", "gridFollowParentColumns": "true"},
++		Children: []design.Node{cell(nil, text("Nested title proof")), cell(nil, text("Nested price proof"))}}
++	outer := design.Node{Type: design.NodeGroup, Props: map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1"},
++		Children: []design.Node{cell(map[string]string{"gridColumnSpan": "2"}, child), cell(nil)}}
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			src.Design.Pages[0].Nodes = []design.Node{outer}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			if id != "html" {
++				matched := false
++				for _, i := range target.Compatibility(src) {
++					if i.Path == "page:home/0/0/0" && ((isWordPressGridTarget(id) && i.Code == "grid-follow-stack-only" && i.Disposition == "fallback") ||
++						(id == "drupal" && i.Code == "grid-follow-theme-only" && i.Disposition == "omitted")) {
++						matched = true
++					}
++				}
++				if !matched {
++					t.Error("missing nested follow compatibility explanation at its authoring path")
++				}
++			}
++			got := compile(t, target, src)
++			if id == "drupal" {
++				for k, v := range got.files {
++					if strings.Contains(string(v), "Nested title proof") {
++						t.Errorf("theme-only archive contains page content: %s", k)
++					}
++				}
++				return
++			}
++			out := compiledPage(t, target, got, src.Slug)
++			first, last := strings.Index(out, "Nested title proof"), strings.Index(out, "Nested price proof")
++			if first < 0 || last <= first {
++				t.Fatal("nested heading and price did not remain in source order")
++			}
++			if id == "html" && !strings.Contains(out, "data-grid-column-bridge") {
++				t.Error("actual HTML did not enable the desktop bridge")
++			}
++			if isWordPressGridTarget(id) && (!strings.Contains(out, `"orientation":"vertical"`) || strings.Contains(out, "data-grid-column-bridge")) {
++				t.Error("WordPress/Woo fallback does not preserve native stack markup")
++			}
++		})
++	}
++}
