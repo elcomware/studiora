@@ -62,6 +62,21 @@ import { inlineTextTypes } from "./TextWriting";
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const DownloadPicker = lazy(() => import("./DownloadPicker"));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
+const containerWidthCopy = {
+  en: {
+    fill: "Fill parent",
+    root: "Uses the available page width. Put a Content-width group inside to keep text readable.",
+    nested: "Fills this parent, not the whole canvas. For edge-to-edge, select the outermost container in Structure and choose Full width.",
+    other: "Fills the surrounding container in this template or part.",
+  },
+  fr: {
+    fill: "Remplir le parent",
+    root: "Utilise la largeur disponible de la page. Pour garder le texte lisible, insérez un groupe de largeur Contenu.",
+    nested: "Remplit le bloc parent, pas tout le canevas. Pour aller jusqu’aux bords, sélectionnez le conteneur extérieur dans Structure et choisissez Pleine largeur.",
+    other: "Remplit le conteneur parent dans ce modèle ou cet élément réutilisable.",
+  },
+} as const;
+
 
 export default function NodeInspector(props: {
   projectDir: string;
@@ -192,6 +207,8 @@ export default function NodeInspector(props: {
       }}
     />
   );
+  const outerPageContainer = p?.scope === "page" && p.indexes.length === 1;
+  const widthCopy = containerWidthCopy[locale];
   const widthPresets = (node.type === "group" || node.type === "columns") && (
     <div className="field">
       <label htmlFor={`${id}-container-width`}>{text("inspector.containerWidth")}</label>
@@ -201,11 +218,11 @@ export default function NodeInspector(props: {
         <option value="">{text("inspector.widthDefault")}</option>
         <option value="content">{text("inspector.widthContent")}</option>
         <option value="wide">{text("inspector.widthWide")}</option>
-        <option value="full">{text("inspector.widthFull")}</option>
+        <option value="full">{outerPageContainer ? text("inspector.widthFull") : widthCopy.fill}</option>
       </select>
-      <p id={`${id}-container-width-help`} className="muted small">{text(
-        node.props?.containerWidth === "full" ? "inspector.widthFullHelp" : "inspector.widthPresetHelp"
-      )}</p>
+      <p id={`${id}-container-width-help`} className="muted small">{node.props?.containerWidth === "full"
+        ? outerPageContainer ? widthCopy.root : p?.scope === "page" ? widthCopy.nested : widthCopy.other
+        : text("inspector.widthPresetHelp")}</p>
     </div>
   );
   const chooseRowLayout = (layout: string) => {
