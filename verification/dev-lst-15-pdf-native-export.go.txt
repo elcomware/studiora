@@ -1,0 +1,63 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"studiora/internal/adapters/archive"
+	statichtml "studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+func must(e error) {
+	if e != nil {
+		panic(e)
+	}
+}
+func main() {
+	dir := os.Args[1]
+	must(os.MkdirAll(dir, 0755))
+	enc, e := os.ReadFile("internal/application/studio/testdata/managed-download.pdf.b64")
+	must(e)
+	pdf, e := base64.StdEncoding.DecodeString(strings.TrimSpace(string(enc)))
+	must(e)
+	var designDoc design.Document
+	raw, e := starters.Designs.ReadFile("designs/simple.json")
+	must(e)
+	must(json.Unmarshal(raw, &designDoc))
+	designDoc.Pages[0].Nodes = []design.Node{
+		{Type: design.NodeHeading, Props: map[string]string{"text": "Exact managed PDF import proof", "level": "2"}},
+		{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["guide.pdf"]`}},
+	}
+	d := designDoc.ForWrite()
+	meta := ports.MediaInfo{Size: int64(len(pdf)), Modified: time.Date(2026, 12, 17, 6, 30, 0, 0, time.UTC)}
+	source := ports.Source{Design: &d, Slug: "pdf-probe", Kind: project.KindSite, Version: "0.1.0", Year: 2026, DownloadMetadata: map[string]ports.MediaInfo{"guide.pdf": meta, "unselected.pdf": meta}}
+	for _, target := range []ports.Target{statichtml.Target{}, wordpress.Target{}} {
+		bundles, e := target.Compile(source)
+		must(e)
+		for _, b := range bundles {
+			b.OpenMedia = func(_ context.Context, name string) (io.ReadCloser, error) {
+				if name != export.DownloadMediaPrefix+"guide.pdf" {
+					return nil, fmt.Errorf("unselected media opened: %s", name)
+				}
+				return io.NopCloser(bytes.NewReader(pdf)), nil
+			}
+			_, e := (archive.Zip{}).Zip(context.Background(), b, filepath.Join(dir, target.Info().ID+"-"+string(b.Kind)+".zip"))
+			must(e)
+		}
+	}
+	fmt.Println("Generated private fixture only:", d.Schema)
+}

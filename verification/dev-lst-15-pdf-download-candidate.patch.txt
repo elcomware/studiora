@@ -1,0 +1,667 @@
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 9ecafe4677fd825c69b8e3c5493117849d7680aa..4057d623db49e5846f98ea17b3c20c1ecdbb5a19 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -731,15 +731,17 @@ unordered lists may retain numbering preferences without rendering them.
+ WordPress/WooCommerce use nested editable core List/List Item blocks,
+ including native numbering; Drupal reports the authored list as omitted.
+ 
+-### Explicit download lists (schema 10)
++### Explicit download lists (schema 10; selected PDF uses schema 13)
+ 
+ The typed `download-list` node is a leaf and stores an ordered JSON array
+ string as `downloadSelection`. An absent or empty selection publishes
+ nothing. Each choice is a canonical flat key for the separate project's
+ `design/downloads` catalog; it is not an ordinary asset, URL, folder
+-selector, wildcard or path. This slice accepts PNG and JPEG only.
+-Existing designs and regular asset exports keep their behavior. Schema
+-10 is retained after first use even if the last list is removed.
++selector, wildcard or path. This slice accepts PNG and JPEG images and
++standard PDFs as downloads. Existing image selections still use schema 10;
++a PDF selection opts in to schema 13. The stored version remains sticky
++after a list is removed. Uploading a private PDF without selecting it does
++not upgrade the design. Ordinary image/font/video assets still reject PDF.
+ 
+ Static export attaches only selections actually rendered on included
+ pages or used layout regions, and supplies native links to the emitted
+@@ -753,5 +755,7 @@ snapshot; it is not the publication timestamp or the archive member date,
+ and changes in an installed CMS do not update the Studiora project.
+ 
+ The storage boundary refuses links, verifies the captured file metadata,
+-validates each bounded selected raster before publication, and does not
+-make public a file merely because it was uploaded.
++checks each bounded selected file again before publication, and does not
++make public a file merely because it was uploaded. PDF framing is checked
++without parsing its streams or rendering it in Studio. This is a format
++check, not sanitization. Archive entries keep the selected file's bytes.
+diff --git a/frontend/e2e/download-pdf.spec.ts b/frontend/e2e/download-pdf.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ac75fc684ace0d6e6355c1866e2996c05d39d18
+--- /dev/null
++++ b/frontend/e2e/download-pdf.spec.ts
+@@ -0,0 +1,57 @@
++import { expect, test } from "@playwright/test";
++import { readFileSync } from "node:fs";
++import { createProject } from "./fixtures/create-project";
++import type { Doc } from "../src/studio/doc";
++
++const pdf = Buffer.from(readFileSync(new URL("./fixtures/managed-download.pdf.b64", import.meta.url), "utf8"), "base64");
++
++test("keeps a PDF private until chosen and downloads the exact published bytes", async ({page,browser,baseURL}) => {
++  await page.goto("/");
++  await createProject(page,"PDF download proof");
++  const id=new URL(page.url()).searchParams.get("studio");
++  const rpc=async(method:string,...args:unknown[])=>{
++    const hash=[...`studiora/internal/presentation/desktop.API.${method}`].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
++    const result=await page.request.post(`/call/${hash}`,{data:[id,...args]});expect(result.ok()).toBe(true);return result.json();
++  };
++  await page.getByRole("tab",{name:"Elements",exact:true}).click();
++  await page.getByRole("button",{name:"Add Download list",exact:true}).click();
++  const inspector=page.getByRole("complementary",{name:"Inspector"});
++  await inspector.getByRole("tab",{name:"Content",exact:true}).click();
++  await expect.poll(async()=>(await rpc("LoadWorkspace")).design.schema).toBe(10);
++  await inspector.getByRole("button",{name:"Choose downloads"}).click();
++  const dialog=page.getByRole("dialog",{name:"Choose downloads"});
++  await expect(dialog.getByRole("button",{name:"Upload PNG, JPEG or PDF"})).toBeEnabled();
++  const file=dialog.locator('input[type="file"]');
++  await file.setInputFiles({name:"Guide.pdf",mimeType:"application/pdf",buffer:pdf});
++  const guide=dialog.getByRole("checkbox",{name:"guide.pdf",exact:true});
++  await expect(guide).not.toBeChecked();
++  await file.setInputFiles({name:"Unselected.pdf",mimeType:"application/pdf",buffer:pdf});
++  await expect(dialog.getByRole("checkbox",{name:"unselected.pdf",exact:true})).not.toBeChecked();
++  const before:Doc=(await rpc("LoadWorkspace")).design;
++  expect(before.schema).toBe(10);
++  await guide.check();
++  await dialog.getByRole("button",{name:"Apply selection"}).click();
++  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const list=canvas.locator(".studiora-download-list");
++  await expect(list).toContainText("guide.pdf");
++  await expect(list).toContainText("PDF");
++  await expect(list.getByRole("link")).toHaveCount(0);
++  await expect(list).not.toContainText("unselected.pdf");
++  await expect.poll(async()=>(await rpc("LoadWorkspace")).design.schema).toBe(13);
++  await page.reload();
++  await expect(list).toContainText("guide.pdf");
++  expect((await rpc("ExportAs","html")).artifacts).toHaveLength(1);
++  const guest=await browser.newContext({baseURL,javaScriptEnabled:false,acceptDownloads:true});
++  try{
++    const exported=await guest.newPage();
++    await exported.goto("/__e2e__/download-pdf/");
++    const link=exported.getByRole("link",{name:"guide.pdf",exact:true});
++    await expect(link).toHaveAttribute("href","downloads/guide.pdf");
++    const [download]=await Promise.all([exported.waitForEvent("download"),link.press("Enter")]);
++    expect(download.suggestedFilename()).toBe("guide.pdf");
++    const stream=await download.createReadStream();const chunks=[];
++    for await(const chunk of stream!) chunks.push(chunk);
++    expect(Buffer.concat(chunks)).toEqual(pdf);
++    expect((await guest.request.get("/__e2e__/download-pdf/downloads/unselected.pdf")).status()).toBe(404);
++  }finally{await guest.close();}
++});
+diff --git a/frontend/e2e/fixtures/managed-download.pdf.b64 b/frontend/e2e/fixtures/managed-download.pdf.b64
+new file mode 100644
+index 0000000000000000000000000000000000000000..141e84235b2ddaef879457cdb1b2ea2079eda8c5
+--- /dev/null
++++ b/frontend/e2e/fixtures/managed-download.pdf.b64
+@@ -0,0 +1 @@
++JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAyODAgMTc1XSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA1IDAgUiA+PiA+PiAvQ29udGVudHMgNCAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1NSA+PgpzdHJlYW0KQlQgL0YxIDE0IFRmIDQ4IDEwNSBUZCAoU3R1ZGlvcmEgZG93bmxvYWQgcHJvb2YpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzQ1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDE1CiUlRU9GCg==
+diff --git a/frontend/src/studio/DownloadPicker.tsx b/frontend/src/studio/DownloadPicker.tsx
+index 9cd32df302d7c40bd61e30e6cacc76f0f87334b5..4b05f80897ba47ef39f07ceaf28ac089d70a32e9 100644
+--- a/frontend/src/studio/DownloadPicker.tsx
++++ b/frontend/src/studio/DownloadPicker.tsx
+@@ -9,19 +9,19 @@ import "./download-picker.css";
+ const copy = {
+   en: {
+     title: "Choose downloads", hint: "Files stay in this project. Only selected files on published pages are included in exports.",
+-    upload: "Upload PNG or JPEG", limit: "Up to 5 MiB per file. You can select up to 32 files.",
++    upload: "Upload PNG, JPEG or PDF", limit: "Up to 5 MiB per file. You can select up to 32 files.",
+     loading: "Loading project files…", empty: "No files stored yet.",
+     apply: "Apply selection", unavailable: "File not found in this project",
+-    upper: "Move up", lower: "Move down", invalid: "Choose a PNG or JPEG up to 5 MiB.",
++    upper: "Move up", lower: "Move down", invalid: "Choose a PNG, JPEG or PDF up to 5 MiB.",
+     mismatch: "This list changed. Close and reopen the picker.",
+     bytes: "bytes", modified: "Modified", stored: "Project downloads", retry: "Retry",
+   },
+   fr: {
+     title: "Choisir les téléchargements", hint: "Les fichiers restent dans ce projet. Seuls les fichiers sélectionnés sur les pages publiées sont exportés.",
+-    upload: "Importer un PNG ou JPEG", limit: "Jusqu’à 5 Mio par fichier. Vous pouvez sélectionner jusqu’à 32 fichiers.",
++    upload: "Importer un PNG, JPEG ou PDF", limit: "Jusqu’à 5 Mio par fichier. Vous pouvez sélectionner jusqu’à 32 fichiers.",
+     loading: "Chargement des fichiers du projet…", empty: "Aucun fichier stocké.",
+     apply: "Appliquer la sélection", unavailable: "Fichier introuvable dans ce projet",
+-    upper: "Déplacer vers le haut", lower: "Déplacer vers le bas", invalid: "Choisissez un fichier PNG ou JPEG de 5 Mio maximum.",
++    upper: "Déplacer vers le haut", lower: "Déplacer vers le bas", invalid: "Choisissez un fichier PNG, JPEG ou PDF de 5 Mio maximum.",
+     mismatch: "Cette liste a changé. Fermez puis rouvrez la fenêtre.",
+     bytes: "octets", modified: "Modifié", stored: "Téléchargements du projet", retry: "Réessayer",
+   },
+@@ -59,7 +59,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
+ 
+   const upload = async (file: File | undefined) => {
+     if (!file || uploading) return;
+-    if (!/\.(?:png|jpe?g)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
++    if (!/\.(?:png|jpe?g|pdf)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+       setError(c.invalid);
+       return;
+     }
+@@ -92,7 +92,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
+       }}>{c.apply}</button>
+     </>}>
+     <div className="download-picker-toolbar">
+-      <input ref={input} type="file" accept=".png,.jpg,.jpeg" hidden onChange={event => {
++      <input ref={input} type="file" accept=".png,.jpg,.jpeg,.pdf" hidden onChange={event => {
+         const file = event.currentTarget.files?.[0];
+         event.currentTarget.value = "";
+         void upload(file);
+@@ -110,7 +110,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
+       {ordered.map(name => {
+         const file = files.get(name), position = selected.indexOf(name), checked = position >= 0;
+         const timestamp = file && new Date(String(file.modified));
+-        const format = file?.mime === "image/jpeg" ? "JPEG" : "PNG";
++        const format = file?.mime === "application/pdf" ? "PDF" : file?.mime === "image/jpeg" ? "JPEG" : "PNG";
+         return <li key={name} className="download-picker-row">
+           <label className="download-picker-choice">
+             <input type="checkbox" aria-label={name} checked={checked}
+diff --git a/internal/adapters/fsstore/download_media_test.go b/internal/adapters/fsstore/download_media_test.go
+index 8fd9fde3f4352043574d88b48571787f87661e83..875eef2076f8327cbaff5adb946c12036311b9d4 100644
+--- a/internal/adapters/fsstore/download_media_test.go
++++ b/internal/adapters/fsstore/download_media_test.go
+@@ -26,7 +26,7 @@ func downloadFixture(t *testing.T) (project.Layout, *Store, string) {
+ 			t.Fatal(err)
+ 		}
+ 	}
+-	for p, v := range map[string]string{filepath.Join(dir, "map.png"): "download", filepath.Join(dir, "bad.pdf"): "invalid", filepath.Join(dir, "nested", "not-selected.png"): "not a catalog entry", filepath.Join(l.Assets(), "map.png"): "legacy image"} {
++	for p, v := range map[string]string{filepath.Join(dir, "map.png"): "download", filepath.Join(dir, "bad.bin"): "invalid", filepath.Join(dir, "nested", "not-selected.png"): "not a catalog entry", filepath.Join(l.Assets(), "map.png"): "legacy image"} {
+ 		if err := os.WriteFile(p, []byte(v), 0600); err != nil {
+ 			t.Fatal(err)
+ 		}
+@@ -47,7 +47,7 @@ func TestDownloadInventoryAndLegacyAssetsRemainSeparate(t *testing.T) {
+ 	if err != nil || len(a) != 1 || a["map.png"].Size != 12 {
+ 		t.Fatalf("ordinary assets=%+v err=%v", a, err)
+ 	}
+-	for _, name := range []string{"bad.pdf", "alias.png", "nested/not-selected.png", "../assets/map.png", "missing.png"} {
++	for _, name := range []string{"bad.bin", "alias.png", "nested/not-selected.png", "../assets/map.png", "missing.png"} {
+ 		if f, err := s.OpenDownloadMedia(t.Context(), l, name, d["map.png"]); !errors.Is(err, fs.ErrNotExist) {
+ 			if f != nil {
+ 				f.Close()
+diff --git a/internal/adapters/targets/html/downloads.go b/internal/adapters/targets/html/downloads.go
+index bdda26ab61263f729b087c98f50989fb6c95619f..e6f49437c700aad4f285beb96a2fda641e5834f6 100644
+--- a/internal/adapters/targets/html/downloads.go
++++ b/internal/adapters/targets/html/downloads.go
+@@ -9,6 +9,8 @@ import (
+ 
+ const downloadFileIcon = `<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 17l3-4 2 2 2-3 2 5z"/></svg>`
+ 
++const downloadDocumentIcon = `<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8"/></svg>`
++
+ func (r *renderer) downloadList(n design.Node, attrs, style string) {
+ 	names, err := n.DownloadSelection()
+ 	if err != nil || len(names) == 0 {
+@@ -28,7 +30,11 @@ func (r *renderer) downloadList(n design.Node, attrs, style string) {
+ 			}
+ 			continue
+ 		}
+-		r.w("<li>%s ", downloadFileIcon)
++		icon := downloadFileIcon
++		if path.Ext(name) == ".pdf" {
++			icon = downloadDocumentIcon
++		}
++		r.w("<li>%s ", icon)
+ 		if r.src.Preview {
+ 			r.w("<span>%s</span>", esc(name))
+ 		} else {
+diff --git a/internal/application/studio/assets.go b/internal/application/studio/assets.go
+index 46dae3a60304751abd8cac03244fe5448481af1e..aa724541d39393971a19f20ee1287b02066567ee 100644
+--- a/internal/application/studio/assets.go
++++ b/internal/application/studio/assets.go
+@@ -87,13 +87,19 @@ var (
+ // ("My Logo.PNG" → "my-logo.png"), unique among taken.
+ func AssetName(name string, taken []string) (string, error) {
+ 	base := strings.ToLower(path.Base(strings.ReplaceAll(name, `\`, "/")))
+-	ext := path.Ext(base)
+ 	if assetKind(base) == "" {
+ 		return "", ErrAssetType
+ 	}
++	return assetStorageKey(base, "image", taken), nil
++}
++
++// assetStorageKey only normalizes a prevalidated lowercase basename; callers
++// keep separate format allowlists for ordinary assets and private downloads.
++func assetStorageKey(base, fallback string, taken []string) string {
++	ext := path.Ext(base)
+ 	stem := strings.Trim(unsafeChars.ReplaceAllString(strings.TrimSuffix(base, ext), "-"), "-.")
+ 	if stem == "" {
+-		stem = "image"
++		stem = fallback
+ 	}
+ 	if len(stem) > 60 {
+ 		stem = stem[:60]
+@@ -102,7 +108,7 @@ func AssetName(name string, taken []string) (string, error) {
+ 	for n := 2; slices.Contains(taken, out); n++ {
+ 		out = fmt.Sprintf("%s-%d%s", stem, n, ext)
+ 	}
+-	return out, nil
++	return out
+ }
+ 
+ // checkAsset refuses data that is not the image or video its extension
+diff --git a/internal/application/studio/download_pdf.go b/internal/application/studio/download_pdf.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..67545f4dd86c541bb9f0834cc9983c1a03c9f8e6
+--- /dev/null
++++ b/internal/application/studio/download_pdf.go
+@@ -0,0 +1,44 @@
++package studio
++
++import (
++	"bytes"
++	"regexp"
++	"strconv"
++)
++
++var (
++	managedPDFHeader     = regexp.MustCompile(`^%PDF-(1\.[0-7]|2\.0)[\r\n]`)
++	managedPDFXRefObject = regexp.MustCompile(`^[0-9]+[ \r\n\t\f]+[0-9]+[ \r\n\t\f]+obj[ \r\n\t\f<]`)
++)
++
++// validManagedPDF checks the framing of a bounded PDF download without
++// decoding or executing any PDF object. It is not a general PDF parser or
++// sanitizer. Studio never renders the file, and exports preserve its bytes.
++func validManagedPDF(data []byte) bool {
++	if !managedPDFHeader.Match(data) {
++		return false
++	}
++	body := bytes.TrimRight(data, " \r\n\t\f")
++	const eof = "%%EOF"
++	if !bytes.HasSuffix(body, []byte(eof)) {
++		return false
++	}
++	trailer := bytes.TrimRight(body[:len(body)-len(eof)], " \r\n\t\f")
++	const prefix = "startxref"
++	i := bytes.LastIndex(trailer, []byte(prefix))
++	if i < 9 || len(trailer)-i > 64 || (trailer[i-1] != '\r' && trailer[i-1] != '\n') {
++		return false
++	}
++	raw := bytes.TrimSpace(trailer[i+len(prefix):])
++	offset, err := strconv.Atoi(string(raw))
++	if err != nil || offset < 9 || offset >= i || strconv.Itoa(offset) != string(raw) {
++		return false
++	}
++	xref := body[offset:i]
++	if len(xref) > 4 && bytes.HasPrefix(xref, []byte("xref")) && bytes.ContainsAny(xref[4:5], " \r\n\t\f") {
++		return true
++	}
++	// Modern PDFs may store cross-references in an indirect stream object.
++	// Check only the object header, never decompress or inspect its stream.
++	return managedPDFXRefObject.Match(xref)
++}
+diff --git a/internal/application/studio/download_pdf_test.go b/internal/application/studio/download_pdf_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2ae277c2d0564b78c616185aec938a1af5961c93
+--- /dev/null
++++ b/internal/application/studio/download_pdf_test.go
+@@ -0,0 +1,146 @@
++package studio
++
++import (
++	"archive/zip"
++	"bytes"
++	"encoding/base64"
++	"errors"
++	"io"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++func managedPDFFixture(t *testing.T) []byte {
++	t.Helper()
++	encoded, err := os.ReadFile("testdata/managed-download.pdf.b64")
++	if err != nil {
++		t.Fatal(err)
++	}
++	data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(encoded)))
++	if err != nil {
++		t.Fatal(err)
++	}
++	return data
++}
++
++func TestManagedPDFIsPrivateAndPublishedOnlyWhenSelected(t *testing.T) {
++	pdf := managedPDFFixture(t)
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	before, err := e.studio.AddDownloadFile(ctx, dir, "Guide.PDF", pdf)
++	if err != nil || before.Name != "guide.pdf" || before.MIME != "application/pdf" || before.Size != int64(len(pdf)) {
++		t.Fatalf("valid PDF was not retained privately: %+v %v", before, err)
++	}
++	if _, err := e.studio.AddDownloadFile(ctx, dir, "Unselected paper.pdf", pdf); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := e.studio.AddAsset(ctx, dir, "not-ordinary.pdf", pdf); !errors.Is(err, ErrAssetType) {
++		t.Fatalf("private PDF expanded the ordinary asset allowlist: %v", err)
++	}
++	all, err := e.studio.DownloadFiles(ctx, dir)
++	if err != nil || len(all) != 2 || all[0].MIME != "application/pdf" {
++		t.Fatalf("private MIME metadata lost: %+v %v", all, err)
++	}
++	if _, err := e.studio.PreviewFile(ctx, w.Manifest.ID, "downloads/guide.pdf"); !IsNotFound(err) {
++		t.Fatalf("preview served a private PDF: %v", err)
++	}
++	for _, selected := range []bool{false, true} {
++		if selected {
++			doc := *w.Design
++			doc.Pages = append(doc.Pages, design.Page{ID: "resources", Slug: "resources", Title: "Resources", Status: design.PagePublished, Nodes: []design.Node{{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["guide.pdf"]`}}}})
++			r, err := e.studio.SaveDesign(ctx, dir, doc)
++			if err != nil || r.Design.Schema != 13 {
++				t.Fatalf("PDF protection missing: %v", err)
++			}
++		}
++		for _, target := range []string{"html", "wordpress"} {
++			r, err := e.studio.ExportTo(ctx, dir, target, ExportOptions{})
++			if err != nil {
++				t.Fatal(err)
++			}
++			found := false
++			for _, a := range r.Artifacts {
++				z, err := zip.OpenReader(a.Path)
++				if err != nil {
++					t.Fatal(err)
++				}
++				for _, f := range z.File {
++					if strings.Contains(f.Name, "unselected-paper.pdf") {
++						t.Fatalf("%s published an unselected PDF", target)
++					}
++					if !strings.HasSuffix(f.Name, "/guide.pdf") && !strings.HasSuffix(f.Name, "/download-guide.pdf") {
++						continue
++					}
++					reader, err := f.Open()
++					if err != nil {
++						t.Fatal(err)
++					}
++					data, err := io.ReadAll(reader)
++					reader.Close()
++					if err != nil || !bytes.Equal(data, pdf) {
++						t.Fatalf("%s changed published PDF bytes: %v", target, err)
++					}
++					found = true
++				}
++				z.Close()
++			}
++			if found != selected {
++				t.Fatalf("%s: PDF publication=%t but selection=%t", target, found, selected)
++			}
++		}
++	}
++}
++
++func TestManagedPDFRejectsMismatchesWithoutParsingOrPreviewingDocuments(t *testing.T) {
++	good := managedPDFFixture(t)
++	cases := [][]byte{
++		[]byte("Not a PDF"), pngBytes(t), good[:len(good)-6],
++		append(append([]byte{}, good...), []byte("unexpected tail")...),
++		bytes.Replace(good, []byte("startxref"), []byte("start????"), 1),
++		bytes.Replace(good, []byte("xref\n0 6"), []byte("xxxx\n0 6"), 1),
++	}
++	for i, b := range cases {
++		if _, err := checkDownloadUpload("guide.pdf", b); !errors.Is(err, ErrDownloadType) {
++			t.Errorf("mismatch %d accepted: %v", i, err)
++		}
++	}
++	if _, err := checkDownloadUpload("../example.pdf", good); !errors.Is(err, ErrDownloadType) {
++		t.Errorf("path accepted: %v", err)
++	}
++	got, err := checkDownloadUpload("guide.pdf", good)
++	if got != "pdf" || err != nil {
++		t.Fatalf("strict PDF signature check rejected valid input: %q %v", got, err)
++	}
++}
++
++func TestExternallyPlacedPDFIsCheckedAgainBeforeExport(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	store := filepath.Join(dir, "design", "downloads")
++	if err := os.MkdirAll(store, 0700); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(store, "corrupt.pdf"), []byte("%PDF-1.4\nnot a sheet"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	w.Design.Pages[0].Nodes = append(w.Design.Pages[0].Nodes, design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["corrupt.pdf"]`}})
++	if _, err := e.studio.SaveDesign(ctx, dir, *w.Design); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{}); !errors.Is(err, ErrDownloadType) {
++		t.Fatalf("externally placed incomplete PDF passed export: %v", err)
++	}
++}
+diff --git a/internal/application/studio/downloads.go b/internal/application/studio/downloads.go
+index cb8d32975611937f1934567d50f424fb557a4d7d..645838128d977c5ad27a325ab10c139425ff7f7e 100644
+--- a/internal/application/studio/downloads.go
++++ b/internal/application/studio/downloads.go
+@@ -28,8 +28,8 @@ const (
+ )
+ 
+ var (
+-	ErrDownloadType        = errors.New("downloads currently accept valid PNG or JPEG images")
+-	errDownloadSize        = errors.New("a download image can contain at most 8 megapixels and 5 MiB")
++	ErrDownloadType        = errors.New("downloads accept PNG and JPEG images or standard PDF documents")
++	errDownloadSize        = errors.New("a file can use at most 5 MiB, and an image at most 8 megapixels")
+ 	errDownloadUnavailable = errors.New("this project storage does not support downloads")
+ 	errDownloadLimit       = errors.New("that project already has 128 stored downloads")
+ )
+@@ -63,6 +63,8 @@ func downloadFormat(name string) string {
+ 		return "png"
+ 	case ".jpg", ".jpeg":
+ 		return "jpeg"
++	case ".pdf":
++		return "pdf"
+ 	default:
+ 		return ""
+ 	}
+@@ -78,6 +80,11 @@ func checkDownloadUpload(name string, data []byte) (string, error) {
+ 		return "", errDownloadSize
+ 	}
+ 	switch format {
++	case "pdf":
++		if validManagedPDF(data) {
++			return format, nil
++		}
++		return "", ErrDownloadType
+ 	case "png":
+ 		if !bytes.HasSuffix(data, []byte{0x00, 0x00, 0x00, 0x00, 'I', 'E', 'N', 'D', 0xae, 0x42, 0x60, 0x82}) {
+ 			return "", ErrDownloadType
+@@ -102,7 +109,7 @@ func checkDownloadUpload(name string, data []byte) (string, error) {
+ 	return format, nil
+ }
+ 
+-// AddDownloadFile retains a byte-validated raster as a private project
++// AddDownloadFile retains a format-checked file as a private project
+ // entry, not a regular Asset and not permission to publish it.
+ func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []byte) (DownloadFile, error) {
+ 	if err := ctx.Err(); err != nil {
+@@ -130,10 +137,12 @@ func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []
+ 	}
+ 	for range maxDownloadFiles {
+ 		ext := path.Ext(name)
+-		candidate, err := AssetName(strings.ReplaceAll(strings.TrimSuffix(name, ext), ".", "-")+ext, taken)
+-		if err != nil {
+-			return DownloadFile{}, err
++		fallback := "image"
++		if format == "pdf" {
++			fallback = "document"
+ 		}
++		base := strings.ToLower(strings.ReplaceAll(strings.TrimSuffix(name, ext), ".", "-") + ext)
++		candidate := assetStorageKey(base, fallback, taken)
+ 		if !design.DownloadFilename(candidate) {
+ 			return DownloadFile{}, ErrDownloadType
+ 		}
+@@ -152,11 +161,18 @@ func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []
+ 		if !ok {
+ 			return DownloadFile{}, fmt.Errorf("saved download %q is missing from the project", candidate)
+ 		}
+-		return DownloadFile{Name: candidate, Size: info.Size, MIME: "image/" + format, Modified: info.Modified}, nil
++		return DownloadFile{Name: candidate, Size: info.Size, MIME: downloadMIME(format), Modified: info.Modified}, nil
+ 	}
+ 	return DownloadFile{}, errDownloadLimit
+ }
+ 
++func downloadMIME(format string) string {
++	if format == "pdf" {
++		return "application/pdf"
++	}
++	return "image/" + format
++}
++
+ func (s *Service) DownloadFiles(ctx context.Context, dir string) ([]DownloadFile, error) {
+ 	store, l, err := s.downloadStore(ctx, dir)
+ 	if err != nil {
+@@ -169,7 +185,7 @@ func (s *Service) DownloadFiles(ctx context.Context, dir string) ([]DownloadFile
+ 	files := make([]DownloadFile, 0, len(media))
+ 	for k, info := range media {
+ 		if format := downloadFormat(k); format != "" {
+-			files = append(files, DownloadFile{Name: k, Size: info.Size, MIME: "image/" + format, Modified: info.Modified})
++			files = append(files, DownloadFile{Name: k, Size: info.Size, MIME: downloadMIME(format), Modified: info.Modified})
+ 		}
+ 	}
+ 	slices.SortFunc(files, func(a, b DownloadFile) int { return strings.Compare(a.Name, b.Name) })
+diff --git a/internal/application/studio/testdata/managed-download.pdf.b64 b/internal/application/studio/testdata/managed-download.pdf.b64
+new file mode 100644
+index 0000000000000000000000000000000000000000..141e84235b2ddaef879457cdb1b2ea2079eda8c5
+--- /dev/null
++++ b/internal/application/studio/testdata/managed-download.pdf.b64
+@@ -0,0 +1 @@
++JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAyODAgMTc1XSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA1IDAgUiA+PiA+PiAvQ29udGVudHMgNCAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1NSA+PgpzdHJlYW0KQlQgL0YxIDE0IFRmIDQ4IDEwNSBUZCAoU3R1ZGlvcmEgZG93bmxvYWQgcHJvb2YpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzQ1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDE1CiUlRU9GCg==
+diff --git a/internal/domain/design/download_pdf_test.go b/internal/domain/design/download_pdf_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f0e54be4f6d99c4989a1511af6630c53685f24ae
+--- /dev/null
++++ b/internal/domain/design/download_pdf_test.go
+@@ -0,0 +1,25 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestSelectedPDFRequiresAProtectedDownloadSchema(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeDownloadList, Props: map[string]string{"downloadSelection": `["cover.png","guide.pdf"]`}})
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "PDF download requires schema 13") {
++		t.Fatalf("want protected PDF schema, got %v", err)
++	}
++	got := d.ForWrite()
++	if got.Schema != 13 || got.Validate() != nil || got.CheckReadableSchema() != nil {
++		t.Fatalf("PDF was not safely promoted: schema %d, %v", got.Schema, got.Validate())
++	}
++	d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1].Props["downloadSelection"] = `["cover.png"]`
++	if d.ForWrite().Schema != DownloadListSchemaVersion {
++		t.Fatal("ordinary image lists should not upgrade to PDF schema")
++	}
++	if got.ForWrite().Schema != 13 {
++		t.Fatal("an existing version floor disappeared")
++	}
++}
+diff --git a/internal/domain/design/downloads.go b/internal/domain/design/downloads.go
+index 723f7da8309bf15265a73ad3c587a51e7070bea8..1c054df6168aa0ad23b9f2b5a76cf58c58ec2418 100644
+--- a/internal/domain/design/downloads.go
++++ b/internal/domain/design/downloads.go
+@@ -11,7 +11,7 @@ const MaxDownloadSelectionBytes = 12 * 1024
+ const MaxDownloadSelectionFiles = 32
+ 
+ var ErrDownloadSelection = errors.New("invalid download selection")
+-var downloadFilename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}\.(png|jpe?g)$`)
++var downloadFilename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}\.(png|jpe?g|pdf)$`)
+ 
+ // DownloadFilename identifies only canonical flat storage keys. It's not a
+ // URL, arbitrary filesystem path or assertion that stored bytes are valid.
+@@ -53,6 +53,19 @@ func (n Node) DownloadSelection() ([]string, error) {
+ 	return ParseDownloadSelection(n.Prop("downloadSelection"))
+ }
+ 
++func (n Node) needsPDFDownloadSchema() bool {
++	names, err := n.DownloadSelection()
++	if err != nil {
++		return false
++	}
++	for _, name := range names {
++		if strings.HasSuffix(name, ".pdf") {
++			return true
++		}
++	}
++	return false
++}
++
+ func (d Document) UsesDownloadLists() bool {
+ 	return d.Schema >= DownloadListSchemaVersion && d.anyDesignNode(func(n Node) bool {
+ 		return n.Type == NodeDownloadList
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 6f006b0551d4e0770868d2b838ddf006ff9d2930..5a6f53737e7522570104035850682316f7bae33c 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -44,7 +44,10 @@ const RichListItemSchemaVersion = 11
+ // VisitorListSchemaVersion protects native list controls and item category metadata.
+ const VisitorListSchemaVersion = 12
+ 
+-const MaxReadableSchemaVersion = VisitorListSchemaVersion
++// PDFDownloadSchemaVersion protects a selected PDF from older raster-only editors.
++const PDFDownloadSchemaVersion = 13
++
++const MaxReadableSchemaVersion = PDFDownloadSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -101,6 +104,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 			found = max(found, RichListItemSchemaVersion)
+ 		case n.Type == NodeDownloadList:
+ 			found = max(found, DownloadListSchemaVersion)
++			if n.needsPDFDownloadSchema() {
++				found = max(found, PDFDownloadSchemaVersion)
++			}
+ 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
+ 			found = ResourceMenuSchemaVersion
+ 		case found < StepListSchemaVersion && n.StepListPreference() != "":
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 275f5186821a3eee4a018939dfc396c95fcbfc83..98e48374bea838f980878cec4add12f7a4f7b26f 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -436,6 +436,8 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 		}
+ 		if _, err := n.DownloadSelection(); err != nil {
+ 			v.add(path, "%v", err)
++		} else if n.needsPDFDownloadSchema() && v.doc.Schema < PDFDownloadSchemaVersion {
++			v.add(path, "PDF download requires schema %d", PDFDownloadSchemaVersion)
+ 		}
+ 	case NodeList:
+ 		if color := n.Prop("markerColor"); color != "" {
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 16861aadb1243422a3d079a6bad66fe0cca2246b..12d209bf03887641ad12ffd333ed52c766336d74 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/visitor-list-published.spec.ts", "e2e/visitor-list-authoring.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/rich-list-item.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/visitor-list-published.spec.ts", "e2e/visitor-list-authoring.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/download-pdf.spec.ts", "e2e/rich-list-item.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -153,6 +153,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/nudged-list/", serveStaticFixtureExport(parent, "native-list-nudge", "/__e2e__/nudged-list", ""))
+ 	mux.HandleFunc("/__e2e__/resource-menu/", serveStaticFixtureExport(parent, "resource-menu-proof", "/__e2e__/resource-menu", ""))
+ 	mux.HandleFunc("/__e2e__/download-list/", serveStaticFixtureExport(parent, "download-list-proof", "/__e2e__/download-list", "", "downloads/school-map.png", "downloads/private-proof.png"))
++	mux.HandleFunc("/__e2e__/download-pdf/", serveStaticFixtureExport(parent, "pdf-download-proof", "/__e2e__/download-pdf", "", "downloads/guide.pdf", "downloads/unselected.pdf"))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))

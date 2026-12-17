@@ -1,0 +1,27 @@
+<?php
+define('WP_LOAD_IMPORTERS',true);
+define('WP_TEMP_DIR',__DIR__.'/http-tmp/');
+require __DIR__.'/wordpress/wp-load.php';
+require_once ABSPATH.'wp-admin/includes/admin.php';
+wp_set_current_user(1);
+add_filter('pre_wp_mail','__return_true');
+define('WP_IMPORTING',true);
+require_once WP_PLUGIN_DIR.'/wordpress-importer/wordpress-importer.php';
+$copied=0;
+add_filter('pre_http_request',static function($before,$request,$url) use(&$copied){
+ if($url!=='https://studiora.invalid/media/download-guide.pdf')return $before;
+ $name=$request['filename']??'';
+ if(empty($request['stream'])||realpath(dirname($name))!==realpath(__DIR__.'/http-tmp'))throw new RuntimeException('Unexpected fixture destination');
+ $actual=__DIR__.'/pdf-probe-content/media/download-guide.pdf';
+ if(!copy($actual,$name))throw new RuntimeException('fixture transport could not supply bytes');
+ $copied++;
+ return ['headers'=>['content-type'=>'application/pdf','content-length'=>filesize($actual)],'body'=>'','response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>$name];
+},10,3);
+$importer=new WP_Import();
+$importer->fetch_attachments=true;
+ob_start();
+$importer->import(__DIR__.'/pdf-probe-content/content.xml',['rewrite_urls'=>true]);
+$report=ob_get_clean();
+file_put_contents(__DIR__.'/actual-import-report.html',$report);
+if($copied!==1)throw new RuntimeException('expected one staged attachment read, saw '.$copied);
+echo "Official importer processed exactly one staged archive file.",PHP_EOL;

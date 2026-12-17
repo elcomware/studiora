@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),crypto=require("node:crypto");
+const {chromium}=require(process.env.PROOF_PLAYWRIGHT || "playwright");
+const base=process.env.PROOF_BASE,fixture=JSON.parse(fs.readFileSync("proof-result.json","utf8"));
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM});
+ try {
+  const p=await b.newPage({javaScriptEnabled:false,acceptDownloads:true});
+  await p.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  await p.goto(base+"/?page_id="+fixture.page);
+  const link=p.getByRole("link",{name:"guide.pdf"});
+  assert.equal(await link.getAttribute("download"),"guide.pdf");
+  const pending=p.waitForEvent("download");await link.focus();await p.keyboard.press("Enter");const file=await pending;
+  const raw=fs.readFileSync(await file.path());
+  assert.equal(crypto.createHash("sha256").update(raw).digest("hex"),fixture.hash);
+  assert.equal(raw.length,fixture.bytes);
+  assert.equal(fixture.mime,"application/pdf");
+  assert.equal(file.suggestedFilename(),"guide.pdf");
+  console.log(JSON.stringify({...fixture,scriptlessKeyboardDownload:true,bytesUnchanged:true}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
