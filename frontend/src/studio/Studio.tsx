@@ -12,6 +12,7 @@ import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import type { Guides } from "./Canvas";
+import { readLayoutGuideMargins, type LayoutGuideMargins } from "./layoutGuide";
 import type { ColumnSide } from "./columnSelection";
 import type { RowSide } from "./adjacentRows";
 import type { GridGapGuide } from "./gridGapGuides";
@@ -63,6 +64,7 @@ import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
 const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
+const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
@@ -197,15 +199,15 @@ export function Studio(props: StudioProps) {
   // Rulers, guides and grid: switched on and off from the bottom bar, kept per
   // project on this computer (they are a working aid, not part of the design).
   const viewKey = `studiora.view.${props.dir}`;
-  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides; gridOn: boolean }>(() => {
+  const [view, setView] = useState<{ rulers: boolean; guidesOn: boolean; guides: Guides; gridOn: boolean; layoutGuideOn: boolean; layoutGuideMargins: LayoutGuideMargins }>(() => {
     try {
       const v = JSON.parse(localStorage.getItem(viewKey) ?? "");
-      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return { ...v, gridOn: v.gridOn === true };
+      if (v && Array.isArray(v.guides?.x) && Array.isArray(v.guides?.y)) return { ...v, gridOn: v.gridOn === true, layoutGuideOn: v.layoutGuideOn === true, layoutGuideMargins: readLayoutGuideMargins(v.layoutGuideMargins) };
     } catch {
       /* first visit */
     }
     const p = getPrefs();
-    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] }, gridOn: false };
+    return { rulers: p.rulers, guidesOn: p.guides, guides: { x: [], y: [] }, gridOn: false, layoutGuideOn: false, layoutGuideMargins: readLayoutGuideMargins(null) };
   });
   useEffect(() => {
     localStorage.setItem(viewKey, JSON.stringify(view));
@@ -214,6 +216,8 @@ export function Studio(props: StudioProps) {
   const [fileOpen, setFileOpen] = useState(false);
   const [filePane, setFilePane] = useState<Pane>("recent");
   const [palette, setPalette] = useState(false);
+  const [layoutGuideOpen, setLayoutGuideOpen] = useState(false);
+  const toggleLayoutGuide = useCallback(() => setView(previous => ({ ...previous, layoutGuideOn: !previous.layoutGuideOn })), []);
   const [prefsOpen, setPrefsOpen] = useState(false);
   // Preview right to left (R24): the canvas only, never the design.
   const [rtlPreview, setRtlPreview] = useState(false);
@@ -941,6 +945,12 @@ export function Studio(props: StudioProps) {
     }
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
+    if (k === "'" && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+      !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+      e.preventDefault();
+      if (!e.repeat) toggleLayoutGuide();
+      return;
+    }
     if (k === "d" && !e.shiftKey && !e.altKey && duplicateRowKey.current &&
         (target?.ownerDocument !== window.document || target?.closest?.(".canvas-input-plane, .canvas-actions, .editor-page-structure"))) {
       e.preventDefault();
@@ -959,7 +969,7 @@ export function Studio(props: StudioProps) {
     else if (k === "y" || (k === "z" && e.shiftKey)) keys.current.redo();
     else return;
     e.preventDefault();
-  }, [toggleRibbon, requestSave]);
+  }, [toggleRibbon, requestSave, toggleLayoutGuide]);
   useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1065,11 +1075,15 @@ export function Studio(props: StudioProps) {
       { id: "view-add-horizontal-guide", label: "Add horizontal guide", icon: "width", small: true,
         disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("y") },
       { id: "view-grid", label: "Grid", icon: "table", small: true, pressed: view.gridOn, run: () => toggleCanvasView("gridOn") },
+      { id: "view-layout-columns", label: "Layout columns", icon: "columns", small: true,
+        pressed: view.layoutGuideOn, shortcut: "Control+'", run: toggleLayoutGuide },
+      { id: "view-layout-margins", label: "Layout margins", icon: "width", small: true, opensDialog: true,
+        run: () => setLayoutGuideOpen(true) },
       { id: "view-clear-guides", label: "Clear guides", icon: "trash", small: true,
         disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
       { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
     ] },
-  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides]);
+  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
 
   const selectOutlinePage = useCallback((id: string) => {
     setPageId(id);
@@ -1473,6 +1487,7 @@ export function Studio(props: StudioProps) {
                 rulers={view.rulers}
                 showGuides={view.guidesOn}
                 showGrid={view.gridOn}
+                layoutGuideMargins={view.layoutGuideOn ? view.layoutGuideMargins : undefined}
                 gridGapAxis={showInspector && !canvasFocus && inspectorView.tab === "layout" && gridGapGuide?.path === selected ? gridGapGuide.axis : undefined}
                 guides={view.guides}
                 onGuides={(guides) => setView((v) => ({ ...v, guides, guidesOn: true }))}
@@ -1879,6 +1894,12 @@ export function Studio(props: StudioProps) {
           </ToolDialog>
           </Suspense>
         )}
+        {layoutGuideOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <LayoutGuideDialog margins={view.layoutGuideMargins} onClose={() => setLayoutGuideOpen(false)} onApply={(layoutGuideMargins) => {
+            setView(previous => ({ ...previous, layoutGuideMargins }));
+            setLayoutGuideOpen(false);
+          }} />
+        </Suspense>}
         {prefsOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <PrefsDialog onClose={() => setPrefsOpen(false)} />
         </Suspense>}

@@ -37,6 +37,7 @@ export type Command = {
   action?: "add" | "select";
   capability?: CapabilityAdvisory;
   opensDialog?: boolean;
+  shortcut?: string;
   // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
   navigatesRibbon?: boolean;
 };
@@ -448,8 +449,9 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       disabled={off}
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
+      aria-keyshortcuts={c.shortcut}
       aria-description={advisory}
-      title={[label, why, advisory].filter(Boolean).join(" · ")}
+      title={[label, c.shortcut, why, advisory].filter(Boolean).join(" · ")}
       data-command={props.measuring ? undefined : c.id}
       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >

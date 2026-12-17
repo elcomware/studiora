@@ -167,3 +167,41 @@ test("drags a weighted pair without changing its neighbour and Alt bypasses the 
   expect(widths[1] + widths[2]).toBeCloseTo(75, 3);
   expect((await sizes(row))[0]).toBe(original[0]);
 });
+
+test("snaps a dragged shared boundary to the visible layout guide and Alt bypasses it", async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await page.goto("/");
+  await createProject(page, "Physical guides");
+  const canvas = page.frameLocator("iframe.canvas");
+  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
+  await expect(row).toHaveCount(1);
+  await row.evaluate(el => (el as HTMLElement).click());
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  await page.getByRole("button", { name: "Layout columns", exact: true }).click();
+  const line = page.locator("[data-layout-guide-line]").nth(5);
+  const joint = page.locator('[data-column-resize="0"]');
+  await expect(joint).toBeVisible();
+  const b = (await joint.boundingBox())!;
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const target = (await line.boundingBox())!.x;
+  expect(Math.abs(x - target)).toBeGreaterThan(20);
+  const boundary = async () => {
+    const next = (await joint.boundingBox())!;
+    return next.x + next.width / 2;
+  };
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(target + 4, y, { steps: 5 });
+  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
+  await page.keyboard.down("Alt");
+  await page.mouse.move(target + 5, y);
+  await expect.poll(async () => Math.abs(await boundary() - target)).toBeGreaterThan(2);
+  await page.keyboard.up("Alt");
+  await page.mouse.move(target + 3, y);
+  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
+  await page.mouse.up();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await expect.poll(async () => Math.abs(await boundary() - target)).toBeLessThan(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(async () => Math.abs(await boundary() - x)).toBeLessThan(1);
+});

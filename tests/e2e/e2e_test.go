@@ -129,6 +129,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
+	mux.HandleFunc("/__e2e__/layout-guide-export/", serveStaticFixtureExport(parent, "layout-columns", "/__e2e__/layout-guide-export", ""))
 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
 	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
 	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))

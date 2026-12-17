@@ -19,3 +19,12 @@
 /* Above the scriptless preview but under grid, guides and floating commands. */
 .canvas-input-plane { position: absolute; inset: 0; z-index: 1; outline-offset: -2px; touch-action: none; cursor: default; }
 .canvas-input-plane:focus-visible { outline: 2px solid var(--accent); }
+
+.canvas-layout-guide { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.canvas-layout-guide span {
+  position: absolute; inset-block: 0; inline-size: 1px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.canvas-layout-guide span:is(:first-child, :last-child) {
+  background: color-mix(in srgb, var(--accent) 80%, transparent);
+}

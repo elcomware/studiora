@@ -1,3 +1,4 @@
+import { guidePositions, layoutGuidePreset, type LayoutGuideMargins } from "./layoutGuide";
 import { ColumnPairHandles } from "./ColumnPairHandles";
 import type { PairPlan } from "./columnPairResize";
 import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
@@ -95,6 +96,7 @@ export function Canvas(props: {
   rulers?: boolean;
   showGuides?: boolean;
   showGrid?: boolean;
+  layoutGuideMargins?: LayoutGuideMargins;
   gridGapAxis?: GridGapAxis;
   guides?: Guides;
   onGuides?: (g: Guides) => void;
@@ -502,6 +504,8 @@ export function Canvas(props: {
   });
   const viewH = room.h > 0 ? room.h / scale : 0;
   const gridStep = GRID_STEP * scale;
+  const layout = layoutGuidePreset(props.width);
+  const layoutLines = props.layoutGuideMargins && guidePositions(props.width, layout.columns, props.layoutGuideMargins[layout.device]);
   const guides = props.guides ?? { x: [], y: [] };
   const setGuides = (g: Guides) => props.onGuides?.(g);
   const pointerTarget = (event: Pick<MouseEvent, "clientX" | "clientY">) => {
@@ -591,6 +595,12 @@ export function Canvas(props: {
                 }}
               />
             )}
+            {ready && !props.previewOnly && layoutLines?.length ? (
+              <div className="canvas-layout-guide" aria-hidden="true">
+                {layoutLines.map(position =>
+                  <span key={position} data-layout-guide-line={position} style={{ left: position * scale }} />)}
+              </div>
+            ) : null}
             {props.showGuides && (
               <div className="guides" data-page-height={pageHeight}>
                 {guides.x.map((x, i) => (
@@ -722,7 +732,7 @@ export function Canvas(props: {
             )}
             {!props.previewOnly && ready && document && resizeRow && !context && !writing.active && props.onResizeColumns && (
               <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
-                scale={scale} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
+                scale={scale} guideLines={layoutLines} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
             )}
             {ready && document && context && context.path === props.selected && (
               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
