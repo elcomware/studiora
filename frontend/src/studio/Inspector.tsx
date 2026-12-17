@@ -210,6 +210,20 @@ export function NodeInspector(props: {
         }} />{text("inspector.columnSeparators")}
       </label>
       <ColumnRatioField adding={false} currentCount={node.children?.length ?? 0} onApply={chooseRowLayout} />
+      <FieldControl
+        field={{ key: "mobileColumns", kind: "select", label: text("inspector.phoneRowLayout"), options: [
+          { value: "", label: text("inspector.phoneRowStack") },
+          { value: "keep", label: text("inspector.phoneRowKeep") },
+        ] }}
+        doc={doc}
+        value={node.props?.mobileColumns ?? ""}
+        onChange={value => {
+          const current = props.latestDoc();
+          if (current && getNode(current, path) === node && (value === "" || value === "keep")) {
+            props.onChange(setProp(current, path, "mobileColumns", value));
+          }
+        }}
+      />
     </div>
   );
   const labels = {

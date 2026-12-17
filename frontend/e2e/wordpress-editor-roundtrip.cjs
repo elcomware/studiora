@@ -116,6 +116,30 @@ assert.match(postID, /^\d+$/);
           .map(row => [...row.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()])));
       assert.deepEqual(actual, duplicationExpected(text));
     };
+    const assertNativePhoneKeep = async text => {
+      await visitor.setViewportSize({ width: 390, height: 1000 });
+      const keep = visitor.locator("#fresh-phone-keep.wp-block-columns.is-not-stacked-on-mobile");
+      const stack = visitor.locator("#fresh-column-separators.wp-block-columns");
+      await keep.waitFor({ state: "visible" });
+      const read = row => ({
+        scrolls: row.scrollWidth > row.clientWidth + 1,
+        width: row.clientWidth,
+        cells: [...row.children].map(cell => {
+          const r = cell.getBoundingClientRect(), css = getComputedStyle(cell);
+          return { firstEdge: r.top, width: r.width, inline: css.borderInlineStartWidth,
+            block: css.borderBlockStartWidth, text: cell.textContent.trim() };
+        })
+      });
+      const actual = await keep.evaluate(read), defaultRow = await stack.evaluate(read);
+      assert.equal(actual.cells.length, 2);
+      assert.equal(actual.cells[0].firstEdge, actual.cells[1].firstEdge);
+      assert.ok(actual.cells[1].width > actual.cells[0].width);
+      assert.deepEqual([actual.cells[1].inline, actual.cells[1].block], ["1px", "0px"]);
+      assert.deepEqual(actual.cells.map(cell => cell.text), [text, "Secondnativephonecolumnwithanunbrokenlocalisedlabel"]);
+      assert.equal(actual.scrolls, false);
+      assert.ok(defaultRow.cells[1].firstEdge > defaultRow.cells[0].firstEdge);
+      await visitor.setViewportSize({ width: 1440, height: 1000 });
+    };
     const assertNativeColumnAlignment = async text => {
       const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
       await row.waitFor({ state: "visible" });
@@ -170,6 +194,7 @@ assert.match(postID, /^\d+$/);
     await assertMovedRows("Moved native column copy");
     await assertDuplicatedRows("Repeatable native left");
     await assertNativeColumnAlignment("Centred native column copy");
+    await assertNativePhoneKeep("First native phone column");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -360,6 +385,14 @@ assert.match(postID, /^\d+$/);
         throw Error("Original, empty copy and full copy were not distinct editable native Columns");
       }
       actions.updateBlockAttributes(duplicates[2].innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited only the duplicated row") });
+      const phoneRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-phone-keep");
+      if (!phoneRow?.isValid || phoneRow.attributes.isStackedOnMobile !== false ||
+        phoneRow.attributes.className?.includes("is-not-stacked-on-mobile") || phoneRow.innerBlocks.length !== 2 ||
+        !phoneRow.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["35%", "65%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+        throw Error("Keep did not preserve the native editable Columns option and titled content.");
+      }
+      actions.updateBlockAttributes(phoneRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native phone column") });
       const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
       if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
         cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
@@ -535,6 +568,8 @@ assert.match(postID, /^\d+$/);
     await assertMovedRows("Edited moved native column copy");
     await assertDuplicatedRows("Edited only the duplicated row");
     await assertNativeColumnAlignment("Edited centred native column copy");
+    await assertNativePhoneKeep("Edited first native phone column");
+    console.log("Stock WordPress kept an opted-in phone row beside its sibling and the default row stacked before and after save.");
     console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");
     console.log("Stock WordPress kept a full row copy, an empty duplicate and the original native row widths before and after save.");
     console.log("Stock WordPress kept the moved native column, both rows and authored widths before and after save.");

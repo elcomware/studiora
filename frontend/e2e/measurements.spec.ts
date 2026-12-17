@@ -366,3 +366,60 @@ test("centres just one native columns item and resets it without altering its si
     await visitor.close();
   }
 });
+
+test("keeps an opted-in row side by side on phones without changing the default", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Phone row policy");
+  const canvas = page.frameLocator("iframe.canvas");
+  const row = canvas.locator(".content > .columns").filter({ hasText: "What we do" });
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const chooseRow = async () => {
+    await row.evaluate(el => (el as HTMLElement).click());
+    await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  };
+  await chooseRow();
+  const mode = inspector.getByLabel("Phone layout", { exact: true });
+  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
+  const items = row.locator(":scope > .column");
+  await expect(items).toHaveCount(3);
+  const devices = page.locator(".device-tabs");
+  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(row).toHaveCSS("flex-direction", "column");
+  await expect(mode).toHaveValue("");
+  await inspector.getByLabel("Separators between columns").check();
+  await mode.selectOption("keep");
+  await expect(row).toHaveCSS("flex-direction", "row");
+  await expect(items.nth(1)).toHaveCSS("border-inline-start-width", "1px");
+  await expect(items.nth(1)).toHaveCSS("border-block-start-width", "0px");
+  await expect.poll(() => items.evaluateAll(els => new Set(els.map(el => el.getBoundingClientRect().top)).size)).toBe(1);
+  await mode.selectOption("");
+  await expect(row).toHaveCSS("flex-direction", "column");
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(row).toHaveCSS("flex-direction", "row");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(row).toHaveCSS("flex-direction", "row");
+  await chooseRow();
+  await expect(mode).toHaveValue("keep");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "phone-row-policy-html-site-0.1.0.zip" })).toBeVisible();
+  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const exported = await visitor.newPage();
+    await exported.setViewportSize({ width: 390, height: 820 });
+    await exported.goto("/__e2e__/phone-row-policy/");
+    const published = exported.locator(".content > .columns").filter({ hasText: "What we do" });
+    await expect(published).toHaveCSS("flex-direction", "row");
+    await expect(published.locator(":scope > .column").nth(1)).toHaveCSS("border-inline-start-width", "1px");
+    expect(await exported.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await expect(exported.locator("[data-studiora]")).toHaveCount(0);
+  } finally {
+    await visitor.close();
+  }
+});

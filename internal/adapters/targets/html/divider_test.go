@@ -112,3 +112,31 @@ func TestColumnSeparatorsAreOptInAndNotContent(t *testing.T) {
 		t.Fatal("unexpected arbitrary serialization for the checked control")
 	}
 }
+
+func TestMobileKeepIsOptInInPreviewAndExport(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	row := &doc.Pages[0].Nodes[0]
+	if row.Type != design.NodeColumns || len(row.Children) != 2 {
+		t.Fatal("fixture needs 2 real columns")
+	}
+	if row.Props == nil {
+		row.Props = map[string]string{}
+	}
+	row.Props["mobileColumns"] = "keep"
+	row.Props["columnSeparators"] = "true"
+	for _, preview := range []bool{false, true} {
+		bundle := compile(t, ports.Source{Design: doc, Preview: preview})
+		html, css := string(bundle.Files["site/index.html"]), string(bundle.Files["site/studiora.css"])
+		if strings.Count(html, "studiora-columns-keep") != 1 {
+			t.Errorf("preview=%t: mobile Keep must apply only to the authored row", preview)
+		}
+		if !strings.Contains(css, ".columns.studiora-columns-keep { flex-direction: row; }") ||
+			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep) > .column + .column") {
+			t.Errorf("preview=%t: mobile Keep lost the row direction or separator axis", preview)
+		}
+	}
+	row.Props["mobileColumns"] = "unrecognized"
+	if doc.Validate() == nil {
+		t.Fatal("unexpected mobile columns value is accepted")
+	}
+}

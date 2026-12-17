@@ -228,3 +228,34 @@ func TestColumnSeparatorsKeepNativeEditableColumns(t *testing.T) {
 		t.Fatal("decorative row option changed the editable child blocks")
 	}
 }
+
+func TestMobileKeepUsesNativeColumnSetting(t *testing.T) {
+	d := loadStarter(t, "simple")
+	columns := []design.Node{
+		{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First authored column"}}}},
+		{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second authored column"}}}},
+	}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes,
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "keep-row", "mobileColumns": "keep", "columnSeparators": "true"}, Children: columns},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "default-row"}, Children: columns},
+	)
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := string(bundles[0].Files["bake/parts/"+d.Parts[0].ID+".html"])
+	checkBlocks(t, "part", part)
+	for _, expected := range []string{
+		`"className":"studiora-column-separators","isStackedOnMobile":false`,
+		`class="wp-block-columns is-not-stacked-on-mobile studiora-column-separators" id="keep-row"`,
+		`class="wp-block-columns" id="default-row"`,
+		`style="flex-basis:35%"`, `style="flex-basis:65%"`,
+	} {
+		if !strings.Contains(part, expected) {
+			t.Errorf("missing native row markup %q", expected)
+		}
+	}
+	if strings.Count(part, "is-not-stacked-on-mobile") != 1 || strings.Count(part, `"isStackedOnMobile":false`) != 1 {
+		t.Fatal("the setting must only change the explicitly opted-in row")
+	}
+}

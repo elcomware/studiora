@@ -227,6 +227,11 @@ body > :not(.skip-link) + *,
   .columns { flex-direction: row; }
   .column[style*="--basis"] { flex: 0 1 var(--basis); }
 }
+@media (width < 782px) {
+  .columns.studiora-columns-keep { flex-direction: row; }
+  .studiora-columns-keep > .column { overflow-wrap: anywhere; }
+  .studiora-columns-keep > .column[style*="--basis"] { flex: 0 1 var(--basis); }
+}
 }
 `)
 	if d.UsesDividerRecipes() {

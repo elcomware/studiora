@@ -130,6 +130,9 @@ func layoutCSS(d *design.Document) string {
 	}
 	// Lists and quotes as the canvas draws them (html/style.go): the block
 	// gap above, nothing below or beside, the same indent and quote size.
+	if usesNode(d, func(n design.Node) bool { return n.Type == design.NodeColumns && n.Prop("mobileColumns") == "keep" }) {
+		b.WriteString("@media (width < 782px) { .wp-block-columns.is-not-stacked-on-mobile > .wp-block-column { overflow-wrap: anywhere; } }\n")
+	}
 	if usesType(d, design.NodeList) {
 		b.WriteString(":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }\n")
 		b.WriteString(stylecss.ListMarkerCSS())
