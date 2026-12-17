@@ -148,6 +148,7 @@ func layoutCSS(d *design.Document) string {
 		b.WriteString(stylecss.ListItemMarkerCSS(d))
 		b.WriteString(stylecss.FeatureStateCSS(d))
 	}
+	b.WriteString(stylecss.RichListItemCSS(d))
 	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.StepListCSS(d))
 	if usesType(d, design.NodeQuote) {

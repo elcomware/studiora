@@ -11,9 +11,12 @@ const gridFallbackNote = "Each grid cell exports as an editable Group in a verti
 
 const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Center text, images and icons stay available as separate content; edge shapes and decorative compositions are simplified, Spacer height is not responsive, and separator semantics follow the destination."
 
+const richListEditingNote = "Details become editable core blocks inside native list items. In WordPress, the normal inserter cannot add another detail Group to those items; add new rich items in Studiora."
+
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
+		{Feature: "element.richListItem", Support: ports.CapabilityEmulated, Note: richListEditingNote},
 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
 		{Feature: "element.listColumns", Support: ports.CapabilityEmulated, Note: "Native lists remain editable. The exported theme carries their responsive columns through CSS."},
 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},

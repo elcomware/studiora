@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Desktop, errorMessage, type Workspace } from "../api";
 
-export function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
+export default function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
   const { text } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);

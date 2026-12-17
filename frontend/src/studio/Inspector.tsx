@@ -1,5 +1,6 @@
 import { GridFollowField } from "./GridFollowField";
 import { allowsInlineList } from "./listLayout";
+import { applyListItemDetails } from "./listItemDetailsEdit";
 import { InlineListField } from "./InlineListField";
 import { ListItemMarkerField } from "./ListItemMarkerField";
 import { FeatureListField } from "./FeatureListField";
@@ -60,8 +61,9 @@ import { inlineTextTypes } from "./TextWriting";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const DownloadPicker = lazy(() => import("./DownloadPicker"));
+const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 
-export function NodeInspector(props: {
+export default function NodeInspector(props: {
   projectDir: string;
   doc: Doc;
   path: string;
@@ -81,7 +83,7 @@ export function NodeInspector(props: {
   onGridGapGuide?: (value: GridGapGuide | null) => void;
 }) {
   const { doc, path } = props;
-  const { text, caption, number } = useText();
+  const { text, caption, number, locale } = useText();
   const node = getNode(doc, path);
   const p = parsePath(path);
   const id = useId();
@@ -92,6 +94,7 @@ export function NodeInspector(props: {
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
   const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
+  const [detailsRequest, setDetailsRequest] = useState<{ path: string; snapshot: DNode }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
@@ -384,6 +387,9 @@ export function NodeInspector(props: {
         </div>}
         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
         {node.type === "list-item" && parent?.type === "list" && <>
+          <div className="field"><button type="button" className="btn small" onClick={() => setDetailsRequest({path, snapshot: node})}>
+            {locale === "fr" ? "Modifier les détails…" : "Edit item details…"}
+          </button></div>
           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
             latestDoc={props.latestDoc} onChange={props.onChange} />
           <ListSort key={`sort:${path}`} path={parentPath} list={parent} item={index} doc={doc}
@@ -405,6 +411,19 @@ export function NodeInspector(props: {
         )}
         {s?.fields.length === 0 && node.type !== "download-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
+      {detailsRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
+        <ListItemDetailsDialog snapshot={detailsRequest.snapshot}
+          stale={detailsRequest.path !== path || getNode(doc, detailsRequest.path) !== detailsRequest.snapshot}
+          onClose={() => setDetailsRequest(undefined)} onApply={details => {
+            const latest = props.latestDoc();
+            if (!latest || detailsRequest.path !== path) return false;
+            const next = applyListItemDetails(latest, path, detailsRequest.snapshot, details);
+            if (!next) return false;
+            setDetailsRequest(undefined);
+            if (next !== latest) props.onChange(next, path);
+            return true;
+          }} />
+      </Suspense>}
       {downloadRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
         <DownloadPicker dir={props.projectDir} initial={downloadRequest.names} onClose={() => setDownloadRequest(undefined)}
           onApply={(names) => {

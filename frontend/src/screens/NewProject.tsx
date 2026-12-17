@@ -12,7 +12,7 @@ type Destination = { key: string; dir: string; error?: string };
 
 const kindIcon: Record<Kind, IconName> = { site: "page", theme: "template", plugin: "part" };
 
-export function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (dir: string) => void }) {
+export default function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (dir: string) => void }) {
   const { text } = useText();
   const [draft, setDraft] = useState(initialWizard);
   const [catalog, setCatalog] = useState<Catalog>();
