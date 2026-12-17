@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
-import { createProject } from "./fixtures/create-project";
-import { clickRibbonCommand } from "./fixtures/ribbon";
+import { expect, type Page } from "@playwright/test";
+import { createProject } from "./create-project";
+import { clickRibbonCommand } from "./ribbon";
 
-test("finds accented saved sections and preserves local favourites and successful recent inserts", async ({ page }) => {
+export async function exerciseSavedLibraryBrowsing({ page }: { page: Page }) {
   await page.setViewportSize({ width: 1700, height: 960 });
   await page.goto("/");
   await createProject(page, "Saved library search");
@@ -72,4 +72,7 @@ test("finds accented saved sections and preserves local favourites and successfu
   await expect(french.getByRole("button", { name: "Insérées récemment", exact: true })).toBeVisible();
   await expect(french.getByText("Opening Hours", { exact: true })).toBeVisible();
   await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
-});
+  await french.getByRole("button", { name: "Supprimer Opening Hours", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expect(french.getByText("Aucune section enregistrée.", { exact: true })).toBeVisible();
+}
