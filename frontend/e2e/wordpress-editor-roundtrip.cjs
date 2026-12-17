@@ -76,6 +76,26 @@ assert.match(postID, /^\d+$/);
       assert.equal(await children.first().locator("a").getAttribute("href"), "https://example.com/about#detail");
       assert.equal(await children.first().locator("ul > li").textContent(), "Nested list entry");
     };
+    const assertSelectedNativeList = async expected => {
+      const first = visitor.locator("ol#native-convert.wp-block-list");
+      const middle = visitor.locator("ol#native-convert + ul.wp-block-list");
+      const last = visitor.locator("ol#native-convert + ul.wp-block-list + ol.wp-block-list");
+      await first.waitFor({ state: "visible" });
+      assert.deepEqual(await first.locator(":scope > li").allTextContents(), ["First entry"]);
+      assert.equal(await first.getAttribute("start"), "9");
+      assert.equal(await first.getAttribute("reversed"), "");
+      assert.equal(await middle.locator(":scope > li").count(), 2);
+      assert.equal(await middle.locator(":scope > li").first().textContent(), expected);
+      assert.equal(await middle.locator(":scope > li > strong").textContent(), expected.split(" ")[0]);
+      assert.equal(await middle.locator("ol").getAttribute("start"), "5");
+      const link = middle.getByRole("link", { name: "Nested link", exact: true });
+      const actual = new URL(await link.getAttribute("href"), visitor.url());
+      assert.equal(actual.href, new URL("#native-convert", visitor.url()).href);
+      assert.equal(await last.getAttribute("start"), "6");
+      assert.equal(await last.getAttribute("reversed"), "");
+      assert.deepEqual(await last.locator(":scope > li").allTextContents(), ["Fourth entry", "Fifth entry"]);
+      assert.equal(await visitor.locator("ol#native-convert + ul.wp-block-list + ol.wp-block-list + p").textContent(), "Neighbor stays in place");
+    };
     const assertLinkToContainingAnchor = async (link, anchor) => {
       const actual = await link.evaluate((element, id) => ({
         url: element.href,
@@ -343,6 +363,7 @@ assert.match(postID, /^\d+$/);
     await assertSpreadsheetTable("Joël");
     await assertBalancedList("First balanced native item");
     await assertPastedNativeList("Beta native item");
+    await assertSelectedNativeList("Second entry");
     await assertInlineList("Second inline WordPress item");
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
@@ -358,6 +379,36 @@ assert.match(postID, /^\d+$/);
       await page.goto(edit);
       await page.waitForFunction(() => window.wp?.data?.select("core/block-editor")?.getBlocks()
         ?.some((block) => block.name === "core/details"), undefined, { timeout: 30_000 });
+    };
+    const assertSelectedNativeEditor = async expected => {
+      const found = await page.evaluate(() => {
+        const html = value => value?.toHTMLString?.() ?? String(value ?? "");
+        const blocks = wp.data.select("core/block-editor").getBlocks();
+        const index = blocks.findIndex(block => block.attributes.anchor === "native-convert");
+        const model = node => [node.name, node.isValid, node.attributes.ordered ?? false,
+          node.attributes.start ?? null, node.attributes.reversed ?? false,
+          node.attributes.anchor ?? null, html(node.attributes.content), node.innerBlocks.map(model)];
+        return blocks.slice(index, index + 4).map(model);
+      });
+      assert.deepEqual(found.map(entry => entry.slice(0, 6)), [
+        ["core/list", true, true, 9, true, "native-convert"],
+        ["core/list", true, false, null, false, null],
+        ["core/list", true, true, 6, true, null],
+        ["core/paragraph", true, false, null, false, null],
+      ]);
+      assert.deepEqual(found.slice(0, 3).map(entry => entry[7].length), [1, 2, 2]);
+      assert.deepEqual(found[0][7].map(item => [item[1], item[6]]), [[true, "First entry"]]);
+      assert.deepEqual(found[1][7][0].slice(0, 2), ["core/list-item", true]);
+      assert.equal(found[1][7][0][6], expected);
+      const third = found[1][7][1];
+      assert.match(third[6], /^Third entry\n?$/);
+      const nested = third[7][0];
+      assert.deepEqual(nested.slice(0, 5), ["core/list", true, true, 5, false]);
+      assert.equal(nested[7].length, 1);
+      assert.equal(nested[7][0][1], true);
+      assert.match(nested[7][0][6], />Nested link<\/a>$/);
+      assert.deepEqual(found[2][7].map(item => [item[1], item[6]]), [[true, "Fourth entry"], [true, "Fifth entry"]]);
+      assert.equal(found[3][6], "Neighbor stays in place");
     };
     const assertNativeBalancedEditorList = async (first) => {
       const state = await page.evaluate((homepage) => {
@@ -392,6 +443,7 @@ assert.match(postID, /^\d+$/);
       });
     };
     await open();
+    await assertSelectedNativeEditor("<strong>Second</strong> entry");
     await assertNativeBalancedEditorList("First balanced native item");
     await page.evaluate(async () => {
       const store = wp.data.select("core/block-editor");
@@ -512,6 +564,9 @@ assert.match(postID, /^\d+$/);
         throw Error("Pasted native list lost editable list shape, inline link or numbering.");
       }
       actions.updateBlockAttributes(pastedSecond.clientId, { content: rich("Edited Beta native item") });
+      const allBlocks = store.getBlocks();
+      const middleSelected = allBlocks[allBlocks.findIndex(b => b.attributes.anchor === "native-convert") + 1];
+      actions.updateBlockAttributes(middleSelected.innerBlocks[0].clientId, { content: rich("<strong>Edited</strong> entry") });
       const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
       actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
       const [listParent, listFollowing] = list?.innerBlocks ?? [];
@@ -672,6 +727,7 @@ assert.match(postID, /^\d+$/);
     });
     await open();
     await assertNativeBalancedEditorList("Edited first balanced native item");
+    await assertSelectedNativeEditor("<strong>Edited</strong> entry");
     const result = await page.evaluate(() => {
       const blocks = wp.data.select("core/block-editor").getBlocks();
       const image = blocks.find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
@@ -855,6 +911,8 @@ assert.match(postID, /^\d+$/);
     await assertSpreadsheetTable("Edited native spreadsheet item");
     await assertBalancedList("Edited first balanced native item");
     await assertPastedNativeList("Edited Beta native item");
+    await assertSelectedNativeList("Edited entry");
+    console.log("Stock WordPress kept a converted range in three editable lists with their numbering, link and neighbouring content before and after editor save.");
     await assertInlineList("Edited inline WordPress item");
     console.log("Stock WordPress kept native inline list markup, separators and its link before and after editor save.");
     console.log("Stock WordPress kept the pasted native list's nesting, link, inline emphasis and numbering before and after editor save.");
