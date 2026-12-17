@@ -1,0 +1,67 @@
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const css=`
+body{font:16px/1.4 sans-serif;margin:0;}
+ol[data-steps]{padding-inline-start:3rem; --badge:2rem; --space:.65rem}
+ol[data-steps]>li{position:relative;min-block-size:var(--badge);margin-block-end:var(--space);}
+ol[data-steps]>li:last-child{margin-block-end:0}
+[data-steps] li ol {padding-inline-start:2rem}
+@media screen and (forced-colors: none){
+@supports(content:counter(list-item) / ""){
+ol[data-steps] > li::marker { color:transparent }
+ol[data-steps] > li::before {
+ content:counter(list-item) / "";
+ position:absolute; inset-inline-start:calc(-1*var(--badge) - .65rem); inset-block-start:0;
+ width:var(--badge); height:var(--badge); display:grid; place-items:center;
+ color:#111; background:#f7f7f7; font:700 1.25rem/1 sans-serif;
+ z-index:1; pointer-events:none;
+}
+ol[data-steps="circle"] > li::before { border-radius:50% }
+ol[data-steps="square"] > li::before { border-radius:2px }
+ol[data-steps="large"] > li::before { border-radius:0; font-size:1.6rem }
+ol[data-steps] > li:not(:last-child)::after {
+ content:""; position:absolute; inset-inline-start:calc(-.5*var(--badge) - .65rem - 1px);
+ inset-block-start:var(--badge); inset-block-end:calc(-1*var(--space)); width:2px;
+ background:#bb412e; pointer-events:none;
+}
+}
+}
+`;
+(async()=>{for(const [name,engine,opt] of [['Chromium',chromium,{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}],['WebKit',webkit,{}]]) {
+ const b=await engine.launch(opt);try {
+ for(const dir of ['ltr','rtl'])for(const width of [1150,375])for(const layout of ['circle','square','large']) {
+  const p=await b.newPage({viewport:{width,height:600},deviceScaleFactor:2});
+  await p.setContent(`<html dir=${dir}><style>${css}</style><ol data-steps="${layout}" reversed start=9>
+  <li>Start the process in the project. <a href="#more">Read checklist</a>.</li>
+  <li>Confirm the instructions before moving forward. This wraps with a user-supplied long line of copy, and should never interrupt the connector to the next step. <ol><li>Nested numbered substep</li></ol></li>
+  <li>Save and review the last outcome.</li></ol><p id=more>Checklist</p>`);
+  const direct=p.locator('ol[data-steps] > li');
+  const checks=await direct.evaluateAll(xs=>xs.map(e=>({computed:getComputedStyle(e,'::before').content,line:getComputedStyle(e,'::after').content,
+   box:e.getBoundingClientRect().toJSON(),top:parseFloat(getComputedStyle(e,'::after').top),bottom:parseFloat(getComputedStyle(e,'::after').bottom),
+   badgeWidth:parseFloat(getComputedStyle(e,'::before').width)})));
+  assert.equal(checks.length,3);
+  assert.ok(checks.every(x=>x.computed.includes('counter(list-item)')));
+  assert.equal(checks[2].line,"none");assert.notEqual(checks[0].line,"none");assert.notEqual(checks[1].line,"none");
+  for(let i=0;i<2;i++) {const q=checks[i];assert.ok(Math.abs(q.box.bottom-q.bottom-checks[i+1].box.top)<.4);}
+  assert.equal(await p.locator('ol ol > li').evaluate(e=>getComputedStyle(e,'::before').content),"none");
+  assert.equal(await p.locator('ol[data-steps]').getAttribute('start'),'9');
+  await p.keyboard.press('Tab');assert.equal(await p.locator(':focus').innerText(),'Read checklist');
+  // Capture one representative combination per direction per browser. The
+  // crop contains only the native counter badge, not authored numbers.
+  if(width===375&&layout==='large'){
+   for(let i=0;i<3;i++) {
+    const q=checks[i],x=dir==='ltr'?q.box.left-42.4:q.box.right+10.4;
+    const dest=`/tmp/w1442/steps/${name}-${dir}-${i}.png`;
+    await p.screenshot({path:dest,clip:{x:Math.round(x),y:Math.round(q.box.top),width:30,height:29}});
+    const expected=dest.replace(".png","-expected.png");
+    await p.addStyleTag({content:`ol[data-steps] > li:nth-child(${i+1})::before{content:"${9-i}" / ""}`});
+    await p.screenshot({path:expected,clip:{x:Math.round(x),y:Math.round(q.box.top),width:30,height:29}});
+    const raster=path=>execFileSync("magick",[path,"-alpha","off","rgb:-"]);
+    assert.deepEqual(raster(dest),raster(expected),`native reversed marker ${name}/${dir}/${i}`);
+   }
+  }
+  console.log(name,dir,width,layout,'native counter and connector geometry'); await p.close();
+ }
+ }finally{await b.close();}
+}})().catch(e=>{console.error(e);process.exitCode=1});

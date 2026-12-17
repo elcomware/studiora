@@ -1,0 +1,828 @@
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index aae89a0..4392cf0 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -648,6 +648,18 @@ Static HTML and WordPress/WooCommerce keep the native List Item with the
+ single override class; the Drupal theme reports the authored-page omission.
+ A project that has used the option stays on schema 5 when it is cleared.
+ 
++Schema 8 protects the optional `listSteps` preference on a List
++(`circle`, `square`, `large`). It decorates an ordered sequence only;
++the browser still owns the native counter and the design keeps authored
++`start`, reversal, number style, words, links and nesting. A connector
++joins adjacent direct steps and stops at the final direct step.
++Screen printing/forced-color cases or engines lacking counter alternate
++content retain the native markers. Balanced columns remain stored but
++inactive while the single-track step timeline is enabled. WordPress and
++WooCommerce use native list blocks with the theme's decorative CSS;
++Drupal's theme does not install the authored list.
++
++
+ Schema 6 adds `featureList: "true"` on a List and optional `featureState`
+ (`included`, `excluded`, `partial`) on each List Item. A feature list
+ uses readable text in the authored page language in addition to a
+diff --git a/frontend/e2e/step-list.spec.ts b/frontend/e2e/step-list.spec.ts
+new file mode 100644
+index 0000000..d58ad40
+--- /dev/null
++++ b/frontend/e2e/step-list.spec.ts
+@@ -0,0 +1,57 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { Doc, DNode } from "../src/studio/doc";
++
++test("styles a native numbered sequence without changing reversed numbers or saved columns", async ({page})=>{
++  await page.setViewportSize({width:1560,height:960});
++  await page.goto("/");
++  await createProject(page,"Ordered Steps Proof");
++  const dir=new URL(page.url()).searchParams.get("studio");
++  const call=async(id:number,...args:unknown[])=>{
++    const response=await page.request.post(`/call/${id}`,{data:[dir,...args]});expect(response.ok()).toBe(true);return response.json();
++  };
++  const doc:Doc=(await call(1548551897)).design,home=doc.pages?.find(p=>p.home);
++  const list:DNode={type:"list",props:{anchor:"process-steps",ordered:"true",start:"9",reversed:"true",listColumns:"2"},children:[
++    {type:"list-item",props:{text:"Start with a short step."}},
++    {type:"list-item",props:{text:"Keep this intentionally longer explanation attached to its step.",rich:'Keep this intentionally longer <a href="#process-steps">explanation</a> attached to its step.'}},
++    {type:"list-item",props:{text:"Review the outcome."}},
++  ]};
++  const seed=await call(2022586983,{...doc,pages:doc.pages?.map(p=>p===home?{...p,nodes:[list]}:p)});
++  expect(seed.saved).toBe(true);
++  await page.reload();
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspector=page.getByRole("complementary",{name:"Inspector",exact:true});
++  const frame=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const root=frame.locator("ol#process-steps"), rows=root.locator(":scope > li");
++  await expect(root).toHaveClass(/studiora-list-columns-2/);
++  const choose=async()=>{
++    await outline.locator(`[data-outline-path="page:${home?.id}/0"]`).press("Enter");
++    await inspector.getByRole("tab",{name:"Layout",exact:true}).press("Enter");
++  };
++  await choose();
++  const style=inspector.getByRole("combobox",{name:"Step markers",exact:true});
++  await style.selectOption("circle");
++  await expect(root).toHaveClass(/studiora-steps-circle/);
++  await expect(root).not.toHaveClass(/studiora-list-columns-2/);
++  await expect(root).toHaveAttribute("start","9");
++  await expect(root).toHaveAttribute("reversed","");
++  await expect(rows).toHaveCount(3);
++  await expect(rows.nth(1).getByRole("link",{name:"explanation"})).toHaveAttribute("href","#process-steps");
++  const css=await rows.evaluateAll(xs=>xs.map(e=>[getComputedStyle(e,"::before").content,getComputedStyle(e,"::after").content]));
++  expect(css.every(x=>x[0].includes("counter(list-item"))).toBe(true);
++  expect(css.map(x=>x[1])).toEqual(['""','""',"none"]);
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(root).toHaveClass(/studiora-list-columns-2/);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(root).toHaveClass(/studiora-steps-circle/);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  const saved=(await call(1548551897)).design;
++  expect(saved.schema).toBe(8);
++  expect(saved.pages.find((p:{id:string})=>p.id===home?.id).nodes[0].props.listColumns).toBe("2");
++  await page.reload();
++  await expect(root).toHaveClass(/studiora-steps-circle/);
++  await choose();
++  await style.selectOption("");
++  await expect(root).toHaveClass(/studiora-list-columns-2/);
++  await expect(root).not.toHaveClass(/studiora-steps-circle/);
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 723f46c..7514610 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -354,6 +354,17 @@ assert.match(postID, /^\d+$/);
+         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
+       }
+     };
++    const assertNativeSteps = async (last) => {
++      const list=visitor.locator("ol#fresh-steps-list.wp-block-list.studiora-steps-circle");
++      await list.waitFor({state:"visible"});
++      const checked=await list.evaluate(el=>{
++        const rows=[...el.children];
++        return {start:el.getAttribute("start"), reversed:el.hasAttribute("reversed"),
++          body:rows.map(x=>x.textContent.trim()), lastLine:getComputedStyle(rows.at(-1),"::after").content,
++          firstLine:getComputedStyle(rows[0],"::after").content};
++      });
++      assert.deepEqual(checked,{start:"9",reversed:true,body:["Native step nine","Read the native step eight",last],lastLine:"none",firstLine:'""'});
++    };
+     const assertNativeDescriptions = async (last) => {
+       const list=visitor.locator("#fresh-description-list.wp-block-group");
+       await list.waitFor({state:"visible"});
+@@ -437,6 +448,7 @@ assert.match(postID, /^\d+$/);
+     await assertOneItemMarker("Native marked reporting");
+     await assertNativeFeatureStates("Historical backup");
+     await assertNativeDescriptions("Two working days");
++    await assertNativeSteps("Native step seven");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -617,6 +629,15 @@ assert.match(postID, /^\d+$/);
+         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
+       }
+       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
++      const nativeSteps=store.getBlocks().find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-steps-list");
++      const stepItems=nativeSteps?.innerBlocks ?? [];
++      if(!nativeSteps?.isValid || !nativeSteps.attributes.ordered || !nativeSteps.attributes.reversed ||
++         nativeSteps.attributes.start !== 9 || !nativeSteps.attributes.className?.includes("studiora-steps-circle") ||
++         stepItems.length !== 3 || !stepItems.every(step=>step.name==="core/list-item" && step.isValid) ||
++         !html(stepItems[1].attributes.content).includes("#fresh-steps-list")){
++        throw Error("The styled steps must remain an editable native reversed ordered list");
++      }
++      actions.updateBlockAttributes(stepItems[2].clientId,{content:rich("Edited native step seven")});
+       const description=store.getBlocks().find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
+       const descriptionPairs=description?.innerBlocks ?? [];
+       if(!description?.isValid || descriptionPairs.length!==2 ||
+@@ -947,6 +968,14 @@ assert.match(postID, /^\d+$/);
+           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
+         })(),
++        stepList: (() => {
++          const steps=blocks.find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-steps-list");
++          const a=steps?.innerBlocks ?? [];
++          return {valid:Boolean(steps?.isValid && steps.attributes.ordered && steps.attributes.reversed &&
++            steps.attributes.start===9 && steps.attributes.className?.includes("studiora-steps-circle") &&
++            a.length===3 && a.every(b=>b.name==="core/list-item" && b.isValid) &&
++            html(a[1]?.attributes.content).includes("#fresh-steps-list")), last:html(a[2]?.attributes.content)};
++        })(),
+         descriptions: (() => {
+           const list=blocks.find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
+           const [a,b]=list?.innerBlocks ?? [];
+@@ -1062,6 +1091,7 @@ assert.match(postID, /^\d+$/);
+       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
+       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
++      stepList: { valid:true, last:"Edited native step seven" },
+       descriptions: { valid:true, term:"<strong>Service hours</strong>", edited:"Edited response time" },
+       featureStates: { valid:true, rendered:["Included: Priority support","Not included: Express delivery details","Partly included: Edited historical backup"], detail:"Separate native detail" },
+       itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
+@@ -1122,6 +1152,8 @@ assert.match(postID, /^\d+$/);
+     await assertOneItemMarker("Edited native marked reporting");
+     await assertNativeFeatureStates("Edited historical backup");
+     await assertNativeDescriptions("Edited response time");
++    await assertNativeSteps("Edited native step seven");
++    console.log("Stock WordPress kept styled steps as a reversed editable native list before and after editor save.");
+     console.log("Stock WordPress kept each description as a native editable term/explanation pair through save.");
+     console.log("Stock WordPress kept readable availability, native nesting and the article edit before and after editor save.");
+     console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 361b46d..da3fa08 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -3,6 +3,8 @@ import { allowsInlineList } from "./listLayout";
+ import { InlineListField } from "./InlineListField";
+ import { ListItemMarkerField } from "./ListItemMarkerField";
+ import { FeatureListField } from "./FeatureListField";
++import { StepListField } from "./StepListField";
++import { stepListStyle } from "./stepList";
+ import { itemMarkerMode } from "./listItemMarker";
+ import { GridControls } from "./GridControls";
+ import { gridSizeOf } from "./gridShape";
+@@ -129,7 +131,7 @@ export function NodeInspector(props: {
+   const gridSize = gridSizeOf(node);
+   const inlineActive = allowsInlineList(node) && !!node.props?.listInlineSeparator;
+   const layoutFields = fieldsFor("layout").filter(field => (!gridSize || (field.key !== "layout" && field.key !== "gap")) &&
+-    (!inlineActive || field.key !== "listColumns"));
++    ((!inlineActive && !stepListStyle(node)) || field.key !== "listColumns"));
+   const inlineField = node.type === "list" && <InlineListField node={node} active={inlineActive} onChange={(value) => {
+     const latest = props.latestDoc();
+     const current = latest && getNode(latest, path);
+@@ -399,6 +401,7 @@ export function NodeInspector(props: {
+                   {inlineField}
+                   {markerField}
+                   {featureField}
++                  {node.type === "list" && <StepListField doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />}
+                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
+                     {text("containers.gridSpanOpen")}
+                   </button>}
+diff --git a/frontend/src/studio/StepListField.tsx b/frontend/src/studio/StepListField.tsx
+new file mode 100644
+index 0000000..94994a7
+--- /dev/null
++++ b/frontend/src/studio/StepListField.tsx
+@@ -0,0 +1,34 @@
++import { useId } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import type { DNode, Doc } from "./doc";
++import { stepListControl, stepListKinds, updateStepList } from "./stepList";
++
++const copy = {
++  en: { label:"Step markers", choices:["Native numbers","Circles","Squares","Large numbers"],
++    single:"Step markers use one column; the column setting is kept for later.",
++    dormant:"Paused in an unordered list. Choose Native numbers to clear it." },
++  fr: { label:"Repères des étapes", choices:["Numéros natifs","Cercles","Carrés","Grands numéros"],
++    single:"Les étapes restent sur une colonne. Le réglage des colonnes est conservé.",
++    dormant:"En pause dans une liste à puces. Choisissez Numéros natifs pour le désactiver." },
++};
++
++export function StepListField({doc,path,node,latest,onChange}:{
++  doc:Doc; path:string; node:DNode; latest:()=>Doc|null; onChange:(doc:Doc)=>void;
++}) {
++  const id=useId(), {locale}=useText(), words=copy[locale === "fr" ? "fr" : "en"];
++  const mode=stepListControl(node), selected=node.props?.listSteps ?? "";
++  if(mode === "hidden") return null;
++  return <div className="field compact">
++    <label htmlFor={id}>{words.label}</label>
++    <select id={id} value={selected} aria-describedby={selected ? id+"-help":undefined} onChange={e=>{
++      const current=latest();
++      if(!current) return;
++      const next=updateStepList(current,path,node,e.target.value);
++      if(next!==current) onChange(next);
++    }}>
++      {stepListKinds.map((k,i)=><option key={k} value={k}
++        disabled={mode === "dormant" && k !== "" && k !== selected}>{words.choices[i]}</option>)}
++    </select>
++    {selected && <p className="muted small" id={id+"-help"}>{mode === "dormant" ? words.dormant : words.single}</p>}
++  </div>;
++}
+diff --git a/frontend/src/studio/capabilities.ts b/frontend/src/studio/capabilities.ts
+index daee0cc..8f131d4 100644
+--- a/frontend/src/studio/capabilities.ts
++++ b/frontend/src/studio/capabilities.ts
+@@ -33,7 +33,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
+   const visit = (node: DNode) => {
+     result.add("node." + node.type);
+     if (allowsInlineList(node) && node.props?.listInlineSeparator) result.add("element.inlineList");
+-    else if (node.type === "list" && node.props?.listColumns) result.add("element.listColumns");
++    else if (node.type === "list" && node.props?.listColumns && !(node.props?.ordered === "true" && node.props?.listSteps)) result.add("element.listColumns");
+     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
+     if (gridSizeOf(node)) result.add("container.grid");
+     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
+diff --git a/frontend/src/studio/stepList.test.ts b/frontend/src/studio/stepList.test.ts
+new file mode 100644
+index 0000000..76df606
+--- /dev/null
++++ b/frontend/src/studio/stepList.test.ts
+@@ -0,0 +1,20 @@
++import { expect, it } from "vitest";
++import { getNode, type Doc } from "./doc";
++import { stepListControl, updateStepList } from "./stepList";
++const path="page:home/0";
++const make=(props:Record<string,string>)=>({schema:7,revision:2,pages:[{id:"home",nodes:[{type:"list",props,children:[{type:"list-item",props:{text:"First step"}}]}]}]}) as unknown as Doc;
++it("uses a known marker style and retains the existing native numbering and balanced-column preference",()=>{
++ const doc=make({ordered:"true",reversed:"true",start:"9",listColumns:"3"});
++ const n=getNode(doc,path)!;
++ expect(stepListControl(n)).toBe("active");
++ const next=updateStepList(doc,path,n,"circle");
++ expect(getNode(next,path)?.props).toEqual({...n.props,listSteps:"circle"});
++ expect(updateStepList(next,path,n,"large")).toBe(next);
++ expect(updateStepList(doc,path,n,"url(no)")).toBe(doc);
++});
++it("lets an unordered list clear a dormant choice but not activate one",()=>{
++ const doc=make({listSteps:"square"}),n=getNode(doc,path)!;
++ expect(stepListControl(n)).toBe("dormant");
++ expect(updateStepList(doc,path,n,"circle")).toBe(doc);
++ expect(getNode(updateStepList(doc,path,n,""),path)?.props?.listSteps).toBeUndefined();
++});
+diff --git a/frontend/src/studio/stepList.ts b/frontend/src/studio/stepList.ts
+new file mode 100644
+index 0000000..8e8d35d
+--- /dev/null
++++ b/frontend/src/studio/stepList.ts
+@@ -0,0 +1,19 @@
++import { getNode, setProp, type DNode, type Doc } from "./doc";
++
++export const stepListKinds = ["", "circle", "square", "large"] as const;
++
++export function stepListControl(n: DNode | undefined): "hidden" | "active" | "dormant" {
++  if (n?.type !== "list") return "hidden";
++  return n.props?.ordered === "true" ? "active" : n.props?.listSteps ? "dormant" : "hidden";
++}
++
++export function stepListStyle(n: DNode | undefined): string {
++  return stepListControl(n) === "active" ? n?.props?.listSteps ?? "" : "";
++}
++
++export function updateStepList(doc: Doc, path: string, snapshot: DNode, value: string): Doc {
++  const node = getNode(doc, path);
++  if (node !== snapshot || node.type !== "list" || (node.props?.listSteps ?? "") === value ||
++      !stepListKinds.some(k => k === value) || (value !== "" && stepListControl(node) !== "active")) return doc;
++  return setProp(doc, path, "listSteps", value);
++}
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index f10a33a..2b0a63c 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -51,7 +51,11 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-marker-theme-only",
+ 					Message: "Drupal theme export does not install this authored list or its marker colour, size and spacing."})
+ 			}
+-			if node.Type == design.NodeList && node.Prop("listColumns") != "" {
++			if node.StepListStyle() != "" {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-steps-theme-only",
++					Message: "The Drupal theme does not install this authored step list or its connecting line."})
++			}
++			if node.ActiveListColumns() != 0 {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-columns-theme-only", Message: listColumnsOmissionNote})
+ 			}
+ 			if node.ListInlineSeparator() != "" {
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index b687ba4..76219cf 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -39,7 +39,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 			start += ` start="` + esc(s) + `"`
+ 		}
+ 	}
+-	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n)), start, m)
++	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n), stylecss.ListInlineClass(n), stylecss.StepListClass(n)), start, m)
+ 	for i, c := range n.Children {
+ 		if design.SectionSampleCopy(c) && !r.src.Preview {
+ 			continue
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index a79293a..5b3e9a2 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -290,6 +290,7 @@ body > :not(.skip-link) + *,
+ 	b.WriteString(stylecss.ListItemMarkerCSS(d))
+ 	b.WriteString(stylecss.FeatureStateCSS(d))
+ 	b.WriteString(stylecss.DescriptionListCSS(d))
++	b.WriteString(stylecss.StepListCSS(d))
+ 	b.WriteString(stylecss.BackgroundVideoCSS)
+ 	b.WriteString(stylecss.ImageTextCSS(d))
+ 	b.WriteString(stylecss.SectionCSS(d))
+diff --git a/internal/adapters/targets/stylecss/listcolumns.go b/internal/adapters/targets/stylecss/listcolumns.go
+index 916dd63..799cdc2 100644
+--- a/internal/adapters/targets/stylecss/listcolumns.go
++++ b/internal/adapters/targets/stylecss/listcolumns.go
+@@ -1,14 +1,14 @@
+ package stylecss
+ 
+-import "studiora/internal/domain/design"
++import (
++	"strconv"
++	"studiora/internal/domain/design"
++)
+ 
+-// ListColumnsClass decorates the native list only with a known, authored count.
++// ListColumnsClass decorates the native list only with a visible authored count.
+ func ListColumnsClass(n design.Node) string {
+-	if n.Type == design.NodeList && n.ListInlineSeparator() == "" {
+-		switch columns := n.Prop("listColumns"); columns {
+-		case "2", "3", "4":
+-			return "studiora-list-columns-" + columns
+-		}
++	if columns := n.ActiveListColumns(); columns > 0 {
++		return "studiora-list-columns-" + strconv.Itoa(columns)
+ 	}
+ 	return ""
+ }
+diff --git a/internal/adapters/targets/stylecss/liststeps.go b/internal/adapters/targets/stylecss/liststeps.go
+new file mode 100644
+index 0000000..9329221
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/liststeps.go
+@@ -0,0 +1,64 @@
++package stylecss
++
++import (
++	"fmt"
++	"strings"
++	"studiora/internal/domain/design"
++)
++
++func StepListClass(n design.Node) string {
++	style := n.StepListStyle()
++	if style == "" {
++		return ""
++	}
++	classes := "studiora-steps studiora-steps-" + style
++	if counter := ListNumberStyle(n); counter != "" {
++		classes += " studiora-step-number-" + counter
++	}
++	return classes
++}
++
++func StepListCSS(d *design.Document) string {
++	if !d.UsesStepLists() {
++		return ""
++	}
++	var b strings.Builder
++	for _, style := range design.ListNumberStyles {
++		if style != "decimal" {
++			fmt.Fprintf(&b, "ol.studiora-step-number-%s { --studiora-step-counter: %s; }\n", style, style)
++		}
++	}
++	b.WriteString(`@media screen and (forced-colors: none) {
++@supports (content: counter(list-item) / "") {
++ol.studiora-steps[class] {
++  --studiora-step-badge: 2rem; --studiora-step-gap: .65rem;
++  padding-inline-start: 3rem;
++}
++ol.studiora-steps > li {
++  position: relative; min-block-size: var(--studiora-step-badge);
++  margin-block-end: var(--studiora-step-gap);
++}
++ol.studiora-steps > li:last-child { margin-block-end: 0; }
++ol.studiora-steps > li::marker { color: transparent; }
++ol.studiora-steps > li::before {
++  content: counter(list-item, var(--studiora-step-counter, decimal)) / "";
++  position: absolute; inset-inline-start: calc(-1 * var(--studiora-step-badge) - .65rem); inset-block-start: 0;
++  inline-size: var(--studiora-step-badge); block-size: var(--studiora-step-badge);
++  display: grid; place-items: center; color: currentColor; background: Canvas;
++  border: 1px solid currentColor; box-sizing: border-box; font-size: 1em;
++  font-weight: 650; pointer-events: none; z-index: 1;
++}
++ol.studiora-steps-circle > li::before { border-radius: 50%; }
++ol.studiora-steps-square > li::before { border-radius: 2px; }
++ol.studiora-steps-large > li::before { font-size: 1.35em; border-color: transparent; }
++ol.studiora-steps > li:not(:last-child)::after {
++  content: ""; position: absolute; pointer-events: none;
++  inset-inline-start: calc(-.5 * var(--studiora-step-badge) - .65rem - 1px);
++  inset-block-start: var(--studiora-step-badge); inset-block-end: calc(-1 * var(--studiora-step-gap));
++  inline-size: 2px; background: currentColor;
++}
++}
++}
++`)
++	return b.String()
++}
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 3c4b403..11c56cd 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -44,7 +44,7 @@ func (w *blockWriter) list(n design.Node) {
+ 		style = ` style="list-style-type:` + esc(numberStyle) + `"`
+ 	}
+ 	marker := strings.TrimSpace(join(stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, w.doc.Tokens)))
+-	marker = strings.TrimSpace(join(join(marker, stylecss.ListColumnsClass(n)), stylecss.ListInlineClass(n)))
++	marker = strings.TrimSpace(join(join(join(marker, stylecss.ListColumnsClass(n)), stylecss.ListInlineClass(n)), stylecss.StepListClass(n)))
+ 	if marker != "" {
+ 		attrs["className"] = marker
+ 	}
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index 4eae4ec..ee6680f 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -149,6 +149,7 @@ func layoutCSS(d *design.Document) string {
+ 		b.WriteString(stylecss.FeatureStateCSS(d))
+ 	}
+ 	b.WriteString(stylecss.DescriptionListCSS(d))
++	b.WriteString(stylecss.StepListCSS(d))
+ 	if usesType(d, design.NodeQuote) {
+ 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+ 			":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }\n" +
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index d902cdf..8e14446 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -29,7 +29,10 @@ const FeatureListSchemaVersion = 6
+ // typed paired terms and their definitions.
+ const DescriptionListSchemaVersion = 7
+ 
+-const MaxReadableSchemaVersion = DescriptionListSchemaVersion
++// StepListSchemaVersion protects the authored timeline preference.
++const StepListSchemaVersion = 8
++
++const MaxReadableSchemaVersion = StepListSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -50,24 +53,7 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
+-	if d.Schema >= DescriptionListSchemaVersion {
+-		return d
+-	}
+-	if d.usesDescriptionLists(true) {
+-		d.Schema = DescriptionListSchemaVersion
+-	} else if d.Schema == FeatureListSchemaVersion || d.usesFeatureLists(true) {
+-		d.Schema = FeatureListSchemaVersion
+-	} else if d.Schema == ListItemMarkerSchemaVersion || d.usesItemMarkers(true) {
+-		d.Schema = ListItemMarkerSchemaVersion
+-	} else if d.Schema == GridFollowSchemaVersion || d.usesGridFollow(true) {
+-		d.Schema = GridFollowSchemaVersion
+-	} else if d.Schema == GridPlacementSchemaVersion || d.hasExplicitGridPlacement() {
+-		d.Schema = GridPlacementSchemaVersion
+-	} else if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
+-		d.Schema = EditorTraySchemaVersion
+-	} else {
+-		d.Schema = SchemaVersion
+-	}
++	d.Schema = d.protectedSchema(d.Schema, true)
+ 	return d
+ }
+ 
+@@ -76,25 +62,44 @@ func (d Document) ForWrite() Document {
+ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
+-	if d.Schema == DescriptionListSchemaVersion && hadPrivateSections && !d.usesDescriptionLists(false) {
+-		d.Schema = FeatureListSchemaVersion
+-	}
+-	if d.Schema == FeatureListSchemaVersion && hadPrivateSections && !d.usesFeatureLists(false) {
+-		d.Schema = ListItemMarkerSchemaVersion
+-	}
+-	if d.Schema == ListItemMarkerSchemaVersion && hadPrivateSections && !d.usesItemMarkers(false) {
+-		d.Schema = GridFollowSchemaVersion
+-	}
+-	if d.Schema == GridFollowSchemaVersion && hadPrivateSections && !d.usesGridFollow(false) {
+-		d.Schema = GridPlacementSchemaVersion
+-	}
+-	if d.Schema == EditorTraySchemaVersion ||
+-		(d.Schema == GridPlacementSchemaVersion && hadPrivateSections && !d.hasExplicitGridPlacement()) {
++	if d.Schema == EditorTraySchemaVersion {
+ 		d.Schema = SchemaVersion
++	} else if hadPrivateSections && d.Schema > EditorTraySchemaVersion && d.Schema <= MaxReadableSchemaVersion {
++		d.Schema = d.protectedSchema(SchemaVersion, false)
+ 	}
+ 	return d
+ }
+ 
++// Do one pass when upgrading an old document, regardless of how many
++// separately versioned features it contains. Existing versions are sticky.
++func (d Document) protectedSchema(floor int, private bool) int {
++	found := max(SchemaVersion, floor)
++	if found >= MaxReadableSchemaVersion {
++		return found
++	}
++	if private && len(d.EditorTray) != 0 {
++		found = max(found, EditorTraySchemaVersion)
++	}
++	d.anyDesignNode(func(n Node) bool {
++		switch {
++		case n.StepListPreference() != "":
++			found = StepListSchemaVersion
++		case found < DescriptionListSchemaVersion && n.isDescriptionNode():
++			found = DescriptionListSchemaVersion
++		case found < FeatureListSchemaVersion && (n.FeatureListWanted() || n.HasFeatureState()):
++			found = FeatureListSchemaVersion
++		case found < ListItemMarkerSchemaVersion && n.ListItemMarker() != "":
++			found = ListItemMarkerSchemaVersion
++		case found < GridFollowSchemaVersion && n.FollowsParentGridColumns():
++			found = GridFollowSchemaVersion
++		case found < GridPlacementSchemaVersion && n.hasExplicitGridSpan():
++			found = GridPlacementSchemaVersion
++		}
++		return found == MaxReadableSchemaVersion
++	}, private)
++	return found
++}
++
+ func (v *validator) editorTray() {
+ 	entries := v.doc.EditorTray
+ 	if len(entries) == 0 {
+diff --git a/internal/domain/design/grid_placement.go b/internal/domain/design/grid_placement.go
+index be22d1b..ca112eb 100644
+--- a/internal/domain/design/grid_placement.go
++++ b/internal/domain/design/grid_placement.go
+@@ -12,10 +12,6 @@ func (n Node) hasExplicitGridSpan() bool {
+ 	return n.Prop("gridColumnSpan") != "" || n.Prop("gridRowSpan") != ""
+ }
+ 
+-func (d Document) hasExplicitGridPlacement() bool {
+-	return d.anyDesignNode(Node.hasExplicitGridSpan, true)
+-}
+-
+ // UsesSpannedGrid gates placement CSS in public output without visiting
+ // every node of ordinary version-one or version-two documents.
+ func (d Document) UsesSpannedGrid() bool {
+diff --git a/internal/domain/design/list_steps.go b/internal/domain/design/list_steps.go
+new file mode 100644
+index 0000000..189f2b8
+--- /dev/null
++++ b/internal/domain/design/list_steps.go
+@@ -0,0 +1,43 @@
++package design
++
++func (n Node) StepListPreference() string {
++	if n.Type != NodeList {
++		return ""
++	}
++	switch value := n.Prop("listSteps"); value {
++	case "circle", "square", "large":
++		return value
++	default:
++		return ""
++	}
++}
++
++func (n Node) StepListStyle() string {
++	if n.Prop("ordered") == "true" {
++		return n.StepListPreference()
++	}
++	return ""
++}
++
++// ActiveListColumns keeps a single reading sequence for step timelines, so
++// the connector never crosses a column break. The original value remains saved.
++func (n Node) ActiveListColumns() int {
++	if n.Type != NodeList || n.ListInlineSeparator() != "" || n.StepListStyle() != "" {
++		return 0
++	}
++	switch n.Prop("listColumns") {
++	case "2":
++		return 2
++	case "3":
++		return 3
++	case "4":
++		return 4
++	default:
++		return 0
++	}
++}
++
++func (d Document) UsesStepLists() bool {
++	return d.Schema >= StepListSchemaVersion &&
++		d.anyDesignNode(func(n Node) bool { return n.StepListStyle() != "" }, false)
++}
+diff --git a/internal/domain/design/list_steps_test.go b/internal/domain/design/list_steps_test.go
+new file mode 100644
+index 0000000..9be21fa
+--- /dev/null
++++ b/internal/domain/design/list_steps_test.go
+@@ -0,0 +1,44 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestStepTimelineUsesNativeNumberingAndPausesColumns(t *testing.T) {
++	d := load(t, "simple")
++	ordered := Node{Type: NodeList, Props: map[string]string{"ordered": "true", "reversed": "true", "start": "9", "listSteps": "circle", "listColumns": "2"},
++		Children: []Node{{Type: NodeListItem, Props: map[string]string{"text": "Confirm"}}}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, ordered)
++	if e := d.Validate(); e == nil || !strings.Contains(e.Error(), "requires schema") {
++		t.Fatalf("unprotected step state: %v", e)
++	}
++	d = d.ForWrite()
++	if d.Schema != 8 || d.Validate() != nil || d.CheckReadableSchema() != nil {
++		t.Fatalf("cannot save step style: %d %v", d.Schema, d.Validate())
++	}
++	if ordered.StepListStyle() != "circle" || ordered.ActiveListColumns() != 0 || ordered.Prop("start") != "9" || ordered.Prop("reversed") != "true" {
++		t.Fatalf("step decorators changed native numbering or left balanced columns active")
++	}
++	delete(ordered.Props, "ordered")
++	if ordered.StepListStyle() != "" || ordered.Prop("listSteps") != "circle" || ordered.ActiveListColumns() != 2 {
++		t.Fatal("unordered mode lost saved intent or ordinary columns")
++	}
++	ordered.Props["listSteps"] = "invalid"
++	if d.Validate() == nil {
++		t.Fatal("unknown step style was admitted")
++	}
++}
++func TestPrivateStepListDoesNotChangePublicDescriptionSchema(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, descriptorFixture())
++	item := Node{Type: NodeListItem, Props: map[string]string{"text": "Private step"}}
++	list := Node{Type: NodeList, Props: map[string]string{"ordered": "true", "listSteps": "large"}, Children: []Node{item}}
++	body := Node{Type: NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []Node{list}}
++	d.EditorTray = []HeldSectionContent{{ID: "private-step", PageID: d.Pages[0].ID, Body: body}}
++	d = d.ForWrite()
++	p := d.PublishedDesign()
++	if d.Schema != 8 || d.Validate() != nil || p.Schema != 7 || p.Validate() != nil || len(p.EditorTray) != 0 || len(d.EditorTray) != 1 {
++		t.Fatalf("private-only feature raised the public version: project %d %v; public %d %v", d.Schema, d.Validate(), p.Schema, p.Validate())
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 0b7a391..aa2964d 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -360,6 +360,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 			}
+ 		}
+ 	}
++	if n.StepListPreference() != "" && v.doc.Schema < StepListSchemaVersion {
++		v.add(path, "step style requires schema %d", StepListSchemaVersion)
++	}
+ 	if n.isDescriptionNode() && v.doc.Schema < DescriptionListSchemaVersion {
+ 		v.add(path, "description list requires schema %d", DescriptionListSchemaVersion)
+ 	}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 5c1f0da..9590655 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -155,7 +155,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+ 		Allowed: map[string][]string{"service": SocialServices}},
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}},
++	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}},
+ 		Children: NodeListItem},
+ 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+ 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 7059966..ecff163 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index a30f6fe..f21e2c8 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -371,6 +371,7 @@ func portableContent(d *design.Document) []string {
+ 		itemMarkerFixture(),
+ 		featureStateFixture(),
+ 		descriptionListFixture(),
++		stepTimelineFixture(),
+ 		opticalListFixture(),
+ 		balancedListFixture(),
+ 		pastedNativeListFixture(),
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index bf76b88..3cfce54 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -117,3 +117,12 @@ func descriptionListFixture() design.Node {
+ 	return design.Node{Type: design.NodeDescriptionList, Props: map[string]string{"anchor": "fresh-description-list", "descriptionLayout": "columns"},
+ 		Children: []design.Node{pair("Service hours", "See the full hours", `See the <a href="#fresh-description-list">full hours</a>`), pair("Response time", "Two working days", "")}}
+ }
++
++func stepTimelineFixture() design.Node {
++	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-steps-list", "ordered": "true", "reversed": "true", "start": "9", "listSteps": "circle", "listColumns": "2"},
++		Children: []design.Node{
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Native step nine"}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Read the native step eight", "rich": `Read the <a href="#fresh-steps-list">native step eight</a>`}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Native step seven"}},
++		}}
++}
+diff --git a/tests/fresh/woocommerce.sh b/tests/fresh/woocommerce.sh
+index ae58b3f..07db0f7 100644
+--- a/tests/fresh/woocommerce.sh
++++ b/tests/fresh/woocommerce.sh
+@@ -92,6 +92,10 @@ pass "WooCommerce kept the written native feature availability states"
+ [[ $single == *'id="fresh-description-list"'*'Service hours'*'full hours'*'Response time'*'Two working days'* ]] ||
+   fail "WooCommerce did not retain the native description pairs"
+ pass "WooCommerce kept the term and explanation pairs in native content"
++[[ $single == *'id="fresh-steps-list"'*'Native step nine'*'native step eight'*'Native step seven'* ]] ||
++  fail "WooCommerce lost native step timeline order"
++pass "WooCommerce kept the reversed native step list in reading order"
++
+ 
+ 
+ 
+diff --git a/tests/fresh/woocommerce_test.go b/tests/fresh/woocommerce_test.go
+index 74815b8..6fe8be9 100644
+--- a/tests/fresh/woocommerce_test.go
++++ b/tests/fresh/woocommerce_test.go
+@@ -49,6 +49,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
+ 			itemMarkerFixture(),
+ 			featureStateFixture(),
+ 			descriptionListFixture(),
++			stepTimelineFixture(),
+ 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+ 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
+ 		},
+diff --git a/tests/targetcoverage/list_steps_test.go b/tests/targetcoverage/list_steps_test.go
+new file mode 100644
+index 0000000..8f66623
+--- /dev/null
++++ b/tests/targetcoverage/list_steps_test.go
+@@ -0,0 +1,50 @@
++package targetcoverage
++
++import (
++	"strings"
++	"studiora/internal/domain/design"
++	"testing"
++)
++
++func TestStepTimelineKeepsNativeNumberingAndKnownThemes(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			item := func(label string) design.Node {
++				return design.Node{Type: design.NodeListItem, Props: map[string]string{"text": label}}
++			}
++			src.Design.Pages[0].Nodes = []design.Node{
++				{Type: design.NodeList, Props: map[string]string{"anchor": "steps", "ordered": "true", "start": "9", "reversed": "true", "numberStyle": "upper-roman", "listSteps": "circle", "listColumns": "2"}, Children: []design.Node{item("Step nine"), item("Step eight")}},
++				{Type: design.NodeList, Props: map[string]string{"anchor": "ordinary", "listSteps": "large", "listColumns": "3"}, Children: []design.Node{item("Ordinary list a"), item("Ordinary list b")}},
++			}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			out := compile(t, target, src)
++			if id == "drupal" {
++				found := false
++				for _, issue := range target.Compatibility(src) {
++					found = found || issue.Code == "list-steps-theme-only"
++				}
++				if !found {
++					t.Error("missing authored step list omission")
++				}
++				return
++			}
++			page := compiledPage(t, target, out, src.Slug)
++			for _, want := range []string{"start=\"9\"", "reversed", "list-style-type:upper-roman", "studiora-steps-circle", "studiora-step-number-upper-roman", "Step nine", "Step eight", "studiora-list-columns-3"} {
++				if !strings.Contains(page, want) {
++					t.Errorf("missing %q", want)
++				}
++			}
++			for _, avoid := range []string{"studiora-list-columns-2", "studiora-steps-large"} {
++				if strings.Contains(page, avoid) {
++					t.Errorf("dormant presentation leaked %q", avoid)
++				}
++			}
++			if isWordPressGridTarget(id) && !strings.Contains(page, "\"className\":\"studiora-steps studiora-steps-circle studiora-step-number-upper-roman\"") {
++				t.Error("marker pattern is not native editable markup")
++			}
++		})
++	}
++}
