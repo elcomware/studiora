@@ -1,0 +1,916 @@
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index ad6acfe..5da43de 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -635,6 +635,19 @@ Static HTML and WordPress/WooCommerce keep the native List Item with the
+ single override class; the Drupal theme reports the authored-page omission.
+ A project that has used the option stays on schema 5 when it is cleared.
+ 
++Schema 6 adds `featureList: "true"` on a List and optional `featureState`
++(`included`, `excluded`, `partial`) on each List Item. A feature list
++uses readable text in the authored page language in addition to a
++decorative shape. The label is not part of stored author copy or the
++editable canvas text; use the Availability control to change it.
++Numbered and inline display make feature intent dormant but do not
++remove it; ordinary item markers remain dormant while feature mode is
++active. An undefined state adds no label, and does not imply included
++or excluded. Exported WordPress/WooCommerce retain the status as text
++inside a normal editable List Item; the native editor edits the label as
++text, not a Studiora Availability control. Drupal installs a theme only.
++
++
+ 
+ A List still contains only List Item children. A List Item may additionally
+ contain one or more List nodes, rendered after that item's own rich text and
+diff --git a/frontend/e2e/feature-list.spec.ts b/frontend/e2e/feature-list.spec.ts
+new file mode 100644
+index 0000000..7ae13d8
+--- /dev/null
++++ b/frontend/e2e/feature-list.spec.ts
+@@ -0,0 +1,64 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { DNode, Doc } from "../src/studio/doc";
++
++test("publishes named feature states without adding them to the authored text", async ({page})=>{
++  await page.setViewportSize({width:1560,height:950});
++  await page.goto("/");
++  await createProject(page,"Feature Availability");
++  const dir=new URL(page.url()).searchParams.get("studio");
++  const call=async(id:number,...rest:unknown[])=>{
++    const r=await page.request.post(`/call/${id}`,{data:[dir,...rest]});expect(r.ok()).toBe(true);return r.json();
++  };
++  const d:Doc=(await call(1548551897)).design, home=d.pages?.find(p=>p.home);
++  const nodes:DNode[]=[{type:"list",props:{anchor:"features",marker:"check"},children:[
++    {type:"list-item",props:{text:"Assistance"}},
++    {type:"list-item",props:{text:"Livraison express",rich:'Livraison <a href="#features">express</a>'},
++      children:[{type:"list",children:[{type:"list-item",props:{text:"Détail imbriqué"}}]}]},
++    {type:"list-item",props:{text:"Sauvegarde"}},
++  ]}];
++  const seed=await call(2022586983,{...d,site:{...d.site,language:"fr"},pages:d.pages?.map(p=>p===home?{...p,nodes}:p)});
++  expect(seed.saved).toBe(true);
++  await page.reload();
++  const canvas=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
++  const inspect=page.getByRole("complementary",{name:"Inspector",exact:true});
++  const layout=inspect.getByRole("tab",{name:"Layout",exact:true});
++  const path=`page:${home?.id}/0`;
++  const row=outline.locator(`[data-outline-path="${path}"]`);
++  const select=async(index:number)=>{
++    const expand=row.locator("xpath=../..").getByRole("button",{name:/^Expand /});
++    if(await expand.count())await expand.press("Enter");
++    await outline.locator(`[data-outline-path="${path}/${index}"]`).press("Enter");
++    await layout.press("Enter");
++  };
++  const item=canvas.locator("#features > li");
++  await expect(item).toHaveCount(3);
++  await row.press("Enter");await layout.press("Enter");
++  const enable=inspect.getByRole("checkbox",{name:"Feature comparison",exact:true});
++  await enable.press("Space");await expect(enable).toBeChecked();
++  const state=inspect.getByRole("combobox",{name:"Availability",exact:true});
++  for (const [i,label,value] of [[0,"Inclus","included"],[1,"Non inclus","excluded"],[2,"Partiellement inclus","partial"]] as const) {
++    await select(i);await state.selectOption(value);
++    await expect(item.nth(i).locator(":scope > strong")).toHaveText(label);
++    await expect(item.nth(i)).toHaveClass(new RegExp("studiora-feature-state-"+value));
++  }
++  await expect(item.nth(1).getByRole("link",{name:"express",exact:true})).toHaveAttribute("href","#features");
++  await expect(item.nth(1).locator("ul > li")).toHaveText("Détail imbriqué");
++  await expect(item.nth(0).locator("[data-studiora-list-copy]")).toHaveText("Assistance");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  const saved=(await call(1548551897)).design;
++  expect(saved.schema).toBe(6);
++  expect(saved.pages.find((p:{id:string})=>p.id===home?.id).nodes[0].children.map((x:DNode)=>x.props?.text)).toEqual(["Assistance","Livraison express","Sauvegarde"]);
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(item.nth(2).locator(":scope > strong")).toHaveCount(0);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(item.nth(2).locator(":scope > strong")).toHaveText("Partiellement inclus");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(item.nth(1).locator(":scope > strong")).toHaveText("Non inclus");
++  await select(1);await expect(state).toHaveValue("excluded");
++  await row.press("Enter");await layout.press("Enter");
++  await enable.press("Space");await expect(item.locator(":scope > strong")).toHaveCount(0);
++  await select(1);await expect(state).toHaveValue("excluded");
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index bf131bb..36bdb8a 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -354,6 +354,21 @@ assert.match(postID, /^\d+$/);
+         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
+       }
+     };
++    const assertNativeFeatureStates = async (last) => {
++      const list=visitor.locator("#fresh-feature-availability.wp-block-list");
++      await list.waitFor({state:"visible"});
++      const state=await list.evaluate(n=>{
++        const [a,b,c]=n.children;
++        const u=new URL(b.querySelector("a").href), p=new URL(location.href);
++        return {labels:[a,b,c].map(i=>i.querySelector(":scope > strong")?.textContent.trim()),
++          marker:[a,b,c].map(i=>getComputedStyle(i).listStyleType),
++          details:b.querySelector(":scope > ul > li")?.textContent.trim(),
++          link:u.origin===p.origin && u.pathname===p.pathname && u.search===p.search && u.hash==="#fresh-feature-availability",
++          changed:c.textContent.trim()};
++      });
++      assert.deepEqual(state,{labels:["Included","Not included","Partly included"],marker:['"✓  "','"×  "','"◐  "'],
++        details:"Separate native detail",link:true,changed:"Partly included: "+last});
++    };
+     const assertOneItemMarker = async (last) => {
+       const list = visitor.locator("#fresh-per-item-markers.wp-block-list");
+       await list.waitFor({state: "visible"});
+@@ -411,6 +426,7 @@ assert.match(postID, /^\d+$/);
+     await assertSpannedGridFallback("Spanned native middle");
+     await assertFollowGridFallback("Nested native price");
+     await assertOneItemMarker("Native marked reporting");
++    await assertNativeFeatureStates("Historical backup");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -591,6 +607,18 @@ assert.match(postID, /^\d+$/);
+         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
+       }
+       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
++      const featRoot=store.getBlocks().find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
++      const stateItems=featRoot?.innerBlocks ?? [];
++      const expectedStates=["Included","Not included","Partly included"];
++      const stateMarkers=["included","excluded","partial"];
++      if(!featRoot?.isValid || stateItems.length!==3 || stateItems.some((b,i)=>!b.isValid || b.name!=="core/list-item" ||
++           !html(b.attributes.content).startsWith("<strong>"+expectedStates[i]+"</strong>: ") ||
++           !b.attributes.className?.includes("studiora-feature-state-"+stateMarkers[i])) ||
++           !stateItems[1].innerBlocks[0]?.isValid || !stateItems[1].innerBlocks[0].innerBlocks[0]?.isValid ||
++           !html(stateItems[1].attributes.content).includes("#fresh-feature-availability")){
++        throw Error("Feature states are not still meaningful written labels in valid native list items");
++      }
++      actions.updateBlockAttributes(stateItems[2].clientId,{content:rich("<strong>Partly included</strong>: Edited historical backup")});
+       const markRoot = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
+       const [markFirst,markItem,markLast]=markRoot?.innerBlocks ?? [];
+       const markedInner=markItem?.innerBlocks[0];
+@@ -899,6 +927,14 @@ assert.match(postID, /^\d+$/);
+           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
+         })(),
++        featureStates: (() => {
++          const list=blocks.find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
++          const [a,b,c]=list?.innerBlocks ?? [];
++          return {valid:Boolean(list?.isValid && list.innerBlocks.length===3 && [a,b,c].every(i=>i?.isValid) &&
++            b.innerBlocks[0]?.isValid && b.innerBlocks[0].innerBlocks[0]?.isValid &&
++            html(b.attributes.content).includes("#fresh-feature-availability")),
++            rendered:[a,b,c].map(i=>html(i?.attributes.content).replace(/<[^>]+>/g,"")), detail:html(b?.innerBlocks[0]?.innerBlocks[0]?.attributes.content)};
++        })(),
+         itemMarker: (() => {
+           const list=blocks.find(b => b.name === "core/list" && b.attributes.anchor === "fresh-per-item-markers");
+           const [a,b,c]=list?.innerBlocks ?? [];
+@@ -995,6 +1031,7 @@ assert.match(postID, /^\d+$/);
+       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
+       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
++      featureStates: { valid:true, rendered:["Included: Priority support","Not included: Express delivery details","Partly included: Edited historical backup"], detail:"Separate native detail" },
+       itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
+       followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
+       spannedGrid: { valid: true, bodies: ["Spanned native lead", "Edited spanned native middle", "Spanned native tail"] },
+@@ -1051,6 +1088,8 @@ assert.match(postID, /^\d+$/);
+     await assertSpannedGridFallback("Edited spanned native middle");
+     await assertFollowGridFallback("Edited nested native price");
+     await assertOneItemMarker("Edited native marked reporting");
++    await assertNativeFeatureStates("Edited historical backup");
++    console.log("Stock WordPress kept readable availability, native nesting and the article edit before and after editor save.");
+     console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");
+     console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
+     console.log("Stock WordPress kept exactly three editable grid-span Groups, reading order and 18px stacking before and after editor save.");
+diff --git a/frontend/src/studio/FeatureListField.tsx b/frontend/src/studio/FeatureListField.tsx
+new file mode 100644
+index 0000000..42c8000
+--- /dev/null
++++ b/frontend/src/studio/FeatureListField.tsx
+@@ -0,0 +1,38 @@
++import { useId } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import type { DNode, Doc } from "./doc";
++import { featureListControl, featureStateControl, featureStates, setFeatureChoice } from "./featureList";
++
++const captions={
++  en:{type:"Feature comparison",state:"Availability",off:"Paused until the list uses ordinary bullets.",
++    words:["No label","Included","Not included","Partly included"]},
++  fr:{type:"Comparaison des fonctionnalités",state:"Disponibilité",off:"En pause tant que la liste n’utilise pas de puces ordinaires.",
++    words:["Sans libellé","Inclus","Non inclus","Partiellement inclus"]},
++};
++export function FeatureListField({doc,path,node,latest,onChange}:{
++  doc:Doc; path:string; node:DNode; latest:()=>Doc|null; onChange:(doc:Doc)=>void;
++}) {
++  const {locale}=useText(),id=useId(),copy=captions[locale === "fr" ? "fr" : "en"];
++  const group=featureListControl(doc,path), mode=featureStateControl(doc,path), current=node.props?.featureState ?? "";
++  if(group==="hidden" && mode==="hidden") return null;
++  const set=(field:"featureList"|"featureState",value:string) => {
++    const fresh=latest();
++    if(!fresh)return;
++    const next=setFeatureChoice(fresh,path,node,field,value);
++    if(next!==fresh) onChange(next);
++  };
++  return <div className="field compact">
++    {group !== "hidden" ? <label className="section-pricing-check">
++      <input type="checkbox" checked={group!=="available"} aria-describedby={group==="dormant"?id+"-help":undefined}
++        onChange={event=>set("featureList",event.target.checked?"true":"")} />{copy.type}
++    </label> : <>
++      <label htmlFor={id}>{copy.state}</label>
++      <select id={id} value={current} aria-describedby={mode==="dormant"?id+"-help":undefined}
++        onChange={event=>set("featureState",event.target.value)}>
++        {featureStates.map((value,i)=><option key={value} value={value}
++          disabled={mode==="dormant" && value!=="" && current!==value}>{copy.words[i]}</option>)}
++      </select>
++    </>}
++    {(group==="dormant" || mode==="dormant") && <p className="muted small" id={id+"-help"}>{copy.off}</p>}
++  </div>;
++}
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 5533cd1..29d449c 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -2,6 +2,7 @@ import { GridFollowField } from "./GridFollowField";
+ import { allowsInlineList } from "./listLayout";
+ import { InlineListField } from "./InlineListField";
+ import { ListItemMarkerField } from "./ListItemMarkerField";
++import { FeatureListField } from "./FeatureListField";
+ import { itemMarkerMode } from "./listItemMarker";
+ import { GridControls } from "./GridControls";
+ import { gridSizeOf } from "./gridShape";
+@@ -135,6 +136,8 @@ export function NodeInspector(props: {
+   }} />;
+   const markerField = node.type === "list-item" && itemMarkerMode(doc,path) !== "hidden" &&
+     <ListItemMarkerField doc={doc} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />;
++  const featureField = (node.type === "list" || node.type === "list-item") &&
++    <FeatureListField doc={doc} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />;
+   const appearanceFields = fieldsFor("appearance");
+   const motionFields = fieldsFor("motion");
+   const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
+@@ -387,13 +390,14 @@ export function NodeInspector(props: {
+           inspector={{ id, view: props.view, onView: props.onView,
+             sectionsBefore: {
+               layout: <>
+-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
++                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || featureField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                   open={props.view.folds.structure ?? true}
+                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
+                   {widthPresets}
+                   {layoutFields.map(renderField)}
+                   {inlineField}
+                   {markerField}
++                  {featureField}
+                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
+                     {text("containers.gridSpanOpen")}
+                   </button>}
+diff --git a/frontend/src/studio/featureList.test.ts b/frontend/src/studio/featureList.test.ts
+new file mode 100644
+index 0000000..864c528
+--- /dev/null
++++ b/frontend/src/studio/featureList.test.ts
+@@ -0,0 +1,33 @@
++import { expect, it } from "vitest";
++import { getNode, type Doc } from "./doc";
++import { featureListControl, featureStateControl, setFeatureChoice } from "./featureList";
++import { itemMarkerMode } from "./listItemMarker";
++
++const listPath="page:home/0", itemPath=listPath+"/0";
++const state=(list={}, line={})=>({schema:5,revision:2,pages:[{id:"home",nodes:[
++  {type:"list",props:list,children:[{type:"list-item",props:{text:"Priority shipping",...line}}]},
++]}]}) as unknown as Doc;
++
++it("changes only the chosen item state and stores no localized status in the source text",()=>{
++  const doc=state({}, {itemMarker:"cross", rich:"<strong>Priority shipping</strong>"});
++  expect(featureListControl(doc,listPath)).toBe("available");
++  expect(featureStateControl(doc,itemPath)).toBe("hidden");
++  const active=setFeatureChoice(doc,listPath,getNode(doc,listPath)!,"featureList","true");
++  expect(featureListControl(active,listPath)).toBe("active");
++  expect(itemMarkerMode(active,itemPath)).toBe("dormant");
++  const item=getNode(active,itemPath)!;
++  const changed=setFeatureChoice(active,itemPath,item,"featureState","partial");
++  expect(getNode(changed,itemPath)!.props).toEqual({...item.props,featureState:"partial"});
++  expect(getNode(changed,itemPath)?.props?.text).toBe("Priority shipping");
++  expect(setFeatureChoice(changed,itemPath,item,"featureState","")).toBe(changed);
++});
++
++it("retains and clears dormant availability without taking over native ordered or inline styles",()=>{
++  for(const mode of [{ordered:"true"},{listInlineSeparator:"slash"}]) {
++    const d=state({...mode,featureList:"true"}, {featureState:"excluded"});
++    expect(featureListControl(d,listPath)).toBe("dormant");
++    expect(featureStateControl(d,itemPath)).toBe("dormant");
++    expect(setFeatureChoice(d,itemPath,getNode(d,itemPath)!,"featureState","included")).toBe(d);
++    expect(getNode(setFeatureChoice(d,itemPath,getNode(d,itemPath)!,"featureState",""),itemPath)?.props?.featureState).toBeUndefined();
++  }
++});
+diff --git a/frontend/src/studio/featureList.ts b/frontend/src/studio/featureList.ts
+new file mode 100644
+index 0000000..32c0659
+--- /dev/null
++++ b/frontend/src/studio/featureList.ts
+@@ -0,0 +1,37 @@
++import { getNode, parentOf, setProp, type DNode, type Doc } from "./doc";
++import { allowsInlineList } from "./listLayout";
++
++export const featureStates = ["", "included", "excluded", "partial"] as const;
++type ListControl = "hidden" | "available" | "active" | "dormant";
++export function featureListMode(list: DNode | undefined): ListControl {
++  if (list?.type !== "list") return "hidden";
++  const wanted = list.props?.featureList === "true";
++  if (list.props?.ordered === "true" ||
++      (allowsInlineList(list) && ["dot", "bar", "slash"].includes(list.props?.listInlineSeparator ?? ""))) {
++    return wanted ? "dormant" : "hidden";
++  }
++  return wanted ? "active" : "available";
++}
++
++export function featureListControl(doc: Doc,path: string): ListControl {
++  return featureListMode(getNode(doc,path));
++}
++
++export function featureStateControl(doc: Doc,path: string): "hidden" | "dormant" | "active" {
++  const item = getNode(doc,path);
++  if (item?.type !== "list-item") return "hidden";
++  if (featureListControl(doc,parentOf(path)) === "active") return "active";
++  return item.props?.featureState ? "dormant" : "hidden";
++}
++
++export function setFeatureChoice(doc: Doc, path: string, snapshot: DNode, field: "featureList" | "featureState", value: string): Doc {
++  const node = getNode(doc,path);
++  if (node !== snapshot || (node.props?.[field] ?? "") === value) return doc;
++  if (field === "featureList") {
++    if (node.type !== "list" || (value !== "" && (value !== "true" || featureListMode(node) !== "available"))) return doc;
++  } else if (node.type !== "list-item" || !featureStates.some(option=>option===value) ||
++      (value !== "" && featureStateControl(doc,path) !== "active")) {
++    return doc;
++  }
++  return setProp(doc,path,field,value);
++}
+diff --git a/frontend/src/studio/listItemMarker.ts b/frontend/src/studio/listItemMarker.ts
+index ad86814..fbc4488 100644
+--- a/frontend/src/studio/listItemMarker.ts
++++ b/frontend/src/studio/listItemMarker.ts
+@@ -1,5 +1,6 @@
+ import { formatPath, getNode, parsePath, setProp, type DNode, type Doc } from "./doc";
+ import { allowsInlineList } from "./listLayout";
++import { featureListMode } from "./featureList";
+ 
+ export const itemMarkers = ["", "disc", "circle", "square", "dash", "arrow", "chevron", "check", "cross", "star", "diamond"] as const;
+ type ItemMarkerMode = "active" | "dormant" | "hidden";
+@@ -8,7 +9,7 @@ export function itemMarkerMode(doc: Doc, path: string): ItemMarkerMode {
+   const item = getNode(doc, path), where = parsePath(path);
+   if (item?.type !== "list-item" || !where || where.indexes.length < 2) return "hidden";
+   const list = getNode(doc, formatPath({ ...where, indexes: where.indexes.slice(0, -1) }));
+-  if (list?.type !== "list" || list.props?.ordered === "true" ||
++  if (list?.type !== "list" || featureListMode(list) === "active" || list.props?.ordered === "true" ||
+       (allowsInlineList(list) && ["dot","bar","slash"].includes(list.props?.listInlineSeparator ?? ""))) {
+     return item.props?.itemMarker ? "dormant" : "hidden";
+   }
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index af74910..4c9e465 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -57,6 +57,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			if node.ListInlineSeparator() != "" {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
+ 			}
++			if node.FeatureListWanted() {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "feature-list-theme-only",
++					Message: "Drupal theme export does not install this authored list or its written availability states."})
++			}
+ 			if node.ListItemMarker() != "" {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-item-marker-theme-only",
+ 					Message: "Drupal theme export does not install this authored list item or its individual marker."})
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index 8f19996..b687ba4 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -45,7 +45,12 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 			continue
+ 		}
+ 		at := fmt.Sprintf("%s/%d", np, i)
+-		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c)), r.nodeAttrs(at, c))
++		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)), r.nodeAttrs(at, c))
++		if n.FeatureListActive() {
++			if label := c.FeatureStatusText(r.doc.PageLanguage(r.pageCur)); label != "" {
++				r.w("<strong>%s</strong>: ", esc(label))
++			}
++		}
+ 		if r.src.Preview {
+ 			r.w("<span data-studiora-list-copy>%s</span>", richText(c))
+ 		} else {
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 12c73ee..8495684 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -288,6 +288,7 @@ body > :not(.skip-link) + *,
+ 	b.WriteString(stylecss.ListColumnsCSS(d))
+ 	b.WriteString(stylecss.ListInlineCSS(d))
+ 	b.WriteString(stylecss.ListItemMarkerCSS(d))
++	b.WriteString(stylecss.FeatureStateCSS(d))
+ 	b.WriteString(stylecss.BackgroundVideoCSS)
+ 	b.WriteString(stylecss.ImageTextCSS(d))
+ 	b.WriteString(stylecss.SectionCSS(d))
+diff --git a/internal/adapters/targets/stylecss/featurelist.go b/internal/adapters/targets/stylecss/featurelist.go
+new file mode 100644
+index 0000000..1d30d15
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/featurelist.go
+@@ -0,0 +1,21 @@
++package stylecss
++
++import "studiora/internal/domain/design"
++
++func FeatureStateClass(list, item design.Node) string {
++	if state := item.FeatureState(); list.FeatureListActive() && state != "" {
++		return "studiora-feature-state-" + state
++	}
++	return ""
++}
++
++// Text carries the state independently of these optional native bullets.
++func FeatureStateCSS(d *design.Document) string {
++	if !d.UsesFeatureStates() {
++		return ""
++	}
++	return `ul > li.studiora-feature-state-included { list-style-type: "✓  "; }
++ul > li.studiora-feature-state-excluded { list-style-type: "×  "; }
++ul > li.studiora-feature-state-partial { list-style-type: "◐  "; }
++`
++}
+diff --git a/internal/adapters/targets/stylecss/listmarker.go b/internal/adapters/targets/stylecss/listmarker.go
+index be5275c..a7b9f86 100644
+--- a/internal/adapters/targets/stylecss/listmarker.go
++++ b/internal/adapters/targets/stylecss/listmarker.go
+@@ -16,7 +16,7 @@ const markerPrefix = "studiora-marker-"
+ // and start even when it stores a marker preference for later.
+ func ListMarkerClass(n design.Node) string {
+ 	marker := n.Prop("marker")
+-	if n.Type != design.NodeList || n.Prop("ordered") == "true" || n.ListInlineSeparator() != "" || !slices.Contains(design.ListMarkers, marker) {
++	if n.Type != design.NodeList || n.FeatureListActive() || n.Prop("ordered") == "true" || n.ListInlineSeparator() != "" || !slices.Contains(design.ListMarkers, marker) {
+ 		return ""
+ 	}
+ 	return markerPrefix + marker
+@@ -65,7 +65,7 @@ func listMarkerGap(n design.Node) string {
+ 
+ // Optical alignment is deliberately limited to two geometric decorators.
+ func listMarkerOptical(n design.Node) bool {
+-	return n.Type == design.NodeList && n.Prop("ordered") != "true" && n.Prop("markerAlign") == "optical" &&
++	return n.Type == design.NodeList && !n.FeatureListActive() && n.Prop("ordered") != "true" && n.Prop("markerAlign") == "optical" &&
+ 		(n.Prop("marker") == "arrow" || n.Prop("marker") == "chevron")
+ }
+ 
+diff --git a/internal/adapters/targets/wordpress/assets.go b/internal/adapters/targets/wordpress/assets.go
+index c8dec46..28bf563 100644
+--- a/internal/adapters/targets/wordpress/assets.go
++++ b/internal/adapters/targets/wordpress/assets.go
+@@ -87,7 +87,7 @@ func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, src
+ 			return
+ 		}
+ 	}
+-	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns}
++	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns, language: w.language}
+ 	srcs := make([]string, len(values))
+ 	php := map[string]string{}
+ 	names := []string{}
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index c116cd3..c4d50c2 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -19,6 +19,7 @@ type blockWriter struct {
+ 	name     string // the site's name
+ 	slug     string // the theme's slug, for pattern names
+ 	live     bool
++	language string              // page locale, or project default for shared theme layout
+ 	siteURL  string              // only set for portable content, where WordPress rewrites it
+ 	assetURL func(string) string // optional portable Media Library URL
+ 	// patterns collects theme patterns for images from the design's
+diff --git a/internal/adapters/targets/wordpress/content.go b/internal/adapters/targets/wordpress/content.go
+index cf3767d..52ceaa9 100644
+--- a/internal/adapters/targets/wordpress/content.go
++++ b/internal/adapters/targets/wordpress/content.go
+@@ -49,6 +49,7 @@ func compileLiveContent(src ports.Source) (export.Bundle, error) {
+ 	out := liveContent{Version: ContentVersion, Pages: []LivePage{}}
+ 	for _, p := range d.Pages {
+ 		w := newBlockWriter(src)
++		w.language = d.PageLanguage(p)
+ 		w.nodes(p.Nodes)
+ 		status := "publish"
+ 		if p.Status == design.PageDraft {
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 2f0e8e1..3c4b403 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -57,7 +57,7 @@ func (w *blockWriter) list(n design.Node) {
+ 			continue
+ 		}
+ 		a := map[string]any{}
+-		marker := stylecss.ListItemMarkerClass(n, c)
++		marker := strings.TrimSpace(join(stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)))
+ 		if marker != "" {
+ 			a["className"] = marker
+ 		}
+@@ -65,10 +65,16 @@ func (w *blockWriter) list(n design.Node) {
+ 		id := blockAnchor(c.Prop("anchor"), a)
+ 		w.open("list-item", a)
+ 		if cc != "" {
+-			w.raw(`<li class="` + cc + `"` + id + `>` + richText(c))
++			w.raw(`<li class="` + cc + `"` + id + `>`)
+ 		} else {
+-			w.raw(`<li` + id + `>` + richText(c))
++			w.raw(`<li` + id + `>`)
+ 		}
++		if n.FeatureListActive() {
++			if label := c.FeatureStatusText(w.language); label != "" {
++				w.raw("<strong>" + esc(label) + "</strong>: ")
++			}
++		}
++		w.raw(richText(c))
+ 		if len(c.Children) > 0 {
+ 			w.nodes(c.Children)
+ 		}
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index 7392f03..6a746db 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -146,6 +146,7 @@ func layoutCSS(d *design.Document) string {
+ 		b.WriteString(stylecss.ListColumnsCSS(d))
+ 		b.WriteString(stylecss.ListInlineCSS(d))
+ 		b.WriteString(stylecss.ListItemMarkerCSS(d))
++		b.WriteString(stylecss.FeatureStateCSS(d))
+ 	}
+ 	if usesType(d, design.NodeQuote) {
+ 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+diff --git a/internal/adapters/targets/wordpress/sitenodes.go b/internal/adapters/targets/wordpress/sitenodes.go
+index 3525ff0..e4fe318 100644
+--- a/internal/adapters/targets/wordpress/sitenodes.go
++++ b/internal/adapters/targets/wordpress/sitenodes.go
+@@ -18,7 +18,7 @@ func newBlockWriter(src ports.Source) *blockWriter {
+ 	if name == "" {
+ 		name = src.Design.Meta.Name
+ 	}
+-	return &blockWriter{doc: src.Design, year: src.Year, name: name, slug: src.Slug, live: src.Live}
++	return &blockWriter{doc: src.Design, year: src.Year, name: name, slug: src.Slug, live: src.Live, language: src.Design.DefaultContentLanguage()}
+ }
+ 
+ func (w *blockWriter) siteLogo(n design.Node) {
+diff --git a/internal/adapters/targets/wordpress/wxr.go b/internal/adapters/targets/wordpress/wxr.go
+index 8985d88..c6748bf 100644
+--- a/internal/adapters/targets/wordpress/wxr.go
++++ b/internal/adapters/targets/wordpress/wxr.go
+@@ -134,6 +134,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
+ 	locales := newLocalePlan(src)
+ 	for order, p := range src.Design.Pages {
+ 		w := writer()
++		w.language = src.Design.PageLanguage(p)
+ 		w.nodes(p.Nodes)
+ 		status := "publish"
+ 		if p.Status == design.PageDraft {
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 5da187b..168e268 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -22,7 +22,10 @@ const GridFollowSchemaVersion = 4
+ // saved edits in editors that don't understand its property.
+ const ListItemMarkerSchemaVersion = 5
+ 
+-const MaxReadableSchemaVersion = ListItemMarkerSchemaVersion
++// FeatureListSchemaVersion protects explicit availability labels and states.
++const FeatureListSchemaVersion = 6
++
++const MaxReadableSchemaVersion = FeatureListSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -43,10 +46,12 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
+-	if d.Schema >= ListItemMarkerSchemaVersion {
++	if d.Schema >= FeatureListSchemaVersion {
+ 		return d
+ 	}
+-	if d.usesItemMarkers(true) {
++	if d.usesFeatureLists(true) {
++		d.Schema = FeatureListSchemaVersion
++	} else if d.Schema == ListItemMarkerSchemaVersion || d.usesItemMarkers(true) {
+ 		d.Schema = ListItemMarkerSchemaVersion
+ 	} else if d.Schema == GridFollowSchemaVersion || d.usesGridFollow(true) {
+ 		d.Schema = GridFollowSchemaVersion
+@@ -65,6 +70,9 @@ func (d Document) ForWrite() Document {
+ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
++	if d.Schema == FeatureListSchemaVersion && hadPrivateSections && !d.usesFeatureLists(false) {
++		d.Schema = ListItemMarkerSchemaVersion
++	}
+ 	if d.Schema == ListItemMarkerSchemaVersion && hadPrivateSections && !d.usesItemMarkers(false) {
+ 		d.Schema = GridFollowSchemaVersion
+ 	}
+diff --git a/internal/domain/design/list_features.go b/internal/domain/design/list_features.go
+new file mode 100644
+index 0000000..815aefe
+--- /dev/null
++++ b/internal/domain/design/list_features.go
+@@ -0,0 +1,62 @@
++package design
++
++import "strings"
++
++func (n Node) FeatureListWanted() bool {
++	return n.Type == NodeList && n.Prop("featureList") == "true"
++}
++
++// Numbering and inline separators take precedence over saved feature intent.
++// Switching back restores it without rewriting the authored list.
++func (n Node) FeatureListActive() bool {
++	return n.FeatureListWanted() && n.Prop("ordered") != "true" && n.ListInlineSeparator() == ""
++}
++
++func (n Node) FeatureState() string {
++	if n.Type != NodeListItem {
++		return ""
++	}
++	switch s := n.Prop("featureState"); s {
++	case "included", "excluded", "partial":
++		return s
++	default:
++		return ""
++	}
++}
++
++func (n Node) HasFeatureState() bool { return n.FeatureState() != "" }
++
++func (d Document) usesFeatureLists(includePrivate bool) bool {
++	return d.anyDesignNode(func(n Node) bool { return n.FeatureListWanted() || n.HasFeatureState() }, includePrivate)
++}
++
++var featureStatusText = map[string][3]string{
++	"en": {"Included", "Not included", "Partly included"},
++	"fr": {"Inclus", "Non inclus", "Partiellement inclus"},
++	"es": {"Incluido", "No incluido", "Incluido en parte"},
++	"pt": {"Incluído", "Não incluído", "Parcialmente incluído"},
++	"ar": {"مشمول", "غير مشمول", "مشمول جزئيًا"},
++}
++
++// FeatureStatusText returns author-facing semantics independently of marker
++// styling. The locale belongs to the exported page, not the editor.
++func (n Node) FeatureStatusText(locale string) string {
++	key, _, _ := strings.Cut(locale, "-")
++	labels, ok := featureStatusText[strings.ToLower(key)]
++	if !ok {
++		labels = featureStatusText["en"]
++	}
++	switch n.FeatureState() {
++	case "included":
++		return labels[0]
++	case "excluded":
++		return labels[1]
++	case "partial":
++		return labels[2]
++	}
++	return ""
++}
++
++func (d Document) UsesFeatureStates() bool {
++	return d.Schema >= FeatureListSchemaVersion && d.usesFeatureLists(false)
++}
+diff --git a/internal/domain/design/list_features_test.go b/internal/domain/design/list_features_test.go
+new file mode 100644
+index 0000000..cd1f6a3
+--- /dev/null
++++ b/internal/domain/design/list_features_test.go
+@@ -0,0 +1,57 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestFeatureListNoLostStateWhenModeChanges(t *testing.T) {
++	d := load(t, "simple")
++	feature := Node{Type: NodeList, Props: map[string]string{"featureList": "true"}, Children: []Node{
++		{Type: NodeListItem, Props: map[string]string{"text": "Standard support", "featureState": "included"}},
++		{Type: NodeListItem, Props: map[string]string{"text": "Priority delivery", "featureState": "excluded", "itemMarker": "star"}},
++		{Type: NodeListItem, Props: map[string]string{"text": "Imported reports", "featureState": "partial"}},
++	}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, feature)
++	if e := d.Validate(); e == nil || !strings.Contains(e.Error(), "requires schema") {
++		t.Fatalf("unprotected feature state: %v", e)
++	}
++	d = d.ForWrite()
++	if d.Schema != 6 || d.Validate() != nil || d.CheckReadableSchema() != nil {
++		t.Fatalf("unsupported protected feature mode: %d %v", d.Schema, d.Validate())
++	}
++	if !feature.FeatureListActive() || feature.ShowsItemMarkers() {
++		t.Fatal("feature state must take visual priority over an old decorative override")
++	}
++	feature.Props["ordered"] = "true"
++	if feature.FeatureListActive() || feature.Children[1].FeatureState() != "excluded" || d.Validate() != nil {
++		t.Fatal("ordered mode lost saved intent or became invalid")
++	}
++	delete(feature.Props, "ordered")
++	feature.Props["listInlineSeparator"] = "dot"
++	if feature.FeatureListActive() || !feature.Children[2].HasFeatureState() {
++		t.Fatal("inline display did not keep a dormant state")
++	}
++	delete(feature.Props, "listInlineSeparator")
++	delete(feature.Props, "featureList")
++	if feature.FeatureListActive() || !feature.ShowsItemMarkers() {
++		t.Fatal("turning off availability did not restore ordinary markers")
++	}
++	feature.Children[2].Props["featureState"] = "unknown"
++	if d.Validate() == nil || feature.Children[2].HasFeatureState() {
++		t.Fatal("unsupported state escaped the allowlist")
++	}
++}
++
++func TestFeatureStatusTextUsesTheAuthoredLanguage(t *testing.T) {
++	row := Node{Type: NodeListItem, Props: map[string]string{"featureState": "partial"}}
++	for lang, want := range map[string]string{"en": "Partly included", "fr-CA": "Partiellement inclus", "FR": "Partiellement inclus", "es-ES": "Incluido en parte"} {
++		if got := row.FeatureStatusText(lang); got != want {
++			t.Fatalf("%s: got %q want %q", lang, got, want)
++		}
++	}
++	row.Props["featureState"] = "excluded"
++	if got := row.FeatureStatusText("en"); got != "Not included" {
++		t.Fatalf("negative state needs meaningful words: %q", got)
++	}
++}
+diff --git a/internal/domain/design/list_item_marker.go b/internal/domain/design/list_item_marker.go
+index f16ebd9..6251b99 100644
+--- a/internal/domain/design/list_item_marker.go
++++ b/internal/domain/design/list_item_marker.go
+@@ -19,7 +19,7 @@ func (d Document) usesItemMarkers(includePrivate bool) bool {
+ // ShowsItemMarkers leaves ordinary ordered numbering and inline separators
+ // unchanged, even while retaining an author's marker preference for later.
+ func (n Node) ShowsItemMarkers() bool {
+-	return n.Type == NodeList && n.Prop("ordered") != "true" && n.ListInlineSeparator() == ""
++	return n.Type == NodeList && n.Prop("ordered") != "true" && n.ListInlineSeparator() == "" && !n.FeatureListActive()
+ }
+ 
+ // UsesListItemMarkers avoids adding extra CSS to older or unchanged designs.
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 0f53832..416fcb2 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -360,6 +360,9 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 			}
+ 		}
+ 	}
++	if (n.FeatureListWanted() || n.HasFeatureState()) && v.doc.Schema < FeatureListSchemaVersion {
++		v.add(path, "feature availability requires schema %d", FeatureListSchemaVersion)
++	}
+ 	if n.Type == NodeListItem && n.Prop("itemMarker") != "" && v.doc.Schema < ListItemMarkerSchemaVersion {
+ 		v.add(path, "item marker requires schema %d", ListItemMarkerSchemaVersion)
+ 	}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index c129889..eeb5580 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -153,9 +153,9 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+ 		Allowed: map[string][]string{"service": SocialServices}},
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}},
++	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}},
+ 		Children: NodeListItem},
+-	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...)}, Parent: NodeList},
++	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+ 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+ 		Allowed: map[string][]string{"sectionSample": {"", "true"}, "open": {"", "true"}}},
+ 
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 839c5f1..5c4faea 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 4432728..b6a5eca 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -369,6 +369,7 @@ func portableContent(d *design.Document) []string {
+ 		followGridFixture(),
+ 		nestedListFixture(),
+ 		itemMarkerFixture(),
++		featureStateFixture(),
+ 		opticalListFixture(),
+ 		balancedListFixture(),
+ 		pastedNativeListFixture(),
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index 55b49c3..fd3eda0 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -95,3 +95,15 @@ func itemMarkerFixture() design.Node {
+ 			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked reporting"}},
+ 		}}
+ }
++
++func featureStateFixture() design.Node {
++	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-feature-availability", "featureList": "true"},
++		Children: []design.Node{
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Priority support", "featureState": "included"}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Express delivery details", "rich": `Express delivery <a href="#fresh-feature-availability">details</a>`, "featureState": "excluded"},
++				Children: []design.Node{{Type: design.NodeList, Children: []design.Node{
++					{Type: design.NodeListItem, Props: map[string]string{"text": "Separate native detail"}},
++				}}}},
++			{Type: design.NodeListItem, Props: map[string]string{"text": "Historical backup", "featureState": "partial"}},
++		}}
++}
+diff --git a/tests/fresh/woocommerce.sh b/tests/fresh/woocommerce.sh
+index 8583df1..d841a27 100644
+--- a/tests/fresh/woocommerce.sh
++++ b/tests/fresh/woocommerce.sh
+@@ -86,6 +86,10 @@ pass "WooCommerce renders native nested lists in reading order"
+ [[ $single == *'id="fresh-per-item-markers"'*'Native marked support'*'studiora-item-marker-cross'*'Native express not included'*'Native marked nested detail'*'Native marked reporting'* ]] ||
+   fail "WooCommerce did not retain the single native item marker, nesting and authored reading order"
+ pass "WooCommerce kept the single native list item marker"
++[[ $single == *'id="fresh-feature-availability"'*'Included</strong>'*'Priority support'*'Not included</strong>'*'Express delivery'*'Separate native detail'*'Partly included</strong>'*'Historical backup'* ]] ||
++  fail "WooCommerce did not retain meaningful native feature labels and reading order"
++pass "WooCommerce kept the written native feature availability states"
++
+ 
+ [[ $single == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
+   fail "WooCommerce lost native marker colour, size or spacing in its theme"
+diff --git a/tests/fresh/woocommerce_test.go b/tests/fresh/woocommerce_test.go
+index cc1858c..586d5b3 100644
+--- a/tests/fresh/woocommerce_test.go
++++ b/tests/fresh/woocommerce_test.go
+@@ -47,6 +47,7 @@ func TestWooCommerceStorefrontOnFreshWordPress(t *testing.T) {
+ 			followGridFixture(),
+ 			nestedListFixture(),
+ 			itemMarkerFixture(),
++			featureStateFixture(),
+ 			{Type: design.NodeContent, Props: map[string]string{"padding": "12px"}},
+ 			{Type: design.NodePart, Props: map[string]string{"ref": "footer"}},
+ 		},
+diff --git a/tests/targetcoverage/list_feature_states_test.go b/tests/targetcoverage/list_feature_states_test.go
+new file mode 100644
+index 0000000..8c558d9
+--- /dev/null
++++ b/tests/targetcoverage/list_feature_states_test.go
+@@ -0,0 +1,61 @@
++package targetcoverage
++
++import (
++	"strings"
++	"studiora/internal/domain/design"
++	"testing"
++)
++
++func TestFeatureStatesStayAsMeaningfulNativeListText(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			if src.Design.Site == nil {
++				src.Design.Site = &design.Site{}
++			}
++			src.Design.Site.Language = "fr"
++			parent := design.Node{Type: design.NodeList, Props: map[string]string{"featureList": "true", "marker": "chevron", "markerAlign": "optical"}}
++			parent.Children = []design.Node{
++				{Type: design.NodeListItem, Props: map[string]string{"featureState": "included", "text": "Assistance"}},
++				{Type: design.NodeListItem, Props: map[string]string{"featureState": "excluded", "text": "Livraison express", "rich": `Livraison <a href="#assistance">express</a>`, "itemMarker": "star"},
++					Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Un détail conservé"}}}}}},
++				{Type: design.NodeListItem, Props: map[string]string{"featureState": "partial", "text": "Sauvegarde"}},
++			}
++			dormant := parent
++			dormant.Props = map[string]string{"featureList": "true", "ordered": "true", "start": "4"}
++			dormant.Children = []design.Node{{Type: design.NodeListItem, Props: map[string]string{"featureState": "included", "text": "Le numéro quatre"}}}
++			src.Design.Pages[0].Nodes = []design.Node{parent, dormant}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			out := compile(t, target, src)
++			if id == "drupal" {
++				found := false
++				for _, issue := range target.Compatibility(src) {
++					found = found || issue.Code == "feature-list-theme-only"
++				}
++				if !found {
++					t.Error("theme must report the omitted authored feature list")
++				}
++				return
++			}
++			page := compiledPage(t, target, out, src.Slug)
++			for _, wanted := range []string{"Inclus</strong>", "Non inclus</strong>", "Partiellement inclus</strong>", "Un détail conservé", "Le numéro quatre", "<a href=", `start="4"`, "studiora-feature-state-excluded"} {
++				if !strings.Contains(page, wanted) {
++					t.Errorf("lost %q", wanted)
++				}
++			}
++			for _, forbidden := range []string{"studiora-item-marker-star", "studiora-marker-optical", "Included</strong>"} {
++				if strings.Contains(page, forbidden) {
++					t.Errorf("unrelated decoration active: %q", forbidden)
++				}
++			}
++			if count := strings.Count(page, "Inclus</strong>"); count != 1 {
++				t.Errorf("feature label leaked to ordered list: %d", count)
++			}
++			if isWordPressGridTarget(id) && !strings.Contains(page, `"className":"studiora-feature-state-excluded"`) {
++				t.Error("per-state class did not use standard editable native list-item markup")
++			}
++		})
++	}
++}
