@@ -1,0 +1,7 @@
+# DEV-DIV-03: centre image acceptance
+
+The current Gallery exposes word/icon specimens, a project-image switch, logical Start/Center/End and a gap field. Static HTML renders a safe project raster in the centre; WordPress/Woo uses a documented editable native Separator fallback, not a cloned custom block. Do not rebuild the gallery or change the project media/privacy boundary. Exercise the missing actual authoring and static roundtrip evidence, and fix only demonstrable defects.
+
+- Use the current Elements → Images and videos picker to upload a synthetic PNG to a disposable project, then the existing Divider gallery to stage it. Verify no image means Apply is disabled, the chosen file is reachable with a keyboard, not written before Apply, and replacing an image divider on reopen does not silently turn the authored ornament into another type.
+- Verify each logical alignment and independent gap against actual rendered Studio canvas geometry, exact on-disk reopen and sole intentional writes. Include real scriptless HTML export at narrow and desktop widths, image alt empty because it is decorative, and no broken photo or leaked extra data. Preserve semantic topic-break behavior and node selection; do not add SVG upload, private tray/media or remote assets.
+- This is an acceptance slice, not a new product release; stage off the verified responsive-height tree and do not open a concurrent product draft. Be explicit if an adapter deliberately omits an ornament.
