@@ -1,0 +1,149 @@
+diff --git a/frontend/e2e/wizard-flow.spec.ts b/frontend/e2e/wizard-flow.spec.ts
+index 1a02b55..72ef4e0 100644
+--- a/frontend/e2e/wizard-flow.spec.ts
++++ b/frontend/e2e/wizard-flow.spec.ts
+@@ -54,3 +54,43 @@ test("creates a blank project directly and never shows an outdated destination",
+   await settings.getByRole("button", { name: "Make a copy for this page" }).click();
+   await expect(settings.locator("#pg-template")).toHaveValue("layout-home");
+ });
++
++test("loads project screens on demand without blocking the project shell", async ({ page }) => {
++  let wizardRequests = 0, panelRequests = 0, releaseWizard!: () => void, releasePanel!: () => void;
++  const wizard = new Promise<void>(resolve => { releaseWizard = resolve; });
++  const panel = new Promise<void>(resolve => { releasePanel = resolve; });
++  await page.route(/\/assets\/NewProject-[^/]+\.js$/, async route => {
++    wizardRequests++; await wizard; await route.continue();
++  });
++  await page.route(/\/assets\/ProjectPanel-[^/]+\.js$/, async route => {
++    panelRequests++; await panel; await route.continue();
++  });
++  try {
++    await page.goto("/");
++    const newProject = page.getByRole("button", { name: "New project" }).first();
++    await expect(newProject).toBeVisible();
++    expect([wizardRequests, panelRequests]).toEqual([0, 0]);
++    await newProject.click();
++    await expect.poll(() => wizardRequests).toBe(1);
++    await expect(page.getByRole("status")).toHaveText("Loading…");
++    await expect(newProject).toBeVisible();
++    releaseWizard();
++    await page.getByLabel("Project name", { exact: true }).fill("Deferred project shell");
++    await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
++    await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
++    await expect(page).toHaveURL(/\/\?studio=/);
++    await expect(page.getByText("All changes saved")).toBeVisible();
++    expect(panelRequests).toBe(0);
++    await page.getByRole("button", { name: "← Projects" }).click();
++    await expect.poll(() => panelRequests).toBe(1);
++    await expect(page.getByRole("status")).toHaveText("Loading…");
++    await expect(newProject).toBeVisible();
++    releasePanel();
++    await expect(page.getByRole("heading", { name: "Deferred project shell", exact: true })).toBeVisible();
++    await page.getByRole("button", { name: "Open Studio", exact: true }).click();
++    await expect(page.getByText("All changes saved")).toBeVisible();
++    await page.reload();
++    await expect(page.getByText("All changes saved")).toBeVisible();
++    expect([wizardRequests, panelRequests]).toEqual([1, 1]);
++  } finally { releaseWizard(); releasePanel(); }
++});
+diff --git a/frontend/scripts/check-startup-budget.ts b/frontend/scripts/check-startup-budget.ts
+index 41f39d2..4149c01 100644
+--- a/frontend/scripts/check-startup-budget.ts
++++ b/frontend/scripts/check-startup-budget.ts
+@@ -5,7 +5,7 @@ import { resolve } from "node:path";
+ import { gzipSync } from "node:zlib";
+ 
+ const limit = 180_000;
+-type BuildChunk = { file: string; isEntry?: boolean; imports?: string[]; css?: string[] };
++type BuildChunk = { file: string; isEntry?: boolean; isDynamicEntry?: boolean; imports?: string[]; css?: string[] };
+ const root = resolve(process.cwd(), "dist");
+ const manifest = JSON.parse(readFileSync(resolve(root, ".vite/manifest.json"), "utf8")) as Record<string, BuildChunk>;
+ const visited = new Set<string>();
+@@ -27,3 +27,12 @@ const gzipBytes = (files: ReadonlySet<string>) =>
+ const bytes = gzipBytes(startup);
+ console.log(`Initial JavaScript: ${bytes.toLocaleString("en-US")} gzip bytes in ${startup.size} chunks (limit ${limit.toLocaleString("en-US")}); initial CSS: ${gzipBytes(css).toLocaleString("en-US")} bytes.`);
+ if (bytes > limit) process.exitCode = 1;
++
++// These screens are opened from the project shell; neither is needed to
++// show recent projects or handle a direct Studio recovery/native close.
++for (const path of ["src/screens/NewProject.tsx", "src/screens/ProjectPanel.tsx"]) {
++  if (!manifest[path]?.isDynamicEntry || visited.has(path)) {
++    console.error(`Project screen is not deferred: ${path}`);
++    process.exitCode = 1;
++  }
++}
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index c54ed9a..f6d24d3 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -1,15 +1,16 @@
+ import { Events } from "@wailsio/runtime";
+-import { useCallback, useEffect, useRef, useState } from "react";
++import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+ import brandLogo from "./assets/studiora-logo.png";
+ import { askText } from "./dialogs";
+ import { useText } from "./i18n/InterfaceLanguage";
+ import { getPrefs } from "./prefs";
+ import { Desktop, errorMessage, type RecentEntry } from "./api";
+-import { NewProject } from "./screens/NewProject";
+-import { ProjectPanel } from "./screens/ProjectPanel";
+ import { shell, studioDirFromURL, studioPath } from "./shell";
+ import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
+ 
++const NewProject = lazy(() => import("./screens/NewProject").then(({ NewProject }) => ({ default: NewProject })));
++const ProjectPanel = lazy(() => import("./screens/ProjectPanel").then(({ ProjectPanel }) => ({ default: ProjectPanel })));
++
+ type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
+ 
+ // One window (ADR 0010): the project list and Studio take turns. Studio's
+@@ -233,27 +234,29 @@ export default function App() {
+             </button>
+           </section>
+         )}
+-        {view.kind === "new" && (
+-          <NewProject
+-            onCancel={() => setView({ kind: "home" })}
+-            onCreated={(dir) => {
+-              openStudio(dir);
+-              void refresh();
+-            }}
+-          />
+-        )}
+-        {view.kind === "project" && (
+-          <ProjectPanel
+-            key={view.dir}
+-            dir={view.dir}
+-            onOpenStudio={openStudio}
+-            onForget={async () => {
+-              await Desktop.Forget(view.dir);
+-              await refresh();
+-              setView({ kind: "home" });
+-            }}
+-          />
+-        )}
++        <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
++          {view.kind === "new" && (
++            <NewProject
++              onCancel={() => setView({ kind: "home" })}
++              onCreated={(dir) => {
++                openStudio(dir);
++                void refresh();
++              }}
++            />
++          )}
++          {view.kind === "project" && (
++            <ProjectPanel
++              key={view.dir}
++              dir={view.dir}
++              onOpenStudio={openStudio}
++              onForget={async () => {
++                await Desktop.Forget(view.dir);
++                await refresh();
++                setView({ kind: "home" });
++              }}
++            />
++          )}
++        </Suspense>
+       </main>
+     </div>
+   );
