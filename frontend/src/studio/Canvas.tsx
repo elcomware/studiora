@@ -2,7 +2,9 @@ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { getNode, type Doc, type PostView } from "./doc";
+import { getNode, rowOf, type Doc, type PostView } from "./doc";
+import type { RowSide } from "./adjacentRows";
+import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
 import { watchGridGapGuides, type GridGapAxis } from "./gridGapGuides";
 import { updateCanvas, type CanvasMarkup } from "./canvasDom";
@@ -14,7 +16,7 @@ import type { DragMove } from "./dragMove";
 import "./canvas-view.css";
 import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
 import type { WritingValue } from "./TextWriting";
-import { CanvasActions, CanvasContextMenu, type CanvasContext } from "./CanvasActions";
+import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
 // Grid spacing is in document pixels, just like rulers and guides.
 const GRID_STEP = 24;
@@ -78,6 +80,8 @@ export function Canvas(props: {
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string) => void;
+  onAddColumn?: (path: string, side: ColumnSide) => void;
+  onAddRow?: (path: string, side: RowSide) => void;
   onDeleteAt?: (path: string) => void;
   onMoveAt?: (path: string, displayed?: Doc) => void;
   dragMove?: DragMove;
@@ -117,6 +121,7 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const requestColumnEdges = useRef<(() => void) | undefined>();
   const continueListWriting = useRef("");
   const writing = useCanvasWriting((path, value) => current.current.onCommitText?.(path, value));
   const writingRef = useRef(writing);
@@ -395,6 +400,7 @@ export function Canvas(props: {
         mark(doc, revealNext.current);
         revealNext.current = false;
         requestMeasure.current?.();
+        requestColumnEdges.current?.();
         track();
         setFailed(null);
         setReady(true);
@@ -534,6 +540,13 @@ export function Canvas(props: {
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table structure still uses its table ribbon, Outline and context menu.
   const hasQuickActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
+  const columnMode = props.onAddColumn ? columnInsertionAvailability(design, props.selected) : "unavailable";
+  const selectedColumn = columnMode === "available"
+    ? columnSelectionAt(design, props.selected) : "";
+  const addColumn = (path: string, side: ColumnSide) => {
+    if (!displayedDesign() || !writingRef.current.finish()) return;
+    props.onAddColumn?.(path, side);
+  };
   const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
   return (
     <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
@@ -697,10 +710,18 @@ export function Canvas(props: {
                 }}
               />
             )}
+            {!props.previewOnly && ready && document && selectedColumn && !writing.active && (
+              <ColumnEdgeActions doc={document} path={selectedColumn} scale={scale} fresh={() => !!displayedDesign()}
+                queueMeasure={requestColumnEdges} onAdd={addColumn} />
+            )}
             {ready && document && context && context.path === props.selected && (
               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
-                onMove={props.onMoveAt && moveAt} />
+                onMove={props.onMoveAt && moveAt} onAddColumn={columnMode !== "unavailable" ? addColumn : undefined}
+                columnLimit={columnMode === "limit"}
+                onAddRow={props.onAddRow && rowOf(design, context.path).startsWith("page:") ? (path, side) => {
+                  if (displayedDesign() && writingRef.current.finish()) props.onAddRow?.(path, side);
+                } : undefined} />
             )}
             {!ready && !failed && <p className="canvas-status" role="status">{text("canvas.preparing")}</p>}
             {failed && (

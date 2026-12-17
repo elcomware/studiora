@@ -10,6 +10,8 @@ import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveButtons, LiveQuick, type Pane } from "./FileMenu";
 import type { Guides } from "./Canvas";
+import type { ColumnSide } from "./columnSelection";
+import type { RowSide } from "./adjacentRows";
 import type { GridGapGuide } from "./gridGapGuides";
 import { moveWorkspaceFocus } from "./workspaceFocus";
 import { useRovingButtons } from "./rovingButtons";
@@ -50,14 +52,15 @@ import { panelTitles } from "./panelCatalog";
 import { TextWritingDialog, type WritingValue } from "./TextWriting";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
-import { applyColumnRemoval, planColumnRemoval, type ColumnRemoval } from "./columnRemoval";
+import type { ColumnRemoval } from "./columnRemoval";
 import { createDragMove } from "./dragMove";
 import { containerPlacement, insertContainer } from "./containerPlacement";
-import { StructureTool, describeStructureNode } from "./StructureTool";
+import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
 import { ImageTextLayout } from "./ImageTextLayout";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
+const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
 const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
 const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
@@ -771,6 +774,42 @@ export function Studio(props: StudioProps) {
     show({ ...future[0], revision: cur.revision });
   }, [future, show]);
 
+  const addingLayout = useRef(false);
+  const addColumnAt = useCallback(async (path: string, side: ColumnSide) => {
+    const current = docRef.current;
+    if (!current || addingLayout.current || trayWriting.current) return;
+    addingLayout.current = true;
+    try {
+      const { prepareAdjacentColumn } = await import("./adjacentColumns");
+      const inserted = await prepareAdjacentColumn(current, () => docRef.current, path, side, prefs.interfaceLocale);
+      if (inserted === "stale") setMessage(text("canvas.selectionChanged"));
+      else if (inserted) edit(inserted.doc, inserted.path);
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    } finally {
+      addingLayout.current = false;
+    }
+  }, [edit, prefs.interfaceLocale, text]);
+
+  const addRowAt = useCallback(async (path: string, side: RowSide) => {
+    const original = docRef.current;
+    if (!original || addingLayout.current || trayWriting.current) return;
+    addingLayout.current = true;
+    try {
+      const { prepareAdjacentRow } = await import("./adjacentRows");
+      const inserted = prepareAdjacentRow(original, docRef.current, path, side);
+      if (inserted === "stale") setMessage(text("canvas.selectionChanged"));
+      else if (inserted === "width-sensitive") setMessage(caption(
+        "Wrapping it would change how this row fills the page. Choose a standard-width row or use a vertical stack."));
+      else if (typeof inserted === "string") setMessage(caption("This layout does not support adding a row beside the selection."));
+      else { setMessage(""); edit(inserted.doc, inserted.path); }
+    } catch (cause) {
+      setMessage(errorMessage(cause));
+    } finally {
+      addingLayout.current = false;
+    }
+  }, [caption, edit, text]);
+
   const deletingNode = useRef(false);
   const [columnRemoval, setColumnRemoval] = useState<ColumnRemoval | null>(null);
   const deleteNode = useCallback(async (path: string) => {
@@ -779,14 +818,25 @@ export function Studio(props: StudioProps) {
     const node = current && getNode(current, path);
     if (!current || !node) return;
     if (node.type === "column") {
-      const plan = planColumnRemoval(current, path);
-      if (!plan?.destinations.length) {
-        setMessage(text("columnRemove.last"));
-      } else if (plan.filled) {
-        setColumnRemoval(plan);
-      } else {
-        const result = applyColumnRemoval(current, plan, { action: "delete" });
-        if (result) edit(result.doc, result.path);
+      deletingNode.current = true;
+      try {
+        const { applyColumnRemoval, planColumnRemoval } = await import("./columnRemoval");
+        const latest = docRef.current;
+        if (!latest || !sameNode(getNode(latest, path), node)) {
+          setMessage(text("canvas.selectionChanged"));
+          return;
+        }
+        const plan = planColumnRemoval(latest, path);
+        if (!plan?.destinations.length) setMessage(text("columnRemove.last"));
+        else if (plan.filled) setColumnRemoval(plan);
+        else {
+          const result = applyColumnRemoval(latest, plan, { action: "delete" });
+          if (result) edit(result.doc, result.path);
+        }
+      } catch (cause) {
+        setMessage(errorMessage(cause));
+      } finally {
+        deletingNode.current = false;
       }
       return;
     }
@@ -1021,6 +1071,8 @@ export function Studio(props: StudioProps) {
       activateTab: setTab,
       viewGroups,
       showPanel: (panel, focusId, target) => setTool({ panel, focusId, ...target }),
+      addColumnAt,
+      addRowAt,
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
@@ -1099,7 +1151,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt]);
 
   if (loadError)
     return (
@@ -1378,6 +1430,8 @@ export function Studio(props: StudioProps) {
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
+                onAddColumn={addColumnAt}
+                onAddRow={addRowAt}
                 onDeleteAt={deleteNode}
                 onMoveAt={openMove}
                 dragMove={dragMove}
@@ -1583,7 +1637,8 @@ export function Studio(props: StudioProps) {
         {columnRemoval && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
             <ColumnRemovalDialog plan={columnRemoval} stale={getNode(doc, columnRemoval.path) !== columnRemoval.row}
-              onCancel={() => setColumnRemoval(null)} onRemove={(choice) => {
+              onCancel={() => setColumnRemoval(null)} onRemove={async (choice) => {
+                const { applyColumnRemoval } = await import("./columnRemoval");
                 const current = docRef.current;
                 const applied = current && applyColumnRemoval(current, columnRemoval, choice);
                 if (!applied) { setMessage(text("canvas.selectionChanged")); return; }
@@ -1756,12 +1811,14 @@ export function Studio(props: StudioProps) {
               <button type="button" onClick={() => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined })}>
                 {text("templateGallery.title")}
               </button>
+              <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
               <StructureTool
                 doc={doc}
                 selected={selected}
                 onSelect={(path) => { setSelected(path); setTool(null); }}
                 onAdd={(scope, type) => { addNode(scope, type); setTool(null); }}
               />
+              </Suspense>
               </>
             ) : (
               <SitePanel

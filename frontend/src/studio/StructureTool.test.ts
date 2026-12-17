@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { useText } from "../i18n/InterfaceLanguage";
 import { makeRow, type Doc } from "./doc";
-import { describeStructureNode, StructureTool } from "./StructureTool";
+import { StructureTool } from "./StructureTool";
+import { describeStructureNode } from "./structureDescription";
 
 const english: Pick<ReturnType<typeof useText>, "caption" | "text" | "number"> = {
   caption: (label) => label,

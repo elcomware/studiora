@@ -45,6 +45,9 @@ import {
   postTemplate,
   primaryLanguage,
 } from "./doc";
+import { maxColumns } from "./columnWidths";
+import type { ColumnSide } from "./columnSelection";
+import type { RowSide } from "./adjacentRows";
 import type { Command, Group, Tab } from "./Ribbon";
 import { containerPlacement } from "./containerPlacement";
 import { addMenu, addItem } from "./menus";
@@ -79,6 +82,8 @@ export type TabContext = {
   addPage: () => void;
   deletePage: () => void;
   insertElement: (type: string, overrides?: Record<string, string>) => void;
+  addColumnAt?: (path: string, side: ColumnSide) => void;
+  addRowAt?: (path: string, side: RowSide) => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
@@ -2033,11 +2038,29 @@ export function studioTabs(ctx: TabContext): Tab[] {
   let box = ctx.selected;
   while (box.includes("/") && !["group", "columns", "column"].includes(getNode(ctx.doc, box)?.type ?? ""))
     box = parentOf(box);
+  const row = rowOf(ctx.doc, ctx.selected);
+  const columnCount = row && row !== ctx.selected ? getNode(ctx.doc, row)?.children?.length ?? 0 : 0;
+  const adjacentColumns: Command[] = ctx.addColumnAt && columnCount
+    ? (["before", "after"] as const).map(side => ({
+      id: `column-add-${side}`, label: side === "before" ? "Add column before" : "Add column after",
+      icon: "new", small: true,
+      disabled: columnCount >= maxColumns ? "Limit: 12 columns" : undefined,
+      run: () => ctx.addColumnAt?.(ctx.selected, side),
+    }))
+    : [];
+  const adjacentRows: Command[] = row.startsWith("page:") && ctx.addRowAt
+    ? (["above", "below"] as const).map(side => ({
+      id: `row-add-${side}`, label: side === "above" ? "Add row above" : "Add row below",
+      icon: "new", small: true, run: () => ctx.addRowAt?.(ctx.selected, side),
+    }))
+    : [];
   const containerTab: Tab = {
     id: "container", label: "Container", groups: [
       { label: "Layout boxes", commands: [containerCmd(ctx)] },
       { label: "Selection", commands: [
         rowsCmd(ctx),
+        ...adjacentColumns,
+        ...adjacentRows,
         {
           id: "select-container",
           label: "Select page container",

@@ -3,6 +3,7 @@ import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
 import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
 import { describe, expect, it } from "vitest";
+import { columnInsertionMode, insertAdjacentColumn } from "./adjacentColumns";
 import { ready } from "./ready";
 import {
   addPostTemplates,
@@ -380,6 +381,95 @@ describe("rows and cells (R6)", () => {
     // Only rows change; the original document is untouched.
     expect(setRowLayout(r.doc, "page:about/0", "2")).toBe(r.doc);
     expect(getNode(r.doc, r.path)!.children).toHaveLength(3);
+  });
+});
+
+describe("contextual column insertion", () => {
+  const rowWith = (widths: string[]) => insert(simple(), "page:about", {
+    type: "columns",
+    props: { columnSeparator: "true" },
+    children: widths.map((width, i) => ({
+      type: "column",
+      props: { ...(width ? { width } : {}), anchor: `column-${i}` },
+      children: [{ type: "paragraph", props: { text: `Original ${i}` } }],
+    })),
+  })!;
+
+  it.each([[0, "before", 0], [1, "after", 2], [2, "after", 3]] as const)(
+    "adds one empty cell beside existing cell %i without moving anything else",
+    (cell, side, destination) => {
+      const r = rowWith(["", "", ""]);
+      const before = getNode(r.doc, r.path)!;
+      const selection = `${r.path}/${cell}/0`;
+      expect(columnInsertionMode(r.doc, selection)).toBe("equal");
+      const result = insertAdjacentColumn(r.doc, selection, side)!;
+      expect(result.path).toBe(`${r.path}/${destination}`);
+      const row = getNode(result.doc, r.path)!;
+      expect(row.props).toEqual(before.props);
+      expect(row.children).toHaveLength(4);
+      expect(row.children![destination]).toEqual({ type: "column", children: [] });
+      expect(row.children!.filter((_, i) => i !== destination)).toEqual(before.children);
+      expect(before.children).toHaveLength(3);
+    },
+  );
+
+  it("shares only the selected authored percentage after an explicit width choice", () => {
+    const r = rowWith(["66.66%", "33.33%"]);
+    const selected = `${r.path}/1`;
+    expect(columnInsertionMode(r.doc, selected)).toBe("split");
+    expect(insertAdjacentColumn(r.doc, selected, "before")).toBeNull();
+    const result = insertAdjacentColumn(r.doc, selected, "before", "split")!;
+    const row = getNode(result.doc, r.path)!;
+    expect(row.children!.map((cell) => cell.props?.width)).toEqual(["66.66%", "16.665%", "16.665%"]);
+    expect(row.children![1]).toEqual({ type: "column", props: { width: "16.665%" }, children: [] });
+    expect(row.children![2].props?.anchor).toBe("column-1");
+    expect(row.children![2].children).toEqual([{ type: "paragraph", props: { text: "Original 1" } }]);
+    expect(getNode(r.doc, selected)?.props?.width).toBe("33.33%");
+  });
+
+  it("allocates the odd thousandth to the original cell", () => {
+    const r = rowWith(["50.003%", "49.997%"]);
+    const result = insertAdjacentColumn(r.doc, `${r.path}/0`, "after", "split")!;
+    expect(getNode(result.doc, r.path)?.children?.map((c) => c.props?.width))
+      .toEqual(["25.002%", "25.001%", "49.997%"]);
+  });
+
+  it("preserves fixed and automatic sizing unless an explicit equalize action replaces the width props", () => {
+    const r = rowWith(["240px", "", "50%"]);
+    const selected = `${r.path}/1`;
+    expect(columnInsertionMode(r.doc, selected)).toBe("custom");
+    expect(insertAdjacentColumn(r.doc, selected, "after")).toBeNull();
+    expect(insertAdjacentColumn(r.doc, selected, "after", "split")).toBeNull();
+    const result = insertAdjacentColumn(r.doc, selected, "after", "equalize")!;
+    const children = getNode(result.doc, r.path)!.children!;
+    expect(children.map((c) => c.props?.width)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(children.map((c) => c.props?.anchor)).toEqual(["column-0", "column-1", undefined, "column-2"]);
+    expect(children.map((c) => c.children?.[0]?.props?.text)).toEqual(["Original 0", "Original 1", undefined, "Original 2"]);
+    expect(getNode(r.doc, `${r.path}/0`)?.props?.width).toBe("240px");
+  });
+
+  it("cannot split a zero-sized share or exceed twelve cells", () => {
+    const narrow = rowWith(["99.999%", "0.001%"]);
+    expect(columnInsertionMode(narrow.doc, `${narrow.path}/1`)).toBe("custom");
+    expect(insertAdjacentColumn(narrow.doc, `${narrow.path}/1`, "after", "split")).toBeNull();
+    const r = rowWith(Array.from({ length: 11 }, () => ""));
+    const at = `${r.path}/10`;
+    const result = insertAdjacentColumn(r.doc, at, "after")!;
+    expect(result.path).toBe(`${r.path}/11`);
+    expect(columnInsertionMode(result.doc, result.path)).toBe("limit");
+    expect(insertAdjacentColumn(result.doc, result.path, "after", "equalize")).toBeNull();
+  });
+
+  it("does not fall back to a nearby column for an invalid path or malformed row", () => {
+    const r = rowWith(["", ""]);
+    expect(columnInsertionMode(r.doc, r.path)).toBe("unavailable");
+    expect(columnInsertionMode(r.doc, `${r.path}/1/99`)).toBe("unavailable");
+    expect(columnInsertionMode(r.doc, `${r.path}/`)).toBe("unavailable");
+    const malformed = insert(simple(), "page:about", {
+      type: "columns",
+      children: [{ type: "column" }, { type: "paragraph", props: { text: "Do not move" } }],
+    })!;
+    expect(insertAdjacentColumn(malformed.doc, `${malformed.path}/0`, "after")).toBeNull();
   });
 });
 

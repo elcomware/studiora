@@ -16,7 +16,7 @@ import type { RenderedElement } from "./measurements";
 import { inheritedStyle, inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
 import { structureIcon } from "./Outline";
 import { Icon } from "./icons";
-import { describeStructureNode } from "./StructureTool";
+import { describeStructureNode } from "./structureDescription";
 import { PropertySection } from "./PropertySection";
 import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
 import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
