@@ -1,0 +1,842 @@
+diff --git a/internal/adapters/fsstore/store.go b/internal/adapters/fsstore/store.go
+index b66b1a3..ca59a53 100644
+--- a/internal/adapters/fsstore/store.go
++++ b/internal/adapters/fsstore/store.go
+@@ -193,9 +193,9 @@ func (s *Store) SaveDesign(_ context.Context, l project.Layout, doc design.Docum
+ 		return design.Document{}, ports.ErrConflict
+ 	}
+ 	doc.Revision++
+-	// Undo or restoring an older snapshot can submit a version-1 payload.
+-	// After a project has used the tray it remains a version-2 project.
+-	if cur.Schema == design.EditorTraySchemaVersion {
++	// Undo may submit an older snapshot. Never remove a supported
++	// version guard just because the latest snapshot has less content.
++	if cur.Schema > doc.Schema {
+ 		doc.Schema = cur.Schema
+ 	}
+ 	doc = doc.ForWrite()
+diff --git a/internal/adapters/fsstore/store_test.go b/internal/adapters/fsstore/store_test.go
+index 4004bbb..eeb35a8 100644
+--- a/internal/adapters/fsstore/store_test.go
++++ b/internal/adapters/fsstore/store_test.go
+@@ -266,3 +266,23 @@ func TestSaveDesignKeepsTraySchemaOnOlderUndoSnapshot(t *testing.T) {
+ 		t.Fatalf("undo downgraded a tray project: schema %d, err %v", undone.Schema, err)
+ 	}
+ }
++
++func TestSaveDesignKeepsGridSchemaOnLegacyUndoSnapshot(t *testing.T) {
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	base, err := s.SaveDesign(ctx, l, design.Document{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	activated := base
++	activated.Schema = 3
++	activated, err = s.SaveDesign(ctx, l, activated)
++	if err != nil {
++		t.Fatal(err)
++	}
++	base.Revision = activated.Revision
++	undone, err := s.SaveDesign(ctx, l, base)
++	if err != nil || undone.Schema != 3 {
++		t.Fatalf("undo downgraded prepared grid geometry format: %d, %v", undone.Schema, err)
++	}
++}
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 8e7adb0..253e9f6 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -60,7 +60,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
+ 			}
+-			if _, _, ok := node.GridSize(); ok {
++			if node.SpannedGridPlacement() != nil {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "grid-span-theme-only",
++					Message: "The Drupal theme does not install this authored grid, its cell contents or its spans."})
++			} else if _, _, ok := node.GridSize(); ok {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: gridOmissionNote})
+ 			}
+ 			if node.DividerRecipe() {
+diff --git a/internal/adapters/targets/html/grid_placement_probe_test.go b/internal/adapters/targets/html/grid_placement_probe_test.go
+new file mode 100644
+index 0000000..1859ec8
+--- /dev/null
++++ b/internal/adapters/targets/html/grid_placement_probe_test.go
+@@ -0,0 +1,108 @@
++package html
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/ports"
++	"studiora/tests/fidelity/fixtures/gridplacement"
++)
++
++func TestSpannedGridKeepsNativeDocumentOrderAndOriginalCellPaths(t *testing.T) {
++	for _, dir := range []string{"ltr", "rtl"} {
++		t.Run(dir, func(t *testing.T) {
++			d := loadStarter(t, "simple")
++			d.Site = &design.Site{Direction: dir, Language: "en"}
++			d.Pages[0].Nodes = []design.Node{gridplacement.Magazine()}
++			ready := d.ForWrite()
++			src := ports.Source{Name: "Spanned magazine", Slug: "probe", Design: &ready}
++			b := compile(t, src)
++			page := string(b.Files["probe/index.html"])
++			for _, token := range []string{`id="span-grid"`, "data-grid-placement", "--studiora-column-start:1", "--studiora-column-span:2", "--studiora-row-span:2", "--studiora-column-start:3", "--studiora-row-start:2", `dir="` + dir + `"`} {
++				if !strings.Contains(page, token) {
++					t.Errorf("static output is missing %q", token)
++				}
++			}
++			prev := -1
++			for _, label := range []string{"Leading spanned story", "Aside spanned story", "Closing spanned story"} {
++				i := strings.Index(page, label)
++				if i <= prev {
++					t.Fatalf("content missing or out of order: %s", label)
++				}
++				prev = i
++			}
++			if strings.Count(page, " data-grid-cell") != 3 {
++				t.Error("static output must not render covered blank cell groups")
++			}
++			css := string(b.Files["probe/"+Stylesheet])
++			if !strings.Contains(css, "grid-column: var(--studiora-column-start) / span var(--studiora-column-span)") ||
++				!strings.Contains(css, "grid-row: var(--studiora-row-start) / span var(--studiora-row-span)") {
++				t.Error("static stylesheet must carry logical placement")
++			}
++			if dest := os.Getenv("STUDIORA_GRID_PLACEMENT_PROBE_DIR"); dest != "" {
++				for name, data := range b.Files {
++					out := filepath.Join(dest, dir, name)
++					if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
++						t.Fatal(err)
++					}
++					if err := os.WriteFile(out, data, 0o600); err != nil {
++						t.Fatal(err)
++					}
++				}
++			}
++			src.Preview = true
++			p := compile(t, src)
++			author := string(p.Files["probe/index.html"])
++			for _, index := range []string{"0", "2", "5"} {
++				if !strings.Contains(author, `data-studiora="page:home/0/`+index+`"`) {
++					t.Errorf("editor path %s was compacted", index)
++				}
++			}
++			for _, index := range []string{"1", "3", "4"} {
++				if strings.Contains(author, `data-studiora="page:home/0/`+index+`"`) {
++					t.Errorf("covered placeholder %s was rendered", index)
++				}
++			}
++		})
++	}
++}
++
++func TestLegacyGridDoesNotShipPlacementCSS(t *testing.T) {
++	d := loadStarter(t, "simple")
++	grid := gridplacement.Magazine()
++	delete(grid.Children[0].Props, "gridColumnSpan")
++	delete(grid.Children[0].Props, "gridRowSpan")
++	d.Pages[0].Nodes = []design.Node{grid}
++	b := compile(t, ports.Source{Name: "Legacy", Slug: "legacy", Design: d})
++	page := string(b.Files["legacy/index.html"])
++	styles := string(b.Files["legacy/"+Stylesheet])
++	if strings.Count(page, " data-grid-cell") != 6 || strings.Contains(page, "data-grid-placement") || strings.Contains(styles, "--studiora-row-span") {
++		t.Fatal("the ordinary grid lost an editable cell or shipped unused placement code")
++	}
++}
++
++func TestSpannedGridOmitsVacanciesButPreservesAnEmptyAuthoredAnchor(t *testing.T) {
++	d := loadStarter(t, "simple")
++	n := gridplacement.Magazine()
++	n.Props["gridRows"] = "3"
++	n.Children = append(n.Children, design.Node{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}},
++		design.Node{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true", "anchor": "kept-empty-address"}},
++		design.Node{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}})
++	d.Pages[0].Nodes = []design.Node{n}
++	ready := d.ForWrite()
++	src := ports.Source{Name: "Grid vacancies", Slug: "vacancies", Design: &ready}
++	public := string(compile(t, src).Files["vacancies/index.html"])
++	if strings.Count(public, " data-grid-cell") != 4 || !strings.Contains(public, `id="kept-empty-address"`) || strings.Contains(public, " data-grid-vacant") {
++		t.Fatal("public projection dropped an authored anchor or leaked an unadorned vacancy")
++	}
++	src.Preview = true
++	preview := string(compile(t, src).Files["vacancies/index.html"])
++	if strings.Count(preview, " data-grid-vacant") != 2 ||
++		!strings.Contains(preview, `data-studiora="page:home/0/6"`) ||
++		!strings.Contains(preview, `data-studiora="page:home/0/8"`) {
++		t.Fatal("preview no longer has the original edit addresses on available slots")
++	}
++}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index eff1333..d09a895 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -235,6 +235,9 @@ body > :not(.skip-link) + *,
+ }
+ `)
+ 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
++	if d.UsesSpannedGrid() {
++		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, gridPlacementCSS)
++	}
+ 	if d.UsesDividerRecipes() {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
+ 	}
+@@ -301,3 +304,13 @@ body > :not(.skip-link) + *,
+ // its default-width children stay constrained by the slot’s own layout.
+ const pageContentWidths = `.is-constrained > .content:where(:has(> :is(.studiora-width-wide, .studiora-width-full))) { max-width: none; }
+ `
++
++const gridPlacementCSS = `[data-grid-placement] > [data-grid-vacant] { display: none; }
++@media (min-width: 64rem) {
++  [data-grid-placement] > [data-grid-cell] {
++    grid-column: var(--studiora-column-start) / span var(--studiora-column-span);
++    grid-row: var(--studiora-row-start) / span var(--studiora-row-span);
++  }
++  [data-grid-placement] > [data-grid-vacant] { display: block; }
++}
++`
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 8b6f854..2981b7d 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -428,6 +428,10 @@ func (r *renderer) sequenceNode(base string, nodes []design.Node, i int) {
+ }
+ 
+ func (r *renderer) node(np string, n design.Node) {
++	r.nodeWithGridSlot(np, n, nil)
++}
++
++func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.GridSlot) {
+ 	m := r.nodeAttrs(np, n)
+ 	question := r.faq.nodes[np]
+ 	delete(r.faq.nodes, np)
+@@ -474,8 +478,19 @@ func (r *renderer) node(np string, n design.Node) {
+ 			style = append(style, fmt.Sprintf("--studiora-grid-columns:%d", columns))
+ 			m += " data-studiora-grid"
+ 		}
++		placement := n.SpannedGridPlacement()
++		if placement != nil {
++			m += " data-grid-placement"
++		}
+ 		if n.Prop("gridCell") == "true" {
+ 			m += " data-grid-cell"
++			if position != nil {
++				style = append(style, fmt.Sprintf("--studiora-column-start:%d;--studiora-column-span:%d;--studiora-row-start:%d;--studiora-row-span:%d",
++					position.Column, position.Columns, position.Row, position.Rows))
++				if n.GridCellVacant() {
++					m += " data-grid-vacant"
++				}
++			}
+ 		}
+ 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
+ 		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
+@@ -501,6 +516,15 @@ func (r *renderer) node(np string, n design.Node) {
+ 				}
+ 				r.b.WriteByte('\n')
+ 			}
++		} else if placement != nil {
++			for i, slot := range placement {
++				child := n.Children[i]
++				if slot.Covered || !r.src.Preview && child.GridCellVacant() {
++					continue
++				}
++				r.nodeWithGridSlot(fmt.Sprintf("%s/%d", np, i), child, &slot)
++				r.b.WriteByte('\n')
++			}
+ 		} else {
+ 			r.nodes(np, n.Children)
+ 		}
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index d854f70..c116cd3 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -399,6 +399,13 @@ func (w *blockWriter) group(n design.Node) {
+ 		if !placed {
+ 			w.table(pricing.Table())
+ 		}
++	} else if placement := n.SpannedGridPlacement(); placement != nil {
++		for i, slot := range placement {
++			child := n.Children[i]
++			if !slot.Covered && !child.GridCellVacant() {
++				w.node(child)
++			}
++		}
+ 	} else {
+ 		w.nodes(n.Children)
+ 	}
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 5c6a4dd..460fa3f 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -83,7 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 		visit = func(p string, ns []design.Node) {
+ 			for i, n := range ns {
+ 				np := fmt.Sprintf("%s/%d", p, i)
+-				if _, _, ok := n.GridSize(); ok {
++				if n.SpannedGridPlacement() != nil {
++					out = append(out, design.Issue{Path: np, Code: "grid-span-stack-only", Disposition: "fallback",
++						Message: "Spanned grid cells become editable Groups in a vertical stack in reading order. The desktop spans do not carry over."})
++				} else if _, _, ok := n.GridSize(); ok {
+ 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: gridFallbackNote})
+ 				}
+ 				if n.DividerRecipe() {
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index f066b6d..47d18d1 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -10,7 +10,11 @@ import (
+ // section content. A build that does not understand the tray must not save it.
+ const EditorTraySchemaVersion = 2
+ 
+-const MaxReadableSchemaVersion = EditorTraySchemaVersion
++// GridPlacementSchemaVersion protects explicit grid geometry from older
++// editors that cannot preserve those placements during a transaction.
++const GridPlacementSchemaVersion = 3
++
++const MaxReadableSchemaVersion = GridPlacementSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -31,10 +35,12 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
+-	if d.Schema > MaxReadableSchemaVersion {
++	if d.Schema >= GridPlacementSchemaVersion {
+ 		return d
+ 	}
+-	if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
++	if d.hasExplicitGridPlacement() {
++		d.Schema = GridPlacementSchemaVersion
++	} else if d.Schema == EditorTraySchemaVersion || len(d.EditorTray) > 0 {
+ 		d.Schema = EditorTraySchemaVersion
+ 	} else {
+ 		d.Schema = SchemaVersion
+@@ -45,8 +51,10 @@ func (d Document) ForWrite() Document {
+ // PublishedDesign projects only active content. It does not mutate the saved
+ // design, its history or any asset data.
+ func (d Document) PublishedDesign() Document {
++	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
+-	if d.Schema == EditorTraySchemaVersion {
++	if d.Schema == EditorTraySchemaVersion ||
++		(d.Schema == GridPlacementSchemaVersion && hadPrivateSections && !d.hasExplicitGridPlacement()) {
+ 		d.Schema = SchemaVersion
+ 	}
+ 	return d
+@@ -57,7 +65,7 @@ func (v *validator) editorTray() {
+ 	if len(entries) == 0 {
+ 		return
+ 	}
+-	if v.doc.Schema != EditorTraySchemaVersion {
++	if v.doc.Schema < EditorTraySchemaVersion {
+ 		v.add("editorTray", "editor tray requires schema %d", EditorTraySchemaVersion)
+ 		return
+ 	}
+diff --git a/internal/domain/design/grid.go b/internal/domain/design/grid.go
+index b113e46..0cf9f11 100644
+--- a/internal/domain/design/grid.go
++++ b/internal/domain/design/grid.go
+@@ -21,6 +21,14 @@ func (n Node) GridSize() (columns, rows int, ok bool) {
+ }
+ 
+ func (v *validator) grid(path string, n Node) {
++	if n.hasExplicitGridSpan() {
++		if !v.parentGrid || n.Prop("gridCell") != "true" {
++			v.add(path, "grid geometry belongs only to a marked cell inside a grid")
++		}
++		if v.doc.Schema < GridPlacementSchemaVersion {
++			v.add(path, "grid geometry requires schema %d", GridPlacementSchemaVersion)
++		}
++	}
+ 	if n.Prop("gridCell") == "true" && !v.parentGrid {
+ 		v.add(path, "gridCell belongs only inside a grid")
+ 	}
+@@ -47,4 +55,14 @@ func (v *validator) grid(path string, n Node) {
+ 			break
+ 		}
+ 	}
++	for _, child := range n.Children {
++		if child.hasExplicitGridSpan() {
++			if _, err := n.GridPlacement(); err != nil {
++				v.add(path, "%v", err)
++			} else if n.SpannedGridPlacement() != nil && (n.Prop("imageTextLayout") != "" || n.Prop("galleryLayout") != "" || n.Prop("pricingData") != "") {
++				v.add(path, "explicit grid spans cannot combine with an image, gallery or pricing layout on the same group")
++			}
++			break
++		}
++	}
+ }
+diff --git a/internal/domain/design/grid_placement_spike.go b/internal/domain/design/grid_placement_spike.go
+new file mode 100644
+index 0000000..e84bd25
+--- /dev/null
++++ b/internal/domain/design/grid_placement_spike.go
+@@ -0,0 +1,141 @@
++package design
++
++import "fmt"
++
++type GridSlot struct {
++	Row, Column   int
++	Rows, Columns int
++	Covered       bool
++}
++
++func (n Node) hasExplicitGridSpan() bool {
++	return n.Prop("gridColumnSpan") != "" || n.Prop("gridRowSpan") != ""
++}
++
++func (d Document) hasExplicitGridPlacement() bool {
++	return d.anyGridNode(Node.hasExplicitGridSpan, true)
++}
++
++// UsesSpannedGrid gates placement CSS in public output without visiting
++// every node of ordinary version-one or version-two documents.
++func (d Document) UsesSpannedGrid() bool {
++	if d.Schema < GridPlacementSchemaVersion {
++		return false
++	}
++	return d.anyGridNode(func(n Node) bool { return n.SpannedGridPlacement() != nil }, false)
++}
++
++func (d Document) anyGridNode(predicate func(Node) bool, private bool) bool {
++	var contains func([]Node) bool
++	contains = func(nodes []Node) bool {
++		for _, n := range nodes {
++			if predicate(n) || contains(n.Children) {
++				return true
++			}
++		}
++		return false
++	}
++	for _, p := range d.Pages {
++		if contains(p.Nodes) {
++			return true
++		}
++	}
++	for _, p := range d.Parts {
++		if contains(p.Nodes) {
++			return true
++		}
++	}
++	for _, t := range d.Templates {
++		if contains(t.Nodes) {
++			return true
++		}
++	}
++	if private {
++		for _, entry := range d.EditorTray {
++			if contains([]Node{entry.Body}) {
++				return true
++			}
++		}
++	}
++	return false
++}
++
++// GridCellVacant identifies a default empty placeholder; a label, anchor,
++// style, or child keeps the cell authored even if it has no visible text.
++func (n Node) GridCellVacant() bool {
++	return n.Type == NodeGroup && n.Prop("gridCell") == "true" &&
++		len(n.Props) == 1 && len(n.Children) == 0
++}
++
++// SpannedGridPlacement returns logical positions only for a validated grid
++// with a nontrivial desktop span. Ordinary grids keep their existing output.
++func (n Node) SpannedGridPlacement() []GridSlot {
++	if _, _, ok := n.GridSize(); !ok {
++		return nil
++	}
++	for _, child := range n.Children {
++		if child.hasExplicitGridSpan() {
++			pos, err := n.GridPlacement()
++			if err == nil {
++				for _, slot := range pos {
++					if slot.Rows > 1 || slot.Columns > 1 {
++						return pos
++					}
++				}
++			}
++			break
++		}
++	}
++	return nil
++}
++
++func gridSpan(raw string) (int, bool) {
++	if raw == "" {
++		return 1, true
++	}
++	return gridDimension(raw)
++}
++
++// GridPlacement projects the existing row-major cells without modifying the
++// document. Coordinates are logical and one-based, matching CSS Grid lines.
++func (n Node) GridPlacement() ([]GridSlot, error) {
++	columns, rows, ok := n.GridSize()
++	if !ok {
++		return nil, fmt.Errorf("placement needs a grid with validated dimensions")
++	}
++	if len(n.Children) != columns*rows {
++		return nil, fmt.Errorf("grid requires %d cells for placement", columns*rows)
++	}
++	out := make([]GridSlot, len(n.Children))
++	for i, cell := range n.Children {
++		if cell.Type != NodeGroup || cell.Prop("gridCell") != "true" {
++			return nil, fmt.Errorf("grid placement requires marked cells")
++		}
++		rowSpan, rowsOK := gridSpan(cell.Prop("gridRowSpan"))
++		colSpan, colsOK := gridSpan(cell.Prop("gridColumnSpan"))
++		r, c := i/columns+1, i%columns+1
++		if !rowsOK || !colsOK {
++			return nil, fmt.Errorf("span at row %d, column %d must be a whole number between 1 and 12", r, c)
++		}
++		if r+rowSpan-1 > rows || c+colSpan-1 > columns {
++			return nil, fmt.Errorf("span at row %d, column %d extends outside the grid", r, c)
++		}
++		out[i] = GridSlot{Row: r, Column: c, Rows: rowSpan, Columns: colSpan}
++	}
++	for _, anchor := range out {
++		for row := anchor.Row; row < anchor.Row+anchor.Rows; row++ {
++			for col := anchor.Column; col < anchor.Column+anchor.Columns; col++ {
++				if row == anchor.Row && col == anchor.Column {
++					continue
++				}
++				next := (row-1)*columns + col - 1
++				cell := n.Children[next]
++				if out[next].Covered || !cell.GridCellVacant() {
++					return nil, fmt.Errorf("covered slot at row %d, column %d is not an available blank cell", row, col)
++				}
++				out[next].Covered = true
++			}
++		}
++	}
++	return out, nil
++}
+diff --git a/internal/domain/design/grid_placement_spike_test.go b/internal/domain/design/grid_placement_spike_test.go
+new file mode 100644
+index 0000000..d1e58d9
+--- /dev/null
++++ b/internal/domain/design/grid_placement_spike_test.go
+@@ -0,0 +1,103 @@
++package design
++
++import (
++	"reflect"
++	"strings"
++	"testing"
++)
++
++func fixtureGridSlots(columns, rows string, slots ...Node) Node {
++	return Node{Type: NodeGroup, Props: map[string]string{"layout": "grid", "gridColumns": columns, "gridRows": rows}, Children: slots}
++}
++
++func blankGridSlot() Node {
++	return Node{Type: NodeGroup, Props: map[string]string{"gridCell": "true"}}
++}
++
++func TestGridPlacementPreservesMarkedSlotsAndLogicalReadingOrder(t *testing.T) {
++	a, b, c, d, e, f := blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot()
++	a.Props["gridColumnSpan"] = "2"
++	a.Props["gridRowSpan"] = "2"
++	a.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Lead article"}}}
++	c.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Aside"}}}
++	f.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Last story"}}}
++	grid := fixtureGridSlots("3", "2", a, b, c, d, e, f)
++	actual, err := grid.GridPlacement()
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := []GridSlot{
++		{Row: 1, Column: 1, Rows: 2, Columns: 2},
++		{Row: 1, Column: 2, Rows: 1, Columns: 1, Covered: true},
++		{Row: 1, Column: 3, Rows: 1, Columns: 1},
++		{Row: 2, Column: 1, Rows: 1, Columns: 1, Covered: true},
++		{Row: 2, Column: 2, Rows: 1, Columns: 1, Covered: true},
++		{Row: 2, Column: 3, Rows: 1, Columns: 1},
++	}
++	if !reflect.DeepEqual(actual, want) {
++		t.Fatalf("placement %#v, wanted %#v", actual, want)
++	}
++	if len(grid.Children) != 6 || grid.Children[0].Children[0].Prop("text") != "Lead article" ||
++		grid.Children[2].Children[0].Prop("text") != "Aside" ||
++		grid.Children[5].Children[0].Prop("text") != "Last story" {
++		t.Fatal("authored model mutated in projection")
++	}
++}
++
++func TestGridPlacementRefusesToHideAuthoredWork(t *testing.T) {
++	for _, tc := range []struct {
++		name string
++		edit func(*Node)
++		want string
++	}{
++		{"content", func(n *Node) {
++			n.Children[1].Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Do not discard"}}}
++		}, "covered"},
++		{"anchor-only", func(n *Node) { n.Children[1].Props["anchor"] = "preserve-bookmark" }, "covered"},
++		{"styles-only", func(n *Node) { n.Children[1].Props["background"] = "accent" }, "covered"},
++		{"second-span", func(n *Node) { n.Children[1].Props["gridRowSpan"] = "2" }, "covered"},
++		{"past right", func(n *Node) { n.Children[0].Props["gridColumnSpan"] = "3" }, "outside"},
++		{"past bottom", func(n *Node) { n.Children[0].Props["gridRowSpan"] = "3" }, "outside"},
++		{"noncanonical", func(n *Node) { n.Children[0].Props["gridColumnSpan"] = "03" }, "whole"},
++		{"ordinary group child", func(n *Node) { delete(n.Children[1].Props, "gridCell") }, "marked"},
++		{"missing slot", func(n *Node) { n.Children = n.Children[:3] }, "4 cells"},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			grid := fixtureGridSlots("2", "2", blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot())
++			grid.Children[0].Props["gridColumnSpan"] = "2"
++			tc.edit(&grid)
++			p, err := grid.GridPlacement()
++			if p != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
++				t.Fatalf("expected %q, got %#v/%v", tc.want, p, err)
++			}
++		})
++	}
++}
++
++func TestGridPlacementKeepsLegacyGridColumnsAndRespectsLastRow(t *testing.T) {
++	grid := fixtureGridSlots("2", "2", blankGridSlot(), blankGridSlot(), blankGridSlot(), blankGridSlot())
++	if p, err := grid.GridPlacement(); err != nil || !reflect.DeepEqual(p, []GridSlot{
++		{Row: 1, Column: 1, Rows: 1, Columns: 1}, {Row: 1, Column: 2, Rows: 1, Columns: 1},
++		{Row: 2, Column: 1, Rows: 1, Columns: 1}, {Row: 2, Column: 2, Rows: 1, Columns: 1},
++	}) {
++		t.Fatalf("legacy grid changed: %#v / %v", p, err)
++	}
++	grid.Children[2].Props["gridColumnSpan"] = "2"
++	p, err := grid.GridPlacement()
++	if err != nil || p[0].Covered || p[1].Covered || p[2].Covered || !p[3].Covered {
++		t.Fatalf("final row placement: %#v / %v", p, err)
++	}
++}
++
++func TestGridPlacementRejectsOverlapEvenWhenEachAnchorIsUncovered(t *testing.T) {
++	cells := make([]Node, 9)
++	for i := range cells {
++		cells[i] = blankGridSlot()
++	}
++	cells[1].Props["gridRowSpan"] = "3"
++	cells[3].Props["gridColumnSpan"] = "3"
++	p, err := fixtureGridSlots("3", "3", cells...).GridPlacement()
++	if p != nil || err == nil || !strings.Contains(err.Error(), "covered") {
++		t.Fatalf("crossed spans must fail: %#v, %v", p, err)
++	}
++}
+diff --git a/internal/domain/design/grid_schema_spike_test.go b/internal/domain/design/grid_schema_spike_test.go
+new file mode 100644
+index 0000000..9c934e4
+--- /dev/null
++++ b/internal/domain/design/grid_schema_spike_test.go
+@@ -0,0 +1,90 @@
++package design
++
++import (
++	"strings"
++	"testing"
++)
++
++const experimentalGridSchema = 3
++
++func gridWithGeometryForSchemaTests() Node {
++	cell := blankGridSlot()
++	cell.Props["gridColumnSpan"] = "2"
++	cell.Children = []Node{{Type: NodeParagraph, Props: map[string]string{"text": "Native magazine layout"}}}
++	return fixtureGridSlots("2", "1", cell, blankGridSlot())
++}
++
++func TestGridGeometrySelectsProtectedFormatButLegacyStaysUnchanged(t *testing.T) {
++	for _, sc := range []string{"page", "part", "template", "private"} {
++		t.Run(sc, func(t *testing.T) {
++			d := load(t, "simple")
++			if legacy := d.ForWrite(); legacy.Schema != SchemaVersion {
++				t.Fatalf("ordinary document was upgraded to %d", legacy.Schema)
++			}
++			item := gridWithGeometryForSchemaTests()
++			switch sc {
++			case "page":
++				d.Pages[0].Nodes = append(d.Pages[0].Nodes, item)
++			case "part":
++				d.Parts[0].Nodes = append(d.Parts[0].Nodes, item)
++			case "template":
++				d.Templates[0].Nodes = append(d.Templates[0].Nodes, item)
++			default:
++				d.Schema = EditorTraySchemaVersion
++				d.EditorTray = []HeldSectionContent{{ID: "g-held", PageID: d.Pages[0].ID, Body: Node{Type: NodeGroup,
++					Props: map[string]string{"sectionSlot": "body"}, Children: []Node{item}}}}
++			}
++			if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "geometry requires schema") {
++				t.Fatalf("legacy version accepted geometry without explicit protection: %v", err)
++			}
++			d = d.ForWrite()
++			if d.Schema != experimentalGridSchema || d.CheckReadableSchema() != nil || d.Validate() != nil {
++				t.Fatalf("protected document invalid: schema %d, read %v, validate %v", d.Schema, d.CheckReadableSchema(), d.Validate())
++			}
++			p := d.PublishedDesign()
++			if len(p.EditorTray) != 0 || p.Validate() != nil {
++				t.Fatalf("public projection invalid or retained private content: %v", p.Validate())
++			}
++			want := experimentalGridSchema
++			if sc == "private" {
++				want = SchemaVersion
++			}
++			if p.Schema != want || d.Schema != experimentalGridSchema {
++				t.Fatalf("public/project schemas %d/%d, expected %d/%d", p.Schema, d.Schema, want, experimentalGridSchema)
++			}
++		})
++	}
++}
++
++func TestGridGeometryValidationProtectsNonblankCoveredContent(t *testing.T) {
++	d := load(t, "simple")
++	bad := gridWithGeometryForSchemaTests()
++	bad.Children[1].Props["anchor"] = "keep-this"
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, bad)
++	err := d.ForWrite().Validate()
++	if err == nil || !strings.Contains(err.Error(), "covered slot") {
++		t.Fatalf("the authored anchor was silently hidden: %v", err)
++	}
++}
++
++func TestUnknownGridSchemasStayBlocked(t *testing.T) {
++	d := load(t, "simple")
++	d.Schema = 999
++	if d.CheckReadableSchema() == nil || d.ForWrite().Schema != 999 || d.PublishedDesign().Schema != 999 {
++		t.Fatal("an unknown future format was swallowed")
++	}
++}
++
++func TestGridGeometryWithPrivateTrayRetainsPublicPlacementNotTray(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, gridWithGeometryForSchemaTests())
++	d.EditorTray = []HeldSectionContent{{ID: "kept-private", PageID: d.Pages[0].ID, Body: testTrayBody()}}
++	d = d.ForWrite()
++	if d.Schema != experimentalGridSchema || d.Validate() != nil {
++		t.Fatalf("cannot combine supported editor features: schema %d, %v", d.Schema, d.Validate())
++	}
++	p := d.PublishedDesign()
++	if p.Schema != experimentalGridSchema || p.EditorTray != nil || p.Validate() != nil || len(d.EditorTray) != 1 {
++		t.Fatalf("published projection changed public geometry or private data: schema %d, %v", p.Schema, p.Validate())
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 9a56f58..a704313 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -101,7 +101,7 @@ func (v *validator) add(path, format string, a ...any) {
+ 
+ func (v *validator) run() {
+ 	d := v.doc
+-	if d.Schema != SchemaVersion && d.Schema != EditorTraySchemaVersion {
++	if d.Schema < SchemaVersion || d.Schema > MaxReadableSchemaVersion {
+ 		v.add("schema", "unsupported schema %d (this build reads up to %d)", d.Schema, MaxReadableSchemaVersion)
+ 		return
+ 	}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 0ae9326..f7a5809 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -106,7 +106,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell"}, Allowed: map[string][]string{
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell", "gridColumnSpan", "gridRowSpan"}, Allowed: map[string][]string{
+ 		"imageTextLayout":    imageTextLayouts,
+ 		"imageTextTreatment": imageTextBehindOptions["imageTextTreatment"],
+ 		"imageTextOpacity":   imageTextBehindOptions["imageTextOpacity"],
+diff --git a/tests/fidelity/fixtures/gridplacement/fixture.go b/tests/fidelity/fixtures/gridplacement/fixture.go
+new file mode 100644
+index 0000000..35d045e
+--- /dev/null
++++ b/tests/fidelity/fixtures/gridplacement/fixture.go
+@@ -0,0 +1,25 @@
++package gridplacement
++
++import "studiora/internal/domain/design"
++
++// Magazine makes a real six-cell grid whose lead covers three blank slots.
++func Magazine() design.Node {
++	cells := make([]design.Node, 6)
++	for i := range cells {
++		cells[i] = design.Node{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}}
++	}
++	cells[0].Props["gridColumnSpan"] = "2"
++	cells[0].Props["gridRowSpan"] = "2"
++	for _, item := range []struct {
++		index     int
++		id, label string
++	}{{0, "span-lead", "Leading spanned story"}, {2, "span-aside", "Aside spanned story"}, {5, "span-end", "Closing spanned story"}} {
++		cells[item.index].Props["anchor"] = item.id
++		cells[item.index].Children = []design.Node{
++			{Type: design.NodeParagraph, Props: map[string]string{"text": item.label, "rich": "<a href=\"#" + item.id + "\">" + item.label + "</a>"}},
++		}
++	}
++	return design.Node{Type: design.NodeGroup, Props: map[string]string{
++		"anchor": "span-grid", "layout": "grid", "gridColumns": "3", "gridRows": "2", "gap": "12px",
++	}, Children: cells}
++}
+diff --git a/tests/targetcoverage/grid_placement_probe_test.go b/tests/targetcoverage/grid_placement_probe_test.go
+new file mode 100644
+index 0000000..0cdad01
+--- /dev/null
++++ b/tests/targetcoverage/grid_placement_probe_test.go
+@@ -0,0 +1,52 @@
++package targetcoverage
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/tests/fidelity/fixtures/gridplacement"
++)
++
++func TestGridPlacementCompatibilityNamesActualFallback(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			src.Design.Pages[0].Nodes = []design.Node{gridplacement.Magazine()}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			capable := false
++			for _, issue := range target.Compatibility(src) {
++				if issue.Path == "page:home/0" &&
++					((id == "drupal" && issue.Code == "grid-span-theme-only" && issue.Disposition == "omitted") ||
++						(isWordPressGridTarget(id) && issue.Code == "grid-span-stack-only" && issue.Disposition == "fallback")) {
++					capable = true
++				}
++			}
++			if !capable && id != "html" {
++				t.Error("target must report the span behavior where it was authored")
++			}
++			got := compile(t, target, src)
++			if id == "drupal" {
++				for name, bytes := range got.files {
++					if strings.Contains(string(bytes), "spanned story") {
++						t.Errorf("theme-only bundle contains authored grid content: %s", name)
++					}
++				}
++				return
++			}
++			out := compiledPage(t, target, got, src.Slug)
++			if strings.Index(out, "Leading spanned story") < 0 || strings.Index(out, "Aside spanned story") <= strings.Index(out, "Leading spanned story") ||
++				strings.Index(out, "Closing spanned story") <= strings.Index(out, "Aside spanned story") {
++				t.Fatal("target broke authored order")
++			}
++			if isWordPressGridTarget(id) && (!strings.Contains(out, `"orientation":"vertical"`) || strings.Contains(out, "data-grid-placement") ||
++				strings.Contains(out, "--studiora-column-span") || strings.Count(out, `<!-- wp:group`) != 4) {
++				t.Error("native fallback must emit one vertical Group with only the three editable populated Groups")
++			}
++		})
++	}
++}
++
++func isWordPressGridTarget(id string) bool { return id == "wordpress" || id == "woocommerce" }
