@@ -1,0 +1,42 @@
+diff --git a/frontend/e2e/download-pdf.spec.ts b/frontend/e2e/download-pdf.spec.ts
+index 1ac75fc684ace0d6e6355c1866e2996c05d39d18..5c53e1f744d025b8b507f956664ab78d9954e4be 100644
+--- a/frontend/e2e/download-pdf.spec.ts
++++ b/frontend/e2e/download-pdf.spec.ts
+@@ -47,6 +47,7 @@ test("keeps a PDF private until chosen and downloads the exact published bytes",
+     await exported.goto("/__e2e__/download-pdf/");
+     const link=exported.getByRole("link",{name:"guide.pdf",exact:true});
+     await expect(link).toHaveAttribute("href","downloads/guide.pdf");
++    expect((await guest.request.get("/__e2e__/download-pdf/downloads/guide.pdf")).headers()["content-type"]).toBe("application/pdf");
+     const [download]=await Promise.all([exported.waitForEvent("download"),link.press("Enter")]);
+     expect(download.suggestedFilename()).toBe("guide.pdf");
+     const stream=await download.createReadStream();const chunks=[];
+diff --git a/tests/e2e/gutter_export.go b/tests/e2e/gutter_export.go
+index 0d05c8b5ddec66548b6442bc9f7e6ddfb4835033..47e655165e654ff9c46add6cc55589c9b3d4e7ac 100644
+--- a/tests/e2e/gutter_export.go
++++ b/tests/e2e/gutter_export.go
+@@ -16,7 +16,7 @@ func serveGutterExport(parent string) http.HandlerFunc {
+ 	return serveStaticFixtureExport(parent, "readable-gutters", "/__e2e__/gutters", "about")
+ }
+ 
+-func serveStaticFixtureExport(parent, project, prefix, page string, pngAssets ...string) http.HandlerFunc {
++func serveStaticFixtureExport(parent, project, prefix, page string, assets ...string) http.HandlerFunc {
+ 	filename := filepath.Join(parent, project, "exports", project+"-html-site-0.1.0.zip")
+ 	pageURL := prefix + "/"
+ 	pageEntry := project + "/index.html"
+@@ -32,9 +32,14 @@ func serveStaticFixtureExport(parent, project, prefix, page string, pngAssets ..
+ 		case prefix + "/studiora.css":
+ 			entry, contentType = project+"/studiora.css", "text/css; charset=utf-8"
+ 		default:
+-			for _, asset := range pngAssets {
++			for _, asset := range assets {
+ 				if r.URL.Path == prefix+"/"+asset {
+-					entry, contentType = project+"/"+asset, "image/png"
++					switch filepath.Ext(asset) {
++					case ".png":
++						entry, contentType = project+"/"+asset, "image/png"
++					case ".pdf":
++						entry, contentType = project+"/"+asset, "application/pdf"
++					}
+ 					break
+ 				}
+ 			}
