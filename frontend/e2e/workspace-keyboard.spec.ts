@@ -155,3 +155,30 @@ test("resizes Pages and Structure by pointer or keyboard without editing the pro
   await expect(french).toHaveAccessibleDescription(/Faites glisser/);
   await expect(page.locator(".editor-page-structure")).toBeVisible();
 });
+
+test("keeps unselected Structure rows compact and reveals details on focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto("/");
+  await createProject(page, "Compact structure");
+  const structure = page.locator(".editor-page-structure");
+  const card = structure.locator(".outline-row-card:has(.outline-node-meta)").first();
+  const row = card.locator("button.row");
+  const detail = card.locator(".outline-node-meta");
+  await expect(row).toBeVisible();
+  const label = await row.getAttribute("aria-label");
+  expect(label?.trim().length).toBeGreaterThan(0);
+  await expect(row).toHaveAccessibleDescription(/element|row|column|cell|grid|section|stack|×/i);
+  const height = async () => (await detail.boundingBox())?.height ?? 0;
+  await expect.poll(height,{timeout:2000}).toBeLessThanOrEqual(1);
+  const compact = (await card.boundingBox())!.height;
+  await row.focus();
+  await expect(row).toBeFocused();
+  await expect.poll(height).toBeGreaterThan(10);
+  await expect.poll(async () => (await card.boundingBox())!.height).toBeGreaterThan(compact + 6);
+  await structure.getByRole("searchbox").focus();
+  await expect.poll(height).toBeLessThanOrEqual(1);
+  await row.click();
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await structure.getByRole("searchbox").focus();
+  await expect.poll(height).toBeGreaterThan(10);
+});

@@ -83,6 +83,20 @@
 .outline-node-line { display: flex; align-items: stretch; min-width: 0; }
 
 .outline-node-line > .outline-row-card { flex: 1; min-width: 0; }
+/* The page tree keeps one scan line per idle row. Its description is still
+   associated with the control; sighted users see it when they focus or select. */
+.editor-page-structure .outline-node-line > .outline-row-card { position: relative; }
+.editor-page-structure .outline-row-card:not(:focus-within, :has(> .row[aria-current="true"])) > .outline-node-meta {
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .outline-node-line .outline-row-card > .row { width: 100%; min-width: 0; padding-inline: 4px; }
 .outline-node-line .outline-row-card > .row:hover:not(.active),
 .editor-outline-pages .outline-page:hover:not(.active),
