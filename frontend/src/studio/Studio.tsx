@@ -1,6 +1,6 @@
 import type { PairPlan } from "./columnPairResize";
 import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
-import { changeListLevel } from "./listEditing";
+import { changeListLevel, nudgeListItem } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import brandMark from "../assets/studiora-mark.png";
 import { askConfirm, askText } from "../dialogs";
@@ -1487,6 +1487,13 @@ export function Studio(props: StudioProps) {
                     selected={selected}
                     onSelect={setSelected}
                     onMove={openMove}
+                    onNudge={(path, item, delta) => {
+                      const current = docRef.current;
+                      const result = current && !trayWriting.current && nudgeListItem(current, path, item, delta);
+                      if (!result) return;
+                      edit(result.doc, result.path);
+                      return result.path;
+                    }}
                     dragMove={dragMove}
                     renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
                   />

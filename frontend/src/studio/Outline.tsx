@@ -225,6 +225,7 @@ type NodeOutlineProps = {
   renderNodeDetails?: (node: DNode) => ReactNode;
   dragMove?: DragMove;
   onMove?: (path: string) => void;
+  onNudge?: (path: string, item: DNode, delta: -1 | 1) => string | undefined;
 };
 
 export function NodeOutline({ filter = "", ...props }: NodeOutlineProps & { filter?: string }) {
@@ -252,7 +253,7 @@ function OutlineBranch({ nodes, scope, paths, covered, ...props }: BranchProps) 
   })}</ul>;
 }
 
-function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove }: Omit<BranchProps, "nodes" | "scope"> & {
+function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove, onNudge }: Omit<BranchProps, "nodes" | "scope"> & {
   node: DNode; path: string;
 }) {
   const { text, caption } = useText();
@@ -282,7 +283,22 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
         <button className={selected === path ? "row active" : "row"} type="button"
           aria-current={selected === path ? "true" : undefined} data-outline-path={path}
           aria-label={label} aria-describedby={details != null ? detailsId : undefined}
-          title={label} onClick={() => onSelect(path)}>
+          aria-keyshortcuts={node.type === "list-item" && onNudge ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+          title={label} onClick={() => onSelect(path)} onKeyDown={node.type === "list-item" && onNudge ? (event) => {
+            if (event.defaultPrevented || event.nativeEvent.isComposing ||
+                !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+            event.preventDefault();
+            if (event.repeat) return;
+            const row = event.currentTarget, structure = row.closest(".editor-page-structure");
+            const next = onNudge(path, node, event.key === "ArrowUp" ? -1 : 1);
+            if (next && structure) requestAnimationFrame(() => {
+              const owner = structure.ownerDocument;
+              if (owner.activeElement === row || owner.activeElement === owner.body) {
+                structure.querySelector<HTMLButtonElement>(`[data-outline-path="${CSS.escape(next)}"][aria-current="true"]`)?.focus();
+              }
+            });
+          } : undefined}>
           <OutlineLabel icon={structureIcon(node)} label={content || kind} />
         </button>
         {details != null && <small aria-hidden="true" id={detailsId} className="outline-node-meta">{details}</small>}
@@ -294,6 +310,6 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
         <span aria-hidden="true">↕</span>
       </button>}
     </div>
-    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} covered={covered} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
+    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} covered={covered} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} onNudge={onNudge} />}
   </li>;
 }

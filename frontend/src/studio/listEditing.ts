@@ -1,4 +1,4 @@
-import { getNode, listDepthAt, listHeight, MAX_LIST_LEVELS, parentOf, parsePath, type Doc } from "./doc";
+import { formatPath, getNode, listDepthAt, listHeight, MAX_LIST_LEVELS, parentOf, parsePath, updateNode, type DNode, type Doc } from "./doc";
 
 export type ListLevelDirection = "indent" | "outdent";
 const last = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
@@ -69,4 +69,19 @@ export function changeListLevel(doc: Doc, path: string, direction: ListLevelDire
   const position = last(parsePath(ownerPath)!.indexes)! + 1;
   outer.children!.splice(position, 0, item);
   return { doc: next, path: `${outerPath}/${position}` };
+}
+
+// Keyboard nudges only swap siblings, sharing the exact existing item and child subtree.
+export function nudgeListItem(doc: Doc, path: string, expected: DNode, delta: -1 | 1) {
+  const parsed = parsePath(path), owner = parentOf(path);
+  if (!parsed?.indexes.length || formatPath(parsed) !== path || (delta !== -1 && delta !== 1) ||
+      expected.type !== "list-item") return null;
+  const list = getNode(doc, owner), children = list?.children;
+  const index = last(parsed.indexes)!;
+  const adjacent = index + delta;
+  if (list?.type !== "list" || !children || children[index] !== expected ||
+      children[adjacent]?.type !== "list-item") return null;
+  const next = children.slice();
+  [next[index], next[adjacent]] = [next[adjacent], next[index]];
+  return { doc: updateNode(doc, owner, current => ({ ...current, children: next })), path: `${owner}/${adjacent}` };
 }
