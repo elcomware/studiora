@@ -1,0 +1,34 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -26,7 +26,6 @@
+ 
+   fresh-wordpress:
+     runs-on: ubuntu-24.04
+-    needs: check
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-go@v5
+@@ -53,7 +52,6 @@
+ 
+   fresh-wordpress-languages:
+     runs-on: ubuntu-24.04
+-    needs: check
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-go@v5
+@@ -65,7 +63,6 @@
+ 
+   studio-in-browser:
+     runs-on: ubuntu-24.04
+-    needs: check
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-go@v5
+@@ -78,7 +75,6 @@
+ 
+   render-contracts:
+     runs-on: ubuntu-24.04
+-    needs: check
+     strategy:
+       fail-fast: false
+       matrix:

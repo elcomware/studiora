@@ -1,0 +1,51 @@
+from pathlib import Path
+import json
+import yaml
+from datetime import datetime
+root=Path(__file__).parent
+source=(root/'current.yml').read_text()
+parse=lambda raw: yaml.load(raw,Loader=yaml.BaseLoader)
+before=parse(source)
+jobs=before["jobs"]
+apt_step="Linux build dependencies for Wails"
+job_name="studio-in-browser"
+cases={"fresh-wordpress","fresh-wordpress-languages",job_name,"render-contracts"}
+assert set(jobs)==cases|{"check"}
+assert {name for name,job in jobs.items() if job.get("needs")=="check"}==cases
+for name in cases:
+ job=jobs[name]
+ # jobs check out their own exact ref, have no outputs/artifacts from the check job
+ assert job['steps'][0]['uses']=='actions/checkout@v4'
+ assert "needs." not in str(job) and not any("download-artifact" in step.get("uses","") for step in job["steps"])
+parallel=source.replace("    needs: check\n","")
+parallel_jobs=parse(parallel)['jobs']
+assert all(job=={key:value for key,value in jobs[name].items() if key!="needs"} for name,job in parallel_jobs.items())
+prefix, remainder=source.split("  studio-in-browser:\n",1)
+browser, suffix=remainder.split("  render-contracts:\n",1)
+apt="      - name: "+apt_step+"\n"
+lines=browser.splitlines(keepends=True)
+at=lines.index(apt)
+del lines[at:at+2]
+browser="".join(lines).replace("        run:","        run:",1)
+browser=browser.replace("      - run: go test -tags e2e -count=1 -v ./tests/e2e/","      - name: Run browser tests against the real Go bridge without native GTK\n        env:\n          CGO_ENABLED: '0'\n        run: go test -tags 'server e2e' -count=1 -v ./tests/e2e/")
+headless=prefix+"  studio-in-browser:\n"+browser+"  render-contracts:\n"+suffix
+headless_jobs=parse(headless)['jobs']
+assert all(headless_jobs[k]==v for k,v in jobs.items() if k!=job_name)
+old=headless_jobs[job_name]
+assert old['needs']=='check'
+assert jobs[job_name]['steps'][0]==old['steps'][0]
+assert sum("go test" in step.get("run","") for step in old['steps'])==1
+assert old['steps'][-1]["env"]=={'CGO_ENABLED':'0'}
+assert old["steps"][-1]["run"]=="go test -tags 'server e2e' -count=1 -v ./tests/e2e/"
+assert jobs["check"]==headless_jobs["check"]==parallel_jobs["check"]
+assert before['on']==parse(headless)['on']==parse(parallel)['on']
+(root/'parallel.yml').write_text(parallel)
+(root/'headless.yml').write_text(headless)
+p=root/'#101-jobs.json'
+if p.exists():
+ c=json.loads(p.read_text())["jobs"]
+ end=lambda v:datetime.fromisoformat(v.replace('Z','+00:00'))
+ a=next(x for x in c if x['name']=='check')
+ rows=[{k:job[k] for k in ['name','id','started_at','completed_at','conclusion']} for job in c]
+ print(json.dumps({"jobs":rows,"desktopCheckElapsedSeconds":int((end(a['completed_at'])-end(a['started_at'])).total_seconds())}))
+print(json.dumps({"parallelChangesOnlyFourEdges":len(cases),"checksStay":"same six result contexts and commands","headlessChangesOnlyBrowserBootstrap":True,"exactGtkBuildUntouched":True}))

@@ -1,0 +1,17 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -71,10 +71,11 @@
+       - uses: actions/setup-go@v5
+         with: { go-version-file: go.mod }
+       - uses: oven-sh/setup-bun@v2
+-      - name: Linux build dependencies for Wails
+-        run: bash scripts/ci-ubuntu-packages.sh bash -c 'sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev'
+       - run: docker info >/dev/null
+-      - run: go test -tags e2e -count=1 -v ./tests/e2e/
++      - name: Run browser tests against the real Go bridge without native GTK
++        env:
++          CGO_ENABLED: '0'
++        run: go test -tags 'server e2e' -count=1 -v ./tests/e2e/
+ 
+   render-contracts:
+     runs-on: ubuntu-24.04
