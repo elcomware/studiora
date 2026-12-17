@@ -50,6 +50,16 @@ assert.match(postID, /^\d+$/);
       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
     };
+    const assertLinkToContainingAnchor = async (link, anchor) => {
+      const actual = await link.evaluate((element, id) => ({
+        url: element.href,
+        targetsContainingBlock: element.ownerDocument.getElementById(id)?.contains(element) ?? false,
+      }), anchor);
+      assert.deepEqual(actual, {
+        url: new URL(`#${anchor}`, visitor.url()).href,
+        targetsContainingBlock: true,
+      });
+    };
     const assertBalancedList = async first => {
       const list = visitor.locator("ol#fresh-balanced-list.wp-block-list.studiora-list-columns-2");
       await list.waitFor({ state: "visible" });
@@ -59,7 +69,7 @@ assert.match(postID, /^\d+$/);
       assert.equal(await items.count(), 8);
       assert.equal(await items.first().textContent(), first);
       assert.equal(await items.last().textContent(), "Eighth balanced native item");
-      assert.equal(await items.nth(4).locator(":scope > ul > li > a").getAttribute("href"), "#fresh-balanced-list");
+      await assertLinkToContainingAnchor(items.nth(4).locator(":scope > ul > li > a"), "fresh-balanced-list");
       const columns = () => items.evaluateAll(elements => ({
         count: new Set(elements.map(el => Math.round(el.getBoundingClientRect().x))).size,
         whole: elements.every(el => el.getClientRects().length === 1),
@@ -286,7 +296,9 @@ assert.match(postID, /^\d+$/);
           ["flex", "column", "32px", 32, 0, firstText, "Second native grid cell body"]);
       }
     };
-    await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+    // The importer installs this page as the homepage. Check that canonical
+    // route so literal fragments and imported root-relative links are equivalent.
+    await visitor.goto(new URL("/", baseURL).href);
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
