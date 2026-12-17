@@ -1,0 +1,115 @@
+import { expect, test } from "@playwright/test";
+import { createProject } from "./fixtures/create-project";
+
+test("a pointer span previews without writing, confirms with existing tool, and cancels in RTL", async ({page}) => {
+  test.setTimeout(55000);
+  await page.setViewportSize({width:1610,height:1020});
+  await page.goto("/");
+  await createProject(page,"Pointer Grid Proof");
+  await page.getByRole("tab",{name:"Container",exact:true}).click();
+  await page.locator('[data-command="container-add"]').press("Enter");
+  const picker=page.getByRole("dialog",{name:"Add container"});
+  await picker.getByRole("button",{name:"Grid",exact:true}).press("Enter");
+  await picker.getByRole("spinbutton",{name:"Columns",exact:true}).fill("3");
+  await picker.getByRole("spinbutton",{name:"Rows",exact:true}).fill("2");
+  await picker.getByRole("button",{name:"Insert grid",exact:true}).press("Enter");
+  const iframe=page.locator("iframe.canvas:not(.template-preview-frame)");
+  const grid=page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator("[data-studiora-grid]");
+  const cells=grid.locator(":scope > [data-grid-cell]");
+  await expect(cells).toHaveCount(6);
+  const path=(await grid.getAttribute("data-studiora"))!;
+  const outline=page.getByRole("complementary",{name:"Outline",exact:true});
+  const choose=(at:number)=>outline.locator(`[data-outline-path="${path}/${at}"]`).press("Enter");
+  if (!await outline.locator(`[data-outline-path="${path}/1"]`).isVisible()) {
+    await outline.getByRole("button",{name:"Expand Grid",exact:true}).press("Enter");
+  }
+  await choose(1);
+  await page.getByRole("tab",{name:"Elements",exact:true}).click();
+  await page.locator('[data-command="insert-heading"]').click();
+  await expect(cells.nth(1).getByRole("heading",{name:"Heading",exact:true})).toBeVisible();
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  let writes=0;
+  page.on("request",req=>{if(req.method()==="POST"&&new URL(req.url()).pathname.endsWith("/call/2022586983"))writes++;});
+  await choose(0);
+  const handle=page.locator("[data-grid-span-handle]");
+  const ghost=page.locator("[data-grid-span-preview]");
+  const dialog=page.getByRole("dialog",{name:"Change cell span",exact:true});
+  const drag = async (rtl=false) => {
+    await expect(handle).toBeVisible({timeout:5000});
+    const b=(await handle.boundingBox())!;
+    const scale=Number(await iframe.getAttribute("data-scale"));
+    const x=b.x+b.width/2,y=b.y+b.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+(rtl?-28:28)*scale,y+28*scale,{steps:4});
+    await expect(ghost).toBeVisible();
+    await expect(ghost).toHaveAttribute("data-grid-span-preview","2x2");
+  };
+  await handle.press("Enter");
+  await expect(dialog.getByRole("spinbutton",{name:"Columns to span",exact:true})).toHaveValue("1");
+  await expect(dialog.getByRole("spinbutton",{name:"Rows to span",exact:true})).toHaveValue("1");
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).press("Enter");
+  await expect(handle).toBeFocused();
+  expect(writes).toBe(0);
+  await drag();
+  expect(writes).toBe(0);
+  await expect(grid).not.toHaveAttribute("data-grid-placement");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(handle).toBeFocused();
+  expect(writes).toBe(0);
+  // Give the real iframe enough scroll range; this test-only tail is not
+  // part of the project document and cannot trigger autosave.
+  await iframe.evaluate((frame:HTMLIFrameElement) => {
+    const tail=frame.contentDocument!.createElement("div");
+    tail.style.height="150vh";
+    tail.setAttribute("aria-hidden","true");
+    frame.contentDocument!.body.append(tail);
+  });
+  await drag();
+  const scroll = await iframe.evaluate((frame: HTMLIFrameElement) => frame.contentWindow!.scrollY);
+  const changedScroll = await iframe.evaluate((frame: HTMLIFrameElement) => {
+    const win=frame.contentWindow!;
+    win.scrollBy(0,win.scrollY > 30 ? -24 : 24);
+    return win.scrollY;
+  });
+  expect(changedScroll).not.toBe(scroll);
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(0);
+  await iframe.evaluate((frame:HTMLIFrameElement,y)=>frame.contentWindow!.scrollTo(0,y),scroll);
+  await drag();
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(dialog.getByRole("spinbutton",{name:"Columns to span",exact:true})).toHaveValue("2");
+  await expect(dialog.getByRole("spinbutton",{name:"Rows to span",exact:true})).toHaveValue("2");
+  await expect(dialog.getByText("Row 1, column 2 → Row 1, column 3",{exact:true})).toBeVisible();
+  expect(writes).toBe(0);
+  await dialog.getByRole("button",{name:"Apply cell span",exact:true}).press("Enter");
+  await expect(grid).toHaveAttribute("data-grid-placement","");
+  await expect(grid.locator(`[data-studiora="${path}/2"]`).getByRole("heading",{name:"Heading",exact:true})).toBeVisible();
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  expect(writes).toBe(1);
+
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await expect(grid).not.toHaveAttribute("data-grid-placement");
+  await expect(cells.nth(1).getByRole("heading",{name:"Heading",exact:true})).toBeVisible();
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  await page.getByRole("tab",{name:"View",exact:true}).click();
+  await page.locator('[data-command="view-rtl"]').click();
+  await expect(grid).toHaveCSS("direction","rtl");
+  const afterUndo=writes;
+  await drag(true);
+  await page.mouse.up();
+  await expect(dialog.getByRole("spinbutton",{name:"Columns to span",exact:true})).toHaveValue("2");
+  await expect(dialog.getByRole("spinbutton",{name:"Rows to span",exact:true})).toHaveValue("2");
+  await dialog.getByRole("button",{name:"Cancel",exact:true}).press("Enter");
+  await expect(handle).toBeFocused();
+  await expect(grid).not.toHaveAttribute("data-grid-placement");
+  expect(writes).toBe(afterUndo);
+  await page.locator('[data-command="view-device-mobile"]').click();
+  await expect(handle).toHaveCount(0);
+});

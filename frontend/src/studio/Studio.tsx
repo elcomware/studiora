@@ -1530,6 +1530,7 @@ export function Studio(props: StudioProps) {
                 onAddColumn={addColumnAt}
                 onAddRow={addRowAt}
                 onResizeColumns={resizeColumns}
+                applyGridSpan={edit} latestDesign={() => docRef.current}
                 onDeleteAt={deleteNode}
                 onMoveAt={openMove}
                 dragMove={dragMove}

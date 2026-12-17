@@ -3,7 +3,7 @@ import { ColumnPairHandles } from "./ColumnPairHandles";
 import type { PairPlan } from "./columnPairResize";
 import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, rowOf, type Doc, type PostView } from "./doc";
 import type { RowSide } from "./adjacentRows";
@@ -20,6 +20,11 @@ import "./canvas-view.css";
 import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
 import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
+
+import type { GridSpanRequest } from "./gridSpanEdit";
+
+const GridSpanHandle = lazy(() => import("./GridSpanHandle"));
+const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 
 // Grid spacing is in document pixels, just like rulers and guides.
 const GRID_STEP = 24;
@@ -86,6 +91,8 @@ export function Canvas(props: {
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
   onResizeColumns?: (plan: PairPlan, width: number) => void;
+  applyGridSpan?: (doc: Doc, path: string) => void;
+  latestDesign?: () => Doc | null;
   onDeleteAt?: (path: string) => void;
   onMoveAt?: (path: string, displayed?: Doc) => void;
   dragMove?: DragMove;
@@ -121,6 +128,8 @@ export function Canvas(props: {
   const [failed, setFailed] = useState<"too-large" | "unavailable" | null>(null);
   const [retry, setRetry] = useState(0);
   const [context, setContext] = useState<CanvasContext | null>(null);
+  const [gridSpan, setGridSpan] = useState<GridSpanRequest>();
+  useEffect(() => { setGridSpan(undefined); }, [props.pageId, props.view]);
   const [scrollY, setScrollY] = useState(0);
   const [pageHeight, setPageHeight] = useState(0);
   const worker = useRef<Work<CanvasDraft>>();
@@ -734,6 +743,15 @@ export function Canvas(props: {
               <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
                 scale={scale} guideLines={layoutLines} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />
             )}
+            {!props.previewOnly && ready && document && props.width >= 1024 && !context && !writing.active &&
+              props.applyGridSpan && props.latestDesign && getNode(design, props.selected)?.props?.gridCell === "true" && <Suspense fallback={null}>
+                <GridSpanHandle doc={document} design={design} selected={props.selected} scale={scale}
+                  fresh={() => !!displayedDesign()} onOpen={setGridSpan} />
+              </Suspense>}
+            {gridSpan && props.latestDesign && props.applyGridSpan && <Suspense fallback={null}>
+              <GridSpanDialog doc={design} {...gridSpan} latest={props.latestDesign}
+                onApply={props.applyGridSpan} onClose={() => setGridSpan(undefined)} />
+            </Suspense>}
             {ready && document && context && context.path === props.selected && (
               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
