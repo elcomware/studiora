@@ -1,0 +1,164 @@
+diff --git a/frontend/src/studio/columnMove.test.ts b/frontend/src/studio/columnMove.test.ts
+new file mode 100644
+index 0000000..e41a571
+--- /dev/null
++++ b/frontend/src/studio/columnMove.test.ts
+@@ -0,0 +1,60 @@
++import starter from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import { canMoveTo, getNode, insert, moveDestinations, moveTo, type DNode, type Doc } from "./doc";
++
++const row = (label: string, widths: string[]): DNode => ({
++  type: "columns", props: { anchor: label },
++  children: widths.map((width, i) => ({
++    type: "column", props: { anchor: `${label}-${i}`, ...(width ? { width } : {}) },
++    children: [{ type: "paragraph", props: { text: `${label} cell ${i}` } }],
++  })),
++});
++
++function fixture(a: string[], b: string[]) {
++  const source = insert(JSON.parse(starter) as Doc, "page:about", row("source", a))!;
++  const target = insert(source.doc, "page:about", row("target", b))!;
++  return { doc: target.doc, from: source.path, to: target.path };
++}
++
++const widthsOf = (doc: Doc, path: string) => getNode(doc, path)?.children?.map(c => c.props?.width);
++
++describe("moving columns without damaging either row", () => {
++  it.each([
++    { a: [""], b: ["", ""], limit: "last source cell" },
++    { a: ["", ""], b: Array(12).fill(""), limit: "full destination" },
++    { a: ["50%", "50%"], b: ["", ""], limit: "mixed layout modes" },
++    { a: ["240px", "60%"], b: ["50%", "50%"], limit: "fixed width" },
++  ])("hides and refuses a cross-row move with $limit", ({ a, b }) => {
++    const { doc, from, to } = fixture(a, b);
++    const source = `${from}/0`, target = `${to}/0`;
++    expect(canMoveTo(doc, source, target, "after")).toBe(false);
++    expect(moveDestinations(doc, source)).not.toContainEqual({ path: target, position: "after" });
++    expect(moveTo(doc, source, target, "after")).toBeNull();
++  });
++
++  it("normalizes the survivors and splits only the destination donor, retaining anchored content", () => {
++    const { doc, from, to } = fixture(["25%", "50%", "25%"], ["50.000%", "50%"]);
++    const result = moveTo(doc, `${from}/1`, `${to}/1`, "before")!;
++    expect(result.path).toBe(`${to}/1`);
++    expect(widthsOf(result.doc, from)).toEqual(["50%", "50%"]);
++    expect(widthsOf(result.doc, to)).toEqual(["50.000%", "25%", "25%"]);
++    expect(getNode(result.doc, result.path)?.props?.anchor).toBe("source-1");
++    expect(getNode(result.doc, `${result.path}/0`)?.props?.text).toBe("source cell 1");
++    expect(widthsOf(doc, from)).toEqual(["25%", "50%", "25%"]);
++  });
++
++  it("retains authored widths and order of anchors during same-row reordering", () => {
++    const { doc, from } = fixture(["25.000%", "50%", "25%"], ["", ""]);
++    const result = moveTo(doc, `${from}/0`, `${from}/2`, "after")!;
++    expect(widthsOf(result.doc, from)).toEqual(["50%", "25%", "25.000%"]);
++    expect(getNode(result.doc, result.path)?.props?.anchor).toBe("source-0");
++  });
++
++  it("keeps all-auto rows automatic without writing new widths", () => {
++    const { doc, from, to } = fixture(["", "", ""], ["", ""]);
++    const result = moveTo(doc, `${from}/0`, to, "inside")!;
++    expect(result.path).toBe(`${to}/2`);
++    expect(widthsOf(result.doc, from)).toEqual([undefined, undefined]);
++    expect(widthsOf(result.doc, to)).toEqual([undefined, undefined, undefined]);
++  });
++});
+diff --git a/frontend/src/studio/columnMove.ts b/frontend/src/studio/columnMove.ts
+new file mode 100644
+index 0000000..3df797c
+--- /dev/null
++++ b/frontend/src/studio/columnMove.ts
+@@ -0,0 +1,60 @@
++import { maxColumns } from "./columnWidths";
++import type { DNode } from "./doc";
++
++type WidthTransfer = { survivors: number[]; donorIndex: number; donor: number; moved: number };
++const full = 100_000;
++
++function shares(cells: DNode[]): number[] {
++  return cells.map(cell => {
++    const m = /^(\d{1,3})(?:\.(\d{1,3}))?%$/.exec(cell.props?.width ?? "");
++    return m ? Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0")) : 0;
++  });
++}
++
++function totals(values: number[]) {
++  return values.reduce((a, b) => a + b, 0);
++}
++
++function guarded(node: DNode): boolean {
++  return Object.entries(node.props ?? {}).some(([k, v]) => !!v &&
++    (/^(?:advancedCss|boxWidth|minWidth|maxWidth|position|hidden)(?:@|$)/.test(k) || k.startsWith("width@")));
++}
++
++// undefined: normal automatic reflow; null: no safe transfer. Callers share
++// this plan between drop eligibility, the keyboard destination list and commit.
++export function columnTransfer(source: DNode | undefined, target: DNode | undefined,
++  fromIndex: number, donorIndex: number, ordinaryPage: boolean): WidthTransfer | undefined | null {
++  const a = source?.children, b = target?.children;
++  if (!ordinaryPage || source?.type !== "columns" || target?.type !== "columns" ||
++      !a || a.length < 2 || a.length > maxColumns || !b || b.length < 1 || b.length >= maxColumns ||
++      !a[fromIndex] || !b[donorIndex] || guarded(source) || guarded(target) ||
++      [...a, ...b].some(cell => cell.type !== "column" || cell.props?.gridCell === "true" || guarded(cell))) return null;
++  if ([...a, ...b].every(cell => !cell.props?.width)) return undefined;
++  const from = shares(a), into = shares(b), total = totals(from);
++  if ([...from, ...into].some(x => x <= 0 || x > full) ||
++      Math.abs(total - full) > 10 || Math.abs(totals(into) - full) > 10) return null;
++  const moved = Math.floor(into[donorIndex] / 2);
++  if (!moved) return null;
++  const remaining = from.filter((_, i) => i !== fromIndex), sum = totals(remaining);
++  const survivors = remaining.map(width => Math.floor(width * total / sum));
++  let remainder = total - totals(survivors);
++  // Keep the exact authored total. Stable largest remainder makes rounding
++  // deterministic and leaves reordering with the existing, unmodified widths.
++  const order = remaining.map((width, i) => ({ i, remainder: width * total % sum }))
++    .sort((x, y) => y.remainder - x.remainder || x.i - y.i);
++  for (const entry of order) {
++    if (!remainder) break;
++    survivors[entry.i]++;
++    remainder--;
++  }
++  return { survivors, donorIndex, donor: into[donorIndex] - moved, moved };
++}
++
++export function applyColumnTransfer(fit: WidthTransfer, survivors: DNode[], target: DNode[], moving: DNode) {
++  const resize = (cell: DNode, width: number) => {
++    cell.props = { ...cell.props, width: `${width / 1000}%` };
++  };
++  survivors.forEach((cell, i) => resize(cell, fit.survivors[i]));
++  resize(target[fit.donorIndex], fit.donor);
++  resize(moving, fit.moved);
++}
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 7e4da7b..77ff629 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -1,3 +1,4 @@
++import { applyColumnTransfer, columnTransfer } from "./columnMove";
+ import { gridSizeOf } from "./gridShape";
+ import { maxColumns, weightedColumns } from "./columnWidths";
+ import glyphs from "../../../internal/domain/design/icons.json";
+@@ -370,7 +371,13 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
+   const fromIndex = from.indexes[from.indexes.length - 1];
+   const adjusted = index - (fromParent === into && fromIndex < index ? 1 : 0);
+   if (fromParent === into && adjusted === fromIndex) return null;
+-  return { from, fromIndex, into, parentPath, adjusted };
++  const fit = node.type === "column" && fromParent !== into
++    ? columnTransfer(sourceParent, parent, fromIndex,
++      position === "inside" ? list.length - 1 : to.indexes[to.indexes.length - 1],
++      from.scope === "page" && !doc.site?.customCss?.trim())
++    : undefined;
++  if (fit === null) return null;
++  return { from, fromIndex, into, parentPath, adjusted, fit };
+ }
+ 
+ // Plan against the same structural rules used for the final command.
+@@ -388,6 +395,7 @@ export function moveTo(doc: Doc, source: string, target: string, position: MoveP
+   const parent = getNode(next, into);
+   const toList = parent ? (parent.children ??= []) : rootOf(next, parentPath.scope, parentPath.id)!;
+   const [node] = fromList.splice(fromIndex, 1);
++  if (plan.fit) applyColumnTransfer(plan.fit, fromList, toList, node);
+   toList.splice(adjusted, 0, detachImageTextSequence(node));
+   const parentIndexes = [...parentPath.indexes];
+   const level = from.indexes.length - 1;
