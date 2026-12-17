@@ -1,0 +1,9 @@
+# Fresh native WordPress proof for Outline list keyboard and drag
+17 Dec 2026 UTC. [Locally staged source](dev-lst-19-outline-keyboard-drag-staged.md) tree ff752c94434a9993a974de332c7431928f7c0a39, based on A–Z candidate tree 6c0ba985d10ab223397d87bf22fbbe71d7c13d46. This is a local acceptance supplement only; no product branch or final installer exists for this slice.
+
+Generated both Go WordPress archives in the exact final working candidate after the real Chromium workflow: focused Alt arrows, active-filter focus restoration, real pointer drag, Undo/Redo, confirmed saved state and reopening. Exact disposable archive SHA256: theme `775254c15c0c69caf5bc63b146c1daa6445ba58d5e23c4556a7be2299281d104`, WXR package `cb2034f4da620b3a899cb3ea28e1f51664c92afbc23d496ac30d06fb747331f0`. Nothing published beyond this note.
+
+Installed the archives on a fresh stock WordPress 7.2 running actual Debian PHP 8.4.27 with SQLite Database Integration 3.2.1 and WordPress Importer 0.9.7. Independent anonymous 390px visitor with scripts disabled saw native reversed start 9, Charlie → Alpha → Bravo, and Bravo’s nested link still pointed to the parent.
+Gutenberg recognized a valid editable core/list with three valid core/list-item children and a separate valid native nested list and item. Changed the first label to “Charlie reviewed”; the real core/editor Save succeeded. Independently reopened and verified the valid ordered/reversed/start attributes, all three labels, exact link and nesting. Independent scriptless guest kept the edited label in the same order.
+
+This strengthens the WordPress adapter acceptance for the nudge path in addition to the prior actual Chromium/WebKit cases. It is not the hosted Docker/MySQL/Woo checkout, manual M1, signed output, or release. After A–Z sorts independently land, the nudge candidate still requires both exact 201 + 2 browsers, stock/locale, relevant Drupal, native runtime and release gates.
