@@ -1,0 +1,478 @@
+diff --git a/frontend/e2e/measurements.spec.ts b/frontend/e2e/measurements.spec.ts
+index 9d5bb4a..ae61de1 100644
+--- a/frontend/e2e/measurements.spec.ts
++++ b/frontend/e2e/measurements.spec.ts
+@@ -485,3 +485,57 @@ test("lays an odd phone row in pairs without changing its desktop widths", async
+     await visitor.close();
+   }
+ });
++
++test("makes a phone row scroll by keyboard without scrolling the whole page", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1600, height: 980 });
++  await page.goto("/");
++  await createProject(page, "Phone scroll policy");
++  const row = page.frameLocator("iframe.canvas").locator(".content > .columns").filter({ hasText: "What we do" });
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await row.evaluate(el => (el as HTMLElement).click());
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await inspector.getByRole("radio", { name: "Wide centre", exact: true }).click();
++  await inspector.getByLabel("Separators between columns").check();
++  const mode = inspector.getByLabel("Phone layout", { exact: true });
++  await mode.selectOption({ label: "Scroll horizontally" });
++  await expect(row).not.toHaveCSS("overflow-x", "auto");
++  await page.locator(".device-tabs").getByRole("button", { name: "Mobile", exact: true }).click();
++  await expect(row).toHaveCSS("overflow-x", "auto");
++  await expect(row.locator(":scope > .column").nth(1)).toHaveCSS("border-inline-start-width", "1px");
++  await expect(row).not.toHaveAttribute("tabindex", "0");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Export…/ }).click();
++  const output = page.getByRole("dialog", { name: "Export as…", exact: true });
++  await output.getByRole("radio", { name: /^Static HTML/ }).check();
++  await output.getByRole("button", { name: "Export", exact: true }).click();
++  await expect(output.locator("code", { hasText: "phone-scroll-policy-html-site-0.1.0.zip" })).toBeVisible();
++  const visitor = await browser.newContext({ baseURL, javaScriptEnabled: false });
++  try {
++    const exported = await visitor.newPage();
++    await exported.setViewportSize({ width: 390, height: 820 });
++    await exported.goto("/__e2e__/phone-scroll-policy/");
++    const region = exported.getByRole("region", { name: "Scrollable columns", exact: true });
++    await expect(region).toHaveAttribute("tabindex", "0");
++    await region.focus();
++    await expect(region).toBeFocused();
++    await expect(region).toHaveCSS("outline-style", "solid");
++    for (let i=0;i<4;i++) await exported.keyboard.press("ArrowRight");
++    await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeGreaterThan(35);
++    await exported.keyboard.press("Tab");
++    await expect(region).not.toBeFocused();
++    expect(await exported.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
++    await exported.locator("html").evaluate(el => { (el as HTMLElement).dir = "rtl"; });
++    await region.evaluate(el => { el.scrollLeft = 0; });
++    await region.focus();
++    for (let i=0;i<4;i++) await exported.keyboard.press("ArrowLeft");
++    await expect.poll(() => region.evaluate(el => el.scrollLeft)).toBeLessThan(-35);
++    expect(await exported.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
++    await exported.setViewportSize({ width: 1180, height: 820 });
++    const desktop = await region.evaluate(el => ({ overflow: el.scrollWidth - el.clientWidth, css: getComputedStyle(el).overflowX }));
++    expect(desktop.overflow).toBeLessThanOrEqual(1);
++    expect(desktop.css).not.toBe("auto");
++  } finally {
++    await visitor.close();
++  }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 6eba0b2..fea1603 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -167,6 +167,34 @@ assert.match(postID, /^\d+$/);
+       assert.ok(desktop.cells[1].w > desktop.cells[0].w);
+       assert.deepEqual(desktop.cells.map(c => c.basis), ["25%","50%","25%"]);
+     };
++    const assertNativePhoneScroll = async text => {
++      const row = visitor.locator("#fresh-phone-scroll.wp-block-columns.studiora-columns-scroll");
++      await row.waitFor({ state: "visible" });
++      assert.equal(await row.getAttribute("role"), "region");
++      assert.equal(await row.getAttribute("aria-label"), "Scrollable columns");
++      assert.equal(await row.getAttribute("tabindex"), "0");
++      await visitor.setViewportSize({ width: 390, height: 1000 });
++      const read = el => ({
++        widths: [...el.children].map(child => child.style.flexBasis),
++        text: [...el.children].map(child => child.textContent.trim()),
++        scrolls: el.scrollWidth > el.clientWidth + 120,
++        overflow: getComputedStyle(el).overflowX,
++      });
++      const mobile = await row.evaluate(read);
++      assert.equal(mobile.overflow, "auto");
++      assert.equal(mobile.scrolls, true);
++      assert.deepEqual(mobile.text, [text, "Second native scrolling card", "Third native scrolling card"]);
++      await row.evaluate(el => { el.scrollLeft = 0; });
++      await row.focus();
++      for (let i = 0; i < 4; i++) await visitor.keyboard.press("ArrowRight");
++      await visitor.waitForFunction(() => document.querySelector("#fresh-phone-scroll")?.scrollLeft > 35);
++      await visitor.keyboard.press("Tab");
++      assert.equal(await row.evaluate(el => el.ownerDocument.activeElement === el), false);
++      await visitor.setViewportSize({ width: 1440, height: 1000 });
++      const desktop = await row.evaluate(read);
++      assert.equal(desktop.scrolls, false);
++      assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
++    };
+     const assertNativeColumnAlignment = async text => {
+       const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
+       await row.waitFor({ state: "visible" });
+@@ -223,6 +251,7 @@ assert.match(postID, /^\d+$/);
+     await assertNativeColumnAlignment("Centred native column copy");
+     await assertNativePhoneKeep("First native phone column");
+     await assertNativePhonePairs("First native pair");
++    await assertNativePhoneScroll("First native scrolling card");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+@@ -430,6 +459,14 @@ assert.match(postID, /^\d+$/);
+         throw Error("Two per row did not retain valid native Columns, stack fallback, and authored widths.");
+       }
+       actions.updateBlockAttributes(pairs.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native pair") });
++      const scroll = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-phone-scroll");
++      if (!scroll?.isValid || scroll.attributes.isStackedOnMobile === false ||
++        !scroll.attributes.className?.includes("studiora-columns-scroll") || scroll.innerBlocks.length !== 3 ||
++        !scroll.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
++          cell.attributes.width === ["25%", "50%", "25%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
++        throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
++      }
++      actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
+       const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
+       if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
+         cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+@@ -607,6 +644,8 @@ assert.match(postID, /^\d+$/);
+     await assertNativeColumnAlignment("Edited centred native column copy");
+     await assertNativePhoneKeep("Edited first native phone column");
+     await assertNativePhonePairs("Edited first native pair");
++    await assertNativePhoneScroll("Edited first native scrolling card");
++    console.log("Stock WordPress kept keyboard-scrolling phone columns and native desktop widths before and after save.");
+     console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");
+     console.log("Stock WordPress kept an opted-in phone row beside its sibling and the default row stacked before and after save.");
+     console.log("Stock WordPress kept a centred column override, sibling alignment and mobile reset before and after save.");
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 1387888..1c6bd16 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -861,6 +861,7 @@ export const english = {
+   "inspector.phoneRowStack": "Stack (default)",
+   "inspector.phoneRowKeep": "Keep side by side",
+   "inspector.phoneRowPairs": "Two per row",
++  "inspector.phoneRowScroll": "Scroll horizontally",
+   "inspector.cellsHelp": "Reducing a row asks before moving content from filled columns.",
+   "inspector.mergeColumnsTitle": "Merge column content?",
+   "inspector.mergeColumnsHint": "The content from all removed columns will move to the end of the last column you keep, in the same order.",
+@@ -2061,6 +2062,7 @@ export const french: Record<Message, string> = {
+   "inspector.phoneRowStack": "Empiler (par défaut)",
+   "inspector.phoneRowKeep": "Garder côte à côte",
+   "inspector.phoneRowPairs": "Deux par ligne",
++  "inspector.phoneRowScroll": "Défiler horizontalement",
+   "inspector.cellsHelp": "Une confirmation est demandée avant de déplacer le contenu des colonnes remplies.",
+   "inspector.mergeColumnsTitle": "Fusionner le contenu des colonnes ?",
+   "inspector.mergeColumnsHint": "Le contenu des colonnes supprimées sera ajouté à la fin de la dernière colonne conservée, dans le même ordre.",
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index f1393d0..9f8fade 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -215,12 +215,13 @@ export function NodeInspector(props: {
+           { value: "", label: text("inspector.phoneRowStack") },
+           { value: "keep", label: text("inspector.phoneRowKeep") },
+           { value: "pairs", label: text("inspector.phoneRowPairs") },
++          { value: "scroll", label: text("inspector.phoneRowScroll") },
+         ] }}
+         doc={doc}
+         value={node.props?.mobileColumns ?? ""}
+         onChange={value => {
+           const current = props.latestDoc();
+-          if (current && getNode(current, path) === node && (value === "" || value === "keep" || value === "pairs")) {
++          if (current && getNode(current, path) === node && (value === "" || value === "keep" || value === "pairs" || value === "scroll")) {
+             props.onChange(setProp(current, path, "mobileColumns", value));
+           }
+         }}
+diff --git a/frontend/src/studio/boxAlignment.ts b/frontend/src/studio/boxAlignment.ts
+index 0747f3c..7682901 100644
+--- a/frontend/src/studio/boxAlignment.ts
++++ b/frontend/src/studio/boxAlignment.ts
+@@ -13,7 +13,7 @@ export const scopeValue = (node: DNode, key: string, device: Device) =>
+   node.props?.[styleKey(key, device)] ?? inheritedStyle(node, key, device);
+ 
+ export function arrangementOf(node: DNode, device: Device): "row" | "stack" | null {
+-  if (node.type === "columns") return device === "mobile" && node.props?.mobileColumns !== "keep" && node.props?.mobileColumns !== "pairs" ? "stack" : "row";
++  if (node.type === "columns") return device === "mobile" && node.props?.mobileColumns !== "keep" && node.props?.mobileColumns !== "pairs" && node.props?.mobileColumns !== "scroll" ? "stack" : "row";
+   if (node.type !== "group") return null;
+   const layout = scopeValue(node, "layout", device);
+   return layout === "row" || layout === "stack" ? layout : null;
+diff --git a/internal/adapters/targets/html/divider_test.go b/internal/adapters/targets/html/divider_test.go
+index 14b922c..b080d1b 100644
+--- a/internal/adapters/targets/html/divider_test.go
++++ b/internal/adapters/targets/html/divider_test.go
+@@ -131,7 +131,7 @@ func TestMobileKeepIsOptInInPreviewAndExport(t *testing.T) {
+ 			t.Errorf("preview=%t: mobile Keep must apply only to the authored row", preview)
+ 		}
+ 		if !strings.Contains(css, ".columns.studiora-columns-keep { flex-direction: row; }") ||
+-			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column") {
++			!strings.Contains(css, ".studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs, .studiora-columns-scroll) > .column + .column") {
+ 			t.Errorf("preview=%t: mobile Keep lost the row direction or separator axis", preview)
+ 		}
+ 	}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 7694b7f..14f2fe0 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -234,7 +234,7 @@ body > :not(.skip-link) + *,
+ }
+ }
+ `)
+-	fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.PhoneColumnPairsCSS)
++	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+ 	if d.UsesDividerRecipes() {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.DividerRecipeCSS, dividerEdgeCSS())
+ 	}
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 088aec4..8b6f854 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -511,7 +511,17 @@ func (r *renderer) node(np string, n design.Node) {
+ 		if n.Prop("mobileColumns") == "keep" {
+ 			mobileClass = "studiora-columns-keep"
+ 		}
+-		r.w("<div%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
++		scroll := stylecss.PhoneColumnScrollClass(n)
++		focus := ""
++		if scroll != "" && len(n.Children) > 1 && !r.src.Preview {
++			label := "Scrollable columns"
++			language, _, _ := strings.Cut(r.doc.PageLanguage(r.pageCur), "-")
++			if strings.EqualFold(language, "fr") {
++				label = "Colonnes défilantes"
++			}
++			focus = ` tabindex="0" role="region" aria-label="` + esc(label) + `"`
++		}
++		r.w("<div%s%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), scroll, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m, focus)
+ 		r.nodes(np, n.Children)
+ 		r.writeBackgroundVideo(video)
+ 		r.w("</div>")
+diff --git a/internal/adapters/targets/stylecss/column_separators.go b/internal/adapters/targets/stylecss/column_separators.go
+index 006137f..50eea4b 100644
+--- a/internal/adapters/targets/stylecss/column_separators.go
++++ b/internal/adapters/targets/stylecss/column_separators.go
+@@ -25,7 +25,9 @@ const ColumnSeparatorCSS = `
+   }
+ }
+ @media (width < 782px) {
+-  :where(.studiora-column-separators.studiora-columns-keep > .column + .column) {
++  :where(.studiora-column-separators.studiora-columns-keep > .column + .column,
++         .studiora-column-separators.studiora-columns-scroll > .column + .column,
++         .studiora-column-separators.studiora-columns-scroll:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
+     border-inline-start: 1px solid currentColor;
+     border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
+   }
+@@ -34,8 +36,8 @@ const ColumnSeparatorCSS = `
+     border-inline-start: 1px solid currentColor;
+     border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
+   }
+-  :where(.studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs) > .column + .column,
+-         .studiora-column-separators:not(.is-not-stacked-on-mobile, .studiora-columns-pairs) > .wp-block-column + .wp-block-column,
++  :where(.studiora-column-separators:not(.studiora-columns-keep, .studiora-columns-pairs, .studiora-columns-scroll) > .column + .column,
++         .studiora-column-separators:not(.is-not-stacked-on-mobile, .studiora-columns-pairs, .studiora-columns-scroll) > .wp-block-column + .wp-block-column,
+          .studiora-column-separators.studiora-columns-pairs > .column:nth-child(n+3),
+          .studiora-column-separators.studiora-columns-pairs:not(.is-not-stacked-on-mobile) > .wp-block-column:nth-child(n+3)) {
+     border-block-start: 1px solid currentColor;
+diff --git a/internal/adapters/targets/stylecss/phone_columns.go b/internal/adapters/targets/stylecss/phone_columns.go
+index d9dac61..6e7dc4c 100644
+--- a/internal/adapters/targets/stylecss/phone_columns.go
++++ b/internal/adapters/targets/stylecss/phone_columns.go
+@@ -27,3 +27,38 @@ const PhoneColumnPairsCSS = `
+   }
+ }
+ `
++
++// PhoneColumnScrollClass opts this row into a horizontal overflow region.
++func PhoneColumnScrollClass(n design.Node) string {
++	if n.Type == design.NodeColumns && n.Prop("mobileColumns") == "scroll" {
++		return "studiora-columns-scroll"
++	}
++	return ""
++}
++
++const PhoneColumnScrollCSS = `
++.studiora-columns-scroll[tabindex="0"]:focus-visible {
++  outline: 2px solid currentColor;
++  outline-offset: -2px;
++}
++@media (width < 782px) {
++  .columns.studiora-columns-scroll {
++    flex-direction: row;
++  }
++  .columns.studiora-columns-scroll,
++  .wp-block-columns.studiora-columns-scroll:not(.is-not-stacked-on-mobile) {
++    overflow-x: auto;
++    max-inline-size: 100%;
++    min-inline-size: 0;
++  }
++  .wp-block-columns.studiora-columns-scroll:not(.is-not-stacked-on-mobile) {
++    flex-wrap: nowrap !important;
++  }
++  .columns.studiora-columns-scroll > .column,
++  .wp-block-columns.studiora-columns-scroll:not(.is-not-stacked-on-mobile) > .wp-block-column {
++    flex: 0 0 min(12rem, 85%) !important;
++    min-inline-size: 0;
++    overflow-wrap: anywhere;
++  }
++}
++`
+diff --git a/internal/adapters/targets/wordpress/assets.go b/internal/adapters/targets/wordpress/assets.go
+index a55d20e..c8dec46 100644
+--- a/internal/adapters/targets/wordpress/assets.go
++++ b/internal/adapters/targets/wordpress/assets.go
+@@ -189,10 +189,11 @@ type themeFeatures struct {
+ 	Site        siteThemeFiles
+ 	Videos      themeVideos
+ 	ImageHooks  string
++	PhoneScroll bool
+ }
+ 
+ func (f themeFeatures) any() bool {
+-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.ToTop || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
++	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+ }
+ 
+ func functionsPHP(slug, version string, f themeFeatures) string {
+@@ -236,6 +237,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
+ 	f.Site.writeHooks(&b, slug, f.CSS)
+ 	f.Videos.writeHooks(&b)
+ 	b.WriteString(f.ImageHooks)
++	if f.PhoneScroll {
++		b.WriteString(phoneColumnsPHP)
++	}
+ 	if f.Anchors {
+ 		writeAnchorHook(&b)
+ 	}
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 8c493cc..d854f70 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -100,6 +100,9 @@ func (w *blockWriter) node(n design.Node) {
+ 		mobilePairs := stylecss.PhoneColumnPairsClass(n)
+ 		separators := stylecss.ColumnSeparatorClass(n)
+ 		decoration := mobilePairs
++		if scroll := stylecss.PhoneColumnScrollClass(n); scroll != "" {
++			decoration = scroll
++		}
+ 		if separators != "" {
+ 			if decoration == "" {
+ 				decoration = separators
+diff --git a/internal/adapters/targets/wordpress/contentnodes_test.go b/internal/adapters/targets/wordpress/contentnodes_test.go
+index c2501fc..55e0e6b 100644
+--- a/internal/adapters/targets/wordpress/contentnodes_test.go
++++ b/internal/adapters/targets/wordpress/contentnodes_test.go
+@@ -290,3 +290,29 @@ func TestMobilePairsPreserveNativeColumnsAndStackFallback(t *testing.T) {
+ 		t.Fatal("phone-only authored pair layout is missing, or ignores native Keep")
+ 	}
+ }
++
++func TestMobileScrollKeepsNativeMarkupAndOnlyLabelsPublicRows(t *testing.T) {
++	d := loadStarter(t, "simple")
++	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeColumns, Props: map[string]string{"mobileColumns": "scroll"}, Children: []design.Node{
++		{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}},
++		{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}},
++	}})
++	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Design: d})
++	if err != nil {
++		t.Fatal(err)
++	}
++	f := bundles[0].Files
++	part := string(f["bake/parts/"+d.Parts[0].ID+".html"])
++	checkBlocks(t, "part", part)
++	if !strings.Contains(part, `<!-- wp:columns {"className":"studiora-columns-scroll"} -->`) ||
++		!strings.Contains(part, `class="wp-block-columns studiora-columns-scroll"`) ||
++		strings.Contains(part, "tabindex=") || strings.Contains(part, "is-not-stacked-on-mobile") {
++		t.Fatal("scroll must stay a valid native block with stack fallback")
++	}
++	php := string(f["bake/functions.php"])
++	for _, value := range []string{"render_block_core/columns", "WP_HTML_Tag_Processor", "studiora-columns-scroll", "isStackedOnMobile", "tabindex", "aria-label"} {
++		if !strings.Contains(php, value) {
++			t.Errorf("public hook missing %q", value)
++		}
++	}
++}
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index 4f18eaa..8611fe8 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -136,6 +136,9 @@ func layoutCSS(d *design.Document) string {
+ 	if usesNode(d, func(n design.Node) bool { return n.Type == design.NodeColumns && n.Prop("mobileColumns") == "keep" }) {
+ 		b.WriteString("@media (width < 782px) { .wp-block-columns.is-not-stacked-on-mobile > .wp-block-column { overflow-wrap: anywhere; } }\n")
+ 	}
++	if usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }) {
++		b.WriteString(stylecss.PhoneColumnScrollCSS)
++	}
+ 	if usesType(d, design.NodeList) {
+ 		b.WriteString(":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }\n")
+ 		b.WriteString(stylecss.ListMarkerCSS())
+diff --git a/internal/adapters/targets/wordpress/phone_columns.go b/internal/adapters/targets/wordpress/phone_columns.go
+new file mode 100644
+index 0000000..8963e09
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/phone_columns.go
+@@ -0,0 +1,23 @@
++package wordpress
++
++// phoneColumnsPHP adds only visitor semantics. The saved native core Columns
++// block remains valid and retains ordinary mobile stacking outside the theme.
++const phoneColumnsPHP = `
++add_filter( 'render_block_core/columns', static function ( $content, $block ) {
++	if ( is_admin() || ! class_exists( 'WP_HTML_Tag_Processor' )
++		|| count( $block['innerBlocks'] ?? array() ) < 2
++		|| false === ( $block['attrs']['isStackedOnMobile'] ?? true ) ) {
++		return $content;
++	}
++	$tag = new WP_HTML_Tag_Processor( $content );
++	if ( ! $tag->next_tag( 'DIV' ) || ! $tag->has_class( 'wp-block-columns' )
++		|| ! $tag->has_class( 'studiora-columns-scroll' ) ) {
++		return $content;
++	}
++	$tag->set_attribute( 'tabindex', '0' );
++	$tag->set_attribute( 'role', 'region' );
++	$tag->set_attribute( 'aria-label', preg_match( '/^fr(?:[-_]|$)/i', get_bloginfo( 'language' ) )
++		? 'Colonnes défilantes' : 'Scrollable columns' );
++	return $tag->get_updated_html();
++}, 10, 2 );
++`
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index eb9edb5..5c6a4dd 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -263,8 +263,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
+ 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
+ 		Locales:     usesType(d, design.NodeLanguageSwitcher),
+ 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
+-		ImageHooks: themeImageSizesPHP(src.PreparedImages),
+-		FAQ:        usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
++		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
++		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
++		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
+ 	}
+ 	if f.FAQ {
+ 		put("studiora-faq.php", faqView)
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index ad526cc..29c04af 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -126,7 +126,7 @@ var Vocabulary = map[NodeType]Spec{
+ 		"alignItems":         alignItemsValues,
+ 		"containerWidth":     containerWidthValues,
+ 	}},
+-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs"}}},
++	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs", "scroll"}}},
+ 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
+ 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
+ 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index f72b2ca..30611e4 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -134,6 +134,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))
+ 	mux.HandleFunc("/__e2e__/phone-row-policy/", serveStaticFixtureExport(parent, "phone-row-policy", "/__e2e__/phone-row-policy", ""))
+ 	mux.HandleFunc("/__e2e__/phone-pairs-policy/", serveStaticFixtureExport(parent, "phone-pairs-policy", "/__e2e__/phone-pairs-policy", ""))
++	mux.HandleFunc("/__e2e__/phone-scroll-policy/", serveStaticFixtureExport(parent, "phone-scroll-policy", "/__e2e__/phone-scroll-policy", ""))
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index c22b195..d23df22 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -286,6 +286,11 @@ func portableContent(d *design.Document) []string {
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native pair"}}}},
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Odd last native pair"}}}},
+ 		}},
++		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-phone-scroll", "mobileColumns": "scroll", "columnSeparators": "true"}, Children: []design.Node{
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First native scrolling card"}}}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second native scrolling card"}}}},
++			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Third native scrolling card"}}}},
++		}},
+ 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-native-align-row", "alignItems": "start"}, Children: []design.Node{
+ 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{
+ 				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall first native column"}},
