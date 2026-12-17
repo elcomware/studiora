@@ -50,6 +50,28 @@ assert.match(postID, /^\d+$/);
       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
     };
+    const assertBalancedList = async first => {
+      const list = visitor.locator("ol#fresh-balanced-list.wp-block-list.studiora-list-columns-2");
+      await list.waitFor({ state: "visible" });
+      assert.equal(await list.getAttribute("start"), "24");
+      assert.equal(await list.getAttribute("reversed"), "");
+      const items = list.locator(":scope > li");
+      assert.equal(await items.count(), 8);
+      assert.equal(await items.first().textContent(), first);
+      assert.equal(await items.last().textContent(), "Eighth balanced native item");
+      assert.equal(await items.nth(4).locator(":scope > ul > li > a").getAttribute("href"), "#fresh-balanced-list");
+      const columns = () => items.evaluateAll(elements => ({
+        count: new Set(elements.map(el => Math.round(el.getBoundingClientRect().x))).size,
+        whole: elements.every(el => el.getClientRects().length === 1),
+      }));
+      assert.deepEqual(await columns(), { count: 2, whole: true });
+      await visitor.setViewportSize({ width: 430, height: 950 });
+      try {
+        assert.deepEqual(await columns(), { count: 1, whole: true });
+      } finally {
+        await visitor.setViewportSize({ width: 1440, height: 1000 });
+      }
+    };
     const assertNativeColumnSeparators = async (expected) => {
       const columns = visitor.locator("#fresh-column-separators");
       await columns.waitFor({state: "visible"});
@@ -281,6 +303,7 @@ assert.match(postID, /^\d+$/);
     await assertDistributedWidths("First distributed native column");
     await assertConvertedGridTable("Impulse");
     await assertSpreadsheetTable("Joël");
+    await assertBalancedList("First balanced native item");
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
@@ -397,6 +420,17 @@ assert.match(postID, /^\d+$/);
           opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
         throw Error("Optical marker is not an ordinary native editable List");
       }
+      const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
+      const balancedNested = balanced?.innerBlocks[4]?.innerBlocks[0];
+      if (!balanced?.isValid || !balanced.attributes.ordered || !balanced.attributes.reversed || balanced.attributes.start !== 24 ||
+          !balanced.attributes.className?.includes("studiora-list-columns-2") || balanced.innerBlocks.length !== 8 ||
+          balanced.innerBlocks.some(b => b.name !== "core/list-item" || !b.isValid) ||
+          html(balanced.innerBlocks[0].attributes.content) !== "First balanced native item" ||
+          !balancedNested?.isValid || balancedNested.name !== "core/list" ||
+          !html(balancedNested.innerBlocks[0]?.attributes.content).includes('href="#fresh-balanced-list"')) {
+        throw Error("Balanced columns did not import as a valid native list with its numbering and nested content");
+      }
+      actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
       const [listParent, listFollowing] = list?.innerBlocks ?? [];
       const childList = listParent?.innerBlocks[0];
       const [firstItem, secondItem] = childList?.innerBlocks ?? [];
@@ -660,6 +694,12 @@ assert.match(postID, /^\d+$/);
             fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
             caption: html(caption?.attributes.content) };
         })(),
+        balancedList: (() => {
+          const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-balanced-list");
+          return { valid: Boolean(b?.isValid && b.attributes.ordered && b.attributes.reversed && b.attributes.start === 24 &&
+            b.attributes.className?.includes("studiora-list-columns-2") && b.innerBlocks.length === 8 &&
+            b.innerBlocks[4]?.innerBlocks[0]?.isValid), first: html(b?.innerBlocks[0]?.attributes.content) };
+        })(),
         gallery: (() => {
           const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
           const [port, pier] = group?.innerBlocks[0]?.innerBlocks ?? [];
@@ -695,6 +735,7 @@ assert.match(postID, /^\d+$/);
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
         numbering: [true, 4, true, "upper-roman"] },
+      balancedList: { valid: true, first: "Edited first balanced native item" },
       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
@@ -716,6 +757,8 @@ assert.match(postID, /^\d+$/);
     await assertConvertedGridTable("Edited converted grid data");
     console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
     await assertSpreadsheetTable("Edited native spreadsheet item");
+    await assertBalancedList("Edited first balanced native item");
+    console.log("Stock WordPress kept balanced native list columns, numbering and nested content before and after editor save.");
     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
     await assertCopiedWidths("Edited copied width destination");
     console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");

@@ -86,3 +86,32 @@ func TestMarkerAlignmentIsAnEnumeratedPreference(t *testing.T) {
 		t.Fatalf("marker alignment must validate a bounded preset: %v", err)
 	}
 }
+
+func TestListColumnsAreOptInAndBounded(t *testing.T) {
+	for _, val := range []string{"", "2", "3", "4", "0", "1", "05", "5", "2; color:red"} {
+		t.Run(val, func(t *testing.T) {
+			d := load(t, "simple")
+			list := listDepthFixture(2)
+			list.Props["listColumns"] = val
+			d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
+			err := d.Validate()
+			switch val {
+			case "", "2", "3", "4":
+				if err != nil {
+					t.Fatalf("valid column choice %q: %v", val, err)
+				}
+			default:
+				if err == nil || !strings.Contains(err.Error(), "listColumns") {
+					t.Fatalf("invalid column choice %q not rejected: %v", val, err)
+				}
+			}
+		})
+	}
+	d := load(t, "simple")
+	list := listDepthFixture(1)
+	list.Children[0].Props["listColumns"] = "2"
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
+	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "listColumns") {
+		t.Fatalf("listColumns not rejected on an item: %v", err)
+	}
+}

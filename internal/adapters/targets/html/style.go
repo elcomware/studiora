@@ -279,6 +279,7 @@ body > :not(.skip-link) + *,
 	nodeRules(&b, d, preview)
 	b.WriteString(stylecss.ListMarkerCSS())
 	b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOptions(preview).Vars.Color))
+	b.WriteString(stylecss.ListColumnsCSS(d))
 	b.WriteString(stylecss.BackgroundVideoCSS)
 	b.WriteString(stylecss.ImageTextCSS(d))
 	b.WriteString(stylecss.SectionCSS(d))

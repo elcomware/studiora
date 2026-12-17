@@ -30,7 +30,7 @@ export function authoredInspectorStyle(node: DNode, key: string, device: Device)
 
 // Intrinsic fields and ribbon shortcuts share the same destination. The
 // saved vocabulary is unchanged; these rules only group the editing controls.
-const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align"]);
+const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align", "listColumns"]);
 export function inspectorFieldTab(type: string, key: string): InspectorTab {
   if (layoutFields.has(key)) return "layout";
   if ((type === "video" && (key === "loop" || key === "autoplay")) ||
