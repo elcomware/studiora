@@ -1,0 +1,186 @@
+diff --git a/frontend/e2e/nested-list.spec.ts b/frontend/e2e/nested-list.spec.ts
+index 8561ceadffa1e48506a67fa2e92293c019118a4a..e7402dd88d8b74e4c77e7f0a7ff369639fe29e7a 100644
+--- a/frontend/e2e/nested-list.spec.ts
++++ b/frontend/e2e/nested-list.spec.ts
+@@ -279,3 +279,72 @@ test("converts a range of native list items without changing their content, layo
+   await frenchInspector.getByRole("button", { name: "Changer le type de liste…", exact: true }).press("Enter");
+   await expect(page.getByRole("dialog", { name: "Changer le type de liste", exact: true }).getByLabel("Premier élément", { exact: true })).toHaveValue("1");
+ });
++
++test("rtl preview mirroring does not change saved site language or markup", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1440, height: 950 });
++  await page.goto("/");
++  await createProject(page, "Preview RTL proof");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const call = async (method: string, ...args: unknown[]) => {
++    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++    const response = await page.request.post(`/call/${key}`, { data: args });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const {design}: {design: Doc} = await call("LoadWorkspace", id);
++  design.site = {...design.site, language: "en", direction: "ltr"};
++  design.pages.find(p => p.id === "home")!.nodes = [{type: "list", props: {marker: "arrow", anchor: "rtl-list"}, children: [
++    {type: "list-item", props: {text: "First"}, children: [
++      {type: "list", props: {ordered: "true", start: "4", numberStyle: "upper-roman", reversed: "true"}, children: [
++        {type: "list-item", props: {text: "Nested", rich: '<a href="#rtl-list">Nested</a>'}},
++      ]},
++    ]},
++    {type: "list-item", props: {text: "Second"}},
++  ]}];
++  const saved = await call("SaveDesign", id, design);
++  expect(saved.issues).toEqual([]);
++  expect(saved.saved).toBe(true);
++  const baseline = (await call("LoadWorkspace", id)).design;
++  await page.reload();
++  await page.getByRole("tab", {name:"View",exact:true}).click();
++  const toggle=page.locator('[data-command="view-rtl"]');
++  const canvas=page.frameLocator("iframe.canvas");
++  const outline=canvas.locator("ul#rtl-list");
++  const outerFirst=outline.locator(":scope > li").first();
++  const inner=outline.locator(":scope > li > ol");
++  const measure=()=>outline.evaluate(el=>{
++    const cs=getComputedStyle(el); return [cs.direction,parseFloat(cs.paddingLeft),parseFloat(cs.paddingRight)];
++  });
++  await expect(outerFirst).toHaveCSS("list-style-type", '"→  "');
++  const [ltr,left,right]=await measure();
++  expect(ltr).toBe("ltr");
++  expect(Number(left)).toBeGreaterThan(Number(right));
++  await toggle.focus();
++  await toggle.press("Space");
++  await expect(toggle).toHaveAttribute("aria-pressed","true");
++  await expect(outerFirst).toHaveCSS("list-style-type", '"←  "');
++  const [rtl,mirroredLeft,mirroredRight]=await measure();
++  expect(rtl).toBe("rtl");
++  expect(Number(mirroredRight)).toBeCloseTo(Number(left),1);
++  expect(Number(mirroredLeft)).toBeCloseTo(Number(right),1);
++  await expect(inner).toHaveAttribute("start","4");
++  await expect(inner).toHaveAttribute("reversed","");
++  await expect(inner).toHaveCSS("list-style-type","upper-roman");
++  await expect(inner.getByRole("link")).toHaveAttribute("href","#rtl-list");
++  expect((await call("LoadWorkspace", id)).design).toEqual(baseline);
++  const exported=await call("ExportAs",id,"html");
++  expect(exported.artifacts).toHaveLength(1);
++  const context=await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const visitor=await context.newPage();
++    await visitor.goto("/__e2e__/preview-rtl-proof/");
++    await expect(visitor.locator("html")).toHaveAttribute("lang","en");
++    await expect(visitor.locator("html")).not.toHaveAttribute("dir","rtl");
++    await expect(visitor.locator("ul#rtl-list > li").first()).toHaveCSS("list-style-type",'"→  "');
++  } finally { await context.close(); }
++  await toggle.press("Space");
++  await expect(toggle).toHaveAttribute("aria-pressed","false");
++  await expect(outerFirst).toHaveCSS("list-style-type",'"→  "');
++  expect((await call("LoadWorkspace", id)).design).toEqual(baseline);
++});
+diff --git a/internal/adapters/targets/woocommerce/rtl_audit_test.go b/internal/adapters/targets/woocommerce/rtl_audit_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2fac893f877b9c95cb158c2d96264fb438d350ec
+--- /dev/null
++++ b/internal/adapters/targets/woocommerce/rtl_audit_test.go
+@@ -0,0 +1,91 @@
++package woocommerce
++
++import (
++	"bytes"
++	"encoding/json"
++	"encoding/xml"
++	"strings"
++	"testing"
++
++	"studiora/internal/adapters/targets/wordpress"
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++	"studiora/starters"
++)
++
++func TestAuditRTLMarkersInBothNativeCMSTransports(t *testing.T) {
++	raw, err := starters.Designs.ReadFile("designs/simple.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var d design.Document
++	if err := json.Unmarshal(raw, &d); err != nil {
++		t.Fatal(err)
++	}
++	if d.Site == nil {
++		d.Site = &design.Site{}
++	}
++	d.Site.Language, d.Site.Direction = "ar", "rtl"
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{
++		Type: design.NodeList, Props: map[string]string{"marker": "arrow", "markerAlign": "optical", "anchor": "logical-list"},
++		Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "نص عربي"},
++			Children: []design.Node{{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "4", "reversed": "true", "numberStyle": "upper-roman"}, Children: []design.Node{
++				{Type: design.NodeListItem, Props: map[string]string{"text": "الفرع", "rich": `<a href="#logical-list">الفرع</a>`}},
++			}}},
++		}},
++	})
++	src := ports.Source{Kind: project.KindSite, Name: "RTL markers", Slug: "rtl-markers", Design: &d}
++	wp, err := (wordpress.Target{}).Compile(src)
++	if err != nil || len(wp) != 2 {
++		t.Fatalf("WP compile: %v", err)
++	}
++	woo, err := (Target{}).Compile(src)
++	if err != nil || len(woo) != 2 {
++		t.Fatalf("Woo compile: %v", err)
++	}
++	var theme struct {
++		Styles struct {
++			CSS string `json:"css"`
++		} `json:"styles"`
++	}
++	a, b := wp[0].Files["rtl-markers/theme.json"], woo[0].Files["rtl-markers/theme.json"]
++	if len(a) == 0 || !bytes.Equal(a, b) {
++		t.Fatal("native theme style bytes differ")
++	}
++	if err := json.Unmarshal(a, &theme); err != nil {
++		t.Fatal(err)
++	}
++	for _, needle := range []string{
++		".wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }",
++		`ul.studiora-marker-arrow:dir(rtl) > li { list-style-type: "←  "; }`,
++		"ul.studiora-marker-optical > li:dir(rtl)::before { transform: scaleX(-1); }",
++	} {
++		if !strings.Contains(theme.Styles.CSS, needle) {
++			t.Errorf("generated theme misses %q", needle)
++		}
++	}
++	x, y := wp[1].Files["rtl-markers-content/content.xml"], woo[1].Files["rtl-markers-content/content.xml"]
++	if len(x) == 0 || !bytes.Equal(x, y) {
++		t.Fatal("native list WXR bytes differ")
++	}
++	var feed struct {
++		Items []struct {
++			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
++		} `xml:"channel>item"`
++	}
++	if err := xml.Unmarshal(x, &feed); err != nil {
++		t.Fatal(err)
++	}
++	var article string
++	for _, i := range feed.Items {
++		if strings.Contains(i.Content, "نص عربي") {
++			article = i.Content
++		}
++	}
++	for _, s := range []string{"<!-- wp:list ", `class="wp-block-list studiora-marker-arrow studiora-marker-optical"`, `start="4"`, `reversed`, `href="#logical-list"`, ">الفرع</a>"} {
++		if !strings.Contains(article, s) {
++			t.Errorf("generated native list misses %q", s)
++		}
++	}
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 12d209bf03887641ad12ffd333ed52c766336d74..11ab6da5ebe8cf1fe64f16d0bf9f5555f8461765 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -147,6 +147,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/inline-list/", serveStaticFixtureExport(parent, "inline-list-separators", "/__e2e__/inline-list", ""))
+ 	mux.HandleFunc("/__e2e__/list-columns/", serveStaticFixtureExport(parent, "balanced-native-lists", "/__e2e__/list-columns", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
++	mux.HandleFunc("/__e2e__/preview-rtl-proof/", serveStaticFixtureExport(parent, "preview-rtl-proof", "/__e2e__/preview-rtl-proof", ""))
+ 	mux.HandleFunc("/__e2e__/step-width/", serveStaticFixtureExport(parent, "step-width-proof", "/__e2e__/step-width", ""))
+ 	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
+ 	mux.HandleFunc("/__e2e__/sorted-list/", serveStaticFixtureExport(parent, "native-list-order-proof", "/__e2e__/sorted-list", ""))
