@@ -193,9 +193,9 @@ func (s *Store) SaveDesign(_ context.Context, l project.Layout, doc design.Docum
 		return design.Document{}, ports.ErrConflict
 	}
 	doc.Revision++
-	// Undo or restoring an older snapshot can submit a version-1 payload.
-	// After a project has used the tray it remains a version-2 project.
-	if cur.Schema == design.EditorTraySchemaVersion {
+	// Undo may submit an older snapshot. Never remove a supported
+	// version guard just because the latest snapshot has less content.
+	if cur.Schema > doc.Schema {
 		doc.Schema = cur.Schema
 	}
 	doc = doc.ForWrite()

@@ -83,7 +83,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
-				if _, _, ok := n.GridSize(); ok {
+				if n.SpannedGridPlacement() != nil {
+					out = append(out, design.Issue{Path: np, Code: "grid-span-stack-only", Disposition: "fallback",
+						Message: "Spanned grid cells become editable Groups in a vertical stack in reading order. The desktop spans do not carry over."})
+				} else if _, _, ok := n.GridSize(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: gridFallbackNote})
 				}
 				if n.DividerRecipe() {

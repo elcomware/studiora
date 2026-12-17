@@ -15,3 +15,20 @@ func gridFixture() design.Node {
 		"gap": "14px", "rowGap": "32px", "columnGap": "11px",
 	}, Children: cells}
 }
+
+// This layout must explicitly become three editable groups on stock CMS
+// targets rather than pretending the original two-track span is portable.
+func spannedGridFixture() design.Node {
+	cells := make([]design.Node, 6)
+	for i := range cells {
+		cells[i] = design.Node{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}}
+	}
+	cells[0].Props["gridColumnSpan"], cells[0].Props["gridRowSpan"] = "2", "2"
+	for i, value := range []string{"Spanned native lead", "Spanned native middle", "Spanned native tail"} {
+		at := []int{0, 2, 5}[i]
+		cells[at].Children = []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": value}}}
+	}
+	return design.Node{Type: design.NodeGroup, Props: map[string]string{
+		"anchor": "fresh-spanned-grid", "layout": "grid", "gridColumns": "3", "gridRows": "2", "rowGap": "18px",
+	}, Children: cells}
+}

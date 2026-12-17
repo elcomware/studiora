@@ -1,4 +1,5 @@
 import type { DNode } from "./doc";
+import { hasGridPlacement } from "./gridPlacement";
 import { GRID_LIMIT, gridSizeOf, makeGrid, type GridSize } from "./gridShape";
 
 function unmark(cell: DNode): DNode {
@@ -8,6 +9,7 @@ function unmark(cell: DNode): DNode {
 }
 
 export function planGridResize(grid: DNode, size: GridSize): { node: DNode; needsMerge: boolean } | null {
+  if (hasGridPlacement(grid)) return null;
   const before = gridSizeOf(grid);
   const next = makeGrid(size);
   if (!before || !next?.children) return null;
@@ -30,7 +32,7 @@ export function planGridResize(grid: DNode, size: GridSize): { node: DNode; need
 }
 
 export function convertGrid(node: DNode, into: "grid" | "row" | "stack" | "wrap"): DNode | null {
-  if (node.type !== "group" || node.props?.layout === into || node.props?.sectionCategory || node.props?.imageTextLayout) return null;
+  if (hasGridPlacement(node) || node.type !== "group" || node.props?.layout === into || node.props?.sectionCategory || node.props?.imageTextLayout) return null;
   const props = { ...node.props };
   delete props.gridRows;
   delete props.gridColumns;

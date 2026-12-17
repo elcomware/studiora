@@ -96,3 +96,29 @@ func TestAssetListingAndCanvasDoNotReadMediaContents(t *testing.T) {
 		t.Fatalf("listing and draft canvas performed %d bulk reads and %d media opens; want neither", store.reads, store.opens)
 	}
 }
+
+func TestCanvasProjectsFirstGridSpanBeforeAutosave(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	w, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := *w.Design
+	page := &doc.Pages[0]
+	page.Nodes = append(page.Nodes, design.Node{Type: design.NodeGroup,
+		Props: map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1"},
+		Children: []design.Node{
+			{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true", "gridColumnSpan": "2"}},
+			{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}},
+		},
+	})
+	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, page.ID, "")
+	if err != nil || !strings.Contains(frame.Body, "data-grid-placement") || !strings.Contains(frame.CSS, "--studiora-column-span") {
+		t.Fatalf("draft span cannot render before its first save: %v", err)
+	}
+	current, err := e.studio.Designs.LoadDesign(ctx, project.Layout{Root: dir})
+	if err != nil || current.Schema != design.SchemaVersion || current.Revision != doc.Revision || len(current.Pages[0].Nodes) >= len(page.Nodes) {
+		t.Fatalf("draft render changed the primary bytes: %v", err)
+	}
+}

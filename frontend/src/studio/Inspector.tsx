@@ -2,9 +2,10 @@ import { allowsInlineList } from "./listLayout";
 import { InlineListField } from "./InlineListField";
 import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
+import { hasGridPlacement } from "./gridPlacement";
 import type { GridGapGuide } from "./gridGapGuides";
 import { EmbedSourceField } from "./EmbedSourceField";
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
@@ -50,6 +51,8 @@ import {
 import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 
+const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+
 export function NodeInspector(props: {
   doc: Doc;
   path: string;
@@ -78,15 +81,26 @@ export function NodeInspector(props: {
   const [advancedCSS, setAdvancedCSS] = useState(false);
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
+  const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
   const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
   const index = p.indexes[p.indexes.length - 1];
+  const gridCellOwner = node.props?.gridCell === "true" && gridSizeOf(parent) ? parent : undefined;
+  const fixedGridCell = hasGridPlacement(gridCellOwner);
   const owners = p.scope === "page" ? doc.pages : p.scope === "part" ? doc.parts : doc.templates;
   const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
 
+  const reorder = (delta: number) => {
+    const current = props.latestDoc();
+    if (!current || getNode(current, path) !== node) return;
+    const next = move(current, path, delta);
+    if (next.doc !== current) props.onChange(next.doc, next.path);
+  };
+
   const add = (type: string) => {
+    if (adding === "after" && fixedGridCell) return;
     if (type === "image" || type === "site-logo") {
       props.onInsertImage(adding === "inside" ? path : parentPath, adding === "inside" ? undefined : index + 1, type);
       setAdding("");
@@ -358,18 +372,25 @@ export function NodeInspector(props: {
         )}
         {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
+      {spanRequest && <Suspense fallback={null}>
+        <GridSpanDialog doc={doc} {...spanRequest} latest={props.latestDoc} onApply={props.onChange}
+          onClose={() => setSpanRequest(undefined)} />
+      </Suspense>}
       {ready.boxStyles && (
         <StyleEditor doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice}
           onChange={(d) => props.onChange(d)}
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
               layout: <>
-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {widthPresets}
                   {layoutFields.map(renderField)}
                   {inlineField}
+                  {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
+                    {text("containers.gridSpanOpen")}
+                  </button>}
                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
                     guidePath={path} guide={props.onGridGapGuide}
@@ -431,23 +452,23 @@ export function NodeInspector(props: {
 
       <div className="tool-row inspector-actions">
         <button
-          onClick={() => props.onChange(...flip(move(doc, path, -1)))}
-          disabled={index === 0}
+          onClick={() => reorder(-1)}
+          disabled={fixedGridCell || index === 0}
           aria-label={text("menu.moveUpTitle")}
         >
           ↑
         </button>
         <button
-          onClick={() => props.onChange(...flip(move(doc, path, 1)))}
+          onClick={() => reorder(1)}
           aria-label={text("menu.moveDownTitle")}
-          disabled={index + 1 >= (siblings?.length ?? 0)}
+          disabled={fixedGridCell || index + 1 >= (siblings?.length ?? 0)}
         >
           ↓
         </button>
         {s?.container && (
           <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
-        <button onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
+        <button disabled={fixedGridCell} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
         {node.props?.gridCell !== "true" && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
         </button>}
@@ -490,8 +511,6 @@ function RenderedAppearance({ rendered, typography }: { rendered?: RenderedEleme
     </details>
   );
 }
-
-const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
 
 function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
   const { field: f, doc, value } = props;

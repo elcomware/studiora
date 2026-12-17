@@ -342,6 +342,18 @@ assert.match(postID, /^\d+$/);
           ["flex", "column", "32px", 32, 0, firstText, "Second native grid cell body"]);
       }
     };
+    const assertSpannedGridFallback = async (middle) => {
+      const stack = visitor.locator("#fresh-spanned-grid.wp-block-group");
+      await stack.waitFor({state: "visible"});
+      for (const width of [390,1440]) {
+        await visitor.setViewportSize({width,height:1000});
+        assert.deepEqual(await stack.evaluate(element => {
+          const style = getComputedStyle(element), boxes = [...element.children];
+          return { direction: style.flexDirection, gap: style.rowGap, text: boxes.map(box => box.textContent.trim()),
+            distance: boxes.slice(1).map((box, i) => Math.round(box.getBoundingClientRect().top - boxes[i].getBoundingClientRect().bottom)) };
+        }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
+      }
+    };
     // The importer installs this page as the homepage. Check that canonical
     // route so literal fragments and imported root-relative links are equivalent.
     await visitor.goto(new URL("/", baseURL).href);
@@ -368,6 +380,7 @@ assert.match(postID, /^\d+$/);
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
+    await assertSpannedGridFallback("Spanned native middle");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -539,6 +552,15 @@ assert.match(postID, /^\d+$/);
         throw Error("Grid fallback did not produce a stack of native editable Groups");
       }
       actions.updateBlockAttributes(firstCell.clientId, { content: rich("Edited first native grid cell body") });
+      const spanned = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-spanned-grid");
+      const spans = spanned?.innerBlocks ?? [];
+      if (!spanned?.isValid || spanned.attributes.layout?.orientation !== "vertical" || spans.length !== 3 ||
+          spans.some((cell, i) => cell.name !== "core/group" || !cell.isValid || cell.innerBlocks.length !== 1 ||
+            cell.innerBlocks[0].name !== "core/paragraph" || !cell.innerBlocks[0].isValid ||
+            html(cell.innerBlocks[0].attributes.content) !== ["Spanned native lead", "Spanned native middle", "Spanned native tail"][i])) {
+        throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
+      }
+      actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
       const list = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-nested-list");
       const opticalList = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-optical-list");
       if (!opticalList?.isValid || !opticalList.attributes.className?.includes("studiora-marker-optical") ||
@@ -818,6 +840,14 @@ assert.match(postID, /^\d+$/);
           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
         })(),
+        spannedGrid: (() => {
+          const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-spanned-grid");
+          const cells = stack?.innerBlocks ?? [];
+          return { valid: Boolean(stack?.isValid && stack.attributes.layout?.orientation === "vertical" &&
+            cells.length === 3 && cells.every(cell => cell.name === "core/group" && cell.isValid &&
+              cell.innerBlocks.length === 1 && cell.innerBlocks[0].name === "core/paragraph" && cell.innerBlocks[0].isValid)),
+            bodies: cells.map(cell => html(cell.innerBlocks[0]?.attributes.content)) };
+        })(),
         grid: (() => {
           const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-grid-layout");
           const cells = group?.innerBlocks ?? [];
@@ -882,6 +912,7 @@ assert.match(postID, /^\d+$/);
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+      spannedGrid: { valid: true, bodies: ["Spanned native lead", "Edited spanned native middle", "Spanned native tail"] },
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
         numbering: [true, 4, true, "upper-roman"] },
@@ -932,6 +963,8 @@ assert.match(postID, /^\d+$/);
     console.log("Stock WordPress kept the inserted empty native Column, its neighbours and their widths before and after save.");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("Edited first native grid cell body");
+    await assertSpannedGridFallback("Edited spanned native middle");
+    console.log("Stock WordPress kept exactly three editable grid-span Groups, reading order and 18px stacking before and after editor save.");
     console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
     console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");
     console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");

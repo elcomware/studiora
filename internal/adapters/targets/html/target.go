@@ -428,6 +428,10 @@ func (r *renderer) sequenceNode(base string, nodes []design.Node, i int) {
 }
 
 func (r *renderer) node(np string, n design.Node) {
+	r.nodeWithGridSlot(np, n, nil)
+}
+
+func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.GridSlot) {
 	m := r.nodeAttrs(np, n)
 	question := r.faq.nodes[np]
 	delete(r.faq.nodes, np)
@@ -474,8 +478,19 @@ func (r *renderer) node(np string, n design.Node) {
 			style = append(style, fmt.Sprintf("--studiora-grid-columns:%d", columns))
 			m += " data-studiora-grid"
 		}
+		placement := n.SpannedGridPlacement()
+		if placement != nil {
+			m += " data-grid-placement"
+		}
 		if n.Prop("gridCell") == "true" {
 			m += " data-grid-cell"
+			if position != nil {
+				style = append(style, fmt.Sprintf("--studiora-column-start:%d;--studiora-column-span:%d;--studiora-row-start:%d;--studiora-row-span:%d",
+					position.Column, position.Columns, position.Row, position.Rows))
+				if n.GridCellVacant() {
+					m += " data-grid-vacant"
+				}
+			}
 		}
 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
 		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
@@ -499,6 +514,15 @@ func (r *renderer) node(np string, n design.Node) {
 				} else {
 					r.node(childPath, child)
 				}
+				r.b.WriteByte('\n')
+			}
+		} else if placement != nil {
+			for i, slot := range placement {
+				child := n.Children[i]
+				if slot.Covered || !r.src.Preview && child.GridCellVacant() {
+					continue
+				}
+				r.nodeWithGridSlot(fmt.Sprintf("%s/%d", np, i), child, &slot)
 				r.b.WriteByte('\n')
 			}
 		} else {

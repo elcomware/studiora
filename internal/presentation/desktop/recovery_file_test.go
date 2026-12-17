@@ -62,3 +62,34 @@ func TestAlternateRecoveryRejectsFuturePayloadBeforeOpeningAFolderPicker(t *test
 		t.Fatalf("a future payload reached alternate recovery: %q, %v", path, err)
 	}
 }
+
+type chosenRecoveryDir string
+
+func (d chosenRecoveryDir) ChooseFolder(string) (string, error) { return string(d), nil }
+
+func TestAlternateRecoveryProtectsUnsavedGridGeometry(t *testing.T) {
+	dir := t.TempDir()
+	doc := design.Document{Schema: design.SchemaVersion, Revision: 19, Pages: []design.Page{{ID: "home",
+		Nodes: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"layout": "grid", "gridColumns": "2", "gridRows": "1"},
+			Children: []design.Node{
+				{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true", "gridColumnSpan": "2"}},
+				{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}},
+			}}},
+	}}}
+	file, err := (&API{Dialogs: chosenRecoveryDir(dir)}).SaveRecoveryElsewhere("Recovery", doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved design.Document
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.Schema != design.GridPlacementSchemaVersion || saved.Revision != doc.Revision ||
+		saved.Pages[0].Nodes[0].Children[0].Prop("gridColumnSpan") != "2" || doc.Schema != design.SchemaVersion {
+		t.Fatalf("scope or schema for separate portable recovery lost: %+v", saved)
+	}
+}

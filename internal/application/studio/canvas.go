@@ -45,6 +45,11 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
 	if err := ctx.Err(); err != nil {
 		return ports.CanvasFrame{}, err
 	}
+	// Draft geometry may arrive before autosave promotes the schema.
+	// Promote only the in-memory view; this route never writes the design.
+	if doc.Schema >= design.SchemaVersion {
+		doc = doc.ForWrite()
+	}
 	active := doc.PublishedDesign()
 	return renderer.RenderCanvas(ports.Source{
 		ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: true,
