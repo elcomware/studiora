@@ -3,6 +3,16 @@ import type { InterfaceLocale } from "./messages";
 // Ribbon descriptors keep stable IDs and their English search vocabulary.
 // These captions are app-owned UI labels, never names from the project.
 const captions: Record<string, string> = {
+  "Add row above": "Ajouter une rangée au-dessus",
+  "Add row below": "Ajouter une rangée en dessous",
+  "Stack of rows": "Pile de rangées",
+  "Wrapping it would change how this row fills the page. Choose a standard-width row or use a vertical stack.": "L’encapsuler modifierait sa largeur dans la page. Choisissez une rangée de largeur standard ou utilisez une pile verticale.",
+  "This layout does not support adding a row beside the selection.": "Cette disposition ne permet pas d’ajouter une rangée à côté de la sélection.",
+
+  "Add column before": "Ajouter une colonne avant",
+  "Add column after": "Ajouter une colonne après",
+  "Limit: 12 columns": "Limite : 12 colonnes",
+
   "Image with text": "Image et texte",
   "Open a page to add an image with text": "Ouvrez une page pour ajouter une image et du texte",
   "Image and text layout": "Disposition de l’image et du texte",

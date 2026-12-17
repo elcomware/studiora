@@ -1,3 +1,4 @@
+import { isRowStack } from "./structureDescription";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { spec, type DNode, type Page } from "./doc";
@@ -200,7 +201,7 @@ export function matchingOutlinePaths(nodes: DNode[] | null, scope: string, query
       const path = `${parent}/${index}`;
       const childMatches = visit(node.children, path);
       const description = details?.(node);
-      const words = [node.type, caption(spec(node.type)?.label ?? node.type), nodeContent(node),
+      const words = [node.type, caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type), nodeContent(node),
         node.props?.anchor ? `#${node.props.anchor}` : "", node.props?.alt,
         typeof description === "string" ? description : ""];
       if (childMatches || normalizeOutlineSearch(words.join(" ")).includes(query)) {
@@ -254,7 +255,8 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
   const activeDescendant = selected.startsWith(`${path}/`);
   const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
   const kind = node.type === "group" && node.props?.layout === "grid" ? text("containers.addGrid") :
-    node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") : caption(spec(node.type)?.label ?? node.type);
+    node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") :
+      caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type);
   const content = nodeContent(node);
   const label = content ? `${kind}: ${content.slice(0, 100)}` : kind;
   const details = renderNodeDetails?.(node);

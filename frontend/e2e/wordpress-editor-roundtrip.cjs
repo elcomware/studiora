@@ -66,6 +66,25 @@ assert.match(postID, /^\d+$/);
         await visitor.setViewportSize({width: 1440, height: 1000});
       }
     };
+    const assertInsertedColumn = async (lastText) => {
+      const row = visitor.locator("#fresh-inserted-column");
+      await row.waitFor({ state: "visible" });
+      const cells = await row.locator(":scope > .wp-block-column").evaluateAll(columns =>
+        columns.map(column => [column.style.flexBasis, column.textContent.trim()]));
+      assert.deepEqual(cells, [["37.5%", "Before empty native column"], ["37.5%", ""], ["25%", lastText]]);
+    };
+    const assertAdjacentRows = async (leftText) => {
+      const stack = visitor.locator("#fresh-adjacent-row-stack.wp-block-group.alignwide");
+      await stack.waitFor({ state: "visible" });
+      assert.equal(await stack.evaluate(element => getComputedStyle(element).flexDirection), "column");
+      const rows = await stack.locator(":scope > .wp-block-columns").evaluateAll(elements =>
+        elements.map(element => [element.id, [...element.children].map(cell => cell.textContent.trim())]));
+      assert.deepEqual(rows, [["fresh-adjacent-original-row", [leftText, "Original right row content"]], ["", ["", ""]]]);
+      const original = stack.locator(":scope > #fresh-adjacent-original-row.alignwide");
+      const widths = await original.evaluate(el => [Math.round(el.getBoundingClientRect().width), Math.round(el.parentElement.getBoundingClientRect().width)]);
+      assert.deepEqual(widths, [1200, 1200]);
+
+    };
     const assertNativeFadeRule = async () => {
       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
       await fade.waitFor({state: "visible"});
@@ -93,6 +112,8 @@ assert.match(postID, /^\d+$/);
     await assertBehindTreatments();
     await assertOpticalMarker();
     await assertNativeColumnSeparators("Second separator column");
+    await assertInsertedColumn("After empty native column");
+    await assertAdjacentRows("Original left row content");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -235,6 +256,29 @@ assert.match(postID, /^\d+$/);
         throw Error("Responsive separators did not keep editable native Columns");
       }
       actions.updateBlockAttributes(ruledParagraph.clientId, { content: rich("Edited second separator column") });
+      const extended = store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-inserted-column");
+      const extendedCells = extended?.innerBlocks ?? [];
+      if (!extended?.isValid || extendedCells.length !== 3 ||
+          !extendedCells.every((cell, index) => cell.name === "core/column" && cell.isValid &&
+            cell.attributes.width === ["37.5%", "37.5%", "25%"][index]) ||
+          extendedCells[1].innerBlocks.length !== 0 || extendedCells[2].innerBlocks[0]?.name !== "core/paragraph") {
+        throw Error("Inserted empty native Column was not editable in source order with preserved widths");
+      }
+      actions.updateBlockAttributes(extendedCells[2].innerBlocks[0].clientId, { content: rich("Edited after empty native column") });
+      const adjacent = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-adjacent-row-stack");
+      const [authoredRow, emptyRow] = adjacent?.innerBlocks ?? [];
+      if (!adjacent?.isValid || adjacent.attributes.layout?.orientation !== "vertical" || adjacent.attributes.align !== "wide" ||
+          adjacent.innerBlocks.length !== 2 || ![authoredRow, emptyRow].every(row =>
+            row?.name === "core/columns" && row.isValid && row.innerBlocks.length === 2 &&
+            row.innerBlocks.every(cell => cell.name === "core/column" && cell.isValid)) ||
+          (authoredRow.attributes.anchor !== "fresh-adjacent-original-row" || authoredRow.attributes.align !== "wide") ||
+          emptyRow.innerBlocks.some(cell => cell.innerBlocks.length) ||
+          authoredRow.innerBlocks[0].innerBlocks[0]?.name !== "core/paragraph") {
+        throw Error("Adjacent rows did not import as a native vertical Group with both editable Columns blocks");
+      }
+      actions.updateBlockAttributes(authoredRow.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited left row content") });
+
+
       actions.updateBlockAttributes(arrangedTitle.clientId, { content: rich("Edited composition title") });
       actions.updateBlockAttributes(presetTitle.clientId, { content: rich("Edited native section title") });
       actions.updateBlockAttributes(answer.clientId, { content: rich("Edited native section answer.") });
@@ -294,6 +338,24 @@ assert.match(postID, /^\d+$/);
             words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
         })(),
+        addedRow: (() => {
+          const stack = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-adjacent-row-stack");
+          const rows = stack?.innerBlocks ?? [];
+          return {
+            valid: Boolean(stack?.isValid && stack.attributes.layout?.orientation === "vertical" && stack.attributes.align === "wide" &&
+              rows[0]?.attributes.align === "wide" && rows.length === 2 &&
+              rows.every(row => row.isValid && row.name === "core/columns" && row.innerBlocks.length === 2 &&
+                row.innerBlocks.every(cell => cell.isValid && cell.name === "core/column"))),
+            anchors: rows.map(row => row.attributes.anchor ?? ""),
+            contents: rows.map(row => row.innerBlocks.map(cell => cell.innerBlocks.map(child => html(child.attributes.content)))),
+          };
+        })(),
+        addedColumn: (() => {
+          const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-inserted-column");
+          const cells = row?.innerBlocks ?? [];
+          return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
+            widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
+        })(),
         grid: (() => {
           const group = blocks.find(b => b.name === "core/group" && b.attributes.anchor === "fresh-grid-layout");
           const cells = group?.innerBlocks ?? [];
@@ -335,6 +397,8 @@ assert.match(postID, /^\d+$/);
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
       dividers: { valid: true, caption: "Edited native divider caption" },
+      addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
+      addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
         numbering: [true, 4, true, "upper-roman"] },
@@ -346,6 +410,10 @@ assert.match(postID, /^\d+$/);
     await assertBehindTreatments();
     await assertOpticalMarker();
     await assertNativeColumnSeparators("Edited second separator column");
+    await assertInsertedColumn("Edited after empty native column");
+    await assertAdjacentRows("Edited left row content");
+    console.log("Stock WordPress kept the adjacent rows in one native vertical Group, with the original anchor, wide width and two empty cells, before and after save.");
+    console.log("Stock WordPress kept the inserted empty native Column, its neighbours and their widths before and after save.");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("Edited first native grid cell body");
     console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");

@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import type { ColumnSide } from "./columnSelection";
+import type { RowSide } from "./adjacentRows";
 import { Icon } from "./icons";
 import "./canvas-actions.css";
 
@@ -34,17 +36,20 @@ export function CanvasActions({ path, onAdd, onDelete, onMove, onDragStart, onDr
 
 export type CanvasContext = { path: string; x: number; y: number };
 
-export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove }: {
+export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove, onAddColumn, columnLimit, onAddRow }: {
   doc: Document;
   frame: RefObject<HTMLIFrameElement>;
   point: CanvasContext;
   scale: number;
   onDismiss: () => void;
+  onAddColumn?: (path: string, side: ColumnSide) => void;
+  onAddRow?: (path: string, side: RowSide) => void;
+  columnLimit?: boolean;
   onAdd?: (path: string) => void;
   onDelete?: (path: string) => void;
   onMove?: (path: string) => void;
 }) {
-  const { text } = useText();
+  const { caption, text } = useText();
   const menu = useRef<HTMLDivElement>(null);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
@@ -93,6 +98,114 @@ export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, 
       {onMove && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(false); onMove(point.path); }}>
         <span aria-hidden="true">↕</span><span>{text("move.title")}</span>
       </button>}
+      {onAddColumn && (["before", "after"] as const).map(side =>
+        <button key={side} type="button" role="menuitem" tabIndex={-1}
+          aria-disabled={columnLimit || undefined}
+          title={columnLimit ? caption("Limit: 12 columns") : undefined}
+          onClick={() => { if (!columnLimit) { close(true); onAddColumn(point.path, side); } }}>
+          <Icon name="new" size={16} /><span>{caption(side === "before" ? "Add column before" : "Add column after")}</span>
+        </button>
+      )}
+      {onAddRow && (["above", "below"] as const).map(side =>
+        <button key={side} type="button" role="menuitem" tabIndex={-1}
+          onClick={() => { close(true); onAddRow(point.path, side); }}>
+          <Icon name="new" size={16} /><span>{caption(side === "above" ? "Add row above" : "Add row below")}</span>
+        </button>
+      )}
     </div>
   );
+}
+
+type ColumnEdge = { side: ColumnSide; x: number; y: number };
+
+// Host-side chrome beside the rendered column, not buttons in the authored
+// iframe. Use the rendered flow (including RTL and the mobile stack) rather
+// than assuming left/right from the interface language.
+export function ColumnEdgeActions({ doc, path, scale, fresh, queueMeasure, onAdd }: {
+  doc: Document;
+  path: string;
+  scale: number;
+  fresh: () => boolean;
+  queueMeasure: MutableRefObject<(() => void) | undefined>;
+  onAdd: (path: string, side: ColumnSide) => void;
+}) {
+  const { caption } = useText();
+  const [edges, setEdges] = useState<ColumnEdge[]>([]);
+  const live = useRef(fresh);
+  live.current = fresh;
+  useLayoutEffect(() => {
+    const win = doc.defaultView;
+    if (!win) return;
+    let scheduled = 0;
+    let column: HTMLElement | null = null;
+    let row: HTMLElement | null = null;
+    const resize = new ResizeObserver(queue);
+    const direction = new MutationObserver(queue);
+    const scan = () => {
+      scheduled = 0;
+      const node = live.current() ? doc.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`) : null;
+      const parent = node?.parentElement ?? null;
+      if (node !== column || parent !== row) {
+        resize.disconnect();
+        direction.disconnect();
+        column = node;
+        row = parent;
+        if (column && row) {
+          resize.observe(column);
+          resize.observe(row);
+          direction.observe(row, { attributes: true, attributeFilter: ["dir", "class", "style"] });
+          direction.observe(doc.documentElement, { attributes: true, attributeFilter: ["dir"] });
+        }
+      }
+      const next: ColumnEdge[] = [];
+      if (column && row) {
+        const box = column.getBoundingClientRect();
+        const { flexDirection, direction } = win.getComputedStyle(row);
+        const horizontal = flexDirection.startsWith("row");
+        const reverse = flexDirection.endsWith("reverse") !== (horizontal && direction === "rtl");
+        const w = doc.documentElement.clientWidth, h = doc.documentElement.clientHeight;
+        const left = Math.max(0, box.left), right = Math.min(w, box.right);
+        const top = Math.max(0, box.top), bottom = Math.min(h, box.bottom);
+        const clamp = (value: number, max: number) => Math.max(14, Math.min(max * scale - 14, value * scale));
+        if (right > left && bottom > top && (horizontal ? box.width : box.height) * scale >= 29) {
+          for (const side of ["before", "after"] as const) {
+            const start = (side === "before") !== reverse;
+            const edge = horizontal ? (start ? box.left : box.right) : (start ? box.top : box.bottom);
+            if (edge < 0 || edge > (horizontal ? w : h)) continue;
+            next.push({ side,
+              x: clamp(horizontal ? edge : (left + right) / 2, w),
+              y: clamp(horizontal ? (top + bottom) / 2 : edge, h),
+            });
+          }
+        }
+      }
+      setEdges(previous => previous.length === next.length &&
+        previous.every((edge, i) => edge.side === next[i].side && edge.x === next[i].x && edge.y === next[i].y)
+        ? previous : next);
+    };
+    function queue() {
+      if (!scheduled) scheduled = requestAnimationFrame(scan);
+    }
+    queueMeasure.current = queue;
+    win.addEventListener("scroll", queue, { passive: true });
+    win.addEventListener("resize", queue);
+    scan();
+    return () => {
+      if (scheduled) cancelAnimationFrame(scheduled);
+      resize.disconnect();
+      direction.disconnect();
+      win.removeEventListener("scroll", queue);
+      win.removeEventListener("resize", queue);
+      queueMeasure.current = undefined;
+    };
+  }, [doc, path, scale, queueMeasure]);
+
+  return edges.map(({ side, x, y }) => {
+    const label = caption(side === "before" ? "Add column before" : "Add column after");
+    return <button key={side} type="button" className="canvas-column-edge" data-column-edge={side}
+      style={{ left: x, top: y }} aria-label={label} title={label}
+      onClick={() => { if (live.current()) onAdd(path, side); }}>
+      <Icon name="new" size={15} />
+    </button>;
+  });
 }

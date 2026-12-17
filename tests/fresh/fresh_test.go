@@ -221,6 +221,29 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First separator column"}}}},
 			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second separator column"}}}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-inserted-column"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "Before empty native column"}},
+			}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "37.5%"}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{
+				{Type: design.NodeParagraph, Props: map[string]string{"text": "After empty native column"}},
+			}},
+		}},
+		design.Node{Type: design.NodeGroup, Props: map[string]string{"anchor": "fresh-adjacent-row-stack", "layout": "stack", "containerWidth": "wide"}, Children: []design.Node{
+			{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-adjacent-original-row", "containerWidth": "wide"}, Children: []design.Node{
+				{Type: design.NodeColumn, Children: []design.Node{
+					{Type: design.NodeParagraph, Props: map[string]string{"text": "Original left row content"}},
+				}},
+				{Type: design.NodeColumn, Children: []design.Node{
+					{Type: design.NodeParagraph, Props: map[string]string{"text": "Original right row content"}},
+				}},
+			}},
+			{Type: design.NodeColumns, Children: []design.Node{
+				{Type: design.NodeColumn},
+				{Type: design.NodeColumn},
+			}},
+		}},
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{

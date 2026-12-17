@@ -10,7 +10,7 @@ import { useText } from "./i18n/InterfaceLanguage";
 
 type Request =
   | { kind: "text"; message: string; initial: string; ok?: string; resolve: (v: string | null) => void }
-  | { kind: "confirm"; message: string; ok?: string; danger: boolean; resolve: (v: boolean) => void };
+  | { kind: "confirm"; message: string; ok?: string; danger: boolean; initialFocus?: "cancel"; resolve: (v: boolean) => void };
 
 let queue: Request[] = [];
 let notify: (() => void) | null = null;
@@ -24,7 +24,7 @@ export function askText(message: string, initial = "", ok?: string): Promise<str
   return new Promise((resolve) => push({ kind: "text", message, initial, ok, resolve }));
 }
 
-export function askConfirm(message: string, opts: { ok?: string; danger?: boolean; signal?: AbortSignal } = {}): Promise<boolean> {
+export function askConfirm(message: string, opts: { ok?: string; danger?: boolean; initialFocus?: "cancel"; signal?: AbortSignal } = {}): Promise<boolean> {
   if (opts.signal?.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     const abort = () => {
@@ -33,7 +33,7 @@ export function askConfirm(message: string, opts: { ok?: string; danger?: boolea
       notify?.();
     };
     const request: Extract<Request, { kind: "confirm" }> = {
-      kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false,
+      kind: "confirm", message, ok: opts.ok, danger: opts.danger ?? false, initialFocus: opts.initialFocus,
       resolve: (answer) => {
         opts.signal?.removeEventListener("abort", abort);
         resolve(answer);
@@ -75,7 +75,7 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
       className="app-dialog"
       role={req.kind === "confirm" ? "alertdialog" : "dialog"}
       labelledBy="app-dialog-message"
-      focusId={req.kind === "text" ? "app-dialog-input" : req.danger ? "app-dialog-cancel" : "app-dialog-ok"}
+      focusId={req.kind === "text" ? "app-dialog-input" : (req.danger || req.initialFocus === "cancel") ? "app-dialog-cancel" : "app-dialog-ok"}
       selectInput={req.kind === "text"}
       dismissOnBackdrop
       onDismiss={cancel}
