@@ -1,0 +1,58 @@
+const assert = require("node:assert/strict");
+const {chromium} = require(process.env.PROOF_PLAYWRIGHT || "playwright");
+const base=process.env.PROOF_BASE, id=process.env.PROOF_POST;
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM});
+ try {
+  const ed=await b.newPage(), guest=await b.newPage({viewport:{width:390,height:740}}), no=await b.newPage({javaScriptEnabled:false,viewport:{width:390,height:740}});
+  for(const p of [ed,guest,no]) await p.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  const path=base+"/?page_id="+id+"&visitor-guides-q=Never any match";
+  async function verifyGuest(page,label){
+   const response=await page.goto(path);assert.equal(response.status(),200);
+   const list=page.locator("ol#visitor-guides");
+   assert.equal(await list.locator(":scope > li:visible").count(),3);
+   assert.equal(await list.getAttribute("start"),"9");
+   assert.notEqual(await list.getAttribute("reversed"),null);
+   assert.equal(await list.getByRole("link",{name:label,exact:true}).getAttribute("href"),"#learning");
+   assert.equal(await list.getByText("Détail imbriqué").count(),1);
+   assert.equal(await page.locator("[data-list-tools],script[src*=studiora-visitor-list]").count(),0);
+   assert.equal(await page.locator("#wpadminbar").count(),0);
+  }
+  await verifyGuest(no,"École et formation");
+  await verifyGuest(guest,"École et formation");
+  await ed.goto(base+"/wp-login.php");
+  await ed.locator("#user_login").fill(process.env.PROOF_USER);
+  await ed.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+  await Promise.all([ed.waitForURL("**/wp-admin/**"),ed.locator("#wp-submit").click()]);
+  async function read(update){
+   await ed.goto(base+"/wp-admin/post.php?post="+id+"&action=edit");
+   await ed.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(n=>n.name==="core/list"),undefined,{timeout:50000});
+   return ed.evaluate(async update=>{
+    const block=wp.data.select("core/block-editor").getBlocks().find(n=>n.name==="core/list");
+    const item=block.innerBlocks[0];
+    const rich=n=>n.attributes.content?.toHTMLString?.()??String(n.attributes.content??"");
+    const all=n=>[n.isValid,...n.innerBlocks.flatMap(all)];
+    const result={valid:all(block).every(Boolean),anchor:block.attributes.anchor,start:block.attributes.start,reversed:block.attributes.reversed,items:block.innerBlocks.length,title:rich(item),child:item.innerBlocks[0]?.name};
+    if(update){
+     const t=document.createElement("template");t.innerHTML=rich(item);
+     const link=t.content.querySelector("a");if(!link||!item.isValid)throw Error("Expected valid native linked item");
+     link.textContent="Guides et formation";
+     const content=wp.richText?.RichTextData?.fromHTMLString(t.innerHTML)??t.innerHTML;
+     wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content});
+     await wp.data.dispatch("core/editor").savePost();
+     if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("Native WordPress Save failed");
+    }
+    return result;
+   },update);
+  }
+  const before=await read(true), after=await read(false);
+  for(const data of [before,after]) {
+   assert.equal(data.valid,true);assert.equal(data.anchor,"visitor-guides");
+   assert.equal(data.start,9);assert.equal(data.reversed,true);assert.equal(data.items,3);assert.equal(data.child,"core/list");
+  }
+  assert.match(after.title,/Guides et formation/);
+  await verifyGuest(no,"Guides et formation");
+  await verifyGuest(guest,"Guides et formation");
+  console.log(JSON.stringify({before,after,actualWXRImport:true,actualNativeSaveReopen:true,scriptlessAndOrdinaryGuest:true,noVisitorControls:true}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

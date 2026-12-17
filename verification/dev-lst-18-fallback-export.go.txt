@@ -1,0 +1,104 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+
+	"studiora/internal/adapters/archive"
+	"studiora/internal/adapters/targets/drupal"
+	"studiora/internal/adapters/targets/woocommerce"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+func doc() design.Document {
+	var d design.Document
+	raw, err := starters.Designs.ReadFile("designs/simple.json")
+	must(err)
+	must(json.Unmarshal(raw, &d))
+	return d
+}
+func artifact() design.Node {
+	return design.Node{Type: design.NodeList, Props: map[string]string{
+		"anchor": "visitor-guides", "ordered": "true", "reversed": "true", "start": "9",
+		"visitorSearch": "true", "visitorCategories": "true", "visitorInitials": "true", "visitorBatch": "2",
+	}, Children: []design.Node{
+		{Type: design.NodeListItem, Props: map[string]string{"text": "École et formation", "rich": `<a href="#learning">École et formation</a>`,
+			"visitorCategoryKey": "courses", "visitorCategoryLabel": "Formations"}, Children: []design.Node{{Type: design.NodeList, Children: []design.Node{{Type: design.NodeListItem, Props: map[string]string{"text": "Détail imbriqué"}}}}}},
+		{Type: design.NodeListItem, Props: map[string]string{"text": "أَلْبُوم المكتبة", "visitorCategoryKey": "events", "visitorCategoryLabel": "فعاليات"}},
+		{Type: design.NodeListItem, Props: map[string]string{"text": "Native visitor fallback peer"}},
+	}}
+}
+func fixture(withOptions bool) design.Document {
+	d := doc()
+	list := artifact()
+	if !withOptions {
+		for key := range list.Props {
+			if strings.HasPrefix(key, "visitor") {
+				delete(list.Props, key)
+			}
+		}
+		for _, item := range list.Children {
+			for key := range item.Props {
+				if strings.HasPrefix(key, "visitor") {
+					delete(item.Props, key)
+				}
+			}
+		}
+	}
+	d.Pages[0].Nodes = []design.Node{
+		{Type: design.NodeHeading, Props: map[string]string{"text": "Visitor list fallback specimen", "level": "2", "anchor": "learning"}},
+		list,
+	}
+	return d.ForWrite()
+}
+func main() {
+	dir := os.Args[1]
+	wp := filepath.Join(dir, "exports")
+	must(os.MkdirAll(wp, 0755))
+	plain, styled := fixture(false), fixture(true)
+	source := ports.Source{Slug: "visitor-probe", Kind: project.KindSite, Design: &styled, Version: "0.1.0", Year: 2026}
+	ordinary := source
+	ordinary.Design = &plain
+	for _, target := range []ports.Target{wordpress.Target{}, woocommerce.Target{}, drupal.Target{}} {
+		got, err := target.Compile(source)
+		must(err)
+		old, err := target.Compile(ordinary)
+		must(err)
+		if len(got) != len(old) {
+			panic("opt-in changed number of bundles")
+		}
+		for i, b := range got {
+			if !reflect.DeepEqual(b.Files, old[i].Files) || !reflect.DeepEqual(b.Media, old[i].Media) {
+				panic(fmt.Sprintf("visitor options altered native fallback output %s/%s", target.Info().ID, b.Kind))
+			}
+			for name, data := range b.Files {
+				if strings.Contains(name, "studiora-visitor-list") || strings.Contains(string(data), "data-studiora-visitor-list") {
+					panic("visitor scripts leaked to native fallback")
+				}
+				if target.Info().ID == "wordpress" && b.Kind == export.KindContent && strings.HasSuffix(name, ".xml") {
+					must(os.WriteFile(filepath.Join(wp, "content.xml"), data, 0644))
+				}
+			}
+			if b.Kind == export.KindTheme || b.Kind == export.KindContent {
+				_, err := (archive.Zip{}).Zip(context.Background(), b, filepath.Join(wp, target.Info().ID+"-"+string(b.Kind)+".zip"))
+				must(err)
+			}
+		}
+		fmt.Printf("%s: %d native fallback bundle(s) byte-for-byte unchanged; schema %d -> %d\n", target.Info().ID, len(got), plain.Schema, styled.Schema)
+	}
+}
