@@ -1,0 +1,256 @@
+diff --git a/frontend/e2e/list-nudge.spec.ts b/frontend/e2e/list-nudge.spec.ts
+new file mode 100644
+index 0000000..76145bd
+--- /dev/null
++++ b/frontend/e2e/list-nudge.spec.ts
+@@ -0,0 +1,87 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { Doc, DNode } from "../src/studio/doc";
++
++test("moves an outline list item with Alt arrows and real dragging without losing its nested link", async ({page,browser,baseURL})=>{
++  await page.setViewportSize({width:1540,height:940});
++  await page.goto("/");
++  await createProject(page,"Native list nudge");
++  const id=new URL(page.url()).searchParams.get("studio");
++  const call=async(method:string,...args:unknown[])=>{
++    const key=[...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
++    const r=await page.request.post(`/call/${key}`,{data:[id,...args]});expect(r.ok()).toBe(true);return r.json();
++  };
++  const doc:Doc=(await call("LoadWorkspace")).design, home=doc.pages!.find(p=>p.home)!;
++  const list:DNode={type:"list",props:{anchor:"nudge",ordered:"true",start:"9",reversed:"true"},children:[
++    {type:"list-item",props:{text:"Alpha"}},
++    {type:"list-item",props:{text:"Bravo"},children:[{type:"list",children:[
++      {type:"list-item",props:{text:"Nested link",rich:'<a href="#nudge">Nested link</a>'}},
++    ]}]},
++    {type:"list-item",props:{text:"Charlie"}},
++  ]};
++  const saved=await call("SaveDesign",{...doc,pages:doc.pages!.map(p=>p===home?{...p,nodes:[list]}:p)});
++  expect(saved.issues).toEqual([]);expect(saved.saved).toBe(true);
++  await page.reload();
++  const outline=page.locator(".editor-page-structure");
++  const listLine=outline.locator(".outline-node-line").filter({has:page.locator(`[data-outline-path="page:${home.id}/0"]`)});
++  const expand=listLine.locator("button[aria-expanded]");
++  if(await expand.getAttribute("aria-expanded")==="false") await expand.press("Enter");
++  const bravo=outline.getByRole("button",{name:"List item: Bravo",exact:true});
++  const alpha=outline.getByRole("button",{name:"List item: Alpha",exact:true});
++  const selectLast=outline.getByRole("button",{name:"List item: Charlie",exact:true});
++  const frame=page.frameLocator("iframe.canvas:not(.template-preview-frame)"), native=frame.locator("ol#nudge");
++  const labels=native.locator(":scope > li > [data-studiora-list-copy]");
++  await expect(labels).toHaveText(["Alpha","Bravo","Charlie"]);
++  await bravo.press("Alt+ArrowUp");
++  await expect(labels).toHaveText(["Bravo","Alpha","Charlie"],{timeout:5000});
++  await expect(bravo).toHaveAttribute("aria-current","true");
++  await expect(bravo).toBeFocused();
++  await bravo.press("Alt+ArrowUp");
++  await expect(labels).toHaveText(["Bravo","Alpha","Charlie"]);
++  const filter=outline.getByRole("searchbox").first();
++  await filter.press("Alt+ArrowDown");
++  await expect(labels).toHaveText(["Bravo","Alpha","Charlie"]);
++  await page.getByRole("button",{name:"Undo",exact:true}).click();
++  await expect(labels).toHaveText(["Alpha","Bravo","Charlie"]);
++  await page.getByRole("button",{name:"Redo",exact:true}).click();
++  await expect(labels).toHaveText(["Bravo","Alpha","Charlie"]);
++  await bravo.press("Alt+ArrowDown");
++  await expect(labels).toHaveText(["Alpha","Bravo","Charlie"]);
++  await expect(bravo).toBeFocused();
++  await filter.fill("Bravo");
++  await bravo.press("Alt+ArrowUp");
++  await expect(labels).toHaveText(["Bravo","Alpha","Charlie"]);
++  await expect(bravo).toBeFocused();
++  await filter.press("Escape");
++  await bravo.press("Alt+ArrowDown");
++  await expect(labels).toHaveText(["Alpha","Bravo","Charlie"]);
++  await selectLast.press("Enter");
++  const drag=outline.getByRole("button",{name:"Move to…"});
++  const target=alpha.locator("xpath=../..");
++  await expect(target).toBeVisible();
++  const a=(await drag.boundingBox())!, b=(await target.boundingBox())!;
++  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
++  await page.mouse.down();
++  await page.mouse.move(a.x+a.width/2+12,a.y+a.height/2+2,{steps:4});
++  await page.mouse.move(b.x+b.width/2,b.y+b.height*.18,{steps:18});
++  await page.mouse.move(b.x+b.width/2+1,b.y+b.height*.18+1);
++  await page.mouse.up();
++  await expect(labels).toHaveText(["Charlie","Alpha","Bravo"]);
++  await expect(native.getByRole("link",{name:"Nested link"})).toHaveAttribute("href","#nudge");
++  await expect(native).toHaveAttribute("start","9");await expect(native).toHaveAttribute("reversed","");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(labels).toHaveText(["Charlie","Alpha","Bravo"]);
++  expect((await call("ExportAs","html")).artifacts).toHaveLength(1);
++  const visitor=await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const guest=await visitor.newPage();
++    await guest.goto("/__e2e__/nudged-list/");
++    const ordered=guest.locator("ol#nudge");
++    expect(await ordered.locator(":scope > li").evaluateAll(xs=>xs.map(i=>i.firstChild?.textContent?.trim())))
++      .toEqual(["Charlie","Alpha","Bravo"]);
++    await expect(ordered).toHaveAttribute("start","9");await expect(ordered).toHaveAttribute("reversed","");
++    await expect(ordered.getByRole("link",{name:"Nested link"})).toHaveAttribute("href","#nudge");
++  }finally{await visitor.close();}
++});
+diff --git a/frontend/src/studio/Outline.tsx b/frontend/src/studio/Outline.tsx
+index e9ad414..9673b7e 100644
+--- a/frontend/src/studio/Outline.tsx
++++ b/frontend/src/studio/Outline.tsx
+@@ -225,6 +225,7 @@ type NodeOutlineProps = {
+   renderNodeDetails?: (node: DNode) => ReactNode;
+   dragMove?: DragMove;
+   onMove?: (path: string) => void;
++  onNudge?: (path: string, item: DNode, delta: -1 | 1) => string | undefined;
+ };
+ 
+ export function NodeOutline({ filter = "", ...props }: NodeOutlineProps & { filter?: string }) {
+@@ -252,7 +253,7 @@ function OutlineBranch({ nodes, scope, paths, covered, ...props }: BranchProps)
+   })}</ul>;
+ }
+ 
+-function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove }: Omit<BranchProps, "nodes" | "scope"> & {
++function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove, onNudge }: Omit<BranchProps, "nodes" | "scope"> & {
+   node: DNode; path: string;
+ }) {
+   const { text, caption } = useText();
+@@ -282,7 +283,22 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
+         <button className={selected === path ? "row active" : "row"} type="button"
+           aria-current={selected === path ? "true" : undefined} data-outline-path={path}
+           aria-label={label} aria-describedby={details != null ? detailsId : undefined}
+-          title={label} onClick={() => onSelect(path)}>
++          aria-keyshortcuts={node.type === "list-item" && onNudge ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
++          title={label} onClick={() => onSelect(path)} onKeyDown={node.type === "list-item" && onNudge ? (event) => {
++            if (event.defaultPrevented || event.nativeEvent.isComposing ||
++                !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
++                (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
++            event.preventDefault();
++            if (event.repeat) return;
++            const row = event.currentTarget, structure = row.closest(".editor-page-structure");
++            const next = onNudge(path, node, event.key === "ArrowUp" ? -1 : 1);
++            if (next && structure) requestAnimationFrame(() => {
++              const owner = structure.ownerDocument;
++              if (owner.activeElement === row || owner.activeElement === owner.body) {
++                structure.querySelector<HTMLButtonElement>(`[data-outline-path="${CSS.escape(next)}"][aria-current="true"]`)?.focus();
++              }
++            });
++          } : undefined}>
+           <OutlineLabel icon={structureIcon(node)} label={content || kind} />
+         </button>
+         {details != null && <small aria-hidden="true" id={detailsId} className="outline-node-meta">{details}</small>}
+@@ -294,6 +310,6 @@ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails,
+         <span aria-hidden="true">↕</span>
+       </button>}
+     </div>
+-    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} covered={covered} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} />}
++    {hasChildren && open && <OutlineBranch nodes={node.children ?? null} scope={path} paths={paths} covered={covered} selected={selected} onSelect={onSelect} renderNodeDetails={renderNodeDetails} dragMove={dragMove} onMove={onMove} onNudge={onNudge} />}
+   </li>;
+ }
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 2fb7274..68672b4 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1,6 +1,6 @@
+ import type { PairPlan } from "./columnPairResize";
+ import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
+-import { changeListLevel } from "./listEditing";
++import { changeListLevel, nudgeListItem } from "./listEditing";
+ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import brandMark from "../assets/studiora-mark.png";
+ import { askConfirm, askText } from "../dialogs";
+@@ -1487,6 +1487,13 @@ export function Studio(props: StudioProps) {
+                     selected={selected}
+                     onSelect={setSelected}
+                     onMove={openMove}
++                    onNudge={(path, item, delta) => {
++                      const current = docRef.current;
++                      const result = current && !trayWriting.current && nudgeListItem(current, path, item, delta);
++                      if (!result) return;
++                      edit(result.doc, result.path);
++                      return result.path;
++                    }}
+                     dragMove={dragMove}
+                     renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
+                   />
+diff --git a/frontend/src/studio/listEditing.test.ts b/frontend/src/studio/listEditing.test.ts
+index ac88fcd..8ab81ab 100644
+--- a/frontend/src/studio/listEditing.test.ts
++++ b/frontend/src/studio/listEditing.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, test } from "vitest";
+ import { getNode, type DNode, type Doc } from "./doc";
+-import { changeListLevel } from "./listEditing";
++import { changeListLevel, nudgeListItem } from "./listEditing";
+ 
+ const item = (text: string, children?: DNode[]): DNode => ({ type: "list-item", props: { text }, children });
+ const list = (...children: DNode[]): DNode => ({ type: "list", children });
+@@ -30,3 +30,21 @@ test("indent creates a real list and refuses to exceed six levels", () => {
+   const full = doc(list(item("first"), item("second", [deep])));
+   expect(changeListLevel(full, "page:home/0/1", "indent")).toBeNull();
+ });
++
++test("nudges complete direct list items without cloning unrelated content or changing numbering", () => {
++  const a=item("A"), b=item("B",[list(item("deep"))]), c=item("C"), outside=item("Unrelated");
++  const rows={...list(a,b,c),props:{ordered:"true",start:"9",reversed:"true",listSteps:"circle"}};
++  const source=doc(rows,outside);
++  const result=nudgeListItem(source,"page:home/0/1",b,-1);
++  expect(result?.path).toBe("page:home/0/0");
++  expect(result?.doc.pages?.[0].nodes?.[1]).toBe(outside);
++  const after=getNode(result!.doc,"page:home/0")!;
++  expect(after.children).toEqual([b,a,c]);
++  expect(after.children?.[0]).toBe(b);
++  expect(after.props).toBe(rows.props);
++  expect(rows.children).toEqual([a,b,c]);
++  expect(nudgeListItem(result!.doc,"page:home/0/0",b,-1)).toBeNull();
++  expect(nudgeListItem(result!.doc,"page:home/0/1",b,1)).toBeNull();
++  expect(nudgeListItem(source,"page:home/0/01",b,1)).toBeNull();
++  expect(nudgeListItem(source,"page:home/1",outside,1)).toBeNull();
++});
+diff --git a/frontend/src/studio/listEditing.ts b/frontend/src/studio/listEditing.ts
+index 7f49c74..42f3c79 100644
+--- a/frontend/src/studio/listEditing.ts
++++ b/frontend/src/studio/listEditing.ts
+@@ -1,4 +1,4 @@
+-import { getNode, listDepthAt, listHeight, MAX_LIST_LEVELS, parentOf, parsePath, type Doc } from "./doc";
++import { formatPath, getNode, listDepthAt, listHeight, MAX_LIST_LEVELS, parentOf, parsePath, updateNode, type DNode, type Doc } from "./doc";
+ 
+ export type ListLevelDirection = "indent" | "outdent";
+ const last = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
+@@ -70,3 +70,18 @@ export function changeListLevel(doc: Doc, path: string, direction: ListLevelDire
+   outer.children!.splice(position, 0, item);
+   return { doc: next, path: `${outerPath}/${position}` };
+ }
++
++// Keyboard nudges only swap siblings, sharing the exact existing item and child subtree.
++export function nudgeListItem(doc: Doc, path: string, expected: DNode, delta: -1 | 1) {
++  const parsed = parsePath(path), owner = parentOf(path);
++  if (!parsed?.indexes.length || formatPath(parsed) !== path || (delta !== -1 && delta !== 1) ||
++      expected.type !== "list-item") return null;
++  const list = getNode(doc, owner), children = list?.children;
++  const index = last(parsed.indexes)!;
++  const adjacent = index + delta;
++  if (list?.type !== "list" || !children || children[index] !== expected ||
++      children[adjacent]?.type !== "list-item") return null;
++  const next = children.slice();
++  [next[index], next[adjacent]] = [next[adjacent], next[index]];
++  return { doc: updateNode(doc, owner, current => ({ ...current, children: next })), path: `${owner}/${adjacent}` };
++}
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 5bdfac8..cc9c683 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -150,6 +150,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/step-width/", serveStaticFixtureExport(parent, "step-width-proof", "/__e2e__/step-width", ""))
+ 	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
+ 	mux.HandleFunc("/__e2e__/sorted-list/", serveStaticFixtureExport(parent, "native-list-order-proof", "/__e2e__/sorted-list", ""))
++	mux.HandleFunc("/__e2e__/nudged-list/", serveStaticFixtureExport(parent, "native-list-nudge", "/__e2e__/nudged-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+ 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
