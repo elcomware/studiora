@@ -1,0 +1,79 @@
+diff --git a/frontend/e2e/studio.spec.ts b/frontend/e2e/studio.spec.ts
+index 29800c8..c79dd5b 100644
+--- a/frontend/e2e/studio.spec.ts
++++ b/frontend/e2e/studio.spec.ts
+@@ -57,7 +57,13 @@ test("create a website, design it in Studio and export it", async ({ page }) =>
+   // Metadata belongs below the page name, not on the icon's centerline.
+   // The selected text block is nested: its own icon and label must align
+   // without losing the indentation that identifies its parent.
+-  await expect(page.locator(".editor-page-structure .outline-node-meta").first()).toBeVisible();
++  const describedNode = page.locator(".editor-page-structure .outline-row-card:has(.outline-node-meta)").first();
++  const describedRow = describedNode.locator("button.row");
++  const nodeMeta = describedNode.locator(".outline-node-meta");
++  await expect(describedRow).toHaveAccessibleDescription(/element|row|column|cell|grid|section|stack|×/i);
++  await expect.poll(async () => (await nodeMeta.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
++  await describedRow.focus();
++  await expect.poll(async () => (await nodeMeta.boundingBox())?.height ?? 0).toBeGreaterThan(10);
+   const pageRow = page.locator('.editor-outline-pages [aria-current="page"]');
+   const selectedNode = page.locator('.editor-page-structure .outline-nodes .outline-nodes [aria-current="true"]');
+   for (const row of [pageRow, selectedNode]) {
+diff --git a/frontend/e2e/workspace-keyboard.spec.ts b/frontend/e2e/workspace-keyboard.spec.ts
+index b4a2fca..f28496e 100644
+--- a/frontend/e2e/workspace-keyboard.spec.ts
++++ b/frontend/e2e/workspace-keyboard.spec.ts
+@@ -155,3 +155,30 @@ test("resizes Pages and Structure by pointer or keyboard without editing the pro
+   await expect(french).toHaveAccessibleDescription(/Faites glisser/);
+   await expect(page.locator(".editor-page-structure")).toBeVisible();
+ });
++
++test("keeps unselected Structure rows compact and reveals details on focus", async ({ page }) => {
++  await page.setViewportSize({ width: 1100, height: 800 });
++  await page.goto("/");
++  await createProject(page, "Compact structure");
++  const structure = page.locator(".editor-page-structure");
++  const card = structure.locator(".outline-row-card:has(.outline-node-meta)").first();
++  const row = card.locator("button.row");
++  const detail = card.locator(".outline-node-meta");
++  await expect(row).toBeVisible();
++  const label = await row.getAttribute("aria-label");
++  expect(label?.trim().length).toBeGreaterThan(0);
++  await expect(row).toHaveAccessibleDescription(/element|row|column|cell|grid|section|stack|×/i);
++  const height = async () => (await detail.boundingBox())?.height ?? 0;
++  await expect.poll(height,{timeout:2000}).toBeLessThanOrEqual(1);
++  const compact = (await card.boundingBox())!.height;
++  await row.focus();
++  await expect(row).toBeFocused();
++  await expect.poll(height).toBeGreaterThan(10);
++  await expect.poll(async () => (await card.boundingBox())!.height).toBeGreaterThan(compact + 6);
++  await structure.getByRole("searchbox").focus();
++  await expect.poll(height).toBeLessThanOrEqual(1);
++  await row.click();
++  await expect(row).toHaveAttribute("aria-current", "true");
++  await structure.getByRole("searchbox").focus();
++  await expect.poll(height).toBeGreaterThan(10);
++});
+diff --git a/frontend/src/studio/editor-panels.css b/frontend/src/studio/editor-panels.css
+index c91bdde..0a65d0a 100644
+--- a/frontend/src/studio/editor-panels.css
++++ b/frontend/src/studio/editor-panels.css
+@@ -83,6 +83,20 @@
+ .outline-node-line { display: flex; align-items: stretch; min-width: 0; }
+ 
+ .outline-node-line > .outline-row-card { flex: 1; min-width: 0; }
++/* The page tree keeps one scan line per idle row. Its description is still
++   associated with the control; sighted users see it when they focus or select. */
++.editor-page-structure .outline-node-line > .outline-row-card { position: relative; }
++.editor-page-structure .outline-row-card:not(:focus-within, :has(> .row[aria-current="true"])) > .outline-node-meta {
++  position: absolute;
++  inset-block-start: 0;
++  inline-size: 1px;
++  block-size: 1px;
++  margin: 0;
++  overflow: hidden;
++  clip-path: inset(50%);
++  white-space: nowrap;
++}
++
+ .outline-node-line .outline-row-card > .row { width: 100%; min-width: 0; padding-inline: 4px; }
+ .outline-node-line .outline-row-card > .row:hover:not(.active),
+ .editor-outline-pages .outline-page:hover:not(.active),
