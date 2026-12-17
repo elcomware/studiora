@@ -9,3 +9,5 @@ One optional native checkbox on the row layout, in English/French. A thin decora
 - Stock WordPress visitor before and after an actual native Columns child edit now has a separate real browser assertion, including its actual stacked CSS. Not claimed yet. Require exact hosted `Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.` in both stock runs, normal real Woo checkout without order, prior cases and other exact checks.
 
 No production installer or artifact published.
+
+Cross-engine repeat: the same Go-generated Static HTML and same actual clean Node WordPress Playground guest fixture ran in real standalone Playwright WebKit 27.2 with scripts off; all 16 computed LTR/RTL breakpoint cases passed (15.65s). Both actual hosted stock Drupal 11.5.0 jobs on #61 then passed TestThemeOnInstalledDrupal (push 153917084450, PR 153917158859), as theme-only coverage, not authored layout import. Exact stock WordPress editor and native desktop gates remain pending.
