@@ -1,0 +1,93 @@
+package liststyle
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/xml"
+	"strings"
+	"testing"
+
+	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/woocommerce"
+	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+	"studiora/starters"
+)
+
+func TestAppliedAppearanceUsesExistingNativeExports(t *testing.T) {
+	raw, err := starters.Designs.ReadFile("designs/simple.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d design.Document
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	source := list(map[string]string{"marker": "arrow", "markerAlign": "optical"},
+		item(map[string]string{"text": "only in source profile"}, list(map[string]string{"ordered": "true", "numberStyle": "upper-roman", "start": "1"}, only("source numbering"))))
+	p, err := Capture(source, d.Tokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := list(map[string]string{"marker": "square", "anchor": "target"},
+		item(map[string]string{"text": "Destination", "rich": `<a href="#target">Destination</a>`},
+			list(map[string]string{"ordered": "true", "start": "9", "reversed": "true", "numberStyle": "decimal"}, only("Target numbered item"))))
+	applied, err := Apply(target, p, d.Tokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, applied)
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	src := ports.Source{Kind: project.KindSite, Name: "Style test", Slug: "style-test", Design: &d}
+	static, err := (html.Target{}).Compile(src)
+	if err != nil || len(static) != 1 {
+		t.Fatalf("expected static bundle: %v", err)
+	}
+	wp, err := (wordpress.Target{}).Compile(src)
+	if err != nil || len(wp) != 2 {
+		t.Fatalf("expected native WordPress theme and WXR: %v", err)
+	}
+	woo, err := (woocommerce.Target{}).Compile(src)
+	if err != nil || len(woo) != 2 {
+		t.Fatalf("expected native WooCommerce theme and WXR: %v", err)
+	}
+	wxr := wp[1].Files["style-test-content/content.xml"]
+	if len(wxr) == 0 || !bytes.Equal(wxr, woo[1].Files["style-test-content/content.xml"]) {
+		t.Fatal("missing or different WXR")
+	}
+	var feed struct {
+		Items []struct {
+			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+		} `xml:"channel>item"`
+	}
+	if err := xml.Unmarshal(wxr, &feed); err != nil {
+		t.Fatal(err)
+	}
+	native := ""
+	for _, it := range feed.Items {
+		if strings.Contains(it.Content, "Target numbered item") {
+			native = it.Content
+			break
+		}
+	}
+	for name, markup := range map[string]string{"static": string(static[0].Files["style-test/index.html"]), "native": native} {
+		for _, value := range []string{"<ul ", "<ol ", "studiora-marker-arrow studiora-marker-optical", `style="list-style-type:upper-roman"`, `start="9"`, "reversed", `href="#target">Destination</a>`, "Target numbered item"} {
+			if !strings.Contains(markup, value) {
+				t.Errorf("%s omitted %q", name, value)
+			}
+		}
+		if strings.Contains(markup, "only in source profile") || strings.Contains(markup, "source numbering") {
+			t.Errorf("%s leaked source list content", name)
+		}
+	}
+	if !strings.Contains(native, "<!-- wp:list-item") || !strings.Contains(native, `"type":"upper-roman"`) {
+		t.Fatal("native list-item blocks not retained")
+	}
+	if !bytes.Equal(wp[0].Files["style-test/theme.json"], woo[0].Files["style-test/theme.json"]) {
+		t.Fatal("WooCommerce did not preserve list styles")
+	}
+}

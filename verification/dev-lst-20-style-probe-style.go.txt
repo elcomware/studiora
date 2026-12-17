@@ -1,0 +1,201 @@
+package liststyle
+
+import (
+	"errors"
+	"maps"
+	"slices"
+
+	"studiora/internal/domain/design"
+)
+
+// Appearance is deliberately closed: no arbitrary CSS, node content, or references
+// other than a validated color token from this project.
+type Appearance struct{ Marker, Color, Scale, Gap, Align, NumberStyle string }
+type Profile struct{ Levels []Level }
+type Level struct{ Bullets, Numbers *Appearance }
+
+var ErrAmbiguous = errors.New("different styling at the same level")
+var ErrInvalid = errors.New("invalid list style")
+var ErrIncompatible = errors.New("incompatible list presentation")
+
+func Capture(n design.Node, t design.Tokens) (Profile, error) {
+	var p Profile
+	err := walk(n, 0, func(list design.Node, depth int) error {
+		if special(list) {
+			return ErrIncompatible
+		}
+		ordered := list.Prop("ordered") == "true"
+		a := Appearance{Color: list.Prop("markerColor"), Scale: list.Prop("markerScale"), Gap: list.Prop("markerGap")}
+		if ordered {
+			a.NumberStyle = list.Prop("numberStyle")
+		} else {
+			a.Marker, a.Align = list.Prop("marker"), list.Prop("markerAlign")
+		}
+		if !valid(a, ordered, t) {
+			return ErrInvalid
+		}
+		if depth == len(p.Levels) {
+			p.Levels = append(p.Levels, Level{})
+		}
+		level := &p.Levels[depth]
+		target := &level.Bullets
+		if ordered {
+			target = &level.Numbers
+		}
+		if *target != nil {
+			if **target != a {
+				return ErrAmbiguous
+			}
+		} else {
+			*target = &a
+		}
+		return nil
+	})
+	if err != nil {
+		return Profile{}, err
+	}
+	return p, nil
+}
+
+func Apply(n design.Node, p Profile, t design.Tokens) (design.Node, error) {
+	if len(p.Levels) == 0 || len(p.Levels) > design.MaxListLevels {
+		return n, ErrInvalid
+	}
+	if (p.Levels[0].Bullets == nil) == (p.Levels[0].Numbers == nil) {
+		return n, ErrInvalid
+	}
+	for _, l := range p.Levels {
+		if l.Bullets == nil && l.Numbers == nil {
+			return n, ErrInvalid
+		}
+		if l.Bullets != nil && !valid(*l.Bullets, false, t) {
+			return n, ErrInvalid
+		}
+		if l.Numbers != nil && !valid(*l.Numbers, true, t) {
+			return n, ErrInvalid
+		}
+	}
+	if n.Type != design.NodeList {
+		return n, ErrInvalid
+	}
+	if pick(p.Levels[0], n.Prop("ordered") == "true") == nil {
+		return n, ErrIncompatible
+	}
+	// Verify the entire target first so an incompatible descendant never causes
+	// a partially applied style or an unexpected loss of existing presentation.
+	err := walk(n, 0, func(list design.Node, depth int) error {
+		if depth < len(p.Levels) && pick(p.Levels[depth], list.Prop("ordered") == "true") != nil && special(list) {
+			return ErrIncompatible
+		}
+		return nil
+	})
+	if err != nil {
+		return n, err
+	}
+	updated, _ := apply(n, 0, p.Levels)
+	return updated, nil
+}
+
+func pick(l Level, ordered bool) *Appearance {
+	if ordered {
+		return l.Numbers
+	}
+	return l.Bullets
+}
+
+func special(n design.Node) bool {
+	return n.Prop("listInlineSeparator") != "" || n.Prop("featureList") == "true" || n.Prop("listSteps") != ""
+}
+
+func valid(a Appearance, ordered bool, t design.Tokens) bool {
+	if a.Color != "" {
+		if _, ok := t.Color(a.Color); !ok {
+			return false
+		}
+	}
+	if !slices.Contains(design.ListMarkerScales, a.Scale) || !slices.Contains(design.ListMarkerGaps, a.Gap) {
+		return false
+	}
+	if ordered {
+		return a.Marker == "" && a.Align == "" && slices.Contains(design.ListNumberStyles, a.NumberStyle)
+	}
+	return a.NumberStyle == "" && (a.Marker == "" || slices.Contains(design.ListMarkers, a.Marker)) &&
+		(a.Align == "" || a.Align == "optical" && (a.Marker == "arrow" || a.Marker == "chevron"))
+}
+
+func walk(n design.Node, depth int, visit func(design.Node, int) error) error {
+	if n.Type != design.NodeList || depth >= design.MaxListLevels {
+		return ErrInvalid
+	}
+	if err := visit(n, depth); err != nil {
+		return err
+	}
+	for _, item := range n.Children {
+		if item.Type != design.NodeListItem {
+			return ErrInvalid
+		}
+		for _, child := range item.Children {
+			if err := walk(child, depth+1, visit); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func apply(n design.Node, depth int, levels []Level) (design.Node, bool) {
+	if depth >= len(levels) {
+		return n, false
+	}
+	result := n
+	propChanged, childChanged := false, false
+	ordered := n.Prop("ordered") == "true"
+	if a := pick(levels[depth], ordered); a != nil {
+		set := func(key, v string) {
+			if n.Prop(key) == v {
+				return
+			}
+			if !propChanged {
+				result.Props = maps.Clone(n.Props)
+				if result.Props == nil {
+					result.Props = map[string]string{}
+				}
+				propChanged = true
+			}
+			if v == "" {
+				delete(result.Props, key)
+			} else {
+				result.Props[key] = v
+			}
+		}
+		set("markerColor", a.Color)
+		set("markerScale", a.Scale)
+		set("markerGap", a.Gap)
+		if ordered {
+			set("numberStyle", a.NumberStyle)
+		} else {
+			set("marker", a.Marker)
+			set("markerAlign", a.Align)
+		}
+	}
+	for i, item := range n.Children {
+		var children []design.Node
+		for j, child := range item.Children {
+			if updated, changed := apply(child, depth+1, levels); changed {
+				if children == nil {
+					children = slices.Clone(item.Children)
+				}
+				children[j] = updated
+			}
+		}
+		if children != nil {
+			if !childChanged {
+				result.Children = slices.Clone(n.Children)
+				childChanged = true
+			}
+			item.Children = children
+			result.Children[i] = item
+		}
+	}
+	return result, propChanged || childChanged
+}

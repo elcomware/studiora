@@ -1,0 +1,119 @@
+package liststyle
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"studiora/internal/domain/design"
+)
+
+func list(p map[string]string, c ...design.Node) design.Node {
+	return design.Node{Type: design.NodeList, Props: p, Children: c}
+}
+func item(p map[string]string, c ...design.Node) design.Node {
+	return design.Node{Type: design.NodeListItem, Props: p, Children: c}
+}
+func only(s string) design.Node { return item(map[string]string{"text": s}) }
+
+func palette() design.Tokens {
+	return design.Tokens{Colors: []design.Color{{Slug: "accent", Name: "Accent", Value: "#663399"}}}
+}
+
+func TestCaptureSeparatesLevelAndKindAndRefusesUnclearSameKind(t *testing.T) {
+	source := list(map[string]string{"marker": "arrow", "markerColor": "accent", "visitorSearch": "true", "anchor": "original"},
+		item(map[string]string{"text": "One"}, list(map[string]string{"ordered": "true", "numberStyle": "upper-roman", "start": "9", "reversed": "true", "marker": "star"}, only("Inner text"))),
+		item(map[string]string{"text": "Two"}, list(map[string]string{"marker": "check"}, only("Other inner"))))
+	p, err := Capture(source, palette())
+	want := Profile{Levels: []Level{
+		{Bullets: &Appearance{Marker: "arrow", Color: "accent"}},
+		{Bullets: &Appearance{Marker: "check"}, Numbers: &Appearance{NumberStyle: "upper-roman"}},
+	}}
+	if err != nil || !reflect.DeepEqual(p, want) {
+		t.Fatalf("did not capture appearance without content: %#v %v", p, err)
+	}
+	source.Children = append(source.Children, item(map[string]string{"text": "Another"}, list(map[string]string{"marker": "star"}, only("Conflicting inner"))))
+	if _, e := Capture(source, palette()); !errors.Is(e, ErrAmbiguous) {
+		t.Fatalf("wanted explicit ambiguity, got %v", e)
+	}
+}
+
+func TestApplyCopiesOnlyAppearanceAndLeavesUncoveredDepth(t *testing.T) {
+	src := list(map[string]string{"marker": "arrow", "markerColor": "accent"},
+		item(map[string]string{"text": "not captured"}, list(map[string]string{"ordered": "true", "numberStyle": "upper-roman", "start": "1"}, only("source"))))
+	p, err := Capture(src, palette())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := list(map[string]string{"anchor": "original", "marker": "square", "markerScale": "large", "visitorSearch": "true"},
+		item(map[string]string{"text": "Authored", "rich": `<a href="#original">Authored</a>`, "visitorCategoryKey": "facts", "visitorCategoryLabel": "Facts", "itemMarker": "star"},
+			list(map[string]string{"ordered": "true", "start": "9", "reversed": "true", "marker": "disc", "numberStyle": "decimal"},
+				item(map[string]string{"text": "Ordinal"}, list(map[string]string{"marker": "square"}, only("Uncovered depth"))))))
+	want := list(map[string]string{"anchor": "original", "marker": "arrow", "markerColor": "accent", "visitorSearch": "true"},
+		item(map[string]string{"text": "Authored", "rich": `<a href="#original">Authored</a>`, "visitorCategoryKey": "facts", "visitorCategoryLabel": "Facts", "itemMarker": "star"},
+			list(map[string]string{"ordered": "true", "start": "9", "reversed": "true", "marker": "disc", "numberStyle": "upper-roman"},
+				item(map[string]string{"text": "Ordinal"}, list(map[string]string{"marker": "square"}, only("Uncovered depth"))))))
+	got, err := Apply(target, p, palette())
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("style changed semantics or missed owned keys: %#v %v", got, err)
+	}
+	again, err := Apply(got, p, palette())
+	if err != nil || !reflect.DeepEqual(got, again) {
+		t.Fatal("not idempotent")
+	}
+	if target.Prop("marker") != "square" || target.Children[0].Children[0].Prop("numberStyle") != "decimal" {
+		t.Fatal("mutated original")
+	}
+	got.Props["marker"] = "circle"
+	if target.Prop("marker") != "square" {
+		t.Fatal("aliased original root")
+	}
+	if src.Children[0].Children[0].Prop("numberStyle") != "upper-roman" {
+		t.Fatal("mutated profile source")
+	}
+}
+
+func TestRefusesInvalidPaletteUnsupportedModesAndBounds(t *testing.T) {
+	bullet := list(map[string]string{"marker": "circle"}, only("One"))
+	for _, bad := range []Appearance{{Marker: "url(test)"}, {Color: "missing"}, {Gap: "100vw"}, {NumberStyle: "upper-roman"}, {Align: "optical", Marker: "square"}} {
+		p := Profile{Levels: []Level{{Bullets: &bad}}}
+		if _, err := Apply(bullet, p, palette()); !errors.Is(err, ErrInvalid) {
+			t.Errorf("unsafe profile accepted: %+v %v", bad, err)
+		}
+	}
+	if _, err := Capture(list(map[string]string{"markerColor": "missing"}, only("A")), palette()); !errors.Is(err, ErrInvalid) {
+		t.Errorf("accepted removed palette token: %v", err)
+	}
+	for _, bad := range []map[string]string{{"listInlineSeparator": "bar"}, {"featureList": "true"}, {"ordered": "true", "listSteps": "circle"}} {
+		p := Profile{Levels: []Level{{Bullets: &Appearance{Marker: "disc"}}}}
+		if bad["ordered"] == "true" {
+			p.Levels[0] = Level{Numbers: &Appearance{NumberStyle: "decimal"}}
+		}
+		if _, err := Apply(list(bad, only("A")), p, palette()); !errors.Is(err, ErrIncompatible) {
+			t.Errorf("special mode not guarded: %v %v", bad, err)
+		}
+	}
+	deep := bullet
+	for i := 0; i < design.MaxListLevels; i++ {
+		deep = list(nil, item(nil, deep))
+	}
+	if _, err := Capture(deep, palette()); !errors.Is(err, ErrInvalid) {
+		t.Errorf("unbounded levels: %v", err)
+	}
+	badRoot := Profile{Levels: []Level{{Numbers: &Appearance{NumberStyle: "decimal"}}}}
+	if _, err := Apply(bullet, badRoot, palette()); !errors.Is(err, ErrIncompatible) {
+		t.Errorf("changed bullet into ordered styling: %v", err)
+	}
+}
+
+func TestSpecialNestedDestinationCannotPartiallyApply(t *testing.T) {
+	p := Profile{Levels: []Level{{Bullets: &Appearance{Marker: "arrow"}}, {Numbers: &Appearance{NumberStyle: "upper-roman"}}}}
+	dest := list(map[string]string{"marker": "disc"}, item(map[string]string{"text": "Keep"},
+		list(map[string]string{"ordered": "true", "listSteps": "circle", "start": "9"}, only("Step"))))
+	before := list(map[string]string{"marker": "disc"}, item(map[string]string{"text": "Keep"},
+		list(map[string]string{"ordered": "true", "listSteps": "circle", "start": "9"}, only("Step"))))
+	got, err := Apply(dest, p, palette())
+	if !errors.Is(err, ErrIncompatible) || !reflect.DeepEqual(got, before) || !reflect.DeepEqual(dest, before) {
+		t.Fatalf("partial mutation or missing incompatibility: %#v %v", got, err)
+	}
+}
