@@ -85,3 +85,30 @@ func TestShapeDividerTracksAdjacentResponsiveSolidPalette(t *testing.T) {
 		}
 	}
 }
+
+func TestColumnSeparatorsAreOptInAndNotContent(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	row := &doc.Pages[0].Nodes[0]
+	if row.Type != design.NodeColumns || len(row.Children) != 2 {
+		t.Fatal("fixture no longer has a two-column row")
+	}
+	plain := compile(t, ports.Source{Design: doc})
+	if strings.Contains(string(plain.Files["site/studiora.css"]), "studiora-column-separators") {
+		t.Fatal("default project gained unrequested divider styling")
+	}
+	if row.Props == nil {
+		row.Props = map[string]string{}
+	}
+	row.Props["columnSeparators"] = "true"
+	styled := compile(t, ports.Source{Design: doc})
+	html, css := string(styled.Files["site/index.html"]), string(styled.Files["site/studiora.css"])
+	if !strings.Contains(html, "columns studiora-column-separators") || strings.Count(html, "studiora-column-separators") != 1 ||
+		!strings.Contains(css, "border-inline-start") || !strings.Contains(css, "border-block-start") ||
+		strings.Contains(html, `role="separator"`) {
+		t.Fatal("decorative responsive column separator was not confined to the opted-in row")
+	}
+	row.Props["columnSeparators"] = "arbitrary"
+	if doc.Validate() == nil {
+		t.Fatal("unexpected arbitrary serialization for the checked control")
+	}
+}

@@ -215,6 +215,12 @@ func portableContent(d *design.Document) []string {
 		cover,
 		plainCover,
 		edge,
+		design.Node{Type: design.NodeColumns, Props: map[string]string{
+			"anchor": "fresh-column-separators", "columnSeparators": "true",
+		}, Children: []design.Node{
+			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First separator column"}}}},
+			{Type: design.NodeColumn, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Second separator column"}}}},
+		}},
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{

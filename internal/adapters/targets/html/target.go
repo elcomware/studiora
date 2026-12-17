@@ -507,7 +507,7 @@ func (r *renderer) node(np string, n design.Node) {
 		r.writeBackgroundVideo(video)
 		r.w("</%s>", tag)
 	case design.NodeColumns:
-		r.w("<div%s%s>\n", classAttr("columns", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
+		r.w("<div%s%s>\n", classAttr("columns", stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
