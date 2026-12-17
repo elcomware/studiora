@@ -2,6 +2,7 @@ import { allowsInlineList } from "./listLayout";
 import { InlineListField } from "./InlineListField";
 import { GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
+import { hasGridPlacement } from "./gridPlacement";
 import type { GridGapGuide } from "./gridGapGuides";
 import { EmbedSourceField } from "./EmbedSourceField";
 import { lazy, Suspense, useId, useState } from "react";
@@ -87,10 +88,19 @@ export function NodeInspector(props: {
   const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
   const index = p.indexes[p.indexes.length - 1];
   const gridCellOwner = node.props?.gridCell === "true" && gridSizeOf(parent) ? parent : undefined;
+  const fixedGridCell = hasGridPlacement(gridCellOwner);
   const owners = p.scope === "page" ? doc.pages : p.scope === "part" ? doc.parts : doc.templates;
   const siblings = parent ? parent.children : owners?.find((item) => item.id === p.id)?.nodes;
 
+  const reorder = (delta: number) => {
+    const current = props.latestDoc();
+    if (!current || getNode(current, path) !== node) return;
+    const next = move(current, path, delta);
+    if (next.doc !== current) props.onChange(next.doc, next.path);
+  };
+
   const add = (type: string) => {
+    if (adding === "after" && fixedGridCell) return;
     if (type === "image" || type === "site-logo") {
       props.onInsertImage(adding === "inside" ? path : parentPath, adding === "inside" ? undefined : index + 1, type);
       setAdding("");
@@ -442,23 +452,23 @@ export function NodeInspector(props: {
 
       <div className="tool-row inspector-actions">
         <button
-          onClick={() => props.onChange(...flip(move(doc, path, -1)))}
-          disabled={index === 0}
+          onClick={() => reorder(-1)}
+          disabled={fixedGridCell || index === 0}
           aria-label={text("menu.moveUpTitle")}
         >
           ↑
         </button>
         <button
-          onClick={() => props.onChange(...flip(move(doc, path, 1)))}
+          onClick={() => reorder(1)}
           aria-label={text("menu.moveDownTitle")}
-          disabled={index + 1 >= (siblings?.length ?? 0)}
+          disabled={fixedGridCell || index + 1 >= (siblings?.length ?? 0)}
         >
           ↓
         </button>
         {s?.container && (
           <button onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
-        <button onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
+        <button disabled={fixedGridCell} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
         {node.props?.gridCell !== "true" && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
         </button>}
@@ -501,8 +511,6 @@ function RenderedAppearance({ rendered, typography }: { rendered?: RenderedEleme
     </details>
   );
 }
-
-const flip = (r: { doc: Doc; path: string }): [Doc, string] => [r.doc, r.path];
 
 function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
   const { field: f, doc, value } = props;

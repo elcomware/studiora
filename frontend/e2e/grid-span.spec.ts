@@ -62,6 +62,20 @@ test("a keyboard grid span previews displacement and saves one reversible edit",
   await expect(outlineCell(1)).toHaveCount(0);
   await expect(anchor).toHaveAttribute("data-studiora-selected", "");
   expect(writes).toBe(1);
+  // Coordinates inside a placed grid do not support generic sibling actions.
+  const moveUp = inspector.getByRole("button", {name:"Move up", exact:true});
+  const moveDown = inspector.getByRole("button", {name:"Move down", exact:true});
+  const addAfter = inspector.getByRole("button", {name:"Add after", exact:true});
+  const addInside = inspector.getByRole("button", {name:"Add inside", exact:true});
+  await expect(moveDown).toBeDisabled();
+  await expect(addAfter).toBeDisabled();
+  await expect(addInside).toBeEnabled();
+  await outlineCell(2).press("Enter");
+  await expect(moveUp).toBeDisabled();
+  await expect(moveDown).toBeDisabled();
+  await expect(addAfter).toBeDisabled();
+  await expect(addInside).toBeEnabled();
+  expect(writes).toBe(1);
 
   await page.getByRole("button", {name:"Undo", exact:true}).click();
   await expect(grid).not.toHaveAttribute("data-grid-placement");
@@ -73,4 +87,19 @@ test("a keyboard grid span previews displacement and saves one reversible edit",
   await page.reload();
   await expect(grid).toHaveAttribute("data-grid-placement", "");
   await expect(moved.getByRole("heading", {name:"Heading", exact:true})).toBeVisible();
+
+  // A cleared span does not leave ordinary grid cells locked.
+  if (!await outlineCell(0).isVisible()) await outline.getByRole("button", {name:"Expand Grid", exact:true}).press("Enter");
+  await outlineCell(0).press("Enter");
+  await inspector.getByRole("tab", {name:"Layout", exact:true}).press("Enter");
+  await open.press("Enter");
+  await dialog.getByRole("spinbutton", {name:"Columns to span", exact:true}).fill("1");
+  await dialog.getByRole("spinbutton", {name:"Rows to span", exact:true}).fill("1");
+  await apply.press("Enter");
+  await expect(grid).not.toHaveAttribute("data-grid-placement");
+  await outlineCell(2).press("Enter");
+  await expect(moveDown).toBeEnabled();
+  await moveDown.press("Enter");
+  await expect(cells.nth(3).getByRole("heading", {name:"Heading", exact:true})).toBeVisible();
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
 });
