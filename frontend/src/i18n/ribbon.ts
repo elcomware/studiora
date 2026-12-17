@@ -12,6 +12,7 @@ const captions: Record<string, string> = {
 
   "Add column before": "Ajouter une colonne avant",
   "Distribute column widths": "Répartir la largeur des colonnes",
+  "Copy column width": "Copier la largeur d’une colonne",
   "Add column after": "Ajouter une colonne après",
   "Limit: 12 columns": "Limite : 12 colonnes",
 

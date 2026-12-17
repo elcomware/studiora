@@ -195,6 +195,12 @@ assert.match(postID, /^\d+$/);
       assert.equal(desktop.scrolls, false);
       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
     };
+    const assertCopiedWidths = async text => {
+      const row = visitor.locator("#fresh-copied-widths.wp-block-columns");
+      await row.waitFor({ state: "visible" });
+      const actual = await row.evaluate(el => [...el.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()]));
+      assert.deepEqual(actual, [["25%", "Copied width source"], ["25%", text], ["50%", "Opt-in balanced width"]]);
+    };
     const assertDistributedWidths = async text => {
       const row = visitor.locator("#fresh-distributed-widths.wp-block-columns");
       await row.waitFor({ state: "visible" });
@@ -259,6 +265,7 @@ assert.match(postID, /^\d+$/);
     await assertNativePhonePairs("First native pair");
     await assertNativePhoneScroll("First native scrolling card");
     await assertDistributedWidths("First distributed native column");
+    await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -474,6 +481,13 @@ assert.match(postID, /^\d+$/);
         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
       }
       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
+      const copied = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-copied-widths");
+      if (!copied?.isValid || copied.innerBlocks.length !== 3 ||
+        !copied.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["25%", "25%", "50%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+        throw Error("Copied widths did not retain native editable Columns.");
+      }
+      actions.updateBlockAttributes(copied.innerBlocks[1].innerBlocks[0].clientId, { content: rich("Edited copied width destination") });
       const distributed = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-distributed-widths");
       if (!distributed?.isValid || distributed.innerBlocks.length !== 3 ||
         !distributed.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
@@ -660,6 +674,8 @@ assert.match(postID, /^\d+$/);
     await assertNativePhonePairs("Edited first native pair");
     await assertNativePhoneScroll("Edited first native scrolling card");
     await assertDistributedWidths("Edited first distributed native column");
+    await assertCopiedWidths("Edited copied width destination");
+    console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");
     console.log("Stock WordPress kept distributed native widths and the unselected column before and after save.");
     console.log("Stock WordPress kept keyboard-scrolling phone columns and native desktop widths before and after save.");
     console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");

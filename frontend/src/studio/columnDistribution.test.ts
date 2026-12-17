@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distributeColumnWidths, planColumnDistribution } from "./columnDistribution";
+import { copiedColumnWidths, distributeColumnWidths, planColumnDistribution } from "./columnDistribution";
 import { getNode, type DNode, type Doc } from "./doc";
 
 const path = "page:home/0";
@@ -45,5 +45,25 @@ describe("distributing selected column widths", () => {
     expect(distributeColumnWidths(newer,plan,[0,3])).toBeNull();
     getNode(before,path)!.children![1].props!["width@mobile"]="100%";
     expect(planColumnDistribution(before,path)).toBeNull();
+  });
+});
+
+describe("copying a column's exact width", () => {
+  it("keeps unselected widths when the selected targets already total the copied shares", () => {
+    const plan = planColumnDistribution(fixture(["20%","15%","25%","40%"]), path)!;
+    expect(copiedColumnWidths(plan, 0, [1,2], false)).toEqual({ kind: "ready", widths: [20000,20000,20000,40000] });
+  });
+  it("requires explicit remaining-column balance when there is a difference", () => {
+    const plan = planColumnDistribution(fixture(["25%","50%","25%"]), path)!;
+    expect(copiedColumnWidths(plan, 0, [1], false)).toEqual({ kind: "balance" });
+    expect(copiedColumnWidths(plan, 0, [1], true)).toEqual({ kind: "ready", widths: [25000,25000,50000] });
+    expect(copiedColumnWidths(plan, 0, [2], false)).toEqual({ kind: "same" });
+    expect(copiedColumnWidths(plan, 1, [0], true)).toEqual({ kind: "overflow" });
+  });
+  it("never normalizes an incompatible all-selected copy or accepts malformed selections", () => {
+    const plan = planColumnDistribution(fixture(["25%","50%","25%"]), path)!;
+    expect(copiedColumnWidths(plan, 0, [1,2], true)).toEqual({ kind: "overflow" });
+    expect(copiedColumnWidths(plan, 0, [0,1], true)).toEqual({ kind: "select" });
+    expect(copiedColumnWidths(plan, 0, [1,1], true)).toEqual({ kind: "select" });
   });
 });
