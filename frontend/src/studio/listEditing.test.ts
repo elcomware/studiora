@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getNode, type DNode, type Doc } from "./doc";
-import { changeListLevel } from "./listEditing";
+import { changeListLevel, nudgeListItem } from "./listEditing";
 
 const item = (text: string, children?: DNode[]): DNode => ({ type: "list-item", props: { text }, children });
 const list = (...children: DNode[]): DNode => ({ type: "list", children });
@@ -29,4 +29,22 @@ test("indent creates a real list and refuses to exceed six levels", () => {
   for (let n = 0; n < 4; n++) deep = list(item("ancestor", [deep]));
   const full = doc(list(item("first"), item("second", [deep])));
   expect(changeListLevel(full, "page:home/0/1", "indent")).toBeNull();
+});
+
+test("nudges complete direct list items without cloning unrelated content or changing numbering", () => {
+  const a=item("A"), b=item("B",[list(item("deep"))]), c=item("C"), outside=item("Unrelated");
+  const rows={...list(a,b,c),props:{ordered:"true",start:"9",reversed:"true",listSteps:"circle"}};
+  const source=doc(rows,outside);
+  const result=nudgeListItem(source,"page:home/0/1",b,-1);
+  expect(result?.path).toBe("page:home/0/0");
+  expect(result?.doc.pages?.[0].nodes?.[1]).toBe(outside);
+  const after=getNode(result!.doc,"page:home/0")!;
+  expect(after.children).toEqual([b,a,c]);
+  expect(after.children?.[0]).toBe(b);
+  expect(after.props).toBe(rows.props);
+  expect(rows.children).toEqual([a,b,c]);
+  expect(nudgeListItem(result!.doc,"page:home/0/0",b,-1)).toBeNull();
+  expect(nudgeListItem(result!.doc,"page:home/0/1",b,1)).toBeNull();
+  expect(nudgeListItem(source,"page:home/0/01",b,1)).toBeNull();
+  expect(nudgeListItem(source,"page:home/1",outside,1)).toBeNull();
 });
