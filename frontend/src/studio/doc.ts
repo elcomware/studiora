@@ -470,18 +470,18 @@ export function duplicate(doc: Doc, path: string, emptyRow = false): { doc: Doc;
   if (!p?.indexes.length || !n) return null;
   if (emptyRow && (n.type !== "columns" || !n.children?.length ||
       n.children.some(cell => cell.type !== "column" || cell.props?.gridCell === "true"))) return null;
-  let copy = n;
-  if (n.type === "columns") {
-    copy = clone(n);
-    if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
-    // Keep existing links aimed at the original public IDs. A new row can
-    // be assigned new IDs explicitly without introducing duplicate targets.
-    const resetAnchors = (node: DNode) => {
-      if (node.props?.anchor) delete node.props.anchor;
-      node.children?.forEach(resetAnchors);
-    };
-    resetAnchors(copy);
-  }
+  const copy = clone(n);
+  if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
+  // A link keeps pointing to the original. Copied list items retain category
+  // labels, but their controls stay off until the author assigns a new anchor.
+  const resetAnchors = (node: DNode) => {
+    if (node.props?.anchor) {
+      delete node.props.anchor;
+      if (node.type === "list") for (const key in node.props) if (key.startsWith("visitor")) delete node.props[key];
+    }
+    node.children?.forEach(resetAnchors);
+  };
+  resetAnchors(copy);
   return insert(doc, parentOf(path), copy, p.indexes[p.indexes.length - 1] + 1);
 }
 

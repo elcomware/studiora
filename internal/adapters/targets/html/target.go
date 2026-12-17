@@ -109,6 +109,10 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasGallery && !src.Preview {
 			files[path.Join(root, galleryScript)] = []byte(galleryJS)
 		}
+		if r.hasVisitorList {
+			files[path.Join(root, visitorListScript)] = []byte(visitorListJS)
+			files[path.Join(root, visitorListStyle)] = []byte(visitorListCSS)
+		}
 		if r.megaDisclosure {
 			files[path.Join(root, megaMenuScript)] = []byte(megaMenuJS)
 		}
@@ -160,6 +164,7 @@ type renderer struct {
 	fragmentIDs       map[string]string
 	hasConsent        bool
 	hasGallery        bool
+	hasVisitorList    bool
 	megaDisclosure    bool
 	lazyImages        bool
 	faq               faqRender
@@ -210,6 +215,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.fragmentIDs = pageAnchors(r.doc, p, r.tplCur, r.src.Preview, nil)
 	r.hasConsent = false
 	r.hasGallery = false
+	r.hasVisitorList = false
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
@@ -274,6 +280,10 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasGallery && !r.src.Preview {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), galleryScript)
+	}
+	if r.hasVisitorList {
+		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorListStyle)
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), visitorListScript)
 	}
 	if r.megaDisclosure {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), megaMenuScript)

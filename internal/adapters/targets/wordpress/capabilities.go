@@ -15,6 +15,7 @@ const richListEditingNote = "Details become editable core blocks inside native l
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."},
 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
 		{Feature: "element.richListItem", Support: ports.CapabilityEmulated, Note: richListEditingNote},
 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},

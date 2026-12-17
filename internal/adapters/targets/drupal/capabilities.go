@@ -21,6 +21,7 @@ const richListOmissionNote = "The Drupal theme does not install this authored li
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "Drupal theme export does not install this authored list or its visitor controls."},
 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
 		{Feature: "element.richListItem", Support: ports.CapabilityNone, Note: richListOmissionNote},
 		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},

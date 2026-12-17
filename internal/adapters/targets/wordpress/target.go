@@ -96,6 +96,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
 				}
+				if _, visitors := n.VisitorListOptions(); visitors {
+					out = append(out, design.Issue{Path: np, Code: "visitor-list-native-fallback", Disposition: "fallback",
+						Message: "The list remains editable as native blocks. Search, filters, Show more and shareable list state are available in Static HTML only."})
+				}
 				if _, rich := n.ListItemDetails(); rich {
 					out = append(out, design.Issue{Path: np, Code: "rich-list-native-content", Disposition: "fallback", Message: richListEditingNote})
 				}
