@@ -1,0 +1,589 @@
+diff --git a/docs/EXPORT-CAPABILITIES.md b/docs/EXPORT-CAPABILITIES.md
+index b3038e340a651fa1f33301ba781cfed769715cd4..b0f78cf2b198de116cf935819730339f584348dd 100644
+--- a/docs/EXPORT-CAPABILITIES.md
++++ b/docs/EXPORT-CAPABILITIES.md
+@@ -8,6 +8,7 @@ Generated from the application registry. This describes the destination export,
+ | --- | --- | --- | --- | --- |
+ | `container.grid` | emulated | native | emulated | none |
+ | `element.dividerGallery` | emulated | native | emulated | none |
++| `element.listColumns` | emulated | native | emulated | none |
+ | `element.nestedList` | native | native | native | none |
+ | `node.area` | emulated | native | emulated | none |
+ | `node.breadcrumbs` | emulated | native | emulated | none |
+diff --git a/frontend/e2e/list-columns.spec.ts b/frontend/e2e/list-columns.spec.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..a6863dbbf136e2c5375b9efb03e3b1c5e0cab957
+--- /dev/null
++++ b/frontend/e2e/list-columns.spec.ts
+@@ -0,0 +1,96 @@
++import { expect, test, type Locator } from "@playwright/test";
++import type { DNode, Doc } from "../src/studio/doc";
++import { createProject } from "./fixtures/create-project";
++
++const flow = (items: Locator) => items.evaluateAll(nodes => {
++  const x = nodes.map(n => Math.round(n.getBoundingClientRect().x));
++  return { columns: new Set(x).size, unbroken: nodes.every(n => n.getClientRects().length === 1) };
++});
++
++test("balances native list columns and preserves nested reading order on phones", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({ width: 1800, height: 950 });
++  await page.goto("/");
++  await createProject(page, "Balanced native lists");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const call = async (method: string, ...args: unknown[]) => {
++    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++    const response = await page.request.post(`/call/${key}`, { data: args });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const { design }: { design: Doc } = await call("LoadWorkspace", id);
++  design.site = { ...design.site, language: "ar", direction: "rtl" };
++  design.tokens = { ...design.tokens, contentWidth: "1000px", wideWidth: "1120px" };
++  const link = (label: string): DNode => ({ type: "list-item", props: { text: label, rich: `<a href="#native-flow">${label}</a>` } });
++  const labels = Array.from({ length: 12 }, (_, i) => i === 4
++    ? "Entry five is a longer linked label that wraps and retains its nested reference" : `Entry ${i + 1}`);
++  const children = labels.map(link);
++  children[4].children = [{ type: "list", children: [link("Nested reference")] }];
++  design.pages.find(p => p.id === "home")!.nodes = [{
++    type: "list", props: { ordered: "true", reversed: "true", start: "24", anchor: "native-flow", markerScale: "large" }, children,
++  }];
++  const saved = await call("SaveDesign", id, design);
++  expect(saved.saved).toBe(true);
++  expect(saved.issues).toEqual([]);
++  await page.reload();
++  const canvas = page.frameLocator("iframe.canvas");
++  const list = canvas.locator("ol#native-flow");
++  const direct = list.locator(":scope > li");
++  await expect(direct).toHaveCount(12);
++  await list.evaluate(node => (node as HTMLElement).click());
++  const inspector = page.getByRole("complementary", { name: "Inspector" });
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  const choice = inspector.getByLabel("List columns", { exact: true });
++  await expect(choice).toHaveValue("");
++  for (const n of [2, 3, 4]) {
++    await choice.selectOption(String(n));
++    await expect(list).toHaveClass(new RegExp(`studiora-list-columns-${n}`));
++    await expect.poll(() => flow(direct)).toEqual({ columns: n, unbroken: true });
++  }
++  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
++  await expect(list).toHaveClass(/studiora-list-columns-3/);
++  await page.getByRole("button", { name: "Redo", exact: true }).first().click();
++  await expect(list).toHaveClass(/studiora-list-columns-4/);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(list).toHaveClass(/studiora-list-columns-4/);
++  await list.evaluate(node => (node as HTMLElement).click());
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
++  await page.getByRole("complementary", { name: "Inspecteur" }).getByRole("tab", { name: "Disposition", exact: true }).click();
++  await expect(page.getByLabel("Colonnes de la liste", { exact: true })).toHaveValue("4");
++  const exported = await call("ExportAs", id, "html");
++  expect(exported.artifacts).toHaveLength(1);
++  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1300, height: 900 } });
++  try {
++    const visit = await context.newPage();
++    await visit.goto("/__e2e__/list-columns/");
++    const native = visit.locator("ol#native-flow");
++    const items = native.locator(":scope > li");
++    await expect(visit.locator("html")).toHaveAttribute("dir", "rtl");
++    await expect(visit.locator("html")).toHaveAttribute("lang", "ar");
++    await expect(native).toHaveAttribute("start", "24");
++    await expect(native).toHaveAttribute("reversed", "");
++    await expect(native).toHaveClass(/studiora-marker-size-large/);
++    await expect(native.locator("li > ul > li")).toHaveText("Nested reference");
++    await expect(native.locator("[data-studiora-list-copy], [contenteditable]")).toHaveCount(0);
++    const order = [...labels.slice(0, 5), "Nested reference", ...labels.slice(5)];
++    const links = native.getByRole("link");
++    await expect(links).toHaveText(order);
++    await expect.poll(() => flow(items)).toEqual({ columns: 4, unbroken: true });
++    await expect.poll(() => items.evaluateAll(nodes => nodes[0].getBoundingClientRect().x > nodes.at(-1)!.getBoundingClientRect().x)).toBe(true);
++    await links.first().focus();
++    for (let i = 1; i < order.length; i++) {
++      await visit.keyboard.press("Tab");
++      await expect(links.nth(i)).toBeFocused();
++    }
++    await visit.setViewportSize({ width: 630, height: 850 });
++    await expect.poll(() => flow(items)).toEqual({ columns: 2, unbroken: true });
++    await visit.setViewportSize({ width: 430, height: 850 });
++    await expect.poll(() => flow(items)).toEqual({ columns: 1, unbroken: true });
++    await expect(links).toHaveText(order);
++  } finally { await context.close(); }
++});
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 7e9b22603c870e07b36cf2dc4e7e51ae46919378..12b03313c8eaf2d2f04f7e9f8130b18890d9200b 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -50,6 +50,28 @@ assert.match(postID, /^\d+$/);
+       assert.ok(Math.abs(paint.center - paint.line / 2) < 0.06);
+       assert.deepEqual(paint.ordered, [4, true, "upper-roman"]);
+     };
++    const assertBalancedList = async first => {
++      const list = visitor.locator("ol#fresh-balanced-list.wp-block-list.studiora-list-columns-2");
++      await list.waitFor({ state: "visible" });
++      assert.equal(await list.getAttribute("start"), "24");
++      assert.equal(await list.getAttribute("reversed"), "");
++      const items = list.locator(":scope > li");
++      assert.equal(await items.count(), 8);
++      assert.equal(await items.first().textContent(), first);
++      assert.equal(await items.last().textContent(), "Eighth balanced native item");
++      assert.equal(await items.nth(4).locator(":scope > ul > li > a").getAttribute("href"), "#fresh-balanced-list");
++      const columns = () => items.evaluateAll(elements => ({
++        count: new Set(elements.map(el => Math.round(el.getBoundingClientRect().x))).size,
++        whole: elements.every(el => el.getClientRects().length === 1),
++      }));
++      assert.deepEqual(await columns(), { count: 2, whole: true });
++      await visitor.setViewportSize({ width: 430, height: 950 });
++      try {
++        assert.deepEqual(await columns(), { count: 1, whole: true });
++      } finally {
++        await visitor.setViewportSize({ width: 1440, height: 1000 });
++      }
++    };
+     const assertNativeColumnSeparators = async (expected) => {
+       const columns = visitor.locator("#fresh-column-separators");
+       await columns.waitFor({state: "visible"});
+@@ -281,6 +303,7 @@ assert.match(postID, /^\d+$/);
+     await assertDistributedWidths("First distributed native column");
+     await assertConvertedGridTable("Impulse");
+     await assertSpreadsheetTable("Joël");
++    await assertBalancedList("First balanced native item");
+     await assertCopiedWidths("Copied width destination");
+     await assertNativeFadeRule();
+     await assertStackedGridSpacing("First native grid cell body");
+@@ -397,6 +420,17 @@ assert.match(postID, /^\d+$/);
+           opticalList.innerBlocks?.[0]?.name !== "core/list-item" || !opticalList.innerBlocks[0].isValid) {
+         throw Error("Optical marker is not an ordinary native editable List");
+       }
++      const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
++      const balancedNested = balanced?.innerBlocks[4]?.innerBlocks[0];
++      if (!balanced?.isValid || !balanced.attributes.ordered || !balanced.attributes.reversed || balanced.attributes.start !== 24 ||
++          !balanced.attributes.className?.includes("studiora-list-columns-2") || balanced.innerBlocks.length !== 8 ||
++          balanced.innerBlocks.some(b => b.name !== "core/list-item" || !b.isValid) ||
++          html(balanced.innerBlocks[0].attributes.content) !== "First balanced native item" ||
++          !balancedNested?.isValid || balancedNested.name !== "core/list" ||
++          !html(balancedNested.innerBlocks[0]?.attributes.content).includes('href="#fresh-balanced-list"')) {
++        throw Error("Balanced columns did not import as a valid native list with its numbering and nested content");
++      }
++      actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
+       const [listParent, listFollowing] = list?.innerBlocks ?? [];
+       const childList = listParent?.innerBlocks[0];
+       const [firstItem, secondItem] = childList?.innerBlocks ?? [];
+@@ -660,6 +694,12 @@ assert.match(postID, /^\d+$/);
+             fade?.isValid && fade.attributes.className?.includes("divider-style-fade") && caption?.isValid),
+             caption: html(caption?.attributes.content) };
+         })(),
++        balancedList: (() => {
++          const b = blocks.find(item => item.name === "core/list" && item.attributes.anchor === "fresh-balanced-list");
++          return { valid: Boolean(b?.isValid && b.attributes.ordered && b.attributes.reversed && b.attributes.start === 24 &&
++            b.attributes.className?.includes("studiora-list-columns-2") && b.innerBlocks.length === 8 &&
++            b.innerBlocks[4]?.innerBlocks[0]?.isValid), first: html(b?.innerBlocks[0]?.attributes.content) };
++        })(),
+         gallery: (() => {
+           const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
+           const [port, pier] = group?.innerBlocks[0]?.innerBlocks ?? [];
+@@ -695,6 +735,7 @@ assert.match(postID, /^\d+$/);
+       grid: { valid: true, bodies: ["Edited first native grid cell body", "Second native grid cell body"] },
+       nestedList: { valid: true, words: ["Parent native list item", "Edited first nested native item", "Second nested native item", "Following native list item"],
+         numbering: [true, 4, true, "upper-roman"] },
++      balancedList: { valid: true, first: "Edited first balanced native item" },
+       gallery: { valid: true, captions: ["Native gallery port caption", "Edited native gallery pier caption"], alt: ["Gallery port", "Edited gallery pier"] },
+       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
+     });
+@@ -716,6 +757,8 @@ assert.match(postID, /^\d+$/);
+     await assertConvertedGridTable("Edited converted grid data");
+     console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
+     await assertSpreadsheetTable("Edited native spreadsheet item");
++    await assertBalancedList("Edited first balanced native item");
++    console.log("Stock WordPress kept balanced native list columns, numbering and nested content before and after editor save.");
+     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
+     await assertCopiedWidths("Edited copied width destination");
+     console.log("Stock WordPress kept an exact copied width and the explicitly balanced column before and after save.");
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 6402acd1bcc7542a5a578cb959d00e041c6c8b20..97b2d8833a2097be079804996264475289534f42 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -471,6 +471,11 @@ const captions: Record<string, string> = {
+   "Outdent list item": "Réduire le retrait",
+   "List nesting": "Niveaux de liste",
+   "Number style": "Style de numérotation",
++  "List columns": "Colonnes de la liste",
++  "1 column": "1 colonne",
++  "2 columns": "2 colonnes",
++  "3 columns": "3 colonnes",
++  "4 columns": "4 colonnes",
+   "Reverse numbering": "Numérotation inversée",
+   "Choose a valid list level": "Choisir un niveau de liste valide",
+   "Select table": "Sélectionner le tableau",
+diff --git a/frontend/src/studio/capabilities.ts b/frontend/src/studio/capabilities.ts
+index 2b3629b0ee651993ff1da11e02d5a416824c689a..7798c10784d3bd8614e7282e305fddd6ceba0cbf 100644
+--- a/frontend/src/studio/capabilities.ts
++++ b/frontend/src/studio/capabilities.ts
+@@ -31,6 +31,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
+   for (const props of Object.values(doc.tokens.elements ?? {})) styles(props);
+   const visit = (node: DNode) => {
+     result.add("node." + node.type);
++    if (node.type === "list" && node.props?.listColumns) result.add("element.listColumns");
+     if (node.type === "list-item" && node.children?.length) result.add("element.nestedList");
+     if (gridSizeOf(node)) result.add("container.grid");
+     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 4175c207a5347cb1c22fe2145eef15c1701132ce..b195edffc32c27e779f925bbed919012fc6fb7a6 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -1777,6 +1777,10 @@ export const specs: Spec[] = [
+         { value: "lower-roman", label: "i, ii, iii" }, { value: "upper-roman", label: "I, II, III" },
+       ] },
+       { key: "reversed", label: "Reverse numbering", kind: "select", options: [{ value: "", label: "No" }, { value: "true", label: "Yes" }] },
++      { key: "listColumns", label: "List columns", kind: "select", options: [
++        { value: "", label: "1 column" }, { value: "2", label: "2 columns" },
++        { value: "3", label: "3 columns" }, { value: "4", label: "4 columns" },
++      ] },
+     ],
+     make: () => ({
+       type: "list",
+diff --git a/frontend/src/studio/inspectorCapabilities.ts b/frontend/src/studio/inspectorCapabilities.ts
+index 07481a1da6a710d026d92f62a2b5eab47bda59d4..517b8cf1a82c80a1f33ea3bd8b40629c08f9eb55 100644
+--- a/frontend/src/studio/inspectorCapabilities.ts
++++ b/frontend/src/studio/inspectorCapabilities.ts
+@@ -30,7 +30,7 @@ export function authoredInspectorStyle(node: DNode, key: string, device: Device)
+ 
+ // Intrinsic fields and ribbon shortcuts share the same destination. The
+ // saved vocabulary is unchanged; these rules only group the editing controls.
+-const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align"]);
++const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align", "listColumns"]);
+ export function inspectorFieldTab(type: string, key: string): InspectorTab {
+   if (layoutFields.has(key)) return "layout";
+   if ((type === "video" && (key === "loop" || key === "autoplay")) ||
+diff --git a/internal/adapters/targets/drupal/capabilities.go b/internal/adapters/targets/drupal/capabilities.go
+index 2ee085559f9e3cb5dd1b7ddb82b647f252ae20bd..2aefb52eab7e70998243d360ed58851a6e65a41e 100644
+--- a/internal/adapters/targets/drupal/capabilities.go
++++ b/internal/adapters/targets/drupal/capabilities.go
+@@ -9,6 +9,8 @@ const galleryOmissionNote = "Drupal theme export does not install this gallery,
+ 
+ const nestedListOmissionNote = "The Drupal theme does not install this authored nested list or its indicator choices."
+ 
++const listColumnsOmissionNote = "The Drupal theme does not install this authored list or its responsive column layout."
++
+ const gridOmissionNote = "The Drupal theme does not install this authored grid or the content in its cells."
+ 
+ const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
+@@ -16,6 +18,7 @@ const dividerOmissionNote = "Drupal theme export does not install this authored
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
++		{Feature: "element.listColumns", Support: ports.CapabilityNone, Note: listColumnsOmissionNote},
+ 		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},
+ 		{Feature: "element.dividerGallery", Support: ports.CapabilityNone, Note: dividerOmissionNote},
+ 		{Feature: "section.gallery", Support: ports.CapabilityNone, Note: galleryOmissionNote},
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 2db3256d0870231438a3d122644b80e24bd7524e..2cf87d4ee53fa2264edc6b7d6bd61a7e57977688 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -51,6 +51,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-marker-theme-only",
+ 					Message: "Drupal theme export does not install this authored list or its marker colour, size and spacing."})
+ 			}
++			if node.Type == design.NodeList && node.Prop("listColumns") != "" {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-columns-theme-only", Message: listColumnsOmissionNote})
++			}
+ 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
+ 			}
+diff --git a/internal/adapters/targets/html/capabilities.go b/internal/adapters/targets/html/capabilities.go
+index f251590cd6180833acd16cf65e8160d8778a65eb..6b6d9cc7f2aad9e30fda07b3f1ae78bb322a8857 100644
+--- a/internal/adapters/targets/html/capabilities.go
++++ b/internal/adapters/targets/html/capabilities.go
+@@ -8,6 +8,7 @@ import (
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
++		{Feature: "element.listColumns", Support: ports.CapabilityNative},
+ 		{Feature: "container.grid", Support: ports.CapabilityNative},
+ 		{Feature: "element.dividerGallery", Support: ports.CapabilityNative},
+ 		{Feature: "section.gallery", Support: ports.CapabilityNative},
+diff --git a/internal/adapters/targets/html/contentnodes.go b/internal/adapters/targets/html/contentnodes.go
+index f9ac39661353f1030eab027e8acdda1bb76317fb..30eba7de1d637816c4737f4554fba6dc20939f98 100644
+--- a/internal/adapters/targets/html/contentnodes.go
++++ b/internal/adapters/targets/html/contentnodes.go
+@@ -39,7 +39,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
+ 			start += ` start="` + esc(s) + `"`
+ 		}
+ 	}
+-	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens)), start, m)
++	r.w("<%s%s%s%s>", tag, classAttr("list", sc, stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, r.doc.Tokens), stylecss.ListColumnsClass(n)), start, m)
+ 	for i, c := range n.Children {
+ 		if design.SectionSampleCopy(c) && !r.src.Preview {
+ 			continue
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index 14f2fe02ca9c572f4012fb673f013c8a27f1a3cd..b898e4782f40bd7aae0e1da3a5167edc580fff83 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -279,6 +279,7 @@ body > :not(.skip-link) + *,
+ 	nodeRules(&b, d, preview)
+ 	b.WriteString(stylecss.ListMarkerCSS())
+ 	b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOptions(preview).Vars.Color))
++	b.WriteString(stylecss.ListColumnsCSS(d))
+ 	b.WriteString(stylecss.BackgroundVideoCSS)
+ 	b.WriteString(stylecss.ImageTextCSS(d))
+ 	b.WriteString(stylecss.SectionCSS(d))
+diff --git a/internal/adapters/targets/stylecss/listcolumns.go b/internal/adapters/targets/stylecss/listcolumns.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3005a29f614b7d0baf1e5cc9e0a1119740f55b00
+--- /dev/null
++++ b/internal/adapters/targets/stylecss/listcolumns.go
+@@ -0,0 +1,53 @@
++package stylecss
++
++import "studiora/internal/domain/design"
++
++// ListColumnsClass decorates the native list only with a known, authored count.
++func ListColumnsClass(n design.Node) string {
++	if n.Type == design.NodeList {
++		switch columns := n.Prop("listColumns"); columns {
++		case "2", "3", "4":
++			return "studiora-list-columns-" + columns
++		}
++	}
++	return ""
++}
++
++const listColumnsCSS = `.studiora-list-columns-2 { column-count: 2; }
++.studiora-list-columns-3 { column-count: 3; }
++.studiora-list-columns-4 { column-count: 4; }
++:is(.studiora-list-columns-2, .studiora-list-columns-3, .studiora-list-columns-4) { column-width: 11rem; column-gap: 2.5rem; column-fill: balance; }
++:is(.studiora-list-columns-2, .studiora-list-columns-3, .studiora-list-columns-4) > li { break-inside: avoid-column; }
++@media (max-width: 599.98px) {
++  :is(.studiora-list-columns-2, .studiora-list-columns-3, .studiora-list-columns-4) { column-count: 1; column-width: auto; }
++}
++`
++
++// ListColumnsCSS leaves existing exports unchanged unless list flow is authored.
++func ListColumnsCSS(d *design.Document) string {
++	var enabled func([]design.Node) bool
++	enabled = func(nodes []design.Node) bool {
++		for _, n := range nodes {
++			if ListColumnsClass(n) != "" || enabled(n.Children) {
++				return true
++			}
++		}
++		return false
++	}
++	for _, p := range d.Pages {
++		if enabled(p.Nodes) {
++			return listColumnsCSS
++		}
++	}
++	for _, p := range d.Parts {
++		if enabled(p.Nodes) {
++			return listColumnsCSS
++		}
++	}
++	for _, t := range d.Templates {
++		if enabled(t.Nodes) {
++			return listColumnsCSS
++		}
++	}
++	return ""
++}
+diff --git a/internal/adapters/targets/wordpress/capabilities.go b/internal/adapters/targets/wordpress/capabilities.go
+index 8b092027f5b6f9b2b4ea6e97f12a895cd6a15c89..409bb5eef81ff17360552cdbc52b61c14bc175c7 100644
+--- a/internal/adapters/targets/wordpress/capabilities.go
++++ b/internal/adapters/targets/wordpress/capabilities.go
+@@ -14,6 +14,7 @@ const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Cen
+ func capabilities() []ports.Capability {
+ 	explicit := []ports.Capability{
+ 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
++		{Feature: "element.listColumns", Support: ports.CapabilityEmulated, Note: "Native lists remain editable. The exported theme carries their responsive columns through CSS."},
+ 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
+ 		{Feature: "style.rowGap", Support: ports.CapabilityEmulated, Note: "The theme carries vertical grid spacing as CSS between stacked, editable Groups."},
+ 		{Feature: "style.columnGap", Support: ports.CapabilityEmulated, Note: "Grid cells export in one vertical stack, so their horizontal gap has no visible effect."},
+diff --git a/internal/adapters/targets/wordpress/contentnodes.go b/internal/adapters/targets/wordpress/contentnodes.go
+index 94971b4528b1f44a4a0f1dbfa6e272bfd7746d02..09b7a26f123472366be814466af52d2511a86435 100644
+--- a/internal/adapters/targets/wordpress/contentnodes.go
++++ b/internal/adapters/targets/wordpress/contentnodes.go
+@@ -44,6 +44,7 @@ func (w *blockWriter) list(n design.Node) {
+ 		style = ` style="list-style-type:` + esc(numberStyle) + `"`
+ 	}
+ 	marker := strings.TrimSpace(join(stylecss.ListMarkerClass(n), stylecss.ListMarkerAppearanceClass(n, w.doc.Tokens)))
++	marker = strings.TrimSpace(join(marker, stylecss.ListColumnsClass(n)))
+ 	if marker != "" {
+ 		attrs["className"] = marker
+ 	}
+diff --git a/internal/adapters/targets/wordpress/layoutnodes.go b/internal/adapters/targets/wordpress/layoutnodes.go
+index 8611fe8f1e439cd5b0bbb384f94969bee90b1b3f..abfe359785efedb6e77ab0e8618633e111e6353e 100644
+--- a/internal/adapters/targets/wordpress/layoutnodes.go
++++ b/internal/adapters/targets/wordpress/layoutnodes.go
+@@ -143,6 +143,7 @@ func layoutCSS(d *design.Document) string {
+ 		b.WriteString(":root .wp-block-list { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.5em; }\n")
+ 		b.WriteString(stylecss.ListMarkerCSS())
+ 		b.WriteString(stylecss.ListMarkerAppearanceCSS(d, styleOpts.Vars.Color))
++		b.WriteString(stylecss.ListColumnsCSS(d))
+ 	}
+ 	if usesType(d, design.NodeQuote) {
+ 		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+diff --git a/internal/domain/design/nested_list_test.go b/internal/domain/design/nested_list_test.go
+index ffd9d2d5f497fb92d6fa85878941f1ce40d1d1d2..fa0442426dcaab2a5cf74bce59c17e4ca896ea7d 100644
+--- a/internal/domain/design/nested_list_test.go
++++ b/internal/domain/design/nested_list_test.go
+@@ -86,3 +86,32 @@ func TestMarkerAlignmentIsAnEnumeratedPreference(t *testing.T) {
+ 		t.Fatalf("marker alignment must validate a bounded preset: %v", err)
+ 	}
+ }
++
++func TestListColumnsAreOptInAndBounded(t *testing.T) {
++	for _, val := range []string{"", "2", "3", "4", "0", "1", "05", "5", "2; color:red"} {
++		t.Run(val, func(t *testing.T) {
++			d := load(t, "simple")
++			list := listDepthFixture(2)
++			list.Props["listColumns"] = val
++			d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++			err := d.Validate()
++			switch val {
++			case "", "2", "3", "4":
++				if err != nil {
++					t.Fatalf("valid column choice %q: %v", val, err)
++				}
++			default:
++				if err == nil || !strings.Contains(err.Error(), "listColumns") {
++					t.Fatalf("invalid column choice %q not rejected: %v", val, err)
++				}
++			}
++		})
++	}
++	d := load(t, "simple")
++	list := listDepthFixture(1)
++	list.Children[0].Props["listColumns"] = "2"
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, list)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "listColumns") {
++		t.Fatalf("listColumns not rejected on an item: %v", err)
++	}
++}
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 29c04afb1908708cc4a29ca6e04c796e158c0b2a..0de9cbca79903e8713403e341b0212f07d51e2d6 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -152,7 +152,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeSocialLink: {Required: []string{"service"}, Props: []string{"service", "url", "label"}, Parent: NodeSocialLinks,
+ 		Allowed: map[string][]string{"service": SocialServices}},
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+-	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}},
++	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}},
+ 		Children: NodeListItem},
+ 	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich"}, Allowed: map[string][]string{"sectionSample": {"", "true"}}, Parent: NodeList},
+ 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index a354cac3d84bf3df0233256234e9e87463201646..e33d9957ec960fea2b79b85a0aece647fe5eba49 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/saved-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/saved-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-columns.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -143,6 +143,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/column-move-export/", serveStaticFixtureExport(parent, "move-weighted-columns", "/__e2e__/column-move-export", ""))
+ 	mux.HandleFunc("/__e2e__/adjacent-row-export/", serveStaticFixtureExport(parent, "adjacent-rows", "/__e2e__/adjacent-row-export", ""))
+ 	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
++	mux.HandleFunc("/__e2e__/list-columns/", serveStaticFixtureExport(parent, "balanced-native-lists", "/__e2e__/list-columns", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+diff --git a/tests/fresh/fresh_test.go b/tests/fresh/fresh_test.go
+index 43f6410908ac97702f2130adb75bca6cd2697bc9..384f268042c86ae0c0b3a593d3f8d634ef2ff472 100644
+--- a/tests/fresh/fresh_test.go
++++ b/tests/fresh/fresh_test.go
+@@ -367,6 +367,7 @@ func portableContent(d *design.Document) []string {
+ 		gridFixture(),
+ 		nestedListFixture(),
+ 		opticalListFixture(),
++		balancedListFixture(),
+ 	)
+ 	d.Pages[2].Title = "Private Studiora Draft"
+ 	d.Pages[2].Status = design.PageDraft
+diff --git a/tests/fresh/nested_list_fixture_test.go b/tests/fresh/nested_list_fixture_test.go
+index f090018a11d993d7b25db17e538ae66fd87ccb62..f7fe377eaa8612da4610c36f0b3d0f2b80f7e7e8 100644
+--- a/tests/fresh/nested_list_fixture_test.go
++++ b/tests/fresh/nested_list_fixture_test.go
+@@ -23,3 +23,17 @@ func opticalListFixture() design.Node {
+ 	n.Children[0].Props["text"] = "Optical chevron with editable text"
+ 	return n
+ }
++
++func balancedListFixture() design.Node {
++	n := design.Node{Type: design.NodeList, Props: map[string]string{
++		"anchor": "fresh-balanced-list", "listColumns": "2", "ordered": "true", "start": "24", "reversed": "true",
++	}}
++	for _, text := range []string{"First balanced native item", "Second balanced native item", "Third balanced native item", "Fourth balanced native item",
++		"Fifth balanced native item with wrapped text and an editable nested entry", "Sixth balanced native item", "Seventh balanced native item", "Eighth balanced native item"} {
++		n.Children = append(n.Children, design.Node{Type: design.NodeListItem, Props: map[string]string{"text": text}})
++	}
++	n.Children[4].Children = []design.Node{{Type: design.NodeList, Children: []design.Node{{
++		Type: design.NodeListItem, Props: map[string]string{"text": "Nested fixture reference", "rich": `<a href="#fresh-balanced-list">Nested fixture reference</a>`},
++	}}}}
++	return n
++}
+diff --git a/tests/targetcoverage/list_columns_test.go b/tests/targetcoverage/list_columns_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2f8c9c4dc4241abaf88b2327bd1cce151b68bcf
+--- /dev/null
++++ b/tests/targetcoverage/list_columns_test.go
+@@ -0,0 +1,52 @@
++package targetcoverage
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++func TestBalancedListColumnsPreserveNativeSemanticsOrReportOmission(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			const first, nested, next = "First native column item", "Nested native entry", "Second native column item"
++			item := func(text string, children ...design.Node) design.Node {
++				return design.Node{Type: design.NodeListItem, Props: map[string]string{"text": text}, Children: children}
++			}
++			src.Design.Pages[0].Nodes = append(src.Design.Pages[0].Nodes, design.Node{Type: design.NodeList,
++				Props:    map[string]string{"listColumns": "4", "ordered": "true", "reversed": "true", "start": "12", "markerScale": "large"},
++				Children: []design.Node{item(first, design.Node{Type: design.NodeList, Children: []design.Node{item(nested)}}), item(next)}})
++			if id == "drupal" {
++				for _, issue := range target.Compatibility(src) {
++					if issue.Code == "list-columns-theme-only" && issue.Disposition == "omitted" {
++						return
++					}
++				}
++				t.Fatal("Drupal theme did not disclose omission of authored list columns")
++			}
++			out := compile(t, target, src)
++			page := compiledPage(t, target, out, src.Slug)
++			for _, want := range []string{"<ol", "reversed", `start="12"`, "studiora-list-columns-4", "studiora-marker-size-large", "<ul", first, nested, next} {
++				if !strings.Contains(page, want) {
++					t.Errorf("compiled list lacks %q", want)
++				}
++			}
++			if i, j, k := strings.Index(page, first), strings.Index(page, nested), strings.Index(page, next); i < 0 || i >= j || j >= k {
++				t.Error("native item/source order not preserved")
++			}
++			wantClass := "studiora-marker-size-large studiora-list-columns-4"
++			if isBlockTheme(out, src.Slug) && (!strings.Contains(page, `"className":"`+wantClass+`"`) ||
++				!strings.Contains(page, `class="wp-block-list `+wantClass+`"`)) {
++				t.Error("WordPress block attributes and saved native list classes differ")
++			}
++			for _, want := range []string{"column-count: 4", "column-width: 11rem", "column-gap: 2.5rem", "break-inside: avoid-column", "max-width: 599.98px", "column-count: 1", "column-width: auto"} {
++				if !strings.Contains(out.css, want) {
++					t.Errorf("compiled CSS lacks %q", want)
++				}
++			}
++		})
++	}
++}
