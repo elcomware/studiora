@@ -146,7 +146,7 @@ export const PageOutline = memo(function PageOutline({ pages, activeId, filter, 
     setTop(el.scrollTop);
   };
   return (
-    <section className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
+    <section id="studio-outline-pages-panel" className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
       <div className="outline-page-toolbar">
         <OutlineSearch label={text("studio.findPage")} value={filter} onChange={onFind} />
         <div className="outline-page-actions">

@@ -64,6 +64,7 @@ import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
 const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
+const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineHelp })));
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
 const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
@@ -1479,6 +1480,7 @@ export function Studio(props: StudioProps) {
             {page && !postView && (
               <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
+                {!canvasFocus && showPages && <Suspense fallback={null}><OutlineHelp /></Suspense>}
                 {page.nodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
                   value={elementSearch.pageId === page.id ? elementSearch.value : ""}
                   onChange={(value) => setElementSearch({ pageId: page.id, value })} />}
