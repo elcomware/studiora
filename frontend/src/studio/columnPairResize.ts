@@ -25,13 +25,13 @@ export type PairFrame = {
   maximum: number;
 };
 
-function percentageUnits(width: string): number {
+export function percentageUnits(width: string): number {
   const match = /^(\d{1,3})(?:\.(\d{1,3}))?%$/.exec(width);
   if (!match) return NaN;
   return Number(match[1]) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
 }
 
-function needsWidthReview(node: DNode): boolean {
+export function needsWidthReview(node: DNode): boolean {
   return Object.entries(node.props ?? {}).some(([key, value]) => !!value &&
     (/^(?:advancedCss|boxWidth|minWidth|maxWidth|position|hidden)(?:@|$)/.test(key) || key.startsWith("width@")));
 }

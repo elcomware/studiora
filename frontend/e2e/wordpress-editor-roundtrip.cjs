@@ -195,6 +195,12 @@ assert.match(postID, /^\d+$/);
       assert.equal(desktop.scrolls, false);
       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
     };
+    const assertDistributedWidths = async text => {
+      const row = visitor.locator("#fresh-distributed-widths.wp-block-columns");
+      await row.waitFor({ state: "visible" });
+      const actual = await row.evaluate(el => [...el.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()]));
+      assert.deepEqual(actual, [["37.5%", text], ["37.5%", "Second distributed native column"], ["25%", "Unselected native width"]]);
+    };
     const assertNativeColumnAlignment = async text => {
       const row = visitor.locator("#fresh-native-align-row.wp-block-columns");
       await row.waitFor({ state: "visible" });
@@ -252,6 +258,7 @@ assert.match(postID, /^\d+$/);
     await assertNativePhoneKeep("First native phone column");
     await assertNativePhonePairs("First native pair");
     await assertNativePhoneScroll("First native scrolling card");
+    await assertDistributedWidths("First distributed native column");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -467,6 +474,13 @@ assert.match(postID, /^\d+$/);
         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
       }
       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
+      const distributed = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-distributed-widths");
+      if (!distributed?.isValid || distributed.innerBlocks.length !== 3 ||
+        !distributed.innerBlocks.every((cell, i) => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["37.5%", "37.5%", "25%"][i] && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
+        throw Error("Distributed widths did not retain native editable Columns or the unselected width.");
+      }
+      actions.updateBlockAttributes(distributed.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first distributed native column") });
       const alignRow = topLevel.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-native-align-row");
       if (!alignRow?.isValid || alignRow.innerBlocks.length !== 3 || !alignRow.innerBlocks.every(cell =>
         cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)) {
@@ -645,6 +659,8 @@ assert.match(postID, /^\d+$/);
     await assertNativePhoneKeep("Edited first native phone column");
     await assertNativePhonePairs("Edited first native pair");
     await assertNativePhoneScroll("Edited first native scrolling card");
+    await assertDistributedWidths("Edited first distributed native column");
+    console.log("Stock WordPress kept distributed native widths and the unselected column before and after save.");
     console.log("Stock WordPress kept keyboard-scrolling phone columns and native desktop widths before and after save.");
     console.log("Stock WordPress kept an odd phone row in pairs and its native desktop widths before and after save.");
     console.log("Stock WordPress kept an opted-in phone row beside its sibling and the default row stacked before and after save.");
