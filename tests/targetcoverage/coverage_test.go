@@ -80,6 +80,8 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"borderRadius":             {"9px", "border-radius: 9px"},
 		"shadow":                   {"medium", "box-shadow: " + design.Shadows["medium"]},
 		"boxWidth":                 {"240px", "width: 240px"},
+		"rowGap":                   {"32px", "row-gap: 32px"},
+		"columnGap":                {"11px", "column-gap: 11px"},
 		"boxHeight":                {"100px", "height: 100px"},
 		"minWidth":                 {"80px", "min-width: 80px"},
 		"maxHeight":                {"420px", "max-height: 420px"},
