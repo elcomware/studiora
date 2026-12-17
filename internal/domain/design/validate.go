@@ -360,6 +360,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 			}
 		}
 	}
+	if n.Type == NodeListItem && n.Prop("itemMarker") != "" && v.doc.Schema < ListItemMarkerSchemaVersion {
+		v.add(path, "item marker requires schema %d", ListItemMarkerSchemaVersion)
+	}
 	switch n.Type {
 	case NodeGroup:
 		v.grid(path, n)

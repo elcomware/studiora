@@ -83,6 +83,10 @@ pass "WooCommerce renders the nested grid as ordered editable-content markup"
 [[ $single == *'id="fresh-nested-list"'*'Parent native list item'*'First nested native item'*'Second nested native item'*'Following native list item'* ]] ||
   fail "WooCommerce lost the nested list content or its reading order"
 pass "WooCommerce renders native nested lists in reading order"
+[[ $single == *'id="fresh-per-item-markers"'*'Native marked support'*'studiora-item-marker-cross'*'Native express not included'*'Native marked nested detail'*'Native marked reporting'* ]] ||
+  fail "WooCommerce did not retain the single native item marker, nesting and authored reading order"
+pass "WooCommerce kept the single native list item marker"
+
 [[ $single == *'studiora-marker-color-accent studiora-marker-size-large studiora-marker-gap-wide'* ]] ||
   fail "WooCommerce lost native marker colour, size or spacing in its theme"
 pass "WooCommerce storefront kept the authored native list marker styling"

@@ -60,7 +60,7 @@ func (n Node) FollowsParentGridColumns() bool {
 }
 
 func (d Document) usesGridFollow(includePrivate bool) bool {
-	return d.anyGridNode(Node.FollowsParentGridColumns, includePrivate)
+	return d.anyDesignNode(Node.FollowsParentGridColumns, includePrivate)
 }
 
 // UsesGridFollow checks for authored nested-grid follow intent in rendered scopes.

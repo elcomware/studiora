@@ -368,6 +368,7 @@ func portableContent(d *design.Document) []string {
 		spannedGridFixture(),
 		followGridFixture(),
 		nestedListFixture(),
+		itemMarkerFixture(),
 		opticalListFixture(),
 		balancedListFixture(),
 		pastedNativeListFixture(),

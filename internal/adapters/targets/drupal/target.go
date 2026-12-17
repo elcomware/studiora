@@ -57,6 +57,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			if node.ListInlineSeparator() != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
 			}
+			if node.ListItemMarker() != "" {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-item-marker-theme-only",
+					Message: "Drupal theme export does not install this authored list item or its individual marker."})
+			}
 			if node.Type == design.NodeListItem && len(node.Children) > 0 {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: nestedListOmissionNote})
 			}

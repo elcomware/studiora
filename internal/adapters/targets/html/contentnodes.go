@@ -45,7 +45,7 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 			continue
 		}
 		at := fmt.Sprintf("%s/%d", np, i)
-		r.w("<li%s%s>", classAttr(styleClass(c)), r.nodeAttrs(at, c))
+		r.w("<li%s%s>", classAttr(styleClass(c), stylecss.ListItemMarkerClass(n, c)), r.nodeAttrs(at, c))
 		if r.src.Preview {
 			r.w("<span data-studiora-list-copy>%s</span>", richText(c))
 		} else {
