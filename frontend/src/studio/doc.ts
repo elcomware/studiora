@@ -305,6 +305,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   if (!p || node.props?.gridCell === "true" || blockedGridDestination(doc, into)) return null;
   const target = getNode(doc, into);
   if (node.type === "list-item" && target?.type !== "list") return null;
+  if (node.type === "description-item" && target?.type !== "description-list") return null;
   if (target?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
   if (gridSizeOf(target)) return insert(doc, into + "/0", node);
   const next = clone(doc);
@@ -313,7 +314,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
     list = rootOf(next, p.scope, p.id);
   } else {
     const parent = getNode(next, into);
-    if (!parent || !spec(parent.type)?.container || parent.type === "list-item") return null;
+    if (!parent || !spec(parent.type)?.container || parent.type === "list-item" || parent.type === "description-item") return null;
     const only = specs.find((s) => s.parent === parent.type)?.type;
     if (only && node.type !== only) return null;
     if (!parent.children) parent.children = [];
@@ -327,7 +328,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
 
 export function remove(doc: Doc, path: string): Doc {
   const p = parsePath(path);
-  if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true") return doc;
+  if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true" || getNode(doc, parentOf(path))?.type === "description-item") return doc;
   const next = clone(doc);
   const list = siblingsOf(next, p);
   const i = p.indexes[p.indexes.length - 1];
@@ -363,6 +364,7 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   if (gridSizeOf(parent) && node.props?.gridCell !== "true") return null;
   if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
   const sourceParent = getNode(doc, fromParent);
+  if (sourceParent?.type === "description-item") return null;
   if (into !== fromParent && sourceParent?.type === "slideshow" && sourceParent.children?.length === 1) return null;
   // Keep a rectangular table intact. Moving rows preserves their cells;
   // individual cells can be reordered within their own row.
@@ -1582,6 +1584,10 @@ const ratioField: Field = {
   options: ["16:9", "4:3", "1:1", "9:16"].map((v) => ({ value: v, label: v })),
 };
 
+const descriptionPairs = (): DNode[] => [
+  { type: "description-item", props: { text: "Term" }, children: [{ type: "paragraph", props: { text: "Definition" } }] },
+];
+
 export const specs: Spec[] = [
   {
     type: "contact-form",
@@ -1813,6 +1819,18 @@ export const specs: Spec[] = [
     parent: "list",
     fields: [{ key: "text", label: "Text", kind: "text", required: true }],
     make: () => ({ type: "list-item", props: { text: "New point" } }),
+  },
+  {
+    type: "description-list", label: "Description list", container: true,
+    fields: [{ key: "descriptionLayout", label: "Description layout", kind: "select", options: [
+      { value: "", label: "Stacked" }, { value: "columns", label: "Two columns" }, { value: "table", label: "Ruled rows" },
+    ] }],
+    make: () => ({ type: "description-list", children: descriptionPairs() }),
+  },
+  {
+    type: "description-item", label: "Term and definition", container: true, parent: "description-list",
+    fields: [{ key: "text", label: "Term", kind: "text", required: true }],
+    make: () => descriptionPairs()[0],
   },
   {
     type: "details",
@@ -2049,7 +2067,7 @@ export function spec(type: string): Spec | undefined {
 // to point at; column only goes inside columns.
 export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
   // Some containers hold only one child type (social-links: social-link).
-  if (parentType === "list-item") return [];
+  if (parentType === "list-item" || parentType === "description-item") return [];
   if (parentType && specs.some((s) => s.parent === parentType)) return specs.filter((s) => s.parent === parentType && !s.pending);
   return specs.filter((s) => {
     if (s.parent || s.pending) return false;

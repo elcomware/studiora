@@ -50,7 +50,6 @@ import type { ColumnSide } from "./columnSelection";
 import type { RowSide } from "./adjacentRows";
 import type { Command, Group, Tab } from "./Ribbon";
 import { containerPlacement } from "./containerPlacement";
-import { addMenu, addItem } from "./menus";
 import type { IconName } from "./icons";
 import type { Panel } from "./panelCatalog";
 import { ready } from "./ready";
@@ -66,6 +65,7 @@ export type { Panel };
 export type TabContext = {
   homeCapabilities?: { name: string; capabilities?: readonly CapabilityEntry[] | null };
   doc: Doc;
+  latestDoc?: () => Doc | null;
   page: Page | undefined;
   selected: string;
   select: (path: string) => void;
@@ -523,11 +523,13 @@ function headerNavigationCmd(ctx: TabContext): Command {
     id: "add-header-menu", label: "Add header navigation", icon: "menu",
     keywords: "menu navigation header links pages dropdown",
     disabled: h ? undefined : "This design has no header",
-    run: () => {
+    run: async () => {
       if (!h) return;
       let doc = ctx.doc;
       let menuId = doc.menus?.[0]?.id;
       if (!menuId) {
+        const { addMenu, addItem } = await import("./menus");
+        if (ctx.latestDoc && ctx.latestDoc() !== doc) return;
         const name = primaryLanguage(doc).toLowerCase().startsWith("fr") ? "Navigation principale" : "Main navigation";
         const newMenu = addMenu(doc, name);
         doc = newMenu.doc;
@@ -927,7 +929,7 @@ function elementGroups(ctx: TabContext): Group[] {
     },
     {
       label: "Lists and quotes",
-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "quote", "quote"), {
+      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "quote", "quote"), {
         id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
       }],

@@ -543,14 +543,14 @@ it("opens the menu from the active header for submenu editing", () => {
 });
 
 
-it("adds a populated first navigation to a blank site's visible header", () => {
+it("adds a populated first navigation to a blank site's visible header", async () => {
   const doc: Doc = JSON.parse(blankJSON);
   doc.pages!.push({ id: "work", slug: "work", title: "Projects", status: "publish", nodes: [] },
     { id: "hidden", slug: "hidden", title: "Draft", status: "draft", nodes: [] });
   const edit = vi.fn();
   const add = regionCommand({ ...context(doc), edit }, "add-header-menu");
   expect(add.disabled).toBeUndefined();
-  add.run?.();
+  await add.run?.();
   const [next, path] = edit.mock.calls[0];
   expect(path).toMatch(/^part:header\//);
   expect(getNode(next, path)?.type).toBe("menu");

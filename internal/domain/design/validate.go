@@ -360,6 +360,12 @@ func (v *validator) node(path string, n Node, sc scope) {
 			}
 		}
 	}
+	if n.isDescriptionNode() && v.doc.Schema < DescriptionListSchemaVersion {
+		v.add(path, "description list requires schema %d", DescriptionListSchemaVersion)
+	}
+	if n.Type == NodeDescriptionItem && (len(n.Children) != 1 || n.Children[0].Type != NodeParagraph) {
+		v.add(path, "a description pair requires one explanation paragraph")
+	}
 	if (n.FeatureListWanted() || n.HasFeatureState()) && v.doc.Schema < FeatureListSchemaVersion {
 		v.add(path, "feature availability requires schema %d", FeatureListSchemaVersion)
 	}

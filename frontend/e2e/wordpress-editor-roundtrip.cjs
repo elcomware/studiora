@@ -354,6 +354,15 @@ assert.match(postID, /^\d+$/);
         }), { direction: "column", gap: "18px", text: ["Spanned native lead", middle, "Spanned native tail"], distance: [18,18] });
       }
     };
+    const assertNativeDescriptions = async (last) => {
+      const list=visitor.locator("#fresh-description-list.wp-block-group");
+      await list.waitFor({state:"visible"});
+      const rows=list.locator(":scope > .studiora-definition-row");
+      assert.equal(await rows.count(),2);
+      assert.deepEqual(await rows.locator(":scope > p").allTextContents(),["Service hours","See the full hours","Response time",last]);
+      const url=new URL(await rows.getByRole("link",{name:"full hours"}).evaluate(a=>a.href)), where=new URL(visitor.url());
+      assert.deepEqual([url.origin,url.pathname,url.search,url.hash],[where.origin,where.pathname,where.search,"#fresh-description-list"]);
+    };
     const assertNativeFeatureStates = async (last) => {
       const list=visitor.locator("#fresh-feature-availability.wp-block-list");
       await list.waitFor({state:"visible"});
@@ -427,6 +436,7 @@ assert.match(postID, /^\d+$/);
     await assertFollowGridFallback("Nested native price");
     await assertOneItemMarker("Native marked reporting");
     await assertNativeFeatureStates("Historical backup");
+    await assertNativeDescriptions("Two working days");
     const page = await browser.newPage();
     await page.goto(new URL("/wp-login.php", baseURL).href);
     await page.locator("#user_login").fill("admin");
@@ -607,6 +617,16 @@ assert.match(postID, /^\d+$/);
         throw Error("Grid-span fallback did not import exactly three native editable stacked Groups");
       }
       actions.updateBlockAttributes(spans[1].innerBlocks[0].clientId, { content: rich("Edited spanned native middle") });
+      const description=store.getBlocks().find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
+      const descriptionPairs=description?.innerBlocks ?? [];
+      if(!description?.isValid || descriptionPairs.length!==2 ||
+         descriptionPairs.some(pair=>pair.name!=="core/group" || !pair.isValid || pair.innerBlocks.length!==2 ||
+           pair.innerBlocks.some(child=>child.name!=="core/paragraph" || !child.isValid)) ||
+         html(descriptionPairs[0].innerBlocks[0].attributes.content)!=="<strong>Service hours</strong>" ||
+         !html(descriptionPairs[0].innerBlocks[1].attributes.content).includes("#fresh-description-list")){
+        throw Error("Description list does not use native editable pairs with preserved terms and link");
+      }
+      actions.updateBlockAttributes(descriptionPairs[1].innerBlocks[1].clientId,{content:rich("Edited response time")});
       const featRoot=store.getBlocks().find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
       const stateItems=featRoot?.innerBlocks ?? [];
       const expectedStates=["Included","Not included","Partly included"];
@@ -927,6 +947,14 @@ assert.match(postID, /^\d+$/);
           return { valid: Boolean(row?.isValid && cells.length === 3 && cells.every(cell => cell.isValid && cell.name === "core/column")),
             widths: cells.map(cell => cell.attributes.width), contents: cells.map(cell => cell.innerBlocks.map(child => html(child.attributes.content))) };
         })(),
+        descriptions: (() => {
+          const list=blocks.find(b=>b.name==="core/group" && b.attributes.anchor==="fresh-description-list");
+          const [a,b]=list?.innerBlocks ?? [];
+          return {valid:Boolean(list?.isValid && list.innerBlocks.length===2 && [a,b].every(pair=>pair?.isValid &&
+               pair.name==="core/group" && pair.innerBlocks.length===2 && pair.innerBlocks.every(i=>i.isValid && i.name==="core/paragraph")) &&
+               html(a.innerBlocks[1].attributes.content).includes("#fresh-description-list")),
+            term:html(a?.innerBlocks[0]?.attributes.content), edited:html(b?.innerBlocks[1]?.attributes.content)};
+        })(),
         featureStates: (() => {
           const list=blocks.find(b=>b.name==="core/list" && b.attributes.anchor==="fresh-feature-availability");
           const [a,b,c]=list?.innerBlocks ?? [];
@@ -1034,6 +1062,7 @@ assert.match(postID, /^\d+$/);
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
+      descriptions: { valid:true, term:"<strong>Service hours</strong>", edited:"Edited response time" },
       featureStates: { valid:true, rendered:["Included: Priority support","Not included: Express delivery details","Partly included: Edited historical backup"], detail:"Separate native detail" },
       itemMarker: { valid: true, nested: "Native marked nested detail", last: "Edited native marked reporting" },
       followGrid: { valid: true, bodies: ["Nested native title", "Edited nested native price"] },
@@ -1092,6 +1121,8 @@ assert.match(postID, /^\d+$/);
     await assertFollowGridFallback("Edited nested native price");
     await assertOneItemMarker("Edited native marked reporting");
     await assertNativeFeatureStates("Edited historical backup");
+    await assertNativeDescriptions("Edited response time");
+    console.log("Stock WordPress kept each description as a native editable term/explanation pair through save.");
     console.log("Stock WordPress kept readable availability, native nesting and the article edit before and after editor save.");
     console.log("Stock WordPress kept one native list-item marker with its link and nesting before and after editor save.");
     console.log("Stock WordPress kept the nested grid as an editable independent stack before and after editor save.");
