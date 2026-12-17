@@ -635,6 +635,19 @@ Static HTML and WordPress/WooCommerce keep the native List Item with the
 single override class; the Drupal theme reports the authored-page omission.
 A project that has used the option stays on schema 5 when it is cleared.
 
+Schema 6 adds `featureList: "true"` on a List and optional `featureState`
+(`included`, `excluded`, `partial`) on each List Item. A feature list
+uses readable text in the authored page language in addition to a
+decorative shape. The label is not part of stored author copy or the
+editable canvas text; use the Availability control to change it.
+Numbered and inline display make feature intent dormant but do not
+remove it; ordinary item markers remain dormant while feature mode is
+active. An undefined state adds no label, and does not imply included
+or excluded. Exported WordPress/WooCommerce retain the status as text
+inside a normal editable List Item; the native editor edits the label as
+text, not a Studiora Availability control. Drupal installs a theme only.
+
+
 
 A List still contains only List Item children. A List Item may additionally
 contain one or more List nodes, rendered after that item's own rich text and

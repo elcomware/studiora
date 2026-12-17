@@ -57,7 +57,7 @@ func (w *blockWriter) list(n design.Node) {
 			continue
 		}
 		a := map[string]any{}
-		marker := stylecss.ListItemMarkerClass(n, c)
+		marker := strings.TrimSpace(join(stylecss.ListItemMarkerClass(n, c), stylecss.FeatureStateClass(n, c)))
 		if marker != "" {
 			a["className"] = marker
 		}
@@ -65,10 +65,16 @@ func (w *blockWriter) list(n design.Node) {
 		id := blockAnchor(c.Prop("anchor"), a)
 		w.open("list-item", a)
 		if cc != "" {
-			w.raw(`<li class="` + cc + `"` + id + `>` + richText(c))
+			w.raw(`<li class="` + cc + `"` + id + `>`)
 		} else {
-			w.raw(`<li` + id + `>` + richText(c))
+			w.raw(`<li` + id + `>`)
 		}
+		if n.FeatureListActive() {
+			if label := c.FeatureStatusText(w.language); label != "" {
+				w.raw("<strong>" + esc(label) + "</strong>: ")
+			}
+		}
+		w.raw(richText(c))
 		if len(c.Children) > 0 {
 			w.nodes(c.Children)
 		}

@@ -134,6 +134,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 	locales := newLocalePlan(src)
 	for order, p := range src.Design.Pages {
 		w := writer()
+		w.language = src.Design.PageLanguage(p)
 		w.nodes(p.Nodes)
 		status := "publish"
 		if p.Status == design.PageDraft {

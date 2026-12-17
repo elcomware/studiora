@@ -87,7 +87,7 @@ func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, src
 			return
 		}
 	}
-	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns}
+	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns, language: w.language}
 	srcs := make([]string, len(values))
 	php := map[string]string{}
 	names := []string{}
