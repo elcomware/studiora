@@ -53,3 +53,12 @@ it("keeps custom spacing at all breakpoints for spacer-to-spacer replacements on
   const line = retainDividerStyle(dividerNode(dividerRecipes[0], false), before);
   expect(line.props).toEqual({ dividerKind: "line", dividerStyle: "solid", marginTop: "1rem" });
 });
+
+it("retains legacy height and explicit per-device heights when replacing a shape", () => {
+  const wave = dividerNode(dividerRecipes.find(item => item.id === "shapes-wave")!, false);
+  const arch = dividerNode(dividerRecipes.find(item => item.id === "shapes-arch")!, false);
+  expect(retainDividerStyle(arch, { ...wave, props: { ...wave.props, boxHeight: "48px",
+    "boxHeight@desktop": "109px", "boxHeight@tablet": "73px", "boxHeight@mobile": "33px" } }).props)
+    .toMatchObject({ dividerShape: "arch", boxHeight: "48px",
+      "boxHeight@desktop": "109px", "boxHeight@tablet": "73px", "boxHeight@mobile": "33px" });
+});
