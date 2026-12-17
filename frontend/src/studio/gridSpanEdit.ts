@@ -2,6 +2,8 @@ import { formatPath, getNode, parsePath, updateNode, type DNode, type Doc } from
 import { gridFootprint, readGridPlacement, vacantGridCell } from "./gridPlacement";
 import type { GridSize } from "./gridShape";
 
+export type GridSpanRequest = { path: string; grid: DNode; anchor: number; initial?: GridSize };
+
 type Move = { from: number; to: number };
 type Rejected = { ok: false; reason: "invalid" | "blocked" | "unchanged" | "stale" };
 type Plan = Rejected | { ok: true; node: DNode; moves: Move[] };

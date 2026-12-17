@@ -1,9 +1,9 @@
 import { useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import type { DNode, Doc } from "./doc";
+import type { Doc } from "./doc";
 import { getNode } from "./doc";
 import { gridDimension, gridSizeOf } from "./gridShape";
-import { applyGridSpanEdit, planGridSpanEdit } from "./gridSpanEdit";
+import { applyGridSpanEdit, planGridSpanEdit, type GridSpanRequest } from "./gridSpanEdit";
 import { ToolDialog } from "./ToolDialog";
 
 const strings = {
@@ -33,16 +33,16 @@ const strings = {
   },
 };
 
-export default function GridSpanDialog({ doc, path, grid, anchor, latest, onApply, onClose }: {
-  doc: Doc; path: string; grid: DNode; anchor: number; latest: () => Doc | null;
+export default function GridSpanDialog({ doc, path, grid, anchor, initial, latest, onApply, onClose }: {
+  doc: Doc; latest: () => Doc | null;
   onApply: (next: Doc, selection: string) => void; onClose: () => void;
-}) {
+} & GridSpanRequest) {
   const { locale, text, number } = useText();
   const copy = strings[locale] ?? strings.en;
   const size = gridSizeOf(grid)!;
   const props = grid.children?.[anchor]?.props;
-  const [columns, setColumns] = useState(props?.gridColumnSpan || "1");
-  const [rows, setRows] = useState(props?.gridRowSpan || "1");
+  const [columns, setColumns] = useState(initial ? String(initial.columns) : props?.gridColumnSpan || "1");
+  const [rows, setRows] = useState(initial ? String(initial.rows) : props?.gridRowSpan || "1");
   const [failed, setFailed] = useState(false);
   const id = useId();
   const c = gridDimension(columns), r = gridDimension(rows);
