@@ -929,7 +929,7 @@ function elementGroups(ctx: TabContext): Group[] {
     },
     {
       label: "Lists and quotes",
-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "quote", "quote"), {
+      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
         id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
       }],

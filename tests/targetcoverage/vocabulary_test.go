@@ -131,6 +131,11 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			[]string{`<p class="copyright">© 2031 Vocabulary holder</p>`},
 			[]string{"<!-- wp:paragraph ", `<p class="copyright">© 2031 Vocabulary holder</p>`},
 		},
+		design.NodeDownloadList: {
+			design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["vocabulary-map.png"]`}},
+			[]string{`<ul class="studiora-download-list"`, `href="downloads/vocabulary-map.png" download`, "PNG"},
+			[]string{"<!-- wp:list -->", "<!-- wp:list-item -->", `download="vocabulary-map.png"`, "PNG"},
+		},
 		design.NodeList: {
 			design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7"}, Children: []design.Node{item}},
 			[]string{`<ol class="list" start="7"`, "Vocabulary list item</li>"},
@@ -375,6 +380,10 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 						return
 					}
 					src := vocabularySource(t)
+					if kind == design.NodeDownloadList {
+						src.Live = false // attachments belong to portable content, not live guest previews
+						src.DownloadMetadata = map[string]ports.MediaInfo{"vocabulary-map.png": {Size: 69}}
+					}
 					nodePath := placeVocabulary(src.Design, sample.node)
 					*src.Design = src.Design.ForWrite()
 					out := compile(t, target, src)

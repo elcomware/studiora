@@ -191,6 +191,9 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
 		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
 			return src, err
 		}
+		if src.DownloadMetadata, err = s.downloadMetadata(ctx, l, active); err != nil {
+			return src, err
+		}
 		return src, nil
 	}
 	files, err := s.Store.ReadTree(ctx, l.Plugin())
@@ -401,10 +404,7 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	inExports := out == layout.Exports()
 	for _, b := range bundles {
 		b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
-			if rendition, ok := strings.CutPrefix(name, export.ResponsiveMediaPrefix); ok {
-				return s.Store.OpenResponsiveCache(ctx, layout, rendition)
-			}
-			return s.Store.OpenMedia(ctx, layout, name)
+			return s.openSourceMedia(ctx, layout, src, name)
 		}
 		if opt.Folder {
 			dest, n, err := s.Archiver.Folder(ctx, b, out, inExports)
@@ -470,7 +470,7 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 		Files: map[string][]byte{},
 		Media: map[string]export.MediaRef{},
 		OpenMedia: func(ctx context.Context, name string) (io.ReadCloser, error) {
-			return s.Store.OpenMedia(ctx, layout, name)
+			return s.openSourceMedia(ctx, layout, src, name)
 		},
 	}
 	for _, b := range bundles {

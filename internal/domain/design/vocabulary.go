@@ -26,8 +26,9 @@ const (
 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
 	// Content, batch S3
-	NodeList            NodeType = "list"      // children must be list-item nodes; props: ordered, start, marker
-	NodeListItem        NodeType = "list-item" // props: text, rich
+	NodeList            NodeType = "list"          // children must be list-item nodes; props: ordered, start, marker
+	NodeListItem        NodeType = "list-item"     // props: text, rich
+	NodeDownloadList    NodeType = "download-list" // props: downloadSelection
 	NodeDescriptionList NodeType = "description-list"
 	NodeDescriptionItem NodeType = "description-item"
 	NodeDetails         NodeType = "details"    // native disclosure; props: summary, open; children: content
@@ -158,7 +159,8 @@ var Vocabulary = map[NodeType]Spec{
 	NodeCopyright: {Props: []string{"holder", "from"}},
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}},
 		Children: NodeListItem},
-	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
+	NodeDownloadList: {Props: []string{"downloadSelection"}},
 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
 	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,

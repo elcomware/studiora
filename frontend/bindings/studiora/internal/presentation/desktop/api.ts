@@ -36,6 +36,13 @@ export function AddAsset(dir: string, name: string, data: string | null): $Cance
 }
 
 /**
+ * AddDownloadFile stores a validated private file without selecting it for publication.
+ */
+export function AddDownloadFile(dir: string, name: string, data: string | null): $CancellablePromise<studio$0.DownloadFile> {
+    return $Call.ByID(2347731881, dir, name, data);
+}
+
+/**
  * Assets lists the project's images (design/assets).
  */
 export function Assets(dir: string): $CancellablePromise<studio$0.Asset[] | null> {
@@ -80,6 +87,13 @@ export function Create(req: projects$0.CreateRequest): $CancellablePromise<proje
  */
 export function DeleteVersion(dir: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(202840853, dir, id);
+}
+
+/**
+ * DownloadFiles lists stored candidates, separate from the ordinary asset library.
+ */
+export function DownloadFiles(dir: string): $CancellablePromise<studio$0.DownloadFile[] | null> {
+    return $Call.ByID(3467786319, dir);
 }
 
 export function ExportAs(dir: string, target: string): $CancellablePromise<studio$0.ExportResult> {

@@ -1,0 +1,8 @@
+.download-picker-toolbar button { display: inline-flex; align-items: center; gap: .35rem; }
+.download-picker-rows { display: grid; list-style: none; margin: 0; padding: 0; gap: .35rem; }
+.download-picker-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-inline-size: 0; }
+.download-picker-choice { display: flex; align-items: center; min-inline-size: 0; gap: .45rem; cursor: pointer; }
+.download-picker-choice > span { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.download-picker-choice > input, .download-picker-choice > svg { flex: none; }
+.download-picker-order { display: flex; flex: none; gap: .2rem; }
+.download-picker-order button { min-inline-size: 1.9rem; padding-inline: .28rem; }

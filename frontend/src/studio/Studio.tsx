@@ -1699,6 +1699,7 @@ export function Studio(props: StudioProps) {
               <Suspense fallback={<p className="muted" role="status">{text("project.loading")}</p>}>
               <NodeInspector
                 key={selected}
+                projectDir={props.dir}
                 doc={doc}
                 path={selected}
                 onCanvasText={() => canvasText.current?.(selected)}

@@ -48,7 +48,7 @@ const isVideo = (a: Asset) => a.kind === "video";
 const sharingImage = (name: string) => /\.(?:png|jpe?g|webp)$/i.test(name);
 
 // readBase64 reads a file as base64, the form JSON carries bytes in.
-function readBase64(file: File): Promise<string> {
+export function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));

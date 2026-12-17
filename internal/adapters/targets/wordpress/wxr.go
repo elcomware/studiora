@@ -124,6 +124,35 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		i := add(strings.TrimSuffix(name, path.Ext(name)), name, fileURL, "attachment", "inherit", "")
 		i.Attachment = fileURL
 	}
+	ordinaryAttachments := len(entries)
+	type portableDownload struct{ name, alias, url string }
+	downloads := []portableDownload{}
+	downloadURLs := map[string]string{}
+	usedNames := map[string]bool{}
+	for name := range mediaURLs {
+		usedNames[name] = true
+	}
+	missingDownload := ""
+	registerDownload := func(name string) string {
+		if found := downloadURLs[name]; found != "" {
+			return found
+		}
+		if _, ok := src.DownloadInfo(name); !ok {
+			if missingDownload == "" {
+				missingDownload = name
+			}
+			return ""
+		}
+		alias := "download-" + name
+		for n := 2; usedNames[alias]; n++ {
+			alias = fmt.Sprintf("download-%d-%s", n, name)
+		}
+		usedNames[alias] = true
+		url := portableOrigin + "/media/" + alias
+		downloadURLs[name] = url
+		downloads = append(downloads, portableDownload{name, alias, url})
+		return url
+	}
 	writer := func() *blockWriter {
 		w := newBlockWriter(src)
 		w.siteURL = portableOrigin
@@ -135,6 +164,10 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 	for order, p := range src.Design.Pages {
 		w := writer()
 		w.language = src.Design.PageLanguage(p)
+		if p.Status == design.PagePublished {
+			w.downloadSource = &src
+			w.downloadURL = registerDownload
+		}
 		w.nodes(p.Nodes)
 		status := "publish"
 		if p.Status == design.PageDraft {
@@ -159,6 +192,24 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		add(m.Name, m.ID, portableOrigin, "wp_navigation", "publish", w.b.String())
 	}
 
+	if missingDownload != "" {
+		return export.Bundle{}, fmt.Errorf("portable content: selected download %q is missing", missingDownload)
+	}
+	if len(downloads) != 0 {
+		firstDownload := len(entries)
+		for _, item := range downloads {
+			src.ShipDownload(&bundle, path.Join(root, "media", item.alias), item.name)
+			i := add(strings.TrimSuffix(item.name, path.Ext(item.name)), item.alias, item.url, "attachment", "inherit", "")
+			i.Attachment = item.url
+		}
+		// Put the new media before the pages that use it without renumbering other records.
+		reordered := make([]wxrItem, 0, len(entries))
+		reordered = append(reordered, entries[:ordinaryAttachments]...)
+		reordered = append(reordered, entries[firstDownload:]...)
+		reordered = append(reordered, entries[ordinaryAttachments:firstDownload]...)
+		entries = reordered
+	}
+
 	language := "en"
 	if src.Design.Site != nil && src.Design.Site.Language != "" {
 		language = src.Design.Site.Language
@@ -179,7 +230,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 		return export.Bundle{}, fmt.Errorf("WordPress content: %w", err)
 	}
 	files[path.Join(root, "content.xml")] = append(append([]byte(xml.Header), raw...), '\n')
-	readme := portableInstructions(front, omitted, len(mediaURLs) != 0)
+	readme := portableInstructions(front, omitted, len(mediaURLs) != 0 || len(downloads) != 0)
 	if locales != nil {
 		if err := locales.write(root, files); err != nil {
 			return export.Bundle{}, fmt.Errorf("WordPress page languages: %w", err)

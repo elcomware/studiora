@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -444,5 +445,33 @@ func TestOpenExportFolderOnlyUsesAnActualNativeExport(t *testing.T) {
 	a.Browser = false
 	if err := a.OpenExportFolder(dir, result.Folder); err != nil || len(ui.folders) != 1 || ui.folders[0] != result.Folder {
 		t.Fatalf("expected one native folder action on the export destination: %v %v", err, ui.folders)
+	}
+}
+
+func TestManagedDownloadThroughAPIIsNotAnOrdinaryPreviewAsset(t *testing.T) {
+	a, _ := newAPI()
+	dir := create(t, a)
+	project, err := a.LoadWorkspace(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNw7wgBAAI9ASRwZc/nAAAAAElFTkSuQmCC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := a.AddDownloadFile(ctx, dir, "Proof.png", valid)
+	if err != nil || file.Name != "proof.png" {
+		t.Fatalf("download candidate: %+v %v", file, err)
+	}
+	list, err := a.DownloadFiles(ctx, dir)
+	if err != nil || len(list) != 1 || list[0].Size != int64(len(valid)) {
+		t.Fatalf("download inventory: %+v %v", list, err)
+	}
+	for _, route := range []string{"downloads/proof.png", "assets/proof.png"} {
+		rec := httptest.NewRecorder()
+		PreviewHandler{Studio: a.Studio}.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, PreviewURL(project.Manifest.ID, route), nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("private file route %s served %d", route, rec.Code)
+		}
 	}
 }

@@ -76,6 +76,10 @@ func fileParent(rootDir, name string, create bool) (*os.Root, string, error) {
 // Filesystems without hard links fail without writing a partial destination
 // or falling back to a rename that could replace an unrelated file.
 func (s *Store) WriteFile(ctx context.Context, rootDir, name string, data []byte) error {
+	return writeNewFile(ctx, rootDir, name, data, 0644)
+}
+
+func writeNewFile(ctx context.Context, rootDir, name string, data []byte, mode fs.FileMode) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -94,7 +98,7 @@ func (s *Store) WriteFile(ctx context.Context, rootDir, name string, data []byte
 	if _, err := f.Write(data); err != nil {
 		return err
 	}
-	if err := f.Chmod(0644); err != nil {
+	if err := f.Chmod(mode); err != nil {
 		return err
 	}
 	if err := f.Sync(); err != nil {

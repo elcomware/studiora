@@ -707,3 +707,28 @@ store a typed numbering style, start and reversal without a script;
 unordered lists may retain numbering preferences without rendering them.
 WordPress/WooCommerce use nested editable core List/List Item blocks,
 including native numbering; Drupal reports the authored list as omitted.
+
+### Explicit download lists (schema 10)
+
+The typed `download-list` node is a leaf and stores an ordered JSON array
+string as `downloadSelection`. An absent or empty selection publishes
+nothing. Each choice is a canonical flat key for the separate project's
+`design/downloads` catalog; it is not an ordinary asset, URL, folder
+selector, wildcard or path. This slice accepts PNG and JPEG only.
+Existing designs and regular asset exports keep their behavior. Schema
+10 is retained after first use even if the last list is removed.
+
+Static export attaches only selections actually rendered on included
+pages or used layout regions, and supplies native links to the emitted
+files. A canvas only shows selected metadata, never a downloadable public
+URL. Portable WordPress and WooCommerce content creates collision-safe
+attachments for selections on published pages only, with native List
+Items and their upload URLs. Draft-only entries, WordPress theme regions
+and live previews do not install their selected files. Other adapters
+report limitations separately. Metadata comes from the project file's
+snapshot; it is not the publication timestamp or the archive member date,
+and changes in an installed CMS do not update the Studiora project.
+
+The storage boundary refuses links, verifies the captured file metadata,
+validates each bounded selected raster before publication, and does not
+make public a file merely because it was uploaded.

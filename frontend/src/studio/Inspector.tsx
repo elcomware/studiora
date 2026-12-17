@@ -59,8 +59,10 @@ import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+const DownloadPicker = lazy(() => import("./DownloadPicker"));
 
 export function NodeInspector(props: {
+  projectDir: string;
   doc: Doc;
   path: string;
   onCanvasText: () => void;
@@ -89,6 +91,7 @@ export function NodeInspector(props: {
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
+  const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
@@ -367,6 +370,18 @@ export function NodeInspector(props: {
           </div>
         )}
         {contentFields.map(renderField)}
+        {node.type === "download-list" && <div className="field compact">
+          <p className="muted small">{caption("Choose which project files appear in this list.")}</p>
+          <button type="button" onClick={() => {
+            const raw = node.props?.downloadSelection ?? "";
+            let names: string[] = [];
+            try {
+              const saved = JSON.parse(raw || "[]");
+              if (Array.isArray(saved)) names = saved.filter((name): name is string => typeof name === "string");
+            } catch { /* The backend only saves arrays; let the author repair legacy/invalid local state. */ }
+            setDownloadRequest({ raw, names });
+          }}><Icon name="export" size={15} /> {caption("Choose downloads")}</button>
+        </div>}
         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
         {node.type === "list-item" && parent?.type === "list" && <>
           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
@@ -388,8 +403,19 @@ export function NodeInspector(props: {
             )}
           </>
         )}
-        {s?.fields.length === 0 && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
+        {s?.fields.length === 0 && node.type !== "download-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
+      {downloadRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
+        <DownloadPicker dir={props.projectDir} initial={downloadRequest.names} onClose={() => setDownloadRequest(undefined)}
+          onApply={(names) => {
+            const current = props.latestDoc(), target = current && getNode(current, path);
+            if (!current || target?.type !== "download-list" || (target.props?.downloadSelection ?? "") !== downloadRequest.raw) return false;
+            const next = names.length ? JSON.stringify(names) : "";
+            if (next !== downloadRequest.raw) props.onChange(setProp(current, path, "downloadSelection", next), path);
+            setDownloadRequest(undefined);
+            return true;
+          }} />
+      </Suspense>}
       {spanRequest && <Suspense fallback={null}>
         <GridSpanDialog doc={doc} {...spanRequest} latest={props.latestDoc} onApply={props.onChange}
           onClose={() => setSpanRequest(undefined)} />

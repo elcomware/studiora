@@ -424,6 +424,13 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if src := n.Prop("src"); !MissingMedia(src) && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
 			v.add(path, "image src must be a safe URL or a file under assets/")
 		}
+	case NodeDownloadList:
+		if v.doc.Schema < DownloadListSchemaVersion {
+			v.add(path, "download list requires schema %d", DownloadListSchemaVersion)
+		}
+		if _, err := n.DownloadSelection(); err != nil {
+			v.add(path, "%v", err)
+		}
 	case NodeList:
 		if color := n.Prop("markerColor"); color != "" {
 			if _, ok := v.doc.Tokens.Color(color); !ok {

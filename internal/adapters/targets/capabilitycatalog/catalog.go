@@ -19,6 +19,7 @@ func Nodes(support ports.CapabilitySupport, note string) []ports.Capability {
 		"node.details",
 		"node.description-list",
 		"node.description-item",
+		"node.download-list",
 		"node.embed",
 		"node.group",
 		"node.heading",
