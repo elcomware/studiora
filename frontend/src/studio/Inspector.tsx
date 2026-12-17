@@ -28,6 +28,7 @@ import { Icon } from "./icons";
 import { describeStructureNode } from "./structureDescription";
 import { PropertySection } from "./PropertySection";
 import { ListTypeConversion } from "./ListTypeConversion";
+import { ListSort } from "./ListSort";
 import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
 import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
@@ -364,9 +365,12 @@ export function NodeInspector(props: {
           </div>
         )}
         {contentFields.map(renderField)}
-        {node.type === "list-item" && parent?.type === "list" &&
+        {node.type === "list-item" && parent?.type === "list" && <>
           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
-            latestDoc={props.latestDoc} onChange={props.onChange} />}
+            latestDoc={props.latestDoc} onChange={props.onChange} />
+          <ListSort key={`sort:${path}`} path={parentPath} list={parent} item={index} doc={doc}
+            latestDoc={props.latestDoc} onChange={props.onChange} />
+        </>}
         {!ready.boxStyles && columnControls}
         {ready.s6b && (
           <>
