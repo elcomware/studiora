@@ -92,6 +92,16 @@ assert.match(postID, /^\d+$/);
         cells.map(cell => [cell.style.flexBasis, cell.textContent.trim()]));
       assert.deepEqual(columns, [["25%", "Unchanged native neighbour"], ["46%", firstText], ["29%", "Second locally resized column"]]);
     };
+    const movedRowsExpected = text => [
+      [["50%", "Source first stayed"], ["50%", "Source last stayed"]],
+      [["25%", "Target unchanged before"], ["25%", text], ["25%", "Target donor copy"], ["25%", "Target unchanged after"]],
+    ];
+    const assertMovedRows = async text => {
+      const rows = visitor.locator("#fresh-moved-source.wp-block-columns, #fresh-moved-target.wp-block-columns");
+      await rows.nth(1).waitFor({ state: "visible" });
+      const actual = await rows.evaluateAll(nodes => nodes.map(node => [...node.children].map(cell => [cell.style.flexBasis, cell.textContent.trim()])));
+      assert.deepEqual(actual, movedRowsExpected(text));
+    };
     const assertNativeFadeRule = async () => {
       const fade = visitor.locator("hr#fresh-fade-rule.divider-style-fade");
       await fade.waitFor({state: "visible"});
@@ -122,6 +132,7 @@ assert.match(postID, /^\d+$/);
     await assertInsertedColumn("After empty native column");
     await assertAdjacentRows("Original left row content");
     await assertResizedPair("First locally resized column");
+    await assertMovedRows("Moved native column copy");
     await assertNativeFadeRule();
     await assertStackedGridSpacing("First native grid cell body");
     const page = await browser.newPage();
@@ -293,6 +304,14 @@ assert.match(postID, /^\d+$/);
         throw Error("Resized pair and its unchanged neighbour did not import as valid native Columns widths");
       }
       actions.updateBlockAttributes(resizedCells[1].innerBlocks[0].clientId, { content: rich("Edited first resized column") });
+      const movedRows = ["fresh-moved-source", "fresh-moved-target"].map(anchor =>
+        store.getBlocks().find(b => b.name === "core/columns" && b.attributes.anchor === anchor));
+      if (!movedRows.every((row, rowIndex) => row?.isValid && row.innerBlocks.length === [2, 4][rowIndex] &&
+        row.innerBlocks.every(cell => cell.name === "core/column" && cell.isValid &&
+          cell.attributes.width === ["50%", "25%"][rowIndex] && cell.innerBlocks[0]?.name === "core/paragraph" &&
+          cell.innerBlocks[0].isValid))) throw Error("Moved column rows were not native, editable and width-preserving");
+      actions.updateBlockAttributes(movedRows[1].innerBlocks[1].innerBlocks[0].clientId, { content: rich("Edited moved native column copy") });
+
 
 
 
@@ -355,6 +374,12 @@ assert.match(postID, /^\d+$/);
             words: [html(parent?.attributes.content).replace(/\n$/, ""), ...[first, second, following].map(b => html(b?.attributes.content))],
             numbering: [inner?.attributes.ordered, inner?.attributes.start, inner?.attributes.reversed, inner?.attributes.type] };
         })(),
+        movedRows: ["fresh-moved-source", "fresh-moved-target"].map(anchor => {
+          const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === anchor);
+          return { valid: Boolean(row?.isValid && row.innerBlocks.every(cell =>
+            cell.name === "core/column" && cell.isValid && cell.innerBlocks[0]?.name === "core/paragraph" && cell.innerBlocks[0].isValid)),
+            cells: (row?.innerBlocks ?? []).map(cell => [cell.attributes.width, html(cell.innerBlocks[0]?.attributes.content)]) };
+        }),
         resizedPair: (() => {
           const row = blocks.find(b => b.name === "core/columns" && b.attributes.anchor === "fresh-resized-column-pair");
           const cells = row?.innerBlocks ?? [];
@@ -421,6 +446,7 @@ assert.match(postID, /^\d+$/);
       sectionTitle: "Edited native section title", sectionAnswer: "Edited native section answer.", extra: "Independent authored block.",
       heroTitle: "Edited native hero form", slideTitle: "Edited hero second feature",
       dividers: { valid: true, caption: "Edited native divider caption" },
+      movedRows: movedRowsExpected("Edited moved native column copy").map(cells => ({ valid: true, cells })),
       resizedPair: { valid: true, widths: ["25%", "46%", "29%"], copy: ["Unchanged native neighbour", "Edited first resized column", "Second locally resized column"] },
       addedRow: { valid: true, anchors: ["fresh-adjacent-original-row", ""], contents: [[["Edited left row content"], ["Original right row content"]], [[], []]] },
       addedColumn: { valid: true, widths: ["37.5%", "37.5%", "25%"], contents: [["Before empty native column"], [], ["Edited after empty native column"]] },
@@ -438,6 +464,8 @@ assert.match(postID, /^\d+$/);
     await assertInsertedColumn("Edited after empty native column");
     await assertAdjacentRows("Edited left row content");
     await assertResizedPair("Edited first resized column");
+    await assertMovedRows("Edited moved native column copy");
+    console.log("Stock WordPress kept the moved native column, both rows and authored widths before and after save.");
     console.log("Stock WordPress kept the resized native column pair and the unchanged neighbouring width before and after save.");
     console.log("Stock WordPress kept the adjacent rows in one native vertical Group, with the original anchor, wide width and two empty cells, before and after save.");
     console.log("Stock WordPress kept the inserted empty native Column, its neighbours and their widths before and after save.");

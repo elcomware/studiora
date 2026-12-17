@@ -255,6 +255,16 @@ func portableContent(d *design.Document) []string {
 				{Type: design.NodeParagraph, Props: map[string]string{"text": "Second locally resized column"}},
 			}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-moved-source"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Source first stayed"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Source last stayed"}}}},
+		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-moved-target"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Target unchanged before"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Moved native column copy"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Target donor copy"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "25%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Target unchanged after"}}}},
+		}},
 		design.Node{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "sectionCategory": "faq", "sectionFrame": "editorial",
 		}, Children: []design.Node{
