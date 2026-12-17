@@ -1,0 +1,1773 @@
+diff --git a/docs/EXPORT-CAPABILITIES.md b/docs/EXPORT-CAPABILITIES.md
+index 3340d71..e5e65d9 100644
+--- a/docs/EXPORT-CAPABILITIES.md
++++ b/docs/EXPORT-CAPABILITIES.md
+@@ -23,6 +23,7 @@ Generated from the application registry. This describes the destination export,
+ | `node.description-item` | emulated | native | emulated | none |
+ | `node.description-list` | emulated | native | emulated | none |
+ | `node.details` | emulated | native | emulated | none |
++| `node.download-list` | emulated | native | emulated | none |
+ | `node.embed` | emulated | native | emulated | none |
+ | `node.group` | emulated | native | emulated | none |
+ | `node.heading` | native | native | native | none |
+diff --git a/docs/contracts/README.md b/docs/contracts/README.md
+index 0beb8eb..89cc360 100644
+--- a/docs/contracts/README.md
++++ b/docs/contracts/README.md
+@@ -707,3 +707,28 @@ store a typed numbering style, start and reversal without a script;
+ unordered lists may retain numbering preferences without rendering them.
+ WordPress/WooCommerce use nested editable core List/List Item blocks,
+ including native numbering; Drupal reports the authored list as omitted.
++
++### Explicit download lists (schema 10)
++
++The typed `download-list` node is a leaf and stores an ordered JSON array
++string as `downloadSelection`. An absent or empty selection publishes
++nothing. Each choice is a canonical flat key for the separate project's
++`design/downloads` catalog; it is not an ordinary asset, URL, folder
++selector, wildcard or path. This slice accepts PNG and JPEG only.
++Existing designs and regular asset exports keep their behavior. Schema
++10 is retained after first use even if the last list is removed.
++
++Static export attaches only selections actually rendered on included
++pages or used layout regions, and supplies native links to the emitted
++files. A canvas only shows selected metadata, never a downloadable public
++URL. Portable WordPress and WooCommerce content creates collision-safe
++attachments for selections on published pages only, with native List
++Items and their upload URLs. Draft-only entries, WordPress theme regions
++and live previews do not install their selected files. Other adapters
++report limitations separately. Metadata comes from the project file's
++snapshot; it is not the publication timestamp or the archive member date,
++and changes in an installed CMS do not update the Studiora project.
++
++The storage boundary refuses links, verifies the captured file metadata,
++validates each bounded selected raster before publication, and does not
++make public a file merely because it was uploaded.
+diff --git a/internal/adapters/fsstore/download_media.go b/internal/adapters/fsstore/download_media.go
+new file mode 100644
+index 0000000..ea3b0bb
+--- /dev/null
++++ b/internal/adapters/fsstore/download_media.go
+@@ -0,0 +1,147 @@
++package fsstore
++
++import (
++	"context"
++	"errors"
++	"io"
++	"io/fs"
++	"os"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++)
++
++// WriteDownloadMedia stores an already validated raster upload exclusively.
++// This never grants permission to include the file in a public export.
++func (s *Store) WriteDownloadMedia(ctx context.Context, l project.Layout, name string, data []byte) error {
++	if !design.DownloadFilename(name) {
++		return fs.ErrInvalid
++	}
++	return writeNewFile(ctx, l.Root, "design/downloads/"+name, data, 0600)
++}
++
++// ListDownloadMedia observes only the separate download directory. It never
++// enumerates ordinary design assets recursively or creates missing folders.
++// Names alone are not permission to publish or proof the content is valid.
++func (s *Store) ListDownloadMedia(ctx context.Context, l project.Layout) (map[string]ports.MediaInfo, error) {
++	if err := ctx.Err(); err != nil {
++		return nil, err
++	}
++	out := map[string]ports.MediaInfo{}
++	root, err := downloadMediaRoot(l)
++	if errors.Is(err, fs.ErrNotExist) {
++		return out, nil
++	}
++	if err != nil {
++		return nil, err
++	}
++	defer root.Close()
++	entries, err := fs.ReadDir(root.FS(), ".")
++	if err != nil {
++		return nil, err
++	}
++	for _, e := range entries {
++		if err := ctx.Err(); err != nil {
++			return nil, err
++		}
++		if !design.DownloadFilename(e.Name()) || !e.Type().IsRegular() {
++			continue
++		}
++		info, err := root.Lstat(e.Name())
++		if err != nil {
++			return nil, err
++		}
++		if info.Mode().IsRegular() {
++			out[e.Name()] = ports.MediaInfo{Size: info.Size(), Modified: info.ModTime()}
++		}
++	}
++	return out, nil
++}
++
++var errDownloadChanged = errors.New("the selected download changed while preparing the export")
++
++// OpenDownloadMedia opens a single explicitly requested regular file and
++// verifies the metadata seen by the caller. Its Close reports changes noted
++// during the stream. The caller must honor that error before publishing.
++func (s *Store) OpenDownloadMedia(ctx context.Context, l project.Layout, name string, expected ports.MediaInfo) (io.ReadCloser, error) {
++	if err := ctx.Err(); err != nil {
++		return nil, err
++	}
++	if !design.DownloadFilename(name) {
++		return nil, fs.ErrNotExist
++	}
++	root, err := downloadMediaRoot(l)
++	if err != nil {
++		return nil, err
++	}
++	release := true
++	defer func() {
++		if release {
++			_ = root.Close()
++		}
++	}()
++	before, err := root.Lstat(name)
++	if err != nil {
++		return nil, err
++	}
++	if !before.Mode().IsRegular() {
++		return nil, fs.ErrNotExist
++	}
++	if !matchesDownload(before, expected) {
++		return nil, errDownloadChanged
++	}
++	file, err := root.Open(name)
++	if err != nil {
++		return nil, err
++	}
++	opened, err := file.Stat()
++	if err != nil || !os.SameFile(before, opened) || !matchesDownload(opened, expected) {
++		_ = file.Close()
++		if err != nil {
++			return nil, err
++		}
++		return nil, errDownloadChanged
++	}
++	release = false
++	return &downloadReadCloser{file: file, root: root, name: name, before: before, expected: expected}, nil
++}
++
++func downloadMediaRoot(l project.Layout) (*os.Root, error) {
++	root, err := openTree(l.Root)
++	if err != nil {
++		return nil, err
++	}
++	defer root.Close()
++	design, err := realChildRoot(root, "design")
++	if err != nil {
++		return nil, err
++	}
++	defer design.Close()
++	return realChildRoot(design, "downloads")
++}
++
++func matchesDownload(info fs.FileInfo, expected ports.MediaInfo) bool {
++	return info.Mode().IsRegular() && info.Size() == expected.Size && info.ModTime().Equal(expected.Modified)
++}
++
++type downloadReadCloser struct {
++	file     *os.File
++	root     *os.Root
++	name     string
++	before   fs.FileInfo
++	expected ports.MediaInfo
++}
++
++func (r *downloadReadCloser) Read(dst []byte) (int, error) { return r.file.Read(dst) }
++
++func (r *downloadReadCloser) Close() error {
++	open, openErr := r.file.Stat()
++	path, pathErr := r.root.Lstat(r.name)
++	closed := errors.Join(r.file.Close(), r.root.Close())
++	if openErr != nil || pathErr != nil || !os.SameFile(open, r.before) || !os.SameFile(path, r.before) ||
++		!matchesDownload(open, r.expected) || !matchesDownload(path, r.expected) {
++		return errors.Join(errDownloadChanged, closed)
++	}
++	return closed
++}
+diff --git a/internal/adapters/fsstore/download_media_test.go b/internal/adapters/fsstore/download_media_test.go
+new file mode 100644
+index 0000000..8fd9fde
+--- /dev/null
++++ b/internal/adapters/fsstore/download_media_test.go
+@@ -0,0 +1,184 @@
++package fsstore
++
++import (
++	"archive/zip"
++	"bytes"
++	"context"
++	"errors"
++	"io"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"studiora/internal/adapters/archive"
++	"studiora/internal/domain/export"
++	"studiora/internal/domain/project"
++	"testing"
++	"time"
++)
++
++func downloadFixture(t *testing.T) (project.Layout, *Store, string) {
++	t.Helper()
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	dir := filepath.Join(l.Root, "design", "downloads")
++	for _, p := range []string{dir, l.Assets(), filepath.Join(dir, "nested")} {
++		if err := os.MkdirAll(p, 0700); err != nil {
++			t.Fatal(err)
++		}
++	}
++	for p, v := range map[string]string{filepath.Join(dir, "map.png"): "download", filepath.Join(dir, "bad.pdf"): "invalid", filepath.Join(dir, "nested", "not-selected.png"): "not a catalog entry", filepath.Join(l.Assets(), "map.png"): "legacy image"} {
++		if err := os.WriteFile(p, []byte(v), 0600); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return l, s, filepath.Join(dir, "map.png")
++}
++
++func TestDownloadInventoryAndLegacyAssetsRemainSeparate(t *testing.T) {
++	l, s, file := downloadFixture(t)
++	if err := os.Symlink(file, filepath.Join(filepath.Dir(file), "alias.png")); err != nil {
++		t.Skipf("symlinks unavailable: %v", err)
++	}
++	d, err := s.ListDownloadMedia(t.Context(), l)
++	if err != nil || len(d) != 1 || d["map.png"].Size != 8 || d["map.png"].Modified.IsZero() {
++		t.Fatalf("download inventory=%+v err=%v", d, err)
++	}
++	a, err := s.ListMedia(t.Context(), l)
++	if err != nil || len(a) != 1 || a["map.png"].Size != 12 {
++		t.Fatalf("ordinary assets=%+v err=%v", a, err)
++	}
++	for _, name := range []string{"bad.pdf", "alias.png", "nested/not-selected.png", "../assets/map.png", "missing.png"} {
++		if f, err := s.OpenDownloadMedia(t.Context(), l, name, d["map.png"]); !errors.Is(err, fs.ErrNotExist) {
++			if f != nil {
++				f.Close()
++			}
++			t.Errorf("%s must not open: %v", name, err)
++		}
++	}
++	f, err := s.OpenDownloadMedia(t.Context(), l, "map.png", d["map.png"])
++	if err != nil {
++		t.Fatal(err)
++	}
++	b, err := io.ReadAll(f)
++	if err != nil || string(b) != "download" {
++		t.Fatalf("%s: %v", b, err)
++	}
++	if err := f.Close(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestDownloadSnapshotRejectsSameSizeFileChangesBeforeAndDuringOpen(t *testing.T) {
++	l, s, file := downloadFixture(t)
++	list, err := s.ListDownloadMedia(t.Context(), l)
++	if err != nil {
++		t.Fatal(err)
++	}
++	stamp := list["map.png"].Modified.Add(time.Hour)
++	if err := os.Chtimes(file, stamp, stamp); err != nil {
++		t.Fatal(err)
++	}
++	if f, err := s.OpenDownloadMedia(t.Context(), l, "map.png", list["map.png"]); err == nil {
++		f.Close()
++		t.Fatal("snapshot silently used an outdated date")
++	}
++	list, err = s.ListDownloadMedia(t.Context(), l)
++	if err != nil {
++		t.Fatal(err)
++	}
++	f, err := s.OpenDownloadMedia(t.Context(), l, "map.png", list["map.png"])
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := io.ReadAll(f); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(file, []byte("replaced"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	now := stamp.Add(time.Hour)
++	if err := os.Chtimes(file, now, now); err != nil {
++		t.Fatal(err)
++	}
++	if err := f.Close(); err == nil {
++		t.Fatal("stream completion silently accepted changed metadata")
++	}
++}
++
++func TestDownloadInventoryDoesNotCreateOrFollowStorageRoot(t *testing.T) {
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	list, err := s.ListDownloadMedia(t.Context(), l)
++	if err != nil || len(list) != 0 {
++		t.Fatalf("missing inventory %+v: %v", list, err)
++	}
++	if _, err := os.Stat(filepath.Join(l.Root, "design")); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("lookup wrote to legacy project: %v", err)
++	}
++	external := t.TempDir()
++	if err := os.WriteFile(filepath.Join(external, "private.png"), []byte("private"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.Mkdir(filepath.Join(l.Root, "design"), 0700); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.Symlink(external, filepath.Join(l.Root, "design", "downloads")); err != nil {
++		t.Skipf("symlinks unavailable: %v", err)
++	}
++	list, err = s.ListDownloadMedia(t.Context(), l)
++	if err != nil || len(list) != 0 {
++		t.Fatalf("linked private inventory %+v: %v", list, err)
++	}
++}
++
++func TestSelectedDownloadUsesStreamingArchiveWithoutPublishingOtherFiles(t *testing.T) {
++	l, s, file := downloadFixture(t)
++	unselected := filepath.Join(filepath.Dir(file), "internal.jpg")
++	if err := os.WriteFile(unselected, []byte("internal"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	media, err := s.ListDownloadMedia(t.Context(), l)
++	if err != nil || len(media) != 2 {
++		t.Fatalf("expected stored selected and unselected metadata: %+v %v", media, err)
++	}
++	m := media["map.png"]
++	b := export.Bundle{Kind: export.KindSite, Root: "site", Files: map[string][]byte{"site/index.html": []byte("page")},
++		Media: map[string]export.MediaRef{"site/downloads/map.png": {Name: "map.png", Size: m.Size, Modified: m.Modified}},
++		OpenMedia: func(ctx context.Context, name string) (io.ReadCloser, error) {
++			if name != "map.png" {
++				return nil, fs.ErrNotExist
++			}
++			return s.OpenDownloadMedia(ctx, l, name, m)
++		},
++	}
++	p := filepath.Join(t.TempDir(), "site.zip")
++	if _, err := (archive.Zip{}).Zip(t.Context(), b, p); err != nil {
++		t.Fatal(err)
++	}
++	z, err := zip.OpenReader(p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(z.File) != 2 || z.File[0].Name != "site/downloads/map.png" || z.File[1].Name != "site/index.html" {
++		t.Fatalf("unexpected publication: %v", b.Paths())
++	}
++	z.Close()
++	before, err := os.ReadFile(p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(file, []byte("replaced"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	stamp := m.Modified.Add(time.Hour)
++	if err := os.Chtimes(file, stamp, stamp); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := (archive.Zip{}).Zip(t.Context(), b, p); !errors.Is(err, errDownloadChanged) {
++		t.Fatalf("stale source error=%v", err)
++	}
++	after, err := os.ReadFile(p)
++	if err != nil || !bytes.Equal(before, after) {
++		t.Fatalf("previous artifact changed: %v", err)
++	}
++}
+diff --git a/internal/adapters/fsstore/files.go b/internal/adapters/fsstore/files.go
+index 2c7f94c..274636b 100644
+--- a/internal/adapters/fsstore/files.go
++++ b/internal/adapters/fsstore/files.go
+@@ -76,6 +76,10 @@ func fileParent(rootDir, name string, create bool) (*os.Root, string, error) {
+ // Filesystems without hard links fail without writing a partial destination
+ // or falling back to a rename that could replace an unrelated file.
+ func (s *Store) WriteFile(ctx context.Context, rootDir, name string, data []byte) error {
++	return writeNewFile(ctx, rootDir, name, data, 0644)
++}
++
++func writeNewFile(ctx context.Context, rootDir, name string, data []byte, mode fs.FileMode) error {
+ 	if err := ctx.Err(); err != nil {
+ 		return err
+ 	}
+@@ -94,7 +98,7 @@ func (s *Store) WriteFile(ctx context.Context, rootDir, name string, data []byte
+ 	if _, err := f.Write(data); err != nil {
+ 		return err
+ 	}
+-	if err := f.Chmod(0644); err != nil {
++	if err := f.Chmod(mode); err != nil {
+ 		return err
+ 	}
+ 	if err := f.Sync(); err != nil {
+diff --git a/internal/adapters/targets/capabilitycatalog/catalog.go b/internal/adapters/targets/capabilitycatalog/catalog.go
+index e99fd90..fde1eeb 100644
+--- a/internal/adapters/targets/capabilitycatalog/catalog.go
++++ b/internal/adapters/targets/capabilitycatalog/catalog.go
+@@ -19,6 +19,7 @@ func Nodes(support ports.CapabilitySupport, note string) []ports.Capability {
+ 		"node.details",
+ 		"node.description-list",
+ 		"node.description-item",
++		"node.download-list",
+ 		"node.embed",
+ 		"node.group",
+ 		"node.heading",
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 5aaf3a7..16d31fc 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -61,6 +61,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			if node.ListInlineSeparator() != "" {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
+ 			}
++			if node.Type == design.NodeDownloadList {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
++					Message: "Drupal theme export does not install the authored download list or its file content."})
++			}
+ 			if node.Type == design.NodeDescriptionList {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "description-list-theme-only",
+ 					Message: "The Drupal theme does not install authored description lists or their paired terms."})
+diff --git a/internal/adapters/targets/html/downloads.go b/internal/adapters/targets/html/downloads.go
+new file mode 100644
+index 0000000..1df2214
+--- /dev/null
++++ b/internal/adapters/targets/html/downloads.go
+@@ -0,0 +1,79 @@
++package html
++
++import (
++	"path"
++	"strings"
++
++	"studiora/internal/domain/design"
++)
++
++func (r *renderer) downloadList(n design.Node, attrs, style string) {
++	names, err := n.DownloadSelection()
++	if err != nil || len(names) == 0 {
++		if r.src.Preview {
++			r.w("<p%s%s>%s</p>", classAttr("studiora-download-list", style), attrs, esc(r.downloadField("empty")))
++		}
++		return
++	}
++	r.w("<ul%s%s>", classAttr("studiora-download-list", style), attrs)
++	for _, name := range names {
++		info, ok := r.src.DownloadInfo(name)
++		if !ok {
++			if r.src.Preview {
++				r.w("<li>%s: %s</li>", esc(r.downloadField("missing")), esc(name))
++			} else if r.missingDownload == "" {
++				r.missingDownload = name
++			}
++			continue
++		}
++		r.w("<li>")
++		if r.src.Preview {
++			r.w("<span>%s</span>", esc(name))
++		} else {
++			if r.selectedDownloads == nil {
++				r.selectedDownloads = map[string]bool{}
++			}
++			r.selectedDownloads[name] = true
++			r.w("<a href=\"%s\" download>%s</a>", esc(r.rel()+"downloads/"+name), esc(name))
++		}
++		kind := strings.ToUpper(strings.TrimPrefix(path.Ext(name), "."))
++		if kind == "JPG" {
++			kind = "JPEG"
++		}
++		r.w(" <span>%s · %d %s</span>", esc(kind), info.Size, esc(r.downloadField("bytes")))
++		if !info.Modified.IsZero() {
++			date := info.Modified.UTC().Format("2006-01-02")
++			r.w(" <span>%s <time datetime=\"%s\">%s</time></span>", esc(r.downloadField("modified")), date, date)
++		}
++		r.w("</li>")
++	}
++	r.w("</ul>")
++}
++
++func (r *renderer) downloadField(field string) string {
++	lang, _, _ := strings.Cut(strings.ToLower(r.doc.PageLanguage(r.pageCur)), "-")
++	if lang == "fr" {
++		switch field {
++		case "empty":
++			return "Aucun téléchargement sélectionné."
++		case "missing":
++			return "Fichier introuvable"
++		case "bytes":
++			return "octets"
++		case "modified":
++			return "Modifié le"
++		}
++	}
++	switch field {
++	case "empty":
++		return "No downloads selected."
++	case "missing":
++		return "File missing"
++	case "bytes":
++		return "bytes"
++	case "modified":
++		return "Modified"
++	default:
++		return ""
++	}
++}
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 7f95ad1..cb2f193 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -115,6 +115,13 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
+ 	}
+ 	if src.Preview {
+ 		r.previewPosts(files, root)
++	} else {
++		if r.missingDownload != "" {
++			return nil, fmt.Errorf("static export: selected download %q is missing", r.missingDownload)
++		}
++		for name := range r.selectedDownloads {
++			src.ShipDownload(&bundle, path.Join(root, "downloads", name), name)
++		}
+ 	}
+ 	if err := addSitemap(src, root, files); err != nil {
+ 		return nil, fmt.Errorf("static sitemap: %w", err)
+@@ -137,24 +144,26 @@ func safeRel(p string) bool {
+ }
+ 
+ type renderer struct {
+-	src            ports.Source
+-	doc            *design.Document
+-	pageCur        design.Page     // the page being rendered
+-	tplCur         design.Template // its template
+-	locales        map[string][]design.Page
+-	rootPrefix     string // from the current output directory to the site root
+-	postView       postView
+-	currentPost    *design.SamplePost
+-	repeatedPost   bool
+-	shows          int // slideshows on the page so far, for ids
+-	resourceMenus  int // private page-local counter for resource descriptions
+-	fragmentIDs    map[string]string
+-	hasConsent     bool
+-	hasGallery     bool
+-	megaDisclosure bool
+-	lazyImages     bool
+-	faq            faqRender
+-	b              strings.Builder
++	src               ports.Source
++	doc               *design.Document
++	pageCur           design.Page     // the page being rendered
++	tplCur            design.Template // its template
++	locales           map[string][]design.Page
++	rootPrefix        string // from the current output directory to the site root
++	postView          postView
++	currentPost       *design.SamplePost
++	repeatedPost      bool
++	shows             int             // slideshows on the page so far, for ids
++	resourceMenus     int             // private page-local counter for resource descriptions
++	selectedDownloads map[string]bool // only rows actually rendered in this bundle
++	missingDownload   string
++	fragmentIDs       map[string]string
++	hasConsent        bool
++	hasGallery        bool
++	megaDisclosure    bool
++	lazyImages        bool
++	faq               faqRender
++	b                 strings.Builder
+ }
+ 
+ func (r *renderer) included(p design.Page) bool {
+@@ -637,6 +646,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
+ 		r.socialLinks(np, n, m, sc)
+ 	case design.NodeCopyright:
+ 		r.copyright(n, m, sc)
++	case design.NodeDownloadList:
++		r.downloadList(n, m, sc)
+ 	case design.NodeDescriptionList:
+ 		r.descriptionList(np, n, m, sc)
+ 	case design.NodeList:
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 9ed110f..48f5ed4 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -9,19 +9,22 @@ import (
+ 
+ 	"studiora/internal/adapters/targets/stylecss"
+ 	"studiora/internal/domain/design"
++	"studiora/internal/ports"
+ )
+ 
+ // blockWriter turns design nodes into WordPress block markup, the format of
+ // block theme templates and parts.
+ type blockWriter struct {
+-	doc      *design.Document
+-	year     int    // Source.Year, for copyright
+-	name     string // the site's name
+-	slug     string // the theme's slug, for pattern names
+-	live     bool
+-	language string              // page locale, or project default for shared theme layout
+-	siteURL  string              // only set for portable content, where WordPress rewrites it
+-	assetURL func(string) string // optional portable Media Library URL
++	doc            *design.Document
++	year           int    // Source.Year, for copyright
++	name           string // the site's name
++	slug           string // the theme's slug, for pattern names
++	live           bool
++	language       string              // page locale, or project default for shared theme layout
++	siteURL        string              // only set for portable content, where WordPress rewrites it
++	assetURL       func(string) string // optional portable Media Library URL
++	downloadSource *ports.Source
++	downloadURL    func(string) string
+ 	// patterns collects theme patterns for images from the design's
+ 	// assets (assets.go); nil writes them nowhere.
+ 	patterns    map[string][]byte
+@@ -247,6 +250,8 @@ func (w *blockWriter) node(n design.Node) {
+ 		w.paragraph(n, "copyright", design.CopyrightText(n, w.name, w.year))
+ 	case design.NodeSocialLinks:
+ 		w.socialLinks(n)
++	case design.NodeDownloadList:
++		w.downloadList(n)
+ 	case design.NodeDescriptionList:
+ 		w.descriptionList(n)
+ 	case design.NodeList:
+diff --git a/internal/adapters/targets/wordpress/capabilities.go b/internal/adapters/targets/wordpress/capabilities.go
+index 2422cc1..c411ad5 100644
+--- a/internal/adapters/targets/wordpress/capabilities.go
++++ b/internal/adapters/targets/wordpress/capabilities.go
+@@ -32,6 +32,7 @@ func capabilities() []ports.Capability {
+ 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The export uses ordinary page layouts, not the authored store layouts. Choose a target with storefront layout support."},
+ 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
+ 		{Feature: "node.language-switcher", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Link the published translations in the destination to show this language switcher."},
++		{Feature: "node.download-list", Support: ports.CapabilityEmulated, Note: "The portable site content includes published page downloads as editable lists and local attachments. Draft-only files, theme regions and live previews do not publish them."},
+ 		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
+ 	}
+ 	for _, kind := range []string{"heading", "paragraph", "button", "image", "columns", "column", "list", "list-item", "separator", "table", "table-row", "table-cell", "site-title", "site-logo", "site-tagline", "page-title"} {
+diff --git a/internal/adapters/targets/wordpress/downloads.go b/internal/adapters/targets/wordpress/downloads.go
+new file mode 100644
+index 0000000..0453bc3
+--- /dev/null
++++ b/internal/adapters/targets/wordpress/downloads.go
+@@ -0,0 +1,50 @@
++package wordpress
++
++import (
++	"path"
++	"strconv"
++	"strings"
++
++	"studiora/internal/domain/design"
++)
++
++func (w *blockWriter) downloadList(node design.Node) {
++	if w.downloadURL == nil || w.downloadSource == nil {
++		return
++	}
++	names, err := node.DownloadSelection()
++	if err != nil || len(names) == 0 {
++		return
++	}
++	attrs := map[string]any{}
++	id := blockAnchor(node.Prop("anchor"), attrs)
++	class := join("wp-block-list", classed(node, attrs))
++	w.open("list", attrs)
++	w.raw("<ul class=\"" + esc(class) + "\"" + id + ">")
++	lang, _, _ := strings.Cut(strings.ToLower(w.language), "-")
++	bytesLabel, modifiedLabel := "bytes", "Modified"
++	if lang == "fr" {
++		bytesLabel, modifiedLabel = "octets", "Modifié le"
++	}
++	for _, name := range names {
++		url := w.downloadURL(name)
++		if url == "" {
++			continue
++		}
++		info, _ := w.downloadSource.DownloadInfo(name)
++		kind := strings.ToUpper(strings.TrimPrefix(path.Ext(name), "."))
++		if kind == "JPG" {
++			kind = "JPEG"
++		}
++		w.open("list-item", nil)
++		w.raw("<li><a href=\"" + esc(url) + "\" download=\"" + esc(name) + "\">" + esc(name) + "</a> " + esc(kind) + ", " + esc(strconv.FormatInt(info.Size, 10)) + " " + esc(bytesLabel) + ".")
++		if !info.Modified.IsZero() {
++			date := info.Modified.UTC().Format("2006-01-02")
++			w.raw(" " + esc(modifiedLabel) + " <time datetime=\"" + date + "\">" + date + "</time>.")
++		}
++		w.raw("</li>")
++		w.close("list-item")
++	}
++	w.raw("</ul>")
++	w.close("list")
++}
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 067bb41..76b3fe2 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -78,11 +78,20 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			contactVersionNote = cap.Note
+ 		}
+ 	}
+-	walk := func(scope string, nodes []design.Node) {
++	walk := func(scope string, nodes []design.Node, portablePage bool) {
+ 		var visit func(string, []design.Node)
+ 		visit = func(p string, ns []design.Node) {
+ 			for i, n := range ns {
+ 				np := fmt.Sprintf("%s/%d", p, i)
++				if n.Type == design.NodeDownloadList {
++					if portablePage {
++						out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "download-list-native-snapshot",
++							Message: "This published list uses native editable blocks and local imported attachments. Later CMS changes do not sync back to Studiora."})
++					} else {
++						out = append(out, design.Issue{Disposition: "omitted", Path: np, Code: "download-list-published-content-only",
++							Message: "Only published page downloads in the portable site content install the list and attachments; drafts, theme regions and live preview do not publish them."})
++					}
++				}
+ 				if n.ResourceMenu() {
+ 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
+ 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+@@ -147,15 +156,15 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 		visit(scope, nodes)
+ 	}
+ 	for _, p := range src.Design.Parts {
+-		walk("part:"+p.ID, p.Nodes)
++		walk("part:"+p.ID, p.Nodes, false)
+ 	}
+ 	for _, t := range src.Design.Templates {
+-		walk("template:"+t.ID, t.Nodes)
++		walk("template:"+t.ID, t.Nodes, false)
+ 	}
+ 	// Pages reach WordPress on the live site (live content), so their
+ 	// files are checked as well.
+ 	for _, p := range src.Design.Pages {
+-		walk("page:"+p.ID, p.Nodes)
++		walk("page:"+p.ID, p.Nodes, src.Kind == project.KindSite && !src.Live && p.Status == design.PagePublished)
+ 	}
+ 	out = append(out, styleIssues(src)...)
+ 	out = append(out, siteIssues(src)...)
+diff --git a/internal/adapters/targets/wordpress/wxr.go b/internal/adapters/targets/wordpress/wxr.go
+index c6748bf..6ee0705 100644
+--- a/internal/adapters/targets/wordpress/wxr.go
++++ b/internal/adapters/targets/wordpress/wxr.go
+@@ -124,6 +124,35 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
+ 		i := add(strings.TrimSuffix(name, path.Ext(name)), name, fileURL, "attachment", "inherit", "")
+ 		i.Attachment = fileURL
+ 	}
++	ordinaryAttachments := len(entries)
++	type portableDownload struct{ name, alias, url string }
++	downloads := []portableDownload{}
++	downloadURLs := map[string]string{}
++	usedNames := map[string]bool{}
++	for name := range mediaURLs {
++		usedNames[name] = true
++	}
++	missingDownload := ""
++	registerDownload := func(name string) string {
++		if found := downloadURLs[name]; found != "" {
++			return found
++		}
++		if _, ok := src.DownloadInfo(name); !ok {
++			if missingDownload == "" {
++				missingDownload = name
++			}
++			return ""
++		}
++		alias := "download-" + name
++		for n := 2; usedNames[alias]; n++ {
++			alias = fmt.Sprintf("download-%d-%s", n, name)
++		}
++		usedNames[alias] = true
++		url := portableOrigin + "/media/" + alias
++		downloadURLs[name] = url
++		downloads = append(downloads, portableDownload{name, alias, url})
++		return url
++	}
+ 	writer := func() *blockWriter {
+ 		w := newBlockWriter(src)
+ 		w.siteURL = portableOrigin
+@@ -135,6 +164,10 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
+ 	for order, p := range src.Design.Pages {
+ 		w := writer()
+ 		w.language = src.Design.PageLanguage(p)
++		if p.Status == design.PagePublished {
++			w.downloadSource = &src
++			w.downloadURL = registerDownload
++		}
+ 		w.nodes(p.Nodes)
+ 		status := "publish"
+ 		if p.Status == design.PageDraft {
+@@ -159,6 +192,24 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
+ 		add(m.Name, m.ID, portableOrigin, "wp_navigation", "publish", w.b.String())
+ 	}
+ 
++	if missingDownload != "" {
++		return export.Bundle{}, fmt.Errorf("portable content: selected download %q is missing", missingDownload)
++	}
++	if len(downloads) != 0 {
++		firstDownload := len(entries)
++		for _, item := range downloads {
++			src.ShipDownload(&bundle, path.Join(root, "media", item.alias), item.name)
++			i := add(strings.TrimSuffix(item.name, path.Ext(item.name)), item.alias, item.url, "attachment", "inherit", "")
++			i.Attachment = item.url
++		}
++		// Put the new media before the pages that use it without renumbering other records.
++		reordered := make([]wxrItem, 0, len(entries))
++		reordered = append(reordered, entries[:ordinaryAttachments]...)
++		reordered = append(reordered, entries[firstDownload:]...)
++		reordered = append(reordered, entries[ordinaryAttachments:firstDownload]...)
++		entries = reordered
++	}
++
+ 	language := "en"
+ 	if src.Design.Site != nil && src.Design.Site.Language != "" {
+ 		language = src.Design.Site.Language
+@@ -179,7 +230,7 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
+ 		return export.Bundle{}, fmt.Errorf("WordPress content: %w", err)
+ 	}
+ 	files[path.Join(root, "content.xml")] = append(append([]byte(xml.Header), raw...), '\n')
+-	readme := portableInstructions(front, omitted, len(mediaURLs) != 0)
++	readme := portableInstructions(front, omitted, len(mediaURLs) != 0 || len(downloads) != 0)
+ 	if locales != nil {
+ 		if err := locales.write(root, files); err != nil {
+ 			return export.Bundle{}, fmt.Errorf("WordPress page languages: %w", err)
+diff --git a/internal/application/studio/canvas.go b/internal/application/studio/canvas.go
+index 10903c2..8160bb2 100644
+--- a/internal/application/studio/canvas.go
++++ b/internal/application/studio/canvas.go
+@@ -51,9 +51,13 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
+ 		doc = doc.ForWrite()
+ 	}
+ 	active := doc.PublishedDesign()
++	downloads, err := s.downloadMetadata(ctx, project.Layout{Root: dir}, active)
++	if err != nil {
++		return ports.CanvasFrame{}, err
++	}
+ 	return renderer.RenderCanvas(ports.Source{
+ 		ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: true,
+-		Design: &active, AssetMetadata: assets, Year: s.Clock.Now().Year(),
++		Design: &active, AssetMetadata: assets, DownloadMetadata: downloads, Year: s.Clock.Now().Year(),
+ 	}, pageID, view)
+ }
+ 
+diff --git a/internal/application/studio/downloads.go b/internal/application/studio/downloads.go
+new file mode 100644
+index 0000000..2202510
+--- /dev/null
++++ b/internal/application/studio/downloads.go
+@@ -0,0 +1,223 @@
++package studio
++
++import (
++	"bytes"
++	"context"
++	"errors"
++	"fmt"
++	"image"
++	_ "image/jpeg"
++	_ "image/png"
++	"io"
++	"io/fs"
++	"path"
++	"slices"
++	"strings"
++	"time"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/export"
++	"studiora/internal/domain/project"
++	"studiora/internal/ports"
++)
++
++const (
++	maxDownloadBytes  = 6 << 20
++	maxDownloadPixels = 8 << 20
++	maxDownloadFiles  = 128
++)
++
++var (
++	ErrDownloadType        = errors.New("downloads currently accept valid PNG or JPEG images")
++	errDownloadSize        = errors.New("a download image can contain at most 8 megapixels and 6 MiB")
++	errDownloadUnavailable = errors.New("this project storage does not support downloads")
++	errDownloadLimit       = errors.New("that project already has 128 stored downloads")
++)
++
++type DownloadFile struct {
++	Name     string    `json:"name"`
++	Size     int64     `json:"size"`
++	MIME     string    `json:"mime"`
++	Modified time.Time `json:"modified"`
++}
++
++func (s *Service) downloadStore(ctx context.Context, dir string) (ports.DownloadMediaStore, project.Layout, error) {
++	l := project.Layout{Root: dir}
++	m, err := s.Store.Load(ctx, dir)
++	if err != nil {
++		return nil, l, err
++	}
++	if !m.Kind.HasDesign() {
++		return nil, l, ErrNoDesign
++	}
++	store, ok := s.Store.(ports.DownloadMediaStore)
++	if !ok {
++		return nil, l, errDownloadUnavailable
++	}
++	return store, l, nil
++}
++
++func downloadFormat(name string) string {
++	switch strings.ToLower(path.Ext(name)) {
++	case ".png":
++		return "png"
++	case ".jpg", ".jpeg":
++		return "jpeg"
++	default:
++		return ""
++	}
++}
++
++func checkDownloadUpload(name string, data []byte) (string, error) {
++	format := downloadFormat(name)
++	if format == "" || strings.ContainsAny(name, "/\\:\x00\r\n\t") ||
++		strings.Trim(strings.TrimSuffix(name, path.Ext(name)), ". ") == "" || len(name) > 512 {
++		return "", ErrDownloadType
++	}
++	if len(data) > maxDownloadBytes {
++		return "", errDownloadSize
++	}
++	switch format {
++	case "png":
++		if !bytes.HasSuffix(data, []byte{0x00, 0x00, 0x00, 0x00, 'I', 'E', 'N', 'D', 0xae, 0x42, 0x60, 0x82}) {
++			return "", ErrDownloadType
++		}
++	case "jpeg":
++		if !bytes.HasSuffix(data, []byte{0xff, 0xd9}) {
++			return "", ErrDownloadType
++		}
++	}
++	config, got, err := image.DecodeConfig(bytes.NewReader(data))
++	if err != nil || got != format || config.Width < 1 || config.Height < 1 {
++		return "", ErrDownloadType
++	}
++	if config.Width > maxDownloadPixels/config.Height {
++		return "", errDownloadSize
++	}
++	// Validate complete pixel data before retaining the original upload bytes.
++	// DecodeConfig alone would accept an image with corrupt or missing pixels.
++	if _, got, err := image.Decode(bytes.NewReader(data)); err != nil || got != format {
++		return "", ErrDownloadType
++	}
++	return format, nil
++}
++
++// AddDownloadFile retains a byte-validated raster as a private project
++// entry, not a regular Asset and not permission to publish it.
++func (s *Service) AddDownloadFile(ctx context.Context, dir, name string, data []byte) (DownloadFile, error) {
++	if err := ctx.Err(); err != nil {
++		return DownloadFile{}, err
++	}
++	format, err := checkDownloadUpload(name, data)
++	if err != nil {
++		return DownloadFile{}, err
++	}
++	defer s.lockProject(dir)()
++	store, l, err := s.downloadStore(ctx, dir)
++	if err != nil {
++		return DownloadFile{}, err
++	}
++	catalog, err := store.ListDownloadMedia(ctx, l)
++	if err != nil {
++		return DownloadFile{}, err
++	}
++	if len(catalog) >= maxDownloadFiles {
++		return DownloadFile{}, errDownloadLimit
++	}
++	taken := make([]string, 0, len(catalog))
++	for k := range catalog {
++		taken = append(taken, k)
++	}
++	for range maxDownloadFiles {
++		ext := path.Ext(name)
++		candidate, err := AssetName(strings.ReplaceAll(strings.TrimSuffix(name, ext), ".", "-")+ext, taken)
++		if err != nil {
++			return DownloadFile{}, err
++		}
++		if !design.DownloadFilename(candidate) {
++			return DownloadFile{}, ErrDownloadType
++		}
++		if err := store.WriteDownloadMedia(ctx, l, candidate, data); err != nil {
++			if errors.Is(err, fs.ErrExist) {
++				taken = append(taken, candidate)
++				continue
++			}
++			return DownloadFile{}, err
++		}
++		current, err := store.ListDownloadMedia(ctx, l)
++		if err != nil {
++			return DownloadFile{}, err
++		}
++		info, ok := current[candidate]
++		if !ok {
++			return DownloadFile{}, fmt.Errorf("saved download %q is missing from the project", candidate)
++		}
++		return DownloadFile{Name: candidate, Size: info.Size, MIME: "image/" + format, Modified: info.Modified}, nil
++	}
++	return DownloadFile{}, errDownloadLimit
++}
++
++func (s *Service) DownloadFiles(ctx context.Context, dir string) ([]DownloadFile, error) {
++	store, l, err := s.downloadStore(ctx, dir)
++	if err != nil {
++		return nil, err
++	}
++	media, err := store.ListDownloadMedia(ctx, l)
++	if err != nil {
++		return nil, err
++	}
++	files := make([]DownloadFile, 0, len(media))
++	for k, info := range media {
++		if format := downloadFormat(k); format != "" {
++			files = append(files, DownloadFile{Name: k, Size: info.Size, MIME: "image/" + format, Modified: info.Modified})
++		}
++	}
++	slices.SortFunc(files, func(a, b DownloadFile) int { return strings.Compare(a.Name, b.Name) })
++	return files, nil
++}
++
++func (s *Service) downloadMetadata(ctx context.Context, l project.Layout, doc design.Document) (map[string]ports.MediaInfo, error) {
++	if !doc.UsesDownloadLists() {
++		return nil, nil
++	}
++	store, ok := s.Store.(ports.DownloadMediaStore)
++	if !ok {
++		return nil, errDownloadUnavailable
++	}
++	return store.ListDownloadMedia(ctx, l)
++}
++
++func (s *Service) openSourceMedia(ctx context.Context, l project.Layout, src ports.Source, name string) (io.ReadCloser, error) {
++	if ref, ok := strings.CutPrefix(name, export.DownloadMediaPrefix); ok {
++		info, exists := src.DownloadInfo(ref)
++		store, supported := s.Store.(ports.DownloadMediaStore)
++		if !exists || !supported {
++			return nil, fs.ErrNotExist
++		}
++		if info.Size > maxDownloadBytes {
++			return nil, errDownloadSize
++		}
++		f, err := store.OpenDownloadMedia(ctx, l, ref, info)
++		if err != nil {
++			return nil, err
++		}
++		// Validate the exact bounded file going into the archive, including
++		// files externally copied into an editable project folder.
++		data, readErr := io.ReadAll(io.LimitReader(f, maxDownloadBytes+1))
++		closeErr := f.Close()
++		if err := errors.Join(readErr, closeErr); err != nil {
++			return nil, err
++		}
++		if err := ctx.Err(); err != nil {
++			return nil, err
++		}
++		if _, err := checkDownloadUpload(ref, data); err != nil {
++			return nil, err
++		}
++		return io.NopCloser(bytes.NewReader(data)), nil
++	}
++	if ref, ok := strings.CutPrefix(name, export.ResponsiveMediaPrefix); ok {
++		return s.Store.OpenResponsiveCache(ctx, l, ref)
++	}
++	return s.Store.OpenMedia(ctx, l, name)
++}
+diff --git a/internal/application/studio/downloads_test.go b/internal/application/studio/downloads_test.go
+new file mode 100644
+index 0000000..bc8d3a1
+--- /dev/null
++++ b/internal/application/studio/downloads_test.go
+@@ -0,0 +1,320 @@
++package studio
++
++import (
++	"archive/zip"
++	"bytes"
++	"errors"
++	"image"
++	"image/color"
++	"image/jpeg"
++	"io"
++	"os"
++	"path/filepath"
++	"runtime"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++	"studiora/internal/domain/project"
++)
++
++func TestDownloadUploadStaysOutOfLegacyAssetsPreviewAndBothExports(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	input := pngBytes(t)
++	ordinary, err := e.studio.AddAsset(ctx, dir, "proof.png", input)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if ordinary.Name != "proof.png" {
++		t.Fatal(ordinary)
++	}
++	one, err := e.studio.AddDownloadFile(ctx, dir, "Proof.PNG", input)
++	if err != nil || one.Name != "proof.png" || one.MIME != "image/png" || one.Size != int64(len(input)) || one.Modified.IsZero() {
++		t.Fatalf("private upload=%+v error=%v", one, err)
++	}
++	img := image.NewNRGBA(image.Rect(0, 0, 3, 2))
++	img.Set(0, 0, color.RGBA{R: 226, A: 255})
++	var b bytes.Buffer
++	if err := jpeg.Encode(&b, img, nil); err != nil {
++		t.Fatal(err)
++	}
++	two, err := e.studio.AddDownloadFile(ctx, dir, "Private fixture.JPG", b.Bytes())
++	if err != nil || two.Name != "private-fixture.jpg" || two.MIME != "image/jpeg" || two.Size != int64(b.Len()) {
++		t.Fatalf("private upload=%+v error=%v", two, err)
++	}
++	again, err := e.studio.AddDownloadFile(ctx, dir, "Proof.PNG", input)
++	if err != nil || again.Name != "proof-2.png" {
++		t.Fatalf("unique private upload=%+v error=%v", again, err)
++	}
++	if got, err := os.ReadFile(filepath.Join(dir, "design", "downloads", two.Name)); err != nil || !bytes.Equal(got, b.Bytes()) {
++		t.Fatalf("original download bytes changed: %v", err)
++	}
++	if got, err := os.Stat(filepath.Join(dir, "design", "downloads", two.Name)); err != nil || (runtime.GOOS != "windows" && got.Mode().Perm()&0077 != 0) {
++		t.Fatalf("private file permissions=%v error=%v", got, err)
++	}
++	all, err := e.studio.Assets(ctx, dir)
++	if err != nil || len(all) != 1 || all[0].Name != "proof.png" {
++		t.Fatalf("ordinary media contaminated: %+v %v", all, err)
++	}
++	list, err := e.studio.DownloadFiles(ctx, dir)
++	if err != nil || len(list) != 3 || list[0].Name != "private-fixture.jpg" {
++		t.Fatalf("private list=%+v %v", list, err)
++	}
++	for _, loc := range []string{"downloads/private-fixture.jpg", "assets/private-fixture.jpg"} {
++		if _, err := e.studio.PreviewFile(ctx, w.Manifest.ID, loc); !IsNotFound(err) {
++			t.Fatalf("ordinary preview opened private path %q: %v", loc, err)
++		}
++	}
++	for _, target := range []string{"html", "wordpress"} {
++		out, err := e.studio.ExportTo(ctx, dir, target, ExportOptions{})
++		if err != nil {
++			t.Fatal(err)
++		}
++		if len(out.Artifacts) == 0 {
++			t.Fatalf("no %s export", target)
++		}
++		for _, a := range out.Artifacts {
++			z, err := zip.OpenReader(a.Path)
++			if err != nil {
++				t.Fatal(err)
++			}
++			for _, f := range z.File {
++				if strings.Contains(f.Name, "private-fixture") || strings.Contains(f.Name, "proof-2.png") {
++					t.Errorf("%s leaked %s", target, f.Name)
++				}
++			}
++			z.Close()
++		}
++	}
++}
++
++func TestDownloadUploadRefusesWrongFormatTruncationAndPath(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	good := pngBytes(t)
++	for _, tc := range []struct {
++		name string
++		data []byte
++	}{
++		{"x.jpg", good}, {"truncated.png", good[:len(good)-5]}, {"wrong.svg", good}, {"../notice.png", good}, {".png", good},
++		{"tail.png", append(append([]byte{}, good...), 3, 1, 4)}, {"bad.png", []byte("Not a raster image")},
++	} {
++		if _, err := e.studio.AddDownloadFile(ctx, dir, tc.name, tc.data); !errors.Is(err, ErrDownloadType) {
++			t.Errorf("%s: %v", tc.name, err)
++		}
++	}
++	if _, err := os.Stat(filepath.Join(dir, "design", "downloads")); !os.IsNotExist(err) {
++		t.Fatalf("invalid upload changed project: %v", err)
++	}
++	if _, err := e.studio.AddDownloadFile(ctx, dir, "valid.png", good); err != nil {
++		t.Fatalf("valid upload after rejected input: %v", err)
++	}
++}
++
++func TestSelectedStaticDownloadExportsOnlyRenderedPublishedRows(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	initial, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	data := pngBytes(t)
++	for _, name := range []string{"selected.png", "unselected.png", "draft-only.png", "unused-part.png"} {
++		if _, err := e.studio.AddDownloadFile(ctx, dir, name, data); err != nil {
++			t.Fatal(err)
++		}
++	}
++	makeNode := func(name string) design.Node {
++		return design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["` + name + `"]`}}
++	}
++	doc := *initial.Design
++	doc.Pages = append(doc.Pages,
++		design.Page{ID: "resources", Slug: "resources", Title: "Resources", Status: design.PagePublished, Nodes: []design.Node{makeNode("selected.png")}},
++		design.Page{ID: "hidden", Slug: "hidden", Title: "Hidden", Status: design.PageDraft, Nodes: []design.Node{makeNode("draft-only.png")}})
++	doc.Parts = append(doc.Parts, design.Part{ID: "never-mounted", Name: "Unused part", Area: design.AreaGeneral, Nodes: []design.Node{makeNode("unused-part.png")}})
++	if saved, err := e.studio.SaveDesign(ctx, dir, doc); err != nil || saved.Design.Schema != design.DownloadListSchemaVersion {
++		t.Fatalf("save schema: %+v %v", saved, err)
++	}
++	res, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{})
++	if err != nil || len(res.Artifacts) != 1 {
++		t.Fatalf("compile: %+v %v", res, err)
++	}
++	z, err := zip.OpenReader(res.Artifacts[0].Path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer z.Close()
++	var html string
++	var attached []byte
++	for _, f := range z.File {
++		for _, bad := range []string{"unselected.png", "draft-only.png", "unused-part.png", "/hidden/index.html"} {
++			if strings.HasSuffix(f.Name, bad) {
++				t.Errorf("unrendered file shipped: %s", f.Name)
++			}
++		}
++		if strings.HasSuffix(f.Name, "/resources/index.html") || strings.HasSuffix(f.Name, "/downloads/selected.png") {
++			src, err := f.Open()
++			if err != nil {
++				t.Fatal(err)
++			}
++			b, err := io.ReadAll(src)
++			src.Close()
++			if err != nil {
++				t.Fatal(err)
++			}
++			if strings.HasSuffix(f.Name, "/resources/index.html") {
++				html = string(b)
++			} else {
++				attached = b
++			}
++		}
++	}
++	if !bytes.Equal(attached, data) {
++		t.Fatal("the exact selected download was not published")
++	}
++	for _, marker := range []string{`href="../downloads/selected.png" download`, "<time datetime=", "PNG"} {
++		if !strings.Contains(html, marker) {
++			t.Errorf("rendered download lacks %q", marker)
++		}
++	}
++}
++
++func TestPortableWordPressDownloadsUseSeparateAttachmentsAndKeepDraftsPrivate(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	original, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	resource := pngBytes(t)
++	if _, err := e.studio.AddAsset(ctx, dir, "download-map.png", resource); err != nil {
++		t.Fatal(err)
++	}
++	for _, name := range []string{"map.png", "unselected.png", "draft-only.png", "part-only.png"} {
++		if _, err := e.studio.AddDownloadFile(ctx, dir, name, resource); err != nil {
++			t.Fatal(err)
++		}
++	}
++	node := func(name string) design.Node {
++		return design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["` + name + `"]`}}
++	}
++	doc := *original.Design
++	doc.Pages = append(doc.Pages,
++		design.Page{ID: "published-downloads", Slug: "published-downloads", Title: "Published downloads", Status: design.PagePublished, Nodes: []design.Node{node("map.png")}},
++		design.Page{ID: "staged-downloads", Slug: "staged-downloads", Title: "Staged downloads", Status: design.PageDraft, Nodes: []design.Node{node("draft-only.png")}})
++	doc.Parts = append(doc.Parts, design.Part{ID: "unmounted", Name: "Unmounted", Area: design.AreaGeneral, Nodes: []design.Node{node("part-only.png")}})
++	if _, err := e.studio.SaveDesign(ctx, dir, doc); err != nil {
++		t.Fatal(err)
++	}
++	result, err := e.studio.ExportTo(ctx, dir, "wordpress", ExportOptions{})
++	if err != nil || len(result.Artifacts) < 2 {
++		t.Fatalf("portable output %+v: %v", result, err)
++	}
++	var manifest string
++	var file, normal []byte
++	for _, a := range result.Artifacts {
++		if witness := os.Getenv("STUDIORA_DOWNLOAD_WITNESS"); witness != "" {
++			data, err := os.ReadFile(a.Path)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err := os.WriteFile(filepath.Join(witness, string(a.Kind)+".zip"), data, 0600); err != nil {
++				t.Fatal(err)
++			}
++		}
++		if a.Kind != "content" {
++			continue
++		}
++		z, err := zip.OpenReader(a.Path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		for _, f := range z.File {
++			for _, private := range []string{"draft-only.png", "unselected.png", "part-only.png"} {
++				if strings.HasSuffix(f.Name, private) {
++					t.Errorf("unauthorized attachment %q", f.Name)
++				}
++			}
++			rd, err := f.Open()
++			if err != nil {
++				t.Fatal(err)
++			}
++			b, err := io.ReadAll(rd)
++			rd.Close()
++			if err != nil {
++				t.Fatal(err)
++			}
++			switch {
++			case strings.HasSuffix(f.Name, "/content.xml"):
++				manifest = string(b)
++			case strings.HasSuffix(f.Name, "/media/download-map.png"):
++				normal = b
++			case strings.HasSuffix(f.Name, "/media/download-2-map.png"):
++				file = b
++			}
++		}
++		z.Close()
++	}
++	if !bytes.Equal(file, resource) || !bytes.Equal(normal, resource) {
++		t.Fatal("selected download required its own stable collision-free attachment alongside ordinary media")
++	}
++	for _, want := range []string{`download="map.png"`, `wp:list-item`, `https://studiora.invalid/media/download-2-map.png`, `<time datetime=`, `<wp:status>draft</wp:status>`} {
++		if !strings.Contains(manifest, want) {
++			t.Errorf("WXR missing %s", want)
++		}
++	}
++	for _, private := range []string{"draft-only.png", "unselected.png", "part-only.png"} {
++		if strings.Contains(manifest, private) {
++			t.Errorf("unauthorized reference appeared in WXR: %s", private)
++		}
++	}
++}
++
++func TestSelectedFilePlacedOutsideTheUploaderMustPassExportValidation(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	p := filepath.Join(dir, "design", "downloads")
++	if err := os.MkdirAll(p, 0700); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(p, "manually-placed.png"), []byte("not an image"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	w, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	w.Design.Pages[0].Nodes = append(w.Design.Pages[0].Nodes, design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["manually-placed.png"]`}})
++	if _, err := e.studio.SaveDesign(ctx, dir, *w.Design); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := e.studio.ExportTo(ctx, dir, "html", ExportOptions{}); !errors.Is(err, ErrDownloadType) {
++		t.Fatalf("export accepted an unvalidated file before publication: %v", err)
++	}
++}
++
++func TestDownloadCanvasShowsSelectedMetadataWithoutAFileBecomingPublic(t *testing.T) {
++	e := newEnv()
++	dir := e.create(t, project.KindSite, "simple")
++	loaded, err := e.studio.Load(ctx, dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := e.studio.AddDownloadFile(ctx, dir, "canvas-only.png", pngBytes(t)); err != nil {
++		t.Fatal(err)
++	}
++	p := &loaded.Design.Pages[0]
++	p.Nodes = append(p.Nodes, design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["canvas-only.png"]`}})
++	view, err := e.studio.RenderCanvas(ctx, loaded.Manifest.ID, *loaded.Design, p.ID, "")
++	if err != nil || !strings.Contains(view.Body, "canvas-only.png") || !strings.Contains(view.Body, "PNG") || strings.Contains(view.Body, "downloads/canvas-only.png") {
++		t.Fatalf("canvas should show permitted metadata but no public file URL, err=%v", err)
++	}
++	if _, err := e.studio.CanvasAsset(ctx, loaded.Manifest.ID, "canvas-only.png"); !IsNotFound(err) {
++		t.Fatalf("private file escaped through regular canvas media: %v", err)
++	}
++}
+diff --git a/internal/application/studio/service.go b/internal/application/studio/service.go
+index eebe229..ba0a20a 100644
+--- a/internal/application/studio/service.go
++++ b/internal/application/studio/service.go
+@@ -191,6 +191,9 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
+ 		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
+ 			return src, err
+ 		}
++		if src.DownloadMetadata, err = s.downloadMetadata(ctx, l, active); err != nil {
++			return src, err
++		}
+ 		return src, nil
+ 	}
+ 	files, err := s.Store.ReadTree(ctx, l.Plugin())
+@@ -401,10 +404,7 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
+ 	inExports := out == layout.Exports()
+ 	for _, b := range bundles {
+ 		b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
+-			if rendition, ok := strings.CutPrefix(name, export.ResponsiveMediaPrefix); ok {
+-				return s.Store.OpenResponsiveCache(ctx, layout, rendition)
+-			}
+-			return s.Store.OpenMedia(ctx, layout, name)
++			return s.openSourceMedia(ctx, layout, src, name)
+ 		}
+ 		if opt.Folder {
+ 			dest, n, err := s.Archiver.Folder(ctx, b, out, inExports)
+@@ -470,7 +470,7 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
+ 		Files: map[string][]byte{},
+ 		Media: map[string]export.MediaRef{},
+ 		OpenMedia: func(ctx context.Context, name string) (io.ReadCloser, error) {
+-			return s.Store.OpenMedia(ctx, layout, name)
++			return s.openSourceMedia(ctx, layout, src, name)
+ 		},
+ 	}
+ 	for _, b := range bundles {
+diff --git a/internal/domain/design/downloads.go b/internal/domain/design/downloads.go
+new file mode 100644
+index 0000000..723f7da
+--- /dev/null
++++ b/internal/domain/design/downloads.go
+@@ -0,0 +1,60 @@
++package design
++
++import (
++	"encoding/json"
++	"errors"
++	"regexp"
++	"strings"
++)
++
++const MaxDownloadSelectionBytes = 12 * 1024
++const MaxDownloadSelectionFiles = 32
++
++var ErrDownloadSelection = errors.New("invalid download selection")
++var downloadFilename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}\.(png|jpe?g)$`)
++
++// DownloadFilename identifies only canonical flat storage keys. It's not a
++// URL, arbitrary filesystem path or assertion that stored bytes are valid.
++func DownloadFilename(name string) bool { return downloadFilename.MatchString(name) }
++
++// ParseDownloadSelection returns only explicitly selected files in authored
++// order. Blank means no selection, not all current or future catalog files.
++func ParseDownloadSelection(raw string) ([]string, error) {
++	if len(raw) > MaxDownloadSelectionBytes {
++		return nil, ErrDownloadSelection
++	}
++	raw = strings.TrimSpace(raw)
++	if raw == "" {
++		return nil, nil
++	}
++	if !strings.HasPrefix(raw, "[") {
++		return nil, ErrDownloadSelection
++	}
++	var names []string
++	if err := json.Unmarshal([]byte(raw), &names); err != nil || len(names) > MaxDownloadSelectionFiles {
++		return nil, ErrDownloadSelection
++	}
++	seen := make(map[string]struct{}, len(names))
++	for _, name := range names {
++		_, duplicate := seen[name]
++		if duplicate || !DownloadFilename(name) {
++			return nil, ErrDownloadSelection
++		}
++		seen[name] = struct{}{}
++	}
++	return names, nil
++}
++
++// DownloadSelection never treats a property on an unrelated node as an export choice.
++func (n Node) DownloadSelection() ([]string, error) {
++	if n.Type != NodeDownloadList {
++		return nil, nil
++	}
++	return ParseDownloadSelection(n.Prop("downloadSelection"))
++}
++
++func (d Document) UsesDownloadLists() bool {
++	return d.Schema >= DownloadListSchemaVersion && d.anyDesignNode(func(n Node) bool {
++		return n.Type == NodeDownloadList
++	}, false)
++}
+diff --git a/internal/domain/design/downloads_test.go b/internal/domain/design/downloads_test.go
+new file mode 100644
+index 0000000..a8eb85f
+--- /dev/null
++++ b/internal/domain/design/downloads_test.go
+@@ -0,0 +1,82 @@
++package design
++
++import (
++	"encoding/json"
++	"errors"
++	"fmt"
++	"slices"
++	"strings"
++	"testing"
++)
++
++func TestDownloadSelectionIsOrderedExplicitAndBounded(t *testing.T) {
++	for _, raw := range []string{"", "[]", " [ ] "} {
++		got, err := ParseDownloadSelection(raw)
++		if err != nil || len(got) > 0 {
++			t.Fatalf("%q => %v; %v", raw, got, err)
++		}
++	}
++	want := []string{"z-map.png", "a-guide.jpeg", "map_2.jpg"}
++	got, err := ParseDownloadSelection(`["z-map.png", "a-guide.jpeg", "map_2.jpg"]`)
++	if err != nil || !slices.Equal(got, want) {
++		t.Fatalf("selection=%v %v; want %v", got, err, want)
++	}
++	tooMany := make([]string, MaxDownloadSelectionFiles+1)
++	for i := range tooMany {
++		tooMany[i] = fmt.Sprintf("photo-%d.png", i)
++	}
++	many, err := json.Marshal(tooMany)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, bad := range []string{
++		string(many),
++		`["map.png","map.png"]`, `["../map.png"]`, `["files/map.png"]`, `["https://site.test/map.png"]`, `["map.svg"]`, `["UPPER.PNG"]`, `["a..b.png"]`,
++		`["map.png",null]`, `["map.png"]{}`, `null`, `{}`, `["map.png",true]`, `["a.png", ""]`, `["map.png\\0"]`,
++		strings.Repeat(" ", MaxDownloadSelectionBytes+1) + `[]`,
++	} {
++		if found, err := ParseDownloadSelection(bad); !errors.Is(err, ErrDownloadSelection) || found != nil {
++			t.Errorf("bad selection %q => %v %v", bad, found, err)
++		}
++	}
++}
++
++func TestDownloadFilenameAcceptsOnlyCanonicalFlatRasterKeys(t *testing.T) {
++	for _, name := range []string{"map.png", "0.jpg", "map-a.jpeg", "map_1.jpg", "a" + strings.Repeat("x", 63) + ".png"} {
++		if !DownloadFilename(name) {
++			t.Errorf("rejected %q", name)
++		}
++	}
++	for _, name := range []string{"", ".png", "a.svg", "../a.png", "a..b.png", "A.png", "file.png\n", "a/b.jpg", "a\\b.jpg", "a:" + strings.Repeat("b", 3) + ".jpg", strings.Repeat("b", 65) + ".jpg"} {
++		if DownloadFilename(name) {
++			t.Errorf("accepted %q", name)
++		}
++	}
++}
++
++func TestDownloadNodeRequiresSchemaTenAndCannotSmuggleOtherInputs(t *testing.T) {
++	d := load(t, "simple")
++	node := Node{Type: NodeType("download-list"), Props: map[string]string{"downloadSelection": `["site-plan.png","updated-map.jpg"]`}}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, node)
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "download list requires schema 10") {
++		t.Fatalf("version guard missing: %v", err)
++	}
++	ready := d.ForWrite()
++	if ready.Schema != 10 || ready.CheckReadableSchema() != nil || ready.Validate() != nil {
++		t.Fatalf("opt-in version=%d validation=%v", ready.Schema, ready.Validate())
++	}
++	node.Props["downloadSelection"] = `["../secret.jpg"]`
++	if err := ready.Validate(); err == nil || !strings.Contains(err.Error(), "invalid download selection") {
++		t.Fatalf("unsafe references stored: %v", err)
++	}
++	node.Props["downloadSelection"] = ""
++	node.Props["url"] = "https://someone.test/download"
++	if err := ready.Validate(); err == nil {
++		t.Fatal("the managed download list accepted an unrelated external URL")
++	}
++	delete(node.Props, "url")
++	ready.Pages[0].Nodes = ready.Pages[0].Nodes[:len(ready.Pages[0].Nodes)-1]
++	if next := ready.ForWrite(); next.Schema != 10 || next.Validate() != nil {
++		t.Fatalf("download node removal downgraded schema: %#v", next)
++	}
++}
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 3ba6cb0..a05b9ef 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -35,7 +35,10 @@ const StepListSchemaVersion = 8
+ // ResourceMenuSchemaVersion protects the menu-backed resource display.
+ const ResourceMenuSchemaVersion = 9
+ 
+-const MaxReadableSchemaVersion = ResourceMenuSchemaVersion
++// DownloadListSchemaVersion protects explicit download choices in the design.
++const DownloadListSchemaVersion = 10
++
++const MaxReadableSchemaVersion = DownloadListSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -85,7 +88,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
+ 		switch {
+-		case n.ResourceMenu():
++		case n.Type == NodeDownloadList:
++			found = DownloadListSchemaVersion
++		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
+ 			found = ResourceMenuSchemaVersion
+ 		case found < StepListSchemaVersion && n.StepListPreference() != "":
+ 			found = StepListSchemaVersion
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index b1592c3..e5044d8 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -424,6 +424,13 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 		if src := n.Prop("src"); !MissingMedia(src) && !SafeURL(src) && !strings.HasPrefix(src, "assets/") {
+ 			v.add(path, "image src must be a safe URL or a file under assets/")
+ 		}
++	case NodeDownloadList:
++		if v.doc.Schema < DownloadListSchemaVersion {
++			v.add(path, "download list requires schema %d", DownloadListSchemaVersion)
++		}
++		if _, err := n.DownloadSelection(); err != nil {
++			v.add(path, "%v", err)
++		}
+ 	case NodeList:
+ 		if color := n.Prop("markerColor"); color != "" {
+ 			if _, ok := v.doc.Tokens.Color(color); !ok {
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 833a358..1447c25 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -26,8 +26,9 @@ const (
+ 	NodeSocialLink  NodeType = "social-link"  // one profile; props: service, url, label
+ 	NodeCopyright   NodeType = "copyright"    // "© [from–]year holder"; props: holder, from
+ 	// Content, batch S3
+-	NodeList            NodeType = "list"      // children must be list-item nodes; props: ordered, start, marker
+-	NodeListItem        NodeType = "list-item" // props: text, rich
++	NodeList            NodeType = "list"          // children must be list-item nodes; props: ordered, start, marker
++	NodeListItem        NodeType = "list-item"     // props: text, rich
++	NodeDownloadList    NodeType = "download-list" // props: downloadSelection
+ 	NodeDescriptionList NodeType = "description-list"
+ 	NodeDescriptionItem NodeType = "description-item"
+ 	NodeDetails         NodeType = "details"    // native disclosure; props: summary, open; children: content
+@@ -158,7 +159,8 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodeCopyright: {Props: []string{"holder", "from"}},
+ 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}},
+ 		Children: NodeListItem},
+-	NodeListItem: {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
++	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
++	NodeDownloadList: {Props: []string{"downloadSelection"}},
+ 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
+ 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
+ 	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,
+diff --git a/internal/domain/export/export.go b/internal/domain/export/export.go
+index c2df985..3844768 100644
+--- a/internal/domain/export/export.go
++++ b/internal/domain/export/export.go
+@@ -55,6 +55,9 @@ type ImageVariant struct {
+ // ResponsiveMediaPrefix distinguishes generated cache media from project assets.
+ const ResponsiveMediaPrefix = "responsive:"
+ 
++// DownloadMediaPrefix identifies isolated files explicitly selected for publication.
++const DownloadMediaPrefix = "download:"
++
+ // Bundle is one compiled output, file paths are slash-separated and include
+ // the bundle's top folder (e.g. "acme/style.css").
+ type Bundle struct {
+diff --git a/internal/ports/ports.go b/internal/ports/ports.go
+index 5be3a6a..79a1294 100644
+--- a/internal/ports/ports.go
++++ b/internal/ports/ports.go
+@@ -92,8 +92,9 @@ type Source struct {
+ 	Files     map[string][]byte // plugin projects, paths relative to plugin/
+ 	Assets    map[string][]byte // bounded prepared media, or in-memory sources
+ 	// AssetMetadata carries a persisted media inventory without holding bytes.
+-	AssetMetadata  map[string]MediaInfo
+-	PreparedImages map[string]export.Image
++	AssetMetadata    map[string]MediaInfo
++	DownloadMetadata map[string]MediaInfo
++	PreparedImages   map[string]export.Image
+ 	// Preview asks for output meant for the Studio canvas: targets that
+ 	// support it mark every node with data-studiora="<scope>/<path>" and
+ 	// include draft pages. Exports never set it.
+@@ -223,6 +224,29 @@ func (s Source) AssetSize(name string) (int64, bool) {
+ 	return int64(len(data)), ok
+ }
+ 
++// DownloadInfo resolves metadata only in the separate captured catalog.
++func (s Source) DownloadInfo(name string) (MediaInfo, bool) {
++	if !design.DownloadFilename(name) {
++		return MediaInfo{}, false
++	}
++	info, ok := s.DownloadMetadata[name]
++	return info, ok && info.Size >= 0
++}
++
++// ShipDownload explicitly registers a selected file in this bundle, not a
++// catalog directory. A separate application opener checks its snapshot.
++func (s Source) ShipDownload(b *export.Bundle, dest, name string) bool {
++	info, ok := s.DownloadInfo(name)
++	if !ok {
++		return false
++	}
++	if b.Media == nil {
++		b.Media = map[string]export.MediaRef{}
++	}
++	b.Media[dest] = export.MediaRef{Name: export.DownloadMediaPrefix + name, Size: info.Size, Modified: info.Modified}
++	return true
++}
++
+ // AssetNames returns the source inventory in a stable order.
+ func (s Source) AssetNames() []string {
+ 	if s.AssetMetadata != nil {
+@@ -269,6 +293,13 @@ type MediaInfo struct {
+ 	Modified time.Time
+ }
+ 
++// DownloadMediaStore represents the separate, non-public-by-default file area.
++type DownloadMediaStore interface {
++	ListDownloadMedia(ctx context.Context, layout project.Layout) (map[string]MediaInfo, error)
++	WriteDownloadMedia(ctx context.Context, layout project.Layout, name string, data []byte) error
++	OpenDownloadMedia(ctx context.Context, layout project.Layout, name string, expected MediaInfo) (io.ReadCloser, error)
++}
++
+ // ProjectStore persists projects on disk.
+ type ProjectStore interface {
+ 	// Create writes the folder layout, manifest and initial files (paths
+diff --git a/tests/targetcoverage/vocabulary_test.go b/tests/targetcoverage/vocabulary_test.go
+index f599b50..92abbdf 100644
+--- a/tests/targetcoverage/vocabulary_test.go
++++ b/tests/targetcoverage/vocabulary_test.go
+@@ -131,6 +131,11 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
+ 			[]string{`<p class="copyright">© 2031 Vocabulary holder</p>`},
+ 			[]string{"<!-- wp:paragraph ", `<p class="copyright">© 2031 Vocabulary holder</p>`},
+ 		},
++		design.NodeDownloadList: {
++			design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["vocabulary-map.png"]`}},
++			[]string{`<ul class="studiora-download-list"`, `href="downloads/vocabulary-map.png" download`, "PNG"},
++			[]string{"<!-- wp:list -->", "<!-- wp:list-item -->", `download="vocabulary-map.png"`, "PNG"},
++		},
+ 		design.NodeList: {
+ 			design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7"}, Children: []design.Node{item}},
+ 			[]string{`<ol class="list" start="7"`, "Vocabulary list item</li>"},
+@@ -375,6 +380,10 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
+ 						return
+ 					}
+ 					src := vocabularySource(t)
++					if kind == design.NodeDownloadList {
++						src.Live = false // attachments belong to portable content, not live guest previews
++						src.DownloadMetadata = map[string]ports.MediaInfo{"vocabulary-map.png": {Size: 69}}
++					}
+ 					nodePath := placeVocabulary(src.Design, sample.node)
+ 					*src.Design = src.Design.ForWrite()
+ 					out := compile(t, target, src)

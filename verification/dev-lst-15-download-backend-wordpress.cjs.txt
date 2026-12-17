@@ -1,0 +1,54 @@
+const {chromium}=require(process.env.PLAYWRIGHT_ROOT || "playwright-core");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const {createHash}=require("node:crypto");
+const base=process.env.PROOF_BASE || "http://127.0.0.1:18745/wordpress";
+const origin=new URL(base).origin;
+const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
+const original=fs.readFileSync(process.env.PROOF_PNG);
+const records=JSON.parse(fs.readFileSync(process.env.PROOF_POSTS));
+const id=records.find(x=>x.post_name==="published-downloads").ID;
+const draft=records.find(x=>x.post_name==="staged-downloads").ID;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{
+  const editor=await browser.newPage();
+  const guest=await browser.newPage({javaScriptEnabled:false,acceptDownloads:true});
+  for(const p of [editor,guest])await p.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await editor.goto(base+"/wp-login.php");
+  await editor.locator("#user_login").fill(process.env.PROOF_USER);
+  await editor.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+  await Promise.all([editor.waitForURL("**/wp-admin/**"),editor.locator("#wp-submit").click()]);
+  const editURL=base+`/wp-admin/post.php?post=${id}&action=edit`;
+  async function open(){
+   await editor.goto(editURL);
+   await editor.waitForFunction(()=>window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(x=>x.name==="core/list"),undefined,{timeout:45000});
+  }
+  async function model(edit) {
+   return editor.evaluate(async update=>{
+    const list=wp.data.select("core/block-editor").getBlocks().find(x=>x.name==="core/list");
+    const item=list.innerBlocks[0]; if(!list.isValid||!item.isValid||item.name!=="core/list-item")throw Error("Download is not an editable native block");
+    const text=item.attributes.content?.toHTMLString?.()??String(item.attributes.content);
+    if(update){
+      const work=document.createElement("template");work.innerHTML=text;
+      work.content.querySelector("a").textContent="Revised campus map";
+      const rich=wp.richText?.RichTextData?.fromHTMLString(work.innerHTML)??work.innerHTML;
+      wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content:rich});
+      await wp.data.dispatch("core/editor").savePost();
+      if(wp.data.select("core/editor").didPostSaveRequestFail?.())throw Error("Native save failed");
+    }
+    return text;
+   },edit);
+  }
+  await open();const before=await model(true);assert.match(before,/download="map.png"/);assert.match(before,/\/wp-content\/uploads\/\d{4}\/\d{2}\/download-2-map.png/);
+  await open();const after=await model(false);assert.match(after,/Revised campus map/);assert.match(after,/download="map.png"/);assert.match(after,/<time datetime="\d{4}-\d{2}-\d{2}">/);
+  const home=base+"/?page_id="+id;
+  const r=await guest.goto(home);assert.equal(r.status(),200);
+  const link=guest.getByRole("link",{name:"Revised campus map",exact:true});await link.waitFor();
+  assert.equal(await link.getAttribute("download"),"map.png");assert.equal((await guest.locator("time").last().getAttribute("datetime")),"\d{4}-\d{2}-\d{2}");
+  const [download]=await Promise.all([guest.waitForEvent("download"),link.press("Enter")]);
+  assert.equal(download.suggestedFilename(),"map.png");const got=fs.readFileSync(await download.path());assert.deepEqual(got,original);
+  const denied=await guest.goto(base+"/?page_id="+draft);assert.equal(denied.status(),404);
+  console.log("Actual Go Studiora export → fresh native WordPress: editable list; Save/reopen; keyboard download filename map.png; SHA-256 "+sha(got)+"; draft HTTP 404.");
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
