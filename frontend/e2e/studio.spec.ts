@@ -57,7 +57,13 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Metadata belongs below the page name, not on the icon's centerline.
   // The selected text block is nested: its own icon and label must align
   // without losing the indentation that identifies its parent.
-  await expect(page.locator(".editor-page-structure .outline-node-meta").first()).toBeVisible();
+  const describedNode = page.locator(".editor-page-structure .outline-row-card:has(.outline-node-meta)").first();
+  const describedRow = describedNode.locator("button.row");
+  const nodeMeta = describedNode.locator(".outline-node-meta");
+  await expect(describedRow).toHaveAccessibleDescription(/element|row|column|cell|grid|section|stack|×/i);
+  await expect.poll(async () => (await nodeMeta.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
+  await describedRow.focus();
+  await expect.poll(async () => (await nodeMeta.boundingBox())?.height ?? 0).toBeGreaterThan(10);
   const pageRow = page.locator('.editor-outline-pages [aria-current="page"]');
   const selectedNode = page.locator('.editor-page-structure .outline-nodes .outline-nodes [aria-current="true"]');
   for (const row of [pageRow, selectedNode]) {
