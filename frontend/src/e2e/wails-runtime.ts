@@ -16,6 +16,7 @@ async function byID(id: number, ...args: unknown[]): Promise<unknown> {
 }
 
 export const Call = { ByID: byID };
+export const Clipboard = { SetText: (text: string) => navigator.clipboard.writeText(text) };
 
 // Model factories used by generated event bindings; identity is enough here.
 const identity = (v: unknown) => v;

@@ -47,11 +47,10 @@ import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
 import { ready } from "./ready";
 import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
-import { useLive, type Live, type LiveProblem } from "./live";
+import { useLive, type LiveProblem } from "./live";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
 import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { giveShutdownSaveOpportunity } from "./shutdownSave";
-import { ConflictReview } from "./ConflictReview";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
 import { panelTitles } from "./panelCatalog";
@@ -67,6 +66,8 @@ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSe
 
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
+const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
+const ConflictReview = lazy(() => import("./ConflictReview").then(({ ConflictReview }) => ({ default: ConflictReview })));
 const GridDataDialog = lazy(() => import("./GridDataDialog"));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
 const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
@@ -75,6 +76,7 @@ const PrefsDialog = lazy(() => import("../PrefsDialog"));
 const LibraryDialog = lazy(() => import("./LibraryDialog"));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
 const ExportDialog = lazy(() => import("./ExportDialog"));
+const LiveStatusDialogs = lazy(() => import("./LiveStatusDialogs"));
 import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
 
 const ElementSource = lazy(() => import("./ElementSource"));
@@ -1399,19 +1401,23 @@ export function Studio(props: StudioProps) {
             />
           }
         />
-        {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
-        <LivePreparationDialog live={live} />
+        {(liveError || live.preparation) && <Suspense fallback={null}>
+          <LiveStatusDialogs live={live} problem={liveError} onDismiss={() => setLiveError(null)} />
+        </Suspense>}
         {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
         {!textDraft && closeNotice && <p className="banner warn strip" role="status">{closeNotice}</p>}
-        {interrupted?.dir === props.dir && (
-          <div className="banner warn strip">
-            <span role="status">{text(interrupted.record.revision === doc.revision
-              ? "studio.interruptedCopyFound" : "studio.interruptedCopyNewerSaved")}</span>
-            <button type="button" className="link" disabled={status !== "saved" || reviewingInterrupted}
-              onClick={() => { void reviewInterrupted(); }}>{text("studio.reviewInterrupted")}</button>
-            <button type="button" className="link" onClick={dismissInterrupted}>{text("studio.dismissInterrupted")}</button>
-          </div>
-        )}
+        {browser === false && <Suspense fallback={null}>
+          <WriterRecoveryNotice key={projectID} project={projectID} status={status} latest={() => docRef.current}
+            legacy={interrupted?.dir === props.dir ? {same: interrupted.record.revision === doc.revision,
+              busy: status !== "saved" || reviewingInterrupted, review: reviewInterrupted, dismiss: dismissInterrupted} : undefined}
+            adopt={(candidate,basis) => {
+              if (statusRef.current !== "saved" || docRef.current !== basis || candidate.revision !== basis.revision) return false;
+              recoveredOriginal.current = candidate;
+              showRecovered(candidate,basis);
+              holdDraft(false);
+              return true;
+            }} save={requestSave} />
+        </Suspense>}
         {message && (
           <p className="banner warn strip" role="status">
             {message}
@@ -1722,7 +1728,8 @@ export function Studio(props: StudioProps) {
             <p className="muted" role="status">{text("project.loading")}</p>
           </ToolDialog>
         }>
-          <ExpandedTextWriter
+          <ExpandedTextWriter key={textDraft.path}
+          journalScope={[projectID, textDraft]}
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
           colours={doc.tokens.colors ?? []}
@@ -2014,9 +2021,11 @@ export function Studio(props: StudioProps) {
           </ToolDialog>
         )}
         {conflictReview && doc && (
+          <Suspense fallback={null}>
           <ConflictReview local={doc} remote={conflictReview} busy={resolvingConflict} message={conflictError}
             onUseSaved={() => void resolveConflict(false)} onUseMine={() => void resolveConflict(true)}
             onClose={() => { if (!resolving.current) setConflictReview(null); }} />
+          </Suspense>
         )}
         {exporting && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
@@ -2080,50 +2089,6 @@ function SaveBadge(props: { status: SaveState; onReview: () => void }) {
   );
 }
 
-function LiveErrorPanel(props: { problem: LiveProblem; onDismiss: () => void }) {
-  const { text } = useText();
-  const runtime = props.problem.code === "runtime-required";
-  const options = props.problem.tools ?? [];
-  const tools = options.length > 1
-    ? text("live.toolAlternatives", { first: options.slice(0, -1).join(", "), last: options[options.length - 1] })
-    : options[0];
-  return (
-    <div className="banner error strip live-panel" role="alert">
-      <div className="live-panel-head">
-        <strong>{text(runtime ? "live.setupTitle" : "live.error")}</strong>
-        <button className="link" onClick={props.onDismiss}>{text("live.dismiss")}</button>
-      </div>
-      <p>{text(runtime ? "live.setupExplanation" : "live.failedExplanation")}</p>
-      <p>{text(runtime ? "live.setupNext" : "live.failedNext")}</p>
-      {tools && <p>{text("live.supportedTools", { tools })}</p>}
-      {props.problem.details && (
-        <details>
-          <summary>{text("live.technicalDetails")}</summary>
-          <pre>{props.problem.details}</pre>
-        </details>
-      )}
-    </div>
-  );
-}
-
-function LivePreparationDialog({ live }: { live: Live }) {
-  const { text, number } = useText();
-  if (!live.preparation) return null;
-  const bytes = live.preparation.approximateBytes;
-  return <ToolDialog title={text("live.downloadTitle")} size="compact" onClose={live.dismissPreparation}
-    actions={<>
-      <button type="button" onClick={live.dismissPreparation}>{text("live.later")}</button>
-      <button type="button" className="primary" onClick={() => { void live.confirmPreparation(); }}>
-        {text("live.downloadNow")}
-      </button>
-    </>}>
-    <p>{text("live.downloadExplanation")}</p>
-    <p>{bytes && bytes > 0
-      ? text("live.downloadSize", { size: number.format(Math.max(1, Math.round(bytes / 1_000_000))) })
-      : text("live.downloadUnknown")}</p>
-  </ToolDialog>;
-}
-
 // BackButton returns to the project list in the same window. Leaving saves
 // what is pending and stops this project's live preview.
 function BackButton(props: { onBack: () => void }) {
@@ -2156,8 +2121,9 @@ function PluginStudio(props: { ws: Workspace; onBack: () => void }) {
           {text("export.title")}
         </button>
       </header>
-      {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
-        <LivePreparationDialog live={live} />
+      {(liveError || live.preparation) && <Suspense fallback={null}>
+          <LiveStatusDialogs live={live} problem={liveError} onDismiss={() => setLiveError(null)} />
+        </Suspense>}
       <main className="plugin-body">
         <h1>{text("studio.plugin")}</h1>
         <p>{text("studio.pluginHelp", { path: ws.dir + "/plugin", cms: home?.name ?? "CMS" })}</p>

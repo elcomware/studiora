@@ -30,5 +30,7 @@ export type {
     StorefrontLayouts,
     Template,
     TemplateSidebar,
-    Tokens
+    Tokens,
+    WriterCopy,
+    WriterReview
 } from "./models.js";

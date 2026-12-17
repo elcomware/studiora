@@ -40,7 +40,8 @@ type API struct {
 	Dialogs  Dialogs
 	// Browser is true when the app is served to a web browser (Wails server
 	// mode) instead of running in native windows.
-	Browser bool
+	Browser      bool
+	NativeWriter bool
 	// Installed only by the native host.
 	ArmClose    func()
 	AnswerClose func(token int, leave bool)
@@ -50,11 +51,14 @@ type API struct {
 // only what that shell can do.
 type ShellInfo struct {
 	// Browser: no native folder dialog, so folders are typed as paths.
-	Browser bool `json:"browser"`
+	Browser      bool `json:"browser"`
+	NativeWriter bool `json:"nativeWriter"`
 }
 
 // Shell describes the shell the frontend runs in.
-func (a *API) Shell() ShellInfo { return ShellInfo{Browser: a.Browser} }
+func (a *API) Shell() ShellInfo {
+	return ShellInfo{Browser: a.Browser, NativeWriter: a.NativeWriter && !a.Browser}
+}
 
 // NativeCloseReady arms the native close guard after the UI subscribes.
 func (a *API) NativeCloseReady() {
