@@ -1,0 +1,322 @@
+diff --git a/scratchdownload/download.go b/scratchdownload/download.go
+new file mode 100644
+index 0000000..b77245c
+--- /dev/null
++++ b/scratchdownload/download.go
+@@ -0,0 +1,121 @@
++// Package scratchdownload is an isolated proof, not part of Studiora's editor.
++package scratchdownload
++
++import (
++	"bytes"
++	"context"
++	"fmt"
++	"html/template"
++	"io"
++	"io/fs"
++	"os"
++	"path"
++	"regexp"
++	"strings"
++	"studiora/internal/domain/export"
++)
++
++var filename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)?\.(png|jpe?g|webp|mp4|webm)$`)
++var slug = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
++var pageDoc = template.Must(template.New("downloads").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Downloads</title><main><h1>Downloads</h1><ul>{{range .}}<li><a href="{{.URL}}" download>{{.Name}}</a> <span>{{.FileType}}, {{.Size}}</span>{{if .Date}} <span>Modified <time datetime="{{.Date}}">{{.Date}}</time></span>{{end}}</li>{{end}}</ul></main></html>`))
++
++type row struct{ Name, URL, FileType, Size, Date string }
++
++// selectedBundle does not enumerate inventory; a file only enters the artifact
++// after exact selection. Source assets and this inventory are different roots.
++func selectedBundle(site, page string, inventory *os.Root, selected []string) (export.Bundle, error) {
++	var b export.Bundle
++	if inventory == nil || !slug.MatchString(site) || !fs.ValidPath(page) || len(selected) == 0 || len(selected) > 128 {
++		return b, fs.ErrInvalid
++	}
++	parts := strings.Split(page, "/")
++	if parts[len(parts)-1] != "index.html" || len(parts) > 9 {
++		return b, fs.ErrInvalid
++	}
++	for _, x := range parts[:len(parts)-1] {
++		if !slug.MatchString(x) || x == "downloads" {
++			return b, fs.ErrInvalid
++		}
++	}
++	refs := make(map[string]export.MediaRef, len(selected))
++	accepted := make(map[string]fs.FileInfo, len(selected))
++	rows := make([]row, 0, len(selected))
++	for _, name := range selected {
++		if len(name) > 80 || !filename.MatchString(name) {
++			return b, fs.ErrInvalid
++		}
++		if _, found := accepted[name]; found {
++			return b, fs.ErrInvalid
++		}
++		meta, err := inventory.Lstat(name)
++		if err != nil {
++			return b, err
++		}
++		if !meta.Mode().IsRegular() {
++			return b, fs.ErrInvalid
++		}
++		dest := path.Join(site, "downloads", name)
++		refs[dest] = export.MediaRef{Name: name, Size: meta.Size(), Modified: meta.ModTime()}
++		date := ""
++		if !meta.ModTime().IsZero() {
++			date = meta.ModTime().UTC().Format("2006-01-02")
++		}
++		rows = append(rows, row{name, strings.Repeat("../", len(parts)-1) + "downloads/" + name, strings.ToUpper(strings.TrimPrefix(path.Ext(name), ".")), fmt.Sprintf("%d B", meta.Size()), date})
++		accepted[name] = meta
++	}
++	var html bytes.Buffer
++	if err := pageDoc.Execute(&html, rows); err != nil {
++		return b, err
++	}
++	b = export.Bundle{Kind: export.KindSite, Root: site, Files: map[string][]byte{path.Join(site, page): html.Bytes()}, Media: refs}
++	// Ordinary application adapters must keep their own inventory. This opener
++	// is capability-scoped to just the files accepted by this bundle.
++	b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
++		if err := ctx.Err(); err != nil {
++			return nil, err
++		}
++		want, ok := accepted[name]
++		if !ok {
++			return nil, fs.ErrNotExist
++		}
++		current, err := inventory.Lstat(name)
++		if err != nil {
++			return nil, err
++		}
++		if !sameSnapshot(want, current) {
++			return nil, fmt.Errorf("selected file changed: %s", name)
++		}
++		fd, err := inventory.Open(name)
++		if err != nil {
++			return nil, err
++		}
++		now, err := fd.Stat()
++		if err != nil || !sameSnapshot(want, now) {
++			_ = fd.Close()
++			return nil, fmt.Errorf("selected file changed: %s", name)
++		}
++		return &snapshotFile{fd, want, inventory, name}, nil
++	}
++	return b, nil
++}
++
++func sameSnapshot(want, got fs.FileInfo) bool {
++	return got.Mode().IsRegular() && os.SameFile(want, got) && want.Size() == got.Size() && want.ModTime().Equal(got.ModTime())
++}
++
++type snapshotFile struct {
++	*os.File
++	want fs.FileInfo
++	root *os.Root
++	name string
++}
++
++func (f *snapshotFile) Close() error {
++	info, err := f.Stat()
++	pathInfo, pathErr := f.root.Lstat(f.name)
++	closed := f.File.Close()
++	if err != nil || pathErr != nil || !sameSnapshot(f.want, info) || !sameSnapshot(f.want, pathInfo) {
++		return fmt.Errorf("selected file changed while reading: %s", f.name)
++	}
++	return closed
++}
+diff --git a/scratchdownload/download_test.go b/scratchdownload/download_test.go
+new file mode 100644
+index 0000000..e25b6f7
+--- /dev/null
++++ b/scratchdownload/download_test.go
+@@ -0,0 +1,189 @@
++package scratchdownload
++
++import (
++	"archive/zip"
++	"bytes"
++	"errors"
++	"fmt"
++	"image"
++	"image/color"
++	"image/png"
++	"io"
++	"io/fs"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"studiora/internal/adapters/archive"
++	"testing"
++	"time"
++)
++
++func putFile(t *testing.T, root, name, data string, stamp time.Time) {
++	t.Helper()
++	p := filepath.Join(root, name)
++	if err := os.WriteFile(p, []byte(data), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.Chtimes(p, stamp, stamp); err != nil {
++		t.Fatal(err)
++	}
++}
++func TestExplicitDownloadsStreamFromNestedGuestRoute(t *testing.T) {
++	base := t.TempDir()
++	source := filepath.Join(base, "separate-inventory")
++	if err := os.Mkdir(source, 0700); err != nil {
++		t.Fatal(err)
++	}
++	date := time.Date(2026, 12, 17, 2, 5, 0, 0, time.FixedZone("east", 3*60*60))
++	tile := image.NewNRGBA(image.Rect(0, 0, 4, 4))
++	tile.SetNRGBA(1, 1, color.NRGBA{R: 24, G: 126, B: 73, A: 255})
++	var pngBytes bytes.Buffer
++	if err := png.Encode(&pngBytes, tile); err != nil {
++		t.Fatal(err)
++	}
++	putFile(t, source, "map.png", pngBytes.String(), date)
++	putFile(t, source, "unselected.png", "unselected-marker", date)
++	src, err := os.OpenRoot(source)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer src.Close()
++	b, err := selectedBundle("proof", "guides/maps/index.html", src, []string{"map.png"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	p := filepath.Join(base, "proof.zip")
++	if _, err := (archive.Zip{}).Zip(t.Context(), b, p); err != nil {
++		t.Fatal(err)
++	}
++	z, err := zip.OpenReader(p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer z.Close()
++	public := filepath.Join(base, "public")
++	if len(z.File) != 2 {
++		t.Fatalf("expected one page and only the selected file, got %v", b.Paths())
++	}
++	for _, entry := range z.File {
++		if !entry.Modified.Equal(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)) {
++			t.Fatal("archive timestamp changed")
++		}
++		dst := filepath.Join(public, entry.Name)
++		if err := os.MkdirAll(filepath.Dir(dst), 0700); err != nil {
++			t.Fatal(err)
++		}
++		f, err := entry.Open()
++		if err != nil {
++			t.Fatal(err)
++		}
++		data, err := io.ReadAll(f)
++		f.Close()
++		if err != nil {
++			t.Fatal(err)
++		}
++		if bytes.Contains(data, []byte("unselected-marker")) {
++			t.Fatal("private bytes in ZIP")
++		}
++		if err := os.WriteFile(dst, data, 0600); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if witness := os.Getenv("STUDIORA_DOWNLOAD_PROOF"); witness != "" {
++		if err := os.CopyFS(witness, os.DirFS(filepath.Join(public, "proof"))); err != nil {
++			t.Fatal(err)
++		}
++	}
++	s := httptest.NewServer(http.FileServer(http.Dir(filepath.Join(public, "proof"))))
++	defer s.Close()
++	fetch := func(path string) (string, int) {
++		t.Helper()
++		r, e := http.Get(s.URL + path)
++		if e != nil {
++			t.Fatal(e)
++		}
++		defer r.Body.Close()
++		d, e := io.ReadAll(r.Body)
++		if e != nil {
++			t.Fatal(e)
++		}
++		return string(d), r.StatusCode
++	}
++	page, status := fetch("/guides/maps/")
++	if status != 200 {
++		t.Fatal(status)
++	}
++	for _, x := range []string{`href="../../downloads/map.png" download`, `<time datetime="2026-12-16">2026-12-16</time>`, "PNG", fmt.Sprintf("%d B", pngBytes.Len()), "<ul>"} {
++		if !strings.Contains(page, x) {
++			t.Errorf("missing %s in %s", x, page)
++		}
++	}
++	if data, code := fetch("/downloads/map.png"); code != 200 || data != pngBytes.String() {
++		t.Fatalf("selected bytes=%q status=%d", data, code)
++	}
++	if _, code := fetch("/downloads/unselected.png"); code != 404 {
++		t.Fatalf("unselected route returned %d", code)
++	}
++}
++func TestDownloadRejectsAliasTraversalAndStaleEqualSize(t *testing.T) {
++	dir := t.TempDir()
++	stamp := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
++	putFile(t, dir, "asset.png", "old", stamp)
++	if err := os.Symlink("asset.png", filepath.Join(dir, "alias.png")); err != nil {
++		t.Fatal(err)
++	}
++	src, err := os.OpenRoot(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer src.Close()
++	for _, bad := range []string{"../asset.png", "alias.png", "missing.png", "asset.pdf", "asset.png/"} {
++		if _, err := selectedBundle("proof", "index.html", src, []string{bad}); err == nil {
++			t.Errorf("accepted %q", bad)
++		}
++	}
++	if _, err := selectedBundle("proof", "../index.html", src, []string{"asset.png"}); err == nil {
++		t.Error("accepted unsafe page path")
++	}
++	b, err := selectedBundle("proof", "index.html", src, []string{"asset.png"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	putFile(t, dir, "asset.png", "new", stamp.Add(time.Hour))
++	if _, err := b.WriteFile(t.Context(), "proof/downloads/asset.png", io.Discard); err == nil || errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("same-sized file replacement should fail via snapshot mismatch: %v", err)
++	}
++}
++
++func TestStaleDownloadDoesNotReplaceLastGoodArchive(t *testing.T) {
++	dir := t.TempDir()
++	stamp := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
++	putFile(t, dir, "asset.png", "old", stamp)
++	src, err := os.OpenRoot(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer src.Close()
++	b, err := selectedBundle("proof", "index.html", src, []string{"asset.png"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	name := filepath.Join(t.TempDir(), "proof.zip")
++	if _, err := (archive.Zip{}).Zip(t.Context(), b, name); err != nil {
++		t.Fatal(err)
++	}
++	previous, err := os.ReadFile(name)
++	if err != nil {
++		t.Fatal(err)
++	}
++	putFile(t, dir, "asset.png", "new", stamp.Add(time.Hour))
++	if _, err := (archive.Zip{}).Zip(t.Context(), b, name); err == nil {
++		t.Fatal("accepted changed bytes with a stale date")
++	}
++	preserved, err := os.ReadFile(name)
++	if err != nil || !bytes.Equal(previous, preserved) {
++		t.Fatalf("last good archive not preserved: %v", err)
++	}
++}

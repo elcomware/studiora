@@ -1,0 +1,48 @@
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const {spawn} = require("child_process");
+const {once} = require("events");
+const assert=require("node:assert/strict");
+const root = process.argv[2];
+const out = fs.mkdtempSync("/tmp/studiora-download-target-");
+const profile = fs.mkdtempSync("/tmp/studiora-download-profile-");
+let chrome, ws, server;
+async function main(){
+  server = http.createServer((req,res)=>{
+    const file=({"/guides/maps/":"guides/maps/index.html","/downloads/map.png":"downloads/map.png"})[req.url];
+    if(!file){res.writeHead(404);res.end("not found");return;}
+    const data=fs.readFileSync(path.join(root,file));res.writeHead(200,{"Content-Type":file.endsWith(".png")?"image/png":"text/html; charset=utf-8","Content-Length":data.length});res.end(data);
+  });
+  server.listen(0,"127.0.0.1"); await once(server,"listening");
+  const base="http://127.0.0.1:"+server.address().port;
+  chrome=spawn(process.argv[3],["--headless","--no-sandbox","--disable-gpu","--disable-dev-shm-usage",`--user-data-dir=${profile}`,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"});
+  let addr; for(let i=0;i<100;i++){try{addr=fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n");break;}catch{}await new Promise(r=>setTimeout(r,100));}
+  assert(addr,"Chromium DevTools address");
+  ws = new WebSocket(`ws://127.0.0.1:${addr[0]}${addr[1]}`);
+  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+  let next=0; const pending=new Map(), events=[];
+  ws.onmessage=({data})=>{const x=JSON.parse(data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(p)x.error?p.reject(Error(JSON.stringify(x.error))):p.resolve(x.result);}else events.push(x);};
+  const call=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params,sessionId}));});
+  const until=async check=>{for(let i=0;i<100;i++){const x=check();if(x)return x;await new Promise(r=>setTimeout(r,100));}throw Error("event did not arrive");};
+  const {targetId}=await call("Target.createTarget",{url:"about:blank"});
+  const {sessionId}=await call("Target.attachToTarget",{targetId,flatten:true});
+  await call("Browser.setDownloadBehavior",{behavior:"allow",downloadPath:out,eventsEnabled:true});
+  await call("Page.enable",{},sessionId);
+  await call("Page.navigate",{url:base+"/guides/maps/"},sessionId);
+  await until(()=>events.find(e=>e.sessionId===sessionId&&e.method==="Page.loadEventFired"));
+  const key=async (label, code)=>{for(const type of ["rawKeyDown","keyUp"])await call("Input.dispatchKeyEvent",{type,key:label,code:label,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code},sessionId);};
+  await key("Tab",9);
+  const active=await call("Runtime.evaluate",{expression:"document.activeElement.getAttribute('href')",returnByValue:true},sessionId);
+  assert.equal(active.result.value,"../../downloads/map.png");
+  await key("Enter",13);
+  const started=await until(()=>events.find(e=>e.method==="Browser.downloadWillBegin"));
+  assert.equal(started.params.suggestedFilename,"map.png");
+  const done=await until(()=>events.find(e=>e.method==="Browser.downloadProgress"&&e.params.state==="completed"));
+  assert.equal(done.params.guid,started.params.guid);
+  assert.deepEqual(fs.readFileSync(path.join(out,"map.png")),fs.readFileSync(path.join(root,"downloads/map.png")));
+  assert.equal((await fetch(base+"/downloads/unselected.png")).status,404);
+  const version=await call("Browser.getVersion");
+  console.log(version.product+": Tab and Enter downloaded map.png; bytes identical; unselected = HTTP 404");
+}
+main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{ws?.close();chrome?.kill();server?.closeAllConnections();server?.close();});
