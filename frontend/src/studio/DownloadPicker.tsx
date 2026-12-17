@@ -9,19 +9,19 @@ import "./download-picker.css";
 const copy = {
   en: {
     title: "Choose downloads", hint: "Files stay in this project. Only selected files on published pages are included in exports.",
-    upload: "Upload PNG or JPEG", limit: "Up to 5 MiB per file. You can select up to 32 files.",
+    upload: "Upload PNG, JPEG or PDF", limit: "Up to 5 MiB per file. You can select up to 32 files.",
     loading: "Loading project files…", empty: "No files stored yet.",
     apply: "Apply selection", unavailable: "File not found in this project",
-    upper: "Move up", lower: "Move down", invalid: "Choose a PNG or JPEG up to 5 MiB.",
+    upper: "Move up", lower: "Move down", invalid: "Choose a PNG, JPEG or PDF up to 5 MiB.",
     mismatch: "This list changed. Close and reopen the picker.",
     bytes: "bytes", modified: "Modified", stored: "Project downloads", retry: "Retry",
   },
   fr: {
     title: "Choisir les téléchargements", hint: "Les fichiers restent dans ce projet. Seuls les fichiers sélectionnés sur les pages publiées sont exportés.",
-    upload: "Importer un PNG ou JPEG", limit: "Jusqu’à 5 Mio par fichier. Vous pouvez sélectionner jusqu’à 32 fichiers.",
+    upload: "Importer un PNG, JPEG ou PDF", limit: "Jusqu’à 5 Mio par fichier. Vous pouvez sélectionner jusqu’à 32 fichiers.",
     loading: "Chargement des fichiers du projet…", empty: "Aucun fichier stocké.",
     apply: "Appliquer la sélection", unavailable: "Fichier introuvable dans ce projet",
-    upper: "Déplacer vers le haut", lower: "Déplacer vers le bas", invalid: "Choisissez un fichier PNG ou JPEG de 5 Mio maximum.",
+    upper: "Déplacer vers le haut", lower: "Déplacer vers le bas", invalid: "Choisissez un fichier PNG, JPEG ou PDF de 5 Mio maximum.",
     mismatch: "Cette liste a changé. Fermez puis rouvrez la fenêtre.",
     bytes: "octets", modified: "Modifié", stored: "Téléchargements du projet", retry: "Réessayer",
   },
@@ -59,7 +59,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
 
   const upload = async (file: File | undefined) => {
     if (!file || uploading) return;
-    if (!/\.(?:png|jpe?g)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+    if (!/\.(?:png|jpe?g|pdf)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
       setError(c.invalid);
       return;
     }
@@ -92,7 +92,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
       }}>{c.apply}</button>
     </>}>
     <div className="download-picker-toolbar">
-      <input ref={input} type="file" accept=".png,.jpg,.jpeg" hidden onChange={event => {
+      <input ref={input} type="file" accept=".png,.jpg,.jpeg,.pdf" hidden onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
         void upload(file);
@@ -110,7 +110,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
       {ordered.map(name => {
         const file = files.get(name), position = selected.indexOf(name), checked = position >= 0;
         const timestamp = file && new Date(String(file.modified));
-        const format = file?.mime === "image/jpeg" ? "JPEG" : "PNG";
+        const format = file?.mime === "application/pdf" ? "PDF" : file?.mime === "image/jpeg" ? "JPEG" : "PNG";
         return <li key={name} className="download-picker-row">
           <label className="download-picker-choice">
             <input type="checkbox" aria-label={name} checked={checked}

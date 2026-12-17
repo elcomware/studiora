@@ -87,13 +87,19 @@ var (
 // ("My Logo.PNG" → "my-logo.png"), unique among taken.
 func AssetName(name string, taken []string) (string, error) {
 	base := strings.ToLower(path.Base(strings.ReplaceAll(name, `\`, "/")))
-	ext := path.Ext(base)
 	if assetKind(base) == "" {
 		return "", ErrAssetType
 	}
+	return assetStorageKey(base, "image", taken), nil
+}
+
+// assetStorageKey only normalizes a prevalidated lowercase basename; callers
+// keep separate format allowlists for ordinary assets and private downloads.
+func assetStorageKey(base, fallback string, taken []string) string {
+	ext := path.Ext(base)
 	stem := strings.Trim(unsafeChars.ReplaceAllString(strings.TrimSuffix(base, ext), "-"), "-.")
 	if stem == "" {
-		stem = "image"
+		stem = fallback
 	}
 	if len(stem) > 60 {
 		stem = stem[:60]
@@ -102,7 +108,7 @@ func AssetName(name string, taken []string) (string, error) {
 	for n := 2; slices.Contains(taken, out); n++ {
 		out = fmt.Sprintf("%s-%d%s", stem, n, ext)
 	}
-	return out, nil
+	return out
 }
 
 // checkAsset refuses data that is not the image or video its extension

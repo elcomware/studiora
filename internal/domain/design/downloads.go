@@ -11,7 +11,7 @@ const MaxDownloadSelectionBytes = 12 * 1024
 const MaxDownloadSelectionFiles = 32
 
 var ErrDownloadSelection = errors.New("invalid download selection")
-var downloadFilename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}\.(png|jpe?g)$`)
+var downloadFilename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}\.(png|jpe?g|pdf)$`)
 
 // DownloadFilename identifies only canonical flat storage keys. It's not a
 // URL, arbitrary filesystem path or assertion that stored bytes are valid.
@@ -51,6 +51,19 @@ func (n Node) DownloadSelection() ([]string, error) {
 		return nil, nil
 	}
 	return ParseDownloadSelection(n.Prop("downloadSelection"))
+}
+
+func (n Node) needsPDFDownloadSchema() bool {
+	names, err := n.DownloadSelection()
+	if err != nil {
+		return false
+	}
+	for _, name := range names {
+		if strings.HasSuffix(name, ".pdf") {
+			return true
+		}
+	}
+	return false
 }
 
 func (d Document) UsesDownloadLists() bool {

@@ -44,7 +44,10 @@ const RichListItemSchemaVersion = 11
 // VisitorListSchemaVersion protects native list controls and item category metadata.
 const VisitorListSchemaVersion = 12
 
-const MaxReadableSchemaVersion = VisitorListSchemaVersion
+// PDFDownloadSchemaVersion protects a selected PDF from older raster-only editors.
+const PDFDownloadSchemaVersion = 13
+
+const MaxReadableSchemaVersion = PDFDownloadSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -101,6 +104,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
 			found = max(found, RichListItemSchemaVersion)
 		case n.Type == NodeDownloadList:
 			found = max(found, DownloadListSchemaVersion)
+			if n.needsPDFDownloadSchema() {
+				found = max(found, PDFDownloadSchemaVersion)
+			}
 		case found < ResourceMenuSchemaVersion && n.ResourceMenu():
 			found = ResourceMenuSchemaVersion
 		case found < StepListSchemaVersion && n.StepListPreference() != "":

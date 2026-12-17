@@ -731,15 +731,17 @@ unordered lists may retain numbering preferences without rendering them.
 WordPress/WooCommerce use nested editable core List/List Item blocks,
 including native numbering; Drupal reports the authored list as omitted.
 
-### Explicit download lists (schema 10)
+### Explicit download lists (schema 10; selected PDF uses schema 13)
 
 The typed `download-list` node is a leaf and stores an ordered JSON array
 string as `downloadSelection`. An absent or empty selection publishes
 nothing. Each choice is a canonical flat key for the separate project's
 `design/downloads` catalog; it is not an ordinary asset, URL, folder
-selector, wildcard or path. This slice accepts PNG and JPEG only.
-Existing designs and regular asset exports keep their behavior. Schema
-10 is retained after first use even if the last list is removed.
+selector, wildcard or path. This slice accepts PNG and JPEG images and
+standard PDFs as downloads. Existing image selections still use schema 10;
+a PDF selection opts in to schema 13. The stored version remains sticky
+after a list is removed. Uploading a private PDF without selecting it does
+not upgrade the design. Ordinary image/font/video assets still reject PDF.
 
 Static export attaches only selections actually rendered on included
 pages or used layout regions, and supplies native links to the emitted
@@ -753,5 +755,7 @@ snapshot; it is not the publication timestamp or the archive member date,
 and changes in an installed CMS do not update the Studiora project.
 
 The storage boundary refuses links, verifies the captured file metadata,
-validates each bounded selected raster before publication, and does not
-make public a file merely because it was uploaded.
+checks each bounded selected file again before publication, and does not
+make public a file merely because it was uploaded. PDF framing is checked
+without parsing its streams or rendering it in Studio. This is a format
+check, not sanitization. Archive entries keep the selected file's bytes.
