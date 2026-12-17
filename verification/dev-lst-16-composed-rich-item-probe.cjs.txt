@@ -1,0 +1,62 @@
+const { chromium } = require(process.env.PLAYWRIGHT_ROOT || "playwright-core");
+const assert = require("node:assert/strict");
+const base = process.env.PROOF_BASE, id = process.env.PROOF_POST;
+const localOrigin = new URL(base).origin;
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.PROOF_CHROMIUM, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  try {
+    const edit = await browser.newPage(), guest = await browser.newPage({javaScriptEnabled:false});
+    for (const page of [edit,guest]) await page.route("**/*", r => new URL(r.request().url()).origin === localOrigin ? r.continue() : r.abort());
+    await edit.goto(base + "/wp-login.php");
+    await edit.locator("#user_login").fill(process.env.PROOF_USER);
+    await edit.locator("#user_pass").fill(process.env.PROOF_PASSWORD);
+    await Promise.all([edit.waitForURL("**/wp-admin/**"),edit.locator("#wp-submit").click()]);
+    async function digest(change=false) {
+      await edit.goto(base + "/wp-admin/post.php?post="+id+"&action=edit");
+      await edit.waitForFunction(() => window.wp?.data?.select("core/block-editor")?.getBlocks()?.some(n=>n.name==="core/list"), undefined, { timeout: 45000 });
+      return edit.evaluate(async change => {
+        const editor = wp.data.select("core/block-editor"), root = editor.getBlocks().find(n=>n.name==="core/list");
+        const item = root.innerBlocks[0], [group,nested] = item.innerBlocks;
+        const html = x => x?.toHTMLString?.() ?? String(x??"");
+        const tree = n => [n.name,n.isValid,html(n.attributes.content),n.innerBlocks.map(tree)];
+        const result={list:tree(root), start:root.attributes.start, reversed:root.attributes.reversed,
+          canInsertGroup:editor.canInsertBlockType("core/group",item.clientId), canInsertNestedList:editor.canInsertBlockType("core/list",item.clientId)};
+        if (change) {
+          const holder = document.createElement("template"); holder.innerHTML = html(item.attributes.content);
+          const original = holder.content.querySelector("strong");
+          const paragraph = group?.innerBlocks.find(n=>n.name==="core/paragraph");
+          if (!original || !paragraph || !nested?.isValid || !item.isValid || !root.isValid || !group.isValid) throw Error("composition invalid: "+JSON.stringify(result));
+          original.textContent = "Revised visitor guide";
+          const make = text => wp.richText?.RichTextData?.fromHTMLString(text) ?? text;
+          wp.data.dispatch("core/block-editor").updateBlockAttributes(item.clientId,{content:make(holder.innerHTML)});
+          wp.data.dispatch("core/block-editor").updateBlockAttributes(paragraph.clientId,{content:make("Revised visit notes. <strong>New</strong>")});
+          await wp.data.dispatch("core/editor").savePost();
+          if(wp.data.select("core/editor").didPostSaveRequestFail?.()) throw Error("native WordPress Save failed");
+        }
+        return result;
+      }, change);
+    }
+    const before=await digest(true), after=await digest();
+    const [item,peer]=after.list[3], [group,nested]=item[3];
+    const valid=t=>t[1]&&t[3].every(valid);
+    assert(valid(after.list)); assert.equal(after.start,4); assert.equal(after.reversed,true);
+    assert.match(item[2],/Revised visitor guide.*Existing title link/);
+    assert.equal(group[0],"core/group"); assert.match(group[3][0][2],/Revised visit notes.*<strong>New<\/strong>/);
+    assert.equal(nested[0],"core/list"); assert.match(nested[3][0][2],/Existing nested point/);
+    assert.match(peer[2],/Unchanged peer/);
+    const res=await guest.goto(base+"/?page_id="+id); assert.equal(res.status(),200);
+    const ol=guest.locator("main ol.wp-block-list").filter({hasText:"Revised visitor guide"}); assert.equal(await ol.count(),1);
+    assert.equal(await ol.getAttribute("start"),"4"); assert.notEqual(await ol.getAttribute("reversed"),null);
+    assert.equal(await ol.locator(":scope > li").count(),2);
+    assert.equal(await ol.locator(":scope > li:first-child > ul > li").textContent(),"Existing nested point");
+    const image=ol.getByRole("img",{name:"Campus map"}); await image.waitFor();
+    await image.evaluate(el => el.scrollIntoView());
+    await guest.waitForFunction(el=>el.naturalWidth>0, await image.elementHandle());
+    const existing=ol.getByRole("link",{name:"Existing title link"});
+    const action=ol.getByRole("link",{name:"Ask a question"}); assert.equal(await action.getAttribute("href"),"#questions");
+    await existing.focus(); await guest.keyboard.press("Tab");
+    assert.equal(await action.evaluate(el=>el===document.activeElement),true);
+    await guest.keyboard.press("Enter"); assert.equal(new URL(guest.url()).hash,"#questions");
+    console.log(JSON.stringify({ before,after,guest:"native reversed starting at 4; two direct items, existing title link and nested point kept; image bytes load; scriptless keyboard navigation to real action with JavaScript disabled" }));
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});

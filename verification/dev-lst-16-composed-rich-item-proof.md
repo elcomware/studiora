@@ -1,0 +1,19 @@
+# DEV-LST-16: compose rich fields without replacing an existing list item
+
+17 Dec 2026. Follow-up to [the baseline actual native editor probe](dev-lst-16-native-rich-list-probe.md). This is a fixture and implementation plan, not product code or an open PR.
+
+## Verified in an actual editor and scriptless guest
+
+An isolated copy of the disposable WordPress 7.2/PHP 8.4.29/SQLite 3.2.1 fixture was used. The [composed fixture](dev-lst-16-composed-rich-item-fixture.html.txt) uses a real ordered core List, starts at 4, reverses numbering, and has two direct list items. One item keeps its existing rich text/link at the start, then has a seeded Group with a summary/badge, local image/alt and real button, then its existing nested native List. The untouched peer is an ordinary List Item.
+
+A real Chromium Gutenberg session edited the existing native item title and the Group's paragraph, used the editor Save, then reopened. Every core block was still valid; numbered order/start/reverse, original link, nested list and ordinary peer survived. On a guest page with scripts off, the two direct items and nested point remained in the DOM, the real local image bytes loaded, and Tab from the existing title link reached the authored action. Enter navigated to the target fragment. The exact insertion predicate denied adding another Group, and also denied adding another new native List in the already occupied fixture; this only proves editing of the seeded blocks, not general insertion.
+
+[Reproduction](dev-lst-16-composed-rich-item-probe.cjs.txt): put the fixture in a disposable published page, substitute its local attached test image, and pass PROOF_BASE, PROOF_POST, PROOF_USER, PROOF_PASSWORD, PROOF_CHROMIUM, and optionally PLAYWRIGHT_ROOT. The script changes only that fixture page and blocks requests outside the fixture origin.
+
+## First product slice, when the queue opens
+
+1. Prefer a bounded typed extension of the existing list item, not generic child nodes or HTML: keep canonical plain/rich text as the title/source, add optional plain summary, local raster plus accessible alt, written badge, labelled safe action. Preserve native nested-list storage. Use current image/reference and link validators, and keep the format forward-gated. Do not serialize arbitrary markup or introduce a remote image fetch.
+2. Use the existing item Inspector and a staged Edit details tool with a single Undoable Apply and stale-snapshot check. Reuse native Asset selection, localized labels and existing modal behavior. Make image/action independently removable. Cancel or opening must not write; the existing Canvas inline edit still writes only the title.
+3. Static/Canvas: keep real lists/list items, original inline title before the structured detail and preserve nesting, numbering, keyboard order, RTL and small viewport. WordPress/Woo: use the proven core native shape and existing WXR asset URL route for portable images. Test actual theme pattern expansion separately; an in-theme asset pattern is not covered by successful import. Document editor insertion limits without disabling valid imported editing. Drupal remains theme output only unless the export contract changes.
+4. Disallow list-type conversion that would silently remove details; test copy, move, indent/outdent, sort, conversion reporting, export capability descriptions, media in-use/deletion, and legacy roundtrip. No claim of collection binding, unlimited layout variants or exact CMS styling.
+5. Before drafting, test actual Go/Chromium and WPE editor create/save/reopen, Undo/Redo and scriptless export; run a real clean stock import/Gutenberg edit/Save and Woo theme guest/no-order against exact product to close this slice only. Test incomplete drafts, image replacement and accessibility labels. Existing exact hosted, runtime and performance gates stay intact.

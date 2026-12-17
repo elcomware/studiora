@@ -1,0 +1,25 @@
+<!-- wp:list {"ordered":true,"reversed":true,"start":4} -->
+<ol reversed start="4" class="wp-block-list"><!-- wp:list-item -->
+<li><strong>Original visitor guide</strong> <a href="#existing">Existing title link</a><!-- wp:group -->
+<div class="wp-block-group"><!-- wp:paragraph -->
+<p>Original visit notes. <strong>New</strong></p>
+<!-- /wp:paragraph --><!-- wp:image -->
+<figure class="wp-block-image"><img src="/wordpress/wp-content/uploads/2026/01/download-2-map.png" alt="Campus map"/></figure>
+<!-- /wp:image --><!-- wp:buttons -->
+<div class="wp-block-buttons"><!-- wp:button -->
+<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="#questions">Ask a question</a></div>
+<!-- /wp:button --></div>
+<!-- /wp:buttons --></div>
+<!-- /wp:group --><!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li>Existing nested point</li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list --></li>
+<!-- /wp:list-item --><!-- wp:list-item -->
+<li>Unchanged peer</li>
+<!-- /wp:list-item --></ol>
+<!-- /wp:list --><!-- wp:heading -->
+<h2 class="wp-block-heading" id="existing">Existing title target</h2>
+<!-- /wp:heading --><!-- wp:heading -->
+<h2 class="wp-block-heading" id="questions">Questions</h2>
+<!-- /wp:heading -->
