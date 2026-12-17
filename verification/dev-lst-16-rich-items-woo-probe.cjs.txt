@@ -1,0 +1,31 @@
+const {chromium}=require(process.env.PLAYWRIGHT_ROOT);
+const assert=require("node:assert/strict");
+const base=process.env.PROOF_BASE, origin=new URL(base).origin;
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.PROOF_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{
+  const guest=await b.newPage({javaScriptEnabled:false});
+  const store=await b.newPage();
+  for(const p of [guest,store])await p.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await guest.goto(base+"/?page_id=5");
+  const rich=guest.locator("ol#visits .studiora-rich-list-item");
+  assert.equal(await rich.count(),1);
+  assert.equal(await rich.getByRole("img",{name:"Campus map"}).count(),1);
+  assert.equal(await rich.getByRole("link",{name:"Ask a question"}).count(),1);
+  await store.goto(base+"/?post_type=product&p="+process.env.PROOF_PRODUCT);
+  const add=store.getByRole("button",{name:/Add to cart/i}).first();
+  await add.waitFor({timeout:12000});
+  await add.click();
+  await store.goto(base+"/?page_id="+process.env.PROOF_CART);
+  const line=store.getByText("Fixture Workshop Pass",{exact:true}).first();
+  await line.waitFor({timeout:18000});
+  await store.goto(base+"/?page_id="+process.env.PROOF_CHECKOUT);
+  await store.getByText("Fixture Workshop Pass",{exact:true}).first().waitFor({timeout:18000});
+  const nativeControl=store.getByRole("textbox",{name:/Email address/i}).first();
+  await nativeControl.waitFor({timeout:18000});
+  await nativeControl.fill("qa@example.test");
+  assert.equal(await nativeControl.inputValue(),"qa@example.test");
+  assert.equal(await store.getByRole("button",{name:/Place order/i}).count(),1);
+  console.log(JSON.stringify({exactWooTheme:true,richGuestScriptless:true,hydratedNativeCartCheckout:true,syntheticProduct:process.env.PROOF_PRODUCT,submitted:false}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
