@@ -1,0 +1,73 @@
+const assert = require('node:assert/strict');
+const {chromium} = require('./playwright/package');
+const root='/tmp/st2312';
+const describe=async (page)=>{
+ return await page.evaluate(()=>{
+  const plain=document.querySelector('#plain-arrows'), optical=document.querySelector('#optical-arrows');
+  if (!plain || !optical) return { lang: document.documentElement.lang, dir:document.documentElement.dir, error:'markers missing',title:document.title };
+  const a=plain.querySelector(':scope>li'), op=optical.querySelector(':scope>li'), child=a.querySelector(':scope>ol');
+  const css=getComputedStyle(plain), p=getComputedStyle(op,'::before');
+  return {lang:document.documentElement.lang,dir:document.documentElement.dir,direction:css.direction,
+    pads:[parseFloat(css.paddingLeft),parseFloat(css.paddingRight)],
+    arrow:getComputedStyle(a).listStyleType, transform:p.transform, content:p.content,
+    child:{start:child.getAttribute('start'), reverse:child.hasAttribute('reversed'),
+      style:getComputedStyle(child.querySelector('li')).listStyleType,link:child.querySelector('a').getAttribute('href'),
+      text:child.querySelector('a').textContent.trim()},plainText:a.textContent.trim()};
+ });
+};
+async function verifyGuest(browser,base,id,edited){
+ const c=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:860}});
+ await c.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+ try {
+  const p=await c.newPage(); await p.goto(base+'/?page_id='+id);
+  const result=await describe(p); console.log('scriptless installed guest',base,JSON.stringify(result));
+  assert.equal(result.lang,'ar');assert.equal(result.dir,'rtl');assert.equal(result.direction,'rtl');
+  assert.ok(result.pads[1]>result.pads[0]+12);
+  assert.equal(result.arrow,'"←  "');
+  assert.equal(result.transform,'matrix(-1, 0, 0, 1, 0, 0)');assert.notEqual(result.content,'none');
+  assert.deepEqual(result.child,{start:'4',reverse:true,style:'upper-roman',link:'#plain-arrows',text:'الفرع'});
+  assert.equal(result.plainText.includes('نسخة'),edited);
+ } finally {await c.close();}
+}
+async function verifyEditor(browser,base,id){
+ const c=await browser.newContext(); await c.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+ try {
+  const p=await c.newPage(); await p.goto(base+'/wp-login.php');
+  await p.locator('#user_login').fill('localadmin'); await p.locator('#user_pass').fill('<SET_SAME_LOCAL_FIXTURE_PASSWORD>');
+  await Promise.all([p.waitForURL(/wp-admin/),p.locator('#wp-submit').click()]);
+  const url=base+'/wp-admin/post.php?post='+id+'&action=edit';
+  await p.goto(url); await p.waitForFunction(()=>window.wp?.data?.select('core/block-editor')?.getBlocks()?.length>0);
+  const read=()=>p.evaluate(()=>{
+   const rec=xs=>xs.flatMap(x=>[x,...rec(x.innerBlocks||[])]);
+   const blocks=rec(wp.data.select('core/block-editor').getBlocks());
+   const outer=blocks.find(b=>b.name==='core/list'&&b.attributes.anchor==='plain-arrows');
+   return {outer:outer?.isValid, item:outer?.innerBlocks[0]?.isValid, inner:outer?.innerBlocks[0]?.innerBlocks[0]?.isValid,
+     former:outer?.innerBlocks[0]?.attributes?.content,class:outer?.attributes?.className};
+  });
+  const initial=await read(); console.log('installed editor before',base,JSON.stringify(initial));
+  assert.equal(initial.outer,true);assert.equal(initial.item,true);assert.equal(initial.inner,true);
+  assert.match(initial.former,/نص عربي/);assert.match(initial.class,/studiora-marker-arrow/);
+  await p.evaluate(async ()=>{
+   const rec=xs=>xs.flatMap(x=>[x,...rec(x.innerBlocks||[])]);
+   const outer=rec(wp.data.select('core/block-editor').getBlocks()).find(b=>b.name==='core/list'&&b.attributes.anchor==='plain-arrows');
+   const item=outer.innerBlocks[0];
+   wp.data.dispatch('core/block-editor').updateBlockAttributes(item.clientId,{content:item.attributes.content+' نسخة'});
+   await wp.data.dispatch('core/editor').savePost();
+  });
+  await p.reload();
+  await p.waitForFunction(()=>window.wp?.data?.select('core/block-editor')?.getBlocks()?.length>0);
+  const after=await read(); console.log('installed editor after',base,JSON.stringify(after));
+  assert.equal(after.outer,true);assert.equal(after.item,true);assert.equal(after.inner,true);
+  assert.match(after.former,/نسخة/);assert.match(after.class,/studiora-marker-arrow/);
+ } finally {await c.close();}
+}
+(async()=>{
+ const b=await chromium.launch({executablePath:root+'/chrome/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
+ try {
+  for(const [base,id] of [['http://127.0.0.1:19381',4],['http://127.0.0.1:19382',10]]){
+   await verifyGuest(b,base,id,false);
+   await verifyEditor(b,base,id);
+   await verifyGuest(b,base,id,true);
+  }
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

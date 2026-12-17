@@ -1,0 +1,48 @@
+package main
+
+import (
+ "encoding/json"
+ "log"
+ "os"
+ "path/filepath"
+
+ "studiora/internal/adapters/targets/woocommerce"
+ "studiora/internal/adapters/targets/wordpress"
+ "studiora/internal/domain/design"
+ "studiora/internal/domain/export"
+ "studiora/internal/domain/project"
+ "studiora/internal/ports"
+ "studiora/starters"
+)
+
+func main() {
+ raw,err:=starters.Designs.ReadFile("designs/simple.json")
+ if err!=nil {log.Fatal(err)}
+ var d design.Document
+ if err:=json.Unmarshal(raw,&d);err!=nil {log.Fatal(err)}
+ if d.Site==nil { d.Site=&design.Site{} }
+ d.Site.Language,d.Site.Direction="ar","rtl"
+ d.Pages[0].Nodes=append(d.Pages[0].Nodes,
+  design.Node{Type:design.NodeList, Props:map[string]string{"marker":"arrow","anchor":"plain-arrows"},Children:[]design.Node{
+   {Type:design.NodeListItem,Props:map[string]string{"text":"نص عربي"},
+    Children:[]design.Node{{Type:design.NodeList,Props:map[string]string{"ordered":"true","start":"4","reversed":"true","numberStyle":"upper-roman"},Children:[]design.Node{
+     {Type:design.NodeListItem,Props:map[string]string{"text":"الفرع","rich":`<a href="#plain-arrows">الفرع</a>`}},
+    }}},
+   },
+   {Type:design.NodeListItem,Props:map[string]string{"text":"النهاية"}},
+  }},
+  design.Node{Type:design.NodeList,Props:map[string]string{"marker":"arrow","markerAlign":"optical","anchor":"optical-arrows"},Children:[]design.Node{
+   {Type:design.NodeListItem,Props:map[string]string{"text":"نص عربي وسهم"}},
+  }},
+ )
+ src:=ports.Source{Kind:project.KindSite,Name:"RTL Native Proof",Slug:"rtl-native-proof",Design:&d}
+ targets:=map[string]func(ports.Source)([]export.Bundle,error){"wp":(wordpress.Target{}).Compile,"woo":(woocommerce.Target{}).Compile}
+ for target,compile:=range targets {
+  packages,e:=compile(src);if e!=nil {log.Fatal(e)}
+  for _,pkg:=range packages {for k,v:=range pkg.Files {
+   safe:=filepath.Join("/tmp/st2312/rtl-output",target,filepath.FromSlash(k))
+   if e:=os.MkdirAll(filepath.Dir(safe),0755);e!=nil {log.Fatal(e)}
+   if e:=os.WriteFile(safe,v,0644);e!=nil {log.Fatal(e)}
+  }}
+ }
+}

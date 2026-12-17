@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /tmp/st2312
+kind="$1" port="$2"
+root="$PWD/work/$kind"
+mkdir -p "$root" "$PWD/wp-home/$kind"
+export HOME="$PWD/wp-home/$kind"
+tar xzf wpfiles/wordpress-7.2.tgz -C "$root" --strip-components=1
+mkdir -p "$root/wp-content/languages"
+unzip -oq wpfiles/ar.zip -d "$root/wp-content/languages"
+for p in sqlite importer; do unzip -oq "wpfiles/$p.zip" -d "$root/wp-content/plugins"; done
+if test "$kind" = woo; then unzip -oq wpfiles/woo.zip -d "$root/wp-content/plugins"; fi
+cp "$root/wp-content/plugins/sqlite-database-integration/db.copy" "$root/wp-content/db.php"
+cp -a "$PWD/rtl-output/$kind/rtl-native-proof" "$root/wp-content/themes/rtl-native-proof"
+wp() { /tmp/st2312/php /tmp/st2312/wpcli/wp-cli.phar --path="$root" "$@"; }
+wp config create --dbname=rtlproof --dbuser=local --dbpass=local --skip-check --quiet
+wp config set WP_ENVIRONMENT_TYPE local --quiet
+wp config set WP_HTTP_BLOCK_EXTERNAL true --raw --quiet
+wp core install --url="http://127.0.0.1:$port" --title="RTL Local Proof" --admin_user=localadmin --admin_password=<SET_SAME_LOCAL_FIXTURE_PASSWORD> --admin_email=localadmin@example.invalid --skip-email --quiet
+wp option update WPLANG ar --quiet
+wp plugin activate wordpress-importer --quiet
+if test "$kind" = woo; then wp plugin activate woocommerce --quiet; fi
+wp theme activate rtl-native-proof --quiet
+wp import "$PWD/rtl-output/$kind/rtl-native-proof-content/content.xml" --authors=create
+wp core version
+wp option get WPLANG
+wp post list --post_type=page --fields=ID,post_title,post_status,post_name --format=json
+wp eval 'echo determine_locale().PHP_EOL; echo (is_rtl() ? "RTL" : "LTR").PHP_EOL;'
