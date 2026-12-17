@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -136,7 +137,7 @@ if (!NodeType::load('page')) {
 Block::create(array('id'=>'studiora_fixture_title','status'=>TRUE,'theme'=>$theme,'region'=>'content',
   'plugin'=>'page_title_block','weight'=>-10,'settings'=>array('id'=>'page_title_block','label_display'=>FALSE,'provider'=>'core')))->save();
 $n = Node::create(array('type'=>'page','title'=>'Native Drupal fixture page','status'=>1,
-  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme.','format'=>'basic_html')));
+  'body'=>array('value'=>'Drupal renders this native page body through the Studiora theme. <ol start="7"><li>Drupal native list item seven</li><li>Drupal native list item eight</li></ol>','format'=>'basic_html')));
 $n->save();
 \Drupal::configFactory()->getEditable('system.site')->set('page.front','/node/'.$n->id())->save();
 MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('uri'=>'entity:node/'.$n->id()),'menu_name'=>'main','enabled'=>TRUE))->save();
@@ -171,6 +172,11 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 		t.Fatal("theme-only installation unexpectedly imported an authored balanced list")
 	}
 	t.Log("Drupal reported the authored balanced list at its design path and served native content without importing it.")
+	nativeList := regexp.MustCompile(`<ol\b[^>]*\bstart="7"[^>]*>\s*<li>\s*Drupal native list item seven\s*</li>\s*<li>\s*Drupal native list item eight\s*</li>\s*</ol>`)
+	if !nativeList.MatchString(page) {
+		t.Fatal("the theme must preserve the existing Drupal native ordered list, start number and item order")
+	}
+	t.Log("Drupal preserved the native ordered list and its numbering alongside the reported authored-list omission.")
 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
 		if !strings.Contains(page, marker) {
 			t.Errorf("rendered page lacks %q", marker)

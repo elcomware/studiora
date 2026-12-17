@@ -331,7 +331,40 @@ assert.match(postID, /^\d+$/);
       await page.waitForFunction(() => window.wp?.data?.select("core/block-editor")?.getBlocks()
         ?.some((block) => block.name === "core/details"), undefined, { timeout: 30_000 });
     };
+    const assertNativeBalancedEditorList = async (first) => {
+      const state = await page.evaluate((homepage) => {
+        const html = (value) => value?.toHTMLString?.() ?? String(value ?? "");
+        const list = wp.data.select("core/block-editor").getBlocks()
+          .find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
+        const items = list?.innerBlocks ?? [];
+        const nested = items[4]?.innerBlocks[0];
+        const nestedItems = nested?.innerBlocks ?? [];
+        const fragment = document.createElement("template");
+        fragment.innerHTML = html(nestedItems[0]?.attributes.content);
+        const links = [...fragment.content.querySelectorAll("a[href]")].map(link => {
+          const href = link.getAttribute("href");
+          return { title: link.textContent, url: href ? new URL(href, homepage).href : null };
+        });
+        return {
+          valid: list?.isValid,
+          numbering: [list?.attributes.ordered, list?.attributes.reversed, list?.attributes.start],
+          columns: list?.attributes.className?.split(/\s+/).includes("studiora-list-columns-2"),
+          items: items.map(item => [item.name, item.isValid]),
+          first: html(items[0]?.attributes.content),
+          nested: [nested?.name, nested?.isValid],
+          nestedItems: nestedItems.map(item => [item.name, item.isValid]),
+          links,
+        };
+      }, visitor.url());
+      assert.deepEqual(state, {
+        valid: true, numbering: [true, true, 24], columns: true,
+        items: Array.from({length: 8}, () => ["core/list-item", true]), first,
+        nested: ["core/list", true], nestedItems: [["core/list-item", true]],
+        links: [{title: "Nested fixture reference", url: new URL("#fresh-balanced-list", visitor.url()).href}],
+      });
+    };
     await open();
+    await assertNativeBalancedEditorList("First balanced native item");
     await page.evaluate(async () => {
       const store = wp.data.select("core/block-editor");
       const image = store.getBlocks().find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
@@ -433,15 +466,6 @@ assert.match(postID, /^\d+$/);
         throw Error("Optical marker is not an ordinary native editable List");
       }
       const balanced = store.getBlocks().find(b => b.name === "core/list" && b.attributes.anchor === "fresh-balanced-list");
-      const balancedNested = balanced?.innerBlocks[4]?.innerBlocks[0];
-      if (!balanced?.isValid || !balanced.attributes.ordered || !balanced.attributes.reversed || balanced.attributes.start !== 24 ||
-          !balanced.attributes.className?.includes("studiora-list-columns-2") || balanced.innerBlocks.length !== 8 ||
-          balanced.innerBlocks.some(b => b.name !== "core/list-item" || !b.isValid) ||
-          html(balanced.innerBlocks[0].attributes.content) !== "First balanced native item" ||
-          !balancedNested?.isValid || balancedNested.name !== "core/list" ||
-          !html(balancedNested.innerBlocks[0]?.attributes.content).includes('href="#fresh-balanced-list"')) {
-        throw Error("Balanced columns did not import as a valid native list with its numbering and nested content");
-      }
       actions.updateBlockAttributes(balanced.innerBlocks[0].clientId, { content: rich("Edited first balanced native item") });
       const [listParent, listFollowing] = list?.innerBlocks ?? [];
       const childList = listParent?.innerBlocks[0];
@@ -600,6 +624,7 @@ assert.match(postID, /^\d+$/);
       await wp.data.dispatch("core/editor").savePost();
     });
     await open();
+    await assertNativeBalancedEditorList("Edited first balanced native item");
     const result = await page.evaluate(() => {
       const blocks = wp.data.select("core/block-editor").getBlocks();
       const image = blocks.find((b) => b.name === "core/image" && b.attributes.alt === "Imported test asset");
