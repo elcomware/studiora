@@ -1,7 +1,8 @@
 .pages:has(> .outline-splitter) > .editor-outline-pages {
-  flex: 0 1 var(--outline-split, 42%);
+  flex: 0 0 var(--outline-split, 42%);
   max-block-size: none;
 }
+.pages:has(> .outline-splitter) > .editor-page-structure { flex: 1 1 0; }
 .outline-splitter {
   position: relative;
   flex: none;
@@ -50,3 +51,38 @@
   cursor: default;
 }
 .outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; }
+
+.editor-page-structure:has(> .outline-help) { position: relative; }
+.editor-page-structure:has(> .outline-help) > h3 { padding-inline-end: 30px; }
+.outline-help { flex: none; }
+.outline-help button {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+.outline-help button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--accent);
+  background: var(--hover);
+  border-color: var(--line);
+}
+.outline-help button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.outline-help-note {
+  margin-block: 4px;
+  padding: 5px 6px;
+  color: var(--muted);
+  background: var(--hover);
+  border-inline-start: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.outline-help-note p { margin: 0; }
+.outline-help-note p + p { margin-block-start: 3px; }
