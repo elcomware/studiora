@@ -445,11 +445,25 @@ export function parentOf(path: string): string {
 }
 
 // duplicate inserts a copy of a node right after it.
-export function duplicate(doc: Doc, path: string): { doc: Doc; path: string } | null {
-  const p = parsePath(path);
+export function duplicate(doc: Doc, path: string, emptyRow = false): { doc: Doc; path: string } | null {
+  const p = movePath(path);
   const n = getNode(doc, path);
-  if (!p || !n) return null;
-  return insert(doc, parentOf(path), n, p.indexes[p.indexes.length - 1] + 1);
+  if (!p?.indexes.length || !n) return null;
+  if (emptyRow && (n.type !== "columns" || !n.children?.length ||
+      n.children.some(cell => cell.type !== "column" || cell.props?.gridCell === "true"))) return null;
+  let copy = n;
+  if (n.type === "columns") {
+    copy = clone(n);
+    if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
+    // Keep existing links aimed at the original public IDs. A new row can
+    // be assigned new IDs explicitly without introducing duplicate targets.
+    const resetAnchors = (node: DNode) => {
+      if (node.props?.anchor) delete node.props.anchor;
+      node.children?.forEach(resetAnchors);
+    };
+    resetAnchors(copy);
+  }
+  return insert(doc, parentOf(path), copy, p.indexes[p.indexes.length - 1] + 1);
 }
 
 // findFirst returns the path of the first node of a type in a scope
