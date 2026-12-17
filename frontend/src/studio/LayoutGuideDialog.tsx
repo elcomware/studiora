@@ -38,3 +38,5 @@ export function LayoutGuideDialog({ margins, onClose, onApply }: {
     </label>)}
   </ToolDialog>;
 }
+
+export default LayoutGuideDialog;

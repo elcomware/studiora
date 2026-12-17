@@ -33,3 +33,5 @@ export function ImageSourceDialog({ onClose, onInsert }: {
     </form>
   </ToolDialog>;
 }
+
+export default ImageSourceDialog;

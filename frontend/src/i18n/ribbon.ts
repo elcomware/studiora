@@ -86,6 +86,8 @@ const captions: Record<string, string> = {
   "Focus canvas": "Mode conception",
   "Page outline": "Plan des pages",
   "Inspector": "Inspecteur",
+  "Reset workspace panels": "Rétablir les panneaux",
+  "Undo workspace reset": "Annuler le rétablissement des panneaux",
   "Rulers": "Règles",
   "Guides": "Repères",
   "Add vertical guide": "Ajouter un repère vertical",

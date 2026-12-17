@@ -72,3 +72,5 @@ export function SpreadsheetPasteDialog({ stale, onClose, onInsert }: {
     </div>}
   </ToolDialog>;
 }
+
+export default SpreadsheetPasteDialog;

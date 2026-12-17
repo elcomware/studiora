@@ -223,3 +223,68 @@ test("layout columns keep project margins across pages and reload without enteri
   await toggle.click();
   await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "48");
 });
+
+test("resets and undoes the workspace panels without editing the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1800, height: 950 });
+  await page.goto("/");
+  await createProject(page, "Reset workspace");
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" });
+  await heading.click();
+  await expect(heading).toHaveAttribute("data-studiora-selected", "");
+  const outline = page.getByRole("complementary", { name: "Outline", exact: true });
+  const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
+  const focus = page.locator('[data-command="view-focus"]');
+  const layout = page.getByRole("tab", { name: "View", exact: true });
+  await layout.click();
+  let saves = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) saves++;
+  });
+  await page.locator('[data-command="view-outline"]').click();
+  await focus.click();
+  await expect(outline).toBeHidden();
+  await expect(inspector).toBeHidden();
+  const reset = page.locator('[data-command="view-reset-workspace"]');
+  await expect(reset).toHaveAccessibleName("Reset workspace panels");
+  await reset.press("Enter");
+  await expect(outline).toBeVisible();
+  await expect(inspector).toBeVisible();
+  await expect(focus).toHaveAttribute("aria-pressed", "false");
+  await expect(heading).toHaveAttribute("data-studiora-selected", "");
+  await expect(reset).toHaveAccessibleName("Undo workspace reset");
+  await reset.press("Enter");
+  await expect(focus).toHaveAttribute("aria-pressed", "true");
+  await focus.click();
+  await expect(outline).toBeHidden();
+  await expect(inspector).toBeVisible();
+
+  const invoke = async (label: string) => {
+    await page.keyboard.press("Control+k");
+    const search = page.getByRole("searchbox", { name: "Find a command" });
+    await search.fill(label);
+    await search.press("Enter");
+    await expect(search).toBeHidden();
+  };
+  await page.setViewportSize({ width: 730, height: 880 });
+  await expect(inspector).toBeHidden();
+  await invoke("Inspector");
+  await expect(inspector).toBeVisible();
+  await expect(outline).toBeHidden();
+  await invoke("Reset workspace panels");
+  await expect(inspector).toBeHidden();
+  await expect(outline).toBeHidden();
+  await invoke("Undo workspace reset");
+  await expect(inspector).toBeVisible();
+  await expect(outline).toBeHidden();
+  await invoke("Reset workspace panels");
+  await page.locator('[data-command="unfold-pages"]').click();
+  await expect(outline).toBeVisible();
+  await expect(inspector).toBeHidden();
+  await invoke("Reset workspace panels");
+  await expect(outline).toBeHidden();
+  await invoke("Undo workspace reset");
+  await expect(outline).toBeVisible();
+  await expect(inspector).toBeHidden();
+  await expect(heading).toHaveAttribute("data-studiora-selected", "");
+  expect(saves).toBe(0);
+});

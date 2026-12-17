@@ -31,3 +31,5 @@ export function MoveDialog({ design, source, onMove }: { design: Doc; source: st
     </form>
   ) : <p role="status">{text("move.none")}</p>;
 }
+
+export default MoveDialog;

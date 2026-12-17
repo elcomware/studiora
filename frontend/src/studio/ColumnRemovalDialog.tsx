@@ -54,3 +54,5 @@ export function ColumnRemovalDialog({ plan, stale, onCancel, onRemove }: {
     </ToolDialog>
   );
 }
+
+export default ColumnRemovalDialog;

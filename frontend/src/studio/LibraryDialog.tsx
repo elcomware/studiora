@@ -159,3 +159,5 @@ export function LibraryDialog(props: {
     </ToolDialog>
   );
 }
+
+export default LibraryDialog;
