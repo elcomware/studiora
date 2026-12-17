@@ -1,0 +1,58 @@
+diff --git a/tests/drupal/fresh_test.go b/tests/drupal/fresh_test.go
+index 95ef6b6..e8ce85b 100644
+--- a/tests/drupal/fresh_test.go
++++ b/tests/drupal/fresh_test.go
+@@ -57,6 +57,8 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	const omittedGrid = "fixture-authored-grid-gaps"
+ 	const omittedBalancedList = "fixture-authored-balanced-list"
+ 	const omittedBalancedItem = "Authored Studio balanced list fixture item"
++	const omittedRichDetails = "Synthetic authored rich list summary should not be imported"
++	doc.Schema = design.RichListItemSchemaVersion
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
+ 	}, Children: []design.Node{
+@@ -79,16 +81,19 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeList, Props: map[string]string{
+ 		"anchor": omittedBalancedList, "listColumns": "2", "ordered": "true", "start": "24", "reversed": "true",
+ 	}, Children: []design.Node{
+-		{Type: design.NodeListItem, Props: map[string]string{"text": omittedBalancedItem}},
++		{Type: design.NodeListItem, Props: map[string]string{"text": omittedBalancedItem, "richItemSummary": omittedRichDetails, "richItemBadge": "Private fixture badge", "richItemAction": "Authored fixture link", "richItemURL": "/fixture-authored-rich-action"}},
+ 		{Type: design.NodeListItem, Props: map[string]string{"text": "Another authored Studio item"}},
+ 	}})
+ 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
+ 	target := drupal.Target{}
+-	omitted, listOmitted := false, false
++	omitted, listOmitted, richOmitted := false, false, false
+ 	for _, issue := range target.Compatibility(src) {
+ 		if issue.Path == "page:"+doc.Pages[0].ID && issue.Disposition == "omitted" && strings.Contains(issue.Message, "does not install page content") {
+ 			omitted = true
+ 		}
++		if issue.Path == listPath+"/0" && issue.Disposition == "omitted" && issue.Code == "rich-list-theme-only" && strings.Contains(issue.Message, "rich details") {
++			richOmitted = true
++		}
+ 		if issue.Path == listPath && issue.Disposition == "omitted" && issue.Code == "list-columns-theme-only" &&
+ 			strings.Contains(issue.Message, "does not install this authored list or its responsive column layout") {
+ 			listOmitted = true
+@@ -100,6 +105,9 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	if !listOmitted {
+ 		t.Fatalf("compatibility must identify the authored balanced list omitted at %s", listPath)
+ 	}
++	if !richOmitted {
++		t.Fatalf("must report exact nested rich-list item omission at %s/0", listPath)
++	}
+ 	bs, err := target.Compile(src)
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -171,6 +179,12 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 	if strings.Contains(page, omittedBalancedList) || strings.Contains(page, omittedBalancedItem) {
+ 		t.Fatal("theme-only installation unexpectedly imported an authored balanced list")
+ 	}
++	for _, detail := range []string{omittedRichDetails, "Private fixture badge", "Authored fixture link", "/fixture-authored-rich-action"} {
++		if strings.Contains(page, detail) {
++			t.Fatalf("Drupal theme unexpectedly published rich detail %q", detail)
++		}
++	}
++	t.Log("Drupal reported the exact rich-list-item path and did not publish its summary, badge or action during theme activation.")
+ 	t.Log("Drupal reported the authored balanced list at its design path and served native content without importing it.")
+ 	nativeList := regexp.MustCompile(`<ol\b[^>]*\bstart="7"[^>]*>\s*<li>\s*Drupal native list item seven\s*</li>\s*<li>\s*Drupal native list item eight\s*</li>\s*</ol>`)
+ 	if !nativeList.MatchString(page) {
