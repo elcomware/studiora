@@ -1,0 +1,5 @@
+# Exact revised assertion on genuine local stock WordPress — 17 Dec 2026
+
+Both original hosted stock jobs, push 154389932321 and PR 154389438938, independently showed the same one final newline after the linked item that contains a nested List. Other rendered words and validity remained intact. This is a Gutenberg serialization boundary, not a change in visible copy.
+
+Using exact #94 Go fixture theme and WXR with official Importer 0.9.7 on a fresh disposable stock WordPress 7.2 in native Debian PHP8.4.28/SQLite, edited the native Core/List Item, saved and independently reopened. Read actual native block data and evaluated both original and revised snapshot functions without approximating them. The serialized source ended in one newline; the original expectation failed and the exact revised snapshot equaled the full expected fields. Guest labels and edited text survived, and the original link and nested item remained. Hosted Docker/MySQL acceptance is mandatory; this is supplementary genuine reproduction, not a hosted success. Revision 2 is `4da326863fcbeed7ae6e027bc519e2c86c3e2acb`.
