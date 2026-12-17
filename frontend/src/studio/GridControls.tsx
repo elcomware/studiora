@@ -54,11 +54,12 @@ function GridGapFields({ props, onApply, guide, guidePath }: {
   </fieldset>;
 }
 
-export function GridControls({ node, onChange, onGapChange, guidePath, guide }: {
+export function GridControls({ node, onChange, onGapChange, guidePath, guide, onConvertData }: {
   node: DNode; onChange: (node: DNode) => void; onGapChange: (values: GapValues) => void;
   guidePath: string; guide?: (value: GridGapGuide | null) => void;
+  onConvertData?: () => void;
 }) {
-  const { text } = useText();
+  const { text, caption } = useText();
   const size = gridSizeOf(node);
   const [draft, setDraft] = useState({ columns: size ? String(size.columns) : "", rows: size ? String(size.rows) : "" });
   const [confirm, setConfirm] = useState(false);
@@ -85,6 +86,9 @@ export function GridControls({ node, onChange, onGapChange, guidePath, guide }: 
     </fieldset>}
     {size && <GridGapFields key={JSON.stringify([node.props?.gap, node.props?.rowGap, node.props?.columnGap])}
       props={node.props ?? {}} onApply={onGapChange} guidePath={guidePath} guide={guide} />}
+    {size && canConvert && onConvertData && <button type="button" aria-haspopup="dialog" onClick={onConvertData}>
+      {caption("Convert to data table")}
+    </button>}
     {canConvert && <label>{text("containers.convert")}<select value="" onChange={(event) => {
       const choice = event.target.value;
       if (choice === "row" || choice === "stack" || choice === "wrap" || choice === "grid") {

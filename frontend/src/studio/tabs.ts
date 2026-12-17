@@ -87,6 +87,7 @@ export type TabContext = {
   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
   openSpreadsheet?: () => void;
+  openGridDataConversion?: (path: string, into: "table" | "grid") => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
   clipboard: DNode | null;
@@ -1806,6 +1807,13 @@ function tableTab(ctx: TabContext, t: { table: string; row: number; col: number 
             icon: "table",
             run: () => ctx.select(t.table),
             pressed: ctx.selected === t.table,
+          },
+          {
+            id: "table-to-layout-grid",
+            label: "Convert to layout grid",
+            icon: "table",
+            opensDialog: true,
+            run: () => ctx.openGridDataConversion?.(t.table, "grid"),
           },
         ],
       },

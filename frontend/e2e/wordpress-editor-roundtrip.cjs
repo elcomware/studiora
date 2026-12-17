@@ -195,6 +195,13 @@ assert.match(postID, /^\d+$/);
       assert.equal(desktop.scrolls, false);
       assert.deepEqual(desktop.widths, ["25%", "50%", "25%"]);
     };
+    const assertConvertedGridTable = async value => {
+      const table = visitor.locator("#fresh-grid-converted-table.wp-block-table table");
+      await table.waitFor({ state: "visible" });
+      assert.deepEqual(await table.locator("thead th").allTextContents(), ["Term", "Meaning"]);
+      assert.equal(await table.locator("thead th em").textContent(), "Meaning");
+      assert.deepEqual(await table.locator("tbody td").allTextContents(), ["Élan", value]);
+    };
     const assertSpreadsheetTable = async first => {
       const table = visitor.locator("#fresh-spreadsheet-table.wp-block-table table");
       await table.waitFor({ state: "visible" });
@@ -272,6 +279,7 @@ assert.match(postID, /^\d+$/);
     await assertNativePhonePairs("First native pair");
     await assertNativePhoneScroll("First native scrolling card");
     await assertDistributedWidths("First distributed native column");
+    await assertConvertedGridTable("Impulse");
     await assertSpreadsheetTable("Joël");
     await assertCopiedWidths("Copied width destination");
     await assertNativeFadeRule();
@@ -489,6 +497,17 @@ assert.match(postID, /^\d+$/);
         throw Error("Phone Scroll did not retain valid native Columns and width attributes.");
       }
       actions.updateBlockAttributes(scroll.innerBlocks[0].innerBlocks[0].clientId, { content: rich("Edited first native scrolling card") });
+      const convertedGrid = topLevel.find(b => b.name === "core/table" && b.attributes.anchor === "fresh-grid-converted-table");
+      const [gridHead] = convertedGrid?.attributes.head ?? [];
+      const [gridRow] = convertedGrid?.attributes.body ?? [];
+      if (!convertedGrid?.isValid || convertedGrid.attributes.head.length !== 1 || convertedGrid.attributes.body.length !== 1 ||
+          gridHead?.cells.length !== 2 || gridRow?.cells.length !== 2 ||
+          html(gridHead.cells[0].content) !== "Term" || html(gridHead.cells[1].content) !== "<em>Meaning</em>" ||
+          html(gridRow.cells[0].content) !== "Élan" || html(gridRow.cells[1].content) !== "Impulse") {
+        throw Error("Converted grid did not retain a native editable table with its rich header, dimensions and reading order.");
+      }
+      actions.updateBlockAttributes(convertedGrid.clientId, {body: [{...gridRow, cells: [gridRow.cells[0],
+        {...gridRow.cells[1], content: rich("Edited converted grid data")}]}]});
       const spreadsheet = topLevel.find(b => b.name === "core/table" && b.attributes.anchor === "fresh-spreadsheet-table");
       const [heading] = spreadsheet?.attributes.head ?? [];
       const [first, second] = spreadsheet?.attributes.body ?? [];
@@ -694,6 +713,8 @@ assert.match(postID, /^\d+$/);
     await assertNativePhonePairs("Edited first native pair");
     await assertNativePhoneScroll("Edited first native scrolling card");
     await assertDistributedWidths("Edited first distributed native column");
+    await assertConvertedGridTable("Edited converted grid data");
+    console.log("Stock WordPress kept the converted grid's native table header, order and rich text before and after editor save.");
     await assertSpreadsheetTable("Edited native spreadsheet item");
     console.log("Stock WordPress kept the pasted native spreadsheet table header and plain text before and after editor save.");
     await assertCopiedWidths("Edited copied width destination");
