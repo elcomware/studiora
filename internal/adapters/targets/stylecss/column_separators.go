@@ -25,7 +25,11 @@ const ColumnSeparatorCSS = `
   }
 }
 @media (width < 782px) {
-  :where(.studiora-column-separators > .column + .column, .studiora-column-separators:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
+  :where(.studiora-column-separators.studiora-columns-keep > .column + .column) {
+    border-inline-start: 1px solid currentColor;
+    border-inline-start-color: color-mix(in srgb, currentColor 28%, transparent);
+  }
+  :where(.studiora-column-separators:not(.studiora-columns-keep) > .column + .column, .studiora-column-separators:not(.is-not-stacked-on-mobile) > .wp-block-column + .wp-block-column) {
     border-block-start: 1px solid currentColor;
     border-block-start-color: color-mix(in srgb, currentColor 28%, transparent);
   }

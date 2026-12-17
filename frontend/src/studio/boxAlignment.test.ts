@@ -23,6 +23,7 @@ describe("box alignment", () => {
     expect(arrangementOf(box, "mobile")).toBe("row");
     expect(arrangementOf(box, "desktop")).toBe("stack");
     expect(arrangementOf({ type: "columns" }, "mobile")).toBe("stack");
+    expect(arrangementOf({ type: "columns", props: { mobileColumns: "keep" } }, "mobile")).toBe("row");
     expect(arrangementOf({ type: "columns" }, "desktop")).toBe("row");
     expect(arrangementOf({ type: "group", props: { layout: "constrained" } }, "")).toBeNull();
   });

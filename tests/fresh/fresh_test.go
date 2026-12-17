@@ -277,6 +277,10 @@ func portableContent(d *design.Document) []string {
 			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native left"}}}},
 			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Repeatable native right"}}}},
 		}},
+		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-phone-keep", "mobileColumns": "keep", "columnSeparators": "true"}, Children: []design.Node{
+			{Type: design.NodeColumn, Props: map[string]string{"width": "35%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "First native phone column"}}}},
+			{Type: design.NodeColumn, Props: map[string]string{"width": "65%"}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Secondnativephonecolumnwithanunbrokenlocalisedlabel"}}}},
+		}},
 		design.Node{Type: design.NodeColumns, Props: map[string]string{"anchor": "fresh-native-align-row", "alignItems": "start"}, Children: []design.Node{
 			{Type: design.NodeColumn, Props: map[string]string{"width": "50%"}, Children: []design.Node{
 				{Type: design.NodeParagraph, Props: map[string]string{"text": "Tall first native column"}},

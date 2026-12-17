@@ -507,7 +507,11 @@ func (r *renderer) node(np string, n design.Node) {
 		r.writeBackgroundVideo(video)
 		r.w("</%s>", tag)
 	case design.NodeColumns:
-		r.w("<div%s%s>\n", classAttr("columns", stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
+		mobileClass := ""
+		if n.Prop("mobileColumns") == "keep" {
+			mobileClass = "studiora-columns-keep"
+		}
+		r.w("<div%s%s>\n", classAttr("columns", mobileClass, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")

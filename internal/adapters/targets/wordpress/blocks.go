@@ -92,6 +92,11 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeColumns:
 		attrs := map[string]any{}
 		width := blockContainerWidth(n, attrs)
+		mobileClass := ""
+		if n.Prop("mobileColumns") == "keep" {
+			attrs["isStackedOnMobile"] = false
+			mobileClass = "is-not-stacked-on-mobile"
+		}
 		separators := stylecss.ColumnSeparatorClass(n)
 		if separators != "" {
 			if prev, _ := attrs["className"].(string); prev != "" {
@@ -103,7 +108,7 @@ func (w *blockWriter) node(n design.Node) {
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
-		w.raw(`<div class="` + join(join(join("wp-block-columns", width), separators), c) + `"` + id + `>`)
+		w.raw(`<div class="` + join(join(join(join("wp-block-columns", mobileClass), width), separators), c) + `"` + id + `>`)
 		w.nodes(n.Children)
 		w.raw(`</div>`)
 		w.close("columns")
