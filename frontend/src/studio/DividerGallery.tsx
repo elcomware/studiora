@@ -3,7 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { assetOf, assetRef, useAssetsContext } from "./assets";
 import { Glyph } from "./IconField";
 import { ToolDraftActions } from "./ToolDialog";
-import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
+import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, matchesDividerSearch, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
 import type { DNode, Doc, Props } from "./doc";
 import "../../../internal/adapters/targets/stylecss/divider.css";
 import "./divider-gallery.css";
@@ -57,7 +57,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
   const [showImage, setShowImage] = useState(false);
   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
-    (localName(item) + " " + text(`dividers.family.${item.family}`)).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+    matchesDividerSearch(item, text(`dividers.family.${item.family}`), query, french));
   const choose = (item: DividerRecipe) => { setChosen(item); setEdits({}); setFailed(false); setShowImage(false); };
   const picked = chosen ? retainDividerStyle(dividerNode(chosen,french),existing) : undefined;
   const draft = picked && {...picked, props:{...picked.props,...edits}};

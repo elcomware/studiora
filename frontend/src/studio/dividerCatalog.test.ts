@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import glyphs from "../../../internal/domain/design/icons.json";
-import { dividerFamilies, dividerNode, dividerRecipes, retainDividerStyle } from "./dividerCatalog";
+import { dividerFamilies, dividerNode, dividerRecipes, matchesDividerSearch, retainDividerStyle } from "./dividerCatalog";
 
 it("creates sixty distinct usable recipes with localized copy and valid glyph names", () => {
   expect(dividerRecipes).toHaveLength(60);
@@ -12,6 +12,17 @@ it("creates sixty distinct usable recipes with localized copy and valid glyph na
     expect(recipe.name.every(label => label.trim())).toBe(true);
     if (recipe.family === "text") expect(dividerNode(recipe,true).props?.dividerText?.trim()).toBeTruthy();
   }
+});
+
+it("finds local names and tags without attaching a palette override to a recipe", () => {
+  const diamond = dividerRecipes.find(item => item.id === "decorative-diamonds")!;
+  const heart = dividerRecipes.find(item => item.id === "icons-heart")!;
+  expect(matchesDividerSearch(diamond, "Decorative", "GOLD, diamond", false)).toBe(true);
+  expect(matchesDividerSearch(diamond, "Décoratifs", "dore losange", true)).toBe(true);
+  expect(matchesDividerSearch(diamond, "Décoratifs", "gold diamond", true)).toBe(false);
+  expect(matchesDividerSearch(heart, "Icônes", "coeur icones", true)).toBe(true);
+  expect(matchesDividerSearch(heart, "Icons", "  ", false)).toBe(true);
+  expect(dividerNode(diamond, false).props).toEqual({ dividerKind: "decorative", dividerOrnament: "diamonds" });
 });
 
 it("retains shared author styling without leaking incompatible center content", () => {
