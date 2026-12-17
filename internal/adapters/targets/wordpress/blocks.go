@@ -419,6 +419,10 @@ func (w *blockWriter) group(n design.Node) {
 // menu writes a Navigation block with the menu's links inline, so the theme
 // carries its menu without depending on imported content.
 func (w *blockWriter) menu(n design.Node) {
+	if n.ResourceMenu() {
+		w.resourceMenu(n)
+		return
+	}
 	m, _ := w.doc.Menu(n.Prop("menu"))
 	overlay := n.Prop("overlay")
 	if overlay == "" {

@@ -410,6 +410,13 @@ func (v *validator) node(path string, n Node, sc scope) {
 	case NodeMenu:
 		if _, ok := v.doc.Menu(n.Prop("menu")); !ok {
 			v.add(path, "unknown menu %q", n.Prop("menu"))
+		} else if n.ResourceMenu() {
+			if v.doc.Schema < ResourceMenuSchemaVersion {
+				v.add(path, "resource menu requires schema %d", ResourceMenuSchemaVersion)
+			}
+			if _, err := ProjectResourceMenu(v.doc, n.Prop("menu")); err != nil {
+				v.add(path, "%v", err)
+			}
 		}
 	case NodeButton:
 		v.link(path, n.Prop("page"), n.Prop("url"))

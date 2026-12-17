@@ -124,9 +124,11 @@ export function NodeInspector(props: {
 
   const arrangement = arrangementOf(node, props.view.device);
   const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
+  const resourceMenu = node.type === "menu" && node.props?.menuDisplay === "resources";
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
+    !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
   const gridSize = gridSizeOf(node);
@@ -365,6 +367,7 @@ export function NodeInspector(props: {
           </div>
         )}
         {contentFields.map(renderField)}
+        {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
         {node.type === "list-item" && parent?.type === "list" && <>
           <ListTypeConversion key={path} path={parentPath} list={parent} item={index} doc={doc}
             latestDoc={props.latestDoc} onChange={props.onChange} />

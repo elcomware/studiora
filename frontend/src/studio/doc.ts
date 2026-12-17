@@ -1688,6 +1688,9 @@ export const specs: Spec[] = [
     label: "Menu",
     fields: [
       { key: "menu", label: "Menu", kind: "menu", required: true },
+      { key: "menuDisplay", label: "Menu display", kind: "select", options: [
+        { value: "", label: "Navigation menu" }, { value: "resources", label: "Resource links" },
+      ] },
       {
         key: "orientation",
         label: "Orientation",
