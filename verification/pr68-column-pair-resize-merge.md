@@ -1,0 +1,10 @@
+# #68 accepted — resize an adjacent column pair (DEV-ROW-03)
+
+2026-12-17 UTC. Guarded expected-head squash to independently fetched main `3e3777dac7d83e056a0af256710e045462cfe25e`, exact tree `72cf49b2ddafa5eabcdb26dbc06009ef3dbdf54a`, sole parent `2fed517f95f17ae012e5329973ce5e255afb3d98`. Expected source `d213e836bd3e997eb47612d5dee7029160e1f4a2`, true PR test merge `3931b20350759e48fb7f792fea813262f068e9db` with exact parents and matching tree. Both live state/review checks clear before and after ready.
+
+- Exact [push CI 49961585104](https://github.com/elcomware/studiora/actions/runs/49961585104) and [PR CI 49961610428](https://github.com/elcomware/studiora/actions/runs/49961610428): each 6/6. Browser jobs 153999545382 and 154000072497 each actual 166 Chromium +2 strict, plus spec registration and three named pair cases.
+- Exact stock WordPress 153999545376 and 154000072571: resized native pair and unchanged neighbouring width before/after editor save; native inserted column and adjacent rows; prior Grid gaps, fading divider, responsive separators, nested numbering, frosted panel and 6.6.2 FAQ. Real WooCommerce 11.3.2 hydrated cart and checkout as guest, no order placed.
+- Exact language 153999545401 and 154000072591: independent locale URLs, unrelated content/drafts unchanged, companion contract 2 and anonymous 401 enforced by the exact script. Native exact 153997994958: real canvas, original guest preview refreshed and stopped, four receipt tests, full private SIGTERM recovery, 20 rapid and four queued-close checks. Exact release 49961610395 all three green.
+- Only 11 frontend/browser/fresh paths changed with no Drupal render/workflow/test/Go input changes. Did not run fresh Drupal for #68; verified relevant immutable paths against previously accepted inputs.
+
+Scoped: normal page-owned proportional neighbour pair and two all-auto columns. Other non-pair widths remain unchanged. Restrictive custom/native exceptions deliberately guarded. No alpha, installer, tags or releases.
