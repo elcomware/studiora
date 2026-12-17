@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Desktop, errorMessage } from "../api";
 import { askConfirm } from "../dialogs";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -6,6 +6,9 @@ import { isNode } from "./clipboard";
 import { spec, type DNode } from "./doc";
 import { Icon } from "./icons";
 import { ToolDialog } from "./ToolDialog";
+import { browseLibrary, libraryBrowseKey, parseLibraryBrowse, rememberLibraryItem, toggleLibraryFavourite,
+  type LibraryBrowse, type LibraryBrowseMode } from "./libraryBrowse";
+import "./library-browse.css";
 
 // LibraryDialog: sections saved for every project (R23, atlas screen 43).
 // Insert puts one after the selection, with the images and videos it uses
@@ -13,7 +16,7 @@ import { ToolDialog } from "./ToolDialog";
 export function LibraryDialog(props: {
   dir: string;
   canInsert: string | undefined;
-  onInsert: (n: DNode) => void;
+  onInsert: (n: DNode) => boolean;
   onClose: () => void;
 }) {
   const { text, date, number, caption } = useText();
@@ -21,6 +24,32 @@ export function LibraryDialog(props: {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const search = useId();
+  const [mode, setMode] = useState<LibraryBrowseMode>("all");
+  const [query, setQuery] = useState("");
+  const [prefs, setPrefs] = useState(() => {
+    try { return parseLibraryBrowse(localStorage.getItem(libraryBrowseKey)); }
+    catch { return parseLibraryBrowse(null); }
+  });
+  const display = useMemo(() => browseLibrary((items ?? []).map(it => ({
+    ...it, label: caption(spec(it.type)?.label ?? it.type),
+  })), mode, query, prefs), [items, caption, mode, query, prefs]);
+  const remember = (change: (previous: LibraryBrowse) => LibraryBrowse) => {
+    let next = change(prefs);
+    try {
+      const stored = localStorage.getItem(libraryBrowseKey);
+      if (stored !== null) next = change(parseLibraryBrowse(stored));
+      localStorage.setItem(libraryBrowseKey, JSON.stringify(next));
+    } catch { /* The library and current view still work without local storage. */ }
+    setPrefs(next);
+  };
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === libraryBrowseKey) setPrefs(parseLibraryBrowse(event.newValue));
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   const refresh = () =>
     Desktop.LibraryItems()
       .then((v) => setItems(v ?? []))
@@ -43,7 +72,8 @@ export function LibraryDialog(props: {
     run(async () => {
       const n: unknown = await Desktop.InsertFromLibrary(props.dir, it.id);
       if (!isNode(n)) throw new Error(text("library.invalid"));
-      props.onInsert(n);
+      if (!props.onInsert(n)) throw new Error(text("library.insertionChanged"));
+      remember(previous => rememberLibraryItem(previous, it.id));
       props.onClose();
     });
   const remove = (it: Item) =>
@@ -56,6 +86,8 @@ export function LibraryDialog(props: {
       )
         return;
       await Desktop.RemoveFromLibrary(it.id);
+      remember(previous => ({ favourites: previous.favourites.filter(f => f !== it.id),
+        recent: previous.recent.filter(f => f !== it.id) }));
       await refresh();
     });
 
@@ -66,25 +98,44 @@ export function LibraryDialog(props: {
           {error}
         </p>
       )}
+      {!!items?.length && <div className="library-browse">
+        <label className="field compact" htmlFor={search}>{text("library.search")}
+          <input type="search" id={search} value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+        <div className="library-filters" role="group" aria-label={text("library.show")}>
+          {(["all", "favourites", "recent"] as const).map(view => <button key={view} type="button" className="btn small"
+            aria-pressed={mode === view} onClick={() => setMode(view)}>{text(`library.view.${view}`)}</button>)}
+        </div>
+      </div>}
       {items === null ? (
         <p className="muted small">{text("project.loading")}</p>
       ) : items.length === 0 ? (
         <p className="muted">{text("library.empty")}</p>
+      ) : !display.length ? (
+        <p className="muted small" role="status">{text(query.trim() ? "library.noMatches" :
+          mode === "recent" ? "library.noRecent" : "library.noViewMatches")}</p>
       ) : (
         <ul className="library-list" aria-label={text("library.savedSections")}>
-          {items.map((it) => (
+          {display.map((it) => (
             <li key={it.id}>
               <Icon name="library" size={20} />
               <span>
                 <strong>{it.name}</strong>
                 <span className="muted small">
                   {" "}
-                  {caption(spec(it.type)?.label ?? it.type)} · {date.format(new Date(it.savedAt))}
+                  {it.label} · {date.format(new Date(it.savedAt))}
                   {it.assets?.length
                     ? ` · ${text(it.assets.length === 1 ? "library.assetOne" : "library.assetMany", { count: number.format(it.assets.length) })}`
                     : ""}
                 </span>
               </span>
+              <button type="button" className="icon-btn library-favourite" disabled={busy}
+                aria-label={text("library.favouriteNamed", { name: it.name })}
+                title={text("library.favouriteNamed", { name: it.name })}
+                aria-pressed={prefs.favourites.includes(it.id)}
+                onClick={() => remember(previous => toggleLibraryFavourite(previous, it.id))}>
+                <Icon name="star" size={16} />
+              </button>
               <button
                 className="btn small"
                 onClick={() => insert(it)}
