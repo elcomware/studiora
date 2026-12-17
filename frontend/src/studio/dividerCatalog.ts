@@ -52,6 +52,28 @@ export const dividerRecipes: readonly DividerRecipe[] = [
   ]),
 ];
 
+// Discovery tags, not style presets. In particular, a search for “gold” does
+// not override the site's palette when a suggested specimen is inserted.
+const discoveryTags: readonly [en: string, fr: string, specimens: readonly string[]][] = [
+  ["minimal simple", "minimal épuré simple", ["rule-solid", "extended-solid", "rule-dotted", "extended-dotted", "space-tight", "text-pause", "decorative-triple"]],
+  ["gold gilded elegant", "doré or élégant", ["rule-groove", "extended-groove", "icons-star", "icons-shape-diamond", "decorative-diamonds", "decorative-braid"]],
+  ["wave ripple", "vague ondulation", ["shapes-wave", "shapes-trough", "icons-shape-wave", "decorative-ripple"]],
+  ["ornament flourish", "ornement fleuron", ["text-glyph", "decorative-stitch", "decorative-braid", "decorative-pips"]],
+];
+
+function searchKey(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "")
+    .replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function matchesDividerSearch(item: DividerRecipe, familyLabel: string, query: string, french: boolean) {
+  const key = searchKey(query);
+  if (!key) return true;
+  const tags = discoveryTags.filter(group => group[2].includes(item.id)).map(group => group[french ? 1 : 0]);
+  const searchable = searchKey([item.name[french ? 1 : 0], familyLabel, ...tags].join(" "));
+  return key.split(" ").every(term => searchable.includes(term));
+}
+
 export function dividerNode(item: DividerRecipe, french: boolean): DNode {
   return {type:item.family === "space" ? "spacer" : "separator",
     props:{...item.props,...(item.copy ? {dividerText:item.copy[french ? 1 : 0]} : {})}};

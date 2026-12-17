@@ -242,3 +242,55 @@ test("a shaped divider follows both neighbouring solid colours at each visitor b
     await context.close();
   }
 });
+
+test("divider search finds bilingual tags without changing the authored canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.goto("/");
+  await createProject(page, "Divider search fixture");
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const authored = canvas.locator("[data-divider-style]");
+  const before = await authored.count();
+  const command = page.locator('[data-command="divider-gallery"]');
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await command.press("Enter");
+  const en = page.getByRole("dialog", { name: "Dividers gallery", exact: true });
+  const enSearch = en.getByRole("searchbox");
+  await enSearch.fill("wave");
+  await expect(en.getByRole("button", { name: "Gentle wave", exact: true })).toBeVisible();
+  await enSearch.fill("minimal");
+  await en.getByRole("combobox", { name: "Divider family", exact: true }).selectOption("lines");
+  const first = en.getByRole("button", { name: "Solid rule", exact: true });
+  const second = en.getByRole("button", { name: "Solid rule, full width", exact: true });
+  await first.focus();
+  await expect(first).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(second).toBeFocused();
+  await expect(authored).toHaveCount(before);
+  await enSearch.fill("gold diamond");
+  await expect(en.locator("[data-divider-specimen]")).toHaveCount(0);
+  await expect(en.getByText("No dividers match your search.", { exact: true })).toBeVisible();
+  await en.getByRole("combobox", { name: "Divider family", exact: true }).selectOption("decorative");
+  await expect(en.getByRole("button", { name: "Diamond rule", exact: true })).toBeVisible();
+  await en.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(en).toBeHidden();
+  await expect(authored).toHaveCount(before);
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
+  await page.getByRole("tab", { name: "Éléments", exact: true }).click();
+  await command.press("Enter");
+  const fr = page.getByRole("dialog", { name: "Galerie de séparateurs", exact: true });
+  const frSearch = fr.getByRole("searchbox");
+  await frSearch.fill("DEGRADE filet");
+  await expect(fr.getByRole("button", { name: "Filet dégradé", exact: true })).toBeVisible();
+  await frSearch.fill("dore losange");
+  await expect(fr.getByRole("button", { name: "Filet à losange", exact: true })).toBeVisible();
+  await frSearch.fill("gold diamond");
+  await expect(fr.locator("[data-divider-specimen]")).toHaveCount(0);
+  await expect(fr.getByText("Aucun séparateur ne correspond à la recherche.", { exact: true })).toBeVisible();
+  await fr.getByRole("button", { name: "Fermer", exact: true }).press("Enter");
+  await expect(fr).toBeHidden();
+  await expect(authored).toHaveCount(before);
+});
