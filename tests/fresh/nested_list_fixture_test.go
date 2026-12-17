@@ -83,3 +83,15 @@ func selectedListConversionFixture() []design.Node {
 		{Type: design.NodeParagraph, Props: map[string]string{"text": "Neighbor stays in place"}},
 	}
 }
+
+func itemMarkerFixture() design.Node {
+	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-per-item-markers", "marker": "chevron", "markerAlign": "optical"},
+		Children: []design.Node{
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked support"}},
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Native express not included details", "rich": `Native express not included <a href="#fresh-per-item-markers">details</a>`, "itemMarker": "cross"},
+				Children: []design.Node{{Type: design.NodeList, Props: map[string]string{"marker": "disc"}, Children: []design.Node{
+					{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked nested detail"}},
+				}}}},
+			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked reporting"}},
+		}}
+}

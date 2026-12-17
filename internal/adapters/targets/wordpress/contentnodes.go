@@ -57,7 +57,11 @@ func (w *blockWriter) list(n design.Node) {
 			continue
 		}
 		a := map[string]any{}
-		cc := classed(c, a)
+		marker := stylecss.ListItemMarkerClass(n, c)
+		if marker != "" {
+			a["className"] = marker
+		}
+		cc := strings.TrimSpace(join(marker, classed(c, a)))
 		id := blockAnchor(c.Prop("anchor"), a)
 		w.open("list-item", a)
 		if cc != "" {

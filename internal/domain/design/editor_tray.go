@@ -18,7 +18,11 @@ const GridPlacementSchemaVersion = 3
 // changes in its surrounding layout make it temporarily inactive.
 const GridFollowSchemaVersion = 4
 
-const MaxReadableSchemaVersion = GridFollowSchemaVersion
+// ListItemMarkerSchemaVersion keeps a saved item-level marker safe from
+// saved edits in editors that don't understand its property.
+const ListItemMarkerSchemaVersion = 5
+
+const MaxReadableSchemaVersion = ListItemMarkerSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -39,10 +43,12 @@ type HeldSectionContent struct {
 // ForWrite selectively upgrades editor documents without downgrading the
 // version once the tray was used. Unknown versions stay unknown for the guard.
 func (d Document) ForWrite() Document {
-	if d.Schema >= GridFollowSchemaVersion {
+	if d.Schema >= ListItemMarkerSchemaVersion {
 		return d
 	}
-	if d.usesGridFollow(true) {
+	if d.usesItemMarkers(true) {
+		d.Schema = ListItemMarkerSchemaVersion
+	} else if d.Schema == GridFollowSchemaVersion || d.usesGridFollow(true) {
 		d.Schema = GridFollowSchemaVersion
 	} else if d.Schema == GridPlacementSchemaVersion || d.hasExplicitGridPlacement() {
 		d.Schema = GridPlacementSchemaVersion
@@ -59,6 +65,9 @@ func (d Document) ForWrite() Document {
 func (d Document) PublishedDesign() Document {
 	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
+	if d.Schema == ListItemMarkerSchemaVersion && hadPrivateSections && !d.usesItemMarkers(false) {
+		d.Schema = GridFollowSchemaVersion
+	}
 	if d.Schema == GridFollowSchemaVersion && hadPrivateSections && !d.usesGridFollow(false) {
 		d.Schema = GridPlacementSchemaVersion
 	}

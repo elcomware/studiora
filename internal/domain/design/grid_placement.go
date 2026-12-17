@@ -13,7 +13,7 @@ func (n Node) hasExplicitGridSpan() bool {
 }
 
 func (d Document) hasExplicitGridPlacement() bool {
-	return d.anyGridNode(Node.hasExplicitGridSpan, true)
+	return d.anyDesignNode(Node.hasExplicitGridSpan, true)
 }
 
 // UsesSpannedGrid gates placement CSS in public output without visiting
@@ -22,10 +22,10 @@ func (d Document) UsesSpannedGrid() bool {
 	if d.Schema < GridPlacementSchemaVersion {
 		return false
 	}
-	return d.anyGridNode(func(n Node) bool { return n.SpannedGridPlacement() != nil }, false)
+	return d.anyDesignNode(func(n Node) bool { return n.SpannedGridPlacement() != nil }, false)
 }
 
-func (d Document) anyGridNode(predicate func(Node) bool, private bool) bool {
+func (d Document) anyDesignNode(predicate func(Node) bool, private bool) bool {
 	var contains func([]Node) bool
 	contains = func(nodes []Node) bool {
 		for _, n := range nodes {

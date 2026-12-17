@@ -26,12 +26,8 @@ func ListMarkerClass(n design.Node) string {
 // custom markup, external icon font, asset, script, or user-provided CSS.
 func ListMarkerCSS() string {
 	var b strings.Builder
-	glyphs := map[string]string{"arrow": "→", "check": "✓", "star": "★", "diamond": "◆", "dash": "–", "chevron": "›", "cross": "×"}
 	for _, marker := range design.ListMarkers {
-		value := marker
-		if glyph := glyphs[marker]; glyph != "" {
-			value = fmt.Sprintf("%q", glyph+"  ")
-		}
+		value := listMarkerToken(marker)
 		fmt.Fprintf(&b, "ul.%s%s > li { list-style-type: %s; }\n", markerPrefix, marker, value)
 	}
 	b.WriteString("ul.studiora-marker-arrow:dir(rtl) > li { list-style-type: \"←  \"; }\nul.studiora-marker-chevron:dir(rtl) > li { list-style-type: \"‹  \"; }\n")
@@ -195,4 +191,40 @@ func ListNumberStyle(n design.Node) string {
 		return ""
 	}
 	return style
+}
+
+var markerGlyphs = map[string]string{"arrow": "→", "check": "✓", "star": "★", "diamond": "◆", "dash": "–", "chevron": "›", "cross": "×"}
+
+func listMarkerToken(value string) string {
+	if glyph := markerGlyphs[value]; glyph != "" {
+		return fmt.Sprintf("%q", glyph+"  ")
+	}
+	return value
+}
+
+// ListItemMarkerClass scopes an override to this direct item in a list
+// supporting ordinary markers. Ordered and inline items keep their markup.
+func ListItemMarkerClass(list, item design.Node) string {
+	if marker := item.ListItemMarker(); list.ShowsItemMarkers() && marker != "" {
+		return "studiora-item-marked studiora-item-marker-" + marker
+	}
+	return ""
+}
+
+func ListItemMarkerCSS(d *design.Document) string {
+	if !d.UsesListItemMarkers() {
+		return ""
+	}
+	var b strings.Builder
+	for _, marker := range design.ListMarkers {
+		fmt.Fprintf(&b, "ul > li.studiora-item-marked.studiora-item-marker-%s { list-style-type: %s; }\n", marker, listMarkerToken(marker))
+	}
+	b.WriteString(`ul > li.studiora-item-marked.studiora-item-marker-arrow:dir(rtl) { list-style-type: "←  "; }
+ul > li.studiora-item-marked.studiora-item-marker-chevron:dir(rtl) { list-style-type: "‹  "; }
+@media screen and (forced-colors: none) {
+  ul.studiora-marker-optical > li.studiora-item-marked::marker { color: var(--studiora-optical-ink, currentColor); }
+  ul.studiora-marker-optical > li.studiora-item-marked::before { content: none; }
+}
+`)
+	return b.String()
 }

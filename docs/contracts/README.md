@@ -624,6 +624,18 @@ reports that the theme does not install the authored layout.
 
 ### Nested list nodes and indicators
 
+Schema 5 supports the optional `itemMarker` on a List Item; the value is
+one documented marker name from the parent List's fixed marker vocabulary.
+An omitted property inherits the containing list marker. This override
+only paints an ordinary unordered item's marker; ordered and inline lists
+keep the selection dormant and never change numbering or separators.
+The mark alone is decorative, not a declaration of status; meaningful
+facts belong in the item's text. It does not alter links, text or nesting.
+Static HTML and WordPress/WooCommerce keep the native List Item with the
+single override class; the Drupal theme reports the authored-page omission.
+A project that has used the option stays on schema 5 when it is cleared.
+
+
 A List still contains only List Item children. A List Item may additionally
 contain one or more List nodes, rendered after that item's own rich text and
 inside its native `li`. The complete tree is capped at six List levels.
