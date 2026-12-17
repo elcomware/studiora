@@ -101,6 +101,15 @@ const HeroPatterns = lazy(() => import("./HeroPatterns").then(({ HeroPatterns })
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
 type CloseOrigin = "native" | "shutdown";
+type WriterAnchor = { path: string; node: DNode; base: Doc };
+type WriterDraft = WriterAnchor & { value: WritingValue };
+
+function writerSnapshot(latest: Doc, { path, node, base, value }: WriterDraft): Doc {
+  // If the path now names a different node, keep a copy of the writer's
+  // original document rather than replacing somebody else's content.
+  const source = sameNode(getNode(latest, path), node) ? latest : base;
+  return setProp(setProp(source, path, "text", value.text), path, "rich", value.rich);
+}
 export type LeaveGuard = (origin?: CloseOrigin) => Promise<boolean>;
 export type StudioNav = "new" | "open" | { dir: string };
 type StudioProps = {
@@ -142,8 +151,8 @@ export function Studio(props: StudioProps) {
   const [imageInsert, setImageInsert] = useState<{ anchor: string; fallback: string; type?: "image" | "site-logo"; exact?: boolean; index?: number } | null>(null);
   const finishCanvasWriting = useRef<() => boolean>();
   const canvasText = useRef<((path: string) => void)>();
-  const [textDraft, setTextDraft] = useState<{ path: string; node: DNode } | null>(null);
-  const expandedWriting = useRef<{ path: string; node: DNode; value: WritingValue; base: Doc }>();
+  const [textDraft, setTextDraft] = useState<WriterAnchor | null>(null);
+  const expandedWriting = useRef<WriterDraft>();
   const [writingExitBlocked, setWritingExitBlocked] = useState(false);
   const recoveredOriginal = useRef<Doc>();
   const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
@@ -292,11 +301,7 @@ export function Studio(props: StudioProps) {
     const state = statusRef.current;
     if (!browser || !journalPrefix || !draft) return;
     if (!staged && (state === "saved" || (state === "recovered" && recoveredOriginal.current === draft))) return;
-    if (staged) {
-      const node = getNode(draft, staged.path);
-      const base = node && sameNode(node, staged.node) ? draft : staged.base;
-      draft = setProp(setProp(base, staged.path, "text", staged.value.text), staged.path, "rich", staged.value.rich);
-    }
+    if (staged) draft = writerSnapshot(draft, staged);
     if (lastJournalDoc.current === draft) return;
     try {
       journalID.current ??= window.crypto.getRandomValues(new Uint32Array(4)).join("-");
@@ -308,8 +313,14 @@ export function Studio(props: StudioProps) {
       journalWarned.current = true;
     }
   }, [browser, journalPrefix, statusRef, text]);
+  const openExpandedWriter = (path: string) => {
+    const base = docRef.current;
+    const node = base && getNode(base, path);
+    if (node && richTypes.has(node.type)) setTextDraft({ path, node, base });
+  };
   const closeExpandedWriter = () => {
     expandedWriting.current = undefined;
+    setCloseNotice("");
     setWritingExitBlocked(false);
     setTextDraft(null);
     if (!journalIncludesExpanded.current || !journalID.current) return;
@@ -406,41 +417,37 @@ export function Studio(props: StudioProps) {
       if (trayWriting.current) { setCloseNotice(text("sections.traySaving")); return false; }
       const alreadyClosing = pending !== null;
       closePrompt?.abort();
-      if (expandedWriting.current) {
-        setWritingExitBlocked(true);
-        return false;
-      }
-      if (!(await settleNativeInput(() => lastAuthoredAt.current)) || finishCanvasWriting.current?.() === false) {
+      const settled = async () => await settleNativeInput(() => lastAuthoredAt.current) &&
+        (expandedWriting.current || finishCanvasWriting.current?.() !== false);
+      if (!(await settled())) {
         setCloseNotice(text("studio.nativeCloseWhileTyping"));
         return false;
       }
-      await giveShutdownSaveOpportunity(
-        () => ({ state: statusRef.current, failureSerial: failedWriteSerial.current }),
-        requestSave, alreadyClosing,
-      );
-      // Late keystrokes can arrive while the attempted write is in flight.
-      // Never exit or snapshot a still-active editing session.
-      if (performance.now() - lastAuthoredAt.current < nativeInputQuietMs &&
-          (!(await settleNativeInput(() => lastAuthoredAt.current)) || finishCanvasWriting.current?.() === false)) {
-        setCloseNotice(text("studio.nativeCloseWhileTyping"));
-        return false;
+      if (!expandedWriting.current) {
+        await giveShutdownSaveOpportunity(
+          () => ({ state: statusRef.current, failureSerial: failedWriteSerial.current }),
+          requestSave, alreadyClosing,
+        );
+        // Late keystrokes can arrive while the attempted write is in flight.
+        if (performance.now() - lastAuthoredAt.current < nativeInputQuietMs && !(await settled())) {
+          setCloseNotice(text("studio.nativeCloseWhileTyping"));
+          return false;
+        }
       }
-      if (expandedWriting.current) {
-        setWritingExitBlocked(true);
-        return false;
-      }
-      if (!canLeave()) {
+      const staged = expandedWriting.current;
+      if (staged || !canLeave()) {
         const latest = docRef.current;
         if (!latest) return false;
+        const draft = staged ? writerSnapshot(latest, staged) : latest;
         try {
-          await Desktop.KeepInterruptedDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(latest));
+          await Desktop.KeepInterruptedDraft(props.dir, text("studio.conflictLocalCopy"), fromDoc(draft));
         } catch (cause) {
-          if (!canLeave()) {
+          if (staged || !canLeave()) {
             setCloseNotice(text("studio.closeRecoveryFailed", { reason: errorMessage(cause) }));
             return false;
           }
         }
-        if (docRef.current !== latest && !canLeave()) {
+        if (expandedWriting.current !== staged || (docRef.current !== latest && (staged || !canLeave()))) {
           setCloseNotice(text("studio.nativeCloseWhileTyping"));
           return false;
         }
@@ -1393,7 +1400,7 @@ export function Studio(props: StudioProps) {
         {liveError && <LiveErrorPanel problem={liveError} onDismiss={() => setLiveError(null)} />}
         <LivePreparationDialog live={live} />
         {savingBeforeLeave && <p className="banner strip" role="status">{text("studio.savingBeforeLeave")}</p>}
-        {closeNotice && <p className="banner warn strip" role="status">{closeNotice}</p>}
+        {!textDraft && closeNotice && <p className="banner warn strip" role="status">{closeNotice}</p>}
         {interrupted?.dir === props.dir && (
           <div className="banner warn strip">
             <span role="status">{text(interrupted.record.revision === doc.revision
@@ -1513,10 +1520,7 @@ export function Studio(props: StudioProps) {
                   edit(result.doc, result.path);
                   return result.path;
                 }}
-                onOpenWriting={(path) => {
-                  const node = docRef.current && getNode(docRef.current, path);
-                  if (node && richTypes.has(node.type)) setTextDraft({ path, node });
-                }}
+                onOpenWriting={openExpandedWriter}
                 textCommand={canvasText}
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
@@ -1683,10 +1687,7 @@ export function Studio(props: StudioProps) {
                 onCanvasText={() => canvasText.current?.(selected)}
                 onWritingChange={(text, rich) => applyText(selected, { text, rich })}
                 latestDoc={() => docRef.current}
-                onExpandText={() => {
-                  const node = getNode(doc, selected);
-                  if (node && richTypes.has(node.type)) setTextDraft({ path: selected, node });
-                }}
+                onExpandText={() => openExpandedWriter(selected)}
                 issues={selectedIssues}
                 onInsertImage={(fallback, index, type) => setImageInsert({ fallback, anchor: "", exact: true, index, type })}
                 rendered={rendered?.path === selected ? rendered : undefined}
@@ -1723,13 +1724,14 @@ export function Studio(props: StudioProps) {
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
           colours={doc.tokens.colors ?? []}
           closeBlocked={writingExitBlocked}
+          closeNotice={closeNotice}
           onDraftChange={(value) => {
-            const base = docRef.current;
-            if (!base || (value.text === (textDraft.node.props?.text ?? "") && value.rich === (textDraft.node.props?.rich ?? ""))) {
+            lastAuthoredAt.current = performance.now();
+            if (value.text === (textDraft.node.props?.text ?? "") && value.rich === (textDraft.node.props?.rich ?? "")) {
               expandedWriting.current = undefined;
               setWritingExitBlocked(false);
             } else {
-              expandedWriting.current = { ...textDraft, value, base };
+              expandedWriting.current = { ...textDraft, value };
             }
           }}
           onClose={closeExpandedWriter}

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import type { DNode, Doc } from "../src/studio/doc";
@@ -130,6 +130,86 @@ for (const failPrimary of [false, true]) {
     }
   });
 }
+
+test("native shutdown checkpoints expanded writing without applying it, and retains it if the write fails", async ({ page }) => {
+  const { call, getDesign, reload } = await workspace(page, "Native Expanded Shutdown");
+  const saved = await getDesign();
+  const canvas = page.frameLocator("iframe.canvas");
+  const original = canvas.getByRole("heading", { name: "What we do", exact: true });
+  await original.click();
+  await page.getByRole("button", { name: "Expand editor", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Write and format text" });
+  const writing = dialog.getByRole("textbox", { name: "Text", exact: true });
+  let draft = "Formatted expanded writing that was never applied";
+  await writing.fill(draft);
+  await writing.press("Control+a");
+  await dialog.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(writing.locator("b, strong")).toHaveText(draft);
+  let writes = 0;
+  const failed = (route: Route) => {
+    writes++;
+    return route.abort();
+  };
+  await page.route("**/call/4107759572", failed);
+
+  async function leave(name: "close" | "shutdown", token: number) {
+    const completed = page.waitForRequest(r => new URL(r.url()).pathname === "/call/253878456", { timeout: 10000 });
+    await page.evaluate(({ name, token }) => {
+      window.dispatchEvent(new CustomEvent("studiora:e2e:native-event", {
+        detail: { name: `studiora:${name}-request`, data: token },
+      }));
+    }, { name, token });
+    return (await completed).postDataJSON();
+  }
+  expect(await leave("close", 89)).toEqual([89, false]);
+  await expect(dialog.getByRole("alert")).toContainText("Apply it or cancel");
+  expect(writes).toBe(0);
+  expect(await leave("shutdown", 90)).toEqual([90, false]);
+  expect(writes).toBe(1);
+  await expect(dialog.getByRole("alert")).toContainText("Could not keep a recovery copy.");
+  await expect(writing.locator("b, strong")).toHaveText(draft);
+  expect(await getDesign()).toEqual(saved);
+  expect(await call(1542301426)).toBeNull();
+
+  await page.unroute("**/call/4107759572", failed);
+  let unblock!: () => void;
+  const gated = new Promise<void>(resolve => { unblock = resolve; });
+  const delayed = async (route: Route) => {
+    await gated;
+    await route.continue();
+  };
+  await page.route("**/call/4107759572", delayed);
+  const recording = page.waitForRequest(r => new URL(r.url()).pathname === "/call/4107759572");
+  const departure = leave("shutdown", 91);
+  await recording;
+  draft = "Later formatted writing must not be lost to an earlier snapshot";
+  try {
+    await writing.fill(draft);
+    const bold = writing.locator("b, strong");
+    if ((await bold.allTextContents()).join("") !== draft) {
+      await writing.press("Control+a");
+      await dialog.getByRole("button", { name: "Bold", exact: true }).click();
+    }
+    await expect(bold).toHaveText(draft);
+  } finally {
+    unblock();
+  }
+  expect(await departure).toEqual([91, false]);
+  await page.unroute("**/call/4107759572", delayed);
+  expect(await leave("shutdown", 92)).toEqual([92, true]);
+  expect(await getDesign()).toEqual(saved);
+  const privateCopy = await call(1542301426);
+  expect(privateCopy?.interrupted).toBe(true);
+  await reload();
+  await expect(original).toBeVisible();
+  await page.getByRole("button", { name: "Review recovery copy", exact: true }).click();
+  await expect(canvas.getByRole("heading", { name: draft, exact: true }).locator("strong")).toHaveText(draft);
+  expect(await getDesign()).toEqual(saved);
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect(await getDesign()).toMatchObject({ revision: saved.revision + 1 });
+  expect(await call(1542301426)).toBeNull();
+});
 
 test("an editor-only text tray survives a normal save and remains absent from the canvas", async ({ page }) => {
   const { call, getDesign, reload } = await workspace(page, "Private Tray Save");
