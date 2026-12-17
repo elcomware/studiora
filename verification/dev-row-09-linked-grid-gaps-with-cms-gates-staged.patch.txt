@@ -1,0 +1,462 @@
+diff --git a/frontend/e2e/grid-picker.spec.ts b/frontend/e2e/grid-picker.spec.ts
+index 2a9236e..0f1c8e6 100644
+--- a/frontend/e2e/grid-picker.spec.ts
++++ b/frontend/e2e/grid-picker.spec.ts
+@@ -1,6 +1,110 @@
+ import { expect, test } from "@playwright/test";
+ import { createProject } from "./fixtures/create-project";
+ 
++test("grid gaps start linked and keep distinct row and column values after reopening", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({width:1440,height:960});
++  await page.goto("/");
++  await createProject(page, "Grid gap fixture");
++  const tab = page.getByRole("tab", {name:"Container",exact:true});
++  await tab.click();
++  await page.locator('[data-command="container-add"]').press("Enter");
++  const picker = page.getByRole("dialog", {name:"Add container",exact:true});
++  await picker.getByRole("button", {name:"Grid",exact:true}).press("Enter");
++  await picker.getByRole("spinbutton", {name:"Columns",exact:true}).fill("2");
++  await picker.getByRole("spinbutton", {name:"Rows",exact:true}).fill("2");
++  await picker.getByRole("button", {name:"Insert grid",exact:true}).press("Enter");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const grid = canvas.locator("[data-studiora-grid]");
++  const cells = grid.locator(":scope > [data-grid-cell]");
++  await expect(cells).toHaveCount(4);
++  // The scriptless WebKit canvas translates real pointer events at its host plane.
++  await cells.last().scrollIntoViewIfNeeded();
++  const cell = (await cells.last().boundingBox())!;
++  await page.mouse.click(cell.x + cell.width / 2, cell.y + cell.height / 2);
++  await page.getByRole("tab", {name:"Elements",exact:true}).click();
++  await page.locator('[data-command="insert-heading"]').click();
++  await expect(cells.last().getByRole("heading", {name:"Heading",exact:true})).toBeVisible();
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  let writes = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
++  });
++  const inspector = page.locator("aside.inspector");
++  const selectGridLayout = async () => {
++    const outline = page.getByRole("complementary", {name:"Outline",exact:true});
++    await outline.getByRole("button", {name:"Grid",exact:true}).press("Enter");
++    await inspector.getByRole("tab", {name:"Layout",exact:true}).click();
++  };
++  await selectGridLayout();
++  const linked = inspector.getByRole("checkbox", {name:"Link row and column gaps",exact:true});
++  const apply = inspector.getByRole("button", {name:"Apply grid spacing",exact:true});
++  const gap = (name: string) => inspector.getByRole("textbox", {name,exact:true});
++  const values = () => grid.evaluate(el => {
++    const style = getComputedStyle(el);
++    return [style.rowGap, style.columnGap];
++  });
++  await expect(linked).toBeChecked();
++  const initial = await values();
++  expect(initial[0]).toBe(initial[1]);
++  await gap("Grid gap").fill("14px");
++  expect(await values()).toEqual(initial);
++  expect(writes).toBe(0);
++  await apply.press("Enter");
++  await expect.poll(values).toEqual(["14px","14px"]);
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  expect(writes).toBe(1);
++  await linked.uncheck();
++  await expect(gap("Row gap")).toHaveValue("14px");
++  await expect(gap("Column gap")).toHaveValue("14px");
++  await gap("Row gap").fill("32px");
++  await gap("Column gap").fill("invalid");
++  await expect(apply).toBeDisabled();
++  await expect(inspector.getByText("Enter a size such as 24px, 1rem or 60%.", {exact:true})).toBeVisible();
++  await gap("Column gap").fill("11px");
++  expect(await values()).toEqual(["14px","14px"]);
++  expect(writes).toBe(1);
++  await apply.press("Enter");
++  await expect.poll(values).toEqual(["32px","11px"]);
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  expect(writes).toBe(2);
++  await page.getByRole("button", {name:"Undo",exact:true}).click();
++  await expect.poll(values).toEqual(["14px","14px"]);
++  await page.getByRole("button", {name:"Redo",exact:true}).click();
++  await expect.poll(values).toEqual(["32px","11px"]);
++  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
++  await page.reload();
++  await expect.poll(values).toEqual(["32px","11px"]);
++  await expect(cells).toHaveCount(4);
++  await expect(cells.last().getByRole("heading", {name:"Heading",exact:true})).toBeVisible();
++  await selectGridLayout();
++  await expect(linked).not.toBeChecked();
++  await expect(gap("Row gap")).toHaveValue("32px");
++  await expect(gap("Column gap")).toHaveValue("11px");
++
++  await page.getByRole("button", {name:"File",exact:true}).click();
++  await page.getByRole("menuitem", {name:/^Export…/}).click();
++  const exported = page.getByRole("dialog", {name:"Export as…",exact:true});
++  await exported.getByRole("radio", {name:/^Static HTML/}).check();
++  await exported.getByRole("button", {name:"Export",exact:true}).click();
++  await expect(exported.locator("code", {hasText:"grid-gap-fixture-html-site-0.1.0.zip"})).toBeVisible();
++  const context = await browser.newContext({baseURL,javaScriptEnabled:false});
++  try {
++    const visitor = await context.newPage();
++    await visitor.goto("/__e2e__/grid-gap-export/");
++    const published = visitor.locator("[data-studiora-grid]");
++    for (const width of [390,1280]) {
++      await visitor.setViewportSize({width,height:840});
++      await expect(published).toHaveCSS("row-gap","32px");
++      await expect(published).toHaveCSS("column-gap","11px");
++      await expect(published.locator(":scope > [data-grid-cell]")).toHaveCount(4);
++      await expect(published.locator(":scope > [data-grid-cell]").last().getByRole("heading", {name:"Heading",exact:true})).toBeVisible();
++    }
++    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
++  } finally {
++    await context.close();
++  }
++});
++
+ test.use({ actionTimeout: 8_000 });
+ 
+ test("the Container picker previews a 4 by 3 grid without changing the project between choices", async ({ page, browser, baseURL }) => {
+diff --git a/frontend/e2e/wordpress-editor-roundtrip.cjs b/frontend/e2e/wordpress-editor-roundtrip.cjs
+index 9d22663..0fd8c8b 100644
+--- a/frontend/e2e/wordpress-editor-roundtrip.cjs
++++ b/frontend/e2e/wordpress-editor-roundtrip.cjs
+@@ -73,12 +73,28 @@ assert.match(postID, /^\d+$/);
+       assert.equal(height, 11, "the native fading rule uses the authored thickness");
+       assert.match(background, /linear-gradient/);
+     };
++    const assertStackedGridSpacing = async (firstText) => {
++      const group = visitor.locator("#fresh-grid-layout.wp-block-group");
++      await group.waitFor({state: "visible"});
++      const measure = element => {
++        const style = getComputedStyle(element), [first, second] = [...element.children];
++        const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
++        return [style.display, style.flexDirection, style.rowGap, Math.round(b.top - a.bottom),
++          Math.round(a.left - b.left), first.textContent.trim(), second.textContent.trim()];
++      };
++      for (const width of [390,1440]) {
++        await visitor.setViewportSize({width,height:1000});
++        assert.deepEqual(await group.evaluate(measure),
++          ["flex", "column", "32px", 32, 0, firstText, "Second native grid cell body"]);
++      }
++    };
+     await visitor.goto(new URL(`/?page_id=${postID}`, baseURL).href);
+     await assertMarkerAppearance();
+     await assertBehindTreatments();
+     await assertOpticalMarker();
+     await assertNativeColumnSeparators("Second separator column");
+     await assertNativeFadeRule();
++    await assertStackedGridSpacing("First native grid cell body");
+     const page = await browser.newPage();
+     await page.goto(new URL("/wp-login.php", baseURL).href);
+     await page.locator("#user_login").fill("admin");
+@@ -331,6 +347,8 @@ assert.match(postID, /^\d+$/);
+     await assertOpticalMarker();
+     await assertNativeColumnSeparators("Edited second separator column");
+     await assertNativeFadeRule();
++    await assertStackedGridSpacing("Edited first native grid cell body");
++    console.log("Stock WordPress kept the authored vertical grid gap in editable stacked Groups before and after save.");
+     console.log("Stock WordPress kept the authored fading-divider thickness before and after editable save.");
+     console.log("Stock WordPress kept native column separators across desktop and stacked layout before and after editable save.");
+     console.log("Stock WordPress kept the centred decorative chevron and native nested numbering before and after editor save.");
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 3205093..7fcb7bc 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -590,6 +590,12 @@ export const english = {
+   "containers.gridSize": "Grid size",
+   "containers.gridSizeHint": "Drag or use arrow keys to explore; select a cell or enter exact dimensions.",
+   "containers.gridDimensions": "Grid dimensions",
++  "containers.gridSpacing": "Grid spacing",
++  "containers.gridGap": "Grid gap",
++  "containers.gridRowGap": "Row gap",
++  "containers.gridColumnGap": "Column gap",
++  "containers.gridLinkGaps": "Link row and column gaps",
++  "containers.gridApplySpacing": "Apply grid spacing",
+   "containers.gridResize": "Resize grid",
+   "containers.gridMerge": "Merge retained content",
+   "containers.gridMergeHint": "Some cells contain content or styling. Merge them into the nearest remaining cell, or cancel.",
+@@ -1779,6 +1785,12 @@ export const french: Record<Message, string> = {
+   "containers.gridSize": "Taille de la grille",
+   "containers.gridSizeHint": "Glissez ou utilisez les flèches, puis sélectionnez une case ou saisissez les dimensions.",
+   "containers.gridDimensions": "Dimensions de la grille",
++  "containers.gridSpacing": "Espacement de la grille",
++  "containers.gridGap": "Espace de la grille",
++  "containers.gridRowGap": "Espace entre les rangées",
++  "containers.gridColumnGap": "Espace entre les colonnes",
++  "containers.gridLinkGaps": "Lier les espaces des rangées et des colonnes",
++  "containers.gridApplySpacing": "Appliquer l’espacement de la grille",
+   "containers.gridResize": "Redimensionner la grille",
+   "containers.gridMerge": "Fusionner le contenu conservé",
+   "containers.gridMergeHint": "Des cases contiennent du contenu ou une mise en forme. Fusionnez-les dans la case restante la plus proche, ou annulez.",
+diff --git a/frontend/src/studio/GridControls.tsx b/frontend/src/studio/GridControls.tsx
+index 7efc004..868eb6f 100644
+--- a/frontend/src/studio/GridControls.tsx
++++ b/frontend/src/studio/GridControls.tsx
+@@ -1,11 +1,51 @@
+-import { useState } from "react";
++import { useId, useState } from "react";
+ import "./container-picker.css";
+ import { useText } from "../i18n/InterfaceLanguage";
+-import type { DNode } from "./doc";
++import type { DNode, Props } from "./doc";
++import { MeasurementInput } from "./MeasurementInput";
+ import { gridDimension, gridSizeOf, GRID_LIMIT } from "./gridShape";
+ import { convertGrid, planGridResize } from "./gridModel";
+ 
+-export function GridControls({ node, onChange }: { node: DNode; onChange: (node: DNode) => void }) {
++const gapLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
++type GapValues = Record<"gap" | "rowGap" | "columnGap", string>;
++
++function GridGapFields({ props, onApply }: { props: Props; onApply: (values: GapValues) => void }) {
++  const { text } = useText();
++  const id = useId();
++  const [linked, setLinked] = useState(!props.rowGap && !props.columnGap);
++  const [row, setRow] = useState(props.rowGap || props.gap || "");
++  const [column, setColumn] = useState(props.columnGap || props.gap || "");
++  const values = linked ? { gap: row, rowGap: "", columnGap: "" } :
++    { gap: props.gap || "", rowGap: row, columnGap: column };
++  const invalid = Object.values(values).some(value => value && !gapLength.test(value));
++  const changed = Object.entries(values).some(([key, value]) => value !== (props[key] || ""));
++  const field = (axis: string, label: string, value: string, onChange: (value: string) => void) => (
++    <div className="field">
++      <label htmlFor={`${id}-${axis}`}>{label}</label>
++      <MeasurementInput id={`${id}-${axis}`} label={label} kind="length" value={value} onChange={onChange} />
++    </div>
++  );
++  return <fieldset className="grid-spacing-fields">
++    <legend>{text("containers.gridSpacing")}</legend>
++    <label className="section-pricing-check">
++      <input type="checkbox" checked={linked} onChange={event => {
++        setLinked(event.target.checked);
++        setColumn(row);
++      }} />
++      {text("containers.gridLinkGaps")}
++    </label>
++    {field("row", text(linked ? "containers.gridGap" : "containers.gridRowGap"), row, setRow)}
++    {!linked && field("column", text("containers.gridColumnGap"), column, setColumn)}
++    {invalid && <p className="muted small" role="status">{text("dividers.invalidLength")}</p>}
++    <button type="button" disabled={invalid || !changed} onClick={() => onApply(values)}>
++      {text("containers.gridApplySpacing")}
++    </button>
++  </fieldset>;
++}
++
++export function GridControls({ node, onChange, onGapChange }: {
++  node: DNode; onChange: (node: DNode) => void; onGapChange: (values: GapValues) => void;
++}) {
+   const { text } = useText();
+   const size = gridSizeOf(node);
+   const [draft, setDraft] = useState({ columns: size ? String(size.columns) : "", rows: size ? String(size.rows) : "" });
+@@ -31,6 +71,8 @@ export function GridControls({ node, onChange }: { node: DNode; onChange: (node:
+         else onChange(plan.node);
+       }}>{text("containers.gridResize")}</button>}
+     </fieldset>}
++    {size && <GridGapFields key={JSON.stringify([node.props?.gap, node.props?.rowGap, node.props?.columnGap])}
++      props={node.props ?? {}} onApply={onGapChange} />}
+     {canConvert && <label>{text("containers.convert")}<select value="" onChange={(event) => {
+       const choice = event.target.value;
+       if (choice === "row" || choice === "stack" || choice === "wrap" || choice === "grid") {
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index a0be649..bb99621 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -102,7 +102,7 @@ export function NodeInspector(props: {
+     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
+   const contentFields = fieldsFor("content");
+   const gridSize = gridSizeOf(node);
+-  const layoutFields = fieldsFor("layout").filter(field => !gridSize || field.key !== "layout");
++  const layoutFields = fieldsFor("layout").filter(field => !gridSize || (field.key !== "layout" && field.key !== "gap"));
+   const appearanceFields = fieldsFor("appearance");
+   const motionFields = fieldsFor("motion");
+   const layoutKind = node.type === "group" ? text(gridSize ? "containers.addGrid" : node.props?.layout === "wrap" ? "containers.addWrap" : node.props?.layout === "row" ? "inspector.kindRow" :
+@@ -338,7 +338,14 @@ export function NodeInspector(props: {
+                   {widthPresets}
+                   {layoutFields.map(renderField)}
+                   {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
+-                    node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))} />}
++                    node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
++                    onGapChange={values => {
++                      const latest = props.latestDoc();
++                      if (!latest || !gridSizeOf(getNode(latest, path))) return;
++                      let next = latest;
++                      for (const [key, value] of Object.entries(values)) next = setProp(next, path, key, value);
++                      if (next !== latest) props.onChange(next);
++                    }} />}
+                   {columnControls}
+                   {arrangement && <BoxAlignmentControls key={`${path}:${props.view.device}`} node={node} device={props.view.device}
+                     onSet={(key, v) => props.onChange(setProp(doc, path, styleKey(key, props.view.device), v))}
+diff --git a/frontend/src/studio/container-picker.css b/frontend/src/studio/container-picker.css
+index b367d0a..fd154ed 100644
+--- a/frontend/src/studio/container-picker.css
++++ b/frontend/src/studio/container-picker.css
+@@ -28,8 +28,10 @@
+ 
+ .grid-structure-fields { display: grid; gap: .5rem; }
+ .grid-structure-fields fieldset { display: flex; flex-wrap: wrap; gap: .4rem; min-inline-size: 0; }
+-.grid-structure-fields fieldset > label { display: grid; }
+-.grid-structure-fields fieldset input { inline-size: 4rem; }
++.grid-spacing-fields > .section-pricing-check { display: flex; flex-basis: 100%; gap: 6px; align-items: start; }
++.grid-spacing-fields > .field { flex: 1 1 105px; min-inline-size: 0; }
++.grid-structure-fields fieldset:not(.grid-spacing-fields) > label { display: grid; }
++.grid-structure-fields fieldset:not(.grid-spacing-fields) input { inline-size: 4rem; }
+ .grid-structure-fields > label { display: grid; gap: .2rem; }
+ 
+ .container-picker-grid-choice { display: grid; align-content: start; gap: 4px; }
+diff --git a/frontend/src/studio/styles.ts b/frontend/src/studio/styles.ts
+index 76683a0..d4935e6 100644
+--- a/frontend/src/studio/styles.ts
++++ b/frontend/src/studio/styles.ts
+@@ -161,9 +161,15 @@ export const styleSections: {
+ 
+ export const styleProps: StyleProp[] = [
+   ...styleSections.flatMap((s) => s.props),
++  // Grid has one staged Inspector control for these properties.
++  { key: "rowGap", label: "Row gap", kind: "length" },
++  { key: "columnGap", label: "Column gap", kind: "length" },
+   { key: "advancedCss", label: "Advanced CSS", kind: "declarations" },
+ ];
+-const styleTabByKey = new Map(styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)));
++const styleTabByKey = new Map([
++  ...styleSections.flatMap(({ tab, props }) => props.map(({ key }) => [key, tab] as const)),
++  ["rowGap", "layout"] as const, ["columnGap", "layout"] as const,
++]);
+ export const inspectorStyleTab = (key: string): StyleTab => styleTabByKey.get(key) ?? "appearance";
+ 
+ // wholeProps cannot differ per device and apply only to containers and the
+diff --git a/internal/adapters/targets/stylecss/stylecss.go b/internal/adapters/targets/stylecss/stylecss.go
+index c001343..a2f901e 100644
+--- a/internal/adapters/targets/stylecss/stylecss.go
++++ b/internal/adapters/targets/stylecss/stylecss.go
+@@ -160,6 +160,10 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
+ 			out = append(out, "rotate: "+v+"deg")
+ 		case "gap":
+ 			out = append(out, "--gap: "+v, "gap: "+v)
++		case "rowGap":
++			axes = append(axes, "row-gap: "+v)
++		case "columnGap":
++			axes = append(axes, "column-gap: "+v)
+ 		case "width":
+ 			if nt == design.NodeColumn {
+ 				out = append(out, "--basis: "+v, "flex: 0 1 "+v)
+diff --git a/internal/adapters/targets/stylecss/stylecss_test.go b/internal/adapters/targets/stylecss/stylecss_test.go
+index cfc1e9f..909791c 100644
+--- a/internal/adapters/targets/stylecss/stylecss_test.go
++++ b/internal/adapters/targets/stylecss/stylecss_test.go
+@@ -81,6 +81,18 @@ func TestBoxDimensionsCompileAndKeepColumnBasisDistinct(t *testing.T) {
+ 	}
+ }
+ 
++func TestGridAxisGapsOverrideSharedGapWithinTheirDevice(t *testing.T) {
++	var b strings.Builder
++	opts.Rules(&b, tokens, design.NodeGroup, ".grid", map[string]string{
++		"layout": "grid", "gap": "14px", "rowGap": "32px", "columnGap": "11px", "gap@mobile": "8px", "rowGap@mobile": "19px",
++	})
++	for _, want := range []string{"gap: 14px; column-gap: 11px; row-gap: 32px", "gap: 8px; row-gap: 19px"} {
++		if !strings.Contains(b.String(), want) {
++			t.Fatalf("missing ordered grid gaps %q in %s", want, b.String())
++		}
++	}
++}
++
+ func TestMobileOverridesDoNotCascadeToLargerScreens(t *testing.T) {
+ 	var b strings.Builder
+ 	opts.Rules(&b, tokens, design.NodeGroup, ".x", map[string]string{
+diff --git a/internal/domain/design/style.go b/internal/domain/design/style.go
+index 69d8750..0f9baae 100644
+--- a/internal/domain/design/style.go
++++ b/internal/domain/design/style.go
+@@ -100,6 +100,8 @@ var StyleProps = map[string]StyleProp{
+ 	"maxHeight":     {Kind: KindLength},
+ 	"minHeight":     {Kind: KindLength},
+ 	"maxWidth":      {Kind: KindLength},
++	"rowGap":        {Kind: KindLength},
++	"columnGap":     {Kind: KindLength},
+ 	"fontSize":      {Kind: KindFontSize},
+ 	"fontFamily":    {Kind: KindFont},
+ 	"fontWeight":    {Kind: KindEnum, Values: []string{"100", "200", "300", "400", "500", "600", "700", "800", "900"}},
+diff --git a/internal/domain/design/style_test.go b/internal/domain/design/style_test.go
+index ad66a0c..9c1ed77 100644
+--- a/internal/domain/design/style_test.go
++++ b/internal/domain/design/style_test.go
+@@ -157,6 +157,19 @@ func TestBoxDimensionsAcceptResponsiveLengths(t *testing.T) {
+ 	}
+ }
+ 
++func TestGridGapLengthsValidateAndRejectUnsafeDeclarations(t *testing.T) {
++	valid := withProps(load(t, "simple"), map[string]string{"rowGap": "2rem", "columnGap@mobile": "10px"})
++	if got := issues(t, valid); len(got) != 0 {
++		t.Fatalf("valid grid gaps refused: %v", got)
++	}
++	for _, bad := range []string{"-8px", "11px; color: red"} {
++		invalid := withProps(load(t, "simple"), map[string]string{"columnGap": bad})
++		if got := strings.Join(issues(t, invalid), "\n"); !strings.Contains(got, "columnGap must be a CSS length") {
++			t.Fatalf("invalid column gap %q not rejected: %s", bad, got)
++		}
++	}
++}
++
+ func TestDirectionalSpacing(t *testing.T) {
+ 	d := withProps(s1(t), map[string]string{
+ 		"paddingTop": "s", "paddingRight": "0", "paddingBottom": "1em", "paddingLeft": "1%",
+diff --git a/tests/drupal/fresh_test.go b/tests/drupal/fresh_test.go
+index d851d67..c2ef163 100644
+--- a/tests/drupal/fresh_test.go
++++ b/tests/drupal/fresh_test.go
+@@ -52,6 +52,7 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	}
+ 	const omittedHero = "This Studio hero is not installed in Drupal"
+ 	const omittedDivider = "fixture-authored-fade"
++	const omittedGrid = "fixture-authored-grid-gaps"
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
+ 	}, Children: []design.Node{
+@@ -65,6 +66,9 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
+ 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{
+ 		"dividerKind": "line", "dividerStyle": "fade", "borderWidth": "11px", "anchor": omittedDivider,
+ 	}})
++	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
++		"layout": "grid", "gridColumns": "1", "gridRows": "1", "rowGap": "32px", "columnGap": "11px", "anchor": omittedGrid,
++	}, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}}}})
+ 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
+ 	target := drupal.Target{}
+ 	omitted := false
+@@ -141,6 +145,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 	if strings.Contains(page, omittedDivider) {
+ 		t.Fatal("theme-only installation unexpectedly imported an authored divider")
+ 	}
++	if strings.Contains(page, omittedGrid) {
++		t.Fatal("theme-only installation unexpectedly imported an authored grid")
++	}
+ 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
+ 		if !strings.Contains(page, marker) {
+ 			t.Errorf("rendered page lacks %q", marker)
+@@ -159,5 +166,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
+ 		t.Error("attached theme stylesheet did not carry the shared fade rule and forced-colors fallback")
+ 	}
+ 	t.Log("Drupal served the shared fading-divider stylesheet without installing the authored divider.")
++	if !strings.Contains(css, "column-gap: 11px; row-gap: 32px") {
++		t.Error("attached theme stylesheet did not carry the authored grid gap values")
++	}
++	t.Log("Drupal served the shared grid gap stylesheet without installing the authored grid.")
+ 	t.Logf("Drupal 11.5.0 activated %s and served native content, site navigation and the design stylesheet", rootName)
+ }
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index 10f3fdb..ac7fa70 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -128,6 +128,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc(responsivePhotosURL, responsivePhotos(parent, svc.API))
+ 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+ 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
++	mux.HandleFunc("/__e2e__/grid-gap-export/", serveStaticFixtureExport(parent, "grid-gap-fixture", "/__e2e__/grid-gap-export", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
+ 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
+ 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+diff --git a/tests/fresh/grid_fixture_test.go b/tests/fresh/grid_fixture_test.go
+index 291e057..5f49f3c 100644
+--- a/tests/fresh/grid_fixture_test.go
++++ b/tests/fresh/grid_fixture_test.go
+@@ -12,5 +12,6 @@ func gridFixture() design.Node {
+ 	}
+ 	return design.Node{Type: design.NodeGroup, Props: map[string]string{
+ 		"anchor": "fresh-grid-layout", "layout": "grid", "gridColumns": "2", "gridRows": "1",
++		"gap": "14px", "rowGap": "32px", "columnGap": "11px",
+ 	}, Children: cells}
+ }
