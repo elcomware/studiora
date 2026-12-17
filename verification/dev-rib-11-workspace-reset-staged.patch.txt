@@ -1,0 +1,255 @@
+diff --git a/frontend/e2e/canvas-grid.spec.ts b/frontend/e2e/canvas-grid.spec.ts
+index 02e72196cfa5a75b6ef1335b022fe92e3d3f17a5..dded070705020549d41ecdc0e736dce636810222 100644
+--- a/frontend/e2e/canvas-grid.spec.ts
++++ b/frontend/e2e/canvas-grid.spec.ts
+@@ -223,3 +223,68 @@ test("layout columns keep project margins across pages and reload without enteri
+   await toggle.click();
+   await expect(lines.first()).toHaveAttribute("data-layout-guide-line", "48");
+ });
++
++test("resets and undoes the workspace panels without editing the page", async ({ page }) => {
++  await page.setViewportSize({ width: 1800, height: 950 });
++  await page.goto("/");
++  await createProject(page, "Reset workspace");
++  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" });
++  await heading.click();
++  await expect(heading).toHaveAttribute("data-studiora-selected", "");
++  const outline = page.getByRole("complementary", { name: "Outline", exact: true });
++  const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
++  const focus = page.locator('[data-command="view-focus"]');
++  const layout = page.getByRole("tab", { name: "View", exact: true });
++  await layout.click();
++  let saves = 0;
++  page.on("request", request => {
++    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) saves++;
++  });
++  await page.locator('[data-command="view-outline"]').click();
++  await focus.click();
++  await expect(outline).toBeHidden();
++  await expect(inspector).toBeHidden();
++  const reset = page.locator('[data-command="view-reset-workspace"]');
++  await expect(reset).toHaveAccessibleName("Reset workspace panels");
++  await reset.press("Enter");
++  await expect(outline).toBeVisible();
++  await expect(inspector).toBeVisible();
++  await expect(focus).toHaveAttribute("aria-pressed", "false");
++  await expect(heading).toHaveAttribute("data-studiora-selected", "");
++  await expect(reset).toHaveAccessibleName("Undo workspace reset");
++  await reset.press("Enter");
++  await expect(focus).toHaveAttribute("aria-pressed", "true");
++  await focus.click();
++  await expect(outline).toBeHidden();
++  await expect(inspector).toBeVisible();
++
++  const invoke = async (label: string) => {
++    await page.keyboard.press("Control+k");
++    const search = page.getByRole("searchbox", { name: "Find a command" });
++    await search.fill(label);
++    await search.press("Enter");
++    await expect(search).toBeHidden();
++  };
++  await page.setViewportSize({ width: 730, height: 880 });
++  await expect(inspector).toBeHidden();
++  await invoke("Inspector");
++  await expect(inspector).toBeVisible();
++  await expect(outline).toBeHidden();
++  await invoke("Reset workspace panels");
++  await expect(inspector).toBeHidden();
++  await expect(outline).toBeHidden();
++  await invoke("Undo workspace reset");
++  await expect(inspector).toBeVisible();
++  await expect(outline).toBeHidden();
++  await invoke("Reset workspace panels");
++  await page.locator('[data-command="unfold-pages"]').click();
++  await expect(outline).toBeVisible();
++  await expect(inspector).toBeHidden();
++  await invoke("Reset workspace panels");
++  await expect(outline).toBeHidden();
++  await invoke("Undo workspace reset");
++  await expect(outline).toBeVisible();
++  await expect(inspector).toBeHidden();
++  await expect(heading).toHaveAttribute("data-studiora-selected", "");
++  expect(saves).toBe(0);
++});
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 97b2d8833a2097be079804996264475289534f42..a01d0ec4b1f4cba6bd1483dbae60a2bba23c54bc 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -86,6 +86,8 @@ const captions: Record<string, string> = {
+   "Focus canvas": "Mode conception",
+   "Page outline": "Plan des pages",
+   "Inspector": "Inspecteur",
++  "Reset workspace panels": "Rétablir les panneaux",
++  "Undo workspace reset": "Annuler le rétablissement des panneaux",
+   "Rulers": "Règles",
+   "Guides": "Repères",
+   "Add vertical guide": "Ajouter un repère vertical",
+diff --git a/frontend/src/studio/ColumnRemovalDialog.tsx b/frontend/src/studio/ColumnRemovalDialog.tsx
+index b589c1ebcc8b25874cd65d962eaa1ed88d91b7f9..fe7360c7ec1460e239fa68eb05326344de8cb079 100644
+--- a/frontend/src/studio/ColumnRemovalDialog.tsx
++++ b/frontend/src/studio/ColumnRemovalDialog.tsx
+@@ -54,3 +54,5 @@ export function ColumnRemovalDialog({ plan, stale, onCancel, onRemove }: {
+     </ToolDialog>
+   );
+ }
++
++export default ColumnRemovalDialog;
+diff --git a/frontend/src/studio/ExportDialog.tsx b/frontend/src/studio/ExportDialog.tsx
+index 24e5f9495db2c9b9e8d3c37afe3836bc8eb854e4..c9ac3f4844d5307ade846d4996dfc4178b97d548 100644
+--- a/frontend/src/studio/ExportDialog.tsx
++++ b/frontend/src/studio/ExportDialog.tsx
+@@ -167,3 +167,5 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
+     </ToolDialog>
+   );
+ }
++
++export default ExportDialog;
+diff --git a/frontend/src/studio/GridDataDialog.tsx b/frontend/src/studio/GridDataDialog.tsx
+index 824bea89b296c850460732edf5f7459327135827..d4739dec355b0d29744d81c26eb77db0b191fb93 100644
+--- a/frontend/src/studio/GridDataDialog.tsx
++++ b/frontend/src/studio/GridDataDialog.tsx
+@@ -41,3 +41,5 @@ export function GridDataDialog({ source, into, stale, onClose, onConvert }: {
+     {message && <p className="muted small" role="status">{message}</p>}
+   </ToolDialog>;
+ }
++
++export default GridDataDialog;
+diff --git a/frontend/src/studio/ImageSourceDialog.tsx b/frontend/src/studio/ImageSourceDialog.tsx
+index e3d32e7ee216349f8668d301e379771f26784b65..f9b39265c385baa974af26759cee4384ed31aa4d 100644
+--- a/frontend/src/studio/ImageSourceDialog.tsx
++++ b/frontend/src/studio/ImageSourceDialog.tsx
+@@ -33,3 +33,5 @@ export function ImageSourceDialog({ onClose, onInsert }: {
+     </form>
+   </ToolDialog>;
+ }
++
++export default ImageSourceDialog;
+diff --git a/frontend/src/studio/LayoutGuideDialog.tsx b/frontend/src/studio/LayoutGuideDialog.tsx
+index fe097c117fb729d38034de0cdd2ab8e13d0215d7..8dfcb1f3dd73851635aafd5dc416afa4544b4696 100644
+--- a/frontend/src/studio/LayoutGuideDialog.tsx
++++ b/frontend/src/studio/LayoutGuideDialog.tsx
+@@ -38,3 +38,5 @@ export function LayoutGuideDialog({ margins, onClose, onApply }: {
+     </label>)}
+   </ToolDialog>;
+ }
++
++export default LayoutGuideDialog;
+diff --git a/frontend/src/studio/LibraryDialog.tsx b/frontend/src/studio/LibraryDialog.tsx
+index 52eeb88c6a64b8f600da73afcb284c748b5dd9b1..a9a737ffa1324eb111f137fa0e3d5232acd71ffe 100644
+--- a/frontend/src/studio/LibraryDialog.tsx
++++ b/frontend/src/studio/LibraryDialog.tsx
+@@ -159,3 +159,5 @@ export function LibraryDialog(props: {
+     </ToolDialog>
+   );
+ }
++
++export default LibraryDialog;
+diff --git a/frontend/src/studio/MoveDialog.tsx b/frontend/src/studio/MoveDialog.tsx
+index 6654ae562dfa25d43e44fe7c5087cd7fd5e6798f..e314a88fbf69c7b429b2c55536231afd7d5eb530 100644
+--- a/frontend/src/studio/MoveDialog.tsx
++++ b/frontend/src/studio/MoveDialog.tsx
+@@ -31,3 +31,5 @@ export function MoveDialog({ design, source, onMove }: { design: Doc; source: st
+     </form>
+   ) : <p role="status">{text("move.none")}</p>;
+ }
++
++export default MoveDialog;
+diff --git a/frontend/src/studio/SpreadsheetPasteDialog.tsx b/frontend/src/studio/SpreadsheetPasteDialog.tsx
+index 0f234d0716995d3f856ae096709a4770766e17a1..b8460a2dff0aa92fdf7c1d7e51746884b12ecad7 100644
+--- a/frontend/src/studio/SpreadsheetPasteDialog.tsx
++++ b/frontend/src/studio/SpreadsheetPasteDialog.tsx
+@@ -72,3 +72,5 @@ export function SpreadsheetPasteDialog({ stale, onClose, onInsert }: {
+     </div>}
+   </ToolDialog>;
+ }
++
++export default SpreadsheetPasteDialog;
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 9adeb2a25c1cbf2546eb4fee69a9100e3b94582f..bc92460df3b01661c5dbae16c0eea80ebb75227c 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -67,23 +67,23 @@ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSe
+ 
+ const StructureTool = lazy(() => import("./StructureTool").then(({ StructureTool }) => ({ default: StructureTool })));
+ const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter").then(({ ExpandedTextWriter }) => ({ default: ExpandedTextWriter })));
+-const GridDataDialog = lazy(() => import("./GridDataDialog").then(({ GridDataDialog }) => ({ default: GridDataDialog })));
+-const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog").then(({ SpreadsheetPasteDialog }) => ({ default: SpreadsheetPasteDialog })));
+-const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog").then(({ LayoutGuideDialog }) => ({ default: LayoutGuideDialog })));
++const GridDataDialog = lazy(() => import("./GridDataDialog"));
++const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
++const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
+ const PrefsDialog = lazy(() => import("../PrefsDialog").then(({ PrefsDialog }) => ({ default: PrefsDialog })));
+-const LibraryDialog = lazy(() => import("./LibraryDialog").then(({ LibraryDialog }) => ({ default: LibraryDialog })));
+-const ImageSourceDialog = lazy(() => import("./ImageSourceDialog").then(({ ImageSourceDialog }) => ({ default: ImageSourceDialog })));
+-const ExportDialog = lazy(() => import("./ExportDialog").then(({ ExportDialog }) => ({ default: ExportDialog })));
++const LibraryDialog = lazy(() => import("./LibraryDialog"));
++const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
++const ExportDialog = lazy(() => import("./ExportDialog"));
+ import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
+ 
+ const ElementSource = lazy(() => import("./ElementSource").then(({ ElementSource }) => ({ default: ElementSource })));
+-const MoveDialog = lazy(() => import("./MoveDialog").then(({ MoveDialog }) => ({ default: MoveDialog })));
++const MoveDialog = lazy(() => import("./MoveDialog"));
+ const ImageTextLayout = lazy(() => import("./ImageTextLayout").then(({ ImageTextLayout }) => ({ default: ImageTextLayout })));
+ const ShapePicker = lazy(() => import("./ShapePicker").then(({ ShapePicker }) => ({ default: ShapePicker })));
+ const Canvas = lazy(() => import("./Canvas").then(({ Canvas }) => ({ default: Canvas })));
+ const ContainerPicker = lazy(() => import("./ContainerPicker").then(({ ContainerPicker }) => ({ default: ContainerPicker })));
+ const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog").then(({ ColumnDistributionDialog }) => ({ default: ColumnDistributionDialog })));
+-const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog").then(({ ColumnRemovalDialog }) => ({ default: ColumnRemovalDialog })));
++const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
+ const NodeInspector = lazy(() => import("./Inspector").then(({ NodeInspector }) => ({ default: NodeInspector })));
+ const SitePanel = lazy(() => import("./panels").then(({ SitePanel }) => ({ default: SitePanel })));
+ const PageSettings = lazy(() => import("./PageSettings").then(({ PageSettings }) => ({ default: PageSettings })));
+@@ -176,11 +176,13 @@ export function Studio(props: StudioProps) {
+   const outlineRows = useRef<HTMLElement>(null);
+   const [showInspector, setShowInspector] = useState(true);
+   const narrowWorkspace = useRef(false);
++  const [previousPanels, setPreviousPanels] = useState<[boolean, boolean, boolean]>();
+   useEffect(() => {
+     const windowWidth = window.matchMedia("(max-width: 760px)");
+     const adjust = () => {
+       const wasNarrow = narrowWorkspace.current;
+       narrowWorkspace.current = windowWidth.matches;
++      if (wasNarrow !== windowWidth.matches) setPreviousPanels(undefined);
+       if (windowWidth.matches && !wasNarrow) {
+         setShowPages(false);
+         setShowInspector(false);
+@@ -190,6 +192,12 @@ export function Studio(props: StudioProps) {
+     windowWidth.addEventListener("change", adjust);
+     return () => windowWidth.removeEventListener("change", adjust);
+   }, []);
++  // Once another panel action changes the restored arrangement, don't offer a
++  // stale undo. Selection alone does not invalidate a still-default arrangement.
++  useEffect(() => {
++    const open = !narrowWorkspace.current;
++    if (previousPanels && (canvasFocus || showPages !== open || showInspector !== open)) setPreviousPanels(undefined);
++  }, [previousPanels, canvasFocus, showPages, showInspector]);
+   const showOutline = useCallback(() => {
+     if (narrowWorkspace.current) setShowInspector(false);
+     setShowPages(true);
+@@ -1090,6 +1098,16 @@ export function Studio(props: StudioProps) {
+         run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
+       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
+         run: () => { if (canvasFocus) { setCanvasFocus(false); showProperties(); } else if (showInspector) setShowInspector(false); else showProperties(); } },
++      { id: "view-reset-workspace", label: previousPanels ? "Undo workspace reset" : "Reset workspace panels", icon: "sidebar", small: true,
++        run: () => {
++          const previous = previousPanels;
++          const defaults = !narrowWorkspace.current;
++          if (!previous && !canvasFocus && showPages === defaults && showInspector === defaults) return;
++          setPreviousPanels(previous ? undefined : [canvasFocus, showPages, showInspector]);
++          setCanvasFocus(previous?.[0] ?? false);
++          setShowPages(previous?.[1] ?? defaults);
++          setShowInspector(previous?.[2] ?? defaults);
++        } },
+     ] },
+     { label: "Canvas aids", commands: [
+       { id: "view-rulers", label: "Rulers", icon: "width", small: true, pressed: view.rulers, run: () => toggleCanvasView("rulers") },
+@@ -1107,7 +1125,7 @@ export function Studio(props: StudioProps) {
+         disabled: view.guides.x.length || view.guides.y.length ? undefined : text("studio.noGuides"), run: clearCanvasGuides },
+       { id: "view-rtl", label: "Right to left", icon: "alignRight", small: true, pressed: rtlPreview, run: toggleCanvasRTL },
+     ] },
+-  ], [canvasFocus, device, page, showPages, showInspector, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
++  ], [canvasFocus, device, page, showPages, showInspector, previousPanels, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
+ 
+   const selectOutlinePage = useCallback((id: string) => {
+     setPageId(id);
