@@ -51,6 +51,7 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 		t.Fatal(err)
 	}
 	const omittedHero = "This Studio hero is not installed in Drupal"
+	const omittedDivider = "fixture-authored-fade"
 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeGroup, Props: map[string]string{
 		"tag": "section", "sectionCategory": "hero", "sectionFrame": "left",
 	}, Children: []design.Node{
@@ -60,6 +61,9 @@ func TestThemeOnInstalledDrupal(t *testing.T) {
 		{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{
 			{Type: design.NodeContactForm, Props: map[string]string{"nameLabel": "Omitted hero request"}},
 		}},
+	}})
+	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{Type: design.NodeSeparator, Props: map[string]string{
+		"dividerKind": "line", "dividerStyle": "fade", "borderWidth": "11px", "anchor": omittedDivider,
 	}})
 	src := ports.Source{Kind: project.KindTheme, Name: "Studiora Drupal proof", Slug: "drupal-proof", Design: &doc}
 	target := drupal.Target{}
@@ -134,6 +138,9 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 	if strings.Contains(page, omittedHero) || strings.Contains(page, "Omitted hero request") {
 		t.Fatal("theme-only installation unexpectedly imported the authored hero content")
 	}
+	if strings.Contains(page, omittedDivider) {
+		t.Fatal("theme-only installation unexpectedly imported an authored divider")
+	}
 	for _, marker := range []string{"studiora-drupal", "Native Drupal fixture page", "Fixture navigation link", "Drupal renders this native page body"} {
 		if !strings.Contains(page, marker) {
 			t.Errorf("rendered page lacks %q", marker)
@@ -143,8 +150,14 @@ MenuLinkContent::create(array('title'=>'Fixture navigation link','link'=>array('
 	if !strings.Contains(page, cssPath) {
 		t.Errorf("native theme did not attach the stylesheet %s", cssPath)
 	}
-	if css := get(cssPath); !strings.Contains(css, "--color-accent: #3858e9") {
+	css := get(cssPath)
+	if !strings.Contains(css, "--color-accent: #3858e9") {
 		t.Error("attached stylesheet did not carry the design palette")
 	}
+	if !strings.Contains(css, "border-block-start-color: transparent; background: linear-gradient") ||
+		!strings.Contains(css, "border-block-start-color: CanvasText; background: none") {
+		t.Error("attached theme stylesheet did not carry the shared fade rule and forced-colors fallback")
+	}
+	t.Log("Drupal served the shared fading-divider stylesheet without installing the authored divider.")
 	t.Logf("Drupal 11.5.0 activated %s and served native content, site navigation and the design stylesheet", rootName)
 }
