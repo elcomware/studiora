@@ -34,6 +34,12 @@ func serveShapeDivider(t *testing.T) http.HandlerFunc {
 		{Type: design.NodeGroup, Props: map[string]string{
 			"tag": "section", "anchor": "lower-surface", "background": "muted", "background@desktop": "accent",
 		}, Children: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "A lower section"}}}},
+		{Type: design.NodeSeparator, Props: map[string]string{
+			"dividerKind": "shape", "dividerShape": "wave", "boxHeight@desktop": "109px", "boxHeight@tablet": "73px", "boxHeight@mobile": "33px",
+		}},
+		{Type: design.NodeSeparator, Props: map[string]string{
+			"dividerKind": "shape", "dividerShape": "arch", "boxHeight": "48px", "boxHeight@mobile": "24px",
+		}},
 	}
 	bundles, err := (statichtml.Target{}).Compile(ports.Source{Design: &doc, Slug: name, Kind: project.KindSite})
 	if err != nil || len(bundles) != 1 {

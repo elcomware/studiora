@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
 test.use({ actionTimeout: 8_000 });
@@ -115,6 +115,9 @@ test("the French Divider gallery is reachable by keyboard and cancels at three w
     await family.selectOption("shapes");
     const wave = dialog.getByRole("button",{name:"Vague douce",exact:true});
     await wave.press("Enter");
+    for (const label of ["Hauteur sur ordinateur", "Hauteur sur tablette", "Hauteur sur téléphone"]) {
+      await expect(dialog.getByRole("textbox", {name:label,exact:true})).toHaveValue("");
+    }
     await expect(dialog.locator('[data-divider-preview="dark"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
@@ -236,11 +239,89 @@ test("a shaped divider follows both neighbouring solid colours at each visitor b
       await expect(join).toHaveCSS("background-color", upper);
       await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").backgroundColor)).toBe(lower);
       await expect.poll(() => join.evaluate(el => getComputedStyle(el, "::before").clipPath)).toContain("polygon");
+      const explicitHeight = width < 600 ? "33px" : width < 1024 ? "73px" : "109px";
+      await expect(visitor.locator('[data-divider-shape="wave"]')).toHaveCSS("height", explicitHeight);
+      await expect(visitor.locator('[data-divider-shape="arch"]')).toHaveCSS("height", width < 600 ? "24px" : "48px");
+      expect(await join.evaluate(divider => divider.getBoundingClientRect().height)).toBeCloseTo(Math.min(68, Math.max(24, width * 0.06)), 1);
     }
     await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
   } finally {
     await context.close();
   }
+});
+
+test("shape heights can be set for desktop tablet and phone without changing automatic defaults", async ({ page }) => {
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto("/");
+  await createProject(page, "Responsive shape heights");
+  const elements = page.getByRole("tab", {name:"Elements",exact:true});
+  const command = page.locator('[data-command="divider-gallery"]');
+  const picker = page.getByRole("dialog", {name:"Dividers gallery",exact:true});
+  const device = page.locator(".device-tabs");
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const original = canvas.locator('[data-divider-shape="wave"]');
+  const replacement = canvas.locator('[data-divider-shape="cloud"]');
+  const pickOnCanvas = async (shape: Locator) => {
+    // WebKit's scriptless canvas has a host input plane above this iframe.
+    await shape.scrollIntoViewIfNeeded();
+    const box = (await shape.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const openShape = async (label: string) => {
+    await elements.click();
+    await command.press("Enter");
+    await picker.getByRole("combobox", {name:"Divider family",exact:true}).selectOption("shapes");
+    await picker.getByRole("button", {name:label,exact:true}).press("Enter");
+  };
+  await openShape("Gentle wave");
+  const insert = picker.getByRole("button", {name:"Insert divider",exact:true});
+  await insert.press("Enter");
+  await expect(original).toHaveCSS("height", "68px");
+  await device.getByRole("button", {name:"Mobile",exact:true}).click();
+  await expect(original).toHaveCSS("height", "24px");
+  await device.getByRole("button", {name:"Desktop",exact:true}).click();
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  let writes = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/call/2022586983")) writes++;
+  });
+  await pickOnCanvas(original);
+  await openShape("Cloud bank");
+  const apply = picker.getByRole("button", {name:"Replace divider",exact:true});
+  const height = (label: string) => picker.getByRole("textbox", {name:label,exact:true});
+  await expect(height("Desktop height")).toHaveValue("");
+  await height("Desktop height").fill("12ch");
+  await expect(apply).toBeEnabled();
+  await height("Desktop height").fill("invalid");
+  await expect(apply).toBeDisabled();
+  await height("Desktop height").fill("109px");
+  await height("Tablet height").fill("73px");
+  await height("Phone height").fill("33px");
+  await expect(original).toHaveCSS("height", "68px");
+  await expect(replacement).toHaveCount(0);
+  expect(writes).toBe(0);
+  await apply.press("Enter");
+  await expect(replacement).toHaveCSS("height", "109px");
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  expect(writes).toBe(1);
+  await page.getByRole("button", {name:"Undo",exact:true}).click();
+  await expect(original).toHaveCSS("height", "68px");
+  await page.getByRole("button", {name:"Redo",exact:true}).click();
+  await expect(replacement).toHaveCSS("height", "109px");
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
+  await page.reload();
+  for (const [label, value] of [["Desktop","109px"], ["Tablet","73px"], ["Mobile","33px"]]) {
+    await device.getByRole("button", {name:label,exact:true}).click();
+    await expect(replacement).toHaveCSS("height",value);
+  }
+  await pickOnCanvas(replacement);
+  await openShape("Gentle wave");
+  for (const [label, value] of [["Desktop height","109px"], ["Tablet height","73px"], ["Phone height","33px"]]) {
+    await expect(height(label)).toHaveValue(value);
+  }
+  await apply.press("Enter");
+  await expect(original).toHaveCSS("height", "33px");
+  await expect(page.getByText("All changes saved", {exact:true})).toBeVisible();
 });
 
 test("divider search finds bilingual tags without changing the authored canvas", async ({ page }) => {

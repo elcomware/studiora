@@ -9,7 +9,7 @@ import "../../../internal/adapters/targets/stylecss/divider.css";
 import "./divider-gallery.css";
 
 type PropsForGallery = { doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean };
-const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw))$/;
+const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
 
 function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc; dark: boolean; labelled?: boolean }) {
   const assets = useAssetsContext();
@@ -75,7 +75,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
     </label>;
   const asCaption = props.dividerKind === "text" || props.dividerKind === "icon" || props.dividerKind === "image";
   const spacing = doc.tokens.spacing ?? [];
-  const badLength = ["boxWidth","borderWidth","height","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
+  const badLength = ["boxWidth","borderWidth","height","boxHeight","boxHeight@desktop","boxHeight@tablet","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
   const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) || (showImage && !props.dividerImage);
   return <section className="divider-gallery">
@@ -133,7 +133,13 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
           </label>}
           {field(text("dividers.width"),"boxWidth","60%")}
           {props.dividerKind === "line" && field(text("dividers.thickness"),"borderWidth","2px")}
-          {props.dividerKind === "shape" && <>{field(text("dividers.spaceHeight"),"boxHeight","48px")}{field(text("dividers.mobileHeight"),"boxHeight@mobile","24px")}</>}
+          {props.dividerKind === "shape" && <>
+            {existing?.props?.boxHeight && field(text("dividers.spaceHeight"),"boxHeight")}
+            {field(text("dividers.desktopHeight"),"boxHeight@desktop",text("dividers.heightInherits"))}
+            {field(text("dividers.tabletHeight"),"boxHeight@tablet",text("dividers.heightInherits"))}
+            {field(text("dividers.mobileHeight"),"boxHeight@mobile",text("dividers.heightInherits"))}
+            <p className="divider-height-note">{text("dividers.heightNote")}</p>
+          </>}
           <label className="section-library-category"><span>{text("dividers.align")}</span>
             <select value={props.dividerAlign || "center"} onChange={event => set("dividerAlign",event.target.value)}>
               <option value="start">{text("dividers.start")}</option><option value="center">{text("dividers.center")}</option><option value="end">{text("dividers.end")}</option>
