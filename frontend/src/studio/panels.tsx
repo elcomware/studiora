@@ -25,12 +25,12 @@ import {
   setStyleToken,
   spec,
   tokenSlug,
-  tokenUses,
   updateTokens,
   type Doc,
   type TokenList,
   updateSite,
 } from "./doc";
+import { tokenUses } from "./tokenUses";
 import { StyleFields } from "./StyleEditor";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ready } from "./ready";
