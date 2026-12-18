@@ -144,6 +144,9 @@ function orderedValue(value: unknown): unknown {
   }
   return value;
 }
+export function sameSectionContent(left: unknown, right: unknown) {
+  return JSON.stringify(orderedValue(left)) === JSON.stringify(orderedValue(right));
+}
 const bodiesOf = (node: DNode) => (node.children ?? []).filter(child => child.props?.sectionSlot === "body");
 
 export function heroCompositionState(doc: Doc, pageId: string, node: DNode): { composition: HeroComposition; replaceable: boolean; canKeepBody: boolean } {
@@ -157,7 +160,7 @@ export function heroCompositionState(doc: Doc, pageId: string, node: DNode): { c
     return { composition, replaceable: false, canKeepBody: false };
   }
   const expected = bodiesOf(makeSection(doc, pageId, "hero", "stack", "multiple", composition));
-  const replaceable = JSON.stringify(orderedValue(slots)) === JSON.stringify(orderedValue(expected));
+  const replaceable = sameSectionContent(slots, expected);
   return { composition, replaceable, canKeepBody: !replaceable && slots.length === 1 };
 }
 

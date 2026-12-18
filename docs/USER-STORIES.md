@@ -869,16 +869,18 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
 - [ ] **DEV-SEC-07** · Should · Every adapter · **Missing**  
   As a developer, when I want the image to run to the edge, I want a bleed option on the outer side only, so that I get an editorial look easily.  
   *How it works:* The text still lines up with the site's content width.
-- [ ] **DEV-SEC-08** · Should · Every adapter · **Missing**  
+- [ ] **DEV-SEC-08** · Should · Every adapter · **Partly built**\
   As a developer, when I repeat image-with-text sections, I want an Alternate sides option for the group, so that the page has rhythm without manual work.  
   *How it works:* New ones added to the group keep alternating.
+  *Evidence:* Studio can opt in a contiguous direct-page run and continue from its eligible tail after save/reopen, with Undo/Redo and opt-out. That is not an independently named group or a native adapter control.
 - [ ] **DEV-SEC-09** · Must · Every adapter · **Partly built**  
   As a developer, when I drop a hero section, I want choices such as centred, split, background video, with form, with slider and text only, so that the top of the page is strong at once.  
   *How it works:* Each has a headline, text, up to two buttons and optional badge slots.
   *Evidence:* UX-06 offers five Hero patterns. Sections adds form and manually controlled slideshow compositions, an optional editable badge and an optional second action to another published page. Studio preserves authored content when rearranging. Static HTML reports unavailable contact delivery; WordPress and WooCommerce use the existing optional contact plugin; Drupal theme export does not install page content. See STATUS for verification limits.
-- [ ] **DEV-SEC-10** · Must · Every adapter · **Missing**  
+- [ ] **DEV-SEC-10** · Must · Every adapter · **Partly built**\
   As a developer, when I replace one section with another of the same category, I want my text, images and links to be carried over, so that I can change the design late.  
   *How it works:* Slots are matched by role, and anything left over waits in a tray so nothing is lost.
+  *Evidence:* Hero and Call to action can change the supported composition without replacing their existing lead or link roles. Supported authored bodies can be moved into the private tray by explicit choice. Ineligible bodies remain editable in the page; malformed or ambiguous roles are not guessed. Other categories and media parking are not implied.
 - [ ] **DEV-SEC-11** · Must · Every adapter · **Partly built**
   As a developer, when I add a pricing section, I want 2 to 5 plans with a highlighted one and a monthly or yearly switch, so that comparing plans is easy to maintain.  
   *How it works:* Features are a shared list where each plan ticks what it has.
@@ -915,7 +917,7 @@ Stage 0 is the two audits. Then build the Musts of each stage and prove them bef
   *How it works:* It works by touch, mouse and keyboard.
 - [ ] **DEV-SEC-22** · Must · Every adapter · **Partly built**
   As a developer, when I add a gallery, I want grid, masonry, mosaic, slider and filmstrip with a full-screen viewer, so that I manage thirty photos at once.  
-  *How it works:* Captions, order and cropping are edited in one window. Studio and Static HTML have the five modes; the interactive full-screen viewer is in Static HTML only. WordPress and WooCommerce keep editable images in authored order with alt text and captions, but not these layouts, cropping or viewer. Drupal theme export does not install gallery content.
+  *How it works:* Captions, order and cropping are edited in one window. Studio and Static HTML have the five modes; Static HTML has the Studiora viewer. On supporting WordPress core, portable published Site content with an eligible photo-only body of 2–30 direct images can use a native Gallery viewer. Other cases and the stock WooCommerce theme keep editable fallbacks. Studio’s specialized layouts and cropping are not native WordPress parity. Drupal theme export does not install gallery content.
 - [ ] **DEV-SEC-23** · Should · Every adapter · **Missing**  
   As a developer, when I save my own section, I want to mark which parts are editable and which are fixed, so that my library is safe to hand over.  
   *How it works:* Editors see only the editable slots.

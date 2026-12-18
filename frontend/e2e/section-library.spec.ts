@@ -136,8 +136,106 @@ test("opens the localized section library by keyboard at laptop widths without c
     await answers.nth(1).locator("summary").press("Enter");
     await expect(answers.nth(0)).not.toHaveAttribute("open", "");
     await expect(answers.nth(1)).toHaveAttribute("open", "");
+    if (width === 1024) {
+      await category.selectOption("cta");
+      const cta = dialog.getByRole("combobox", { name: "Composition de l’appel à l’action", exact: true });
+      await expect(cta).toHaveValue("standard");
+      await cta.press("End");
+      await expect(cta).toHaveValue("short");
+      await expect(preview.contentFrame().locator(".section-category-cta .section-slot-body")).toHaveCount(0);
+      await expect(preview.contentFrame().locator(".section-category-cta .section-slot-action a")).toHaveCount(1);
+    }
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(main.locator(".studiora-section")).toHaveCount(0);
   }
+});
+
+test("a short CTA carries its authored action and safely parks only its previous body", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await createProject(page, "CTA protected replacement");
+  const ribbon = page.getByRole("tab", { name: "Components", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const section = canvas.locator(".section-category-cta");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const open = async (command: string) => {
+    await ribbon.click();
+    await clickRibbonCommand(page, command, "Ready-made sections");
+  };
+  await open("section-library");
+  await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("cta");
+  await dialog.getByRole("button", { name: "Insert section", exact: true }).press("Enter");
+  const lead = section.locator(".section-slot-lead");
+  await lead.getByRole("heading").click();
+  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Book a studio visit");
+  const body = section.locator(".section-slot-body");
+  await body.getByText("What happens next", { exact: true }).click();
+  const previous = "Bring a copy of your current brand guidelines.";
+  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill(previous);
+  await section.getByRole("link", { name: "Explore", exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Label", exact: true }).fill("Reserve a visit");
+  const link = section.getByRole("link", { name: "Reserve a visit", exact: true });
+  const origin = await link.getAttribute("href");
+  expect(origin).toBeTruthy();
+  const saved = page.getByText("All changes saved", { exact: true });
+  await expect(saved).toBeVisible();
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const disk = async () => {
+    const r = await page.request.post("/call/1548551897", { data: [dir] });
+    expect(r.ok()).toBe(true);
+    return (await r.json()).design;
+  };
+  const before = await disk();
+
+  const stage = async () => {
+    await open("section-arrangement");
+    const composition = dialog.getByRole("combobox", { name: "Call-to-action composition", exact: true });
+    await expect(composition).toHaveValue("standard");
+    await composition.selectOption("short");
+    const preview = dialog.frameLocator("iframe.template-preview-frame");
+    await expect(preview.getByText(previous, { exact: true })).toHaveCount(1);
+    const park = dialog.getByRole("checkbox", { name: "Keep previous body in the private tray", exact: true });
+    await expect(park).not.toBeChecked();
+    await park.press("Space");
+    await expect(park).toBeChecked();
+    await expect(preview.getByText(previous, { exact: true })).toHaveCount(0);
+    await expect(preview.getByRole("heading", { name: "Book a studio visit", exact: true })).toBeVisible();
+    await expect(preview.getByRole("link", { name: "Reserve a visit", exact: true })).toHaveAttribute("href", origin!);
+    await expect(section.getByText(previous, { exact: true })).toHaveCount(1);
+    expect(await disk()).toEqual(before);
+  };
+  await stage();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await disk()).toEqual(before);
+
+  await stage();
+  await dialog.getByRole("button", { name: "Apply arrangement", exact: true }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(canvas.getByText(previous, { exact: true })).toHaveCount(0);
+  await expect(link).toHaveAttribute("href", origin!);
+  const parked = await disk();
+  expect(parked.revision).toBe(before.revision + 1);
+  expect(parked.editorTray).toHaveLength(1);
+  expect(JSON.stringify(parked.editorTray[0].body)).toContain(previous);
+
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(body.getByText(previous, { exact: true })).toHaveCount(1);
+  await expect(saved).toBeVisible();
+  await page.getByRole("button", { name: "Redo", exact: true }).press("Enter");
+  await expect(canvas.getByText(previous, { exact: true })).toHaveCount(0);
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(link).toHaveAttribute("href", origin!);
+  await expect(lead.getByRole("heading", { name: "Book a studio visit", exact: true })).toBeVisible();
+  await open("section-library");
+  const tray = dialog.getByRole("group", { name: "Private content tray", exact: true });
+  await expect(tray.getByText(previous, { exact: true })).toBeVisible();
+  await tray.getByRole("button", { name: "Restore to page", exact: true }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(canvas.getByText(previous, { exact: true })).toHaveCount(1);
+  await expect(link).toHaveAttribute("href", origin!);
+  expect((await disk()).editorTray ?? []).toEqual([]);
 });

@@ -1,4 +1,5 @@
 import { getNode, parsePath, updateNode, type DNode, type Doc, type Page } from "./doc";
+import { ctaCompositionState } from "./ctaComposition";
 import { heroCompositionState, makeSection } from "./sectionCatalog";
 import type { HeroComposition } from "./sectionModel";
 
@@ -37,12 +38,26 @@ function supportedBodyBytes(body: DNode): number | undefined {
 // acknowledgement before treating this as a durable private move.
 export function planParkHeroBody(doc: Doc, anchor: string, original: DNode, choice: HeroComposition, id: string): Doc | null {
   const path = parsePath(anchor);
+  if (path?.scope !== "page") return null;
+  const state = heroCompositionState(doc, path.id, original);
+  if (!state.canKeepBody || state.composition === choice) return null;
+  const nextBody = makeSection(doc, path.id, "hero", "stack", "multiple", choice)
+    .children?.find(node => node.props?.sectionSlot === "body");
+  return planParkPreviousBody(doc, anchor, original, id, nextBody);
+}
+
+export function planParkCtaBody(doc: Doc, anchor: string, original: DNode, id: string): Doc | null {
+  const path = parsePath(anchor);
+  if (path?.scope !== "page" || !ctaCompositionState(doc, path.id, original)?.authoredBody) return null;
+  return planParkPreviousBody(doc, anchor, original, id);
+}
+
+function planParkPreviousBody(doc: Doc, anchor: string, original: DNode, id: string, nextBody?: DNode): Doc | null {
+  const path = parsePath(anchor);
   if (doc.schema > 2 || path?.scope !== "page" || path.indexes.length !== 1 ||
       getNode(doc, anchor) !== original || !entryID.test(id)) return null;
   const tray = doc.editorTray ?? [];
   if (tray.length >= 16 || tray.some(entry => entry.id === id)) return null;
-  const state = heroCompositionState(doc, path.id, original);
-  if (!state.canKeepBody || state.composition === choice) return null;
 
   const children = [...(original.children ?? [])];
   const bodyIndex = children.findIndex(node => node.props?.sectionSlot === "body");
@@ -59,8 +74,6 @@ export function planParkHeroBody(doc: Doc, anchor: string, original: DNode, choi
   if (total > 512 * 1024) return null;
   const lead = children.findIndex(node => node.props?.sectionSlot === "lead");
   if (lead < 0) return null;
-  const nextBody = makeSection(doc, path.id, "hero", "stack", "multiple", choice)
-    .children?.find(node => node.props?.sectionSlot === "body");
   if (nextBody) children.splice(lead + 1, 0, nextBody);
   const next = updateNode(doc, anchor, () => ({ ...original, children }));
   return { ...next, schema: 2, editorTray: [...tray, { id, pageId: path.id, body }] };
