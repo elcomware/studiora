@@ -86,3 +86,7 @@
 .template-gallery-actual { min-width: 0; min-height: 115px; }
 .template-live-canvas { display: flex; block-size: 350px; min-inline-size: 0; }
 .template-live-canvas .canvas-stage { padding: 0; }
+
+.template-kit-select, .template-kit-checks { display: grid; gap: 4px; padding: 4px 6px; font-size: 12px; }
+.template-kit-select > select { inline-size: 100%; min-width: 0; }
+.template-kit-checks > label { display: flex; align-items: center; gap: 6px; min-height: 26px; }
