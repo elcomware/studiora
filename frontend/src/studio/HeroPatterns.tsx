@@ -54,27 +54,34 @@ export function HeroPatterns({ doc, pageId, onChoose }: { doc: Doc; pageId: stri
     controller.current = request;
     const intendedPage = pageId;
     const intendedExtras = extras;
-    const add = async (key: Media) => {
+    const prepare = async (key: Media) => {
       const existing = savedMedia.current[key];
-      if (existing) return existing;
+      if (existing) return { ref: existing } as const;
       const { url, name, type } = media[key];
       const response = await fetch(url, { signal: request.signal });
       if (!response.ok) throw new Error("Unavailable pattern media");
       const blob = await response.blob();
+      return { file: new File([blob], name, { type }) } as const;
+    };
+    const add = async (key: Media, prepared: Awaited<ReturnType<typeof prepare>>) => {
+      if (prepared.ref !== undefined) return prepared.ref;
       if (request.signal.aborted) throw new Error("Pattern closed");
-      const stored = await assets?.upload(new File([blob], name, { type }));
+      const stored = await assets?.upload(prepared.file);
       if (!stored) throw new Error("Unavailable project media");
       const ref = assetRef(stored.name);
       savedMedia.current[key] = ref;
       return ref;
     };
     try {
-      // Writes to the project asset store are sequential. The design itself
-      // is committed once, only after the complete pattern is ready.
+      // Finish loading all bundled media before the first project write.
+      // Asset writes remain sequential and the design is committed once.
       const key = previews[id].poster;
-      const poster = key ? await add(key) : undefined;
+      const posterFile = key ? await prepare(key) : undefined;
+      const videoFile = id === "cinematic" ? await prepare("motion") : undefined;
+      if (!alive.current || latest.current.pageId !== intendedPage) return;
+      const poster = key && posterFile ? await add(key, posterFile) : undefined;
       if (!alive.current) return;
-      const video = id === "cinematic" ? await add("motion") : undefined;
+      const video = videoFile ? await add("motion", videoFile) : undefined;
       const target = latest.current;
       if (!alive.current || target.pageId !== intendedPage) return;
       if (intendedExtras.secondaryPage && !heroSecondaryDestinations(target.doc, intendedPage)

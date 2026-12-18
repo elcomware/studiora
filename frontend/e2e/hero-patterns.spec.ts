@@ -250,3 +250,34 @@ test("French Hero options fit and cancel by keyboard at laptop width", async ({ 
   await expect(picker).toBeHidden();
   await expect(page.frameLocator("iframe.canvas").getByText("Portes ouvertes", { exact: true })).toHaveCount(0);
 });
+
+test("an unavailable bundled hero clip does not leave a half-imported poster", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Cinematic preparation safety", "blank");
+  const project = new URL(page.url()).searchParams.get("studio");
+  expect(project).toBeTruthy();
+  const assets = async () => {
+    const r = await page.request.post("/call/1212337977", { data: [project] });
+    expect(r.ok()).toBe(true);
+    return (await r.json()) ?? [];
+  };
+  const before = await assets();
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "hero-patterns", "Sections");
+  const picker = page.getByRole("dialog", { name: "Hero patterns" });
+  const cinematic = picker.locator('[data-hero-pattern="cinematic"]');
+  await page.route("**/cinematic-motion-*.webm", r => r.fulfill({ status: 404, body: "" }), { times: 1 });
+  await cinematic.click();
+  await expect(picker.getByRole("alert")).toHaveText(/No section was added/);
+  const canvas = page.frameLocator("iframe.canvas");
+  await expect(canvas.getByRole("heading", { name: "Make space for what matters" })).toHaveCount(0);
+  expect(await assets()).toEqual(before);
+
+  await cinematic.click();
+  await expect(picker).toBeHidden();
+  await expect(canvas.getByRole("heading", { name: "Make space for what matters" })).toHaveCount(1);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const names = (await assets()).map((asset: { name: string }) => asset.name).sort();
+  expect(names).toEqual([...before.map((asset: { name: string }) => asset.name),
+    "studiora-hero-cinematic-motion.webm", "studiora-hero-cinematic-still.webp"].sort());
+});
