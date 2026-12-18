@@ -49,3 +49,14 @@ from WordPress. A missing, conflicting, unpublished or unverified page
 receives a status without a guessed link. The script never applies changes
 and does not generate or update a block. Monolingual portable content,
 live preview, WooCommerce and Drupal do not include this report.
+
+### Editable pricing and the visitor billing choice
+
+When an authored pricing comparison has two distinguishable period rows,
+the generated WordPress or WooCommerce theme adds a visitor-only choice.
+Both periods, their prices and the shared features remain in one native Table.
+The choice uses the authored labels and never stores a payment or preference.
+Without JavaScript, in print, or if an editor changes a period label so it
+no longer matches uniquely, both price rows remain visible. No option hides
+a mismatched or unmarked ordinary table. The WordPress editor itself keeps
+both rows available to edit.

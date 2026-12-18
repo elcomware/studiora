@@ -399,13 +399,13 @@ func (w *blockWriter) group(n design.Node) {
 		placed := false
 		for _, child := range n.Children {
 			if !placed && child.SectionSlot() == "action" {
-				w.table(pricing.Table())
+				w.tableWithClass(pricing.Table(), nativePricingBillingClass(pricing))
 				placed = true
 			}
 			w.node(child)
 		}
 		if !placed {
-			w.table(pricing.Table())
+			w.tableWithClass(pricing.Table(), nativePricingBillingClass(pricing))
 		}
 	} else if placement := n.SpannedGridPlacement(); placement != nil {
 		for i, slot := range placement {
