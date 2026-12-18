@@ -440,10 +440,26 @@ assert.match(postID, /^\d+$/);
       assert.equal(await pricing.locator(".studiora-billing-controls").isVisible(), false);
       await visitor.emulateMedia({ media: "screen" });
     }
+    async function assertNativeGalleryViewer(secondAlt) {
+      const gallery = visitor.locator("#fresh-gallery .wp-block-gallery");
+      const triggers = gallery.locator(".lightbox-trigger");
+      assert.equal(await triggers.count(), 2);
+      await triggers.first().press("Enter");
+      const viewer = visitor.locator(".wp-lightbox-overlay.active");
+      await viewer.waitFor({ state: "visible" });
+      await visitor.waitForFunction(() => !!document.activeElement?.closest(".wp-lightbox-overlay.active"));
+      await visitor.keyboard.press("ArrowRight");
+      const expected = viewer.locator(".lightbox-image-container:not(.lightbox-thumbnail-container)").getByRole("img", { name: secondAlt, exact: true });
+      await expected.first().waitFor({ state: "visible" });
+      await visitor.keyboard.press("Escape");
+      await viewer.waitFor({ state: "hidden" });
+      await visitor.waitForFunction(alt => document.activeElement?.closest("#fresh-gallery figure")?.querySelector("img")?.alt === alt, secondAlt);
+    }
     // The importer installs this page as the homepage. Check that canonical
     // route so literal fragments and imported root-relative links are equivalent.
     await visitor.goto(new URL("/", baseURL).href);
     await assertBillingChoice("100 €");
+    await assertNativeGalleryViewer("Gallery pier");
     const scriptless = await browser.newPage({ javaScriptEnabled: false });
     try {
       await scriptless.goto(new URL("/", baseURL).href);
@@ -451,6 +467,10 @@ assert.match(postID, /^\d+$/);
       assert.equal(await price.getByText("Monthly rates", { exact: true }).isVisible(), true);
       assert.equal(await price.getByText("Yearly rates", { exact: true }).isVisible(), true);
       assert.equal(await price.getByRole("radio").count(), 0);
+      const photos = scriptless.locator("#fresh-gallery .wp-block-gallery img");
+      assert.equal(await photos.count(), 2);
+      assert.equal(await photos.nth(0).getAttribute("alt"), "Gallery port");
+      assert.equal(await photos.nth(1).getAttribute("alt"), "Gallery pier");
     } finally {
       await scriptless.close();
     }
@@ -626,11 +646,15 @@ assert.match(postID, /^\d+$/);
         { ...row, cells: row.cells.map((cell, j) => j === 1 ? { ...cell, content: rich("110 €") } : cell) } : row);
       actions.updateBlockAttributes(table.clientId, { body: rows });
       const gallery = store.getBlocks().find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
-      const [port, pier] = gallery?.innerBlocks[0]?.innerBlocks ?? [];
-      if (!gallery?.isValid || !port?.isValid || !pier?.isValid || port.name !== "core/image" || pier.name !== "core/image" ||
+      const body = gallery?.innerBlocks[0];
+      const nativeGallery = body?.innerBlocks[0];
+      const [port, pier] = nativeGallery?.innerBlocks ?? [];
+      if (!gallery?.isValid || !body?.isValid || !nativeGallery?.isValid || nativeGallery.name !== "core/gallery" ||
+          !port?.isValid || !pier?.isValid || port.name !== "core/image" || pier.name !== "core/image" ||
+          port.attributes.lightbox?.enabled !== true || pier.attributes.lightbox?.enabled !== true ||
           port.attributes.alt !== "Gallery port" || pier.attributes.alt !== "Gallery pier" ||
           html(port.attributes.caption) !== "Native gallery port caption" || html(pier.attributes.caption) !== "Native gallery pier caption") {
-        throw Error("Gallery fallback did not import two editable native Image blocks in order");
+        throw Error("Native Gallery did not import two editable viewer-enabled Image blocks in order");
       }
       actions.updateBlockAttributes(pier.clientId, { caption: rich("Edited native gallery pier caption"), alt: "Edited gallery pier" });
       const dividers = store.getBlocks().find(b => b.name === "core/group" && b.attributes.anchor === "fresh-dividers");
@@ -1095,8 +1119,11 @@ assert.match(postID, /^\d+$/);
         })(),
         gallery: (() => {
           const group = blocks.find((b) => b.name === "core/group" && b.attributes.anchor === "fresh-gallery");
-          const [port, pier] = group?.innerBlocks[0]?.innerBlocks ?? [];
-          return { valid: Boolean(group?.isValid && port?.isValid && pier?.isValid),
+          const body = group?.innerBlocks[0];
+          const nativeGallery = body?.innerBlocks[0];
+          const [port, pier] = nativeGallery?.innerBlocks ?? [];
+          return { valid: Boolean(group?.isValid && body?.isValid && nativeGallery?.isValid && nativeGallery.name === "core/gallery" &&
+              port?.isValid && pier?.isValid && port.attributes.lightbox?.enabled && pier.attributes.lightbox?.enabled),
             captions: [html(port?.attributes.caption), html(pier?.attributes.caption)],
             alt: [port?.attributes.alt, pier?.attributes.alt] };
         })(),
@@ -1142,6 +1169,8 @@ assert.match(postID, /^\d+$/);
     });
     await visitor.reload();
     await assertBillingChoice("110 €");
+    await assertNativeGalleryViewer("Edited gallery pier");
+    console.log("Stock WordPress kept native Gallery keyboard navigation and focus after Image edits, save, and reopen.");
     console.log("Stock WordPress kept keyboard billing choices, both scriptless and printed periods, and the changed native Table price after editor save and reopen.");
     await assertMarkerAppearance();
     await assertBehindTreatments();

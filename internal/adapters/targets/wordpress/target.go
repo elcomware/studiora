@@ -78,6 +78,20 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		}
 	}
 	var contactVersionNote string
+	portableGalleryAssets := map[string]bool{}
+	if src.Kind == project.KindSite && !src.Live {
+		for _, name := range src.AssetNames() {
+			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && portableMedia(name) {
+				portableGalleryAssets[name] = true
+			}
+		}
+	}
+	galleryAssetURL := func(name string) string {
+		if portableGalleryAssets[name] {
+			return portableOrigin + "/media/" + name
+		}
+		return ""
+	}
 	for _, cap := range (Target{}).Info().CapabilitiesAt(src.TargetVersion) {
 		if cap.Feature == "node.contact-form" && cap.Support == ports.CapabilityNone {
 			contactVersionNote = cap.Note
@@ -128,7 +142,11 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: dividerFallbackNote})
 				}
 				if n.GalleryLayout() != "" {
-					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: galleryFallbackNote})
+					code, message := "gallery-editable-images", galleryFallbackNote
+					if _, _, ok := nativeGalleryBody(n, galleryAssetURL); portablePage && ok {
+						code, message = "gallery-native-viewer", galleryNativeViewerNote
+					}
+					out = append(out, design.Issue{Path: np, Code: code, Disposition: "fallback", Message: message})
 				}
 				if _, ok := n.Pricing(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback",
