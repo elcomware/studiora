@@ -1,0 +1,993 @@
+diff --git a/docs/PROJECT-FORMAT.md b/docs/PROJECT-FORMAT.md
+index ebf6ee3..464f176 100644
+--- a/docs/PROJECT-FORMAT.md
++++ b/docs/PROJECT-FORMAT.md
+@@ -1,4 +1,4 @@
+-# Project format (manifest schema 2, design schemas 1–17)
++# Project format (manifest schema 2, design schemas 1–18)
+ 
+ A Studiora project is a plain folder. The user owns everything outside
+ `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
+@@ -124,6 +124,16 @@ colour is removed. Keep an untouched pre-upgrade project copy when testing
+ rollback to an older build. Browser recovery leaves newer unreadable draft
+ records untouched.
+ 
++An adaptive card grid is an ordinary Group with `layout: "adaptive-grid"`
++and a canonical whole pixel value `gridMinCardWidth` from 160 to 480 (schema
++18). Its authored children are not fixed cells and keep their source order.
++It does not use a row count, column count, spans or inherited parent tracks.
++Preview and Static HTML calculate columns from the actual available width.
++WordPress and WooCommerce export an editable native Grid Group; older core
++versions may leave empty tracks instead of expanding sparse rows. Drupal's
++theme-only export does not install this grid or its cards. Older documents
++that do not use this layout are not upgraded.
++
+ ### Kept design versions
+ 
+ Named design versions are kept in `design/history/`, so clearing generated
+diff --git a/frontend/e2e/adaptive-grid.spec.ts b/frontend/e2e/adaptive-grid.spec.ts
+new file mode 100644
+index 0000000..af878af
+--- /dev/null
++++ b/frontend/e2e/adaptive-grid.spec.ts
+@@ -0,0 +1,108 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++import type { Doc, DNode } from "../src/studio/doc";
++
++test("keeps adaptive cards ordered and reports the actual preview column count", async ({ page }) => {
++  await page.setViewportSize({ width: 1440, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Adaptive cards");
++  const dir = new URL(page.url()).searchParams.get("studio");
++  expect(dir).toBeTruthy();
++  const read = async (): Promise<Doc> => {
++    const response = await page.request.post("/call/1548551897", { data: [dir] });
++    expect(response.ok()).toBe(true);
++    return (await response.json()).design;
++  };
++  await page.getByRole("tab", { name: "Container", exact: true }).click();
++  await page.locator('[data-command="container-add"]').press("Enter");
++  const dialog = page.getByRole("dialog", { name: "Add container", exact: true });
++  await dialog.getByRole("button", { name: /Adaptive grid/ }).press("Enter");
++  await expect(dialog).toHaveCount(0);
++  const inspector = page.locator("aside.inspector");
++  const field = inspector.getByRole("spinbutton", { name: "Minimum card width (px)", exact: true });
++  await expect(field).toHaveValue("240");
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  const seeded = await read();
++  expect(seeded.schema).toBe(18);
++  const find = (nodes: DNode[] | null | undefined): DNode | undefined => {
++    for (const node of nodes ?? []) {
++      if (node.props?.layout === "adaptive-grid") return node;
++      const child = find(node.children);
++      if (child) return child;
++    }
++  };
++  const target = find(seeded.pages![0].nodes)!;
++  expect(target).toBeTruthy();
++  target.props = { ...target.props, gap: "24px", anchor: "adaptive-proof" };
++  const names = Array.from({ length: 7 }, (_, index) => `Card ${index+1}`);
++  target.children = names.map(text => ({ type: "heading", props: { text } }));
++  const save = await page.request.post("/call/2022586983", { data: [dir, seeded] });
++  expect(save.ok()).toBe(true);
++  expect((await save.json()).saved).toBe(true);
++  await page.reload();
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const grid = canvas.locator("#adaptive-proof");
++  await expect(grid.getByRole("heading")).toHaveText(names);
++  // Select the actual Group from its authored outline, not one of its cards.
++  const path = await grid.getAttribute("data-studiora");
++  expect(path).toBeTruthy();
++  await page.locator(`[data-outline-path="${path}"]`).press("Enter");
++  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
++  await expect(field).toHaveValue("240");
++  const apply = inspector.getByRole("button", { name: "Apply minimum width", exact: true });
++  await field.fill("159");
++  await expect(apply).toBeDisabled();
++  expect(find((await read()).pages![0].nodes)?.props?.gridMinCardWidth).toBe("240");
++  await field.fill("200");
++  await apply.press("Enter");
++  await expect(grid).toHaveCSS("--studiora-card-min", "200px");
++  const controls = page.getByRole("complementary", { name: "Outline", exact: true });
++  await controls.getByRole("button", { name: "Adaptive grid", exact: true }).focus();
++  await page.keyboard.press("Control+z");
++  await expect(grid).toHaveCSS("--studiora-card-min", "240px");
++  await expect(grid.getByRole("heading")).toHaveText(names);
++  await page.keyboard.press("Control+Shift+z");
++  await expect(grid).toHaveCSS("--studiora-card-min", "200px");
++
++  const count = async () => grid.evaluate(el =>
++    getComputedStyle(el).gridTemplateColumns.split(" ").filter(track => parseFloat(track) > 0).length);
++  const desktop = await count();
++  expect(desktop).toBeGreaterThan(1);
++  await expect(inspector.getByText(`Columns in this preview: ${desktop}`, { exact: true })).toBeVisible();
++  const devices = page.getByRole("group", { name: "Canvas width" });
++  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
++  await expect.poll(count).toBe(1);
++  await expect(inspector.getByText("Columns in this preview: 1", { exact: true })).toBeVisible();
++  await expect(grid.getByRole("heading")).toHaveText(names);
++  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
++  await page.reload();
++  await expect(grid).toHaveCSS("--studiora-card-min", "200px");
++  await expect(grid.getByRole("heading")).toHaveText(names);
++});
++
++test("offers the adaptive grid and its width entirely in French at laptop size", async ({ page }) => {
++  await page.setViewportSize({ width: 1024, height: 900 });
++  await page.goto("/");
++  await createProject(page, "Grille au clavier");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
++  await page.getByRole("tab", { name: "Conteneur", exact: true }).press("Enter");
++  const command = page.locator('[data-command="container-add"]');
++  if (!await command.isVisible()) {
++    const group = page.getByRole("button", { name: "Conteneurs de mise en page", exact: true });
++    if (!await group.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).press("Enter");
++    await group.press("Enter");
++  }
++  await command.press("Enter");
++  const picker = page.getByRole("dialog", { name: "Ajouter un conteneur", exact: true });
++  await picker.getByRole("button", { name: /Grille adaptative/ }).press("Enter");
++  await expect(picker).toBeHidden();
++  const width = page.getByRole("spinbutton", { name: "Largeur minimale des cartes (px)", exact: true });
++  await expect(width).toHaveValue("240");
++  await width.fill("220");
++  await page.getByRole("button", { name: "Appliquer la largeur minimale", exact: true }).press("Enter");
++  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  await expect(canvas.locator(".is-adaptive-grid")).toHaveCSS("--studiora-card-min", "220px");
++});
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 653aea9..37c59a3 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -364,30 +364,6 @@ export const english = {
+   "imageBleed.toOuterEdge": "Image to outer edge",
+   "imageBleed.fullWidth": "Use full section width",
+   "imageBleed.boundaryHint": "Only the image reaches its outside edge on wide screens. Text stays within the site’s wide layout.",
+-  "imageBehind.title": "Image-behind settings",
+-  "imageBehind.treatment": "Text treatment",
+-  "imageBehind.treatment.panel": "Panel",
+-  "imageBehind.treatment.plain": "Plain text over a darkened image",
+-  "imageBehind.treatment.frosted": "Frosted panel",
+-  "imageBehind.scrimOpacity": "Photo scrim opacity",
+-  "imageBehind.opacity": "Copy panel opacity",
+-  "imageBehind.defaultOpacity": "Default (95%)",
+-  "imageBehind.side": "Text placement",
+-  "imageBehind.side.default": "Default (start)",
+-  "imageBehind.side.start": "Start",
+-  "imageBehind.side.center": "Center",
+-  "imageBehind.side.end": "End",
+-  "imageBehind.focal": "Image focal point",
+-  "imageBehind.focal.original": "Original framing",
+-  "imageBehind.focal.center": "Center",
+-  "imageBehind.focal.top-left": "Top left",
+-  "imageBehind.focal.top": "Top",
+-  "imageBehind.focal.top-right": "Top right",
+-  "imageBehind.focal.left": "Left",
+-  "imageBehind.focal.right": "Right",
+-  "imageBehind.focal.bottom-left": "Bottom left",
+-  "imageBehind.focal.bottom": "Bottom",
+-  "imageBehind.focal.bottom-right": "Bottom right",
+   "sections.title": "Section library",
+   "sections.category": "Category",
+   "sections.heroComposition": "Hero composition",
+@@ -1581,30 +1557,6 @@ export const french: Record<Message, string> = {
+   "imageBleed.toOuterEdge": "Image jusqu’au bord extérieur",
+   "imageBleed.fullWidth": "Utiliser toute la largeur de la section",
+   "imageBleed.boundaryHint": "Seule l’image atteint son bord extérieur sur un écran large. Le texte reste dans la largeur du site.",
+-  "imageBehind.title": "Options de l’image en arrière-plan",
+-  "imageBehind.treatment": "Présentation du texte",
+-  "imageBehind.treatment.panel": "Panneau",
+-  "imageBehind.treatment.plain": "Texte sans panneau sur une image assombrie",
+-  "imageBehind.treatment.frosted": "Panneau en verre dépoli",
+-  "imageBehind.scrimOpacity": "Opacité du voile sur l’image",
+-  "imageBehind.opacity": "Opacité du fond du texte",
+-  "imageBehind.defaultOpacity": "Par défaut (95 %)",
+-  "imageBehind.side": "Position du texte",
+-  "imageBehind.side.default": "Par défaut (début)",
+-  "imageBehind.side.start": "Début",
+-  "imageBehind.side.center": "Centre",
+-  "imageBehind.side.end": "Fin",
+-  "imageBehind.focal": "Point focal de l’image",
+-  "imageBehind.focal.original": "Cadrage d’origine",
+-  "imageBehind.focal.center": "Centre",
+-  "imageBehind.focal.top-left": "En haut à gauche",
+-  "imageBehind.focal.top": "En haut",
+-  "imageBehind.focal.top-right": "En haut à droite",
+-  "imageBehind.focal.left": "À gauche",
+-  "imageBehind.focal.right": "À droite",
+-  "imageBehind.focal.bottom-left": "En bas à gauche",
+-  "imageBehind.focal.bottom": "En bas",
+-  "imageBehind.focal.bottom-right": "En bas à droite",
+   "sections.title": "Bibliothèque de sections",
+   "sections.category": "Catégorie",
+   "sections.heroComposition": "Composition du bandeau",
+diff --git a/frontend/src/studio/ContainerPicker.tsx b/frontend/src/studio/ContainerPicker.tsx
+index e2af45f..033c6a3 100644
+--- a/frontend/src/studio/ContainerPicker.tsx
++++ b/frontend/src/studio/ContainerPicker.tsx
+@@ -1,6 +1,7 @@
+ import { useId, useState } from "react";
+ import { GridSizePicker } from "./GridSizePicker";
+ import type { GridSize } from "./gridShape";
++import { adaptiveGridText } from "./adaptiveGridText";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { columnLayouts, getNode, parsePath, spec, type Doc } from "./doc";
+ import type { ContainerPlacement } from "./containerPlacement";
+@@ -11,7 +12,8 @@ import "./container-picker.css";
+ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
+   doc: Doc; target: ContainerPlacement | null; columnsOnly: boolean; onChoose: (choice: string, size?: GridSize) => void;
+ }) {
+-  const { text, caption } = useText();
++  const { text, caption, locale } = useText();
++  const adaptive = adaptiveGridText(locale);
+   const [grid, setGrid] = useState(false);
+   const gridHint = useId();
+   if (!target) return <p>{text("containers.noTarget")}</p>;
+@@ -46,6 +48,10 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
+             <span><strong>{text(label)}</strong><small>{text(hint)}</small></span>
+           </button>
+         ))}
++        <button type="button" className="container-picker-group" data-container-choice="adaptive-grid" onClick={() => onChoose("adaptive-grid")}>
++          <Icon name="table" size={18} />
++          <span><strong>{adaptive.title}</strong><small>{adaptive.hint}</small></span>
++        </button>
+         <div className="container-picker-grid-choice">
+           <button type="button" className="container-picker-group" data-container-choice="grid"
+             aria-describedby={gridHint} onClick={() => setGrid(true)}>
+diff --git a/frontend/src/studio/GridControls.tsx b/frontend/src/studio/GridControls.tsx
+index 9d99038..7e79a78 100644
+--- a/frontend/src/studio/GridControls.tsx
++++ b/frontend/src/studio/GridControls.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useId, useState } from "react";
+ import "./container-picker.css";
++import { adaptiveGridText } from "./adaptiveGridText";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import type { DNode, Props } from "./doc";
+ import { MeasurementInput } from "./MeasurementInput";
+@@ -55,6 +56,28 @@ function GridGapFields({ props, onApply, guide, guidePath }: {
+   </fieldset>;
+ }
+ 
++export function AdaptiveGridFields({ width, tracks, onApply }: {
++  width: string; tracks: string; onApply: (value: string) => void;
++}) {
++  const { locale } = useText();
++  const copy = adaptiveGridText(locale);
++  const [draft, setDraft] = useState(width);
++  const parsed = Number(draft);
++  const valid = parsed >= 160 && parsed <= 480 && Number.isInteger(parsed) && String(parsed) === draft;
++  const active = tracks.split(" ").filter(track => parseFloat(track) > 0).length;
++  return <fieldset className="grid-spacing-fields">
++    <legend>{copy.title}</legend>
++    <label>{copy.width}
++      <input type="number" min={160} max={480} step={1} value={draft}
++        aria-invalid={!valid || undefined} onChange={event => setDraft(event.target.value)} />
++    </label>
++    {active > 0 && <output>{`${copy.count} ${active}`}</output>}
++    <button type="button" disabled={!valid || draft === width} onClick={() => { if (valid) onApply(draft); }}>
++      {copy.apply}
++    </button>
++  </fieldset>;
++}
++
+ export function GridControls({ node, onChange, onGapChange, guidePath, guide, onConvertData }: {
+   node: DNode; onChange: (node: DNode) => void; onGapChange: (values: GapValues) => void;
+   guidePath: string; guide?: (value: GridGapGuide | null) => void;
+diff --git a/frontend/src/studio/ImageTextLayout.tsx b/frontend/src/studio/ImageTextLayout.tsx
+index 553f1ce..8a6e259 100644
+--- a/frontend/src/studio/ImageTextLayout.tsx
++++ b/frontend/src/studio/ImageTextLayout.tsx
+@@ -1,4 +1,5 @@
+ import { useRef, useState } from "react";
++import { imageBehindText } from "./imageBehindText";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { imageTextModes, imageTextShares, type ImageTextMode } from "./imageTextModel";
+ import "./image-text-layout.css";
+@@ -45,7 +46,8 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
+   alternate?: { count: number; needsChange: boolean; apply: () => void };
+   continuation?: { enabled: boolean; toggle: () => void };
+ }) {
+-  const { caption, text } = useText();
++  const { caption, text, locale } = useText();
++  const labelsBehind = imageBehindText(locale);
+   const choices = useRef<HTMLDivElement>(null);
+   const pointer = useRef(false);
+   const [drag, setDrag] = useState<number>();
+@@ -100,25 +102,25 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
+     {continuation && <button type="button" aria-pressed={continuation.enabled}
+       title={text("imageAlternate.keepHint")}
+       onClick={continuation.toggle}>{text("imageAlternate.keep")}</button>}
+-    {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
+-      <label>{text("imageBehind.treatment")}
++    {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={labelsBehind.title}>
++      <label>{labelsBehind.treatment}
+         <select value={behind.imageTextTreatment ?? ""} onChange={event => onBehind("imageTextTreatment", event.target.value)}>
+-          {choicesForBehind.imageTextTreatment.map(value => <option key={value} value={value}>{text(`imageBehind.treatment.${value || "panel"}`)}</option>)}
++          {choicesForBehind.imageTextTreatment.map(value => <option key={value} value={value}>{labelsBehind[`treatment.${value || "panel"}`]}</option>)}
+         </select>
+       </label>
+-      <label>{text(behind.imageTextTreatment === "plain" ? "imageBehind.scrimOpacity" : "imageBehind.opacity")}
++      <label>{labelsBehind[behind.imageTextTreatment === "plain" ? "scrimOpacity" : "opacity"]}
+         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
+-          {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : text("imageBehind.defaultOpacity")}</option>)}
++          {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : labelsBehind.defaultOpacity}</option>)}
+         </select>
+       </label>
+-      <label>{text("imageBehind.side")}
++      <label>{labelsBehind.side}
+         <select value={behind.imageTextSide ?? ""} onChange={event => onBehind("imageTextSide", event.target.value)}>
+-          {choicesForBehind.imageTextSide.map(value => <option key={value} value={value}>{text(`imageBehind.side.${value || "default"}`)}</option>)}
++          {choicesForBehind.imageTextSide.map(value => <option key={value} value={value}>{labelsBehind[`side.${value || "default"}`]}</option>)}
+         </select>
+       </label>
+-      <label>{text("imageBehind.focal")}
++      <label>{labelsBehind.focal}
+         <select value={behind.imageTextFocal ?? ""} onChange={event => onBehind("imageTextFocal", event.target.value)}>
+-          {choicesForBehind.imageTextFocal.map(value => <option key={value} value={value}>{text(`imageBehind.focal.${value || "original"}`)}</option>)}
++          {choicesForBehind.imageTextFocal.map(value => <option key={value} value={value}>{labelsBehind[`focal.${value || "original"}`]}</option>)}
+         </select>
+       </label>
+     </div>}
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 169b7f4..75f80c7 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -7,7 +7,7 @@ import { FeatureListField } from "./FeatureListField";
+ import { StepListField } from "./StepListField";
+ import { stepListStyle } from "./stepList";
+ import { itemMarkerMode } from "./listItemMarker";
+-import { GridControls } from "./GridControls";
++import { AdaptiveGridFields, GridControls } from "./GridControls";
+ import { gridSizeOf } from "./gridShape";
+ import { hasGridPlacement } from "./gridPlacement";
+ import type { GridGapGuide } from "./gridGapGuides";
+@@ -157,8 +157,9 @@ export default function NodeInspector(props: {
+     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
+   const contentFields = fieldsFor("content");
+   const gridSize = gridSizeOf(node);
++  const adaptive = node.type === "group" && node.props?.layout === "adaptive-grid";
+   const inlineActive = allowsInlineList(node) && !!node.props?.listInlineSeparator;
+-  const layoutFields = fieldsFor("layout").filter(field => (!gridSize || (field.key !== "layout" && field.key !== "gap")) &&
++  const layoutFields = fieldsFor("layout").filter(field => ((!gridSize && !adaptive) || (field.key !== "layout" && (adaptive || field.key !== "gap"))) &&
+     ((!inlineActive && !stepListStyle(node)) || field.key !== "listColumns"));
+   const inlineField = node.type === "list" && <InlineListField node={node} active={inlineActive} onChange={(value) => {
+     const latest = props.latestDoc();
+@@ -483,7 +484,7 @@ export default function NodeInspector(props: {
+           inspector={{ id, view: props.view, onView: props.onView,
+             sectionsBefore: {
+               layout: <>
+-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || featureField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
++                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || featureField || gridCellOwner || adaptive) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                   open={props.view.folds.structure ?? true}
+                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
+                   {widthPresets}
+@@ -495,7 +496,16 @@ export default function NodeInspector(props: {
+                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
+                     {text("containers.gridSpanOpen")}
+                   </button>}
+-                  {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
++                  {adaptive && <AdaptiveGridFields key={`${path}:${node.props?.gridMinCardWidth}`}
++                    width={node.props?.gridMinCardWidth ?? ""}
++                    tracks={props.rendered?.path === path ? props.rendered.values.gridTracks ?? "" : ""}
++                    onApply={value => {
++                      const latest = props.latestDoc();
++                      if (latest && getNode(latest, path)?.props?.layout === "adaptive-grid") {
++                        props.onChange(setProp(latest, path, "gridMinCardWidth", value));
++                      }
++                    }} />}
++                  {node.type === "group" && !adaptive && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
+                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
+                     guidePath={path} guide={props.onGridGapGuide}
+                     onConvertData={props.onGridDataConversion ? () => props.onGridDataConversion?.(path) : undefined}
+diff --git a/frontend/src/studio/Outline.tsx b/frontend/src/studio/Outline.tsx
+index af78fff..c264796 100644
+--- a/frontend/src/studio/Outline.tsx
++++ b/frontend/src/studio/Outline.tsx
+@@ -1,3 +1,4 @@
++import { adaptiveGridText } from "./adaptiveGridText";
+ import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
+ import { isRowStack } from "./structureDescription";
+ import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+@@ -256,13 +257,14 @@ function OutlineBranch({ nodes, scope, paths, covered, ...props }: BranchProps)
+ function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove, onNudge }: Omit<BranchProps, "nodes" | "scope"> & {
+   node: DNode; path: string;
+ }) {
+-  const { text, caption } = useText();
++  const { text, caption, locale } = useText();
+   const [choice, setChoice] = useState<{ selection: string; open: boolean }>();
+   const covered = coveredGridCells(node);
+   const hasChildren = Boolean(node.children?.some((_, index) => !covered?.has(index) && (!paths || paths.has(`${path}/${index}`))));
+   const activeDescendant = selected.startsWith(`${path}/`);
+   const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
+   const kind = node.type === "group" && node.props?.layout === "grid" ? text("containers.addGrid") :
++    node.type === "group" && node.props?.layout === "adaptive-grid" ? adaptiveGridText(locale).title :
+     node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") :
+       caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type);
+   const content = nodeContent(node);
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index d28527b..7d72868 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -1885,7 +1885,7 @@ export function Studio(props: StudioProps) {
+                 edit(added.doc, added.path);
+                 setShowInspector(true);
+                 setTool(null);
+-                if (choice === "grid") updateInspectorView({ tab: "layout", folds: { structure: true } });
++                if (choice.endsWith("grid")) updateInspectorView({ tab: "layout", folds: { structure: true } });
+                 if (getNode(added.doc, added.path)?.type === "columns") {
+                   updateInspectorView({ tab: "layout", folds: { structure: true } });
+                   requestAnimationFrame(() => document.getElementById("row-layout")?.focus());
+diff --git a/frontend/src/studio/adaptiveGridText.ts b/frontend/src/studio/adaptiveGridText.ts
+new file mode 100644
+index 0000000..c5fef79
+--- /dev/null
++++ b/frontend/src/studio/adaptiveGridText.ts
+@@ -0,0 +1,15 @@
++export function adaptiveGridText(locale: string) {
++  return locale === "fr" ? {
++    title: "Grille adaptative",
++    hint: "Ajuste les cartes à l’espace disponible.",
++    width: "Largeur minimale des cartes (px)",
++    apply: "Appliquer la largeur minimale",
++    count: "Colonnes dans cet aperçu :",
++  } : {
++    title: "Adaptive grid",
++    hint: "Fits cards to the available space.",
++    width: "Minimum card width (px)",
++    apply: "Apply minimum width",
++    count: "Columns in this preview:",
++  };
++}
+diff --git a/frontend/src/studio/browserDrafts.test.ts b/frontend/src/studio/browserDrafts.test.ts
+index cc7e16b..bb72508 100644
+--- a/frontend/src/studio/browserDrafts.test.ts
++++ b/frontend/src/studio/browserDrafts.test.ts
+@@ -55,7 +55,7 @@ it("recovers schema 17 with the authored divider colour and leaves newer bytes a
+     nodes: [{ type: "separator", props: { dividerKind: "line", dividerFixedColor: "#2c3c76" } }],
+   }] };
+   writeBrowserDraft(storage, prefix + "current", doc);
+-  writeBrowserDraft(storage, prefix + "future", { ...doc, schema: 18 });
++  writeBrowserDraft(storage, prefix + "future", { ...doc, schema: maxReadableDraftSchema + 1 });
+   const future = storage.getItem(prefix + "future");
+   expect(readBrowserDrafts(storage, prefix).map(draft => [draft.key, draft.doc])).toEqual([[prefix + "current", doc]]);
+   expect(storage.getItem(prefix + "future")).toBe(future);
+diff --git a/frontend/src/studio/browserDrafts.ts b/frontend/src/studio/browserDrafts.ts
+index 37a67a6..ae1b742 100644
+--- a/frontend/src/studio/browserDrafts.ts
++++ b/frontend/src/studio/browserDrafts.ts
+@@ -2,7 +2,7 @@ import type { Doc } from "./doc";
+ 
+ export type BrowserDraft = { key: string; at: number; doc: Doc };
+ // Mirrors Go's MaxReadableSchemaVersion; future records remain in storage.
+-export const maxReadableDraftSchema = 17;
++export const maxReadableDraftSchema = 18;
+ type Journal = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+ 
+ export const draftPrefix = (dir: string, project: string): string =>
+diff --git a/frontend/src/studio/containerPlacement.test.ts b/frontend/src/studio/containerPlacement.test.ts
+index c7937de..8a031ad 100644
+--- a/frontend/src/studio/containerPlacement.test.ts
++++ b/frontend/src/studio/containerPlacement.test.ts
+@@ -29,6 +29,17 @@ describe("placing new containers", () => {
+     expect(insertContainer(doc, target!, "forged-layout")).toBeNull();
+   });
+ 
++  it("inserts adaptive grids independently of existing fixed grids and authored children", () => {
++    const target = containerPlacement(doc, "page:home/0", "page:home")!;
++    const result = insertContainer(doc, target, "adaptive-grid");
++    expect(result?.path).toBe("page:home/0/1");
++    expect(result && getNode(result.doc, result.path)).toEqual({
++      type: "group", props: { layout: "adaptive-grid", gridMinCardWidth: "240" }, children: [],
++    });
++    expect(getNode(doc, "page:home/0/0")?.type).toBe("heading");
++    expect(getNode(doc, "page:home/0/1")).toBeUndefined();
++  });
++
+   it("places a row after another row, never inside its specialized list of cells", () => {
+     const target = containerPlacement(doc, "page:home/1", "page:home");
+     expect(target).toMatchObject({ into: "page:home", index: 2, relation: "after" });
+diff --git a/frontend/src/studio/containerPlacement.ts b/frontend/src/studio/containerPlacement.ts
+index 0af4376..6710f40 100644
+--- a/frontend/src/studio/containerPlacement.ts
++++ b/frontend/src/studio/containerPlacement.ts
+@@ -35,6 +35,7 @@ export function insertContainer(doc: Doc, target: ContainerPlacement, choice: st
+   const layout = choice === "group" || choice === "section" ? "stack" : choice === "group-row" ? "row" :
+     choice === "group-constrained" ? "constrained" : choice === "group-wrap" ? "wrap" : "";
+   const node = layout ? { ...spec("group")!.make(doc), props: { layout, ...(choice === "section" ? { tag: "section" } : {}) } } :
++    choice === "adaptive-grid" ? { type: "group", props: { layout: choice, gridMinCardWidth: "240" }, children: [] } :
+     choice === "grid" && size ? makeGrid(size) : columnWidths(choice) ? makeRow(choice, true) : null;
+   return node ? insert(doc, target.into, node, target.index) : null;
+ }
+diff --git a/frontend/src/studio/imageBehindText.ts b/frontend/src/studio/imageBehindText.ts
+new file mode 100644
+index 0000000..bd2e8d8
+--- /dev/null
++++ b/frontend/src/studio/imageBehindText.ts
+@@ -0,0 +1,55 @@
++const en = {
++  "title": "Image-behind settings",
++  "treatment": "Text treatment",
++  "treatment.panel": "Panel",
++  "treatment.plain": "Plain text over a darkened image",
++  "treatment.frosted": "Frosted panel",
++  "scrimOpacity": "Photo scrim opacity",
++  "opacity": "Copy panel opacity",
++  "defaultOpacity": "Default (95%)",
++  "side": "Text placement",
++  "side.default": "Default (start)",
++  "side.start": "Start",
++  "side.center": "Center",
++  "side.end": "End",
++  "focal": "Image focal point",
++  "focal.original": "Original framing",
++  "focal.center": "Center",
++  "focal.top-left": "Top left",
++  "focal.top": "Top",
++  "focal.top-right": "Top right",
++  "focal.left": "Left",
++  "focal.right": "Right",
++  "focal.bottom-left": "Bottom left",
++  "focal.bottom": "Bottom",
++  "focal.bottom-right": "Bottom right",
++};
++
++const fr: Record<keyof typeof en, string> = {
++  "title": "Options de l’image en arrière-plan",
++  "treatment": "Présentation du texte",
++  "treatment.panel": "Panneau",
++  "treatment.plain": "Texte sans panneau sur une image assombrie",
++  "treatment.frosted": "Panneau en verre dépoli",
++  "scrimOpacity": "Opacité du voile sur l’image",
++  "opacity": "Opacité du fond du texte",
++  "defaultOpacity": "Par défaut (95 %)",
++  "side": "Position du texte",
++  "side.default": "Par défaut (début)",
++  "side.start": "Début",
++  "side.center": "Centre",
++  "side.end": "Fin",
++  "focal": "Point focal de l’image",
++  "focal.original": "Cadrage d’origine",
++  "focal.center": "Centre",
++  "focal.top-left": "En haut à gauche",
++  "focal.top": "En haut",
++  "focal.top-right": "En haut à droite",
++  "focal.left": "À gauche",
++  "focal.right": "À droite",
++  "focal.bottom-left": "En bas à gauche",
++  "focal.bottom": "En bas",
++  "focal.bottom-right": "En bas à droite",
++};
++
++export const imageBehindText = (locale: string) => locale === "fr" ? fr : en;
+diff --git a/frontend/src/studio/measurements.ts b/frontend/src/studio/measurements.ts
+index 8ae2e09..ba27a66 100644
+--- a/frontend/src/studio/measurements.ts
++++ b/frontend/src/studio/measurements.ts
+@@ -73,6 +73,7 @@ export function measureElement(element: Element, path: string, marginOnItem = fa
+     width,
+     height,
+     values: {
++      gridTracks: element.classList.contains("is-adaptive-grid") ? css.gridTemplateColumns : "",
+       boxWidth: css.width,
+       boxHeight: css.height,
+       position: css.position,
+diff --git a/internal/adapters/targets/drupal/target.go b/internal/adapters/targets/drupal/target.go
+index 46795ab..8ae65fc 100644
+--- a/internal/adapters/targets/drupal/target.go
++++ b/internal/adapters/targets/drupal/target.go
+@@ -100,6 +100,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 			} else if _, _, ok := node.GridSize(); ok {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: gridOmissionNote})
+ 			}
++			if _, ok := node.AdaptiveGridMin(); ok {
++				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "adaptive-grid-theme-only",
++					Message: "Drupal theme export does not install this authored adaptive grid or its cards."})
++			}
+ 			if node.DividerRecipe() {
+ 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: dividerOmissionNote})
+ 			}
+diff --git a/internal/adapters/targets/html/style.go b/internal/adapters/targets/html/style.go
+index ddf71cb..3958ea1 100644
+--- a/internal/adapters/targets/html/style.go
++++ b/internal/adapters/targets/html/style.go
+@@ -90,7 +90,7 @@ body > :not(.skip-link) + *,
+ .content > * + *,
+ .column > * + *,
+ .area > * + * { margin-block-start: var(--block-gap); }
+-.group:not(.is-row, .is-stack, .is-grid, .is-wrap) > * + *,
++.group:not(.is-row, .is-stack, .is-grid, .is-adaptive-grid, .is-wrap) > * + *,
+ .slide > * + * { margin-block-start: var(--gap); }
+ ` + stylecss.OuterStripFlowCSS("body") + `:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
+ .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
+@@ -235,6 +235,9 @@ body > :not(.skip-link) + *,
+ }
+ `)
+ 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
++	if d.UsesAdaptiveGrid() {
++		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, adaptiveGridCSS)
++	}
+ 	if d.UsesSpannedGrid() {
+ 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, gridPlacementCSS)
+ 	}
+@@ -343,3 +346,12 @@ const gridFollowColumnsCSS = `@supports (grid-template-columns: subgrid) {
+   }
+ }
+ `
++
++const adaptiveGridCSS = `.is-adaptive-grid {
++  display: grid;
++  min-inline-size: 0;
++  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--studiora-card-min)), 1fr));
++  gap: var(--gap, var(--block-gap));
++}
++.is-adaptive-grid > * { min-inline-size: 0; overflow-wrap: anywhere; }
++`
+diff --git a/internal/adapters/targets/html/target.go b/internal/adapters/targets/html/target.go
+index 47f8878..431d0f4 100644
+--- a/internal/adapters/targets/html/target.go
++++ b/internal/adapters/targets/html/target.go
+@@ -495,6 +495,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
+ 		if g := n.Prop("gap"); g != "" {
+ 			style = append(style, "--gap:"+g)
+ 		}
++		if minWidth, ok := n.AdaptiveGridMin(); ok {
++			style = append(style, fmt.Sprintf("--studiora-card-min:%dpx", minWidth))
++		}
+ 		if columns, _, ok := n.GridSize(); ok {
+ 			style = append(style, fmt.Sprintf("--studiora-grid-columns:%d", columns))
+ 			m += " data-studiora-grid"
+diff --git a/internal/adapters/targets/stylecss/stylecss.go b/internal/adapters/targets/stylecss/stylecss.go
+index d51925e..552fb68 100644
+--- a/internal/adapters/targets/stylecss/stylecss.go
++++ b/internal/adapters/targets/stylecss/stylecss.go
+@@ -192,7 +192,7 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
+ 				if props["alignItems"] == "" {
+ 					out = append(out, "align-items: start")
+ 				}
+-			case "grid":
++			case "grid", "adaptive-grid":
+ 				// Static responsive grid and native WordPress fallback each own
+ 				// display; a generic property rule would override them.
+ 			case "stack":
+diff --git a/internal/adapters/targets/wordpress/blocks.go b/internal/adapters/targets/wordpress/blocks.go
+index 253a082..1e352ed 100644
+--- a/internal/adapters/targets/wordpress/blocks.go
++++ b/internal/adapters/targets/wordpress/blocks.go
+@@ -356,6 +356,10 @@ func (w *blockWriter) groupWithContent(n design.Node, render func()) {
+ 			l["justifyContent"] = map[string]string{"start": "left", "center": "center", "end": "right", "space-between": "space-between"}[j]
+ 		}
+ 		attrs["layout"] = l
++	case "adaptive-grid":
++		if minWidth, ok := n.AdaptiveGridMin(); ok {
++			attrs["layout"] = map[string]any{"type": "grid", "minimumColumnWidth": fmt.Sprintf("%dpx", minWidth), "autoFit": true}
++		}
+ 	case "stack", "grid":
+ 		// In a vertical layout WordPress uses verticalAlignment for the
+ 		// main axis and justifyContent for the cross axis.
+diff --git a/internal/adapters/targets/wordpress/target.go b/internal/adapters/targets/wordpress/target.go
+index 02dce24..25071c0 100644
+--- a/internal/adapters/targets/wordpress/target.go
++++ b/internal/adapters/targets/wordpress/target.go
+@@ -138,6 +138,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
+ 				} else if _, _, ok := n.GridSize(); ok {
+ 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: gridFallbackNote})
+ 				}
++				if _, ok := n.AdaptiveGridMin(); ok {
++					out = append(out, design.Issue{Path: np, Code: "adaptive-grid-native-track-fit",
++						Message: "The adaptive card grid is an editable WordPress Grid Group. Older WordPress versions may leave empty tracks instead of expanding the remaining cards."})
++				}
+ 				if n.DividerRecipe() {
+ 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: dividerFallbackNote})
+ 				}
+diff --git a/internal/domain/design/adaptive_grid.go b/internal/domain/design/adaptive_grid.go
+new file mode 100644
+index 0000000..b455965
+--- /dev/null
++++ b/internal/domain/design/adaptive_grid.go
+@@ -0,0 +1,48 @@
++package design
++
++import "strconv"
++
++func (n Node) adaptiveGrid() bool {
++	return n.Type == NodeGroup && n.Prop("layout") == "adaptive-grid"
++}
++
++// AdaptiveGridMin returns the validated minimum card width in CSS pixels.
++func (n Node) AdaptiveGridMin() (int, bool) {
++	if !n.adaptiveGrid() {
++		return 0, false
++	}
++	raw := n.Prop("gridMinCardWidth")
++	width, err := strconv.Atoi(raw)
++	if err != nil || width < 160 || width > 480 || strconv.Itoa(width) != raw {
++		return 0, false
++	}
++	return width, true
++}
++
++func (v *validator) adaptiveGrid(path string, n Node) {
++	if !n.adaptiveGrid() {
++		if n.Prop("gridMinCardWidth") != "" {
++			v.add(path, "gridMinCardWidth belongs only to an adaptive grid")
++		}
++		return
++	}
++	if v.doc.Schema < AdaptiveGridSchemaVersion {
++		v.add(path, "adaptive grid requires schema %d", AdaptiveGridSchemaVersion)
++	}
++	if _, ok := n.AdaptiveGridMin(); !ok {
++		v.add(path, "gridMinCardWidth must be a whole number from 160 to 480")
++	}
++	for _, prop := range []string{"imageTextLayout", "sectionFrame", "galleryLayout", "pricingData", "faqMode"} {
++		if n.Prop(prop) != "" {
++			v.add(path, "adaptive grid cannot combine with %s on the same group", prop)
++		}
++	}
++}
++
++// UsesAdaptiveGrid reports whether active content needs adaptive-grid styles.
++func (d Document) UsesAdaptiveGrid() bool {
++	return d.anyDesignNode(func(n Node) bool {
++		_, ok := n.AdaptiveGridMin()
++		return ok
++	}, false)
++}
+diff --git a/internal/domain/design/adaptive_grid_test.go b/internal/domain/design/adaptive_grid_test.go
+new file mode 100644
+index 0000000..888f6d1
+--- /dev/null
++++ b/internal/domain/design/adaptive_grid_test.go
+@@ -0,0 +1,90 @@
++package design
++
++import (
++	"encoding/json"
++	"reflect"
++	"strings"
++	"testing"
++)
++
++func adaptiveFixture(width string, nodes ...Node) Node {
++	return Node{Type: NodeGroup, Props: map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": width}, Children: nodes}
++}
++
++func TestAdaptiveGridKeepsVariableAuthoredChildren(t *testing.T) {
++	for _, nodes := range [][]Node{
++		nil,
++		{{Type: NodeParagraph, Props: map[string]string{"text": "First card"}}, {Type: NodeButton, Props: map[string]string{"text": "Second card", "url": "https://example.com/card"}}},
++	} {
++		d := load(t, "simple")
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, adaptiveFixture("200", nodes...))
++		if err := d.ForWrite().Validate(); err != nil {
++			t.Fatalf("valid adaptive grid refused: %v", err)
++		}
++		raw, err := json.Marshal(d.ForWrite())
++		if err != nil {
++			t.Fatal(err)
++		}
++		var reopened Document
++		if err := json.Unmarshal(raw, &reopened); err != nil {
++			t.Fatal(err)
++		}
++		n := reopened.Pages[0].Nodes[len(reopened.Pages[0].Nodes)-1]
++		if !reflect.DeepEqual(n.Children, nodes) || n.Prop("gridMinCardWidth") != "200" {
++			t.Fatalf("reopen changed width or ordered children: %#v", n)
++		}
++	}
++}
++
++func TestAdaptiveGridRejectsInvalidWidthAndCompetingLayout(t *testing.T) {
++	for _, tc := range []struct {
++		props map[string]string
++		cause string
++	}{
++		{map[string]string{"layout": "adaptive-grid"}, "whole number from 160 to 480"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "159"}, "whole number from 160 to 480"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "481"}, "whole number from 160 to 480"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "0200"}, "whole number from 160 to 480"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "200;display:none"}, "whole number from 160 to 480"},
++		{map[string]string{"layout": "row", "gridMinCardWidth": "240"}, "belongs only to an adaptive grid"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "200", "imageTextLayout": "behind"}, "cannot combine"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "200", "gridFollowParentColumns": "true"}, "belongs only to a grid"},
++		{map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "200", "gridColumns": "3", "gridRows": "2"}, "belong only to a grid"},
++	} {
++		d := load(t, "simple")
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup, Props: tc.props})
++		err := d.ForWrite().Validate()
++		if err == nil || !strings.Contains(err.Error(), tc.cause) {
++			t.Errorf("invalid adaptive grid %v: want %q, got %v", tc.props, tc.cause, err)
++		}
++	}
++}
++
++func TestAdaptiveGridProtectsMixedDocumentsAndPublishedProjection(t *testing.T) {
++	for _, adaptiveFirst := range []bool{false, true} {
++		d := load(t, "simple")
++		unchanged := d.ForWrite().Schema
++		fixed := Node{Type: NodeSeparator, Props: map[string]string{"dividerKind": "line", "dividerStyle": "dashed", "dividerFixedColor": "#2c3c76"}}
++		a := adaptiveFixture("480")
++		mixed := []Node{fixed, a}
++		if adaptiveFirst {
++			mixed[0], mixed[1] = mixed[1], mixed[0]
++		}
++		d.Pages[0].Nodes = append(d.Pages[0].Nodes, mixed...)
++		if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "adaptive grid requires schema 18") {
++			t.Fatalf("old document did not reject adaptive grid clearly: %v", err)
++		}
++		d = d.ForWrite()
++		if d.Schema != 18 || d.Validate() != nil || d.PublishedDesign().Schema != 18 {
++			t.Fatalf("mixed document has the wrong saved or public schema: %d, %d, %v", d.Schema, d.PublishedDesign().Schema, d.Validate())
++		}
++		d.Pages[0].Nodes = d.Pages[0].Nodes[:len(d.Pages[0].Nodes)-2]
++		if d.ForWrite().Schema != 18 || d.PublishedDesign().Schema != unchanged {
++			t.Fatal("removing adaptive and fixed features changed a saved floor or did not refresh the public floor")
++		}
++		d.Schema = 99
++		if d.ForWrite().Schema != 99 || d.PublishedDesign().Schema != 99 || d.CheckReadableSchema() == nil {
++			t.Fatal("future schema was normalized or accepted")
++		}
++	}
++}
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 923327e..7edb6f9 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -59,7 +59,10 @@ const PublishedPageListSchemaVersion = 16
+ // FixedDividerColorSchemaVersion protects authored literal divider colours.
+ const FixedDividerColorSchemaVersion = 17
+ 
+-const MaxReadableSchemaVersion = FixedDividerColorSchemaVersion
++// AdaptiveGridSchemaVersion protects responsive adaptive card grids.
++const AdaptiveGridSchemaVersion = 18
++
++const MaxReadableSchemaVersion = AdaptiveGridSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -94,7 +97,7 @@ func (d Document) PublishedDesign() Document {
+ 	d.EditorTray = nil
+ 	d.ListStyles = nil
+ 	d.ListStyleDefaults = nil
+-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion {
++	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion {
+ 		d.Schema = d.protectedSchema(SchemaVersion, false)
+ 	} else if d.Schema == EditorTraySchemaVersion {
+ 		d.Schema = SchemaVersion
+@@ -121,16 +124,20 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 		found = max(found, EditorTraySchemaVersion)
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
+-		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
+-			found = FixedDividerColorSchemaVersion
++		if n.adaptiveGrid() {
++			found = AdaptiveGridSchemaVersion
+ 			return true
+ 		}
++		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
++			found = max(found, FixedDividerColorSchemaVersion)
++			return false
++		}
+ 		if n.Type == NodePublishedPageList {
+ 			found = max(found, PublishedPageListSchemaVersion)
+ 			return false
+ 		}
+ 		if found >= PDFDownloadSchemaVersion {
+-			// No other public node raises the floor past PDF.
++			// Higher versioned public nodes are handled above.
+ 			return false
+ 		}
+ 		_, rich := n.ListItemDetails()
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index c6d4947..0694dda 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -386,6 +386,7 @@ func (v *validator) node(path string, n Node, sc scope) {
+ 	switch n.Type {
+ 	case NodeGroup:
+ 		v.grid(path, n)
++		v.adaptiveGrid(path, n)
+ 		if n.Prop("galleryLayout") != "" {
+ 			category, _ := n.SectionLayout()
+ 			if category != "gallery" {
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index a857162..53b8bdc 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -113,7 +113,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
+ 
+ // Vocabulary is the complete set of node types in schema 1.
+ var Vocabulary = map[NodeType]Spec{
+-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
++	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
+ 		"imageTextLayout":         imageTextLayouts,
+ 		"imageTextTreatment":      imageTextBehindOptions["imageTextTreatment"],
+ 		"imageTextOpacity":        imageTextBehindOptions["imageTextOpacity"],
+@@ -127,7 +127,7 @@ var Vocabulary = map[NodeType]Spec{
+ 		"imageTextBleed":          {"", "true"},
+ 		"imageTextRole":           {"", "media", "copy"},
+ 		"tag":                     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
+-		"layout":                  {"", "stack", "row", "constrained", "grid", "wrap"},
++		"layout":                  {"", "stack", "row", "constrained", "grid", "adaptive-grid", "wrap"},
+ 		"gridCell":                {"", "true"},
+ 		"gridFollowParentColumns": {"", "true"},
+ 		"justify":                 {"", "start", "center", "end", "space-between"},
+diff --git a/tests/targetcoverage/adaptive_grid_test.go b/tests/targetcoverage/adaptive_grid_test.go
+new file mode 100644
+index 0000000..33879e0
+--- /dev/null
++++ b/tests/targetcoverage/adaptive_grid_test.go
+@@ -0,0 +1,68 @@
++package targetcoverage
++
++import (
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++func TestAdaptiveGridKeepsSourceOrderThroughSupportedTargets(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		id := target.Info().ID
++		t.Run(id, func(t *testing.T) {
++			src := source(t)
++			src.Design.Pages[0].Nodes = []design.Node{{Type: design.NodeGroup,
++				Props: map[string]string{"layout": "adaptive-grid", "gridMinCardWidth": "200", "gap": "24px", "anchor": "card-grid"},
++				Children: []design.Node{
++					{Type: design.NodeParagraph, Props: map[string]string{"text": "Adaptive authored first"}},
++					{Type: design.NodeButton, Props: map[string]string{"text": "Adaptive authored last", "url": "https://example.com/adaptive"}},
++				},
++			}}
++			d := src.Design.ForWrite()
++			src.Design = &d
++			got := compile(t, target, src)
++			if id == "drupal" {
++				for name, bytes := range got.files {
++					if strings.Contains(string(bytes), "Adaptive authored first") {
++						t.Errorf("theme-only output contains authored card: %s", name)
++					}
++				}
++				for _, issue := range target.Compatibility(src) {
++					if issue.Path == "page:home/0" && issue.Code == "adaptive-grid-theme-only" && issue.Disposition == "omitted" {
++						return
++					}
++				}
++				t.Fatal("missing adaptive grid omission")
++			}
++			out := compiledPage(t, target, got, src.Slug)
++			first, last := strings.Index(out, "Adaptive authored first"), strings.Index(out, "Adaptive authored last")
++			if first < 0 || last <= first || !strings.Contains(out, "https://example.com/adaptive") {
++				t.Fatal("target lost authored source order or link")
++			}
++			if isWordPressGridTarget(id) {
++				for _, text := range []string{`<!-- wp:group`, `"autoFit":true`, `"minimumColumnWidth":"200px"`, `"type":"grid"`, `<!-- wp:paragraph`, `<!-- wp:button`} {
++					if !strings.Contains(out, text) {
++						t.Errorf("missing native block field %s", text)
++					}
++				}
++				return
++			}
++			if id != "html" {
++				t.Fatalf("unreviewed target %q", id)
++			}
++			if !strings.Contains(out, "is-adaptive-grid") || !strings.Contains(out, "--studiora-card-min:200px") {
++				t.Fatal("missing typed static card grid")
++			}
++			for name, bytes := range got.files {
++				if strings.HasSuffix(name, ".css") && strings.Contains(string(bytes), "repeat(auto-fit, minmax(min(100%, var(--studiora-card-min)), 1fr))") {
++					if strings.Contains(string(bytes), "display: block;\n  --gap: 24px") {
++						t.Fatal("generic layout overwrote adaptive grid display")
++					}
++					return
++				}
++			}
++			t.Fatal("missing actual static adaptive-grid CSS")
++		})
++	}
++}
