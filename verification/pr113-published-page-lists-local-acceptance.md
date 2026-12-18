@@ -1,0 +1,7 @@
+# DEV-LST-17 / draft PR #113 exact local acceptance
+
+On December 18, 2026, source **75703bafcd841730d2b06b2979061d5120ef0f1d** with sole parent **d1af74da92d260d91ed667a53deb2b8b88b0bb91** was independently fetched. Actual GitHub transient **2361c2b7690a60c02cc12d36f71238b2a21a7d98** was independently fetched with ordered parents main/source and both trees exactly **f872b8f795aa8ccc78f113523dc37d077598f844**. No ordinary competing open PR; #17/#43/#46/#60 untouched. Both main/head lack CODEOWNERS. Draft only, no reviewer requested, no merge or binary.
+
+Full exact cold Chromium 158 passed **219 ordinary and two strict** in 357.01s, with 18.5/22.6/0 ms Inspector peak and 675 ms 1000-page navigation. Bilingual authoring, protected schema-16 close/recovery/explicit Save, bilingual divider search, header/footer and video hero, and opt-in list defaults each have positive logs. WPE 2405 Debian13 focused actual bilingual scenario passed. All 392 Vitest, full server Go and exact Bun frozen production/startup 179,974/180,000 JS gzip and CSS12,224 passed. Earlier insert candidate and fixture errors are not being used as accepted evidence. No literal Windows/Linux final install or manual M1.
+
+Hosted exact source and true PR normal gates, Drupal, actual native and release are still required. First published-pages collection is Canvas+Static, with native semantic lists. No WordPress/WooCommerce/Drupal output or dynamic synchronization claimed; these targets report an omission. The independent route audit is preliminary, not a scope extension or implemented proof.
