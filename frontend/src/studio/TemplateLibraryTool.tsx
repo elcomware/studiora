@@ -1,22 +1,28 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
 import type { Doc } from "./doc";
 import { applyPageLayout, pageLayoutChoices, type LayoutCopyLabels } from "./pageLayouts";
 import { TemplateGallery, type TemplateGalleryChoice } from "./TemplateGallery";
+import { PageSectionKitTool, pageKitCopy } from "./PageSectionKitTool";
 
 const noSelection = () => {};
+
+function TemplateCanvas({ doc, pageId, projectId, viewport }: {
+  doc: Doc; pageId: string; projectId: string; viewport: "desktop" | "mobile";
+}) {
+  return <div className="template-live-canvas">
+    <Canvas projectID={projectId} previewOnly design={doc} pageId={pageId}
+      view="" selected="" issuePaths={[]} width={viewport === "mobile" ? 390 : 1280} onSelect={noSelection} />
+  </div>;
+}
 
 function ActualPagePreview({ doc, pageId, projectId, choiceId, labels, viewport }: {
   doc: Doc; pageId: string; projectId: string; choiceId: string; labels: LayoutCopyLabels;
   viewport: "desktop" | "mobile";
 }) {
   const preview = useMemo(() => applyPageLayout(doc, pageId, choiceId, labels), [doc, pageId, choiceId, labels]);
-  if (!preview) return null;
-  return <div className="template-live-canvas">
-    <Canvas projectID={projectId} previewOnly design={preview.doc} pageId={pageId}
-      view="" selected="" issuePaths={[]} width={viewport === "mobile" ? 390 : 1280} onSelect={noSelection} />
-  </div>;
+  return preview ? <TemplateCanvas doc={preview.doc} pageId={pageId} projectId={projectId} viewport={viewport} /> : null;
 }
 
 export default function TemplateLibraryTool(props: {
@@ -27,7 +33,9 @@ export default function TemplateLibraryTool(props: {
   onApply: (doc: Doc) => void;
   onBack: () => void;
 }) {
-  const { text } = useText();
+  const { text, locale } = useText();
+  const [showKits, setShowKits] = useState(false);
+  const copy = pageKitCopy[locale];
   const { doc, projectId, pageId } = props;
   const labels = useMemo(() => ({
     landing: { name: text("templateGallery.landingName"), description: text("templateGallery.landingHint") },
@@ -45,13 +53,20 @@ export default function TemplateLibraryTool(props: {
     <ActualPagePreview doc={doc} pageId={pageId} projectId={projectId}
       choiceId={choice.id} labels={labels} viewport={viewport} />
   ) : undefined;
-  return (
-    <TemplateGallery choices={choices} parts={parts} pageName={page?.title}
+  return (<>
+    {page && <div className="template-gallery-devices template-gallery-heading" role="group" aria-label={copy.views}>
+      <button type="button" aria-pressed={!showKits} onClick={() => setShowKits(false)}>{copy.layouts}</button>
+      <button type="button" aria-pressed={showKits} onClick={() => setShowKits(true)}>{copy.kits}</button>
+    </div>}
+    {page && showKits ? <PageSectionKitTool doc={doc} page={page} latestDoc={props.latestDoc}
+      onApply={props.onApply} renderPreview={(design, viewport) =>
+        <TemplateCanvas doc={design} pageId={pageId} projectId={projectId} viewport={viewport} />
+      } /> : <TemplateGallery choices={choices} parts={parts} pageName={page?.title}
       onBack={props.onBack} renderPreview={renderPreview} onApply={(id) => {
         const latest = props.latestDoc();
         const result = latest && applyPageLayout(latest, pageId, id, labels);
         if (result) props.onApply(result.doc);
       }}
-    />
-  );
+    />}
+  </>);
 }

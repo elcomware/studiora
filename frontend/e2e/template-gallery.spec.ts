@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test("previews real content in optional layouts and copies one only to the current page", async ({ page }) => {
   await page.goto("/");
@@ -51,4 +52,87 @@ test("previews real content in optional layouts and copies one only to the curre
   await page.reload();
   await expect(canvas.getByRole("complementary", { name: "Sidebar", exact: true })).toBeVisible();
   await expect(contentHeading).toBeVisible();
+});
+
+test("checks only wanted sections in a page kit, previews safely and makes one reversible edit", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 760 });
+  await page.goto("/");
+  await createProject(page, "Optional page sections");
+  const live = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  const dialog = page.getByRole("dialog", { name: "Template gallery" });
+  const open = async () => {
+    await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
+    await clickRibbonCommand(page, "template-gallery", "Structure");
+    await dialog.getByRole("button", { name: "Section kits", exact: true }).click();
+  };
+  const selectOnlyContact = async () => {
+    await dialog.getByLabel("Page kit", { exact: true }).selectOption("contact");
+    const hero = dialog.getByRole("checkbox", { name: "Hero", exact: true });
+    await hero.focus();
+    await hero.press("Space");
+    await expect(hero).not.toBeChecked();
+    await dialog.getByRole("checkbox", { name: "FAQ", exact: true }).uncheck();
+  };
+
+  await expect(live.getByRole("heading", { name: "What we do" })).toBeVisible();
+  const contact = live.getByRole("heading", { name: "Get in touch", exact: true });
+  const placeholder = live.getByRole("heading", { name: "Introduce your work", exact: true });
+  await expect(contact).toHaveCount(0);
+  await open();
+  await selectOnlyContact();
+  await dialog.getByRole("checkbox", { name: "Contact", exact: true }).uncheck();
+  const add = dialog.getByRole("button", { name: "Add selected sections", exact: true });
+  await expect(add).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Contact", exact: true }).check();
+  await dialog.getByRole("button", { name: "Preview actual page", exact: true }).click();
+  await dialog.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(dialog.locator("iframe.template-preview-frame")).toHaveCSS("width", "390px");
+  await expect(dialog.frameLocator("iframe.template-preview-frame").getByRole("heading", { name: "Get in touch", exact: true })).toBeVisible();
+  await expect(contact).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(contact).toHaveCount(0);
+
+  await open();
+  await selectOnlyContact();
+  await add.click();
+  await expect(dialog).toBeHidden();
+  await expect(contact).toBeVisible();
+  await expect(placeholder).toHaveCount(0);
+  await expect(live.getByRole("heading", { name: "What we do" })).toBeVisible();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(contact).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(contact).toBeVisible();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(contact).toBeVisible();
+  await page.getByRole("complementary", { name: "Outline", exact: true }).getByRole("button", { name: "About", exact: true }).click();
+  await expect(contact).toHaveCount(0);
+});
+
+test("lists page kits in French without changing the page language", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 760 });
+  await page.goto("/");
+  await createProject(page, "Kits page bilingue");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
+  const command = page.locator('[data-command="template-gallery"]');
+  if (!await command.isVisible()) {
+    const structure = page.getByRole("button", { name: "Structure", exact: true });
+    if (!await structure.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).click();
+    await structure.click();
+  }
+  await command.click();
+  const dialog = page.getByRole("dialog", { name: "Galerie de modèles" });
+  await dialog.getByRole("button", { name: "Kits de sections", exact: true }).click();
+  await dialog.getByLabel("Kit de page", { exact: true }).selectOption("article");
+  await expect(dialog.getByRole("checkbox", { name: "Image et texte", exact: true })).toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Ajouter les sections cochées", exact: true })).toBeEnabled();
+  await expect(page.locator("iframe.canvas:not(.template-preview-frame)").contentFrame().locator("html")).toHaveAttribute("lang", "en");
 });
