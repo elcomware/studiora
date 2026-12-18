@@ -57,3 +57,42 @@ test("ranks exact ribbon commands and requires intentional selection of a typo s
   await expect(page.getByRole("dialog", { name: "Site colours" })).toBeVisible();
   console.log("Finder key-to-focus ms across six openings in a saved 1000-page project:", ms);
 });
+
+test("keeps the localized reason in the finder when a command cannot run", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 740 });
+  await page.goto("/");
+  await createProject(page, "Finder unavailable state");
+
+  const check = async (find: string, command: string, reason: string, general: string, asPointer = false) => {
+    const original = page.getByRole("tab", { name: general, exact: true });
+    await expect(original).toHaveAttribute("aria-selected", "true");
+    await original.focus();
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: find, exact: true });
+    const input = dialog.getByRole("searchbox");
+    await input.fill(command);
+    const result = dialog.getByRole("option").filter({ hasText: reason });
+    await expect(result).toBeVisible();
+    await expect(result).toHaveAttribute("aria-selected", "true");
+    if (asPointer) {
+      const location = (await result.boundingBox())!;
+      await page.mouse.click(location.x + location.width / 2, location.y + location.height / 2);
+    } else {
+      await input.press("Enter");
+    }
+    await expect(dialog).toBeVisible({ timeout: 1800 });
+    await expect(result).toHaveAttribute("aria-disabled", "true");
+    await expect(result).toHaveAttribute("aria-selected", "true");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue(command);
+    await expect(original).toHaveAttribute("aria-selected", "true");
+    await input.press("Escape");
+    await expect(original).toBeFocused();
+  };
+  await check("Find a command", "Clear guides", "No guides to clear", "General");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
+  await check("Rechercher une commande", "Clear guides", "Aucun repère à supprimer", "Général", true);
+});

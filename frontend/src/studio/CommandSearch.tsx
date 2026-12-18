@@ -49,8 +49,12 @@ export default function CommandSearch(props: {
   const choose = (i: number) => {
     const hit = hits[i];
     if (!hit) return;
+    if (hit.c.disabled || hit.c.unavailable) {
+      setCursor(i);
+      return;
+    }
     props.onReveal(hit.tab.id);
-    if (hit.c.run && !hit.c.disabled) hit.c.run();
+    hit.c.run?.();
     props.onClose();
   };
 
@@ -88,6 +92,7 @@ export default function CommandSearch(props: {
                 id={`${resultsId}-${i}`}
                 role="option"
                 aria-selected={i === active}
+                aria-disabled={!!(c.disabled || c.unavailable) || undefined}
                 aria-description={props.description(c)}
                 title={props.description(c)}
                 onMouseDown={(e) => {
