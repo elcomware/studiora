@@ -1,0 +1,180 @@
+package design
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// Scratch planning probe; not a persisted schema or source product feature.
+type probeLineAppearance struct{ Style, Thickness, Token, Fixed string }
+
+type sharedLineProbePlan struct {
+	id            string
+	before, after probeLineAppearance
+	uses          map[string][32]byte
+}
+
+func probeValidAppearance(t Tokens, a probeLineAppearance) bool {
+	if !slices.Contains(dividerStyles, a.Style) || (a.Token != "" && a.Fixed != "") {
+		return false
+	}
+	if a.Token != "" {
+		if _, ok := t.Color(a.Token); !ok {
+			return false
+		}
+	}
+	if a.Fixed != "" && !ValidDividerColor(a.Fixed) {
+		return false
+	}
+	return a.Thickness == "" || t.checkStyle("borderWidth", StyleProps["borderWidth"], a.Thickness) == ""
+}
+
+func probeMatchesLine(n Node, before probeLineAppearance) bool {
+	if n.Type != NodeSeparator || n.Prop("dividerKind") != "line" || len(n.Children) != 0 {
+		return false
+	}
+	if (probeLineAppearance{n.Prop("dividerStyle"), n.Prop("borderWidth"), n.Prop("color"), n.Prop("dividerFixedColor")}) != before {
+		return false
+	}
+	for key, val := range n.Props {
+		if val == "" {
+			continue
+		}
+		base, _, responsive := strings.Cut(key, "@")
+		if base == "borderColor" || base == "advancedCss" ||
+			(responsive && slices.Contains([]string{"dividerStyle", "borderWidth", "dividerFixedColor", "color"}, base)) {
+			return false
+		}
+	}
+	return true
+}
+
+var errSharedLineProbe = errors.New("shared divider style or one of its linked placements changed")
+
+func planSharedLineProbe(d Document, id string, before, after probeLineAppearance) (sharedLineProbePlan, error) {
+	p := sharedLineProbePlan{id: id, before: before, after: after, uses: make(map[string][32]byte)}
+	if !slugRe.MatchString(id) || !probeValidAppearance(d.Tokens, before) || !probeValidAppearance(d.Tokens, after) {
+		return sharedLineProbePlan{}, errSharedLineProbe
+	}
+	valid := true
+	probeWalkDocument(d, func(path string, n Node) (Node, bool) {
+		if n.Prop("dividerStyleRef") != id {
+			return n, false
+		}
+		if !probeMatchesLine(n, before) {
+			valid = false
+			return n, false
+		}
+		bytes, err := json.Marshal(n)
+		if err != nil {
+			valid = false
+			return n, false
+		}
+		p.uses[path] = sha256.Sum256(bytes)
+		return n, false
+	})
+	if !valid {
+		return sharedLineProbePlan{}, errSharedLineProbe
+	}
+	return p, nil
+}
+
+func applySharedLineProbe(d Document, p sharedLineProbePlan) (Document, error) {
+	current, err := planSharedLineProbe(d, p.id, p.before, p.after)
+	if err != nil || !maps.Equal(current.uses, p.uses) {
+		return d, errSharedLineProbe
+	}
+	next := probeWalkDocument(d, func(path string, n Node) (Node, bool) {
+		if _, ok := p.uses[path]; !ok {
+			return n, false
+		}
+		n.Props = maps.Clone(n.Props)
+		for key, value := range map[string]string{"dividerStyle": p.after.Style, "borderWidth": p.after.Thickness,
+			"color": p.after.Token, "dividerFixedColor": p.after.Fixed} {
+			if value == "" {
+				delete(n.Props, key)
+			} else {
+				n.Props[key] = value
+			}
+		}
+		return n, true
+	})
+	return next, nil
+}
+
+func probeWalkDocument(d Document, visit func(string, Node) (Node, bool)) Document {
+	var walk func(string, []Node) ([]Node, bool)
+	walk = func(scope string, nodes []Node) ([]Node, bool) {
+		var copied []Node
+		for i, n := range nodes {
+			path := fmt.Sprintf("%s/%d", scope, i)
+			updated, changed := visit(path, n)
+			children, changedChildren := walk(path, updated.Children)
+			if changed || changedChildren {
+				if copied == nil {
+					copied = slices.Clone(nodes)
+				}
+				updated.Children = children
+				copied[i] = updated
+			}
+		}
+		if copied == nil {
+			return nodes, false
+		}
+		return copied, true
+	}
+	pages, parts, templates, held := false, false, false, false
+	for i, root := range d.Pages {
+		if updated, ok := walk("page:"+root.ID, root.Nodes); ok {
+			if !pages {
+				d.Pages = slices.Clone(d.Pages)
+				pages = true
+			}
+			d.Pages[i].Nodes = updated
+		}
+	}
+	for i, root := range d.Parts {
+		if updated, ok := walk("part:"+root.ID, root.Nodes); ok {
+			if !parts {
+				d.Parts = slices.Clone(d.Parts)
+				parts = true
+			}
+			d.Parts[i].Nodes = updated
+		}
+	}
+	for i, root := range d.Templates {
+		if updated, ok := walk("template:"+root.ID, root.Nodes); ok {
+			if !templates {
+				d.Templates = slices.Clone(d.Templates)
+				templates = true
+			}
+			d.Templates[i].Nodes = updated
+		}
+	}
+	for i, root := range d.EditorTray {
+		if updated, ok := walk("held:"+root.ID, []Node{root.Body}); ok {
+			if !held {
+				d.EditorTray = slices.Clone(d.EditorTray)
+				held = true
+			}
+			d.EditorTray[i].Body = updated[0]
+		}
+	}
+	return d
+}
+
+func probeStripLineReferences(d Document) Document {
+	return probeWalkDocument(d, func(_ string, n Node) (Node, bool) {
+		if n.Prop("dividerStyleRef") == "" {
+			return n, false
+		}
+		n.Props = maps.Clone(n.Props)
+		delete(n.Props, "dividerStyleRef")
+		return n, true
+	})
+}
