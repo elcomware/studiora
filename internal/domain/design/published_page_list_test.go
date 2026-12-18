@@ -42,8 +42,8 @@ func TestPublishedPageListSchemaAndScopedPersistence(t *testing.T) {
 	if err := d.ForWrite().Validate(); err == nil || !strings.Contains(err.Error(), "only in page content") {
 		t.Fatalf("shared part accepted: %v", err)
 	}
-	up.Schema = 17
-	if up.CheckReadableSchema() == nil || up.ForWrite().Schema != 17 {
+	up.Schema = MaxReadableSchemaVersion + 1
+	if up.CheckReadableSchema() == nil || up.ForWrite().Schema != up.Schema {
 		t.Fatal("future document must be refused without downgrading")
 	}
 }

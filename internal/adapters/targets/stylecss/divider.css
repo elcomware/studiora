@@ -1,5 +1,5 @@
 .studiora-divider { --divider-rule: solid; --divider-thickness: 2px; color: inherit; opacity: 1; box-sizing: border-box; }
-hr.studiora-divider { border: 0; border-block-start: var(--divider-thickness) var(--divider-rule) currentColor; height: 0; width: 58%; max-width: 100%; margin-block: 1em; }
+hr.studiora-divider { border: 0; border-block-start: var(--divider-thickness) var(--divider-rule) var(--divider-fixed-color,currentColor); height: 0; width: 58%; max-width: 100%; margin-block: 1em; }
 .studiora-divider.divider-align-start { margin-inline: 0 auto; }
 .studiora-divider.divider-align-center { margin-inline: auto; }
 .studiora-divider.divider-align-end { margin-inline: auto 0; }
@@ -8,7 +8,7 @@ hr.studiora-divider { border: 0; border-block-start: var(--divider-thickness) va
 .studiora-divider:is([data-divider-style="double"],.divider-style-double) { --divider-rule: double; --divider-thickness: 4px; }
 .studiora-divider:is([data-divider-style="groove"],.divider-style-groove) { --divider-rule: groove; --divider-thickness: 4px; }
 /* Paint through the transparent rule without overriding an authored width. */
-hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: transparent; background: linear-gradient(90deg, transparent,currentColor,transparent); }
+hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: transparent; background: linear-gradient(90deg, transparent,var(--divider-fixed-color,currentColor),transparent); }
 @media (forced-colors: active) {
   hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: CanvasText; background: none; }
 }

@@ -19,7 +19,7 @@ func (v *validator) checkDivider(path string, n Node) {
 		"dividerShape": kind == "shape", "dividerOrnament": kind == "decorative",
 		"dividerText": kind == "text", "dividerIcon": kind == "icon", "dividerImage": kind == "image",
 		"dividerGap":   kind == "text" || kind == "icon" || kind == "image",
-		"dividerAlign": kind != "", "dividerTopic": kind != "",
+		"dividerAlign": kind != "", "dividerTopic": kind != "", "dividerFixedColor": kind == "line",
 	}
 	for _, prop := range SortedKeys(n.Props) {
 		if allowed, relevant := applies[prop]; relevant && !allowed && n.Prop(prop) != "" {
@@ -50,12 +50,23 @@ func (v *validator) checkDivider(path string, n Node) {
 			v.add(path, "%s divider needs a %s value", kind, prop)
 		}
 	}
+	if color := n.Prop("dividerFixedColor"); color != "" {
+		if v.doc.Schema < FixedDividerColorSchemaVersion {
+			v.add(path, "fixed divider colour requires schema %d", FixedDividerColorSchemaVersion)
+		}
+		if !ValidDividerColor(color) {
+			v.add(path, "dividerFixedColor must contain six hexadecimal digits with a leading #")
+		}
+	}
 	if gap := n.Prop("dividerGap"); gap != "" {
 		if reason := v.doc.Tokens.checkStyle("dividerGap", StyleProp{Kind: KindSpacing}, gap); reason != "" {
 			v.add(path, "%s", reason)
 		}
 	}
 }
+
+// ValidDividerColor checks an opaque literal, not a palette slug or a CSS expression.
+func ValidDividerColor(value string) bool { return hexRe.MatchString(value) }
 
 // DividerRecipe is true only for new configured separators and gallery
 // spacers. Plain and legacy wave separators retain their exact representation.

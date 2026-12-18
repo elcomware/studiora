@@ -89,6 +89,7 @@ export function retainDividerStyle(next: DNode, original?: DNode): DNode {
   if (next.type === "separator" && original.type === "separator") {
     const hasCenter = (kind: string | undefined) => kind === "icon" || kind === "text" || kind === "image";
     if (next.props?.dividerKind && original.props?.dividerKind) later.push("dividerAlign");
+    if (next.props?.dividerKind === "line" && original.props?.dividerKind === "line") later.push("dividerFixedColor");
     if (hasCenter(next.props?.dividerKind) && hasCenter(original.props?.dividerKind)) later.push("dividerGap");
   }
   if (next.type === "spacer" && original.type === "spacer") {

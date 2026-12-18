@@ -88,7 +88,12 @@ nodes keep their old behavior. An authored Separator can opt into
 `dividerKind` (line, text, icon, image, shape, decorative) using the
 matching typed style/content options; mixing incompatible center values
 is rejected. Line styles are solid, dashed, dotted, double, groove and
-fade. A built-in icon or named local raster can occupy the center, with a
+fade. A line can hold an explicit opaque `dividerFixedColor` (`#RRGGBB`),
+independent of site palette changes. Only authoring the optional value raises
+the stored document to schema 17; old builds must not reopen that saved copy.
+The generated Static and WordPress/WooCommerce theme styles use the fixed value
+without replacing the native Separator. A built-in icon or named local raster
+can occupy the center, with a
 spacing token or CSS length gap and logical start/center/end alignment.
 Edge shapes use neighboring authored background tokens where present.
 New divider recipes are decorative unless `dividerTopic: "true"` makes

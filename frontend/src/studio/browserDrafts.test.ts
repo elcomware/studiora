@@ -47,6 +47,20 @@ it("recovers supported versioned drafts without deleting future or malformed dat
 });
 
 
+it("recovers schema 17 with the authored divider colour and leaves newer bytes alone", () => {
+  const storage = memory();
+  const prefix = draftPrefix("/one", "fixed-divider");
+  const doc: Doc = { ...design, schema: 17, pages: [{
+    id: "home", slug: "home", title: "Home", status: "publish",
+    nodes: [{ type: "separator", props: { dividerKind: "line", dividerFixedColor: "#2c3c76" } }],
+  }] };
+  writeBrowserDraft(storage, prefix + "current", doc);
+  writeBrowserDraft(storage, prefix + "future", { ...doc, schema: 18 });
+  const future = storage.getItem(prefix + "future");
+  expect(readBrowserDrafts(storage, prefix).map(draft => [draft.key, draft.doc])).toEqual([[prefix + "current", doc]]);
+  expect(storage.getItem(prefix + "future")).toBe(future);
+});
+
 it("matches the Go readable schema ceiling", () => {
   const symbol = /^const MaxReadableSchemaVersion = (\w+)$/m.exec(protectedSchemas)?.[1];
   expect(symbol).toBeTruthy();

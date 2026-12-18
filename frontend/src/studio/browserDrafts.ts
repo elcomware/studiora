@@ -2,7 +2,7 @@ import type { Doc } from "./doc";
 
 export type BrowserDraft = { key: string; at: number; doc: Doc };
 // Mirrors Go's MaxReadableSchemaVersion; future records remain in storage.
-export const maxReadableDraftSchema = 16;
+export const maxReadableDraftSchema = 17;
 type Journal = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
 
 export const draftPrefix = (dir: string, project: string): string =>

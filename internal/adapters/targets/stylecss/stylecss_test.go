@@ -222,3 +222,22 @@ func TestFixedContainerHeightDisablesOnlyTheEditorEmptyHint(t *testing.T) {
 		}
 	}
 }
+
+func TestFixedDividerLineColorIsIndependentAndScoped(t *testing.T) {
+	n := design.Node{Type: design.NodeSeparator, Props: map[string]string{"dividerKind": "line", "dividerFixedColor": "#2c3c76"}}
+	if Class(n) == "" || Props(n)["dividerFixedColor"] != "#2c3c76" {
+		t.Fatal("fixed colour must travel with the authored style class")
+	}
+	got := strings.Join(opts.Declarations(tokens, n.Type, Props(n)), ";")
+	if !strings.Contains(got, "--divider-fixed-color: #2c3c76") {
+		t.Fatalf("no independent fixed CSS value: %s", got)
+	}
+	for _, v := range []string{"var(--x)", "#123456; color:red"} {
+		if got := opts.Declarations(tokens, n.Type, map[string]string{"dividerFixedColor": v}); len(got) != 0 {
+			t.Fatalf("unsafe style emitted %v", got)
+		}
+	}
+	if got := opts.Declarations(tokens, design.NodeParagraph, Props(n)); len(got) != 0 {
+		t.Fatalf("divider style leaked to paragraph %v", got)
+	}
+}
