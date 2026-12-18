@@ -1,4 +1,4 @@
-# Project format (manifest schema 2, design schemas 1–18)
+# Project format (manifest schema 2, design schemas 1–19)
 
 A Studiora project is a plain folder. The user owns everything outside
 `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
@@ -133,6 +133,15 @@ WordPress and WooCommerce export an editable native Grid Group; older core
 versions may leave empty tracks instead of expanding sparse rows. Drupal's
 theme-only export does not install this grid or its cards. Older documents
 that do not use this layout are not upgraded.
+
+A shared line divider style stores its private `dividerStyles` catalogue
+entry and a stable `dividerStyleRef` on linked line nodes (schema 19).
+Each link retains ordinary resolved appearance for the line pattern,
+thickness and its palette or literal colour. Width, anchors, spacing,
+alignment and meaningful topic-break semantics remain local. Published
+projections remove the reference and catalogue without changing the
+resolved divider. Unresolved, conflicting or incompatible references
+are not silently repaired by a save.
 
 ### Kept design versions
 

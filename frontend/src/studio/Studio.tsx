@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { askConfirm, askText } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
 import { previewStyleDevice, type InspectorView } from "./styles";
-import { copyNode, readClipboard } from "./clipboard";
+import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
@@ -1057,7 +1057,7 @@ export function Studio(props: StudioProps) {
   const copySelection = useCallback(() => {
     const n = doc && selected ? getNode(doc, selected) : undefined;
     if (!n) return;
-    copyNode(n);
+    copyNode(n, undefined, doc?.tokens.colors);
     setClip(readClipboard());
   }, [doc, selected]);
   const pasteClipboard = useCallback(() => {
@@ -1076,7 +1076,7 @@ export function Studio(props: StudioProps) {
     if (!n) return;
     try {
       const { saveLibrarySelection } = await import("./saveLibrarySelection");
-      await saveLibrarySelection(props.dir, n, text, setMessage);
+      await saveLibrarySelection(props.dir, portableDividerCopy(n,doc?.tokens.colors), text, setMessage);
     } catch (e) {
       setMessage(errorMessage(e));
     }
@@ -1917,7 +1917,15 @@ export function Studio(props: StudioProps) {
               }} />
               </Suspense>
             ) : tool.panel === "divider-gallery" ? (
-              <DividerGallery doc={canvasDesign ?? doc} existing={tool.dividerOriginal} onApply={node => {
+              <DividerGallery doc={canvasDesign ?? doc} existing={tool.dividerOriginal} onSharedApply={action => {
+                const latest = docRef.current, anchor = tool.anchor;
+                if (!latest || !anchor || tool.pageId !== page?.id) return false;
+                const next = action(latest,anchor);
+                if (!next) return false;
+                edit(next,anchor);
+                setTool(null);
+                return true;
+              }} onApply={node => {
                 const latest = docRef.current;
                 if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
                 const anchor = tool.anchor ?? "";

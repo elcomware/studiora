@@ -62,7 +62,10 @@ const FixedDividerColorSchemaVersion = 17
 // AdaptiveGridSchemaVersion protects responsive adaptive card grids.
 const AdaptiveGridSchemaVersion = 18
 
-const MaxReadableSchemaVersion = AdaptiveGridSchemaVersion
+// SharedDividerStyleSchemaVersion protects linked line appearance and its private catalog.
+const SharedDividerStyleSchemaVersion = 19
+
+const MaxReadableSchemaVersion = SharedDividerStyleSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -97,7 +100,11 @@ func (d Document) PublishedDesign() Document {
 	d.EditorTray = nil
 	d.ListStyles = nil
 	d.ListStyleDefaults = nil
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion {
+	d.DividerStyles = nil
+	if d.Schema == SharedDividerStyleSchemaVersion {
+		d = stripDividerStyleReferences(d)
+	}
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -114,6 +121,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	if found >= MaxReadableSchemaVersion {
 		return found
 	}
+	if private && len(d.DividerStyles) != 0 {
+		return SharedDividerStyleSchemaVersion
+	}
 	if private && !d.ListStyleDefaults.empty() {
 		found = max(found, ListStyleDefaultSchemaVersion)
 	}
@@ -124,9 +134,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
-		if n.adaptiveGrid() {
-			found = AdaptiveGridSchemaVersion
+		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
+			found = SharedDividerStyleSchemaVersion
 			return true
+		}
+		if n.adaptiveGrid() {
+			found = max(found, AdaptiveGridSchemaVersion)
+			return false
 		}
 		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
 			found = max(found, FixedDividerColorSchemaVersion)

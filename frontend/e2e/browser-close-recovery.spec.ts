@@ -269,3 +269,58 @@ test("recovers a fixed-colour project draft after an interrupted browser close",
   await expect(review).toHaveCount(0);
   expect((await read(reopened)).schema).toBe(17);
 });
+
+test("recovers a pending shared-divider style and both linked rules as one browser draft", async ({ page }) => {
+  await openBrowserProject(page, "Shared Divider Recovery");
+  const url=page.url(), dir=new URL(url).searchParams.get("studio"), context=page.context();
+  expect(dir).toBeTruthy();
+  const read=async (tab:Page)=>(await (await tab.request.post("/call/1548551897",{data:[dir]})).json()).design;
+  const gate=(tab:Page,block:boolean)=>tab.request.post("/__e2e__/save-gate",{data:{dir,block}});
+  const design=await read(page);
+  design.dividerStyles=[{id:"recovered-rule",name:"Original shared title",style:"dashed",thickness:"3px"}];
+  for(const anchor of ["recovered-a","recovered-b"]) design.pages[0].nodes.push({type:"separator",props:{
+    anchor,dividerKind:"line",dividerStyleRef:"recovered-rule",dividerStyle:"dashed",borderWidth:"3px",
+  }});
+  expect((await (await page.request.post("/call/2022586983",{data:[dir,design]})).json()).saved).toBe(true);
+  expect((await read(page)).schema).toBe(19);
+  await page.reload();
+  const canvas=page.frameLocator("iframe.canvas");
+  const first=canvas.locator("#recovered-a");
+  await expect(first).toHaveCSS("border-top-style","dashed");
+  const path=await first.getAttribute("data-studiora");
+  await page.locator(`[data-outline-path="${path}"]`).press("Enter");
+  await page.getByRole("tab",{name:"Elements",exact:true}).click();
+  await page.locator('[data-command="divider-gallery"]').press("Enter");
+  const gallery=page.getByRole("dialog",{name:"Dividers gallery",exact:true});
+  await expect(gallery.getByText("Linked placements: 2",{exact:true})).toBeVisible();
+  expect((await gate(page,true)).ok()).toBe(true);
+  await gallery.getByRole("textbox",{name:"Style name",exact:true}).fill("Recovered shared title");
+  await gallery.getByRole("combobox",{name:"Line style",exact:true}).selectOption("double");
+  await gallery.getByRole("button",{name:"Update linked dividers",exact:true}).press("Enter");
+  await expect(first).toHaveCSS("border-top-style","double");
+  page.once("dialog",dialog=>dialog.accept());
+  const closed=page.waitForEvent("close");
+  await page.close({runBeforeUnload:true});
+  await closed;
+
+  const reopened=await context.newPage();
+  await reopened.route("**/call/3966599026",route=>route.fulfill({json:{browser:true}}));
+  await reopened.goto(url);
+  const stored=async ()=>(await read(reopened)).dividerStyles[0];
+  expect(await stored()).toMatchObject({name:"Original shared title",style:"dashed"});
+  const review=reopened.getByRole("button",{name:"Review browser recovery drafts",exact:true});
+  await review.click({timeout:8000});
+  await reopened.getByRole("dialog",{name:"Browser recovery drafts"})
+    .getByRole("button",{name:"Open draft",exact:true}).click();
+  await expect(reopened.getByText("Recovered draft. Save to apply.",{exact:true})).toBeVisible();
+  const result=reopened.frameLocator("iframe.canvas");
+  for(const a of ["recovered-a","recovered-b"]) await expect(result.locator("#"+a)).toHaveCSS("border-top-style","double");
+  expect(await stored()).toMatchObject({name:"Original shared title",style:"dashed"});
+  expect((await gate(reopened,false)).ok()).toBe(true);
+  await reopened.keyboard.press("Control+s");
+  await expect(reopened.getByText("All changes saved",{exact:true})).toBeVisible();
+  await reopened.reload();
+  await expect(review).toHaveCount(0);
+  expect(await stored()).toMatchObject({name:"Recovered shared title",style:"double"});
+  for(const a of ["recovered-a","recovered-b"]) await expect(result.locator("#"+a)).toHaveCSS("border-top-style","double");
+});

@@ -1,17 +1,22 @@
-import { useRef, useState, type CSSProperties, type ComponentProps } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ComponentProps } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { assetOf, assetRef, useAssetsContext } from "./assets";
 import { Glyph } from "./IconField";
 import { ToolDraftActions } from "./ToolDialog";
 import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, matchesDividerSearch, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
-import type { DNode, Doc, Props } from "./doc";
+import type { DNode, Doc, Props, SharedDividerStyle } from "./doc";
+import { attachDividerStyle, createDividerStyle, detachDividerStyle, dividerStyleUses, editDividerStyle, shareableLine } from "./sharedDividerEdit";
 import "../../../internal/adapters/targets/stylecss/divider.css";
 import "./divider-gallery.css";
 
 const fixedColour = /^#[0-9a-f]{6}$/i;
 const fixedChoice = "@fixed";
 
-type PropsForGallery = { doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean };
+type SharedAction = (latest: Doc, path: string) => Doc | null;
+type PropsForGallery = {
+  doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean;
+  onSharedApply: (action: SharedAction) => boolean;
+};
 const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
 
 function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc; dark: boolean; labelled?: boolean }) {
@@ -48,7 +53,88 @@ function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc
   </span>;
 }
 
-export default function DividerGallery({ doc, existing, onApply }: PropsForGallery) {
+function SharedLineStyle({doc, existing, onApply, onBack}: {
+  doc: Doc; existing: DNode; onApply: (fn: SharedAction) => boolean; onBack: () => void;
+}) {
+  const {locale, text, number} = useText();
+  const fr = locale === "fr";
+  const title = fr ? "Styles de séparateurs partagés" : "Shared line styles";
+  const current = doc.dividerStyles?.find(s => s.id === existing.props?.dividerStyleRef);
+  const [selected, setSelected] = useState("");
+  const [name, setName] = useState(current?.name ?? "");
+  const [pattern, setPattern] = useState(current?.style ?? "solid");
+  const [width, setWidth] = useState(current?.thickness ?? "");
+  const [color, setColor] = useState(current?.fixedColor ? fixedChoice : current?.token ?? "");
+  const [literal, setLiteral] = useState(current?.fixedColor ?? "#243347");
+  const [failed, setFailed] = useState(false);
+  const [identity] = useState(() => "rule-" + Array.from(crypto.getRandomValues(new Uint8Array(10)), b=>b.toString(16).padStart(2,"0")).join(""));
+  const choice = doc.dividerStyles?.find(s => s.id === selected);
+  const captured = useMemo(() => current ? dividerStyleUses(doc,current.id) : [], [doc,current]);
+  const next: SharedDividerStyle | undefined = current && {id:current.id,name:name.trim(),style:pattern,thickness:width || undefined,
+    token:color && color !== fixedChoice ? color : undefined, fixedColor:color === fixedChoice ? literal : undefined};
+  const previewStyle = next ?? choice;
+  const sample = previewStyle ? {...existing,props:{...existing.props,dividerStyle:previewStyle.style,borderWidth:previewStyle.thickness,
+    color:previewStyle.token,dividerFixedColor:previewStyle.fixedColor}} : existing;
+  const full = !current && !choice && (doc.dividerStyles?.length ?? 0) >= 24;
+  const invalid = (!choice && !name.trim()) || full || !!current && (!!width && !cssLength.test(width) || color === fixedChoice && !fixedColour.test(literal));
+  const submit = () => setFailed(!onApply((latest, path) => current && next ?
+    editDividerStyle(latest,current,captured,next) : choice ?
+    attachDividerStyle(latest,path,existing,choice) : createDividerStyle(latest,path,existing,identity,name)));
+  return <section className="divider-gallery">
+    <fieldset className="divider-gallery-fields">
+      <legend>{title}</legend>
+      {!current && !!doc.dividerStyles?.length && <label className="section-library-category">
+        <span>{fr ? "Style à lier" : "Style to link"}</span>
+        <select value={selected} onChange={e => { setSelected(e.target.value); setFailed(false); }}>
+          <option value="">{fr ? "Créer un nouveau style" : "Create a new style"}</option>
+          {doc.dividerStyles.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select>
+      </label>}
+      {!choice && <label className="section-library-category"><span>{fr ? "Nom du style" : "Style name"}</span>
+        <input value={name} maxLength={64} onChange={e => setName(e.target.value)} />
+      </label>}
+      {current && <>
+        <label className="section-library-category"><span>{fr ? "Style du filet" : "Line style"}</span>
+          <select value={pattern} onChange={e => setPattern(e.target.value)}>
+            {dividerStyles.map(style=><option key={style} value={style}>{text(`dividers.style.${style}`)}</option>)}
+          </select>
+        </label>
+        <label className="section-library-category"><span>{fr ? "Épaisseur" : "Thickness"}</span>
+          <input value={width} placeholder="2px" onChange={e => setWidth(e.target.value)} />
+        </label>
+        <label className="section-library-category"><span>{text("dividers.color")}</span>
+          <select value={color} onChange={e => setColor(e.target.value)}>
+            <option value="">{text("dividers.siteColor")}</option>
+            <option value={fixedChoice}>{fr ? "Couleur fixe" : "Fixed colour"}</option>
+            {(doc.tokens.colors ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name || c.slug}</option>)}
+          </select>
+        </label>
+        {color === fixedChoice && <label className="section-library-category"><span>{fr ? "Couleur hexadécimale" : "Hex colour"}</span>
+          <input value={literal} onChange={e => setLiteral(e.target.value)} aria-invalid={!fixedColour.test(literal) || undefined} />
+        </label>}
+      </>}
+    </fieldset>
+    <div className="divider-selected-swatches"><Specimen node={sample} doc={doc} dark={false} labelled /><Specimen node={sample} doc={doc} dark labelled /></div>
+    <p role="status">{current ? (fr ? "Emplacements liés : " : "Linked placements: ") + number.format(captured.length)
+      : fr ? "Cette action lie un séparateur." : "This links one divider."}</p>
+    <p className="divider-height-note">{fr ? "La largeur, l’alignement et l’espacement restent propres à chaque séparateur." : "Width, alignment and spacing stay local to each divider."}</p>
+    {full && <p role="status">{fr ? "Ce projet contient déjà 24 styles partagés." : "This project already has 24 shared styles."}</p>}
+    {failed && <p role="alert">{fr ? "Le style a changé ou la saisie n’est pas valide. Rien n’a été appliqué."
+      : "The style changed or the input is invalid. Nothing was applied."}</p>}
+    <ToolDraftActions>
+      {current ? <button type="button" onClick={() => setFailed(!onApply((latest,path) => detachDividerStyle(latest,path,existing)))}>
+        {fr ? "Détacher ce séparateur" : "Detach this divider"}
+      </button> : <button type="button" onClick={onBack}>{fr ? "Retour aux séparateurs" : "Back to dividers"}</button>}
+      <button type="button" className="primary" disabled={invalid} onClick={submit}>
+        {current ? (fr ? "Mettre à jour les séparateurs liés" : "Update linked dividers") :
+          choice ? (fr ? "Lier ce séparateur" : "Link this divider") :
+            (fr ? "Créer et lier le style" : "Create and link style")}
+      </button>
+    </ToolDraftActions>
+  </section>;
+}
+
+export default function DividerGallery({ doc, existing, onApply, onSharedApply }: PropsForGallery) {
   const { text, number } = useText();
   const french = number.resolvedOptions().locale.toLowerCase().startsWith("fr");
   const assets = useAssetsContext();
@@ -59,6 +145,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
   const [edits, setEdits] = useState<Props>({});
   const [failed, setFailed] = useState(false);
   const [showImage, setShowImage] = useState(false);
+  const [showShared, setShowShared] = useState(!!existing?.props?.dividerStyleRef);
   const rasterImages = (assets?.list ?? []).filter(a => a.kind === "image" && /\.(?:png|jpe?g|webp|avif|gif)$/i.test(a.name));
   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
@@ -89,6 +176,8 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
   const incomplete = badLength || badColour || (props.dividerKind === "text" && !(props.dividerText || "").trim()) ||
     (showImage && !rasterImages.some(asset => assetRef(asset.name) === props.dividerImage));
+  if (showShared && shareableLine(existing)) return <SharedLineStyle doc={doc} existing={existing} onApply={onSharedApply}
+    onBack={()=>setShowShared(false)} />;
   return <section className="divider-gallery">
     <div className="divider-gallery-filter">
       <label className="section-library-category"><span>{text("dividers.family")}</span>
@@ -103,6 +192,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
       <label className="section-library-category"><span>{text("dividers.search")}</span>
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
       </label>
+      {shareableLine(existing) && <button type="button" onClick={()=>setShowShared(true)}>{french ? "Styles de séparateurs partagés" : "Shared line styles"}</button>}
     </div>
     <div className="divider-gallery-cards" role="group" aria-label={text("dividers.choices")}>
       {found.map((item, i) => {

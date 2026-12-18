@@ -120,7 +120,16 @@ export interface SavedListStyle {
   name: string;
   levels: ListStyleLevel[];
 }
+export interface SharedDividerStyle {
+  id: string;
+  name: string;
+  style?: string;
+  thickness?: string;
+  token?: string;
+  fixedColor?: string;
+}
 export interface Doc {
+  dividerStyles?: SharedDividerStyle[] | null;
   editorTray?: HeldSectionContent[] | null;
   listStyles?: SavedListStyle[] | null;
   listStyleDefaults?: { bullets?: string; numbers?: string } | null;

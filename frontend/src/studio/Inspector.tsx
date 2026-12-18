@@ -549,7 +549,9 @@ export default function NodeInspector(props: {
             },
             appearanceEnd: <>
               <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />
-              {!["table-row", "table-cell", "social-link"].includes(node.type) &&
+              {node.props?.dividerStyleRef && <p className="muted small">{locale === "fr" ?
+                "Modifiez le style partagé dans la galerie des séparateurs." : "Edit the shared rule in the Dividers gallery."}</p>}
+              {!node.props?.dividerStyleRef && !["table-row", "table-cell", "social-link"].includes(node.type) &&
                 <button type="button" className="element-css-open" aria-haspopup="dialog"
                   onClick={() => setAdvancedCSS(true)}>{text("advancedCss.open")}</button>}
               {advancedCSS && <AdvancedCSS
