@@ -386,6 +386,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 	switch n.Type {
 	case NodeGroup:
 		v.grid(path, n)
+		v.adaptiveGrid(path, n)
 		if n.Prop("galleryLayout") != "" {
 			category, _ := n.SectionLayout()
 			if category != "gallery" {

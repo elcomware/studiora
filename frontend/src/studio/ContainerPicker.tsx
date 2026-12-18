@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { GridSizePicker } from "./GridSizePicker";
 import type { GridSize } from "./gridShape";
+import { adaptiveGridText } from "./adaptiveGridText";
 import { useText } from "../i18n/InterfaceLanguage";
 import { columnLayouts, getNode, parsePath, spec, type Doc } from "./doc";
 import type { ContainerPlacement } from "./containerPlacement";
@@ -11,7 +12,8 @@ import "./container-picker.css";
 export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
   doc: Doc; target: ContainerPlacement | null; columnsOnly: boolean; onChoose: (choice: string, size?: GridSize) => void;
 }) {
-  const { text, caption } = useText();
+  const { text, caption, locale } = useText();
+  const adaptive = adaptiveGridText(locale);
   const [grid, setGrid] = useState(false);
   const gridHint = useId();
   if (!target) return <p>{text("containers.noTarget")}</p>;
@@ -46,6 +48,10 @@ export function ContainerPicker({ doc, target, columnsOnly, onChoose }: {
             <span><strong>{text(label)}</strong><small>{text(hint)}</small></span>
           </button>
         ))}
+        <button type="button" className="container-picker-group" data-container-choice="adaptive-grid" onClick={() => onChoose("adaptive-grid")}>
+          <Icon name="table" size={18} />
+          <span><strong>{adaptive.title}</strong><small>{adaptive.hint}</small></span>
+        </button>
         <div className="container-picker-grid-choice">
           <button type="button" className="container-picker-group" data-container-choice="grid"
             aria-describedby={gridHint} onClick={() => setGrid(true)}>

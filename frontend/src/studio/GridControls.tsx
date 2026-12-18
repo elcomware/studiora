@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import "./container-picker.css";
+import { adaptiveGridText } from "./adaptiveGridText";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { DNode, Props } from "./doc";
 import { MeasurementInput } from "./MeasurementInput";
@@ -51,6 +52,28 @@ function GridGapFields({ props, onApply, guide, guidePath }: {
     {invalid && <p className="muted small" role="status">{text("dividers.invalidLength")}</p>}
     <button type="button" disabled={invalid || !changed} onClick={() => onApply(values)}>
       {text("containers.gridApplySpacing")}
+    </button>
+  </fieldset>;
+}
+
+export function AdaptiveGridFields({ width, tracks, onApply }: {
+  width: string; tracks: string; onApply: (value: string) => void;
+}) {
+  const { locale } = useText();
+  const copy = adaptiveGridText(locale);
+  const [draft, setDraft] = useState(width);
+  const parsed = Number(draft);
+  const valid = parsed >= 160 && parsed <= 480 && Number.isInteger(parsed) && String(parsed) === draft;
+  const active = tracks.split(" ").filter(track => parseFloat(track) > 0).length;
+  return <fieldset className="grid-spacing-fields">
+    <legend>{copy.title}</legend>
+    <label>{copy.width}
+      <input type="number" min={160} max={480} step={1} value={draft}
+        aria-invalid={!valid || undefined} onChange={event => setDraft(event.target.value)} />
+    </label>
+    {active > 0 && <output>{`${copy.count} ${active}`}</output>}
+    <button type="button" disabled={!valid || draft === width} onClick={() => { if (valid) onApply(draft); }}>
+      {copy.apply}
     </button>
   </fieldset>;
 }

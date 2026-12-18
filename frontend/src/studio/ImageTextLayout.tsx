@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { imageBehindText } from "./imageBehindText";
 import { useText } from "../i18n/InterfaceLanguage";
 import { imageTextModes, imageTextShares, type ImageTextMode } from "./imageTextModel";
 import "./image-text-layout.css";
@@ -45,7 +46,8 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
   alternate?: { count: number; needsChange: boolean; apply: () => void };
   continuation?: { enabled: boolean; toggle: () => void };
 }) {
-  const { caption, text } = useText();
+  const { caption, text, locale } = useText();
+  const labelsBehind = imageBehindText(locale);
   const choices = useRef<HTMLDivElement>(null);
   const pointer = useRef(false);
   const [drag, setDrag] = useState<number>();
@@ -100,25 +102,25 @@ export function ImageTextLayout({ mode, share, onMode, onShare, behind = {}, onB
     {continuation && <button type="button" aria-pressed={continuation.enabled}
       title={text("imageAlternate.keepHint")}
       onClick={continuation.toggle}>{text("imageAlternate.keep")}</button>}
-    {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={text("imageBehind.title")}>
-      <label>{text("imageBehind.treatment")}
+    {mode === "behind" && <div className="image-text-behind-settings" role="group" aria-label={labelsBehind.title}>
+      <label>{labelsBehind.treatment}
         <select value={behind.imageTextTreatment ?? ""} onChange={event => onBehind("imageTextTreatment", event.target.value)}>
-          {choicesForBehind.imageTextTreatment.map(value => <option key={value} value={value}>{text(`imageBehind.treatment.${value || "panel"}`)}</option>)}
+          {choicesForBehind.imageTextTreatment.map(value => <option key={value} value={value}>{labelsBehind[`treatment.${value || "panel"}`]}</option>)}
         </select>
       </label>
-      <label>{text(behind.imageTextTreatment === "plain" ? "imageBehind.scrimOpacity" : "imageBehind.opacity")}
+      <label>{labelsBehind[behind.imageTextTreatment === "plain" ? "scrimOpacity" : "opacity"]}
         <select value={behind.imageTextOpacity ?? ""} onChange={event => onBehind("imageTextOpacity", event.target.value)}>
-          {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : text("imageBehind.defaultOpacity")}</option>)}
+          {choicesForBehind.imageTextOpacity.map(value => <option key={value} value={value}>{value ? `${value}%` : labelsBehind.defaultOpacity}</option>)}
         </select>
       </label>
-      <label>{text("imageBehind.side")}
+      <label>{labelsBehind.side}
         <select value={behind.imageTextSide ?? ""} onChange={event => onBehind("imageTextSide", event.target.value)}>
-          {choicesForBehind.imageTextSide.map(value => <option key={value} value={value}>{text(`imageBehind.side.${value || "default"}`)}</option>)}
+          {choicesForBehind.imageTextSide.map(value => <option key={value} value={value}>{labelsBehind[`side.${value || "default"}`]}</option>)}
         </select>
       </label>
-      <label>{text("imageBehind.focal")}
+      <label>{labelsBehind.focal}
         <select value={behind.imageTextFocal ?? ""} onChange={event => onBehind("imageTextFocal", event.target.value)}>
-          {choicesForBehind.imageTextFocal.map(value => <option key={value} value={value}>{text(`imageBehind.focal.${value || "original"}`)}</option>)}
+          {choicesForBehind.imageTextFocal.map(value => <option key={value} value={value}>{labelsBehind[`focal.${value || "original"}`]}</option>)}
         </select>
       </label>
     </div>}

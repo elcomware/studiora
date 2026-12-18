@@ -192,7 +192,7 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 				if props["alignItems"] == "" {
 					out = append(out, "align-items: start")
 				}
-			case "grid":
+			case "grid", "adaptive-grid":
 				// Static responsive grid and native WordPress fallback each own
 				// display; a generic property rule would override them.
 			case "stack":

@@ -138,6 +138,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				} else if _, _, ok := n.GridSize(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: gridFallbackNote})
 				}
+				if _, ok := n.AdaptiveGridMin(); ok {
+					out = append(out, design.Issue{Path: np, Code: "adaptive-grid-native-track-fit",
+						Message: "The adaptive card grid is an editable WordPress Grid Group. Older WordPress versions may leave empty tracks instead of expanding the remaining cards."})
+				}
 				if n.DividerRecipe() {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: dividerFallbackNote})
 				}

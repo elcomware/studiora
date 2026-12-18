@@ -73,6 +73,7 @@ export function measureElement(element: Element, path: string, marginOnItem = fa
     width,
     height,
     values: {
+      gridTracks: element.classList.contains("is-adaptive-grid") ? css.gridTemplateColumns : "",
       boxWidth: css.width,
       boxHeight: css.height,
       position: css.position,

@@ -1885,7 +1885,7 @@ export function Studio(props: StudioProps) {
                 edit(added.doc, added.path);
                 setShowInspector(true);
                 setTool(null);
-                if (choice === "grid") updateInspectorView({ tab: "layout", folds: { structure: true } });
+                if (choice.endsWith("grid")) updateInspectorView({ tab: "layout", folds: { structure: true } });
                 if (getNode(added.doc, added.path)?.type === "columns") {
                   updateInspectorView({ tab: "layout", folds: { structure: true } });
                   requestAnimationFrame(() => document.getElementById("row-layout")?.focus());

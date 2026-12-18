@@ -113,7 +113,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
 		"imageTextLayout":         imageTextLayouts,
 		"imageTextTreatment":      imageTextBehindOptions["imageTextTreatment"],
 		"imageTextOpacity":        imageTextBehindOptions["imageTextOpacity"],
@@ -127,7 +127,7 @@ var Vocabulary = map[NodeType]Spec{
 		"imageTextBleed":          {"", "true"},
 		"imageTextRole":           {"", "media", "copy"},
 		"tag":                     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
-		"layout":                  {"", "stack", "row", "constrained", "grid", "wrap"},
+		"layout":                  {"", "stack", "row", "constrained", "grid", "adaptive-grid", "wrap"},
 		"gridCell":                {"", "true"},
 		"gridFollowParentColumns": {"", "true"},
 		"justify":                 {"", "start", "center", "end", "space-between"},

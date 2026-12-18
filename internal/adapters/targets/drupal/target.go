@@ -100,6 +100,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			} else if _, _, ok := node.GridSize(); ok {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: gridOmissionNote})
 			}
+			if _, ok := node.AdaptiveGridMin(); ok {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "adaptive-grid-theme-only",
+					Message: "Drupal theme export does not install this authored adaptive grid or its cards."})
+			}
 			if node.DividerRecipe() {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Message: dividerOmissionNote})
 			}
