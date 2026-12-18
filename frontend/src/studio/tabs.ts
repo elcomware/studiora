@@ -936,6 +936,12 @@ function elementGroups(ctx: TabContext): Group[] {
       }],
     },
     {
+      label: "List appearance",
+      hidden: true,
+      commands: [{ ...insertCmd(ctx, "list", "list"), id: "insert-numbered-list", label: "Numbered list",
+        run: () => ctx.insertElement("list", { ordered: "true" }) }],
+    },
+    {
       label: "Dividers",
       commands: [
         insertCmd(ctx, "separator", "separator"),

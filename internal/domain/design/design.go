@@ -32,6 +32,8 @@ type Document struct {
 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
 	// ListStyles are project-private editor appearance snapshots.
 	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
+	// ListStyleDefaults are explicit editor preferences for newly made lists.
+	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
 }
 
 // Site holds website-wide settings every target applies (S5, atlas

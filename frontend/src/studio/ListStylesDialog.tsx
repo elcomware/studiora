@@ -3,6 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { usePrefs } from "../prefs";
 import { getNode, type Doc, type DNode } from "./doc";
 import { applyListStyle, removeListStyle, saveListStyle, type ListStyleEdit } from "./listStyleEdit";
+import { changeListDefault } from "./newListDefaults";
 import { ToolDialog } from "./ToolDialog";
 
 const messages = {
@@ -11,6 +12,7 @@ const messages = {
     hint: "Reuse markers and numbering appearance. List text, links, and numbering order stay as they are.",
     saved: "Saved style", choose: "Choose a saved style", empty: "No styles saved for this list kind.",
     name: "New style name", save: "Save appearance", apply: "Apply style",
+    remember: "Use for new lists", forgetDefault: "Stop using as default", defaultActive: "Default for new lists of this kind.", numberFinder: "Find Numbered list in the command finder (Ctrl+K).",
     forget: "Remove saved style", confirm: "Remove style", leave: "Lists already using this appearance won’t change.",
     errors: {
       stale: "The selected list changed. Close this dialog and reopen it.",
@@ -30,6 +32,7 @@ const messages = {
     hint: "Réutilisez l’apparence des puces et des numéros sans modifier le texte, les liens ni l’ordre de numérotation.",
     saved: "Style enregistré", choose: "Choisir un style enregistré", empty: "Aucun style enregistré pour ce type de liste.",
     name: "Nom du nouveau style", save: "Enregistrer l’apparence", apply: "Appliquer le style",
+    remember: "Utiliser pour les nouvelles listes", forgetDefault: "Ne plus utiliser par défaut", defaultActive: "Par défaut pour les nouvelles listes de ce type.", numberFinder: "Cherchez Liste numérotée dans la recherche de commandes (Ctrl+K).",
     forget: "Retirer le style enregistré", confirm: "Retirer le style", leave: "Les listes qui utilisent déjà cette apparence ne changeront pas.",
     errors: {
       stale: "La liste sélectionnée a changé. Fermez cette fenêtre puis rouvrez-la.",
@@ -62,11 +65,13 @@ export default function ListStylesDialog({ doc, selected, opened, latestDoc, onC
   const targetKind=opened.original.props?.ordered==="true"?"numbers":"bullets";
   const choices=(doc.listStyles??[]).filter(s=>!!s.levels[0]?.[targetKind]);
   const choice=choices.find(s=>s.id===styleId);
-  const commit=(mode:"save"|"apply"|"remove")=>{
+  const isDefault=!!choice && doc.listStyleDefaults?.[targetKind]===choice.id;
+  const commit=(mode:"save"|"apply"|"remove"|"default")=>{
     const latest=latestDoc();
     if (!fresh || !latest) {setReason("stale");return;}
     const change=mode==="save"?saveListStyle(latest,opened.path,opened.original,name):
-      choice?(mode==="remove"?removeListStyle(latest,choice):applyListStyle(latest,opened.path,opened.original,choice.id,choice)):null;
+      choice?(mode==="remove"?removeListStyle(latest,choice):mode==="default"?changeListDefault(latest,choice,!isDefault):
+        applyListStyle(latest,opened.path,opened.original,choice.id,choice)):null;
     if (!change) {setReason("missing");return;}
     if (change.ok) onChange(change.doc);
     else setReason(change.reason);
@@ -85,6 +90,13 @@ export default function ListStylesDialog({ doc, selected, opened, latestDoc, onC
         <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>commit("apply")}>{copy.apply}</button>
         <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>setConfirm(true)}>{copy.forget}</button>
       </div>
+      {choice && <div className="field">
+        <button className="btn small" type="button" disabled={!fresh} onClick={()=>commit("default")}>
+          {isDefault ? copy.forgetDefault : copy.remember}
+        </button>
+        {isDefault && <p className="muted small">{copy.defaultActive}</p>}
+        {targetKind==="numbers" && <p className="muted small">{copy.numberFinder}</p>}
+      </div>}
       {confirm && <div className="field">
         <p className="muted small" role="status">{copy.leave}</p>
         <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>commit("remove")}>{copy.confirm}</button>

@@ -352,3 +352,82 @@ test("writers save and apply reusable list appearance without changing written c
   await expect(french.getByLabel("Style enregistré",{exact:true})).toBeVisible();
   await expect(french.getByRole("button",{name:"Appliquer le style",exact:true})).toBeDisabled();
 });
+
+test("opted-in project styles change only newly inserted lists of the matching kind", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 960 });
+  await page.goto("/");
+  await createProject(page, "Default native list style");
+  const id = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${key}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", id);
+  design.listStyles = [
+    {id:"bullet-appearance",name:"Bullet appearance",levels:[{bullets:{marker:"arrow"}}]},
+    {id:"number-appearance",name:"Number appearance",levels:[{numbers:{numberStyle:"upper-roman"}}]},
+  ];
+  design.pages!.find(p => p.id === "home")!.nodes = [
+    {type:"list",props:{anchor:"original-bullets",marker:"square"},children:[{type:"list-item",props:{text:"Existing bullet"}}]},
+    {type:"list",props:{anchor:"original-numbers",ordered:"true",start:"7"},children:[{type:"list-item",props:{text:"Existing ordinal"}}]},
+  ];
+  const result=await call("SaveDesign",id,design);
+  expect(result.saved).toBe(true);
+  await page.reload();
+  const canvas=page.frameLocator("iframe.canvas");
+  const choose=async(label:string,name:string)=>{
+    const item=canvas.getByText(label,{exact:true});
+    await expect(item).toBeVisible();
+    await item.scrollIntoViewIfNeeded();
+    const box=(await item.boundingBox())!;
+    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+    await page.getByRole("tab",{name:"Format",exact:true}).click();
+    await page.locator('[data-command="list-styles"]').click();
+    const dialog=page.getByRole("dialog",{name:"List styles",exact:true});
+    await dialog.getByLabel("Saved style",{exact:true}).selectOption({label:name});
+    return dialog;
+  };
+  let dialog=await choose("Existing bullet","Bullet appearance");
+  await dialog.getByRole("button",{name:"Use for new lists",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  dialog=await choose("Existing ordinal","Number appearance");
+  await dialog.getByRole("button",{name:"Use for new lists",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  const opted=(await call("LoadWorkspace",id)).design as Doc;
+  expect(opted.schema).toBe(15);
+  expect(opted.listStyleDefaults).toEqual({bullets:"bullet-appearance",numbers:"number-appearance"});
+  await page.reload();
+
+  const add=async(command:string)=>{
+    await page.getByRole("tab",{name:"Elements",exact:true}).click();
+    await page.locator(`[data-command="${command}"]`).click();
+  };
+  await add("insert-list");
+  const freshBullets=canvas.locator('ul.list:not([id])').filter({hasText:"First point"});
+  await expect(freshBullets).toHaveClass(/studiora-marker-arrow/);
+  await page.keyboard.press("Control+k");
+  const finder=page.getByRole("dialog",{name:"Find a command",exact:true});
+  await finder.getByRole("searchbox").fill("Numbered list");
+  await finder.getByRole("option",{name:/^Add Numbered list/}).click();
+  const freshNumbers=canvas.locator('ol.list:not([id])').filter({hasText:"First point"});
+  await expect(freshNumbers.locator("li").first()).toHaveCSS("list-style-type","upper-roman");
+  await expect(canvas.locator("#original-bullets")).toHaveClass(/studiora-marker-square/);
+  await expect(canvas.locator("#original-numbers")).toHaveAttribute("start","7");
+  await expect(canvas.locator("#original-numbers li").first()).toHaveCSS("list-style-type","decimal");
+
+  dialog=await choose("Existing bullet","Bullet appearance");
+  await expect(dialog.getByText("Default for new lists of this kind.")).toBeVisible();
+  await dialog.getByRole("button",{name:"Stop using as default",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await add("insert-list");
+  await expect(freshBullets).toHaveCount(2);
+  await expect(canvas.locator('ul.list.studiora-marker-arrow:not([id])')).toHaveCount(1);
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  const after=(await call("LoadWorkspace",id)).design as Doc;
+  expect(after.schema).toBe(15);
+  expect(after.listStyleDefaults).toEqual({numbers:"number-appearance"});
+});

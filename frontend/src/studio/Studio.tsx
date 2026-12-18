@@ -81,6 +81,7 @@ const ExportDialog = lazy(() => import("./ExportDialog"));
 const LiveStatusDialogs = lazy(() => import("./LiveStatusDialogs"));
 import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
 
+
 const ElementSource = lazy(() => import("./ElementSource"));
 const MoveDialog = lazy(() => import("./MoveDialog"));
 const ImageTextLayout = lazy(() => import("./ImageTextLayout"));
@@ -1010,9 +1011,9 @@ export function Studio(props: StudioProps) {
 
   // An autosave may advance the revision without changing paths. Actual
   // canvas edits and view switches invalidate positional move requests.
-  type MoveRevision = { design: Doc; view: string };
+  type MoveRevision = { design: Doc; view: string; selection?: string };
   const moveRevision = useRef<MoveRevision>();
-  moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
+  moveRevision.current = doc ? { design: canvasDesign ?? doc, selection: selected, view: `${page?.id ?? ""}/${postView}` } : undefined;
   const [gridDataRequest, setGridDataRequest] = useState<{ revision: MoveRevision; node: DNode; path: string; into: "table" | "grid" } | null>(null);
   const openGridDataConversion = useCallback((path: string, into: "table" | "grid") => {
     const revision = moveRevision.current;
@@ -1246,12 +1247,24 @@ export function Studio(props: StudioProps) {
         }
         const node = spec(type)!.make(doc);
         if (overrides) node.props = { ...node.props, ...overrides };
-        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
-        if (r) {
+        const insertFresh = (source: Doc, newNode: DNode) => {
+          const r = insertionScope || selected ? insertNear(source, selected, insertionScope, newNode) : null;
+          if (!r) return;
           edit(r.doc, r.path);
           setShowInspector(true);
           updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
+        };
+        if (type !== "list" || !doc.listStyleDefaults?.[node.props?.ordered === "true" ? "numbers" : "bullets"]) {
+          insertFresh(doc, node);
+          return;
         }
+        const revision = moveRevision.current;
+        void import("./newListDefaults").then(({ withNewListDefault }) => {
+          const latest = docRef.current, now = moveRevision.current;
+          if (!latest || !now || now.selection !== selected || now.view !== revision?.view ||
+              (selected && !sameNode(getNode(latest, selected), getNode(doc, selected)))) return;
+          insertFresh(latest, withNewListDefault(latest, node));
+        }).catch(cause => setMessage(errorMessage(cause)));
       },
       openGridDataConversion,
       openPaste: insertionScope ? openPaste : undefined,

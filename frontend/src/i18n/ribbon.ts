@@ -487,6 +487,7 @@ const captions: Record<string, string> = {
   "List nesting": "Niveaux de liste",
   "List appearance": "Apparence de la liste",
   "List styles": "Styles de liste",
+  "Numbered list": "Liste numérotée",
   "Number style": "Style de numérotation",
   "List columns": "Colonnes de la liste",
   "1 column": "1 colonne",
