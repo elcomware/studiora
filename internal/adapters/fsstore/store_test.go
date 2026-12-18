@@ -286,3 +286,24 @@ func TestSaveDesignKeepsGridSchemaOnLegacyUndoSnapshot(t *testing.T) {
 		t.Fatalf("undo downgraded prepared grid geometry format: %d, %v", undone.Schema, err)
 	}
 }
+
+func TestSharedDividerStyleHasStickySavedSchemaEvenAfterCatalogIsRemoved(t *testing.T) {
+	l := project.Layout{Root: t.TempDir()}
+	s := &Store{}
+	first, err := s.SaveDesign(ctx, l, design.Document{Meta: design.Meta{Name: "Private layout"}, DividerStyles: []design.SharedDividerStyle{
+		{ID: "studio-line", Name: "A reusable line", Style: "dashed", Thickness: "3px", FixedColor: "#2c3c76"},
+	}})
+	if err != nil || first.Schema != 19 {
+		t.Fatalf("shared style save: schema %d, %v", first.Schema, err)
+	}
+	reopened, err := s.LoadDesign(ctx, l)
+	if err != nil || len(reopened.DividerStyles) != 1 || reopened.DividerStyles[0].ID != "studio-line" {
+		t.Fatalf("could not load actual stored metadata: %v", err)
+	}
+	reopened.DividerStyles = nil
+	reopened.Schema = 1
+	second, err := s.SaveDesign(ctx, l, reopened)
+	if err != nil || second.Schema != 19 || second.PublishedDesign().Schema != design.SchemaVersion {
+		t.Fatalf("storage rollback protection missing after removing the last style: %d, %v", second.Schema, err)
+	}
+}

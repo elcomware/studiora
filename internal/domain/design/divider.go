@@ -13,6 +13,7 @@ var dividerOrnaments = []string{"", "triple", "diamonds", "split", "braid", "pip
 var dividerRaster = regexp.MustCompile(`^assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?i:png|jpe?g|webp|gif|avif)$`)
 
 func (v *validator) checkDivider(path string, n Node) {
+	v.sharedDividerLink(path, n)
 	kind := n.Prop("dividerKind")
 	applies := map[string]bool{
 		"dividerStyle": kind != "" && kind != "shape" && kind != "decorative",

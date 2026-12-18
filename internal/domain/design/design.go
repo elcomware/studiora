@@ -32,6 +32,8 @@ type Document struct {
 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
 	// ListStyles are project-private editor appearance snapshots.
 	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
+	// DividerStyles are private project-local styles for linked line rules.
+	DividerStyles []SharedDividerStyle `json:"dividerStyles,omitempty"`
 	// ListStyleDefaults are explicit editor preferences for newly made lists.
 	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
 }

@@ -175,7 +175,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodePublishedPageList: {Props: []string{"pageListLimit", "pageListOrder", "pageListHome", "pageListBadge", "pageListBadgePosition", "pageListEmpty"}},
 
 	NodeQuote: {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "cite", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
-	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic", "dividerFixedColor"},
+	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic", "dividerFixedColor", "dividerStyleRef"},
 		Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}, "dividerKind": dividerKinds,
 			"dividerStyle": dividerStyles, "dividerShape": dividerShapes, "dividerOrnament": dividerOrnaments,
 			"dividerAlign": {"", "start", "center", "end"}, "dividerTopic": {"", "true"}}},

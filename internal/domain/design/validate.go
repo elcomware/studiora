@@ -81,8 +81,9 @@ func (d Document) Validate() error {
 }
 
 type validator struct {
-	doc    Document
-	issues []Issue
+	doc             Document
+	issues          []Issue
+	dividerStyleIDs map[string]SharedDividerStyle
 	// parent is the type of the node whose children are being checked
 	// ("" at the top of a scope).
 	parent     NodeType
@@ -110,6 +111,7 @@ func (v *validator) run() {
 	}
 	v.tokens()
 	v.site()
+	v.sharedDividerStyles()
 	v.editorTray()
 	v.listStyles()
 	v.listStyleDefaults()

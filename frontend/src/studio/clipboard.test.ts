@@ -26,3 +26,15 @@ describe("clipboard", () => {
       (s.m.set("studiora.clipboard", bad), expect(readClipboard(s), bad).toBeNull());
   });
 });
+
+it("copies linked divider appearance without carrying its project-private style link or colour slug", () => {
+  const s=memory();
+  const original={type:"group",children:[{type:"separator",props:{
+    dividerKind:"line",dividerStyleRef:"local-only",color:"source-color",borderWidth:"7px",anchor:"still-here",
+  }}]};
+  copyNode(original,s,[{slug:"source-color",name:"Source colour",value:"#2c3c76"}]);
+  expect(readClipboard(s)?.children?.[0]?.props).toEqual({
+    dividerKind:"line",dividerFixedColor:"#2c3c76",borderWidth:"7px",anchor:"still-here",
+  });
+  expect(original.children[0].props.dividerStyleRef).toBe("local-only");
+});

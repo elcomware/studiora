@@ -136,3 +136,27 @@ func TestRemoveLibraryPreservesUnlistedLocalFiles(t *testing.T) {
 		t.Fatalf("saved asset still present: %v", err)
 	}
 }
+
+func TestLibraryCopiesSharedDividerAppearanceWithoutCrossProjectReference(t *testing.T) {
+	e := newEnv()
+	e.studio.Library = t.TempDir()
+	a, b := e.create(t, project.KindSite, "simple"), e.create(t, project.KindSite, "simple")
+	n := design.Node{Type: design.NodeGroup, Children: []design.Node{{Type: design.NodeSeparator, Props: map[string]string{
+		"dividerKind": "line", "dividerStyleRef": "origin-catalog", "dividerStyle": "dashed", "borderWidth": "7px", "color": "accent", "anchor": "still-here",
+	}}}}
+	info, err := e.studio.SaveToLibrary(ctx, a, "Rule", n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied, err := e.studio.InsertFromLibrary(ctx, b, info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := copied.Children[0]
+	if r.Prop("dividerStyleRef") != "" || r.Prop("color") != "" || r.Prop("dividerFixedColor") != "#3858e9" || r.Prop("borderWidth") != "7px" || r.Prop("anchor") != "still-here" {
+		t.Fatalf("copy should carry the appearance and placement, not its project link: %+v", r.Props)
+	}
+	if n.Children[0].Prop("dividerStyleRef") != "origin-catalog" {
+		t.Fatal("copy mutated the original")
+	}
+}

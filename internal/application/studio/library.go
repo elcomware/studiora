@@ -104,7 +104,7 @@ func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node desi
 	if !knownType(node.Type) {
 		return LibraryItem{}, fmt.Errorf("unknown element type %q", node.Type)
 	}
-	_, _, assets, err := s.assetState(ctx, dir)
+	_, doc, assets, err := s.assetState(ctx, dir)
 	if err != nil {
 		return LibraryItem{}, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node desi
 			item.Assets = append(item.Assets, a)
 		}
 	}
-	data, err := json.MarshalIndent(libraryFile{LibraryItem: item, Node: node}, "", "  ")
+	data, err := json.MarshalIndent(libraryFile{LibraryItem: item, Node: node.PortableDividerCopy(doc.Tokens)}, "", "  ")
 	if err != nil {
 		return LibraryItem{}, err
 	}
@@ -228,7 +228,7 @@ func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design
 	if len(created) > 0 {
 		s.assetsChanged(context.WithoutCancel(ctx), dir)
 	}
-	return design.RenameAssets(f.Node, renames), nil
+	return design.RenameAssets(f.Node.PortableDividerCopy(design.Tokens{}), renames), nil
 }
 
 // RemoveFromLibrary drops only the requested item and its listed media.
