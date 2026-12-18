@@ -32,7 +32,11 @@ var DefaultPins = map[string]string{"wordpress": "7.2", "php": "8.3"}
 var ThemeRequired = []string{"style.css", "theme.json", "templates/index.html"}
 
 // Target implements ports.PluginTarget.
-type Target struct{}
+type Target struct {
+	// OmitCollectionPreflight keeps derived adapters from shipping the optional
+	// WordPress-only destination report as an implicit feature.
+	OmitCollectionPreflight bool
+}
 
 var _ ports.PluginTarget = Target{}
 
@@ -210,11 +214,12 @@ func (t Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			}
 			return bundles, nil
 		}
-		compileContent := compilePortableContent
+		var content export.Bundle
 		if src.Live {
-			compileContent = compileLiveContent
+			content, err = compileLiveContent(src)
+		} else {
+			content, err = compilePortableContent(src, !src.Preview && !t.OmitCollectionPreflight)
 		}
-		content, err := compileContent(src)
 		if err != nil {
 			return nil, err
 		}

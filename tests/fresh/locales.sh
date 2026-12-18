@@ -81,6 +81,46 @@ python3 "$here/locales_markup.py" "$en_url" "$fr_url" "${english_file}" "$(save 
   fail "a draft translation is publicly accessible"
 pass "native multilingual pages render on distinct WordPress URLs; draft and unrelated content unchanged"
 
+# The same published collection is deliberately not emitted as native content.
+# Its optional installation report can locate the destination after assignment.
+preview_pages() {
+  with_locale_files --user="$1" eval-file /locales/preview-published-pages.php \
+    /locales/published-page-preflight.json /locales/page-languages.json
+}
+guide_id=$(wp eval 'echo get_page_by_path("guide")->ID;')
+guide_url=$(wp eval "echo get_permalink((int) '$guide_id');")
+contents() {
+  wp eval "foreach (array('$fr_id','$guide_id','$page_id') as \$id) echo hash('sha256', get_post((int) \$id)->post_content), PHP_EOL;"
+}
+before_preview=$(contents)
+report=$(preview_pages admin) || fail "read-only published-page report failed"
+python3 -c '
+import json,sys
+r=json.load(sys.stdin)
+assert r["mode"]=="read-only" and len(r["collections"])==1,r
+c,=r["collections"]
+assert c["owner"]["status"]=="matched" and c["owner"]["wordpressPage"]==int(sys.argv[1]),c
+i,=c["items"]
+assert i["authoredTitle"]=="Guide français" and i["status"]=="matched",i
+assert i["wordpressPage"]==int(sys.argv[2]) and i["permalink"]==sys.argv[3],i
+' "$fr_id" "$guide_id" "$guide_url" <<<"$report" ||
+  fail "report did not identify the exact published French page and installed permalink"
+[[ $(curl -fsSL "$guide_url") == *'Destination publiée du guide.'* ]] ||
+  fail "the reported French route did not render the authored page as a guest"
+[[ $french != *'Guide français'* ]] || fail "read-only preview unexpectedly emitted a list into the French page"
+guide_identity=$(wp post meta get "$guide_id" _studiora_locale_identity)
+wp post meta add "$page_id" _studiora_locale_identity "$guide_identity" >/dev/null
+bad=$(preview_pages admin) || fail "read-only report did not describe an ambiguous destination"
+python3 -c 'import json,sys; i,=json.load(sys.stdin)["collections"][0]["items"]; assert i["status"]=="ambiguous" and "permalink" not in i,i' <<<"$bad" ||
+  fail "duplicate identity still had an eligible link"
+wp post meta delete "$page_id" _studiora_locale_identity "$guide_identity" >/dev/null
+wp user create studiora-preview-reader reader@example.invalid --role=subscriber >/dev/null
+if preview_pages studiora-preview-reader; then
+  fail "read-only report accepted a caller without administrator permissions"
+fi
+[[ $(contents) == "$before_preview" ]] || fail "read-only report changed imported or unrelated page content"
+pass "published-page preflight resolved the installed French permalink, denied duplicate identity and non-admin use, and preserved all checked page content"
+
 # Exercise Polylang's real first-run wizard window deterministically. Its
 # admin_init redirect exits successfully before WP-CLI can activate another
 # plugin if that command infers an admin screen. Do not let timing determine

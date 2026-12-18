@@ -87,7 +87,7 @@ func portableMedia(name string) bool {
 	}
 }
 
-func compilePortableContent(src ports.Source) (export.Bundle, error) {
+func compilePortableContent(src ports.Source, collectionPreflight bool) (export.Bundle, error) {
 	root := ContentRoot(src.Slug)
 	files := map[string][]byte{}
 	bundle := export.Bundle{Kind: export.KindContent, Root: root, Files: files}
@@ -236,6 +236,9 @@ func compilePortableContent(src ports.Source) (export.Bundle, error) {
 			return export.Bundle{}, fmt.Errorf("WordPress page languages: %w", err)
 		}
 		readme += portableLocaleInstructions
+		if collectionPreflight {
+			readme += addPublishedPagePreflight(src, locales, root, files)
+		}
 	}
 	files[path.Join(root, "README.md")] = []byte(readme)
 	return bundle, nil

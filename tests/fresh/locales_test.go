@@ -37,11 +37,18 @@ func TestNativeLanguagesOnFreshWordPress(t *testing.T) {
 	d.Pages[0].Title = "Localized Studiora Home"
 	d.Pages = append(d.Pages, design.Page{
 		ID: "accueil", Slug: "accueil", Title: "Accueil bilingue", Language: "fr", TranslationOf: "home", Status: design.PagePublished,
-		Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Contenu de la page française."}}},
+		Nodes: []design.Node{
+			{Type: design.NodeParagraph, Props: map[string]string{"text": "Contenu de la page française."}},
+			{Type: design.NodePublishedPageList, Props: map[string]string{"pageListLimit": "4"}},
+		},
 	}, design.Page{
 		ID: "apropos", Slug: "apropos", Title: "Brouillon réservé", Language: "fr", TranslationOf: "about", Status: design.PageDraft,
 		Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Cette version doit rester privée."}}},
+	}, design.Page{
+		ID: "guide", Slug: "guide", Title: "Guide français", Language: "fr", Status: design.PagePublished,
+		Nodes: []design.Node{{Type: design.NodeParagraph, Props: map[string]string{"text": "Destination publiée du guide."}}},
 	})
+	d = d.ForWrite()
 	result, err := (wordpress.Target{}).Compile(ports.Source{
 		ProjectID: "native-locales-fixture", Kind: project.KindSite, Slug: "locale-fixture", Name: "Localized fixture", Design: &d,
 	})
