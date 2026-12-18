@@ -212,3 +212,60 @@ test("recover a versioned published-pages draft without committing it before Sav
   await reopened.reload();
   await expect(reopened.getByRole("button",{name:"Review browser recovery drafts",exact:true})).toHaveCount(0);
 });
+
+test("recovers a fixed-colour project draft after an interrupted browser close", async ({ page }) => {
+  await openBrowserProject(page, "Fixed Divider Recovery");
+  const url = page.url();
+  const dir = new URL(url).searchParams.get("studio");
+  const context = page.context();
+  expect(dir).toBeTruthy();
+  const read = async (target: Page) => {
+    const response = await target.request.post("/call/1548551897", { data: [dir] });
+    expect(response.ok()).toBe(true);
+    return (await response.json()).design;
+  };
+  const gate = (target: Page, block: boolean) => target.request.post("/__e2e__/save-gate", { data: { dir, block } });
+  const saved = await read(page);
+  saved.pages[0].nodes.push({ type: "separator", props: {
+    dividerKind: "line", dividerStyle: "double", dividerFixedColor: "#2c3c76", anchor: "fixed-recovery",
+  } });
+  const result = await page.request.post("/call/2022586983", { data: [dir, saved] });
+  expect(result.ok()).toBe(true);
+  expect((await result.json()).saved).toBe(true);
+  expect((await read(page)).schema).toBe(17);
+
+  await page.reload();
+  const canvas = page.frameLocator("iframe.canvas");
+  await expect(canvas.locator("#fixed-recovery")).toHaveCSS("border-top-color", "rgb(44, 60, 118)");
+  await canvas.getByRole("heading", { name: "What we do", exact: true }).click();
+  const pending = "Fixed-colour project recovered from this browser";
+  expect((await gate(page, true)).ok()).toBe(true);
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill(pending);
+  page.once("dialog", dialog => dialog.accept());
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+
+  const reopened = await context.newPage();
+  await reopened.route("**/call/3966599026", route => route.fulfill({ json: { browser: true } }));
+  await reopened.goto(url);
+  expect(JSON.stringify(await read(reopened))).not.toContain(pending);
+  const review = reopened.getByRole("button", { name: "Review browser recovery drafts", exact: true });
+  await review.click({ timeout: 8000 });
+  await reopened.getByRole("dialog", { name: "Browser recovery drafts" })
+    .getByRole("button", { name: "Open draft", exact: true }).click();
+  await expect(reopened.getByText("Recovered draft. Save to apply.", { exact: true })).toBeVisible();
+  const recoveredCanvas = reopened.frameLocator("iframe.canvas");
+  await expect(recoveredCanvas.getByRole("heading", { name: pending, exact: true })).toBeVisible();
+  await expect(recoveredCanvas.locator("#fixed-recovery")).toHaveCSS("border-top-color", "rgb(44, 60, 118)");
+  expect(JSON.stringify(await read(reopened))).not.toContain(pending);
+
+  expect((await gate(reopened, false)).ok()).toBe(true);
+  await reopened.keyboard.press("Control+s");
+  await expect(reopened.getByText("All changes saved", { exact: true })).toBeVisible();
+  await reopened.reload();
+  await expect(recoveredCanvas.getByRole("heading", { name: pending, exact: true })).toBeVisible();
+  await expect(recoveredCanvas.locator("#fixed-recovery")).toHaveCSS("border-top-color", "rgb(44, 60, 118)");
+  await expect(review).toHaveCount(0);
+  expect((await read(reopened)).schema).toBe(17);
+});

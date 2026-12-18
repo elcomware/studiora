@@ -1,4 +1,4 @@
-# Project format (manifest schema 2, design schemas 1–15)
+# Project format (manifest schema 2, design schemas 1–17)
 
 A Studiora project is a plain folder. The user owns everything outside
 `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
@@ -114,6 +114,15 @@ published pages in the owning page's configured language, even during
 preview. The published schema retains this node; removing the last one
 does not downgrade the editor's saved schema. Destinations are typed
 page identities, not URLs stored in the authored pattern.
+
+A line divider with an independently authored colour stores
+`dividerFixedColor` as an opaque `#RRGGBB` value (schema 17). The field
+is distinct from a palette colour token and does not follow palette changes.
+Existing documents using only palette colours are not upgraded. Once saved
+at schema 17, an editable document keeps that protection even if the fixed
+colour is removed. Keep an untouched pre-upgrade project copy when testing
+rollback to an older build. Browser recovery leaves newer unreadable draft
+records untouched.
 
 ### Kept design versions
 
