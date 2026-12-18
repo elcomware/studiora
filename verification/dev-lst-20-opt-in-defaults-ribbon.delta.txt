@@ -1,0 +1,180 @@
+diff --git a/docs/PROJECT-FORMAT.md b/docs/PROJECT-FORMAT.md
+index 8539ff31713afe191b6c11645e46fb6ca7676821..24a11eef06583ba7e9b03b6253ed298ada647d01 100644
+--- a/docs/PROJECT-FORMAT.md
++++ b/docs/PROJECT-FORMAT.md
+@@ -97,7 +97,8 @@ An explicitly selected `listStyleDefaults` entry can name a saved style for
+ new bullet or numbered lists of the matching kind. These editor choices require
+ schema 15, remain private and keep the same sticky protection after clearing.
+ A default copies appearance onto a fresh ordinary list inserted with the
+-corresponding builder command. It does not restyle existing, pasted, converted
++List command, or the Numbered list command in the command finder. It does not
++restyle existing, pasted, converted
+ or library lists. Removing a saved style also clears any default pointing at it.
+ 
+ ### Kept design versions
+diff --git a/frontend/e2e/list-markers.spec.ts b/frontend/e2e/list-markers.spec.ts
+index f04772c41a11bd34ddffbd077bd4f625d703c8d9..def050f51997da8c268e0f8dd15e47a4e730521d 100644
+--- a/frontend/e2e/list-markers.spec.ts
++++ b/frontend/e2e/list-markers.spec.ts
+@@ -409,7 +409,10 @@ test("opted-in project styles change only newly inserted lists of the matching k
+   await add("insert-list");
+   const freshBullets=canvas.locator('ul.list:not([id])').filter({hasText:"First point"});
+   await expect(freshBullets).toHaveClass(/studiora-marker-arrow/);
+-  await add("insert-numbered-list");
++  await page.keyboard.press("Control+k");
++  const finder=page.getByRole("dialog",{name:"Find a command",exact:true});
++  await finder.getByRole("searchbox").fill("Numbered list");
++  await finder.getByRole("option",{name:/^Add Numbered list/}).click();
+   const freshNumbers=canvas.locator('ol.list:not([id])').filter({hasText:"First point"});
+   await expect(freshNumbers.locator("li").first()).toHaveCSS("list-style-type","upper-roman");
+   await expect(canvas.locator("#original-bullets")).toHaveClass(/studiora-marker-square/);
+diff --git a/frontend/src/studio/ListStylesDialog.tsx b/frontend/src/studio/ListStylesDialog.tsx
+index edef516bd1bd70c2b7b837a4cd224694ff6a83f3..21845c6b1f74adec98d41cb267b2d53a4482cf28 100644
+--- a/frontend/src/studio/ListStylesDialog.tsx
++++ b/frontend/src/studio/ListStylesDialog.tsx
+@@ -12,7 +12,7 @@ const messages = {
+     hint: "Reuse markers and numbering appearance. List text, links, and numbering order stay as they are.",
+     saved: "Saved style", choose: "Choose a saved style", empty: "No styles saved for this list kind.",
+     name: "New style name", save: "Save appearance", apply: "Apply style",
+-    remember: "Use for new lists", forgetDefault: "Stop using as default", defaultActive: "Default for new lists of this kind.",
++    remember: "Use for new lists", forgetDefault: "Stop using as default", defaultActive: "Default for new lists of this kind.", numberFinder: "Find Numbered list in the command finder (Ctrl+K).",
+     forget: "Remove saved style", confirm: "Remove style", leave: "Lists already using this appearance won’t change.",
+     errors: {
+       stale: "The selected list changed. Close this dialog and reopen it.",
+@@ -32,7 +32,7 @@ const messages = {
+     hint: "Réutilisez l’apparence des puces et des numéros sans modifier le texte, les liens ni l’ordre de numérotation.",
+     saved: "Style enregistré", choose: "Choisir un style enregistré", empty: "Aucun style enregistré pour ce type de liste.",
+     name: "Nom du nouveau style", save: "Enregistrer l’apparence", apply: "Appliquer le style",
+-    remember: "Utiliser pour les nouvelles listes", forgetDefault: "Ne plus utiliser par défaut", defaultActive: "Par défaut pour les nouvelles listes de ce type.",
++    remember: "Utiliser pour les nouvelles listes", forgetDefault: "Ne plus utiliser par défaut", defaultActive: "Par défaut pour les nouvelles listes de ce type.", numberFinder: "Cherchez Liste numérotée dans la recherche de commandes (Ctrl+K).",
+     forget: "Retirer le style enregistré", confirm: "Retirer le style", leave: "Les listes qui utilisent déjà cette apparence ne changeront pas.",
+     errors: {
+       stale: "La liste sélectionnée a changé. Fermez cette fenêtre puis rouvrez-la.",
+@@ -95,6 +95,7 @@ export default function ListStylesDialog({ doc, selected, opened, latestDoc, onC
+           {isDefault ? copy.forgetDefault : copy.remember}
+         </button>
+         {isDefault && <p className="muted small">{copy.defaultActive}</p>}
++        {targetKind==="numbers" && <p className="muted small">{copy.numberFinder}</p>}
+       </div>}
+       {confirm && <div className="field">
+         <p className="muted small" role="status">{copy.leave}</p>
+diff --git a/frontend/src/studio/doc.test.ts b/frontend/src/studio/doc.test.ts
+index 8f533ac9f8ab3e8ebd467c0e8bb21e730c182a9c..77c5d5fc34c8552ba07ad05eb82e18bc5ebaf6e4 100644
+--- a/frontend/src/studio/doc.test.ts
++++ b/frontend/src/studio/doc.test.ts
+@@ -2,6 +2,7 @@ import simpleJSON from "../../../starters/designs/simple.json?raw";
+ import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
+ import samplesGo from "../../../internal/domain/design/samples.go?raw";
+ import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
++import { setStorefrontLayout } from "./storefrontSettings";
+ import { setStyleToken, tokenSlug } from "./tokenTools";
+ import { tokenUses } from "./tokenUses";
+ import { describe, expect, it } from "vitest";
+@@ -14,7 +15,6 @@ import {
+   previewPosts,
+   updatePart,
+   updateSite,
+-  setStorefrontLayout,
+   tableAt,
+   insertTableRow,
+   insertTableColumn,
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 2ae5d19ca1a715e02eab211184b1bde653ffc26b..6a07beb91aaf4e9db4190a1e076a3b639bb4ffc7 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -671,23 +671,6 @@ export function translationParents(doc: Doc, page: Page): Page[] {
+     (page.status === "draft" || p.status === "publish" || p.id === page.translationOf));
+ }
+ 
+-export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: string): Doc {
+-  if (template && !findFirst(doc, `template:${template}`, "content")) return doc;
+-  const storefront = { ...doc.site?.storefront };
+-  if ((storefront[role] ?? "") === template) return doc;
+-  if (template) storefront[role] = template;
+-  else delete storefront[role];
+-  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
+-}
+-
+-export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
+-  if (new Set(fields).size !== fields.length || fields.some((field) => !productFields.includes(field))) return doc;
+-  const storefront = { ...doc.site?.storefront };
+-  if (fields.length) storefront.productFields = [...fields];
+-  else delete storefront.productFields;
+-  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
+-}
+-
+ // templateFor is the template a page renders with (design.TemplateFor).
+ // Retain the reusable part when hidden so it can be restored without losing its content.
+ export function showOuterRegion(doc: Doc, area: OuterRegion, show: boolean): { doc: Doc; path: string } {
+diff --git a/frontend/src/studio/panels.tsx b/frontend/src/studio/panels.tsx
+index 0013cd456db776574271745088e2431c23e40a06..4b70e4a1ed68678f3ebca5b24ef0907a7a3d94dd 100644
+--- a/frontend/src/studio/panels.tsx
++++ b/frontend/src/studio/panels.tsx
+@@ -18,16 +18,15 @@ import {
+   insertNear,
+   setDescription,
+   setSidebar,
+-  setStorefrontLayout,
+   productFields,
+   type ProductField,
+-  setProductFields,
+   spec,
+   updateTokens,
+   type Doc,
+   type TokenList,
+   updateSite,
+ } from "./doc";
++import { setStorefrontLayout, setProductFields } from "./storefrontSettings";
+ import { setStyleToken, tokenSlug } from "./tokenTools";
+ import { tokenUses } from "./tokenUses";
+ import { StyleFields } from "./StyleEditor";
+diff --git a/frontend/src/studio/storefrontSettings.ts b/frontend/src/studio/storefrontSettings.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6331cc3f7d0d342b9d18f90e74de1f2572e6284
+--- /dev/null
++++ b/frontend/src/studio/storefrontSettings.ts
+@@ -0,0 +1,18 @@
++import { findFirst, productFields, updateSite, type Doc, type ProductField, type StorefrontRole } from "./doc";
++
++export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: string): Doc {
++  if (template && !findFirst(doc, `template:${template}`, "content")) return doc;
++  const storefront = { ...doc.site?.storefront };
++  if ((storefront[role] ?? "") === template) return doc;
++  if (template) storefront[role] = template;
++  else delete storefront[role];
++  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
++}
++
++export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
++  if (new Set(fields).size !== fields.length || fields.some((field) => !productFields.includes(field))) return doc;
++  const storefront = { ...doc.site?.storefront };
++  if (fields.length) storefront.productFields = [...fields];
++  else delete storefront.productFields;
++  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
++}
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 7938203b607b250d0450edacfd86006b3a76b8dc..65ed97a30f5f10f14aa1f4430d5242c03b0366f8 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -930,14 +930,17 @@ function elementGroups(ctx: TabContext): Group[] {
+     },
+     {
+       label: "Lists and quotes",
+-      commands: [insertCmd(ctx, "list", "list"), {
+-        ...insertCmd(ctx, "list", "list"), id: "insert-numbered-list", label: "Numbered list", small: true,
+-        run: () => ctx.insertElement("list", { ordered: "true" }),
+-      }, insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
++      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
+         id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
+         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
+       }],
+     },
++    {
++      label: "List appearance",
++      hidden: true,
++      commands: [{ ...insertCmd(ctx, "list", "list"), id: "insert-numbered-list", label: "Numbered list",
++        run: () => ctx.insertElement("list", { ordered: "true" }) }],
++    },
+     {
+       label: "Dividers",
+       commands: [
