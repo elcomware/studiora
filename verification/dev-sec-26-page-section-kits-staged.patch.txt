@@ -1,0 +1,394 @@
+diff --git a/frontend/e2e/template-gallery.spec.ts b/frontend/e2e/template-gallery.spec.ts
+index e690869..7bd2f1c 100644
+--- a/frontend/e2e/template-gallery.spec.ts
++++ b/frontend/e2e/template-gallery.spec.ts
+@@ -1,5 +1,6 @@
+ import { expect, test } from "@playwright/test";
+ import { createProject } from "./fixtures/create-project";
++import { clickRibbonCommand } from "./fixtures/ribbon";
+ 
+ test("previews real content in optional layouts and copies one only to the current page", async ({ page }) => {
+   await page.goto("/");
+@@ -52,3 +53,86 @@ test("previews real content in optional layouts and copies one only to the curre
+   await expect(canvas.getByRole("complementary", { name: "Sidebar", exact: true })).toBeVisible();
+   await expect(contentHeading).toBeVisible();
+ });
++
++test("checks only wanted sections in a page kit, previews safely and makes one reversible edit", async ({ page }) => {
++  await page.setViewportSize({ width: 1024, height: 760 });
++  await page.goto("/");
++  await createProject(page, "Optional page sections");
++  const live = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
++  const dialog = page.getByRole("dialog", { name: "Template gallery" });
++  const open = async () => {
++    await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
++    await clickRibbonCommand(page, "template-gallery", "Structure");
++    await dialog.getByRole("button", { name: "Section kits", exact: true }).click();
++  };
++  const selectOnlyContact = async () => {
++    await dialog.getByLabel("Page kit", { exact: true }).selectOption("contact");
++    const hero = dialog.getByRole("checkbox", { name: "Hero", exact: true });
++    await hero.focus();
++    await hero.press("Space");
++    await expect(hero).not.toBeChecked();
++    await dialog.getByRole("checkbox", { name: "FAQ", exact: true }).uncheck();
++  };
++
++  await expect(live.getByRole("heading", { name: "What we do" })).toBeVisible();
++  const contact = live.getByRole("heading", { name: "Get in touch", exact: true });
++  const placeholder = live.getByRole("heading", { name: "Introduce your work", exact: true });
++  await expect(contact).toHaveCount(0);
++  await open();
++  await selectOnlyContact();
++  await dialog.getByRole("checkbox", { name: "Contact", exact: true }).uncheck();
++  const add = dialog.getByRole("button", { name: "Add selected sections", exact: true });
++  await expect(add).toBeDisabled();
++  await dialog.getByRole("checkbox", { name: "Contact", exact: true }).check();
++  await dialog.getByRole("button", { name: "Preview actual page", exact: true }).click();
++  await dialog.getByRole("button", { name: "Mobile", exact: true }).click();
++  await expect(dialog.locator("iframe.template-preview-frame")).toHaveCSS("width", "390px");
++  await expect(dialog.frameLocator("iframe.template-preview-frame").getByRole("heading", { name: "Get in touch", exact: true })).toBeVisible();
++  await expect(contact).toHaveCount(0);
++  await page.keyboard.press("Escape");
++  await expect(dialog).toBeHidden();
++  await expect(contact).toHaveCount(0);
++
++  await open();
++  await selectOnlyContact();
++  await add.click();
++  await expect(dialog).toBeHidden();
++  await expect(contact).toBeVisible();
++  await expect(placeholder).toHaveCount(0);
++  await expect(live.getByRole("heading", { name: "What we do" })).toBeVisible();
++  await expect(page.getByText("All changes saved")).toBeVisible();
++  await page.getByRole("button", { name: "Undo", exact: true }).click();
++  await expect(contact).toHaveCount(0);
++  await page.getByRole("button", { name: "Redo", exact: true }).click();
++  await expect(contact).toBeVisible();
++  await expect(page.getByText("All changes saved")).toBeVisible();
++  await page.reload();
++  await expect(contact).toBeVisible();
++  await page.getByRole("complementary", { name: "Outline", exact: true }).getByRole("button", { name: "About", exact: true }).click();
++  await expect(contact).toHaveCount(0);
++});
++
++test("lists page kits in French without changing the page language", async ({ page }) => {
++  await page.setViewportSize({ width: 1024, height: 760 });
++  await page.goto("/");
++  await createProject(page, "Kits page bilingue");
++  await page.getByRole("button", { name: "File", exact: true }).click();
++  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer" }).click();
++  await page.getByRole("tab", { name: "Pages", exact: true }).click();
++  const command = page.locator('[data-command="template-gallery"]');
++  if (!await command.isVisible()) {
++    const structure = page.getByRole("button", { name: "Structure", exact: true });
++    if (!await structure.isVisible()) await page.getByRole("button", { name: "Autres groupes", exact: true }).click();
++    await structure.click();
++  }
++  await command.click();
++  const dialog = page.getByRole("dialog", { name: "Galerie de modèles" });
++  await dialog.getByRole("button", { name: "Kits de sections", exact: true }).click();
++  await dialog.getByLabel("Kit de page", { exact: true }).selectOption("article");
++  await expect(dialog.getByRole("checkbox", { name: "Image et texte", exact: true })).toBeChecked();
++  await expect(dialog.getByRole("button", { name: "Ajouter les sections cochées", exact: true })).toBeEnabled();
++  await expect(page.locator("iframe.canvas:not(.template-preview-frame)").contentFrame().locator("html")).toHaveAttribute("lang", "en");
++});
+diff --git a/frontend/src/studio/PageSectionKitTool.tsx b/frontend/src/studio/PageSectionKitTool.tsx
+new file mode 100644
+index 0000000..9aaba38
+--- /dev/null
++++ b/frontend/src/studio/PageSectionKitTool.tsx
+@@ -0,0 +1,105 @@
++import { useId, useMemo, useState, type ReactNode } from "react";
++import { useText } from "../i18n/InterfaceLanguage";
++import type { Doc, Page } from "./doc";
++import { Icon } from "./icons";
++import { applyPageSectionKit, pageSectionKits, planPageSectionKit, type PageSectionKit } from "./pageSectionKits";
++import type { SectionCategory } from "./sectionModel";
++
++export const pageKitCopy = {
++  en: {
++    views: "Template gallery views", layouts: "Layouts", kits: "Section kits",
++    pick: "Page kit", include: "Sections to add", add: "Add selected sections",
++    empty: "Check at least one section.",
++    hint: "Adds editable sections at the end of this page. Nothing is replaced or published. Review sample content before publishing.",
++    stale: "This page changed. Reopen the gallery to review the latest page.",
++    names: { home: "Home", about: "About", services: "Services", contact: "Contact", landing: "Landing", article: "Article", event: "Event" },
++  },
++  fr: {
++    views: "Vues de la galerie de modèles", layouts: "Mises en page", kits: "Kits de sections",
++    pick: "Kit de page", include: "Sections à ajouter", add: "Ajouter les sections cochées",
++    empty: "Cochez au moins une section.",
++    hint: "Ajoute des sections modifiables en fin de page, sans remplacement ni publication. Vérifiez les exemples avant de publier.",
++    stale: "La page a changé. Rouvrez la galerie pour vérifier la version actuelle.",
++    names: { home: "Accueil", about: "À propos", services: "Services", contact: "Contact", landing: "Page de destination", article: "Article", event: "Événement" },
++  },
++} as const;
++
++const choices = Object.keys(pageSectionKits) as PageSectionKit[];
++const categories = (kit: PageSectionKit) => pageSectionKits[kit].map(([category]) => category);
++
++export function PageSectionKitTool({ doc, page, latestDoc, onApply, renderPreview }: {
++  doc: Doc;
++  page: Page;
++  latestDoc: () => Doc | null;
++  onApply: (doc: Doc) => void;
++  renderPreview: (doc: Doc, viewport: "desktop" | "mobile") => ReactNode;
++}) {
++  const { locale, text } = useText();
++  const copy = pageKitCopy[locale];
++  const selectId = useId();
++  const [originalPage] = useState(page);
++  const [kit, setKit] = useState<PageSectionKit>("home");
++  const [checked, setChecked] = useState<SectionCategory[]>(() => categories("home"));
++  const [wantPreview, setWantPreview] = useState(false);
++  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
++  const [stale, setStale] = useState(false);
++  const preview = useMemo(() => wantPreview && planPageSectionKit(doc, page.id, kit, checked),
++    [wantPreview, doc, page.id, kit, checked]);
++  return <section className="template-gallery" aria-label={copy.kits}>
++    <div className="template-gallery-workspace">
++      <fieldset className="template-gallery-choices">
++        <legend>{copy.include}</legend>
++        <div className="template-kit-select">
++          <label htmlFor={selectId}>{copy.pick}</label>
++          <select id={selectId} value={kit} onChange={event => {
++            const next = choices.find(id => id === event.target.value);
++            if (next) { setKit(next); setChecked(categories(next)); setStale(false); }
++          }}>
++            {choices.map(id => <option key={id} value={id}>{copy.names[id]}</option>)}
++          </select>
++        </div>
++        <div className="template-kit-checks">
++          {categories(kit).map(category => <label key={category}>
++            <input type="checkbox" checked={checked.includes(category)} onChange={event => {
++              setChecked(event.target.checked ? [...checked, category] : checked.filter(id => id !== category));
++              setStale(false);
++            }} />
++            {text(`sections.category.${category}`)}
++          </label>)}
++        </div>
++      </fieldset>
++      <div className="template-gallery-detail">
++        <div className="template-gallery-detail-heading">
++          <h3>{page.title}</h3>
++          {preview && <div className="template-gallery-devices" role="group" aria-label={text("templateGallery.viewport")}>
++            {(["desktop", "mobile"] as const).map(item =>
++              <button type="button" key={item} aria-pressed={device === item} onClick={() => setDevice(item)}>
++                <Icon name={item === "desktop" ? "desktop" : "phone"} size={14} />
++                {text(item === "desktop" ? "templateGallery.desktop" : "templateGallery.mobile")}
++              </button>)}
++          </div>}
++        </div>
++        <p className="template-gallery-summary">{copy.hint}</p>
++        <button className="template-gallery-preview-toggle" type="button" aria-expanded={Boolean(preview)}
++          disabled={!checked.length} onClick={() => setWantPreview(value => !value)}>
++          <Icon name={preview ? "back" : "live"} size={14} />
++          {text(preview ? "common.close" : "templateGallery.showActual")}
++        </button>
++        {preview && <figure className="template-gallery-preview is-actual">
++          {renderPreview(preview, device)}
++          <figcaption>{text("templateGallery.actualCaption")}</figcaption>
++        </figure>}
++        <div className="template-gallery-apply">
++          {!checked.length && <p role="status">{copy.empty}</p>}
++          {stale && <p className="section-library-error" role="alert">{copy.stale}</p>}
++          <button className="primary" type="button" disabled={!checked.length || stale} onClick={() => {
++            const latest = latestDoc();
++            const next = latest && applyPageSectionKit(latest, originalPage, kit, checked);
++            if (next) onApply(next);
++            else setStale(true);
++          }}>{copy.add}</button>
++        </div>
++      </div>
++    </div>
++  </section>;
++}
+diff --git a/frontend/src/studio/TemplateLibraryTool.tsx b/frontend/src/studio/TemplateLibraryTool.tsx
+index 0ee2b66..b8f0d14 100644
+--- a/frontend/src/studio/TemplateLibraryTool.tsx
++++ b/frontend/src/studio/TemplateLibraryTool.tsx
+@@ -1,22 +1,28 @@
+-import { useMemo } from "react";
++import { useMemo, useState } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { Canvas } from "./Canvas";
+ import type { Doc } from "./doc";
+ import { applyPageLayout, pageLayoutChoices, type LayoutCopyLabels } from "./pageLayouts";
+ import { TemplateGallery, type TemplateGalleryChoice } from "./TemplateGallery";
++import { PageSectionKitTool, pageKitCopy } from "./PageSectionKitTool";
+ 
+ const noSelection = () => {};
+ 
++function TemplateCanvas({ doc, pageId, projectId, viewport }: {
++  doc: Doc; pageId: string; projectId: string; viewport: "desktop" | "mobile";
++}) {
++  return <div className="template-live-canvas">
++    <Canvas projectID={projectId} previewOnly design={doc} pageId={pageId}
++      view="" selected="" issuePaths={[]} width={viewport === "mobile" ? 390 : 1280} onSelect={noSelection} />
++  </div>;
++}
++
+ function ActualPagePreview({ doc, pageId, projectId, choiceId, labels, viewport }: {
+   doc: Doc; pageId: string; projectId: string; choiceId: string; labels: LayoutCopyLabels;
+   viewport: "desktop" | "mobile";
+ }) {
+   const preview = useMemo(() => applyPageLayout(doc, pageId, choiceId, labels), [doc, pageId, choiceId, labels]);
+-  if (!preview) return null;
+-  return <div className="template-live-canvas">
+-    <Canvas projectID={projectId} previewOnly design={preview.doc} pageId={pageId}
+-      view="" selected="" issuePaths={[]} width={viewport === "mobile" ? 390 : 1280} onSelect={noSelection} />
+-  </div>;
++  return preview ? <TemplateCanvas doc={preview.doc} pageId={pageId} projectId={projectId} viewport={viewport} /> : null;
+ }
+ 
+ export default function TemplateLibraryTool(props: {
+@@ -27,7 +33,9 @@ export default function TemplateLibraryTool(props: {
+   onApply: (doc: Doc) => void;
+   onBack: () => void;
+ }) {
+-  const { text } = useText();
++  const { text, locale } = useText();
++  const [showKits, setShowKits] = useState(false);
++  const copy = pageKitCopy[locale];
+   const { doc, projectId, pageId } = props;
+   const labels = useMemo(() => ({
+     landing: { name: text("templateGallery.landingName"), description: text("templateGallery.landingHint") },
+@@ -45,13 +53,20 @@ export default function TemplateLibraryTool(props: {
+     <ActualPagePreview doc={doc} pageId={pageId} projectId={projectId}
+       choiceId={choice.id} labels={labels} viewport={viewport} />
+   ) : undefined;
+-  return (
+-    <TemplateGallery choices={choices} parts={parts} pageName={page?.title}
++  return (<>
++    {page && <div className="template-gallery-devices template-gallery-heading" role="group" aria-label={copy.views}>
++      <button type="button" aria-pressed={!showKits} onClick={() => setShowKits(false)}>{copy.layouts}</button>
++      <button type="button" aria-pressed={showKits} onClick={() => setShowKits(true)}>{copy.kits}</button>
++    </div>}
++    {page && showKits ? <PageSectionKitTool doc={doc} page={page} latestDoc={props.latestDoc}
++      onApply={props.onApply} renderPreview={(design, viewport) =>
++        <TemplateCanvas doc={design} pageId={pageId} projectId={projectId} viewport={viewport} />
++      } /> : <TemplateGallery choices={choices} parts={parts} pageName={page?.title}
+       onBack={props.onBack} renderPreview={renderPreview} onApply={(id) => {
+         const latest = props.latestDoc();
+         const result = latest && applyPageLayout(latest, pageId, id, labels);
+         if (result) props.onApply(result.doc);
+       }}
+-    />
+-  );
++    />}
++  </>);
+ }
+diff --git a/frontend/src/studio/pageSectionKits.test.ts b/frontend/src/studio/pageSectionKits.test.ts
+new file mode 100644
+index 0000000..6a53c44
+--- /dev/null
++++ b/frontend/src/studio/pageSectionKits.test.ts
+@@ -0,0 +1,54 @@
++import simple from "../../../starters/designs/simple.json?raw";
++import { describe, expect, it } from "vitest";
++import type { Doc } from "./doc";
++import * as kits from "./pageSectionKits";
++
++const start = () => JSON.parse(simple) as Doc;
++
++describe("curated page section kits", () => {
++  it("offers seven distinct purpose-led sets of existing sections", () => {
++    expect(Object.keys(kits.pageSectionKits)).toEqual(["home", "about", "services", "contact", "landing", "article", "event"]);
++    const combinations = Object.values(kits.pageSectionKits);
++    expect(new Set(combinations.map(kit => kit.map(([category]) => category).join("/"))).size).toBe(combinations.length);
++    for (const recipe of combinations) {
++      expect(recipe.length).toBeGreaterThanOrEqual(3);
++      expect(new Set(recipe.map(([category]) => category)).size).toBe(recipe.length);
++    }
++  });
++
++  it("adds only checked sections in recipe order without changing authored content or metadata", () => {
++    const doc = start(), page = doc.pages![0], other = doc.pages![1];
++    const input = JSON.stringify(doc);
++    const result = kits.planPageSectionKit(doc, page.id, "home", ["cta", "hero"])!;
++    expect(result.pages![0].nodes!.slice(0, page.nodes!.length)).toEqual(page.nodes);
++    expect(result.pages![0].nodes!.slice(page.nodes!.length).map(node => node.props?.sectionCategory)).toEqual(["hero", "cta"]);
++    expect(result.pages![1]).toBe(other);
++    expect(result.site).toBe(doc.site);
++    expect(result.tokens).toBe(doc.tokens);
++    expect(result.parts).toBe(doc.parts);
++    expect(result.pages![0]).toMatchObject({ id: page.id, status: page.status, title: page.title, slug: page.slug });
++    expect(JSON.stringify(doc)).toBe(input);
++    expect(JSON.stringify(result)).toContain('"sectionSample":"true"');
++  });
++
++  it("uses the target page language and refuses malformed selection without an edit", () => {
++    const doc = start();
++    const page = doc.pages![0];
++    page.language = "fr";
++    const proposed = kits.planPageSectionKit(doc, page.id, "contact", ["contact"])!;
++    expect(JSON.stringify(proposed.pages![0].nodes!.slice(-1)[0])).toContain("Prenez contact");
++    for (const selection of [[], ["garbage"], ["contact", "contact"], ["contact", "hero", "gallery"]]) {
++      expect(kits.planPageSectionKit(doc, page.id, "contact", selection)).toBeNull();
++    }
++    expect(kits.planPageSectionKit(doc, "missing", "contact", ["contact"])).toBeNull();
++    expect(kits.planPageSectionKit(doc, page.id, "constructor", ["contact"])).toBeNull();
++  });
++
++  it("does not overwrite a changed page and ignores a save revision receipt", () => {
++    const doc = start(), page = doc.pages![0];
++    const saved = { ...doc, revision: doc.revision + 1 };
++    expect(kits.applyPageSectionKit(saved, page, "contact", ["contact"])?.revision).toBe(saved.revision);
++    const changed = { ...doc, pages: [{ ...page, title: "Edited meanwhile" }, ...doc.pages!.slice(1)] };
++    expect(kits.applyPageSectionKit(changed, page, "contact", ["contact"])).toBeNull();
++  });
++});
+diff --git a/frontend/src/studio/pageSectionKits.ts b/frontend/src/studio/pageSectionKits.ts
+new file mode 100644
+index 0000000..ce4d7fe
+--- /dev/null
++++ b/frontend/src/studio/pageSectionKits.ts
+@@ -0,0 +1,32 @@
++import type { Doc, Page } from "./doc";
++import { makeSection } from "./sectionCatalog";
++import type { SectionCategory, SectionFrame } from "./sectionModel";
++
++export const pageSectionKits = {
++  home: [["hero", "center"], ["features", "stack"], ["cards", "panel"], ["cta", "band"]],
++  about: [["hero", "compact"], ["image-text", "editorial"], ["team", "panel"], ["cta", "band"]],
++  services: [["hero", "center"], ["features", "panel"], ["steps", "stack"], ["faq", "editorial"], ["cta", "band"]],
++  contact: [["hero", "compact"], ["contact", "panel"], ["faq", "stack"]],
++  landing: [["hero", "center"], ["features", "panel"], ["testimonials", "editorial"], ["cta", "band"]],
++  article: [["hero", "compact"], ["image-text", "editorial"], ["blog", "stack"]],
++  event: [["hero", "center"], ["events", "panel"], ["steps", "editorial"], ["contact", "stack"]],
++} as const satisfies Record<string, readonly (readonly [SectionCategory, SectionFrame])[]>;
++
++export type PageSectionKit = keyof typeof pageSectionKits;
++
++export function planPageSectionKit(doc: Doc, pageId: string, kit: string, checked: readonly string[]): Doc | null {
++  const pages = doc.pages;
++  const page = pages?.find(item => item.id === pageId);
++  if (!pages || !page || !Object.prototype.hasOwnProperty.call(pageSectionKits, kit) || !checked.length) return null;
++  const allowed = pageSectionKits[kit as PageSectionKit];
++  const chosen = new Set(checked);
++  if (chosen.size !== checked.length || checked.some(id => !allowed.some(([category]) => category === id))) return null;
++  const sections = allowed.filter(([category]) => chosen.has(category)).map(([category, frame]) =>
++    makeSection(doc, pageId, category, frame, "multiple", category === "hero" && kit === "article" ? "text" : "standard"),
++  );
++  return { ...doc, pages: pages.map(item => item === page ? { ...page, nodes: [...(page.nodes ?? []), ...sections] } : item) };
++}
++
++export function applyPageSectionKit(doc: Doc, page: Page, kit: string, checked: readonly string[]): Doc | null {
++  return doc.pages?.find(item => item.id === page.id) === page ? planPageSectionKit(doc, page.id, kit, checked) : null;
++}
+diff --git a/frontend/src/studio/template-gallery.css b/frontend/src/studio/template-gallery.css
+index 8be95eb..8e2a0dd 100644
+--- a/frontend/src/studio/template-gallery.css
++++ b/frontend/src/studio/template-gallery.css
+@@ -86,3 +86,7 @@
+ .template-gallery-actual { min-width: 0; min-height: 115px; }
+ .template-live-canvas { display: flex; block-size: 350px; min-inline-size: 0; }
+ .template-live-canvas .canvas-stage { padding: 0; }
++
++.template-kit-select, .template-kit-checks { display: grid; gap: 4px; padding: 4px 6px; font-size: 12px; }
++.template-kit-select > select { inline-size: 100%; min-width: 0; }
++.template-kit-checks > label { display: flex; align-items: center; gap: 6px; min-height: 26px; }
