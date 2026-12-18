@@ -34,3 +34,18 @@ ambiguous records and conflicting memberships before it changes any
 language. It does not activate Polylang, edit menus, change reading
 settings, translate text, or publish drafts. The theme switcher only
 renders where Polylang has linked visible translations.
+
+### Optional published-page link preflight
+
+A portable **WordPress Site** content pack with an existing multilingual
+locale plan can also include `published-page-preflight.json` and
+`preview-published-pages.php` for top-level collections on published pages.
+This is a report, not an import extension or an editable list. Run it on
+staging after importing the WXR and assigning the imported pages in
+Polylang, using the command in the pack's README and a WordPress
+administrator. It checks the exact project-scoped import identity and GUID,
+publication and language, and gets the installed same-origin permalink
+from WordPress. A missing, conflicting, unpublished or unverified page
+receives a status without a guessed link. The script never applies changes
+and does not generate or update a block. Monolingual portable content,
+live preview, WooCommerce and Drupal do not include this report.

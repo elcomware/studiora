@@ -56,7 +56,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	if src.Live || src.Kind != project.KindSite && src.Kind != project.KindTheme {
 		return nil, fmt.Errorf("woocommerce: only theme and site exports are supported")
 	}
-	bundles, err := (wordpress.Target{}).Compile(src)
+	bundles, err := (wordpress.Target{OmitCollectionPreflight: true}).Compile(src)
 	if err != nil {
 		return nil, err
 	}

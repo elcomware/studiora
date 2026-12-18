@@ -109,3 +109,43 @@ func TestStorefrontUsesChosenLayoutsAndPreservesNativeCheckoutContent(t *testing
 		}
 	}
 }
+
+func TestCollectionPreflightIsOmittedFromWooCommerce(t *testing.T) {
+	raw, err := starters.Designs.ReadFile("designs/simple.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d design.Document
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	d.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}
+	d.Pages = append(d.Pages,
+		design.Page{ID: "fr-list", Slug: "ressources", Title: "Ressources", Language: "fr", Status: design.PagePublished,
+			Nodes: []design.Node{{Type: design.NodePublishedPageList, Props: map[string]string{"pageListLimit": "4"}}}},
+		design.Page{ID: "fr-guide", Slug: "guide", Title: "Le guide", Language: "fr", Status: design.PagePublished})
+	d = d.ForWrite()
+	src := ports.Source{ProjectID: "woo-collection-test", Kind: project.KindSite, Slug: "store", Name: "Store", Design: &d}
+	wp, err := (wordpress.Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	woo, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := "store-content/"
+	if len(wp[1].Files[root+"published-page-preflight.json"]) == 0 {
+		t.Fatal("positive control: WordPress did not produce a report")
+	}
+	if len(woo[1].Files[root+"published-page-preflight.json"]) != 0 ||
+		len(woo[1].Files[root+"preview-published-pages.php"]) != 0 ||
+		bytes.Contains(woo[1].Files[root+"README.md"], []byte("preview-published-pages.php")) {
+		t.Fatal("WooCommerce acquired an unverified WordPress report")
+	}
+	for _, filename := range []string{"content.xml", "page-languages.json", "assign-page-languages.php"} {
+		if !bytes.Equal(woo[1].Files[root+filename], wp[1].Files[root+filename]) {
+			t.Fatalf("WooCommerce unexpectedly changed the shared %s", filename)
+		}
+	}
+}
