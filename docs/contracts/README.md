@@ -601,6 +601,16 @@ moved, duplicate and unlabelled slots are preserved in document order and
 remain editable. Without the known layout and category, an ordinary group
 receives no section layout class.
 
+For a Call to action, the known lead and optional action groups keep their
+existing child nodes when the author switches between Standard and Short.
+Standard includes a body slot; Short has no body slot. Unknown children
+stay in source order. An exact built-in sample body can be omitted;
+authored bodies stay editable on the page as ordinary groups unless
+the author explicitly chooses the existing private tray. That option
+is unavailable for media, protected newer schemas and other cases that
+the tray cannot safely hold. Ambiguous roles disable this composition
+change. No new schema or special published node is required.
+
 Heading, paragraph, quote, list item and disclosure sample copy may add
 `sectionSample: "true"`. A writer may edit the text or approve it explicitly.
 The design stays saveable and previews in Studio. Publication checks report

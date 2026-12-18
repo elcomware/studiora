@@ -1,9 +1,10 @@
-import { useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Canvas } from "./Canvas";
 import { ToolDraftActions } from "./ToolDialog";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
-import { planParkHeroBody, planRestoreHeldBody } from "./editorTray";
+import { planParkCtaBody, planParkHeroBody, planRestoreHeldBody } from "./editorTray";
+import { changeCtaComposition, ctaCompositionState, type CtaComposition } from "./ctaComposition";
 import type { TrayCommitOutcome } from "./trayCommit";
 import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
@@ -30,6 +31,12 @@ const galleryUpgradeCopy = {
     blocked: "Cette ancienne galerie contient des éléments qui ne peuvent pas être déplacés sans risque. Ses photos et ses textes restent en place.",
   },
 };
+const ctaCompositionCopy = {
+  en: { label: "Call-to-action composition", standard: "Standard", short: "Short",
+    locked: "This section has custom slots. You can change its layout without replacing content.", held: "Previous section body" },
+  fr: { label: "Composition de l’appel à l’action", standard: "Standard", short: "Courte",
+    locked: "Cette section contient des emplacements personnalisés. Vous pouvez changer la disposition sans remplacer le contenu.", held: "Contenu précédent de la section" },
+};
 type TrayStatus = Exclude<TrayCommitOutcome<unknown>["kind"], "committed"> | "save-first";
 function heldTitle(node: DNode): string | undefined {
   if (node.props?.text?.trim()) return node.props.text.trim().slice(0, 80);
@@ -49,7 +56,9 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   onCommitTray: (original: Doc, proposal: Doc) => Promise<TrayStatus | "committed">;
 }) {
   const { text, locale } = useText();
-  const galleryCopy = galleryUpgradeCopy[locale === "fr" ? "fr" : "en"];
+  const language = locale === "fr" ? "fr" : "en";
+  const galleryCopy = galleryUpgradeCopy[language];
+  const ctaCopy = ctaCompositionCopy[language];
   const radioName = useId();
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
@@ -59,6 +68,11 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   const heroLocked = !!currentHero && !currentHero.replaceable && !currentHero.canKeepBody;
   const changingHero = !!currentHero && !heroLocked && currentHero.composition !== heroComposition;
   const retainingHero = changingHero && currentHero?.canKeepBody;
+  const currentCta = useMemo(() => existing?.category === "cta" ? ctaCompositionState(doc, pageId, existing.node) : undefined, [doc, existing, pageId]);
+  const [ctaComposition, setCtaComposition] = useState<CtaComposition>(() => currentCta?.composition ?? "standard");
+  const ctaLocked = existing?.category === "cta" && !currentCta;
+  const changingCta = !!currentCta && currentCta.composition !== ctaComposition;
+  const retainingCta = changingCta && currentCta.authoredBody;
   const [heroBadge, setHeroBadge] = useState("");
   const [heroSecondary, setHeroSecondary] = useState("");
   const [originalPricing] = useState(() => readPricing(existing?.node.props?.pricingData));
@@ -88,9 +102,11 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   const [entryID] = useState(() => "held-" + Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, "0")).join(""));
   const activePage = doc.pages?.find(page => page.id === pageId);
   const held = useMemo(() => (doc.editorTray ?? []).filter(entry => entry.pageId === pageId), [doc.editorTray, pageId]);
-  const parking = useMemo(() => retainingHero && existing
-    ? planParkHeroBody(doc, existing.anchor, existing.node, heroComposition, entryID) : null,
-    [retainingHero, existing, doc, heroComposition, entryID]);
+  const planParking = useCallback((source: Doc) => existing
+    ? retainingHero ? planParkHeroBody(source, existing.anchor, existing.node, heroComposition, entryID)
+      : retainingCta ? planParkCtaBody(source, existing.anchor, existing.node, entryID) : null
+    : null, [existing, retainingHero, retainingCta, heroComposition, entryID]);
+  const parking = useMemo(() => planParking(doc), [planParking, doc]);
   const parkSelected = parkBody && !!parking;
   const disableWhileSaving = (node: HTMLElement | null) => { if (node) node.inert = trayBusy; };
   const commit = async (proposal: Doc | null) => {
@@ -108,16 +124,17 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
           ...(pricingData ? { pricingData } : {}) } }
       : makeSection(previewDoc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
-    const proposed = parkSelected && existing
-      ? planParkHeroBody(previewDoc, existing.anchor, existing.node, heroComposition, entryID) : null;
+    const proposed = parkSelected ? planParking(previewDoc) : null;
     const parked = proposed && existing ? getNode(proposed, existing.anchor) : undefined;
     const composed = parked ? { ...parked, props: node.props } :
-      changingHero ? changeHeroCompositionKeepingAuthoredBody(previewDoc, pageId, node, heroComposition) ?? node : node;
+      changingHero ? changeHeroCompositionKeepingAuthoredBody(previewDoc, pageId, node, heroComposition) ?? node :
+        changingCta || (!existing && category === "cta" && ctaComposition === "short")
+          ? changeCtaComposition(previewDoc, pageId, node, ctaComposition) ?? node : node;
     const arranged = upgradingGallery
       ? planLegacyGalleryUpgrade(composed, makeSection(previewDoc, pageId, "gallery", "stack"), gallery.layout)
       : galleryActive ? writeGallery(composed, gallery) : composed;
     return arranged ? sectionPreview(previewDoc, pageId, arranged, original) : undefined;
-  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, upgradingGallery, original, entryID, parkSelected]);
+  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, upgradingGallery, original, parkSelected, planParking, changingCta, ctaComposition]);
 
   return <div className="section-library">
     <aside className="section-library-options" ref={disableWhileSaving}>
@@ -147,6 +164,21 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
         </select>
       </label>}
+      {category === "cta" && <label className="section-library-category">
+        <span>{ctaCopy.label}</span>
+        <select value={ctaComposition} disabled={ctaLocked}
+          aria-describedby={ctaLocked || retainingCta ? `${radioName}-custom-cta` : undefined} onChange={event => {
+          setCtaComposition(event.target.value === "short" ? "short" : "standard");
+          setParkBody(false);
+          setTrayStatus(undefined);
+        }}>
+          <option value="standard">{ctaCopy.standard}</option>
+          <option value="short">{ctaCopy.short}</option>
+        </select>
+      </label>}
+      {(ctaLocked || retainingCta) && <p id={`${radioName}-custom-cta`} className="section-library-note">
+        {ctaLocked ? ctaCopy.locked : text(parkSelected ? "sections.parkHeroHint" : "sections.retainHeroBody")}
+      </p>}
       {(heroLocked || retainingHero) && <p id={`${radioName}-custom-hero`} className="section-library-note">
         {text(parkSelected ? "sections.parkHeroHint" : retainingHero ? "sections.retainHeroBody" : "sections.customHeroBodyProtected")}
       </p>}
@@ -211,7 +243,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
         <p className="section-library-note">{text("sections.privateTrayHint")}</p>
         <ul className="section-gallery-order">
           {held.map(entry => <li key={entry.id}>
-            <span id={`${radioName}-${entry.id}`}>{heldTitle(entry.body) ?? text("sections.heldHeroBody")}</span>{" "}
+            <span id={`${radioName}-${entry.id}`}>{heldTitle(entry.body) ?? ctaCopy.held}</span>{" "}
             <button type="button" aria-describedby={`${radioName}-${entry.id}`}
               onClick={() => void commit(planRestoreHeldBody(doc, activePage, entry.id))}>{text("sections.restoreHeldBody")}</button>
           </li>)}
@@ -254,10 +286,13 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           setFailed(!onApply(frame,
           latest => {
             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+            if (category === "cta" && ctaComposition === "short")
+              return changeCtaComposition(latest, pageId, node, ctaComposition) ?? node;
             return galleryActive ? writeGallery(node, gallery) : node;
           }, category === "faq" ? faqMode : undefined, pricingData, galleryActive && !upgradingGallery ? gallery : undefined, upgradingGallery
             ? (latest, current) => planLegacyGalleryUpgrade(current, makeSection(latest, pageId, "gallery", "stack"), gallery.layout)
-            : changingHero ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined));
+            : changingHero ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition)
+            : changingCta ? (latest, current) => changeCtaComposition(latest, pageId, current, ctaComposition) : undefined));
         }}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
