@@ -1,0 +1,31 @@
+$ErrorActionPreference='Stop'
+$fixtures=Join-Path (Get-Location).Path 'setup-fixtures'
+$null=New-Item -Type Directory -Path $fixtures -Force
+$recipe=Join-Path (Get-Location).Path 'setup-block.ps1'
+function Run-EnvelopeTest([string]$mode, [bool]$shouldPass) {
+  $scratch=Join-Path $fixtures ([Guid]::NewGuid().ToString())
+  $null=New-Item -Type Directory -Path (Join-Path $scratch 'bin'),(Join-Path $scratch 'build/windows/nsis')
+  $state=@{output=(Join-Path $scratch 'bin/studiora-amd64-installer.exe');mode=$mode;count=0}
+  $payload=Join-Path $scratch 'bin/mock-payload.exe'
+  if ($mode -eq 'stale') { Set-Content -LiteralPath $state.output -NoNewline -Value 'fixture existed before compiler ran' }
+  $nsis=({
+    param([Parameter(ValueFromRemainingArguments=$true)][object[]] $ignored)
+    $state.count++
+    if ($state.mode -eq 'missing' -and $state.count -eq 2) { return }
+    if ($state.mode -eq 'different' -and $state.count -eq 2) { $body='different inert sample' }
+    else { $body='same inert sample' }
+    Set-Content -LiteralPath $state.output -NoNewline -Value $body
+  }).GetNewClosure()
+  Push-Location $scratch
+  try {
+    $ok=$true; $why=''
+    try { & $recipe } catch { $ok=$false; $why=$_.Exception.Message }
+    if ($ok -ne $shouldPass) { throw "Unexpected outcome for $mode, success=$ok; $why" }
+    if (($mode -eq 'matching' -or $mode -eq 'different') -and $state.count -ne 2) { throw "Wrong number of builds: $($state.count)" }
+    "PASS $mode : produced success=$ok, calls=$($state.count), $why"
+  } finally { Pop-Location }
+}
+Run-EnvelopeTest 'matching' $true
+Run-EnvelopeTest 'missing' $false
+Run-EnvelopeTest 'different' $false
+Run-EnvelopeTest 'stale' $false
