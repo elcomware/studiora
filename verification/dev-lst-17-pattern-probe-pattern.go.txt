@@ -1,0 +1,93 @@
+package collectionprobe
+
+import (
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"studiora/internal/domain/design"
+)
+
+type PartKind string
+
+const (
+	TitleLink PartKind = "title-link"
+	Badge     PartKind = "badge"
+)
+
+type Part struct {
+	Kind PartKind
+	Text string
+}
+type Pattern struct {
+	Parts []Part
+	Empty string
+}
+type Item struct {
+	PageID string
+	Parts  []Part
+}
+type Result struct {
+	Items []Item
+	Empty string
+}
+
+var errPattern = errors.New("invalid published-page item pattern")
+
+func validPlain(s string, limit int) bool {
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > limit {
+		return false
+	}
+	return strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+// Project is an isolated preview of the source-to-item contract. PageID
+// intentionally is not a URL; a renderer must escape Text and use its own
+// exact published destination. Nil Items represents an empty collection.
+func Project(d design.Document, q Query, p Pattern) (Result, error) {
+	if len(p.Parts) == 0 || len(p.Parts) > 2 || !validPlain(p.Empty, 160) {
+		return Result{}, errPattern
+	}
+	title, badge := false, false
+	for _, part := range p.Parts {
+		switch part.Kind {
+		case TitleLink:
+			if title || part.Text != "" {
+				return Result{}, errPattern
+			}
+			title = true
+		case Badge:
+			if badge || strings.TrimSpace(part.Text) == "" || !validPlain(part.Text, 40) {
+				return Result{}, errPattern
+			}
+			badge = true
+		default:
+			return Result{}, errPattern
+		}
+	}
+	if !title {
+		return Result{}, errPattern
+	}
+	rows, err := PublishedPages(d, q)
+	if err != nil {
+		return Result{}, err
+	}
+	if len(rows) == 0 {
+		return Result{Empty: strings.TrimSpace(p.Empty)}, nil
+	}
+	out := Result{Items: make([]Item, 0, len(rows))}
+	for _, row := range rows {
+		item := Item{PageID: row.PageID, Parts: append([]Part(nil), p.Parts...)}
+		for i := range item.Parts {
+			part := &item.Parts[i]
+			if part.Kind == TitleLink {
+				part.Text = row.Title
+			} else {
+				part.Text = strings.TrimSpace(part.Text)
+			}
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out, nil
+}

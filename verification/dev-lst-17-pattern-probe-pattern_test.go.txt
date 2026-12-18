@@ -1,0 +1,55 @@
+package collectionprobe
+
+import (
+	"reflect"
+	"strings"
+	"studiora/internal/domain/design"
+	"testing"
+)
+
+func TestPatternSeparatesPlainCopyFromTypedPageDestination(t *testing.T) {
+	d := design.Document{Pages: []design.Page{
+		{ID: "about", Title: "About & <community>", Status: design.PagePublished},
+		{ID: "news", Title: "News", Status: design.PagePublished},
+	}}
+	p := Pattern{Parts: []Part{{Kind: Badge, Text: "Resource"}, {Kind: TitleLink}}, Empty: "Nothing yet"}
+	got, err := Project(d, Query{Limit: 2}, p)
+	want := Result{Items: []Item{
+		{PageID: "about", Parts: []Part{{Kind: Badge, Text: "Resource"}, {Kind: TitleLink, Text: "About & <community>"}}},
+		{PageID: "news", Parts: []Part{{Kind: Badge, Text: "Resource"}, {Kind: TitleLink, Text: "News"}}},
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v (%v)", got, err)
+	}
+	got.Items[0].Parts[0].Text = "changed"
+	if got.Items[1].Parts[0].Text != "Resource" || p.Parts[0].Text != "Resource" {
+		t.Fatal("shared pattern mutation")
+	}
+}
+
+func TestPatternUsesOnlyConfiguredEmptyCopyWhenNothingIsEligible(t *testing.T) {
+	d := design.Document{Site: &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}, Pages: []design.Page{
+		{ID: "draft-fr", Title: "Unpublished", Language: "fr", Status: design.PageDraft},
+		{ID: "english", Title: "English", Status: design.PagePublished},
+	}}
+	got, err := Project(d, Query{Language: "fr", Limit: 1}, Pattern{Parts: []Part{{Kind: TitleLink}}, Empty: " Aucun résultat. "})
+	if err != nil || len(got.Items) != 0 || got.Empty != "Aucun résultat." {
+		t.Fatalf("got %#v (%v)", got, err)
+	}
+}
+
+func TestPatternRejectsBrokenOrUnsupportedShapesBeforeRendering(t *testing.T) {
+	for _, p := range []Pattern{
+		{Parts: []Part{{Kind: Badge, Text: "Not a link"}}},
+		{Parts: []Part{{Kind: TitleLink}, {Kind: TitleLink}}},
+		{Parts: []Part{{Kind: TitleLink, Text: "Overrides data"}}},
+		{Parts: []Part{{Kind: TitleLink}, {Kind: "arbitrary-property"}}},
+		{Parts: []Part{{Kind: TitleLink}, {Kind: Badge, Text: " "}}},
+		{Parts: []Part{{Kind: TitleLink}}, Empty: strings.Repeat("字", 161)},
+		{Parts: []Part{{Kind: TitleLink}}, Empty: "bad\x00copy"},
+	} {
+		if got, err := Project(design.Document{}, Query{Limit: 1}, p); err == nil || len(got.Items) != 0 || got.Empty != "" {
+			t.Fatalf("accepted invalid pattern %#v as %#v", p, got)
+		}
+	}
+}
