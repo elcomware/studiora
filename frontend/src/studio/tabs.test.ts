@@ -568,3 +568,25 @@ it("offers the language switcher with navigation tools before any menu is select
   expect(command?.label).toBe("Language switcher");
   expect(command?.disabled).toBeUndefined();
 });
+
+it("offers the published-page list in the finder only on the current website page", () => {
+  const doc = simple(), add = vi.fn();
+  const entries = (ctx: TabContext) => studioTabs(ctx).flatMap(tab => tab.groups)
+    .filter(group => group.commands.some(c => c.id === "insert-published-page-list"));
+  const ctx = { ...context(doc), projectKind: "site" as const, insertElement: add };
+  const group = entries(ctx)[0];
+  expect(group?.hidden).toBe(true);
+  const command = group.commands.find(c => c.id === "insert-published-page-list");
+  expect(command?.disabled).toBeUndefined();
+  command?.run?.();
+  expect(add).toHaveBeenCalledWith("published-page-list");
+  for (const invalid of [
+    { ...ctx, projectKind: "theme" },
+    { ...ctx, projectKind: "plugin" },
+    { ...ctx, selected: "part:header/0" },
+    { ...ctx, postView: "single" as const },
+    { ...ctx, page: undefined },
+  ]) {
+    expect(entries(invalid).flatMap(g => g.commands).find(c => c.id === "insert-published-page-list")?.disabled).toBeTruthy();
+  }
+});

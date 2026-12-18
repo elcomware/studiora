@@ -39,6 +39,10 @@ const (
 	NodeTable           NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders
 	NodeTableRow        NodeType = "table-row"  // children must be table-cell nodes
 	NodeTableCell       NodeType = "table-cell" // props: text, rich, align
+
+	// A bounded authored collection projected from published pages.
+	NodePublishedPageList NodeType = "published-page-list"
+
 	// Batch S4
 	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: transition, interval, autoplay, arrows, dots
 	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
@@ -167,6 +171,8 @@ var Vocabulary = map[NodeType]Spec{
 		Required: []string{"text"}, Props: []string{"text"}},
 	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open"},
 		Allowed: map[string][]string{"sectionSample": {"", "true"}, "open": {"", "true"}}},
+
+	NodePublishedPageList: {Props: []string{"pageListLimit", "pageListOrder", "pageListHome", "pageListBadge", "pageListBadgePosition", "pageListEmpty"}},
 
 	NodeQuote: {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "cite", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
 	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic"},

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { draftPrefix, readBrowserDrafts, writeBrowserDraft } from "./browserDrafts";
+import protectedSchemas from "../../../internal/domain/design/editor_tray.go?raw";
+import { maxReadableDraftSchema, draftPrefix, readBrowserDrafts, writeBrowserDraft } from "./browserDrafts";
 import type { Doc } from "./doc";
 
 const design = { schema: 1, revision: 7, meta: {}, tokens: {}, pages: null } as Doc;
@@ -33,4 +34,22 @@ it("leaves malformed draft records untouched", () => {
   writeBrowserDraft(storage, prefix + "readable", design);
   expect(readBrowserDrafts(storage, prefix).map((draft) => draft.key)).toEqual([prefix + "readable"]);
   expect(storage.getItem(prefix + "unreadable")).toBe("{");
+});
+
+it("recovers supported versioned drafts without deleting future or malformed data", () => {
+  const storage = memory(), p = draftPrefix("/one","versioned");
+  for (const schema of [1,13,15,maxReadableDraftSchema,maxReadableDraftSchema + 1,0,1.5]) {
+    writeBrowserDraft(storage,p+schema,{...design,schema});
+  }
+  expect(readBrowserDrafts(storage,p).map(entry => entry.doc.schema).sort((a,b)=>a-b)).toEqual([1,13,15,maxReadableDraftSchema]);
+  expect(storage.length).toBe(7);
+  expect(storage.getItem(p + (maxReadableDraftSchema + 1))).toContain(`"schema":${maxReadableDraftSchema + 1}`);
+});
+
+
+it("matches the Go readable schema ceiling", () => {
+  const symbol = /^const MaxReadableSchemaVersion = (\w+)$/m.exec(protectedSchemas)?.[1];
+  expect(symbol).toBeTruthy();
+  const goCeiling = protectedSchemas.match(new RegExp(`^const ${symbol} = ([0-9]+)$`, "m"))?.[1];
+  expect(maxReadableDraftSchema).toBe(Number(goCeiling));
 });

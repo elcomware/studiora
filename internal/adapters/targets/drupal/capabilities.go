@@ -19,8 +19,11 @@ const dividerOmissionNote = "Drupal theme export does not install this authored 
 
 const richListOmissionNote = "The Drupal theme does not install this authored list item or its rich details."
 
+const publishedPageListOmission = "Drupal theme export does not install the published-page list or its authored content. Use Static HTML for this collection."
+
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "node.published-page-list", Support: ports.CapabilityNone, Note: publishedPageListOmission},
 		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "Drupal theme export does not install this authored list or its visitor controls."},
 		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
 		{Feature: "element.richListItem", Support: ports.CapabilityNone, Note: richListOmissionNote},

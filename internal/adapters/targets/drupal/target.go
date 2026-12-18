@@ -61,6 +61,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 			if node.ListInlineSeparator() != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "list-inline-theme-only", Message: listInlineOmissionNote})
 			}
+			if node.Type == design.NodePublishedPageList {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "published-page-list-unsupported", Message: publishedPageListOmission})
+			}
 			if node.Type == design.NodeDownloadList {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
 					Message: "Drupal theme export does not install the authored download list or its file content."})

@@ -60,6 +60,7 @@ import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
+const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
 const DownloadPicker = lazy(() => import("./DownloadPicker"));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
@@ -143,7 +144,8 @@ export default function NodeInspector(props: {
     if (r) props.onChange(r.doc, r.path);
   };
 
-  const choices = adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type);
+  const choices = (adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type))
+    .filter(option => option.type !== "published-page-list");
 
   const arrangement = arrangementOf(node, props.view.device);
   const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
@@ -392,6 +394,9 @@ export default function NodeInspector(props: {
           </div>
         )}
         {contentFields.map(renderField)}
+        {node.type === "published-page-list" && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
+          <PublishedPageListFields node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
+        </Suspense>}
         {node.type === "download-list" && <div className="field compact">
           <p className="muted small">{caption("Choose which project files appear in this list.")}</p>
           <button type="button" onClick={() => {
@@ -434,7 +439,7 @@ export default function NodeInspector(props: {
             )}
           </>
         )}
-        {s?.fields.length === 0 && node.type !== "download-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
+        {s?.fields.length === 0 && node.type !== "download-list" && node.type !== "published-page-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>
       {visitors && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
         <VisitorListDialog doc={doc} {...visitors} latest={props.latestDoc}

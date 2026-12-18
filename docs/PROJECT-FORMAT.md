@@ -101,6 +101,20 @@ List command, or the Numbered list command in the command finder. It does not
 restyle existing, pasted, converted
 or library lists. Removing a saved style also clears any default pointing at it.
 
+A page may contain a `published-page-list` node (schema 16). It has no
+authored child rows. `pageListLimit` is required and is a decimal string
+from 1 to 24. `pageListOrder` is `project` (default) or `title` (case-folded,
+not locale collation). `pageListHome: "true"` includes home destinations,
+including translated home. The owning page is always excluded. One title
+link is required in the generated item; an optional `pageListBadge` (up to
+40 characters) can appear before or after it via `pageListBadgePosition`
+(default after). `pageListEmpty` (up to 160 characters) is optional plain
+copy shown only when the list has no results. The resolver chooses only
+published pages in the owning page's configured language, even during
+preview. The published schema retains this node; removing the last one
+does not downgrade the editor's saved schema. Destinations are typed
+page identities, not URLs stored in the authored pattern.
+
 ### Kept design versions
 
 Named design versions are kept in `design/history/`, so clearing generated

@@ -15,8 +15,11 @@ const richListEditingNote = "Details become editable core blocks inside native l
 
 const visitorListEditingNote = "The generated theme adds the visitor controls to the editable native list. Manage the list’s control settings and category labels in Studiora."
 
+const publishedPageListOmission = "The published-page list is not included in WordPress or WooCommerce output. Use Static HTML for this collection."
+
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "node.published-page-list", Support: ports.CapabilityNone, Note: publishedPageListOmission},
 		{Feature: "element.visitorList", Support: ports.CapabilityEmulated, Note: visitorListEditingNote},
 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
 		{Feature: "element.richListItem", Support: ports.CapabilityEmulated, Note: richListEditingNote},

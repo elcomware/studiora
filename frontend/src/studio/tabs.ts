@@ -63,6 +63,7 @@ export type { Panel };
 // lands, its "soon" entries here become working commands.
 
 export type TabContext = {
+  projectKind?: string;
   homeCapabilities?: { name: string; capabilities?: readonly CapabilityEntry[] | null };
   doc: Doc;
   latestDoc?: () => Doc | null;
@@ -939,7 +940,11 @@ function elementGroups(ctx: TabContext): Group[] {
       label: "List appearance",
       hidden: true,
       commands: [{ ...insertCmd(ctx, "list", "list"), id: "insert-numbered-list", label: "Numbered list",
-        run: () => ctx.insertElement("list", { ordered: "true" }) }],
+        run: () => ctx.insertElement("list", { ordered: "true" }) }, {
+        ...insertCmd(ctx, "published-page-list", "list"),
+        disabled: ctx.projectKind === "site" && ctx.page && !ctx.postView &&
+          (!ctx.selected || ctx.selected.startsWith(`page:${ctx.page.id}/`)) ? undefined : "Open a website page",
+      }],
     },
     {
       label: "Dividers",
