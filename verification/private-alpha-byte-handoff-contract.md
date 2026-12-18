@@ -22,3 +22,9 @@ Red then green: six local tests and negative subcases passed on harmless nonexec
 3. Close normally and reopen that project. Confirm the line survived. Report success or the first failed step/warning; no logs unless needed. If doing it together live, explain the next control before each visible pointer click and pause so the owner can follow.
 
 This short owner check is not a replacement for clean installed proof or the literal full manual Linux M1 through real stock WordPress import.
+
+## Compatibility witness when schema 16 is in the candidate
+
+Use a fresh synthetic project or a complete spare copy of an older test project. Keep an untouched pre-upgrade copy; never open an irreplaceable original with a newer test build. A saved published-page list raises the editor's schema to 16. Removing the last list does not lower the saved schema, even if the exported projection needs a lower version. The exact schema-15 predecessor cannot read the upgraded editor file. A new executable and a reversible project copy are separate things.
+
+On the exact older and exact candidate Windows binaries, if both are available, open the untouched fixture in the older EXE, then use the candidate only on its duplicate. Add and save a list, close and reopen, remove it and save again. Verify the lower-schema old executable refuses this upgraded duplicate visibly and leaves the duplicate's content unchanged. Do not assume exact old portable behavior without running it. For recovery, keep Pages and Structure crowded, recover a synthetic writing draft, confirm **Save to apply** is visible and reachable without scrolling the outline, then Save, close and reopen. Use this as one targeted UI evidence item, not an alternative to a clean install or literal M1. A collection snapshot exports to Static HTML; use explicitly selected PDF proof, not the collection, when exercising the same fixture through stock WordPress.
