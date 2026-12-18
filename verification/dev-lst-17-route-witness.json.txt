@@ -1,0 +1,11 @@
+{
+    "wordpress": "7.2",
+    "php": "8.4.28",
+    "guessedSlugDestination": "http://127.0.0.1:9623/route-guide/",
+    "actualTypedGuide": "http://127.0.0.1:9623/route-guide-2/",
+    "authored_source_link_kept_old_slug": true,
+    "same_title_and_date_rejects": true,
+    "same_title_meta_matches": 1,
+    "fixture_import_identity": "af7393c2cc1b48aa840959b8d02fbb53880206dee9d9000c2156c9cbe451c81a",
+    "existing_pages_unchanged": true
+}

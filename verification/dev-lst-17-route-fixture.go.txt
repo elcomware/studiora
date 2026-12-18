@@ -1,0 +1,41 @@
+package main
+
+import (
+ "encoding/json"
+ "log"
+ "os"
+ "path/filepath"
+ "strings"
+ "studiora/internal/adapters/targets/wordpress"
+ "studiora/internal/domain/design"
+ "studiora/internal/domain/project"
+ "studiora/internal/ports"
+ "studiora/starters"
+)
+
+func main() {
+ raw,err:=starters.Designs.ReadFile("designs/simple.json")
+ if err!=nil {log.Fatal(err)}
+ var doc design.Document
+ if err=json.Unmarshal(raw,&doc);err!=nil {log.Fatal(err)}
+ doc.Site=&design.Site{Language:"en",Locales:[]design.ContentLocale{{Tag:"fr",Label:"Français"}}}
+ doc.Pages=append(doc.Pages,
+  design.Page{ID:"route-source",Slug:"route-source",Title:"Route Source Fixture",Status:design.PagePublished,Nodes:[]design.Node{
+   {Type:design.NodeButton,Props:map[string]string{"text":"Go to the authored guide","page":"route-guide"}},
+  }},
+  design.Page{ID:"route-guide",Slug:"route-guide",Title:"Imported Guide Fixture",Status:design.PagePublished,Nodes:[]design.Node{
+   {Type:design.NodeParagraph,Props:map[string]string{"text":"Imported guide identity"}},
+  }},
+  design.Page{ID:"route-reused",Slug:"route-reused",Title:"Fixture Same Title Same Date",Status:design.PagePublished,Nodes:[]design.Node{
+   {Type:design.NodeParagraph,Props:map[string]string{"text":"Imported copy should not replace existing"}},
+  }},
+ )
+ src:=ports.Source{Kind:project.KindSite,Name:"Disposable route witness",Slug:"disposable-route-witness",ProjectID:"route-proof-20261218",Design:&doc,Year:2025}
+ bundles,err:=(wordpress.Target{}).Compile(src)
+ if err!=nil {log.Fatal(err)}
+ out:=os.Args[1]
+ for _,b:=range bundles {for p,v:=range b.Files{
+  if !strings.HasSuffix(p,"/content.xml") && !strings.HasSuffix(p,"/page-languages.json"){continue}
+  if e:=os.WriteFile(filepath.Join(out,filepath.Base(p)),v,0644);e!=nil{log.Fatal(e)}
+ }}
+}

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export HOME=/tmp/st1140-wp/home npm_config_cache=/tmp/st1140-wp/cache
+cd /tmp/st1140-wp/npm
+PORT=9623
+./node_modules/.bin/wp-playground-cli server --verbosity=debug --wp=7.2 --php=8.4 --workers=2 --port="$PORT" --site-url="http://127.0.0.1:$PORT" --mount=/tmp/st1140-wp/fixture:/fixture --blueprint=/tmp/st1140-wp/fixture/blueprint-fixed.json >/tmp/st1140-wp/server2.log 2>&1 &
+p=$!; trap 'kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true' EXIT
+for i in $(seq 1 70); do
+ http=$(curl --noproxy '*' --max-time 2 -sSL -w '%{http_code}' -H 'Cookie: playground_auto_login_already_happened=1' "http://127.0.0.1:$PORT/route-source/" -o /tmp/st1140-wp/route-source.html 2>/dev/null || :)
+ if [[ "$http" == "200" ]] && grep -q "Go to the authored guide" /tmp/st1140-wp/route-source.html; then break; fi
+ if ! kill -0 "$p" 2>/dev/null; then tail -45 /tmp/st1140-wp/server2.log; exit 4; fi
+ sleep 1
+done
+python3 - <<'PY'
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+from urllib.request import build_opener,ProxyHandler,Request
+class Link(HTMLParser):
+ def __init__(self):
+  super().__init__(); self.links=[]
+ def handle_starttag(self,tag,attrs):
+  d=dict(attrs)
+  if tag=="a" and "wp-block-button__link" in d.get("class",""): self.links.append(d.get("href",""))
+x=Link(); x.feed(open("/tmp/st1140-wp/route-source.html").read())
+link, = x.links
+assert urlsplit(link).hostname=="127.0.0.1" and urlsplit(link).port==9623
+get=build_opener(ProxyHandler({})).open
+def guest(url):
+ return get(Request(url,headers={'Cookie':'playground_auto_login_already_happened=1'}),timeout=10)
+with guest(link) as r:
+ html=r.read().decode(); assert r.status==200 and "Unrelated pre-existing guide" in html and "Imported guide identity" not in html
+with guest("http://127.0.0.1:9623/route-guide-2/") as r:
+ html=r.read().decode(); assert r.status==200 and "Imported guide identity" in html and "Unrelated pre-existing guide" not in html
+print("Actual guest 200: imported button leads to unrelated pre-existing page; ID-resolved permalink leads to authored import.")
+PY
