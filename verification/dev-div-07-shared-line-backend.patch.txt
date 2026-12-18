@@ -1,0 +1,844 @@
+diff --git a/docs/PROJECT-FORMAT.md b/docs/PROJECT-FORMAT.md
+index 464f176..c787af9 100644
+--- a/docs/PROJECT-FORMAT.md
++++ b/docs/PROJECT-FORMAT.md
+@@ -1,4 +1,4 @@
+-# Project format (manifest schema 2, design schemas 1–18)
++# Project format (manifest schema 2, design schemas 1–19)
+ 
+ A Studiora project is a plain folder. The user owns everything outside
+ `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
+@@ -134,6 +134,15 @@ versions may leave empty tracks instead of expanding sparse rows. Drupal's
+ theme-only export does not install this grid or its cards. Older documents
+ that do not use this layout are not upgraded.
+ 
++A shared line divider style stores its private `dividerStyles` catalogue
++entry and a stable `dividerStyleRef` on linked line nodes (schema 19).
++Each link retains ordinary resolved appearance for the line pattern,
++thickness and its palette or literal colour. Width, anchors, spacing,
++alignment and meaningful topic-break semantics remain local. Published
++projections remove the reference and catalogue without changing the
++resolved divider. Unresolved, conflicting or incompatible references
++are not silently repaired by a save.
++
+ ### Kept design versions
+ 
+ Named design versions are kept in `design/history/`, so clearing generated
+diff --git a/frontend/src/studio/browserDrafts.ts b/frontend/src/studio/browserDrafts.ts
+index ae1b742..2de6147 100644
+--- a/frontend/src/studio/browserDrafts.ts
++++ b/frontend/src/studio/browserDrafts.ts
+@@ -2,7 +2,7 @@ import type { Doc } from "./doc";
+ 
+ export type BrowserDraft = { key: string; at: number; doc: Doc };
+ // Mirrors Go's MaxReadableSchemaVersion; future records remain in storage.
+-export const maxReadableDraftSchema = 18;
++export const maxReadableDraftSchema = 19;
+ type Journal = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+ 
+ export const draftPrefix = (dir: string, project: string): string =>
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 6285e04..8182237 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -120,7 +120,16 @@ export interface SavedListStyle {
+   name: string;
+   levels: ListStyleLevel[];
+ }
++export interface SharedDividerStyle {
++  id: string;
++  name: string;
++  style?: string;
++  thickness?: string;
++  token?: string;
++  fixedColor?: string;
++}
+ export interface Doc {
++  dividerStyles?: SharedDividerStyle[] | null;
+   editorTray?: HeldSectionContent[] | null;
+   listStyles?: SavedListStyle[] | null;
+   listStyleDefaults?: { bullets?: string; numbers?: string } | null;
+diff --git a/internal/adapters/fsstore/store_test.go b/internal/adapters/fsstore/store_test.go
+index eeb35a8..0aa8857 100644
+--- a/internal/adapters/fsstore/store_test.go
++++ b/internal/adapters/fsstore/store_test.go
+@@ -286,3 +286,24 @@ func TestSaveDesignKeepsGridSchemaOnLegacyUndoSnapshot(t *testing.T) {
+ 		t.Fatalf("undo downgraded prepared grid geometry format: %d, %v", undone.Schema, err)
+ 	}
+ }
++
++func TestSharedDividerStyleHasStickySavedSchemaEvenAfterCatalogIsRemoved(t *testing.T) {
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	first, err := s.SaveDesign(ctx, l, design.Document{Meta: design.Meta{Name: "Private layout"}, DividerStyles: []design.SharedDividerStyle{
++		{ID: "studio-line", Name: "A reusable line", Style: "dashed", Thickness: "3px", FixedColor: "#2c3c76"},
++	}})
++	if err != nil || first.Schema != 19 {
++		t.Fatalf("shared style save: schema %d, %v", first.Schema, err)
++	}
++	reopened, err := s.LoadDesign(ctx, l)
++	if err != nil || len(reopened.DividerStyles) != 1 || reopened.DividerStyles[0].ID != "studio-line" {
++		t.Fatalf("could not load actual stored metadata: %v", err)
++	}
++	reopened.DividerStyles = nil
++	reopened.Schema = 1
++	second, err := s.SaveDesign(ctx, l, reopened)
++	if err != nil || second.Schema != 19 || second.PublishedDesign().Schema != design.SchemaVersion {
++		t.Fatalf("storage rollback protection missing after removing the last style: %d, %v", second.Schema, err)
++	}
++}
+diff --git a/internal/domain/design/design.go b/internal/domain/design/design.go
+index db831fe..50fe5c6 100644
+--- a/internal/domain/design/design.go
++++ b/internal/domain/design/design.go
+@@ -32,6 +32,8 @@ type Document struct {
+ 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
+ 	// ListStyles are project-private editor appearance snapshots.
+ 	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
++	// DividerStyles are private project-local styles for linked line rules.
++	DividerStyles []SharedDividerStyle `json:"dividerStyles,omitempty"`
+ 	// ListStyleDefaults are explicit editor preferences for newly made lists.
+ 	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
+ }
+diff --git a/internal/domain/design/divider.go b/internal/domain/design/divider.go
+index 5427d17..cf73042 100644
+--- a/internal/domain/design/divider.go
++++ b/internal/domain/design/divider.go
+@@ -13,6 +13,7 @@ var dividerOrnaments = []string{"", "triple", "diamonds", "split", "braid", "pip
+ var dividerRaster = regexp.MustCompile(`^assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?i:png|jpe?g|webp|gif|avif)$`)
+ 
+ func (v *validator) checkDivider(path string, n Node) {
++	v.sharedDividerLink(path, n)
+ 	kind := n.Prop("dividerKind")
+ 	applies := map[string]bool{
+ 		"dividerStyle": kind != "" && kind != "shape" && kind != "decorative",
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 7edb6f9..fea84dd 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -62,7 +62,10 @@ const FixedDividerColorSchemaVersion = 17
+ // AdaptiveGridSchemaVersion protects responsive adaptive card grids.
+ const AdaptiveGridSchemaVersion = 18
+ 
+-const MaxReadableSchemaVersion = AdaptiveGridSchemaVersion
++// SharedDividerStyleSchemaVersion protects linked line appearance and its private catalog.
++const SharedDividerStyleSchemaVersion = 19
++
++const MaxReadableSchemaVersion = SharedDividerStyleSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -97,7 +100,11 @@ func (d Document) PublishedDesign() Document {
+ 	d.EditorTray = nil
+ 	d.ListStyles = nil
+ 	d.ListStyleDefaults = nil
+-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion {
++	d.DividerStyles = nil
++	if d.Schema == SharedDividerStyleSchemaVersion {
++		d = stripDividerStyleReferences(d)
++	}
++	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion {
+ 		d.Schema = d.protectedSchema(SchemaVersion, false)
+ 	} else if d.Schema == EditorTraySchemaVersion {
+ 		d.Schema = SchemaVersion
+@@ -114,6 +121,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	if found >= MaxReadableSchemaVersion {
+ 		return found
+ 	}
++	if private && len(d.DividerStyles) != 0 {
++		return SharedDividerStyleSchemaVersion
++	}
+ 	if private && !d.ListStyleDefaults.empty() {
+ 		found = max(found, ListStyleDefaultSchemaVersion)
+ 	}
+@@ -124,10 +134,14 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 		found = max(found, EditorTraySchemaVersion)
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
+-		if n.adaptiveGrid() {
+-			found = AdaptiveGridSchemaVersion
++		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
++			found = SharedDividerStyleSchemaVersion
+ 			return true
+ 		}
++		if n.adaptiveGrid() {
++			found = max(found, AdaptiveGridSchemaVersion)
++			return false
++		}
+ 		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
+ 			found = max(found, FixedDividerColorSchemaVersion)
+ 			return false
+diff --git a/internal/domain/design/shared_divider_styles.go b/internal/domain/design/shared_divider_styles.go
+new file mode 100644
+index 0000000..6bafb7e
+--- /dev/null
++++ b/internal/domain/design/shared_divider_styles.go
+@@ -0,0 +1,127 @@
++package design
++
++import (
++	"fmt"
++	"slices"
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++const MaxSharedDividerStyles = 24
++
++// SharedDividerStyle is a private, project-local appearance for line rules.
++// Linked nodes also carry the resolved values for ordinary renderer output.
++type SharedDividerStyle struct {
++	ID         string `json:"id"`
++	Name       string `json:"name"`
++	Style      string `json:"style,omitempty"`
++	Thickness  string `json:"thickness,omitempty"`
++	Token      string `json:"token,omitempty"`
++	FixedColor string `json:"fixedColor,omitempty"`
++}
++
++func (s SharedDividerStyle) appearance() sharedLineAppearance {
++	return sharedLineAppearance{s.Style, s.Thickness, s.Token, s.FixedColor}
++}
++
++func (v *validator) sharedDividerStyles() {
++	styles := v.doc.DividerStyles
++	if len(styles) == 0 {
++		return
++	}
++	if v.doc.Schema < SharedDividerStyleSchemaVersion {
++		v.add("dividerStyles", "shared divider styles require schema %d", SharedDividerStyleSchemaVersion)
++		return
++	}
++	if len(styles) > MaxSharedDividerStyles {
++		v.add("dividerStyles", "shared divider styles exceed the %d-entry limit", MaxSharedDividerStyles)
++		return
++	}
++	v.dividerStyleIDs = make(map[string]SharedDividerStyle, len(styles))
++	names := make([]string, 0, len(styles))
++	for i, style := range styles {
++		path := fmt.Sprintf("dividerStyles[%d]", i)
++		if !slugRe.MatchString(style.ID) {
++			v.add(path+".id", "invalid shared divider id")
++		}
++		if _, duplicate := v.dividerStyleIDs[style.ID]; duplicate {
++			v.add(path+".id", "duplicate shared divider id")
++		}
++		v.dividerStyleIDs[style.ID] = style
++		n := utf8.RuneCountInString(style.Name)
++		if n < 1 || n > 64 || strings.TrimSpace(style.Name) != style.Name ||
++			strings.IndexFunc(style.Name, unicode.IsControl) >= 0 {
++			v.add(path+".name", "use a name of 1–64 characters without control characters or outer spaces")
++		}
++		for _, prior := range names {
++			if strings.EqualFold(prior, style.Name) {
++				v.add(path+".name", "duplicate shared divider name")
++				break
++			}
++		}
++		names = append(names, style.Name)
++		if !validSharedLineAppearance(v.doc.Tokens, style.appearance()) {
++			v.add(path, "invalid shared divider appearance")
++		}
++	}
++}
++
++func (v *validator) sharedDividerLink(path string, n Node) {
++	ref := n.Prop("dividerStyleRef")
++	if ref == "" {
++		return
++	}
++	if v.doc.Schema < SharedDividerStyleSchemaVersion {
++		v.add(path, "shared divider references require schema %d", SharedDividerStyleSchemaVersion)
++		return
++	}
++	style, ok := v.dividerStyleIDs[ref]
++	if !ok {
++		v.add(path, "unknown shared divider style")
++		return
++	}
++	if !matchesSharedLineAppearance(n, style.appearance()) {
++		v.add(path, "line must match its resolved shared divider appearance; detach the style to override it")
++	}
++}
++
++type catalogDividerEdit struct {
++	plan          sharedLineEditPlan
++	before, after SharedDividerStyle
++}
++
++func planCatalogDividerEdit(d Document, next SharedDividerStyle) (catalogDividerEdit, error) {
++	for _, old := range d.DividerStyles {
++		if old.ID == next.ID {
++			p, err := planSharedLineEdit(d, old.ID, old.appearance(), next.appearance())
++			if err != nil {
++				return catalogDividerEdit{}, err
++			}
++			return catalogDividerEdit{plan: p, before: old, after: next}, nil
++		}
++	}
++	return catalogDividerEdit{}, errSharedDividerChanged
++}
++
++func applyCatalogDividerEdit(d Document, p catalogDividerEdit) (Document, error) {
++	for i, style := range d.DividerStyles {
++		if style.ID != p.before.ID {
++			continue
++		}
++		if style != p.before || p.before.ID != p.after.ID {
++			return d, errSharedDividerChanged
++		}
++		next, err := applySharedLineEdit(d, p.plan)
++		if err != nil {
++			return d, err
++		}
++		next.DividerStyles = slices.Clone(d.DividerStyles)
++		next.DividerStyles[i] = p.after
++		if err := next.Validate(); err != nil {
++			return d, err
++		}
++		return next, nil
++	}
++	return d, errSharedDividerChanged
++}
+diff --git a/internal/domain/design/shared_divider_styles_test.go b/internal/domain/design/shared_divider_styles_test.go
+new file mode 100644
+index 0000000..01c1825
+--- /dev/null
++++ b/internal/domain/design/shared_divider_styles_test.go
+@@ -0,0 +1,124 @@
++package design
++
++import (
++	"encoding/json"
++	"strings"
++	"testing"
++)
++
++func linkedDocumentFixture(t *testing.T, jsonText string, node Node) Document {
++	t.Helper()
++	d := load(t, "simple")
++	if jsonText != "" {
++		if err := json.Unmarshal([]byte(jsonText), &d); err != nil {
++			t.Fatal(err)
++		}
++	}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, node)
++	return d
++}
++
++func TestLinkedDividerCatalogRoundtripsWithoutLeakingToPublishedDesign(t *testing.T) {
++	catalog := `{"dividerStyles":[{"id":"linked-alpha","name":"Private note: selected studio rule","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"}]}`
++	d := linkedDocumentFixture(t, catalog, sharedDividerFixture("owned-anchor", "linked-alpha"))
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "shared divider styles require schema 19") {
++		t.Fatalf("linked style must reject a legacy file without protection: %v", err)
++	}
++	kept := d.ForWrite()
++	if kept.Schema != 19 || kept.Validate() != nil {
++		t.Fatalf("saved linked design invalid: schema %d, %v", kept.Schema, kept.Validate())
++	}
++	raw, err := json.Marshal(kept)
++	if err != nil || !strings.Contains(string(raw), "Private note: selected studio rule") || !strings.Contains(string(raw), "linked-alpha") {
++		t.Fatalf("linked author catalogue didn't serialize: %v", err)
++	}
++	var copy Document
++	if err := json.Unmarshal(raw, &copy); err != nil {
++		t.Fatal(err)
++	}
++	pub := copy.PublishedDesign()
++	if pub.Schema != 17 || pub.Validate() != nil {
++		t.Fatalf("public projection invalid: schema %d, %v", pub.Schema, pub.Validate())
++	}
++	n := pub.Pages[0].Nodes[len(pub.Pages[0].Nodes)-1]
++	if n.Prop("dividerStyleRef") != "" || n.Prop("dividerFixedColor") != "#2c3c76" || n.Prop("anchor") != "owned-anchor" || n.Prop("dividerTopic") != "true" {
++		t.Errorf("lost authored appearance or exposed the reference: %+v", n.Props)
++	}
++	publicJSON, err := json.Marshal(pub)
++	if err != nil || strings.Contains(string(publicJSON), "linked-alpha") || strings.Contains(string(publicJSON), "Private note") {
++		t.Fatalf("public bytes leaked editor metadata: %v", err)
++	}
++	if copy.ForWrite().Schema != 19 || copy.Pages[0].Nodes[len(copy.Pages[0].Nodes)-1].Prop("dividerStyleRef") != "linked-alpha" {
++		t.Fatal("publishing changed editor state")
++	}
++	copy.Schema = 99
++	if copy.ForWrite().Schema != 99 || copy.PublishedDesign().Schema != 99 || copy.CheckReadableSchema() == nil {
++		t.Fatal("future protect floor changed")
++	}
++}
++
++func TestLinkedDividerRefusesBrokenOrConflictingLinks(t *testing.T) {
++	for _, tc := range []struct {
++		name, catalog, problem string
++		alter                  func(Node)
++	}{
++		{"missing", `{"dividerStyles":[]}`, "unknown shared divider style", func(Node) {}},
++		{"disagrees", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"solid","thickness":"3px","fixedColor":"#2c3c76"}]}`, "resolved shared divider appearance", func(Node) {}},
++		{"two colours", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"dashed","thickness":"3px","token":"accent","fixedColor":"#2c3c76"}]}`, "invalid shared divider appearance", func(Node) {}},
++		{"duplicated", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"},{"id":"linked-alpha","name":"Line B","style":"solid"}]}`, "duplicate shared divider id", func(Node) {}},
++		{"responsive override", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"}]}`, "resolved shared divider appearance", func(n Node) { n.Props["borderWidth@mobile"] = "8px" }},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			n := sharedDividerFixture("p", "linked-alpha")
++			tc.alter(n)
++			d := linkedDocumentFixture(t, tc.catalog, n).ForWrite()
++			if err := d.Validate(); err == nil || !strings.Contains(err.Error(), tc.problem) {
++				t.Fatalf("wanted %q, got %v", tc.problem, err)
++			}
++		})
++	}
++}
++
++func TestSharedDividerCatalogPreservesActiveOlderFormatAndSavedFloorWhenRemoved(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, adaptiveFixture("240"))
++	d.DividerStyles = []SharedDividerStyle{{ID: "saved-style", Name: "Unlinked private style", Style: "solid"}}
++	d = d.ForWrite()
++	if d.Schema != 19 || d.Validate() != nil {
++		t.Fatalf("saved catalog does not protect adaptive and linked metadata: schema %d, %v", d.Schema, d.Validate())
++	}
++	guest := d.PublishedDesign()
++	if guest.Schema != 18 || len(guest.DividerStyles) > 0 || guest.Validate() != nil {
++		t.Fatalf("adaptive should survive a removed private catalog: schema %d, %v", guest.Schema, guest.Validate())
++	}
++	d.DividerStyles = nil
++	if d.ForWrite().Schema != 19 || d.PublishedDesign().Schema != 18 {
++		t.Fatal("last catalog removal must not weaken saved historical format protection")
++	}
++}
++
++func TestSharedDividerEditUpdatesValidCatalogAndUsagesTogether(t *testing.T) {
++	catalog := `{"dividerStyles":[{"id":"linked-alpha","name":"Shared default","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"}]}`
++	d := linkedDocumentFixture(t, catalog, sharedDividerFixture("test-anchor", "linked-alpha")).ForWrite()
++	next := SharedDividerStyle{ID: "linked-alpha", Name: "Selected rule", Style: "double", Thickness: "6px", Token: "accent"}
++	p, err := planCatalogDividerEdit(d, next)
++	if err != nil || len(p.plan.uses) != 1 {
++		t.Fatalf("wanted one valid planned use: %+v, %v", p, err)
++	}
++	result, err := applyCatalogDividerEdit(d, p)
++	if err != nil || result.Validate() != nil || result.DividerStyles[0] != next {
++		t.Fatalf("atomic catalogue and node write invalid: %v, %v", err, result.Validate())
++	}
++	n := result.Pages[0].Nodes[len(result.Pages[0].Nodes)-1]
++	if n.Prop("dividerStyle") != "double" || n.Prop("borderWidth") != "6px" || n.Prop("color") != "accent" || n.Prop("dividerFixedColor") != "" {
++		t.Fatalf("stale per-node representation: %+v", n.Props)
++	}
++	if d.DividerStyles[0].Name != "Shared default" {
++		t.Fatal("original catalog mutated")
++	}
++	d.DividerStyles[0].Name = "Someone renamed this style"
++	unchanged, err := applyCatalogDividerEdit(d, p)
++	if err == nil || unchanged.DividerStyles[0].Name != "Someone renamed this style" {
++		t.Fatal("stale catalog overwrite should fail atomically")
++	}
++}
+diff --git a/internal/domain/design/shared_line.go b/internal/domain/design/shared_line.go
+new file mode 100644
+index 0000000..df87bc5
+--- /dev/null
++++ b/internal/domain/design/shared_line.go
+@@ -0,0 +1,179 @@
++package design
++
++import (
++	"crypto/sha256"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"maps"
++	"slices"
++	"strings"
++)
++
++type sharedLineAppearance struct{ Style, Thickness, Token, Fixed string }
++
++type sharedLineEditPlan struct {
++	id            string
++	before, after sharedLineAppearance
++	uses          map[string][32]byte
++}
++
++func validSharedLineAppearance(t Tokens, a sharedLineAppearance) bool {
++	if !slices.Contains(dividerStyles, a.Style) || (a.Token != "" && a.Fixed != "") {
++		return false
++	}
++	if a.Token != "" {
++		if _, ok := t.Color(a.Token); !ok {
++			return false
++		}
++	}
++	if a.Fixed != "" && !ValidDividerColor(a.Fixed) {
++		return false
++	}
++	return a.Thickness == "" || t.checkStyle("borderWidth", StyleProps["borderWidth"], a.Thickness) == ""
++}
++
++func matchesSharedLineAppearance(n Node, before sharedLineAppearance) bool {
++	if n.Type != NodeSeparator || n.Prop("dividerKind") != "line" || len(n.Children) != 0 {
++		return false
++	}
++	if (sharedLineAppearance{n.Prop("dividerStyle"), n.Prop("borderWidth"), n.Prop("color"), n.Prop("dividerFixedColor")}) != before {
++		return false
++	}
++	for key, val := range n.Props {
++		if val == "" {
++			continue
++		}
++		base, _, responsive := strings.Cut(key, "@")
++		if base == "borderColor" || base == "advancedCss" ||
++			(responsive && slices.Contains([]string{"dividerStyle", "borderWidth", "dividerFixedColor", "color"}, base)) {
++			return false
++		}
++	}
++	return true
++}
++
++var errSharedDividerChanged = errors.New("shared divider style or one of its linked placements changed")
++
++func planSharedLineEdit(d Document, id string, before, after sharedLineAppearance) (sharedLineEditPlan, error) {
++	p := sharedLineEditPlan{id: id, before: before, after: after, uses: make(map[string][32]byte)}
++	if !slugRe.MatchString(id) || !validSharedLineAppearance(d.Tokens, before) || !validSharedLineAppearance(d.Tokens, after) {
++		return sharedLineEditPlan{}, errSharedDividerChanged
++	}
++	valid := true
++	walkDividerPlacements(d, func(path string, n Node) (Node, bool) {
++		if n.Prop("dividerStyleRef") != id {
++			return n, false
++		}
++		if !matchesSharedLineAppearance(n, before) {
++			valid = false
++			return n, false
++		}
++		bytes, err := json.Marshal(n)
++		if err != nil {
++			valid = false
++			return n, false
++		}
++		p.uses[path] = sha256.Sum256(bytes)
++		return n, false
++	})
++	if !valid {
++		return sharedLineEditPlan{}, errSharedDividerChanged
++	}
++	return p, nil
++}
++
++func applySharedLineEdit(d Document, p sharedLineEditPlan) (Document, error) {
++	current, err := planSharedLineEdit(d, p.id, p.before, p.after)
++	if err != nil || !maps.Equal(current.uses, p.uses) {
++		return d, errSharedDividerChanged
++	}
++	next := walkDividerPlacements(d, func(path string, n Node) (Node, bool) {
++		if _, ok := p.uses[path]; !ok {
++			return n, false
++		}
++		n.Props = maps.Clone(n.Props)
++		for key, value := range map[string]string{"dividerStyle": p.after.Style, "borderWidth": p.after.Thickness,
++			"color": p.after.Token, "dividerFixedColor": p.after.Fixed} {
++			if value == "" {
++				delete(n.Props, key)
++			} else {
++				n.Props[key] = value
++			}
++		}
++		return n, true
++	})
++	return next, nil
++}
++
++func walkDividerPlacements(d Document, visit func(string, Node) (Node, bool)) Document {
++	var walk func(string, []Node) ([]Node, bool)
++	walk = func(scope string, nodes []Node) ([]Node, bool) {
++		var copied []Node
++		for i, n := range nodes {
++			path := fmt.Sprintf("%s/%d", scope, i)
++			updated, changed := visit(path, n)
++			children, changedChildren := walk(path, updated.Children)
++			if changed || changedChildren {
++				if copied == nil {
++					copied = slices.Clone(nodes)
++				}
++				updated.Children = children
++				copied[i] = updated
++			}
++		}
++		if copied == nil {
++			return nodes, false
++		}
++		return copied, true
++	}
++	pages, parts, templates, held := false, false, false, false
++	for i, root := range d.Pages {
++		if updated, ok := walk("page:"+root.ID, root.Nodes); ok {
++			if !pages {
++				d.Pages = slices.Clone(d.Pages)
++				pages = true
++			}
++			d.Pages[i].Nodes = updated
++		}
++	}
++	for i, root := range d.Parts {
++		if updated, ok := walk("part:"+root.ID, root.Nodes); ok {
++			if !parts {
++				d.Parts = slices.Clone(d.Parts)
++				parts = true
++			}
++			d.Parts[i].Nodes = updated
++		}
++	}
++	for i, root := range d.Templates {
++		if updated, ok := walk("template:"+root.ID, root.Nodes); ok {
++			if !templates {
++				d.Templates = slices.Clone(d.Templates)
++				templates = true
++			}
++			d.Templates[i].Nodes = updated
++		}
++	}
++	for i, root := range d.EditorTray {
++		if updated, ok := walk("held:"+root.ID, []Node{root.Body}); ok {
++			if !held {
++				d.EditorTray = slices.Clone(d.EditorTray)
++				held = true
++			}
++			d.EditorTray[i].Body = updated[0]
++		}
++	}
++	return d
++}
++
++func stripDividerStyleReferences(d Document) Document {
++	return walkDividerPlacements(d, func(_ string, n Node) (Node, bool) {
++		if n.Prop("dividerStyleRef") == "" {
++			return n, false
++		}
++		n.Props = maps.Clone(n.Props)
++		delete(n.Props, "dividerStyleRef")
++		return n, true
++	})
++}
+diff --git a/internal/domain/design/shared_line_probe_test.go b/internal/domain/design/shared_line_probe_test.go
+new file mode 100644
+index 0000000..102b84c
+--- /dev/null
++++ b/internal/domain/design/shared_line_probe_test.go
+@@ -0,0 +1,124 @@
++package design
++
++import (
++	"reflect"
++	"testing"
++)
++
++func sharedDividerFixture(anchor, ref string) Node {
++	return Node{Type: NodeSeparator, Props: map[string]string{
++		"anchor": anchor, "dividerStyleRef": ref, "dividerKind": "line", "dividerStyle": "dashed", "dividerFixedColor": "#2c3c76",
++		"borderWidth": "3px", "dividerTopic": "true", "dividerAlign": "start", "boxWidth": "43%", "marginTop": "27px",
++	}}
++}
++
++func TestSharedLineProbeUpdatesOnlyLinkedPlacements(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = []Node{{Type: NodeGroup, Children: []Node{
++		sharedDividerFixture("primary", "s"), sharedDividerFixture("untouched", "another"),
++	}}}
++	d.Parts[0].Nodes = []Node{sharedDividerFixture("part", "s")}
++	d.Templates[0].Nodes = []Node{sharedDividerFixture("template", "s")}
++	d.EditorTray = []HeldSectionContent{{ID: "held-probe", PageID: d.Pages[0].ID, Body: sharedDividerFixture("held", "s")}}
++	before, after := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}, sharedLineAppearance{"fade", "11px", "accent", ""}
++	plan, err := planSharedLineEdit(d, "s", before, after)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(plan.uses) != 4 {
++		t.Fatalf("want four physical stored references, got %v", plan.uses)
++	}
++	result, err := applySharedLineEdit(d, plan)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, n := range []Node{result.Pages[0].Nodes[0].Children[0], result.Parts[0].Nodes[0], result.Templates[0].Nodes[0], result.EditorTray[0].Body} {
++		if n.Prop("dividerStyleRef") != "s" || n.Prop("dividerStyle") != "fade" || n.Prop("borderWidth") != "11px" ||
++			n.Prop("color") != "accent" || n.Prop("dividerFixedColor") != "" || n.Prop("dividerTopic") != "true" ||
++			n.Prop("dividerAlign") != "start" || n.Prop("boxWidth") != "43%" || n.Prop("marginTop") != "27px" || n.Prop("anchor") == "" {
++			t.Fatalf("incomplete appearance or altered placement: %+v", n.Props)
++		}
++	}
++	if !reflect.DeepEqual(result.Pages[0].Nodes[0].Children[1], d.Pages[0].Nodes[0].Children[1]) || d.Parts[0].Nodes[0].Prop("dividerStyle") != "dashed" {
++		t.Fatal("edited unrelated content or mutated original")
++	}
++}
++
++func TestSharedLineProbeRefusesStaleEqualCountOrDangerousOverrides(t *testing.T) {
++	before := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}
++	after := sharedLineAppearance{"solid", "2px", "", "#223355"}
++	for _, change := range []struct {
++		name  string
++		apply func(*Document)
++	}{
++		{"same count changed identity", func(d *Document) { d.Pages[0].Nodes[0].Props["anchor"] = "replacement" }},
++		{"same count moved", func(d *Document) { d.Pages[0].Nodes[0], d.Pages[0].Nodes[1] = d.Pages[0].Nodes[1], d.Pages[0].Nodes[0] }},
++		{"added reference", func(d *Document) { d.Pages[0].Nodes = append(d.Pages[0].Nodes, sharedDividerFixture("new", "s")) }},
++		{"unsupported responsive override", func(d *Document) { d.Pages[0].Nodes[0].Props["borderWidth@mobile"] = "10px" }},
++		{"non-line", func(d *Document) { d.Pages[0].Nodes[0].Props["dividerKind"] = "text" }},
++	} {
++		t.Run(change.name, func(t *testing.T) {
++			d := load(t, "simple")
++			d.Pages[0].Nodes = []Node{sharedDividerFixture("first", "s"), sharedDividerFixture("independent", "another")}
++			plan, err := planSharedLineEdit(d, "s", before, after)
++			if err != nil {
++				t.Fatal(err)
++			}
++			change.apply(&d)
++			got, err := applySharedLineEdit(d, plan)
++			if err == nil || !reflect.DeepEqual(got, d) {
++				t.Fatal("unsafe preview applied or left a partial edit")
++			}
++		})
++	}
++}
++
++func TestSharedLineProbeRejectsInvalidPaintAndAllowsUnrelatedEdits(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = []Node{sharedDividerFixture("a", "s"), {Type: NodeParagraph, Props: map[string]string{"text": "old"}}}
++	before := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}
++	for _, a := range []sharedLineAppearance{
++		{"dashed", "3px", "accent", "#2c3c76"}, {"wrong", "3px", "", "#2c3c76"}, {"solid", "calc(1px; nope)", "", "#2c3c76"}, {"solid", "3px", "missing-token", ""},
++	} {
++		if _, err := planSharedLineEdit(d, "s", before, a); err == nil {
++			t.Fatalf("invalid appearance accepted: %+v", a)
++		}
++	}
++	p, err := planSharedLineEdit(d, "s", before, sharedLineAppearance{"solid", "2px", "", ""})
++	if err != nil {
++		t.Fatal(err)
++	}
++	d.Pages[0].Nodes[1].Props["text"] = "editor kept me"
++	result, err := applySharedLineEdit(d, p)
++	if err != nil || result.Pages[0].Nodes[1].Prop("text") != "editor kept me" || result.Pages[0].Nodes[0].Prop("dividerFixedColor") != "" {
++		t.Fatalf("stale guard changed unrelated content or retained an obsolete style value: %v", err)
++	}
++}
++
++func TestSharedLineProbeDetachingProjectionKeepsOnlyResolvedValues(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = []Node{sharedDividerFixture("editorial-rule", "shared-sensitive-name")}
++	d.EditorTray = []HeldSectionContent{{ID: "private-held-fixture", PageID: d.Pages[0].ID, Body: sharedDividerFixture("do-not-export", "shared-sensitive-name")}}
++	before := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}
++	desired := sharedLineAppearance{"fade", "9px", "", "#253361"}
++	plan, err := planSharedLineEdit(d, "shared-sensitive-name", before, desired)
++	if err != nil {
++		t.Fatal(err)
++	}
++	saved, err := applySharedLineEdit(d, plan)
++	if err != nil {
++		t.Fatal(err)
++	}
++	out := stripDividerStyleReferences(saved.PublishedDesign()).ForWrite()
++	if err := out.Validate(); err != nil {
++		t.Fatalf("resolved export is not an ordinary valid project: %v", err)
++	}
++	rule := out.Pages[0].Nodes[0]
++	if len(out.EditorTray) != 0 || rule.Prop("dividerStyleRef") != "" || rule.Prop("anchor") != "editorial-rule" ||
++		rule.Prop("dividerStyle") != "fade" || rule.Prop("dividerFixedColor") != "#253361" || rule.Prop("dividerTopic") != "true" || out.Schema != 17 {
++		t.Fatalf("published value lost semantics or leaked editor metadata: %+v", rule.Props)
++	}
++	if saved.Pages[0].Nodes[0].Prop("dividerStyleRef") != "shared-sensitive-name" || len(saved.EditorTray) != 1 {
++		t.Fatal("publishing changed stored author data")
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 0694dda..9ac72ba 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -81,8 +81,9 @@ func (d Document) Validate() error {
+ }
+ 
+ type validator struct {
+-	doc    Document
+-	issues []Issue
++	doc             Document
++	issues          []Issue
++	dividerStyleIDs map[string]SharedDividerStyle
+ 	// parent is the type of the node whose children are being checked
+ 	// ("" at the top of a scope).
+ 	parent     NodeType
+@@ -110,6 +111,7 @@ func (v *validator) run() {
+ 	}
+ 	v.tokens()
+ 	v.site()
++	v.sharedDividerStyles()
+ 	v.editorTray()
+ 	v.listStyles()
+ 	v.listStyleDefaults()
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 53b8bdc..7bf3dd6 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -175,7 +175,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodePublishedPageList: {Props: []string{"pageListLimit", "pageListOrder", "pageListHome", "pageListBadge", "pageListBadgePosition", "pageListEmpty"}},
+ 
+ 	NodeQuote: {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "cite", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
+-	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic", "dividerFixedColor"},
++	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic", "dividerFixedColor", "dividerStyleRef"},
+ 		Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}, "dividerKind": dividerKinds,
+ 			"dividerStyle": dividerStyles, "dividerShape": dividerShapes, "dividerOrnament": dividerOrnaments,
+ 			"dividerAlign": {"", "start", "center", "end"}, "dividerTopic": {"", "true"}}},
+diff --git a/tests/targetcoverage/shared_divider_styles_test.go b/tests/targetcoverage/shared_divider_styles_test.go
+new file mode 100644
+index 0000000..d56f605
+--- /dev/null
++++ b/tests/targetcoverage/shared_divider_styles_test.go
+@@ -0,0 +1,53 @@
++package targetcoverage
++
++import (
++	"bytes"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++func TestSharedDividerStylePublishedProjectionKeepsNativeMarkupWithoutPrivateKeys(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		t.Run(target.Info().ID, func(t *testing.T) {
++			src := source(t)
++			src.Design.DividerStyles = []design.SharedDividerStyle{{
++				ID: "private-divider-reference", Name: "PRIVATE AUTHOR CATALOG TITLE",
++				Style: "double", Thickness: "6px", FixedColor: "#2c3c76",
++			}}
++			src.Design.Pages[0].Nodes = []design.Node{{Type: design.NodeSeparator, Props: map[string]string{
++				"dividerKind": "line", "dividerStyle": "double", "dividerFixedColor": "#2c3c76", "borderWidth": "6px",
++				"dividerStyleRef": "private-divider-reference", "anchor": "authored-divider", "dividerTopic": "true",
++			}}}
++			write := src.Design.ForWrite()
++			if err := write.Validate(); err != nil {
++				t.Fatal(err)
++			}
++			guest := write.PublishedDesign()
++			src.Design = &guest
++			result := compile(t, target, src)
++			haveColor := false
++			for name, b := range result.files {
++				for _, needle := range []string{"private-divider-reference", "PRIVATE AUTHOR CATALOG TITLE", "dividerStyleRef", "dividerStyles"} {
++					if bytes.Contains(b, []byte(needle)) {
++						t.Errorf("private value %q escaped in %s", needle, name)
++					}
++				}
++				if bytes.Contains(b, []byte("--divider-fixed-color: #2c3c76")) {
++					haveColor = true
++				}
++			}
++			if target.Info().ID == "drupal" {
++				return
++			}
++			out := compiledPage(t, target, result, src.Slug)
++			if !strings.Contains(out, "authored-divider") || !haveColor {
++				t.Fatal("visible authored anchor or resolved fixed colour was lost")
++			}
++			if isWordPressGridTarget(target.Info().ID) && !strings.Contains(out, "<!-- wp:separator") {
++				t.Fatal("resolved line is no longer a native editable Separator")
++			}
++		})
++	}
++}
