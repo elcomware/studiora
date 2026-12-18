@@ -1,7 +1,8 @@
 import {
-  getNode, tokenSlug, updateNode, type DNode, type Doc, type ListStyleAppearance,
+  getNode, updateNode, type DNode, type Doc, type ListStyleAppearance,
   type ListStyleLevel, type SavedListStyle,
 } from "./doc";
+import { tokenSlug } from "./tokenTools";
 
 // Paired with the bounded catalog contract in design/list_styles.go.
 const maxLevels = 6, maxStyles = 24, styleSchema = 14;
@@ -138,5 +139,13 @@ export function removeListStyle(doc:Doc,captured:SavedListStyle):ListStyleEdit {
   const current=catalog.find(s=>s.id===captured.id);
   if (!current) return refuse("missing");
   if (current!==captured) return refuse("stale");
-  return {ok:true,doc:{...doc,listStyles:catalog.filter(s=>s!==captured)}};
+  const next={...doc,listStyles:catalog.filter(s=>s!==captured)};
+  if (doc.listStyleDefaults?.bullets===captured.id || doc.listStyleDefaults?.numbers===captured.id) {
+    const defaults={...doc.listStyleDefaults};
+    if (defaults.bullets===captured.id) delete defaults.bullets;
+    if (defaults.numbers===captured.id) delete defaults.numbers;
+    if (defaults.bullets || defaults.numbers) next.listStyleDefaults=defaults;
+    else delete next.listStyleDefaults;
+  }
+  return {ok:true,doc:next};
 }

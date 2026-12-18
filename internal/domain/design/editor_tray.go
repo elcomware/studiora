@@ -50,7 +50,10 @@ const PDFDownloadSchemaVersion = 13
 // ListStyleSchemaVersion protects project-private reusable list appearance.
 const ListStyleSchemaVersion = 14
 
-const MaxReadableSchemaVersion = ListStyleSchemaVersion
+// ListStyleDefaultSchemaVersion protects explicit project editor defaults.
+const ListStyleDefaultSchemaVersion = 15
+
+const MaxReadableSchemaVersion = ListStyleDefaultSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -71,6 +74,9 @@ type HeldSectionContent struct {
 // ForWrite selectively upgrades editor documents without downgrading the
 // version once the tray was used. Unknown versions stay unknown for the guard.
 func (d Document) ForWrite() Document {
+	if d.Schema <= MaxReadableSchemaVersion && d.ListStyleDefaults.empty() {
+		d.ListStyleDefaults = nil
+	}
 	d.Schema = d.protectedSchema(d.Schema, true)
 	return d
 }
@@ -81,7 +87,8 @@ func (d Document) PublishedDesign() Document {
 	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
 	d.ListStyles = nil
-	if d.Schema == ListStyleSchemaVersion {
+	d.ListStyleDefaults = nil
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -98,8 +105,15 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	if found >= MaxReadableSchemaVersion {
 		return found
 	}
+	if private && !d.ListStyleDefaults.empty() {
+		return ListStyleDefaultSchemaVersion
+	}
 	if private && len(d.ListStyles) != 0 {
-		return ListStyleSchemaVersion
+		found = max(found, ListStyleSchemaVersion)
+	}
+	// PDF is the highest schema floor needed by any published node.
+	if found >= PDFDownloadSchemaVersion {
+		return found
 	}
 	if private && len(d.EditorTray) != 0 {
 		found = max(found, EditorTraySchemaVersion)
@@ -131,7 +145,7 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		case found < GridPlacementSchemaVersion && n.hasExplicitGridSpan():
 			found = GridPlacementSchemaVersion
 		}
-		return found == MaxReadableSchemaVersion
+		return found >= PDFDownloadSchemaVersion
 	}, private)
 	return found
 }

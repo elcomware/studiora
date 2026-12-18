@@ -18,18 +18,16 @@ import {
   insertNear,
   setDescription,
   setSidebar,
-  setStorefrontLayout,
   productFields,
   type ProductField,
-  setProductFields,
-  setStyleToken,
   spec,
-  tokenSlug,
   updateTokens,
   type Doc,
   type TokenList,
   updateSite,
 } from "./doc";
+import { setStorefrontLayout, setProductFields } from "./storefrontSettings";
+import { setStyleToken, tokenSlug } from "./tokenTools";
 import { tokenUses } from "./tokenUses";
 import { StyleFields } from "./StyleEditor";
 import { useText } from "../i18n/InterfaceLanguage";

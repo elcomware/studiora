@@ -2,6 +2,8 @@ import simpleJSON from "../../../starters/designs/simple.json?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
 import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
+import { setStorefrontLayout } from "./storefrontSettings";
+import { setStyleToken, tokenSlug } from "./tokenTools";
 import { tokenUses } from "./tokenUses";
 import { describe, expect, it } from "vitest";
 import { columnInsertionMode, insertAdjacentColumn } from "./adjacentColumns";
@@ -13,7 +15,6 @@ import {
   previewPosts,
   updatePart,
   updateSite,
-  setStorefrontLayout,
   tableAt,
   insertTableRow,
   insertTableColumn,
@@ -35,9 +36,7 @@ import {
   removePage,
   setColor,
   setProp,
-  setStyleToken,
   spec,
-  tokenSlug,
   updateTokens,
   specs,
   iconNames,

@@ -123,6 +123,7 @@ export interface SavedListStyle {
 export interface Doc {
   editorTray?: HeldSectionContent[] | null;
   listStyles?: SavedListStyle[] | null;
+  listStyleDefaults?: { bullets?: string; numbers?: string } | null;
   schema: number;
   revision: number;
   meta: { name: string; version: string; description: string; author: string };
@@ -668,23 +669,6 @@ export function translationParents(doc: Doc, page: Page): Page[] {
   const used = new Set(pages.filter((p) => p.id !== page.id && alternateLanguage(doc, p).toLowerCase() === language).map((p) => p.translationOf));
   return pages.filter((p) => p.id !== page.id && !p.translationOf && !alternateLanguage(doc, p) && !used.has(p.id) &&
     (page.status === "draft" || p.status === "publish" || p.id === page.translationOf));
-}
-
-export function setStorefrontLayout(doc: Doc, role: StorefrontRole, template: string): Doc {
-  if (template && !findFirst(doc, `template:${template}`, "content")) return doc;
-  const storefront = { ...doc.site?.storefront };
-  if ((storefront[role] ?? "") === template) return doc;
-  if (template) storefront[role] = template;
-  else delete storefront[role];
-  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
-}
-
-export function setProductFields(doc: Doc, fields: ProductField[]): Doc {
-  if (new Set(fields).size !== fields.length || fields.some((field) => !productFields.includes(field))) return doc;
-  const storefront = { ...doc.site?.storefront };
-  if (fields.length) storefront.productFields = [...fields];
-  else delete storefront.productFields;
-  return updateSite(doc, { storefront: Object.keys(storefront).length ? storefront : undefined });
 }
 
 // templateFor is the template a page renders with (design.TemplateFor).
@@ -1446,42 +1430,6 @@ export function updateTokens(doc: Doc, mutate: (t: Tokens) => void): Doc {
   const next = clone(doc);
   mutate(next.tokens);
   return next;
-}
-
-// tokenSlug makes a token slug from a name: lowercase, starting with a
-// letter, unique among taken (the validator's rule).
-export function tokenSlug(name: string, taken: Iterable<string>): string {
-  let base = slugify(name).slice(0, 50) || "token";
-  if (!/^[a-z]/.test(base)) base = "t-" + base;
-  const used = new Set(taken);
-  let out = base;
-  for (let n = 2; used.has(out); n++) out = `${base}-${n}`;
-  return out;
-}
-
-// setStyleToken sets one style property of tokens.body (target "body") or
-// of a tokens.elements entry (target "element:<key>"); "" removes it, and
-// empty maps are dropped so the file stays clean.
-export function setStyleToken(doc: Doc, target: string, key: string, value: string): Doc {
-  return updateTokens(doc, (t) => {
-    if (target === "body") {
-      const body = { ...(t.body ?? {}) };
-      if (value === "") delete body[key];
-      else body[key] = value;
-      if (Object.keys(body).length) t.body = body;
-      else delete t.body;
-      return;
-    }
-    const el = target.replace(/^element:/, "");
-    const elements = { ...(t.elements ?? {}) };
-    const m = { ...(elements[el] ?? {}) };
-    if (value === "") delete m[key];
-    else m[key] = value;
-    if (Object.keys(m).length) elements[el] = m;
-    else delete elements[el];
-    if (Object.keys(elements).length) t.elements = elements;
-    else delete t.elements;
-  });
 }
 
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------

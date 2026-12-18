@@ -1,4 +1,4 @@
-# Project format (manifest schema 2, design schemas 1–14)
+# Project format (manifest schema 2, design schemas 1–15)
 
 A Studiora project is a plain folder. The user owns everything outside
 `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
@@ -92,6 +92,14 @@ A project with list styles writes schema 14. The editor retains that schema
 guard when styles are removed or an older snapshot is restored. Normal projects
 with no catalog keep their existing schema. Published data uses the schema
 required by its active content independently of this private editor setting.
+
+An explicitly selected `listStyleDefaults` entry can name a saved style for
+new bullet or numbered lists of the matching kind. These editor choices require
+schema 15, remain private and keep the same sticky protection after clearing.
+A default copies appearance onto a fresh ordinary list inserted with the
+List command, or the Numbered list command in the command finder. It does not
+restyle existing, pasted, converted
+or library lists. Removing a saved style also clears any default pointing at it.
 
 ### Kept design versions
 
