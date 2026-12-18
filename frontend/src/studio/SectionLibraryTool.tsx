@@ -11,11 +11,25 @@ import { heroSecondaryDestinations } from "./heroPatternModel";
 import { HeroExtrasFields } from "./HeroExtrasFields";
 import GalleryFields from "./GalleryFields";
 import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
+import { planLegacyGalleryUpgrade } from "./galleryUpgrade";
 import PricingComparisonFields from "./PricingComparisonFields";
 import { activePricing, planCounts, pricingIsFrench, readPricing, resizePlans, samplePricing, validPricing } from "./pricingComparison";
 import "./section-library.css";
 
 const noSelection = () => {};
+// This copy belongs only to the lazy Section Library.
+const galleryUpgradeCopy = {
+  en: {
+    option: "Use Gallery layouts",
+    ready: "Preview a new layout. Applying keeps the photos, captions and links.",
+    blocked: "This older gallery has content that cannot be moved safely. Its photos and text will stay as they are.",
+  },
+  fr: {
+    option: "Utiliser les dispositions de galerie",
+    ready: "Prévisualisez une disposition en conservant les photos, les légendes et les liens.",
+    blocked: "Cette ancienne galerie contient des éléments qui ne peuvent pas être déplacés sans risque. Ses photos et ses textes restent en place.",
+  },
+};
 type TrayStatus = Exclude<TrayCommitOutcome<unknown>["kind"], "committed"> | "save-first";
 function heldTitle(node: DNode): string | undefined {
   if (node.props?.text?.trim()) return node.props.text.trim().slice(0, 80);
@@ -34,7 +48,8 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   trayBusy: boolean;
   onCommitTray: (original: Doc, proposal: Doc) => Promise<TrayStatus | "committed">;
 }) {
-  const { text } = useText();
+  const { text, locale } = useText();
+  const galleryCopy = galleryUpgradeCopy[locale === "fr" ? "fr" : "en"];
   const radioName = useId();
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
@@ -58,7 +73,13 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   }, [pricingActive, pricing, planCount]);
   const [originalGallery] = useState(() => readGallery(existing?.node));
   const [gallery, setGallery] = useState<GalleryDraft>(() => originalGallery ?? { layout: "grid", photos: [] });
-  const galleryActive = category === "gallery" && (!existing || !!originalGallery);
+  const [useLegacyUpgrade, setUseLegacyUpgrade] = useState(false);
+  const legacyGallery = existing?.category === "gallery" && !existing.node.props?.galleryLayout;
+  const canUpgradeGallery = useMemo(() => legacyGallery && !!existing &&
+    !!planLegacyGalleryUpgrade(existing.node, makeSection(doc, pageId, "gallery", "stack"), "grid"),
+  [legacyGallery, existing, doc, pageId]);
+  const upgradingGallery = !!canUpgradeGallery && useLegacyUpgrade;
+  const galleryActive = category === "gallery" && (!existing || !!originalGallery || upgradingGallery);
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -92,8 +113,11 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
     const parked = proposed && existing ? getNode(proposed, existing.anchor) : undefined;
     const composed = parked ? { ...parked, props: node.props } :
       changingHero ? changeHeroCompositionKeepingAuthoredBody(previewDoc, pageId, node, heroComposition) ?? node : node;
-    return sectionPreview(previewDoc, pageId, galleryActive ? writeGallery(composed, gallery) : composed, original);
-  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, original, entryID, parkSelected]);
+    const arranged = upgradingGallery
+      ? planLegacyGalleryUpgrade(composed, makeSection(previewDoc, pageId, "gallery", "stack"), gallery.layout)
+      : galleryActive ? writeGallery(composed, gallery) : composed;
+    return arranged ? sectionPreview(previewDoc, pageId, arranged, original) : undefined;
+  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, upgradingGallery, original, entryID, parkSelected]);
 
   return <div className="section-library">
     <aside className="section-library-options" ref={disableWhileSaving}>
@@ -140,6 +164,14 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
       {category === "hero" && !existing && <HeroExtrasFields pages={secondaryDestinations}
         value={{ badge: heroBadge, secondaryPage: heroSecondary }}
         onChange={extras => { setHeroBadge(extras.badge ?? ""); setHeroSecondary(extras.secondaryPage ?? ""); }} />}
+      {legacyGallery && (canUpgradeGallery ? <>
+        <label className="section-pricing-check">
+          <input type="checkbox" checked={upgradingGallery} aria-describedby={`${radioName}-gallery-upgrade`}
+            onChange={event => { setUseLegacyUpgrade(event.target.checked); setFailed(false); }} />
+          {galleryCopy.option}
+        </label>
+        <p className="section-library-note" id={`${radioName}-gallery-upgrade`}>{galleryCopy.ready}</p>
+      </> : <p className="section-library-note">{galleryCopy.blocked}</p>)}
       {galleryActive && <label className="section-library-category">
         <span>{text("sections.galleryLayout")}</span>
         <select value={gallery.layout} onChange={event => {
@@ -205,7 +237,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
               }
             }} />}
         </div>
-        {galleryActive && <GalleryFields draft={gallery} onChange={setGallery} />}
+        {galleryActive && !upgradingGallery && <GalleryFields draft={gallery} onChange={setGallery} />}
         {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
         {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
         <p className="section-library-note">{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
@@ -223,8 +255,9 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           latest => {
             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
             return galleryActive ? writeGallery(node, gallery) : node;
-          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive ? gallery : undefined, changingHero
-            ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined));
+          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive && !upgradingGallery ? gallery : undefined, upgradingGallery
+            ? (latest, current) => planLegacyGalleryUpgrade(current, makeSection(latest, pageId, "gallery", "stack"), gallery.layout)
+            : changingHero ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition) : undefined));
         }}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>
