@@ -1,0 +1,190 @@
+hange) {setReason("missing");return;}
+     if (change.ok) onChange(change.doc);
+     else setReason(change.reason);
+@@ -85,6 +90,12 @@ export default function ListStylesDialog({ doc, selected, opened, latestDoc, onC
+         <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>commit("apply")}>{copy.apply}</button>
+         <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>setConfirm(true)}>{copy.forget}</button>
+       </div>
++      {choice && <div className="field">
++        <button className="btn small" type="button" disabled={!fresh} onClick={()=>commit("default")}>
++          {isDefault ? copy.forgetDefault : copy.remember}
++        </button>
++        {isDefault && <p className="muted small">{copy.defaultActive}</p>}
++      </div>}
+       {confirm && <div className="field">
+         <p className="muted small" role="status">{copy.leave}</p>
+         <button className="btn small" type="button" disabled={!fresh || !choice} onClick={()=>commit("remove")}>{copy.confirm}</button>
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 5e2ca938a043bcb1796d039278f2745bd7709de6..749288ec46666b1ece17bdf385338a97649df6d7 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -81,6 +81,7 @@ const ExportDialog = lazy(() => import("./ExportDialog"));
+ const LiveStatusDialogs = lazy(() => import("./LiveStatusDialogs"));
+ import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
+ 
++
+ const ElementSource = lazy(() => import("./ElementSource"));
+ const MoveDialog = lazy(() => import("./MoveDialog"));
+ const ImageTextLayout = lazy(() => import("./ImageTextLayout"));
+@@ -1010,9 +1011,9 @@ export function Studio(props: StudioProps) {
+ 
+   // An autosave may advance the revision without changing paths. Actual
+   // canvas edits and view switches invalidate positional move requests.
+-  type MoveRevision = { design: Doc; view: string };
++  type MoveRevision = { design: Doc; view: string; selection?: string };
+   const moveRevision = useRef<MoveRevision>();
+-  moveRevision.current = doc ? { design: canvasDesign ?? doc, view: `${page?.id ?? ""}/${postView}` } : undefined;
++  moveRevision.current = doc ? { design: canvasDesign ?? doc, selection: selected, view: `${page?.id ?? ""}/${postView}` } : undefined;
+   const [gridDataRequest, setGridDataRequest] = useState<{ revision: MoveRevision; node: DNode; path: string; into: "table" | "grid" } | null>(null);
+   const openGridDataConversion = useCallback((path: string, into: "table" | "grid") => {
+     const revision = moveRevision.current;
+@@ -1246,12 +1247,24 @@ export function Studio(props: StudioProps) {
+         }
+         const node = spec(type)!.make(doc);
+         if (overrides) node.props = { ...node.props, ...overrides };
+-        const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, node) : null;
+-        if (r) {
++        const insertFresh = (source: Doc, newNode: DNode) => {
++          const r = insertionScope || selected ? insertNear(source, selected, insertionScope, newNode) : null;
++          if (!r) return;
+           edit(r.doc, r.path);
+           setShowInspector(true);
+           updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
++        };
++        if (type !== "list" || !doc.listStyleDefaults?.[node.props?.ordered === "true" ? "numbers" : "bullets"]) {
++          insertFresh(doc, node);
++          return;
+         }
++        const revision = moveRevision.current;
++        void import("./newListDefaults").then(({ withNewListDefault }) => {
++          const latest = docRef.current, now = moveRevision.current;
++          if (!latest || !now || now.selection !== selected || now.view !== revision?.view ||
++              (selected && !sameNode(getNode(latest, selected), getNode(doc, selected)))) return;
++          insertFresh(latest, withNewListDefault(latest, node));
++        }).catch(cause => setMessage(errorMessage(cause)));
+       },
+       openGridDataConversion,
+       openPaste: insertionScope ? openPaste : undefined,
+diff --git a/frontend/src/studio/doc.test.ts b/frontend/src/studio/doc.test.ts
+index b93b821eb7a5206c76bd675e1d0d146943490c70..8f533ac9f8ab3e8ebd467c0e8bb21e730c182a9c 100644
+--- a/frontend/src/studio/doc.test.ts
++++ b/frontend/src/studio/doc.test.ts
+@@ -2,6 +2,7 @@ import simpleJSON from "../../../starters/designs/simple.json?raw";
+ import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
+ import samplesGo from "../../../internal/domain/design/samples.go?raw";
+ import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
++import { setStyleToken, tokenSlug } from "./tokenTools";
+ import { tokenUses } from "./tokenUses";
+ import { describe, expect, it } from "vitest";
+ import { columnInsertionMode, insertAdjacentColumn } from "./adjacentColumns";
+@@ -35,9 +36,7 @@ import {
+   removePage,
+   setColor,
+   setProp,
+-  setStyleToken,
+   spec,
+-  tokenSlug,
+   updateTokens,
+   specs,
+   iconNames,
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 206cb906baff9761262a282bcf89462a47919ef0..2ae5d19ca1a715e02eab211184b1bde653ffc26b 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -123,6 +123,7 @@ export interface SavedListStyle {
+ export interface Doc {
+   editorTray?: HeldSectionContent[] | null;
+   listStyles?: SavedListStyle[] | null;
++  listStyleDefaults?: { bullets?: string; numbers?: string } | null;
+   schema: number;
+   revision: number;
+   meta: { name: string; version: string; description: string; author: string };
+@@ -1448,42 +1449,6 @@ export function updateTokens(doc: Doc, mutate: (t: Tokens) => void): Doc {
+   return next;
+ }
+ 
+-// tokenSlug makes a token slug from a name: lowercase, starting with a
+-// letter, unique among taken (the validator's rule).
+-export function tokenSlug(name: string, taken: Iterable<string>): string {
+-  let base = slugify(name).slice(0, 50) || "token";
+-  if (!/^[a-z]/.test(base)) base = "t-" + base;
+-  const used = new Set(taken);
+-  let out = base;
+-  for (let n = 2; used.has(out); n++) out = `${base}-${n}`;
+-  return out;
+-}
+-
+-// setStyleToken sets one style property of tokens.body (target "body") or
+-// of a tokens.elements entry (target "element:<key>"); "" removes it, and
+-// empty maps are dropped so the file stays clean.
+-export function setStyleToken(doc: Doc, target: string, key: string, value: string): Doc {
+-  return updateTokens(doc, (t) => {
+-    if (target === "body") {
+-      const body = { ...(t.body ?? {}) };
+-      if (value === "") delete body[key];
+-      else body[key] = value;
+-      if (Object.keys(body).length) t.body = body;
+-      else delete t.body;
+-      return;
+-    }
+-    const el = target.replace(/^element:/, "");
+-    const elements = { ...(t.elements ?? {}) };
+-    const m = { ...(elements[el] ?? {}) };
+-    if (value === "") delete m[key];
+-    else m[key] = value;
+-    if (Object.keys(m).length) elements[el] = m;
+-    else delete elements[el];
+-    if (Object.keys(elements).length) t.elements = elements;
+-    else delete t.elements;
+-  });
+-}
+-
+ // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------
+ 
+ export type FieldKind =
+diff --git a/frontend/src/studio/listStyleEdit.ts b/frontend/src/studio/listStyleEdit.ts
+index cec542a4c56ce9c6f80b1f42761799714c3dce7b..4ceda36df4a5977cf938d82d63e637eab4283090 100644
+--- a/frontend/src/studio/listStyleEdit.ts
++++ b/frontend/src/studio/listStyleEdit.ts
+@@ -1,7 +1,8 @@
+ import {
+-  getNode, tokenSlug, updateNode, type DNode, type Doc, type ListStyleAppearance,
++  getNode, updateNode, type DNode, type Doc, type ListStyleAppearance,
+   type ListStyleLevel, type SavedListStyle,
+ } from "./doc";
++import { tokenSlug } from "./tokenTools";
+ 
+ // Paired with the bounded catalog contract in design/list_styles.go.
+ const maxLevels = 6, maxStyles = 24, styleSchema = 14;
+@@ -138,5 +139,13 @@ export function removeListStyle(doc:Doc,captured:SavedListStyle):ListStyleEdit {
+   const current=catalog.find(s=>s.id===captured.id);
+   if (!current) return refuse("missing");
+   if (current!==captured) return refuse("stale");
+-  return {ok:true,doc:{...doc,listStyles:catalog.filter(s=>s!==captured)}};
++  const next={...doc,listStyles:catalog.filter(s=>s!==captured)};
++  if (doc.listStyleDefaults?.bullets===captured.id || doc.listStyleDefaults?.numbers===captured.id) {
++    const defaults={...doc.listStyleDefaults};
++    if (defaults.bullets===captured.id) delete defaults.bullets;
++    if (defaults.numbers===captured.id) delete defaults.numbers;
++    if (defaults.bullets || defaults.numbers) next.listStyleDefaults=defaults;
++    else delete next.listStyleDefaults;
++  }
++  return {ok:true,doc:next};
+ }
+diff --git a/frontend/src/studio/newListDefaults.test.ts b/frontend/src/studio/newListDefaults.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..72631d79f1c3e9934353777433c1311508aca0bf
+--- /dev/null
++++ b/frontend/src/studio/newListDefaults.test.ts
+@@ -0,0 +1,59 @@
++import { describe, expect, test } from "vitest";
++import type { Doc, DNode, SavedListStyle } from "./doc";
++import { removeListStyle } from "./listStyleEdit";
++import { changeListDefault, withNewListDefault } from "./newListDefaults";
++
++const bullets:SavedListStyle={id:"notices",name:"Notice list",levels:[{bullets:{marker:"arrow",align:"optical",color:"accent"}}]};
++const numbers:SavedListStyle={id:"registry",name:"Registry numbers",levels:[{numbers:{numberStyle:"upper-roman"}}]};
++const doc={schema:14,revision:4,listStyles:[bullets,numbers],tokens:{colors:[{slug:"accent",name:"Accent",value:"#664488"}]},pages:[]} as unknown as Doc;
++const list=(props:DNode["props"]={}, children:DNode[]=[]):DNode=>({type:"list",props,children});
++const opted=(k:"bullets"|"numbers",id:string)=>
++  ({...doc,listStyleDefau

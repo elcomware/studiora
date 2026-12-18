@@ -1,0 +1,162 @@
+diff --git a/docs/PROJECT-FORMAT.md b/docs/PROJECT-FORMAT.md
+index 4feedf5e0c8a7621d0da078b69ce033ecdee4df9..8539ff31713afe191b6c11645e46fb6ca7676821 100644
+--- a/docs/PROJECT-FORMAT.md
++++ b/docs/PROJECT-FORMAT.md
+@@ -1,4 +1,4 @@
+-# Project format (manifest schema 2, design schemas 1–14)
++# Project format (manifest schema 2, design schemas 1–15)
+ 
+ A Studiora project is a plain folder. The user owns everything outside
+ `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
+@@ -93,6 +93,13 @@ guard when styles are removed or an older snapshot is restored. Normal projects
+ with no catalog keep their existing schema. Published data uses the schema
+ required by its active content independently of this private editor setting.
+ 
++An explicitly selected `listStyleDefaults` entry can name a saved style for
++new bullet or numbered lists of the matching kind. These editor choices require
++schema 15, remain private and keep the same sticky protection after clearing.
++A default copies appearance onto a fresh ordinary list inserted with the
++corresponding builder command. It does not restyle existing, pasted, converted
++or library lists. Removing a saved style also clears any default pointing at it.
++
+ ### Kept design versions
+ 
+ Named design versions are kept in `design/history/`, so clearing generated
+diff --git a/frontend/e2e/list-markers.spec.ts b/frontend/e2e/list-markers.spec.ts
+index 0923c39b6b1605d2bd2bb72764b56bdc7860c84e..f04772c41a11bd34ddffbd077bd4f625d703c8d9 100644
+--- a/frontend/e2e/list-markers.spec.ts
++++ b/frontend/e2e/list-markers.spec.ts
+@@ -352,3 +352,79 @@ test("writers save and apply reusable list appearance without changing written c
+   await expect(french.getByLabel("Style enregistré",{exact:true})).toBeVisible();
+   await expect(french.getByRole("button",{name:"Appliquer le style",exact:true})).toBeDisabled();
+ });
++
++test("opted-in project styles change only newly inserted lists of the matching kind", async ({ page }) => {
++  await page.setViewportSize({ width: 1920, height: 960 });
++  await page.goto("/");
++  await createProject(page, "Default native list style");
++  const id = new URL(page.url()).searchParams.get("studio");
++  const call = async (method: string, ...args: unknown[]) => {
++    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
++      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
++    const response = await page.request.post(`/call/${key}`, { data: args });
++    expect(response.ok()).toBe(true);
++    return response.json();
++  };
++  const { design }: { design: Doc } = await call("LoadWorkspace", id);
++  design.listStyles = [
++    {id:"bullet-appearance",name:"Bullet appearance",levels:[{bullets:{marker:"arrow"}}]},
++    {id:"number-appearance",name:"Number appearance",levels:[{numbers:{numberStyle:"upper-roman"}}]},
++  ];
++  design.pages!.find(p => p.id === "home")!.nodes = [
++    {type:"list",props:{anchor:"original-bullets",marker:"square"},children:[{type:"list-item",props:{text:"Existing bullet"}}]},
++    {type:"list",props:{anchor:"original-numbers",ordered:"true",start:"7"},children:[{type:"list-item",props:{text:"Existing ordinal"}}]},
++  ];
++  const result=await call("SaveDesign",id,design);
++  expect(result.saved).toBe(true);
++  await page.reload();
++  const canvas=page.frameLocator("iframe.canvas");
++  const choose=async(label:string,name:string)=>{
++    const item=canvas.getByText(label,{exact:true});
++    await expect(item).toBeVisible();
++    await item.scrollIntoViewIfNeeded();
++    const box=(await item.boundingBox())!;
++    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
++    await page.getByRole("tab",{name:"Format",exact:true}).click();
++    await page.locator('[data-command="list-styles"]').click();
++    const dialog=page.getByRole("dialog",{name:"List styles",exact:true});
++    await dialog.getByLabel("Saved style",{exact:true}).selectOption({label:name});
++    return dialog;
++  };
++  let dialog=await choose("Existing bullet","Bullet appearance");
++  await dialog.getByRole("button",{name:"Use for new lists",exact:true}).click();
++  await expect(dialog).toHaveCount(0);
++  dialog=await choose("Existing ordinal","Number appearance");
++  await dialog.getByRole("button",{name:"Use for new lists",exact:true}).click();
++  await expect(dialog).toHaveCount(0);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  const opted=(await call("LoadWorkspace",id)).design as Doc;
++  expect(opted.schema).toBe(15);
++  expect(opted.listStyleDefaults).toEqual({bullets:"bullet-appearance",numbers:"number-appearance"});
++  await page.reload();
++
++  const add=async(command:string)=>{
++    await page.getByRole("tab",{name:"Elements",exact:true}).click();
++    await page.locator(`[data-command="${command}"]`).click();
++  };
++  await add("insert-list");
++  const freshBullets=canvas.locator('ul.list:not([id])').filter({hasText:"First point"});
++  await expect(freshBullets).toHaveClass(/studiora-marker-arrow/);
++  await add("insert-numbered-list");
++  const freshNumbers=canvas.locator('ol.list:not([id])').filter({hasText:"First point"});
++  await expect(freshNumbers.locator("li").first()).toHaveCSS("list-style-type","upper-roman");
++  await expect(canvas.locator("#original-bullets")).toHaveClass(/studiora-marker-square/);
++  await expect(canvas.locator("#original-numbers")).toHaveAttribute("start","7");
++  await expect(canvas.locator("#original-numbers li").first()).toHaveCSS("list-style-type","decimal");
++
++  dialog=await choose("Existing bullet","Bullet appearance");
++  await expect(dialog.getByText("Default for new lists of this kind.")).toBeVisible();
++  await dialog.getByRole("button",{name:"Stop using as default",exact:true}).click();
++  await expect(dialog).toHaveCount(0);
++  await add("insert-list");
++  await expect(freshBullets).toHaveCount(2);
++  await expect(canvas.locator('ul.list.studiora-marker-arrow:not([id])')).toHaveCount(1);
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  const after=(await call("LoadWorkspace",id)).design as Doc;
++  expect(after.schema).toBe(15);
++  expect(after.listStyleDefaults).toEqual({numbers:"number-appearance"});
++});
+diff --git a/frontend/src/i18n/ribbon.ts b/frontend/src/i18n/ribbon.ts
+index 64ae33aa617bdf4f3322b76e8aac04abbaef54ad..68f6e6e31c8e5c11c100bd57e031eabecabfd2e0 100644
+--- a/frontend/src/i18n/ribbon.ts
++++ b/frontend/src/i18n/ribbon.ts
+@@ -487,6 +487,7 @@ const captions: Record<string, string> = {
+   "List nesting": "Niveaux de liste",
+   "List appearance": "Apparence de la liste",
+   "List styles": "Styles de liste",
++  "Numbered list": "Liste numérotée",
+   "Number style": "Style de numérotation",
+   "List columns": "Colonnes de la liste",
+   "1 column": "1 colonne",
+diff --git a/frontend/src/studio/ListStylesDialog.tsx b/frontend/src/studio/ListStylesDialog.tsx
+index 3f566846e830b4f85bd9c9460af93b0da75c6f5f..edef516bd1bd70c2b7b837a4cd224694ff6a83f3 100644
+--- a/frontend/src/studio/ListStylesDialog.tsx
++++ b/frontend/src/studio/ListStylesDialog.tsx
+@@ -3,6 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
+ import { usePrefs } from "../prefs";
+ import { getNode, type Doc, type DNode } from "./doc";
+ import { applyListStyle, removeListStyle, saveListStyle, type ListStyleEdit } from "./listStyleEdit";
++import { changeListDefault } from "./newListDefaults";
+ import { ToolDialog } from "./ToolDialog";
+ 
+ const messages = {
+@@ -11,6 +12,7 @@ const messages = {
+     hint: "Reuse markers and numbering appearance. List text, links, and numbering order stay as they are.",
+     saved: "Saved style", choose: "Choose a saved style", empty: "No styles saved for this list kind.",
+     name: "New style name", save: "Save appearance", apply: "Apply style",
++    remember: "Use for new lists", forgetDefault: "Stop using as default", defaultActive: "Default for new lists of this kind.",
+     forget: "Remove saved style", confirm: "Remove style", leave: "Lists already using this appearance won’t change.",
+     errors: {
+       stale: "The selected list changed. Close this dialog and reopen it.",
+@@ -30,6 +32,7 @@ const messages = {
+     hint: "Réutilisez l’apparence des puces et des numéros sans modifier le texte, les liens ni l’ordre de numérotation.",
+     saved: "Style enregistré", choose: "Choisir un style enregistré", empty: "Aucun style enregistré pour ce type de liste.",
+     name: "Nom du nouveau style", save: "Enregistrer l’apparence", apply: "Appliquer le style",
++    remember: "Utiliser pour les nouvelles listes", forgetDefault: "Ne plus utiliser par défaut", defaultActive: "Par défaut pour les nouvelles listes de ce type.",
+     forget: "Retirer le style enregistré", confirm: "Retirer le style", leave: "Les listes qui utilisent déjà cette apparence ne changeront pas.",
+     errors: {
+       stale: "La liste sélectionnée a changé. Fermez cette fenêtre puis rouvrez-la.",
+@@ -62,11 +65,13 @@ export default function ListStylesDialog({ doc, selected, opened, latestDoc, onC
+   const targetKind=opened.original.props?.ordered==="true"?"numbers":"bullets";
+   const choices=(doc.listStyles??[]).filter(s=>!!s.levels[0]?.[targetKind]);
+   const choice=choices.find(s=>s.id===styleId);
+-  const commit=(mode:"save"|"apply"|"remove")=>{
++  const isDefault=!!choice && doc.listStyleDefaults?.[targetKind]===choice.id;
++  const commit=(mode:"save"|"apply"|"remove"|"default")=>{
+     const latest=latestDoc();
+     if (!fresh || !latest) {setReason("stale");return;}
+     const change=mode==="save"?saveListStyle(latest,opened.path,opened.original,name):
+-      choice?(mode==="remove"?removeListStyle(latest,choice):applyListStyle(latest,opened.path,opened.original,choice.id,choice)):null;
++      choice?(mode==="remove"?removeListStyle(latest,choice):mode==="default"?changeListDefault(latest,choice,!isDefault):
++        applyListStyle(latest,opened.path,opened.original,choice.id,choice)):null;
+     if (!c

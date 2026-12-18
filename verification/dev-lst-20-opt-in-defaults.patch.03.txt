@@ -1,0 +1,198 @@
+lts:{[k]:id},schema:15});
++
++describe("optional appearance for fresh native lists",()=>{
++ test("stays off by default and only copies the same native kind onto a new list",()=>{
++  const child={type:"list-item",props:{text:"Starting text"}} as DNode;
++  const plain=list({},[child]);
++  const ordinal=list({ordered:"true",start:"9",reversed:"true"},[child]);
++  expect(withNewListDefault(doc,plain)).toBe(plain);
++  expect(withNewListDefault(opted("bullets","notices"),plain)).toEqual({type:"list",props:{marker:"arrow",markerAlign:"optical",markerColor:"accent"},children:[child]});
++  expect(withNewListDefault(opted("bullets","notices"),ordinal)).toBe(ordinal);
++  const styled=withNewListDefault(opted("numbers","registry"),ordinal);
++  expect(styled.props).toEqual({ordered:"true",start:"9",reversed:"true",numberStyle:"upper-roman"});
++  expect(styled.children).toBe(ordinal.children);
++  expect(plain.props).toEqual({});
++  expect(ordinal.props?.numberStyle).toBeUndefined();
++ });
++ test("fails closed for a missing, wrong-kind or invalid default and nonordinary lists",()=>{
++  const plain=list({});
++  expect(withNewListDefault(opted("bullets","registry"),plain)).toBe(plain);
++  expect(withNewListDefault(opted("bullets","no-such-id"),plain)).toBe(plain);
++  const invalid={...opted("bullets","notices"),tokens:{...doc.tokens,colors:[]}};
++  expect(withNewListDefault(invalid,plain)).toBe(plain);
++  const special=list({listInlineSeparator:"bar"});
++  expect(withNewListDefault(opted("bullets","notices"),special)).toBe(special);
++  const styled=list({marker:"check"});
++  expect(withNewListDefault(opted("bullets","notices"),styled)).toBe(styled);
++  const other={type:"paragraph",props:{text:"Keep"}} as DNode;
++  expect(withNewListDefault(opted("bullets","notices"),other)).toBe(other);
++ });
++ test("opt-in and clear affect only project defaults; stale choices and default removal cannot leave a dead reference",()=>{
++  expect(changeListDefault(doc,{...bullets},true)).toEqual({ok:false,reason:"stale"});
++  const a=changeListDefault(doc,bullets,true);
++  expect(a).toMatchObject({ok:true,doc:{schema:15,listStyleDefaults:{bullets:"notices"}}});
++  if(!a.ok) return;
++  const b=changeListDefault(a.doc,numbers,true);
++  expect(b).toMatchObject({ok:true,doc:{schema:15,listStyleDefaults:{bullets:"notices",numbers:"registry"}}});
++  if(!b.ok) return;
++  expect(b.doc.pages).toBe(doc.pages);
++  expect(changeListDefault(b.doc,bullets,true)).toEqual({ok:false,reason:"unchanged"});
++  const removed=removeListStyle(b.doc,bullets);
++  if(!removed.ok) throw Error("expected named style removal");
++  expect(removed.doc.listStyleDefaults).toEqual({numbers:"registry"});
++  expect(removed.doc.pages).toBe(doc.pages);
++  const cleared=changeListDefault(removed.doc,numbers,false);
++  if(!cleared.ok) throw Error("expected default removal");
++  expect(cleared.doc.listStyleDefaults).toBeUndefined();
++  expect(cleared.doc.schema).toBe(15);
++ });
++});
+diff --git a/frontend/src/studio/newListDefaults.ts b/frontend/src/studio/newListDefaults.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5cdcc8a6c04daeb5a5e48246268ddea72680de1
+--- /dev/null
++++ b/frontend/src/studio/newListDefaults.ts
+@@ -0,0 +1,66 @@
++import type { Doc, DNode, ListStyleAppearance, SavedListStyle } from "./doc";
++import type { ListStyleEdit } from "./listStyleEdit";
++
++const schema=15;
++type Kind="bullets"|"numbers";
++
++function profileKind(style:SavedListStyle):Kind|null {
++  const root=style.levels?.[0];
++  return root?.bullets && !root.numbers ? "bullets" : root?.numbers && !root.bullets ? "numbers" : null;
++}
++
++export function changeListDefault(doc:Doc,captured:SavedListStyle,enabled:boolean):ListStyleEdit {
++  const style=doc.listStyles?.find(p=>p.id===captured.id);
++  if (style!==captured) return {ok:false,reason:"stale"};
++  const kind=profileKind(style);
++  if (!kind) return {ok:false,reason:"invalid"};
++  const defaults={...doc.listStyleDefaults};
++  if (enabled) {
++    if (defaults[kind]===style.id) return {ok:false,reason:"unchanged"};
++    defaults[kind]=style.id;
++    return {ok:true,doc:{...doc,schema:Math.max(schema,doc.schema),listStyleDefaults:defaults}};
++  }
++  if (defaults[kind]!==style.id) return {ok:false,reason:"unchanged"};
++  delete defaults[kind];
++  const next={...doc};
++  if (defaults.bullets || defaults.numbers) next.listStyleDefaults=defaults;
++  else delete next.listStyleDefaults;
++  return {ok:true,doc:next};
++}
++
++const appearanceKeys = ["marker","markerColor","markerScale","markerGap","markerAlign","numberStyle"];
++const markers = ["disc","circle","square","dash","arrow","chevron","check","cross","star","diamond"];
++const numbering = ["decimal","decimal-leading-zero","lower-alpha","upper-alpha","lower-roman","upper-roman"];
++function valid(a:ListStyleAppearance,k:Kind,doc:Doc) {
++  if (a.color && !doc.tokens.colors?.some(c=>c.slug===a.color)) return false;
++  if ((a.scale && !["compact","large"].includes(a.scale)) ||
++      (a.gap && !["small","wide"].includes(a.gap))) return false;
++  if (k==="numbers") return !a.marker && !a.align && (!a.numberStyle || numbering.includes(a.numberStyle));
++  return !a.numberStyle && (!a.marker || markers.includes(a.marker)) &&
++    (!a.align || (a.align==="optical" && ["arrow","chevron"].includes(a.marker ?? "")));
++}
++
++// Apply a writer's opt-in only when an insertion command explicitly marks
++// a new unstyled native list. This is never used for paste, imports, an
++// existing list's numbering switch or propagation across a document.
++export function withNewListDefault(doc:Doc,node:DNode):DNode {
++  const p=node.props ?? {};
++  if (node.type!=="list" || !doc.listStyleDefaults || p.listInlineSeparator || p.featureList || p.listSteps ||
++    appearanceKeys.some(key=>!!p[key])) return node;
++  const kind=p.ordered==="true"?"numbers":"bullets";
++  const id=doc.listStyleDefaults[kind];
++  if (!id) return node;
++  const profile=doc.listStyles?.find(s=>s.id===id);
++  const a=profile && profileKind(profile)===kind ? profile.levels[0][kind] : undefined;
++  if (!a || !valid(a,kind,doc)) return node;
++  const props={...p};
++  if (a.color) props.markerColor=a.color;
++  if (a.scale) props.markerScale=a.scale;
++  if (a.gap) props.markerGap=a.gap;
++  if (kind==="numbers") { if (a.numberStyle) props.numberStyle=a.numberStyle; }
++  else {
++    if (a.marker) props.marker=a.marker;
++    if (a.align) props.markerAlign=a.align;
++  }
++  return Object.keys(props).length===Object.keys(p).length?node:{...node,props};
++}
+diff --git a/frontend/src/studio/panels.tsx b/frontend/src/studio/panels.tsx
+index 889f149c2d9ab017a84fe9f79a0f891856c3e6e2..0013cd456db776574271745088e2431c23e40a06 100644
+--- a/frontend/src/studio/panels.tsx
++++ b/frontend/src/studio/panels.tsx
+@@ -22,14 +22,13 @@ import {
+   productFields,
+   type ProductField,
+   setProductFields,
+-  setStyleToken,
+   spec,
+-  tokenSlug,
+   updateTokens,
+   type Doc,
+   type TokenList,
+   updateSite,
+ } from "./doc";
++import { setStyleToken, tokenSlug } from "./tokenTools";
+ import { tokenUses } from "./tokenUses";
+ import { StyleFields } from "./StyleEditor";
+ import { useText } from "../i18n/InterfaceLanguage";
+diff --git a/frontend/src/studio/tabs.ts b/frontend/src/studio/tabs.ts
+index 951ac4860047e766103036e1f4c4ee35008253fc..7938203b607b250d0450edacfd86006b3a76b8dc 100644
+--- a/frontend/src/studio/tabs.ts
++++ b/frontend/src/studio/tabs.ts
+@@ -930,7 +930,10 @@ function elementGroups(ctx: TabContext): Group[] {
+     },
+     {
+       label: "Lists and quotes",
+-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
++      commands: [insertCmd(ctx, "list", "list"), {
++        ...insertCmd(ctx, "list", "list"), id: "insert-numbered-list", label: "Numbered list", small: true,
++        run: () => ctx.insertElement("list", { ordered: "true" }),
++      }, insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
+         id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
+         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
+       }],
+diff --git a/frontend/src/studio/tokenTools.ts b/frontend/src/studio/tokenTools.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..5f94e4b89d2a3c44cd134291f1fbb38cd114f4c5
+--- /dev/null
++++ b/frontend/src/studio/tokenTools.ts
+@@ -0,0 +1,37 @@
++import { slugify, updateTokens, type Doc } from "./doc";
++
++// tokenSlug makes a token slug from a name: lowercase, starting with a
++// letter, unique among taken (the validator's rule).
++export function tokenSlug(name: string, taken: Iterable<string>): string {
++  let base = slugify(name).slice(0, 50) || "token";
++  if (!/^[a-z]/.test(base)) base = "t-" + base;
++  const used = new Set(taken);
++  let out = base;
++  for (let n = 2; used.has(out); n++) out = `${base}-${n}`;
++  return out;
++}
++
++// setStyleToken sets one style property of tokens.body (target "body") or
++// of a tokens.elements entry (target "element:<key>"); "" removes it, and
++// empty maps are dropped so the file stays clean.
++export function setStyleToken(doc: Doc, target: string, key: string, value: string): Doc {
++  return updateTokens(doc, (t) => {
++    if (target === "body") {
++      const body = { ...(t.body ?? {}) };
++      if (value === "") delete body[key];
++      else body[key] = value;
++      if (Object.keys(body).length) t.body = body;
++      else delete t.body;
++      return;
++    }
++    const el = target.replace(/^element:/, "");
++    const elements = { ...(t.elements ?? {}) };
++    const m = { ...(elements[el] ?? {}) };
++    if (value === "") delete m[key];
++    else m[key] = value;
++    if (Object.keys(m).length) elements[el] = m;
++    else delete elements[el];
++    if (Object.keys(elements).length) t.elements = elements;
++    else delete

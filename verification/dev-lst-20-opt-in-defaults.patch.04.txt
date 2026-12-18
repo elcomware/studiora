@@ -1,0 +1,205 @@
+ t.elements;
++  });
++}
+diff --git a/internal/domain/design/design.go b/internal/domain/design/design.go
+index 5bf2db5cd01f0364498e95ba8c4873ae5e4a85d2..db831fea111cdec39f274b6197839f5185f9c5fa 100644
+--- a/internal/domain/design/design.go
++++ b/internal/domain/design/design.go
+@@ -32,6 +32,8 @@ type Document struct {
+ 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
+ 	// ListStyles are project-private editor appearance snapshots.
+ 	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
++	// ListStyleDefaults are explicit editor preferences for newly made lists.
++	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
+ }
+ 
+ // Site holds website-wide settings every target applies (S5, atlas
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 3c2db2f6b899df9b0d0a509cef9fe44a8ec04725..881f212d91459134e4c4943e7d96e75ef04da5cd 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -50,7 +50,10 @@ const PDFDownloadSchemaVersion = 13
+ // ListStyleSchemaVersion protects project-private reusable list appearance.
+ const ListStyleSchemaVersion = 14
+ 
+-const MaxReadableSchemaVersion = ListStyleSchemaVersion
++// ListStyleDefaultSchemaVersion protects explicit project editor defaults.
++const ListStyleDefaultSchemaVersion = 15
++
++const MaxReadableSchemaVersion = ListStyleDefaultSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -71,6 +74,9 @@ type HeldSectionContent struct {
+ // ForWrite selectively upgrades editor documents without downgrading the
+ // version once the tray was used. Unknown versions stay unknown for the guard.
+ func (d Document) ForWrite() Document {
++	if d.Schema <= MaxReadableSchemaVersion && d.ListStyleDefaults.empty() {
++		d.ListStyleDefaults = nil
++	}
+ 	d.Schema = d.protectedSchema(d.Schema, true)
+ 	return d
+ }
+@@ -81,7 +87,8 @@ func (d Document) PublishedDesign() Document {
+ 	hadPrivateSections := len(d.EditorTray) != 0
+ 	d.EditorTray = nil
+ 	d.ListStyles = nil
+-	if d.Schema == ListStyleSchemaVersion {
++	d.ListStyleDefaults = nil
++	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion {
+ 		d.Schema = d.protectedSchema(SchemaVersion, false)
+ 	} else if d.Schema == EditorTraySchemaVersion {
+ 		d.Schema = SchemaVersion
+@@ -98,8 +105,15 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	if found >= MaxReadableSchemaVersion {
+ 		return found
+ 	}
++	if private && !d.ListStyleDefaults.empty() {
++		return ListStyleDefaultSchemaVersion
++	}
+ 	if private && len(d.ListStyles) != 0 {
+-		return ListStyleSchemaVersion
++		found = max(found, ListStyleSchemaVersion)
++	}
++	// PDF is the highest schema floor needed by any published node.
++	if found >= PDFDownloadSchemaVersion {
++		return found
+ 	}
+ 	if private && len(d.EditorTray) != 0 {
+ 		found = max(found, EditorTraySchemaVersion)
+@@ -131,7 +145,7 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 		case found < GridPlacementSchemaVersion && n.hasExplicitGridSpan():
+ 			found = GridPlacementSchemaVersion
+ 		}
+-		return found == MaxReadableSchemaVersion
++		return found >= PDFDownloadSchemaVersion
+ 	}, private)
+ 	return found
+ }
+diff --git a/internal/domain/design/list_style_defaults.go b/internal/domain/design/list_style_defaults.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..855bce70d4111fd98749ea44041123a8f259eda6
+--- /dev/null
++++ b/internal/domain/design/list_style_defaults.go
+@@ -0,0 +1,41 @@
++package design
++
++// ListStyleDefaults points only at catalog entries of the matching root kind.
++// It never supplies content or changes the meaning of an existing node.
++type ListStyleDefaults struct {
++	Bullets string `json:"bullets,omitempty"`
++	Numbers string `json:"numbers,omitempty"`
++}
++
++func (d *ListStyleDefaults) empty() bool {
++	return d == nil || (d.Bullets == "" && d.Numbers == "")
++}
++
++func (v *validator) listStyleDefaults() {
++	d := v.doc.ListStyleDefaults
++	if d.empty() {
++		return
++	}
++	if v.doc.Schema < ListStyleDefaultSchemaVersion {
++		v.add("listStyleDefaults", "list style defaults require schema %d", ListStyleDefaultSchemaVersion)
++		return
++	}
++	matches := func(id string, ordered bool) bool {
++		for _, p := range v.doc.ListStyles {
++			if p.ID == id && len(p.Levels) > 0 {
++				root := p.Levels[0]
++				if ordered {
++					return root.Numbers != nil && root.Bullets == nil
++				}
++				return root.Bullets != nil && root.Numbers == nil
++			}
++		}
++		return false
++	}
++	if d.Bullets != "" && !matches(d.Bullets, false) {
++		v.add("listStyleDefaults.bullets", "choose a matching saved list style")
++	}
++	if d.Numbers != "" && !matches(d.Numbers, true) {
++		v.add("listStyleDefaults.numbers", "choose a matching saved list style")
++	}
++}
+diff --git a/internal/domain/design/list_style_defaults_test.go b/internal/domain/design/list_style_defaults_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b802960e6726d74f471756ba05cccce312cebfb
+--- /dev/null
++++ b/internal/domain/design/list_style_defaults_test.go
+@@ -0,0 +1,62 @@
++package design
++
++import (
++	"bytes"
++	"encoding/json"
++	"reflect"
++	"strings"
++	"testing"
++)
++
++func TestListStyleDefaultsAreOptInPrivateAndKeepSchemaFloor(t *testing.T) {
++	base := load(t, "simple")
++	catalog := withListStylesJSON(t, base, listStylesJSON).ForWrite()
++	if catalog.Schema != 14 || catalog.Validate() != nil {
++		t.Fatal("test needs valid named styles under schema 14")
++	}
++	draft := withListStylesJSON(t, catalog, `{"listStyleDefaults":{"bullets":"notice-lists"}}`)
++	if err := draft.Validate(); err == nil || !strings.Contains(err.Error(), "list style defaults require schema 15") {
++		t.Fatalf("new data must be protected from older editors: %v", err)
++	}
++	saved := draft.ForWrite()
++	if saved.Schema != 15 || saved.Validate() != nil {
++		t.Fatalf("opt-in not safely protected: %d %v", saved.Schema, saved.Validate())
++	}
++	b, err := json.Marshal(saved)
++	if err != nil || !bytes.Contains(b, []byte(`"listStyleDefaults":{"bullets":"notice-lists"}`)) {
++		t.Fatalf("did not preserve opt-in: %v\n%s", err, b)
++	}
++	if got := saved.PublishedDesign(); !reflect.DeepEqual(got, base) {
++		t.Fatalf("private default altered public projection: %v", got.Schema)
++	}
++	cleared := withListStylesJSON(t, withListStylesJSON(t, saved, `{"listStyleDefaults":null}`), `{"listStyleDefaults":{}}`).ForWrite()
++	if cleared.Schema != 15 || cleared.Validate() != nil {
++		t.Fatalf("clearing opt-in removed schema guard: %d %v", cleared.Schema, cleared.Validate())
++	}
++	if raw, err := json.Marshal(cleared); err != nil || bytes.Contains(raw, []byte("listStyleDefaults")) {
++		t.Fatalf("empty private setting should not be serialized: %v", err)
++	}
++	if ordinary := withListStylesJSON(t, catalog, `{"listStyleDefaults":{}}`).ForWrite(); ordinary.Schema != 14 {
++		t.Fatal("empty opt-in caused an unnecessary version bump")
++	}
++}
++
++func TestListStyleDefaultsRejectMissingOrWrongNativeKindAndKeepOtherPublishedFields(t *testing.T) {
++	base := load(t, "simple")
++	base.Pages[0].Nodes = append(base.Pages[0].Nodes, Node{Type: NodeDownloadList, Props: map[string]string{"downloadSelection": `["guide.pdf"]`}})
++	base = base.ForWrite()
++	catalog := withListStylesJSON(t, base, listStylesJSON)
++	for _, raw := range []string{`{"listStyleDefaults":{"bullets":"missing"}}`, `{"listStyleDefaults":{"numbers":"notice-lists"}}`} {
++		if err := withListStylesJSON(t, catalog, raw).ForWrite().Validate(); err == nil || !strings.Contains(err.Error(), "matching saved list style") {
++			t.Errorf("invalid default accepted %s: %v", raw, err)
++		}
++	}
++	d := withListStylesJSON(t, catalog, `{"listStyleDefaults":{"bullets":"notice-lists"}}`).ForWrite()
++	if lowered := d.PublishedDesign(); lowered.Schema != 13 || lowered.Validate() != nil || !reflect.DeepEqual(lowered, base) {
++		t.Fatalf("unrelated PDF floor changed: %d %v", lowered.Schema, lowered.Validate())
++	}
++	future := withListStylesJSON(t, d, `{"schema":999}`)
++	if future.ForWrite().Schema != 999 || future.PublishedDesign().Schema != 999 || future.CheckReadableSchema() == nil {
++		t.Fatal("unknown future schema was flattened")
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index de1f78cd8a4583ece9d1a5cdbc25f883eff09b8c..7f75afcaabf3c4634514915b0dbcadf857daef1d 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -112,6 +112,7 @@ func (v *validator) run() {
+ 	v.site()
+ 	v.editorTray()
+ 	v.listStyles()
++	v.listStyleDefaults()
+ 	uniq := func(kind string, ids []string, re *regexp.Regexp) {
+ 		seen := map[string]bool{}
+ 		for i, id := range ids {
