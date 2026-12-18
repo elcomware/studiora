@@ -278,9 +278,11 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
       hasGridPlacement(getNode(doc, path))) return doc;
   return updateNode(doc, path, node => {
     if (key === "layout" && gridSizeOf(node)) return node;
-    const props: Props = { ...(node.props ?? {}) };
+    const props: Props = { ...node.props };
     if (key === "imageTextLayout" && value !== "left" && value !== "right") delete props.imageTextSequence;
-    if ((key === "text" || key === "summary") && (props[key] ?? "") !== value) delete props.sectionSample;
+    // An attributed sample quote has two fields to review. Replacing its body
+    // must not approve a citation that the author has not reviewed.
+    if ((key === "text" || key === "summary") && !props.cite && (props[key] || "") !== value) delete props.sectionSample;
     if (value === "") delete props[key];
     else {
       props[key] = value;
@@ -852,7 +854,7 @@ export function setRowLayout(doc: Doc, path: string, layout: string): Doc {
   }
   while (keep.length < widths.length) keep.push({ type: "column", children: [] });
   keep.forEach((c, i) => {
-    const props: Props = { ...(c.props ?? {}) };
+    const props: Props = { ...c.props };
     if (widths[i]) props.width = widths[i];
     else delete props.width;
     if (Object.keys(props).length) c.props = props;
@@ -909,7 +911,7 @@ type Wrapper = Partial<Record<"layout" | "justify" | "textAlign", string>>;
 export type PartPreset = { id: string; label: string; uses: (keyof Pieces)[]; wrapper: Wrapper; build: (p: Pieces) => DNode[] };
 
 const row = (justify: string, children: DNode[]): DNode => ({ type: "group", props: { layout: "row", justify }, children });
-const centred = (n: DNode): DNode => ({ ...n, props: { ...(n.props ?? {}), justify: "center" } });
+const centred = (n: DNode): DNode => ({ ...n, props: { ...n.props, justify: "center" } });
 const opt = (n: DNode | undefined): DNode[] => (n ? [n] : []);
 
 export const headerPresets: PartPreset[] = [
@@ -927,7 +929,7 @@ export const headerPresets: PartPreset[] = [
     wrapper: { layout: "stack", textAlign: "center" },
     build: (p) => [
       p.brand,
-      { ...p.tagline, props: { ...(p.tagline.props ?? {}), align: "center" } },
+      { ...p.tagline, props: { ...p.tagline.props, align: "center" } },
       ...(p.menu ? [row("center", [p.menu])] : []),
     ],
   },
@@ -974,7 +976,7 @@ export const footerPresets: PartPreset[] = [
           { type: "column", children: [p.brand, p.tagline] },
           {
             type: "column",
-            children: p.menu ? [{ ...p.menu, props: { ...(p.menu.props ?? {}), orientation: "vertical" } }] : [],
+            children: p.menu ? [{ ...p.menu, props: { ...p.menu.props, orientation: "vertical" } }] : [],
           },
           { type: "column", children: [p.social] },
         ],
@@ -1130,7 +1132,7 @@ export function applyMenuPreset(doc: Doc, id: string): Doc {
   if (!p) return doc;
   const props = p.props(doc);
   return updateTokens(doc, (t) => {
-    const elements = { ...(t.elements ?? {}) };
+    const elements = { ...t.elements };
     if (Object.keys(props).length) elements.menu = props;
     else delete elements.menu;
     if (Object.keys(elements).length) t.elements = elements;
