@@ -310,7 +310,7 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
     pass "native pricing billing and shared scoped row headers edit, save and reopen in WordPress"
     [[ $edited == *'id="fresh-gallery"'*'alt="Gallery port"'*'Native gallery port caption'*'alt="Edited gallery pier"'*'Edited native gallery pier caption'* ]] ||
       fail "gallery caption, alternative text or photo order did not survive WordPress edit"
-    pass "native Gallery fallback images edit, save and reopen in WordPress"
+    pass "native Gallery images edit, navigate, save and reopen in WordPress"
     [[ $edited == *'id="fresh-double-rule"'* && $edited == *'Edited native divider caption'* ]] ||
       fail "native divider caption did not survive WordPress edit"
     pass "native Divider separator, caption and spacer import and edit in WordPress"

@@ -24,6 +24,18 @@ Reading options or connect the imported menu to an existing template; do
 this explicitly in WordPress after reviewing the content. Do not overwrite
 existing posts, menus, or Reading options on theme activation.
 
+### Published photo-only galleries
+
+A managed gallery on a published site page can import as an editable native
+Gallery with image enlargement, caption and alternative text. This requires
+a simple body with only supported photos and intact media URLs. A mixed,
+customized, incomplete, older unspecified or draft gallery keeps the regular
+editable Group/Image output. Theme templates and live preview also keep the
+regular blocks. WordPress 7.0 and later provide grouped browsing for the
+native viewer; older core can offer individual enlargement instead. No
+Studiora crop or special layout carries over, and no theme-wide image
+enlargement setting is changed. Images are still present without scripts.
+
 ### Optional multilingual content
 
 Multilingual exports keep the same ordinary native page records and add

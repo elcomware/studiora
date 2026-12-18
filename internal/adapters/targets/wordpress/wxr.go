@@ -165,6 +165,7 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		w := writer()
 		w.language = src.Design.PageLanguage(p)
 		if p.Status == design.PagePublished {
+			w.publicGallery = true
 			w.downloadSource = &src
 			w.downloadURL = registerDownload
 		}

@@ -23,6 +23,7 @@ type blockWriter struct {
 	language       string              // page locale, or project default for shared theme layout
 	siteURL        string              // only set for portable content, where WordPress rewrites it
 	assetURL       func(string) string // optional portable Media Library URL
+	publicGallery  bool                // native lightbox only for published portable pages
 	downloadSource *ports.Source
 	downloadURL    func(string) string
 	// patterns collects theme patterns for images from the design's
@@ -319,6 +320,25 @@ func blockContainerWidth(n design.Node, attrs map[string]any) string {
 }
 
 func (w *blockWriter) group(n design.Node) {
+	var render func()
+	if w.publicGallery {
+		if body, sources, ok := nativeGalleryBody(n, w.assetURL); ok {
+			render = func() {
+				for i, child := range n.Children {
+					if i == body {
+						w.groupWithContent(child, func() { w.nativeGallery(child.Children, sources) })
+					} else {
+						w.node(child)
+					}
+					w.raw("\n")
+				}
+			}
+		}
+	}
+	w.groupWithContent(n, render)
+}
+
+func (w *blockWriter) groupWithContent(n design.Node, render func()) {
 	attrs := map[string]any{}
 	tag := n.Prop("tag")
 	if tag == "" {
@@ -395,7 +415,9 @@ func (w *blockWriter) group(n design.Node) {
 		styleAttr = ` style="` + esc(strings.Join(styles, ";")) + `"`
 	}
 	w.raw(fmt.Sprintf(`<%s class="%s"%s%s>`, tag, strings.Join(classes, " "), styleAttr, id))
-	if pricing, ok := n.Pricing(); ok && !pricing.Sample {
+	if render != nil {
+		render()
+	} else if pricing, ok := n.Pricing(); ok && !pricing.Sample {
 		placed := false
 		for _, child := range n.Children {
 			if !placed && child.SectionSlot() == "action" {
