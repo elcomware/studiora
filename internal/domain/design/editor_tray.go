@@ -47,7 +47,10 @@ const VisitorListSchemaVersion = 12
 // PDFDownloadSchemaVersion protects a selected PDF from older raster-only editors.
 const PDFDownloadSchemaVersion = 13
 
-const MaxReadableSchemaVersion = PDFDownloadSchemaVersion
+// ListStyleSchemaVersion protects project-private reusable list appearance.
+const ListStyleSchemaVersion = 14
+
+const MaxReadableSchemaVersion = ListStyleSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -77,7 +80,10 @@ func (d Document) ForWrite() Document {
 func (d Document) PublishedDesign() Document {
 	hadPrivateSections := len(d.EditorTray) != 0
 	d.EditorTray = nil
-	if d.Schema == EditorTraySchemaVersion {
+	d.ListStyles = nil
+	if d.Schema == ListStyleSchemaVersion {
+		d.Schema = d.protectedSchema(SchemaVersion, false)
+	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
 	} else if hadPrivateSections && d.Schema > EditorTraySchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
@@ -91,6 +97,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	found := max(SchemaVersion, floor)
 	if found >= MaxReadableSchemaVersion {
 		return found
+	}
+	if private && len(d.ListStyles) != 0 {
+		return ListStyleSchemaVersion
 	}
 	if private && len(d.EditorTray) != 0 {
 		found = max(found, EditorTraySchemaVersion)

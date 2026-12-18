@@ -111,6 +111,7 @@ func (v *validator) run() {
 	v.tokens()
 	v.site()
 	v.editorTray()
+	v.listStyles()
 	uniq := func(kind string, ids []string, re *regexp.Regexp) {
 		seen := map[string]bool{}
 		for i, id := range ids {

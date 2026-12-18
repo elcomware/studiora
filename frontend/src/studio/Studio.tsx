@@ -72,6 +72,7 @@ const ConflictReview = lazy(() => import("./ConflictReview"));
 const GridDataDialog = lazy(() => import("./GridDataDialog"));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
 const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
+const ListStylesDialog = lazy(() => import("./ListStylesDialog"));
 const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
 const PrefsDialog = lazy(() => import("../PrefsDialog"));
 const LibraryDialog = lazy(() => import("./LibraryDialog"));
@@ -1159,6 +1160,14 @@ export function Studio(props: StudioProps) {
     setPostViewState("");
   }, [edit, text]);
 
+  const [listStyleRequest, setListStyleRequest] = useState<{ path: string; original: DNode; selected: string } | null>(null);
+  const openListStyles = useCallback((path: string) => {
+    if (trayWriting.current || finishCanvasWriting.current?.() === false) return;
+    const latest = docRef.current;
+    const original = latest && getNode(latest, path);
+    if (original?.type === "list") setListStyleRequest({ path, original, selected });
+  }, [selected]);
+
   const tabs = useMemo(() => {
     if (!doc) return [];
     return studioTabs({
@@ -1246,6 +1255,7 @@ export function Studio(props: StudioProps) {
       },
       openGridDataConversion,
       openPaste: insertionScope ? openPaste : undefined,
+      openListStyles,
       clipboard: clip,
       copy: copySelection,
       paste: pasteClipboard,
@@ -1257,7 +1267,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion]);
+  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
 
   if (loadError)
     return (
@@ -2004,6 +2014,11 @@ export function Studio(props: StudioProps) {
             setPasteRequest(null);
             return true;
           }} />
+        </Suspense>}
+        {listStyleRequest && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <ListStylesDialog doc={doc} selected={selected} opened={listStyleRequest}
+            latestDoc={() => docRef.current} onClose={() => setListStyleRequest(null)}
+            onChange={(next) => { edit(next); setListStyleRequest(null); }} />
         </Suspense>}
         {layoutGuideOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <LayoutGuideDialog margins={view.layoutGuideMargins} onClose={() => setLayoutGuideOpen(false)} onApply={(layoutGuideMargins) => {

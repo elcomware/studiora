@@ -103,8 +103,26 @@ export interface HeldSectionContent {
   pageId: string;
   body: DNode;
 }
+export interface ListStyleAppearance {
+  marker?: string;
+  color?: string;
+  scale?: string;
+  gap?: string;
+  align?: string;
+  numberStyle?: string;
+}
+export interface ListStyleLevel {
+  bullets?: ListStyleAppearance;
+  numbers?: ListStyleAppearance;
+}
+export interface SavedListStyle {
+  id: string;
+  name: string;
+  levels: ListStyleLevel[];
+}
 export interface Doc {
   editorTray?: HeldSectionContent[] | null;
+  listStyles?: SavedListStyle[] | null;
   schema: number;
   revision: number;
   meta: { name: string; version: string; description: string; author: string };
@@ -1441,15 +1459,6 @@ export function tokenSlug(name: string, taken: Iterable<string>): string {
   return out;
 }
 
-// Which node props hold a slug of each token list. Spacing slugs are words
-// of a box value ("md 2rem").
-const tokenProps: Record<TokenList, string[]> = {
-  colors: ["background", "color", "borderColor", "markerColor"],
-  fonts: ["fontFamily"],
-  fontSizes: ["fontSize"],
-  spacing: ["padding", "margin", "borderRadius"],
-};
-
 // setStyleToken sets one style property of tokens.body (target "body") or
 // of a tokens.elements entry (target "element:<key>"); "" removes it, and
 // empty maps are dropped so the file stays clean.
@@ -1473,32 +1482,6 @@ export function setStyleToken(doc: Doc, target: string, key: string, value: stri
     if (Object.keys(elements).length) t.elements = elements;
     else delete t.elements;
   });
-}
-
-// tokenUses counts what refers to a token: the base style and node props
-// (responsive variants included), so a token in use is never removed.
-export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
-  const b = doc.tokens.base;
-  let n = 0;
-  if (list === "colors") n += [b.background, b.text].filter((v) => v === slug).length;
-  if (list === "fonts") n += [b.font, b.headingFont].filter((v) => v === slug).length;
-  const keys = tokenProps[list];
-  const count = (props: Record<string, string | undefined> | null | undefined) => {
-    for (const [k, v] of Object.entries(props ?? {})) {
-      if (!keys.includes(k.split("@")[0])) continue;
-      if (v && (list === "spacing" ? v.split(/\s+/).includes(slug) : v === slug)) n++;
-    }
-  };
-  const walk = (nodes: DNode[] | null | undefined) => {
-    for (const node of nodes ?? []) {
-      count(node.props);
-      walk(node.children);
-    }
-  };
-  for (const owner of [...(doc.pages ?? []), ...(doc.parts ?? []), ...(doc.templates ?? [])]) walk(owner.nodes);
-  count(doc.tokens.body);
-  for (const m of Object.values(doc.tokens.elements ?? {})) count(m);
-  return n;
 }
 
 // ---- Vocabulary (mirrors internal/domain/design/vocabulary.go) ----------------

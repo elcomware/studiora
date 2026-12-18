@@ -1,4 +1,4 @@
-# Project format (manifest schema 2, design schema 1)
+# Project format (manifest schema 2, design schemas 1–14)
 
 A Studiora project is a plain folder. The user owns everything outside
 `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
@@ -80,6 +80,18 @@ acme-bakery/
   node in issues and in preview output.
 
 All rules live in `internal/domain/design/validate.go`; tests cover each one.
+
+### Project-private list styles
+
+The optional `listStyles` catalog records a named marker appearance by nesting
+level and native list kind. It stores no list items, links or ongoing references
+to lists. It is absent from published adapter inputs, public packages and
+rendered canvas frames; private saves and kept versions preserve it.
+
+A project with list styles writes schema 14. The editor retains that schema
+guard when styles are removed or an older snapshot is restored. Normal projects
+with no catalog keep their existing schema. Published data uses the schema
+required by its active content independently of this private editor setting.
 
 ### Kept design versions
 

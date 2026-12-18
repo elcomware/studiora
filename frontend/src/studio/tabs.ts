@@ -87,6 +87,7 @@ export type TabContext = {
   openColumnDistribution?: (row: string, mode: "distribute" | "copy") => void;
   openContainers: (columnsOnly: boolean, anchor?: string) => void;
   openPaste?: (kind: "cells" | "list") => void;
+  openListStyles?: (path: string) => void;
   openGridDataConversion?: (path: string, into: "table" | "grid") => void;
   openImageSource?: (anchor: string, fallback: string, type: "image" | "site-logo") => void;
   // R23: the copied element, if any; copy the selection; paste after it.
@@ -1452,6 +1453,8 @@ function baseTabs(ctx: TabContext): Tab[] {
   if (node && p) {
     const tableSelection = tableAt(doc, selected);
     const insideTable = !!tableSelection && tableSelection.row >= 0;
+    const stylePath = node.type === "list" ? selected :
+      node.type === "list-item" && parent && getNode(doc, parent)?.type === "list" ? parent : "";
     tabs.push({
       id: "format",
       label: "Format",
@@ -1470,6 +1473,11 @@ function baseTabs(ctx: TabContext): Tab[] {
               if (result) ctx.edit(result.doc, result.path);
             },
           })),
+        }] : []),
+        ...(stylePath && ctx.openListStyles ? [{
+          label: "List appearance",
+          commands: [{ id: "list-styles", label: "List styles", icon: "list", small: true, opensDialog: true,
+            keywords: "save apply markers numbers appearance", run: () => ctx.openListStyles?.(stylePath) } as Command],
         }] : []),
         {
           label: "Arrange",

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Doc } from "../src/studio/doc";
 import { createProject } from "./fixtures/create-project";
 
 test("cosmetic markers stay editable without changing ordered list numbering", async ({ page }) => {
@@ -189,4 +190,165 @@ test("centres an opted-in decorative arrow on the first line without replacing n
   await page.reload();
   await expect(list).toHaveClass(/studiora-marker-optical/);
   await expect(list.getByRole("listitem")).toHaveText(["First point", "Second point"]);
+});
+
+test("a saved list style protects its palette colour after reopening the project", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  await createProject(page, "Saved marker palette");
+  const id = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${key}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", id);
+  design.tokens.colors = [...(design.tokens.colors ?? []), { slug: "writer-jade", name: "Writer jade", value: "#376d62" }];
+  design.listStyles = [{ id: "notice", name: "Notice style", levels: [{ bullets: { marker: "arrow", color: "writer-jade" } }] }];
+  const first = await call("SaveDesign", id, design);
+  expect(first.issues).toEqual([]);
+  expect(first.saved).toBe(true);
+
+  const openColors = async () => {
+    await page.getByRole("tab", { name: "General", exact: true }).click();
+    await page.locator('[data-command="site-colors"]').click();
+    return page.getByRole("dialog", { name: "Site colours" });
+  };
+  await page.reload();
+  const dialog = await openColors();
+  const remove = dialog.getByRole("button", { name: "Remove Writer jade", exact: true });
+  await expect(remove).toBeDisabled();
+  await expect(remove).toHaveAttribute("title", "Cannot remove: used 1 time");
+
+  const reopened = (await call("LoadWorkspace", id)).design as Doc;
+  expect(reopened.schema).toBe(14);
+  expect(reopened.listStyles).toEqual(design.listStyles);
+  reopened.listStyles = [];
+  const without = await call("SaveDesign", id, reopened);
+  expect(without.issues).toEqual([]);
+  expect(without.saved).toBe(true);
+
+  await page.reload();
+  await openColors();
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await expect.poll(async () => ((await call("LoadWorkspace", id)).design as Doc).tokens.colors?.some(c => c.slug === "writer-jade")).toBe(false);
+  expect(((await call("LoadWorkspace", id)).design as Doc).schema).toBe(14);
+});
+
+test("writers save and apply reusable list appearance without changing written content", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 960 });
+  await page.goto("/");
+  await createProject(page, "Reusable list appearance");
+  const id = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const key = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${key}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", id);
+  design.pages!.find(p => p.id === "home")!.nodes = [
+    { type: "list", props: { marker: "arrow", markerColor: "accent", anchor: "style-source" }, children: [
+      {type:"list-item", props:{text:"Source marker"}, children:[
+        {type:"list", props:{ordered:"true",numberStyle:"upper-roman",start:"4",reversed:"true"},
+          children:[{type:"list-item",props:{text:"Private source number"}}]},
+      ]},
+    ]},
+    { type: "list", props: { marker: "square", anchor: "style-destination" }, children: [
+      {type:"list-item", props:{text:"Authored destination",rich:'<a href="#style-destination">Authored destination</a>'}, children:[
+        {type:"list", props:{ordered:"true",numberStyle:"decimal",start:"9",reversed:"true"},
+          children:[{type:"list-item",props:{text:"Saved target number"}}]},
+      ]},
+    ]},
+  ];
+  const prepared=await call("SaveDesign",id,design);
+  expect(prepared.issues).toEqual([]);
+  expect(prepared.saved).toBe(true);
+  await page.reload();
+  const canvas=page.frameLocator("iframe.canvas");
+  const source=canvas.locator("ul#style-source");
+  const target=canvas.locator("ul#style-destination");
+  const numbered=target.locator("ol");
+  const tool=page.locator('[data-command="list-styles"]');
+  const selectListItem=async (label:string)=>{
+    const item=canvas.getByText(label,{exact:true});
+    await expect(item).toBeVisible();
+    await item.scrollIntoViewIfNeeded();
+    const box=(await item.boundingBox())!;
+    // The visible host input plane receives these coordinates in a scriptless WebKit canvas.
+    await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+  };
+  const openFrom=async (label:string)=>{
+    await selectListItem(label);
+    await page.getByRole("tab",{name:"Format",exact:true}).click();
+    await expect(tool).toBeVisible();
+    await tool.click();
+    return page.getByRole("dialog",{name:"List styles",exact:true});
+  };
+  let dialog=await openFrom("Source marker");
+  await expect(dialog.getByText("No styles saved for this list kind.")).toBeVisible();
+  await dialog.getByLabel("New style name").fill("Workshop markers");
+  await dialog.getByRole("button",{name:"Save appearance"}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  await expect(source).toHaveClass(/studiora-marker-arrow/);
+  await expect(target).toHaveClass(/studiora-marker-square/);
+
+  dialog=await openFrom("Authored destination");
+  await expect(dialog.getByRole("button",{name:"Apply style"})).toBeDisabled();
+  await dialog.getByLabel("Saved style",{exact:true}).selectOption({label:"Workshop markers"});
+  await dialog.getByRole("button",{name:"Apply style"}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(target).toHaveClass(/studiora-marker-arrow/);
+  await expect(target.getByRole("link",{name:"Authored destination"})).toHaveAttribute("href","#style-destination");
+  await expect(numbered).toHaveAttribute("start","9");
+  await expect(numbered).toHaveAttribute("reversed","");
+  await expect(numbered.locator("li").first()).toHaveCSS("list-style-type","upper-roman");
+  await expect(numbered.getByText("Saved target number")).toBeVisible();
+  await expect(target.getByText("Private source number")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(target).toHaveClass(/studiora-marker-square/);
+  await expect(numbered.locator("li").first()).toHaveCSS("list-style-type","decimal");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(target).toHaveClass(/studiora-marker-arrow/);
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(target).toHaveClass(/studiora-marker-arrow/);
+  dialog=await openFrom("Authored destination");
+  await expect(dialog.getByRole("option",{name:"Workshop markers"})).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  const after=(await call("LoadWorkspace",id)).design as Doc;
+  expect(after.listStyles).toHaveLength(1);
+  expect(JSON.stringify(after.listStyles)).not.toMatch(/Source marker|Private source number|Authored destination/);
+
+  dialog=await openFrom("Authored destination");
+  await dialog.getByLabel("Saved style",{exact:true}).selectOption({label:"Workshop markers"});
+  await dialog.getByRole("button",{name:"Remove saved style",exact:true}).click();
+  await dialog.getByRole("button",{name:"Remove style",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(target).toHaveClass(/studiora-marker-arrow/);
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  expect(((await call("LoadWorkspace",id)).design as Doc).listStyles ?? []).toHaveLength(0);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  expect(((await call("LoadWorkspace",id)).design as Doc).listStyles).toHaveLength(1);
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", {name:"Fermer",exact:true}).click();
+  await expect(canvas.locator("html")).toHaveAttribute("lang","en");
+  await selectListItem("Authored destination");
+  await page.getByRole("tab",{name:"Mise en forme",exact:true}).click();
+  await expect(tool).toContainText("Styles de liste");
+  await tool.click();
+  const french=page.getByRole("dialog",{name:"Styles de liste",exact:true});
+  await expect(french.getByLabel("Style enregistré",{exact:true})).toBeVisible();
+  await expect(french.getByRole("button",{name:"Appliquer le style",exact:true})).toBeDisabled();
 });

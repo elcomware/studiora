@@ -30,6 +30,8 @@ type Document struct {
 	Site *Site `json:"site,omitempty"`
 	// EditorTray stays in Studio saves and private history only.
 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
+	// ListStyles are project-private editor appearance snapshots.
+	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
 }
 
 // Site holds website-wide settings every target applies (S5, atlas

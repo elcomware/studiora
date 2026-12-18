@@ -2,6 +2,7 @@ import simpleJSON from "../../../starters/designs/simple.json?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
 import { addSidebar, canAddSidebar, copyPageLayout } from "./doc";
+import { tokenUses } from "./tokenUses";
 import { describe, expect, it } from "vitest";
 import { columnInsertionMode, insertAdjacentColumn } from "./adjacentColumns";
 import { ready } from "./ready";
@@ -37,7 +38,6 @@ import {
   setStyleToken,
   spec,
   tokenSlug,
-  tokenUses,
   updateTokens,
   specs,
   iconNames,
@@ -796,4 +796,17 @@ it("checks sidebar availability without traversing the page payload", () => {
   expect(canAddSidebar(doc, "missing")).toBe(false);
   expect(pageReads).toBe(0);
   expect(addSidebar(doc, "nested")?.templates?.[0].sidebar?.side).toBe("right");
+});
+
+it("counts reusable project list colors before allowing a palette token to be removed", () => {
+  const d = simple();
+  const profile = {id: "notice", name: "Notice list", levels: [
+    {bullets: {color: "accent"}},
+    {bullets: {color: "accent"}, numbers: {color: "accent"}},
+    {numbers: {numberStyle: "upper-roman"}},
+  ]};
+  const libraryDoc = Object.assign({}, d, {listStyles: [profile]});
+  expect(tokenUses(libraryDoc, "colors", "accent")).toBe(tokenUses(d, "colors", "accent") + 3);
+  expect(tokenUses(libraryDoc, "fonts", "accent")).toBe(tokenUses(d, "fonts", "accent"));
+  expect(tokenUses({...libraryDoc, listStyles: null}, "colors", "accent")).toBe(tokenUses(d, "colors", "accent"));
 });
