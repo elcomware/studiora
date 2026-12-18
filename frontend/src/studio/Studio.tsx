@@ -68,6 +68,7 @@ const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default:
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
 const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
+const BrowserDraftChooser = lazy(() => import("./BrowserDraftChooser"));
 const ConflictReview = lazy(() => import("./ConflictReview"));
 const GridDataDialog = lazy(() => import("./GridDataDialog"));
 const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
@@ -140,7 +141,7 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
 const zoomLevels = [25, 50, 75, 100, 125, 150, 200];
 
 export function Studio(props: StudioProps) {
-  const { dateTime, number, text, caption } = useText();
+  const { number, text, caption } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
   // Save responses advance the disk revision, but are not a second edit.
@@ -1073,15 +1074,9 @@ export function Studio(props: StudioProps) {
   const saveToLibrary = useCallback(async () => {
     const n = doc && selected ? getNode(doc, selected) : undefined;
     if (!n) return;
-    const name = await askText(
-      text("studio.nameSection"),
-      spec(n.type)?.label ?? text("studio.section"),
-      text("studio.saveLibrary"),
-    );
-    if (name === null) return;
     try {
-      const item = await Desktop.SaveToLibrary(props.dir, name, n as never);
-      setMessage(text("studio.savedLibrary", { name: item.name }));
+      const { saveLibrarySelection } = await import("./saveLibrarySelection");
+      await saveLibrarySelection(props.dir, n, text, setMessage);
     } catch (e) {
       setMessage(errorMessage(e));
     }
@@ -1175,6 +1170,7 @@ export function Studio(props: StudioProps) {
       latestDoc: () => docRef.current,
       doc,
       homeCapabilities: home,
+      projectKind: ws?.manifest.kind,
       page,
       selected,
       select: (path) => {
@@ -1280,7 +1276,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
+  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
 
   if (loadError)
     return (
@@ -1812,13 +1808,11 @@ export function Studio(props: StudioProps) {
         )}
         {moveRequest && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-          <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
-            onClose={() => setMoveRequest(null)} status={null}>
-            {moveRevision.current?.design === moveRequest.design && moveRevision.current.view === moveRequest.view ?
-              <MoveDialog design={moveRequest.design} source={moveRequest.source} onMove={({ path, position }) => {
-                if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
-              }} /> : <p role="alert">{text("move.invalid")}</p>}
-          </ToolDialog>
+          <MoveDialog design={moveRequest.design} source={moveRequest.source}
+            stale={moveRevision.current?.design !== moveRequest.design || moveRevision.current?.view !== moveRequest.view}
+            onClose={() => setMoveRequest(null)} onMove={({ path, position }) => {
+              if (applyMove(moveRequest.source, path, position, moveRequest)) setMoveRequest(null);
+            }} />
           </Suspense>
         )}
 
@@ -2052,19 +2046,9 @@ export function Studio(props: StudioProps) {
           />
           </Suspense>
         )}
-        {browserDraftsOpen && (
-          <ToolDialog title={text("studio.browserDrafts")} hint={text("studio.browserDraftsHint")} icon="file"
-            onClose={() => setBrowserDraftsOpen(false)}>
-            <ul className="history-list">
-              {browserDrafts.map((draft) => (
-                <li key={draft.key}>
-                  <span>{dateTime.format(new Date(draft.at))}</span>
-                  <button type="button" className="btn" onClick={() => openBrowserDraft(draft)}>{text("history.editDraft")}</button>
-                </li>
-              ))}
-            </ul>
-          </ToolDialog>
-        )}
+        {browserDraftsOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
+          <BrowserDraftChooser drafts={browserDrafts} onOpen={openBrowserDraft} onClose={() => setBrowserDraftsOpen(false)} />
+        </Suspense>}
         {conflictReview && doc && (
           <Suspense fallback={null}>
           <ConflictReview local={doc} remote={conflictReview} busy={resolvingConflict} message={conflictError}

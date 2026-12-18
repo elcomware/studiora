@@ -1,6 +1,8 @@
 import type { Doc } from "./doc";
 
 export type BrowserDraft = { key: string; at: number; doc: Doc };
+// Mirrors Go's MaxReadableSchemaVersion; future records remain in storage.
+export const maxReadableDraftSchema = 16;
 type Journal = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
 
 export const draftPrefix = (dir: string, project: string): string =>
@@ -18,7 +20,7 @@ export function readBrowserDrafts(storage: Journal, prefix: string): BrowserDraf
     try {
       const item = JSON.parse(storage.getItem(key) ?? "null") as { at?: number; doc?: Doc } | null;
       const doc = item?.doc;
-      if (typeof item?.at !== "number" || !doc || doc.schema !== 1 ||
+      if (typeof item?.at !== "number" || !doc || !Number.isSafeInteger(doc.schema) || doc.schema < 1 || doc.schema > maxReadableDraftSchema ||
         !Number.isSafeInteger(doc.revision) || doc.revision < 0 || !doc.meta || !doc.tokens || (doc.pages !== null && !Array.isArray(doc.pages))) continue;
       drafts.push({ key, at: item.at, doc });
     } catch {

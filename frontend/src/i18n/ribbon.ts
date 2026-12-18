@@ -53,6 +53,8 @@ const captions: Record<string, string> = {
   "Lists and quotes": "Listes et citations",
   "Description list": "Liste de définitions",
   "Download list": "Liste de téléchargements",
+  "Published pages list": "Liste des pages publiées",
+  "Open a website page": "Ouvrez une page du site",
   "Choose downloads": "Choisir les téléchargements",
   "Choose which project files appear in this list.": "Choisissez les fichiers du projet à afficher dans cette liste.",
   "Description layout": "Disposition des définitions",

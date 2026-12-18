@@ -411,6 +411,16 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if share := n.Prop("imageTextShare"); share != "" && !ValidImageTextShare(share) {
 			v.add(path, "imageTextShare must be a whole number from 30 to 70, got %q", share)
 		}
+	case NodePublishedPageList:
+		if v.doc.Schema < PublishedPageListSchemaVersion {
+			v.add(path, "published page list requires schema %d", PublishedPageListSchemaVersion)
+		}
+		if sc != scopePage || !strings.HasPrefix(path, "page:") {
+			v.add(path, "published page list is allowed only in page content")
+		}
+		if _, err := n.publishedPageListConfig(); err != nil {
+			v.add(path, "%v", err)
+		}
 	case NodePart:
 		if _, ok := v.doc.Part(n.Prop("ref")); !ok {
 			v.add(path, "unknown part %q", n.Prop("ref"))

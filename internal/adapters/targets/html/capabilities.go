@@ -7,6 +7,7 @@ import (
 
 func capabilities() []ports.Capability {
 	explicit := []ports.Capability{
+		{Feature: "node.published-page-list", Support: ports.CapabilityNative, Note: "The list is projected from matching published site pages at export; it does not keep syncing after export."},
 		{Feature: "element.visitorList", Support: ports.CapabilityNative, Note: "Native lists stay readable without JavaScript. The visitor controls run locally on published pages with an unambiguous anchor."},
 		{Feature: "element.nestedList", Support: ports.CapabilityNative},
 		{Feature: "element.richListItem", Support: ports.CapabilityNative},

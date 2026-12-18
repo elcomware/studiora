@@ -27,6 +27,11 @@ plain-text `summary`, optional `open: "true"` and ordinary nested content.
 It uses HTML details/summary and the native WordPress Details block; the
 authoring canvas opens it for editing without changing the site default.
 Drupal theme export does not import content.
+A `published-page-list` is a versioned page-only collection node: Static
+HTML and canvas rebuild its native list from matching published pages.
+WordPress, WooCommerce and Drupal compatibility report omission; they do
+not translate the Static links or publish placeholders for them. An exported
+snapshot does not track destination CMS edits.
 A menu item can store a page ID with an optional slug-form `anchor` to link
 to a section on that exact page. The page route is resolved at render or
 export time, so a page slug rename keeps the link valid. Old `url: "#name"`

@@ -1,3 +1,4 @@
+import { ToolDialog } from "./ToolDialog";
 import { useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, moveDestinations, parsePath, scopeLabel, spec, type Doc, type MoveDestination } from "./doc";
@@ -32,4 +33,10 @@ export function MoveDialog({ design, source, onMove }: { design: Doc; source: st
   ) : <p role="status">{text("move.none")}</p>;
 }
 
-export default MoveDialog;
+export default function MoveTool(props: Parameters<typeof MoveDialog>[0] & { stale: boolean; onClose: () => void }) {
+  const { text } = useText();
+  return <ToolDialog title={text("move.title")} hint={text("move.hint")} size="compact" icon="columns" focusId="move-destination"
+    onClose={props.onClose} status={null}>
+    {props.stale ? <p role="alert">{text("move.invalid")}</p> : <MoveDialog {...props} />}
+  </ToolDialog>;
+}

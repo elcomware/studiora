@@ -9,7 +9,7 @@ import type { DragMove } from "./dragMove";
 
 const blockIcons = new Map<string, IconName>([
   ["group", "group"], ["columns", "columns"], ["column", "sidebar"],
-  ["heading", "heading"], ["paragraph", "paragraph"], ["list", "list"], ["download-list", "export"], ["details", "disclosure"],
+  ["heading", "heading"], ["paragraph", "paragraph"], ["list", "list"], ["published-page-list", "list"], ["download-list", "export"], ["details", "disclosure"],
   ["image", "image"], ["gallery", "image"], ["video", "video"],
   ["button", "button"], ["spacer", "spacer"], ["menu", "menu"],
   ["site-title", "title"], ["page-title", "title"], ["site-logo", "logo"],

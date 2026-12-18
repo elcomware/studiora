@@ -322,6 +322,7 @@ function blockedGridDestination(doc: Doc, path: string): boolean {
 export function insert(doc: Doc, into: string, node: DNode, index?: number): { doc: Doc; path: string } | null {
   const p = parsePath(into);
   if (!p || node.props?.gridCell === "true" || blockedGridDestination(doc, into)) return null;
+  if (p.scope !== "page" && hasType([node], "published-page-list")) return null;
   const target = getNode(doc, into);
   if (node.type === "list-item" && target?.type !== "list") return null;
   if (node.type === "description-item" && target?.type !== "description-list") return null;
@@ -1754,6 +1755,8 @@ export const specs: Spec[] = [
     fields: [{ key: "text", label: "Text", kind: "text", required: true }],
     make: () => ({ type: "list-item", props: { text: "New point" } }),
   },
+  { type: "published-page-list", label: "Published pages list", fields: [],
+    make: () => ({ type: "published-page-list", props: { pageListLimit: "6" } }) },
   {
     type: "download-list", label: "Download list", fields: [],
     make: () => ({ type: "download-list" }),
@@ -2010,7 +2013,7 @@ export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] 
   return specs.filter((s) => {
     if (s.parent || s.pending) return false;
     if (s.templateOnly && scope !== "template") return false;
-    if (s.notInPages && scope === "page") return false;
+    if (s.notInPages && scope === "page" || s.type === "published-page-list" && scope !== "page") return false;
     if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;
     if (s.type === "language-switcher" && !doc.site?.locales?.length) return false;
     return true;

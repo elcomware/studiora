@@ -84,6 +84,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		visit = func(p string, ns []design.Node) {
 			for i, n := range ns {
 				np := fmt.Sprintf("%s/%d", p, i)
+				if n.Type == design.NodePublishedPageList {
+					out = append(out, design.Issue{Disposition: "omitted", Path: np, Code: "published-page-list-unsupported", Message: publishedPageListOmission})
+				}
 				if n.Type == design.NodeDownloadList {
 					if portablePage {
 						out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "download-list-native-snapshot",

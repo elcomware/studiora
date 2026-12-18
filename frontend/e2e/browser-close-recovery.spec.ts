@@ -171,3 +171,44 @@ test("if the close recovery copy cannot be written, Studio stays open with the f
   await page.reload();
   await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: expected, exact: true })).toBeVisible();
 });
+
+test("recover a versioned published-pages draft without committing it before Save", async ({ page }) => {
+  await openBrowserProject(page, "Versioned Browser Close");
+  const url=page.url(), dir=new URL(url).searchParams.get("studio"), context=page.context();
+  expect(dir).toBeTruthy();
+  const read=async (p:Page)=> (await (await p.request.post("/call/1548551897",{data:[dir]})).json()).design;
+  await page.keyboard.press("Control+k");
+  const search=page.getByRole("dialog",{name:"Find a command",exact:true}).getByRole("searchbox");
+  await search.fill("Published pages list");
+  await expect(page.getByRole("option",{name:/^Add Published pages list/})).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByLabel("Item badge",{exact:true})).toBeVisible();
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  expect((await read(page)).schema).toBe(16);
+  await page.reload();
+  await page.getByRole("button",{name:"Published pages list",exact:true}).click();
+  const badge="Kept in browser, not yet on disk";
+  expect((await page.request.post("/__e2e__/save-gate",{data:{dir,block:true}})).ok()).toBe(true);
+  await page.getByLabel("Item badge",{exact:true}).fill(badge);
+  page.once("dialog",dialog=>dialog.accept());
+  const closed=page.waitForEvent("close");
+  await page.close({runBeforeUnload:true});
+  await closed;
+
+  const reopened=await context.newPage();
+  await reopened.route("**/call/3966599026",route=>route.fulfill({json:{browser:true}}));
+  await reopened.goto(url);
+  expect(JSON.stringify(await read(reopened))).not.toContain(badge);
+  await reopened.getByRole("button",{name:"Review browser recovery drafts",exact:true}).click({timeout:8000});
+  await reopened.getByRole("dialog",{name:"Browser recovery drafts"}).getByRole("button",{name:"Open draft",exact:true}).click();
+  await expect(reopened.getByText("Recovered draft. Save to apply.",{exact:true})).toBeVisible();
+  await expect(reopened.frameLocator("iframe.canvas").locator(".published-page-list-badge").first()).toHaveText(badge);
+  expect(JSON.stringify(await read(reopened))).not.toContain(badge);
+  expect((await reopened.request.post("/__e2e__/save-gate",{data:{dir,block:false}})).ok()).toBe(true);
+  await reopened.keyboard.press("Control+s");
+  await expect(reopened.getByText("All changes saved",{exact:true})).toBeVisible();
+  expect(JSON.stringify(await read(reopened))).toContain(badge);
+  await reopened.reload();
+  await expect(reopened.getByRole("button",{name:"Review browser recovery drafts",exact:true})).toHaveCount(0);
+});

@@ -48,6 +48,7 @@ Generated from the application registry. This describes the destination export, 
 | `node.post-list` | emulated | none | emulated | none |
 | `node.post-read-more` | emulated | none | emulated | none |
 | `node.post-title` | emulated | none | emulated | none |
+| `node.published-page-list` | none | native | none | none |
 | `node.quote` | emulated | native | emulated | none |
 | `node.separator` | native | native | native | none |
 | `node.site-logo` | native | native | native | none |

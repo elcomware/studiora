@@ -53,7 +53,10 @@ const ListStyleSchemaVersion = 14
 // ListStyleDefaultSchemaVersion protects explicit project editor defaults.
 const ListStyleDefaultSchemaVersion = 15
 
-const MaxReadableSchemaVersion = ListStyleDefaultSchemaVersion
+// PublishedPageListSchemaVersion protects active collection nodes.
+const PublishedPageListSchemaVersion = 16
+
+const MaxReadableSchemaVersion = PublishedPageListSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -88,7 +91,7 @@ func (d Document) PublishedDesign() Document {
 	d.EditorTray = nil
 	d.ListStyles = nil
 	d.ListStyleDefaults = nil
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -106,19 +109,23 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		return found
 	}
 	if private && !d.ListStyleDefaults.empty() {
-		return ListStyleDefaultSchemaVersion
+		found = max(found, ListStyleDefaultSchemaVersion)
 	}
 	if private && len(d.ListStyles) != 0 {
 		found = max(found, ListStyleSchemaVersion)
-	}
-	// PDF is the highest schema floor needed by any published node.
-	if found >= PDFDownloadSchemaVersion {
-		return found
 	}
 	if private && len(d.EditorTray) != 0 {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
+		if n.Type == NodePublishedPageList {
+			found = PublishedPageListSchemaVersion
+			return true
+		}
+		if found >= PDFDownloadSchemaVersion {
+			// No other public node raises the floor past PDF.
+			return false
+		}
 		_, rich := n.ListItemDetails()
 		switch {
 		case n.hasVisitorListMetadata():
@@ -145,7 +152,7 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		case found < GridPlacementSchemaVersion && n.hasExplicitGridSpan():
 			found = GridPlacementSchemaVersion
 		}
-		return found >= PDFDownloadSchemaVersion
+		return false
 	}, private)
 	return found
 }

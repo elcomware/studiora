@@ -809,3 +809,16 @@ it("counts reusable project list colors before allowing a palette token to be re
   expect(tokenUses(libraryDoc, "fonts", "accent")).toBe(tokenUses(d, "fonts", "accent"));
   expect(tokenUses({...libraryDoc, listStyles: null}, "colors", "accent")).toBe(tokenUses(d, "colors", "accent"));
 });
+
+it("keeps a published-page list and containing subtrees out of shared scopes", () => {
+  const d = simple();
+  const item = insertable(d, "page").find(s => s.type === "published-page-list");
+  expect(item?.make(d)).toEqual({ type: "published-page-list", props: { pageListLimit: "6" } });
+  const node = item!.make(d);
+  expect(insert(d, "page:home", node)).not.toBeNull();
+  const part = "part:" + d.parts![0].id;
+  expect(insertable(d, "part").some(s => s.type === node.type)).toBe(false);
+  expect(insert(d, part, node)).toBeNull();
+  expect(insert(d, part, { type: "group", children: [node] })).toBeNull();
+  expect(insert(d, "template:" + d.templates![0].id, node)).toBeNull();
+});

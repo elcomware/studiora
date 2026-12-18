@@ -131,6 +131,11 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			[]string{`<p class="copyright">© 2031 Vocabulary holder</p>`},
 			[]string{"<!-- wp:paragraph ", `<p class="copyright">© 2031 Vocabulary holder</p>`},
 		},
+		design.NodePublishedPageList: {
+			design.Node{Type: design.NodePublishedPageList, Props: map[string]string{"pageListLimit": "4", "pageListEmpty": "No published pages yet"}},
+			[]string{`<p class="published-page-list-empty">No published pages yet</p>`},
+			nil,
+		},
 		design.NodeDownloadList: {
 			design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["vocabulary-map.png"]`}},
 			[]string{`<ul class="studiora-download-list"`, `href="downloads/vocabulary-map.png" download`, "PNG"},
