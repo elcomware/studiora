@@ -1,0 +1,1672 @@
+diff --git a/docs/PROJECT-FORMAT.md b/docs/PROJECT-FORMAT.md
+index 464f176..c787af9 100644
+--- a/docs/PROJECT-FORMAT.md
++++ b/docs/PROJECT-FORMAT.md
+@@ -1,4 +1,4 @@
+-# Project format (manifest schema 2, design schemas 1–18)
++# Project format (manifest schema 2, design schemas 1–19)
+ 
+ A Studiora project is a plain folder. The user owns everything outside
+ `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
+@@ -134,6 +134,15 @@ versions may leave empty tracks instead of expanding sparse rows. Drupal's
+ theme-only export does not install this grid or its cards. Older documents
+ that do not use this layout are not upgraded.
+ 
++A shared line divider style stores its private `dividerStyles` catalogue
++entry and a stable `dividerStyleRef` on linked line nodes (schema 19).
++Each link retains ordinary resolved appearance for the line pattern,
++thickness and its palette or literal colour. Width, anchors, spacing,
++alignment and meaningful topic-break semantics remain local. Published
++projections remove the reference and catalogue without changing the
++resolved divider. Unresolved, conflicting or incompatible references
++are not silently repaired by a save.
++
+ ### Kept design versions
+ 
+ Named design versions are kept in `design/history/`, so clearing generated
+diff --git a/frontend/e2e/browser-close-recovery.spec.ts b/frontend/e2e/browser-close-recovery.spec.ts
+index c971cba..6956beb 100644
+--- a/frontend/e2e/browser-close-recovery.spec.ts
++++ b/frontend/e2e/browser-close-recovery.spec.ts
+@@ -269,3 +269,58 @@ test("recovers a fixed-colour project draft after an interrupted browser close",
+   await expect(review).toHaveCount(0);
+   expect((await read(reopened)).schema).toBe(17);
+ });
++
++test("recovers a pending shared-divider style and both linked rules as one browser draft", async ({ page }) => {
++  await openBrowserProject(page, "Shared Divider Recovery");
++  const url=page.url(), dir=new URL(url).searchParams.get("studio"), context=page.context();
++  expect(dir).toBeTruthy();
++  const read=async (tab:Page)=>(await (await tab.request.post("/call/1548551897",{data:[dir]})).json()).design;
++  const gate=(tab:Page,block:boolean)=>tab.request.post("/__e2e__/save-gate",{data:{dir,block}});
++  const design=await read(page);
++  design.dividerStyles=[{id:"recovered-rule",name:"Original shared title",style:"dashed",thickness:"3px"}];
++  for(const anchor of ["recovered-a","recovered-b"]) design.pages[0].nodes.push({type:"separator",props:{
++    anchor,dividerKind:"line",dividerStyleRef:"recovered-rule",dividerStyle:"dashed",borderWidth:"3px",
++  }});
++  expect((await (await page.request.post("/call/2022586983",{data:[dir,design]})).json()).saved).toBe(true);
++  expect((await read(page)).schema).toBe(19);
++  await page.reload();
++  const canvas=page.frameLocator("iframe.canvas");
++  const first=canvas.locator("#recovered-a");
++  await expect(first).toHaveCSS("border-top-style","dashed");
++  const path=await first.getAttribute("data-studiora");
++  await page.locator(`[data-outline-path="${path}"]`).press("Enter");
++  await page.getByRole("tab",{name:"Elements",exact:true}).click();
++  await page.locator('[data-command="divider-gallery"]').press("Enter");
++  const gallery=page.getByRole("dialog",{name:"Dividers gallery",exact:true});
++  await expect(gallery.getByText("Linked placements: 2",{exact:true})).toBeVisible();
++  expect((await gate(page,true)).ok()).toBe(true);
++  await gallery.getByRole("textbox",{name:"Style name",exact:true}).fill("Recovered shared title");
++  await gallery.getByRole("combobox",{name:"Line style",exact:true}).selectOption("double");
++  await gallery.getByRole("button",{name:"Update linked dividers",exact:true}).press("Enter");
++  await expect(first).toHaveCSS("border-top-style","double");
++  page.once("dialog",dialog=>dialog.accept());
++  const closed=page.waitForEvent("close");
++  await page.close({runBeforeUnload:true});
++  await closed;
++
++  const reopened=await context.newPage();
++  await reopened.route("**/call/3966599026",route=>route.fulfill({json:{browser:true}}));
++  await reopened.goto(url);
++  const stored=async ()=>(await read(reopened)).dividerStyles[0];
++  expect(await stored()).toMatchObject({name:"Original shared title",style:"dashed"});
++  const review=reopened.getByRole("button",{name:"Review browser recovery drafts",exact:true});
++  await review.click({timeout:8000});
++  await reopened.getByRole("dialog",{name:"Browser recovery drafts"})
++    .getByRole("button",{name:"Open draft",exact:true}).click();
++  await expect(reopened.getByText("Recovered draft. Save to apply.",{exact:true})).toBeVisible();
++  const result=reopened.frameLocator("iframe.canvas");
++  for(const a of ["recovered-a","recovered-b"]) await expect(result.locator("#"+a)).toHaveCSS("border-top-style","double");
++  expect(await stored()).toMatchObject({name:"Original shared title",style:"dashed"});
++  expect((await gate(reopened,false)).ok()).toBe(true);
++  await reopened.keyboard.press("Control+s");
++  await expect(reopened.getByText("All changes saved",{exact:true})).toBeVisible();
++  await reopened.reload();
++  await expect(review).toHaveCount(0);
++  expect(await stored()).toMatchObject({name:"Recovered shared title",style:"double"});
++  for(const a of ["recovered-a","recovered-b"]) await expect(result.locator("#"+a)).toHaveCSS("border-top-style","double");
++});
+diff --git a/frontend/e2e/shared-divider-style.spec.ts b/frontend/e2e/shared-divider-style.spec.ts
+new file mode 100644
+index 0000000..07bc53a
+--- /dev/null
++++ b/frontend/e2e/shared-divider-style.spec.ts
+@@ -0,0 +1,142 @@
++import { expect, test } from "@playwright/test";
++import { createProject } from "./fixtures/create-project";
++test.use({ actionTimeout: 5000 });
++
++test("one shared divider edit previews its count, updates both placements, and detaches cleanly", async ({ page, browser, baseURL }) => {
++  await page.setViewportSize({width:1440,height:950});
++  await page.goto("/");
++  await createProject(page, "Shared editorial rules");
++  const dir=new URL(page.url()).searchParams.get("studio");
++  const read = async () => (await (await page.request.post("/call/1548551897",{data:[dir]})).json()).design;
++  const seed=await read();
++  seed.pages[0].nodes.push(...["library-leading","library-closing"].map(anchor=>({type:"separator",props:{
++    dividerKind:"line",dividerStyle:"dashed",anchor,borderWidth:"3px",dividerFixedColor:"#2c3c76",
++    boxWidth:anchor==="library-leading"?"40%":"70%",dividerTopic:anchor==="library-leading"?"true":"",
++  }})));
++  expect((await (await page.request.post("/call/2022586983",{data:[dir,seed]})).json()).saved).toBe(true);
++  await page.reload();
++  const frame=page.frameLocator("iframe.canvas:not(.template-preview-frame)");
++  const leading=frame.locator("#library-leading"), closing=frame.locator("#library-closing");
++  const dialog=page.getByRole("dialog",{name:"Dividers gallery",exact:true});
++  await expect(leading).toHaveCSS("border-top-style","dashed");
++  const open = async (entry: typeof leading) => {
++    const path=await entry.getAttribute("data-studiora");
++    expect(path).toBeTruthy();
++    await page.locator(`[data-outline-path="${path}"]`).press("Enter");
++    await page.getByRole("tab",{name:"Elements",exact:true}).click();
++    await page.locator('[data-command="divider-gallery"]').press("Enter");
++    await expect(dialog).toBeVisible();
++  };
++  await open(leading);
++  await dialog.getByRole("button",{name:"Shared line styles",exact:true}).press("Enter");
++  await dialog.getByRole("textbox",{name:"Style name",exact:true}).fill("Editorial rules");
++  await expect(dialog.getByText("This links one divider.",{exact:true})).toBeVisible();
++  await dialog.getByRole("button",{name:"Create and link style",exact:true}).press("Enter");
++  await expect(dialog).toBeHidden();
++
++  await open(closing);
++  await dialog.getByRole("button",{name:"Shared line styles",exact:true}).press("Enter");
++  await dialog.getByRole("combobox",{name:"Style to link",exact:true}).selectOption({label:"Editorial rules"});
++  await dialog.getByRole("button",{name:"Link this divider",exact:true}).press("Enter");
++  await expect(dialog).toBeHidden();
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++
++  await open(closing);
++  await expect(dialog.getByText("Linked placements: 2",{exact:true})).toBeVisible();
++  await dialog.getByRole("combobox",{name:"Line style",exact:true}).selectOption("double");
++  await dialog.getByRole("textbox",{name:"Thickness",exact:true}).fill("9px");
++  await expect(leading).toHaveCSS("border-top-style","dashed");
++  await page.keyboard.press("Escape");
++  await expect(dialog).toBeHidden();
++  await expect(closing).toHaveCSS("border-top-style","dashed");
++  await open(closing);
++  await dialog.getByRole("combobox",{name:"Line style",exact:true}).selectOption("double");
++  await dialog.getByRole("textbox",{name:"Thickness",exact:true}).fill("9px");
++  await dialog.getByRole("button",{name:"Update linked dividers",exact:true}).press("Enter");
++  await expect(dialog).toBeHidden();
++
++  for (const line of [leading,closing]) {
++    await expect(line).toHaveCSS("border-top-style","double");
++    await expect(line).toHaveCSS("border-top-width","9px");
++  }
++  await expect(leading).not.toHaveAttribute("aria-hidden","true");
++  await expect(closing).toHaveAttribute("aria-hidden","true");
++
++  await page.getByRole("tab",{name:"Elements",exact:true}).focus();
++  await page.keyboard.press("Control+z");
++  for (const line of [leading,closing]) await expect(line).toHaveCSS("border-top-style","dashed");
++  await page.keyboard.press("Control+Shift+z");
++  for (const line of [leading,closing]) await expect(line).toHaveCSS("border-top-style","double");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  await page.reload();
++  await expect(leading).toHaveCSS("border-top-width","9px");
++  await open(closing);
++  await dialog.getByRole("button",{name:"Detach this divider",exact:true}).press("Enter");
++  await expect(dialog).toBeHidden();
++  await expect(closing).toHaveCSS("border-top-style","double");
++  await open(leading);
++  await expect(dialog.getByText("Linked placements: 1",{exact:true})).toBeVisible();
++  await dialog.getByRole("combobox",{name:"Line style",exact:true}).selectOption("solid");
++  await dialog.getByRole("button",{name:"Update linked dividers",exact:true}).press("Enter");
++  await expect(leading).toHaveCSS("border-top-style","solid");
++  await expect(closing).toHaveCSS("border-top-style","double");
++  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
++  const result=await read();
++  expect(result.schema).toBe(19);
++  expect(result.dividerStyles).toHaveLength(1);
++  const nodes=result.pages[0].nodes;
++  expect(nodes.find(n=>n.props?.anchor==="library-leading")?.props.boxWidth).toBe("40%");
++  expect(nodes.find(n=>n.props?.anchor==="library-closing")?.props).toMatchObject({boxWidth:"70%",borderWidth:"9px"});
++  await page.getByRole("button",{name:"File",exact:true}).click();
++  await page.getByRole("menuitem",{name:/^Export…/}).click();
++  const exported = page.getByRole("dialog",{name:"Export as…",exact:true});
++  await exported.getByRole("radio",{name:/^Static HTML/}).check();
++  await exported.getByRole("button",{name:"Export",exact:true}).click();
++  await expect(exported.locator("code",{hasText:"shared-editorial-rules-html-site-0.1.0.zip"})).toBeVisible();
++  const guest = await browser.newContext({baseURL, javaScriptEnabled:false});
++  try {
++    const visitor=await guest.newPage();
++    for (const width of [390,1280]) {
++      await visitor.setViewportSize({width,height:850});
++      const pageResponse=await visitor.goto("/__e2e__/shared-divider-export/");
++      expect(pageResponse?.ok()).toBe(true);
++      await expect(visitor.locator("#library-leading")).toHaveCSS("border-top-style","solid");
++      await expect(visitor.locator("#library-closing")).toHaveCSS("border-top-style","double");
++      await expect(visitor.locator("#library-leading")).toHaveCSS("border-top-color","rgb(44, 60, 118)");
++      const html=await pageResponse?.text() ?? "";
++      expect(html).not.toMatch(/Editorial rules|dividerStyleRef|dividerStyles|data-studiora/);
++    }
++  } finally { await guest.close(); }
++});
++
++test("lets a French interface create a linked divider style at laptop width", async ({ page }) => {
++  await page.setViewportSize({width:1024,height:900});
++  await page.goto("/");
++  await createProject(page, "Filet éditorial partagé");
++  const dir=new URL(page.url()).searchParams.get("studio");
++  const read=async ()=>(await (await page.request.post("/call/1548551897",{data:[dir]})).json()).design;
++  const d=await read();
++  d.pages[0].nodes.push({type:"separator",props:{dividerKind:"line",dividerStyle:"dotted",anchor:"french-rule"}});
++  expect((await (await page.request.post("/call/2022586983",{data:[dir,d]})).json()).saved).toBe(true);
++  await page.reload();
++  await page.getByRole("button",{name:"File",exact:true}).click();
++  await page.getByRole("menuitem",{name:/^Preferences/}).click();
++  await page.getByLabel("Interface language").selectOption("fr");
++  await page.getByRole("dialog",{name:"Préférences",exact:true}).getByRole("button",{name:"Fermer",exact:true}).click();
++  const rule = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator("#french-rule");
++  await expect(rule).toHaveCSS("border-top-style","dotted");
++  await page.locator(`[data-outline-path="${await rule.getAttribute("data-studiora")}"]`).press("Enter");
++  await page.getByRole("tab",{name:"Éléments",exact:true}).press("Enter");
++  const command=page.locator('[data-command="divider-gallery"]');
++  if (!await command.isVisible()) {
++    const group=page.getByRole("button",{name:"Séparateurs",exact:true});
++    if (!await group.isVisible()) await page.getByRole("button",{name:"Autres groupes",exact:true}).press("Enter");
++    await group.press("Enter");
++  }
++  await command.press("Enter");
++  await page.getByRole("button",{name:"Styles de séparateurs partagés",exact:true}).press("Enter");
++  await page.getByRole("textbox",{name:"Nom du style",exact:true}).fill("Filets éditoriaux");
++  await page.getByRole("button",{name:"Créer et lier le style",exact:true}).press("Enter");
++  await expect.poll(async ()=>(await read()).dividerStyles?.[0]?.name).toBe("Filets éditoriaux");
++  await expect(rule).toHaveCSS("border-top-style","dotted");
++});
+diff --git a/frontend/src/studio/DividerGallery.tsx b/frontend/src/studio/DividerGallery.tsx
+index 3d6573a..079ea2d 100644
+--- a/frontend/src/studio/DividerGallery.tsx
++++ b/frontend/src/studio/DividerGallery.tsx
+@@ -1,17 +1,22 @@
+-import { useRef, useState, type CSSProperties, type ComponentProps } from "react";
++import { useMemo, useRef, useState, type CSSProperties, type ComponentProps } from "react";
+ import { useText } from "../i18n/InterfaceLanguage";
+ import { assetOf, assetRef, useAssetsContext } from "./assets";
+ import { Glyph } from "./IconField";
+ import { ToolDraftActions } from "./ToolDialog";
+ import { dividerFamilies, dividerNode, dividerRecipes, dividerStyles, matchesDividerSearch, retainDividerStyle, type DividerFamily, type DividerRecipe } from "./dividerCatalog";
+-import type { DNode, Doc, Props } from "./doc";
++import type { DNode, Doc, Props, SharedDividerStyle } from "./doc";
++import { attachDividerStyle, createDividerStyle, detachDividerStyle, dividerStyleUses, editDividerStyle, shareableLine } from "./sharedDividerEdit";
+ import "../../../internal/adapters/targets/stylecss/divider.css";
+ import "./divider-gallery.css";
+ 
+ const fixedColour = /^#[0-9a-f]{6}$/i;
+ const fixedChoice = "@fixed";
+ 
+-type PropsForGallery = { doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean };
++type SharedAction = (latest: Doc, path: string) => Doc | null;
++type PropsForGallery = {
++  doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean;
++  onSharedApply: (action: SharedAction) => boolean;
++};
+ const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
+ 
+ function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc; dark: boolean; labelled?: boolean }) {
+@@ -48,7 +53,88 @@ function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc
+   </span>;
+ }
+ 
+-export default function DividerGallery({ doc, existing, onApply }: PropsForGallery) {
++function SharedLineStyle({doc, existing, onApply, onBack}: {
++  doc: Doc; existing: DNode; onApply: (fn: SharedAction) => boolean; onBack: () => void;
++}) {
++  const {locale, text, number} = useText();
++  const fr = locale === "fr";
++  const title = fr ? "Styles de séparateurs partagés" : "Shared line styles";
++  const current = doc.dividerStyles?.find(s => s.id === existing.props?.dividerStyleRef);
++  const [selected, setSelected] = useState("");
++  const [name, setName] = useState(current?.name ?? "");
++  const [pattern, setPattern] = useState(current?.style ?? "solid");
++  const [width, setWidth] = useState(current?.thickness ?? "");
++  const [color, setColor] = useState(current?.fixedColor ? fixedChoice : current?.token ?? "");
++  const [literal, setLiteral] = useState(current?.fixedColor ?? "#243347");
++  const [failed, setFailed] = useState(false);
++  const [identity] = useState(() => "rule-" + Array.from(crypto.getRandomValues(new Uint8Array(10)), b=>b.toString(16).padStart(2,"0")).join(""));
++  const choice = doc.dividerStyles?.find(s => s.id === selected);
++  const captured = useMemo(() => current ? dividerStyleUses(doc,current.id) : [], [doc,current]);
++  const next: SharedDividerStyle | undefined = current && {id:current.id,name:name.trim(),style:pattern,thickness:width || undefined,
++    token:color && color !== fixedChoice ? color : undefined, fixedColor:color === fixedChoice ? literal : undefined};
++  const previewStyle = next ?? choice;
++  const sample = previewStyle ? {...existing,props:{...existing.props,dividerStyle:previewStyle.style,borderWidth:previewStyle.thickness,
++    color:previewStyle.token,dividerFixedColor:previewStyle.fixedColor}} : existing;
++  const full = !current && !choice && (doc.dividerStyles?.length ?? 0) >= 24;
++  const invalid = (!choice && !name.trim()) || full || !!current && (!!width && !cssLength.test(width) || color === fixedChoice && !fixedColour.test(literal));
++  const submit = () => setFailed(!onApply((latest, path) => current && next ?
++    editDividerStyle(latest,current,captured,next) : choice ?
++    attachDividerStyle(latest,path,existing,choice) : createDividerStyle(latest,path,existing,identity,name)));
++  return <section className="divider-gallery">
++    <fieldset className="divider-gallery-fields">
++      <legend>{title}</legend>
++      {!current && !!doc.dividerStyles?.length && <label className="section-library-category">
++        <span>{fr ? "Style à lier" : "Style to link"}</span>
++        <select value={selected} onChange={e => { setSelected(e.target.value); setFailed(false); }}>
++          <option value="">{fr ? "Créer un nouveau style" : "Create a new style"}</option>
++          {doc.dividerStyles.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}
++        </select>
++      </label>}
++      {!choice && <label className="section-library-category"><span>{fr ? "Nom du style" : "Style name"}</span>
++        <input value={name} maxLength={64} onChange={e => setName(e.target.value)} />
++      </label>}
++      {current && <>
++        <label className="section-library-category"><span>{fr ? "Style du filet" : "Line style"}</span>
++          <select value={pattern} onChange={e => setPattern(e.target.value)}>
++            {dividerStyles.map(style=><option key={style} value={style}>{text(`dividers.style.${style}`)}</option>)}
++          </select>
++        </label>
++        <label className="section-library-category"><span>{fr ? "Épaisseur" : "Thickness"}</span>
++          <input value={width} placeholder="2px" onChange={e => setWidth(e.target.value)} />
++        </label>
++        <label className="section-library-category"><span>{text("dividers.color")}</span>
++          <select value={color} onChange={e => setColor(e.target.value)}>
++            <option value="">{text("dividers.siteColor")}</option>
++            <option value={fixedChoice}>{fr ? "Couleur fixe" : "Fixed colour"}</option>
++            {(doc.tokens.colors ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name || c.slug}</option>)}
++          </select>
++        </label>
++        {color === fixedChoice && <label className="section-library-category"><span>{fr ? "Couleur hexadécimale" : "Hex colour"}</span>
++          <input value={literal} onChange={e => setLiteral(e.target.value)} aria-invalid={!fixedColour.test(literal) || undefined} />
++        </label>}
++      </>}
++    </fieldset>
++    <div className="divider-selected-swatches"><Specimen node={sample} doc={doc} dark={false} labelled /><Specimen node={sample} doc={doc} dark labelled /></div>
++    <p role="status">{current ? (fr ? "Emplacements liés : " : "Linked placements: ") + number.format(captured.length)
++      : fr ? "Cette action lie un séparateur." : "This links one divider."}</p>
++    <p className="divider-height-note">{fr ? "La largeur, l’alignement et l’espacement restent propres à chaque séparateur." : "Width, alignment and spacing stay local to each divider."}</p>
++    {full && <p role="status">{fr ? "Ce projet contient déjà 24 styles partagés." : "This project already has 24 shared styles."}</p>}
++    {failed && <p role="alert">{fr ? "Le style a changé ou la saisie n’est pas valide. Rien n’a été appliqué."
++      : "The style changed or the input is invalid. Nothing was applied."}</p>}
++    <ToolDraftActions>
++      {current ? <button type="button" onClick={() => setFailed(!onApply((latest,path) => detachDividerStyle(latest,path,existing)))}>
++        {fr ? "Détacher ce séparateur" : "Detach this divider"}
++      </button> : <button type="button" onClick={onBack}>{fr ? "Retour aux séparateurs" : "Back to dividers"}</button>}
++      <button type="button" className="primary" disabled={invalid} onClick={submit}>
++        {current ? (fr ? "Mettre à jour les séparateurs liés" : "Update linked dividers") :
++          choice ? (fr ? "Lier ce séparateur" : "Link this divider") :
++            (fr ? "Créer et lier le style" : "Create and link style")}
++      </button>
++    </ToolDraftActions>
++  </section>;
++}
++
++export default function DividerGallery({ doc, existing, onApply, onSharedApply }: PropsForGallery) {
+   const { text, number } = useText();
+   const french = number.resolvedOptions().locale.toLowerCase().startsWith("fr");
+   const assets = useAssetsContext();
+@@ -59,6 +145,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+   const [edits, setEdits] = useState<Props>({});
+   const [failed, setFailed] = useState(false);
+   const [showImage, setShowImage] = useState(false);
++  const [showShared, setShowShared] = useState(!!existing?.props?.dividerStyleRef);
+   const rasterImages = (assets?.list ?? []).filter(a => a.kind === "image" && /\.(?:png|jpe?g|webp|avif|gif)$/i.test(a.name));
+   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
+   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
+@@ -89,6 +176,8 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
+   const incomplete = badLength || badColour || (props.dividerKind === "text" && !(props.dividerText || "").trim()) ||
+     (showImage && !rasterImages.some(asset => assetRef(asset.name) === props.dividerImage));
++  if (showShared && shareableLine(existing)) return <SharedLineStyle doc={doc} existing={existing} onApply={onSharedApply}
++    onBack={()=>setShowShared(false)} />;
+   return <section className="divider-gallery">
+     <div className="divider-gallery-filter">
+       <label className="section-library-category"><span>{text("dividers.family")}</span>
+@@ -103,6 +192,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
+       <label className="section-library-category"><span>{text("dividers.search")}</span>
+         <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
+       </label>
++      {shareableLine(existing) && <button type="button" onClick={()=>setShowShared(true)}>{french ? "Styles de séparateurs partagés" : "Shared line styles"}</button>}
+     </div>
+     <div className="divider-gallery-cards" role="group" aria-label={text("dividers.choices")}>
+       {found.map((item, i) => {
+diff --git a/frontend/src/studio/Inspector.tsx b/frontend/src/studio/Inspector.tsx
+index 75f80c7..85dadb7 100644
+--- a/frontend/src/studio/Inspector.tsx
++++ b/frontend/src/studio/Inspector.tsx
+@@ -549,7 +549,9 @@ export default function NodeInspector(props: {
+             },
+             appearanceEnd: <>
+               <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />
+-              {!["table-row", "table-cell", "social-link"].includes(node.type) &&
++              {node.props?.dividerStyleRef && <p className="muted small">{locale === "fr" ?
++                "Modifiez le style partagé dans la galerie des séparateurs." : "Edit the shared rule in the Dividers gallery."}</p>}
++              {!node.props?.dividerStyleRef && !["table-row", "table-cell", "social-link"].includes(node.type) &&
+                 <button type="button" className="element-css-open" aria-haspopup="dialog"
+                   onClick={() => setAdvancedCSS(true)}>{text("advancedCss.open")}</button>}
+               {advancedCSS && <AdvancedCSS
+diff --git a/frontend/src/studio/Studio.tsx b/frontend/src/studio/Studio.tsx
+index 7d72868..b544afb 100644
+--- a/frontend/src/studio/Studio.tsx
++++ b/frontend/src/studio/Studio.tsx
+@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
+ import { askConfirm, askText } from "../dialogs";
+ import { getPrefs, setPrefs, usePrefs } from "../prefs";
+ import { previewStyleDevice, type InspectorView } from "./styles";
+-import { copyNode, readClipboard } from "./clipboard";
++import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
+ import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
+ import { shell } from "../shell";
+ import { AssetsContext, useAssets } from "./assets";
+@@ -1057,7 +1057,7 @@ export function Studio(props: StudioProps) {
+   const copySelection = useCallback(() => {
+     const n = doc && selected ? getNode(doc, selected) : undefined;
+     if (!n) return;
+-    copyNode(n);
++    copyNode(n, undefined, doc?.tokens.colors);
+     setClip(readClipboard());
+   }, [doc, selected]);
+   const pasteClipboard = useCallback(() => {
+@@ -1076,7 +1076,7 @@ export function Studio(props: StudioProps) {
+     if (!n) return;
+     try {
+       const { saveLibrarySelection } = await import("./saveLibrarySelection");
+-      await saveLibrarySelection(props.dir, n, text, setMessage);
++      await saveLibrarySelection(props.dir, portableDividerCopy(n,doc?.tokens.colors), text, setMessage);
+     } catch (e) {
+       setMessage(errorMessage(e));
+     }
+@@ -1917,7 +1917,15 @@ export function Studio(props: StudioProps) {
+               }} />
+               </Suspense>
+             ) : tool.panel === "divider-gallery" ? (
+-              <DividerGallery doc={canvasDesign ?? doc} existing={tool.dividerOriginal} onApply={node => {
++              <DividerGallery doc={canvasDesign ?? doc} existing={tool.dividerOriginal} onSharedApply={action => {
++                const latest = docRef.current, anchor = tool.anchor;
++                if (!latest || !anchor || tool.pageId !== page?.id) return false;
++                const next = action(latest,anchor);
++                if (!next) return false;
++                edit(next,anchor);
++                setTool(null);
++                return true;
++              }} onApply={node => {
+                 const latest = docRef.current;
+                 if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+                 const anchor = tool.anchor ?? "";
+diff --git a/frontend/src/studio/StyleEditor.tsx b/frontend/src/studio/StyleEditor.tsx
+index 1aacdf9..bfb9b58 100644
+--- a/frontend/src/studio/StyleEditor.tsx
++++ b/frontend/src/studio/StyleEditor.tsx
+@@ -94,11 +94,12 @@ export function StyleFields(props: {
+   const device = inspector?.view.device ?? localDevice;
+   const folds = inspector?.view.folds ?? localFolds;
+   const holder = { props: values } as DNode;
++  const linkedDivider = !!props.selection?.props?.dividerStyleRef;
+   const sections = styleSections
+     .filter((s) => !s.pending && (s.label !== "Positioning" || props.selection) && (!props.sections || props.sections.includes(s.label)))
+     .map((s) => ({
+       ...s,
+-      props: s.props.filter((p) => (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
++      props: s.props.filter((p) => (!linkedDivider || !["color","borderColor","borderWidth"].includes(p.key)) && (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
+         (!wholeProps.includes(p.key) || (props.whole && device === ""))),
+     }))
+     .filter((s) => s.props.length > 0);
+diff --git a/frontend/src/studio/browserDrafts.ts b/frontend/src/studio/browserDrafts.ts
+index ae1b742..2de6147 100644
+--- a/frontend/src/studio/browserDrafts.ts
++++ b/frontend/src/studio/browserDrafts.ts
+@@ -2,7 +2,7 @@ import type { Doc } from "./doc";
+ 
+ export type BrowserDraft = { key: string; at: number; doc: Doc };
+ // Mirrors Go's MaxReadableSchemaVersion; future records remain in storage.
+-export const maxReadableDraftSchema = 18;
++export const maxReadableDraftSchema = 19;
+ type Journal = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+ 
+ export const draftPrefix = (dir: string, project: string): string =>
+diff --git a/frontend/src/studio/clipboard.test.ts b/frontend/src/studio/clipboard.test.ts
+index b14a1e5..f5083c8 100644
+--- a/frontend/src/studio/clipboard.test.ts
++++ b/frontend/src/studio/clipboard.test.ts
+@@ -26,3 +26,15 @@ describe("clipboard", () => {
+       (s.m.set("studiora.clipboard", bad), expect(readClipboard(s), bad).toBeNull());
+   });
+ });
++
++it("copies linked divider appearance without carrying its project-private style link or colour slug", () => {
++  const s=memory();
++  const original={type:"group",children:[{type:"separator",props:{
++    dividerKind:"line",dividerStyleRef:"local-only",color:"source-color",borderWidth:"7px",anchor:"still-here",
++  }}]};
++  copyNode(original,s,[{slug:"source-color",name:"Source colour",value:"#2c3c76"}]);
++  expect(readClipboard(s)?.children?.[0]?.props).toEqual({
++    dividerKind:"line",dividerFixedColor:"#2c3c76",borderWidth:"7px",anchor:"still-here",
++  });
++  expect(original.children[0].props.dividerStyleRef).toBe("local-only");
++});
+diff --git a/frontend/src/studio/clipboard.ts b/frontend/src/studio/clipboard.ts
+index 532fa49..fac2cdd 100644
+--- a/frontend/src/studio/clipboard.ts
++++ b/frontend/src/studio/clipboard.ts
+@@ -1,4 +1,4 @@
+-import type { DNode } from "./doc";
++import type { Color, DNode } from "./doc";
+ 
+ // Studio's clipboard (R23, atlas screen 40): one copied element, with its
+ // children, kept in the window's storage so it can be pasted on another
+@@ -18,8 +18,21 @@ export const isNode = (n: unknown): n is DNode =>
+   ((n as DNode).props === undefined || (typeof (n as DNode).props === "object" && (n as DNode).props !== null)) &&
+   ((n as DNode).children === undefined || (Array.isArray((n as DNode).children) && (n as DNode).children!.every(isNode)));
+ 
+-export function copyNode(node: DNode, s: Store | null = store()) {
+-  s?.setItem(KEY, JSON.stringify({ v: 1, node } satisfies Entry));
++// Reusable copies cannot point into another project's private catalogue.
++export function portableDividerCopy(node: DNode, palette?: Color[] | null): DNode {
++  const children = node.children?.map(child => portableDividerCopy(child, palette)) ?? node.children;
++  const changed = children?.some((n, i) => n !== node.children?.[i]);
++  if (!node.props?.dividerStyleRef) return changed ? {...node, children} : node;
++  const props = {...node.props};
++  const fixed = props.dividerFixedColor || palette?.find(c => c.slug === props.color)?.value;
++  delete props.dividerStyleRef;
++  delete props.color;
++  if (fixed && /^#[0-9a-f]{6}$/i.test(fixed)) props.dividerFixedColor = fixed;
++  return {...node, props, children};
++}
++
++export function copyNode(node: DNode, s: Store | null = store(), palette?: Color[] | null) {
++  s?.setItem(KEY, JSON.stringify({ v: 1, node:portableDividerCopy(node,palette) } satisfies Entry));
+ }
+ 
+ // readClipboard returns the copied element, or null when there is none or
+@@ -27,7 +40,7 @@ export function copyNode(node: DNode, s: Store | null = store()) {
+ export function readClipboard(s: Store | null = store()): DNode | null {
+   try {
+     const e = JSON.parse(s?.getItem(KEY) ?? "null") as Entry | null;
+-    return e?.v === 1 && isNode(e.node) ? e.node : null;
++    return e?.v === 1 && isNode(e.node) ? portableDividerCopy(e.node) : null;
+   } catch {
+     return null;
+   }
+diff --git a/frontend/src/studio/doc.ts b/frontend/src/studio/doc.ts
+index 6285e04..8182237 100644
+--- a/frontend/src/studio/doc.ts
++++ b/frontend/src/studio/doc.ts
+@@ -120,7 +120,16 @@ export interface SavedListStyle {
+   name: string;
+   levels: ListStyleLevel[];
+ }
++export interface SharedDividerStyle {
++  id: string;
++  name: string;
++  style?: string;
++  thickness?: string;
++  token?: string;
++  fixedColor?: string;
++}
+ export interface Doc {
++  dividerStyles?: SharedDividerStyle[] | null;
+   editorTray?: HeldSectionContent[] | null;
+   listStyles?: SavedListStyle[] | null;
+   listStyleDefaults?: { bullets?: string; numbers?: string } | null;
+diff --git a/frontend/src/studio/sharedDividerEdit.test.ts b/frontend/src/studio/sharedDividerEdit.test.ts
+new file mode 100644
+index 0000000..c30446a
+--- /dev/null
++++ b/frontend/src/studio/sharedDividerEdit.test.ts
+@@ -0,0 +1,60 @@
++import { expect, it } from "vitest";
++import starter from "../../../starters/designs/simple.json?raw";
++import { tokenUses } from "./tokenUses";
++import { getNode, type DNode, type Doc } from "./doc";
++import { attachDividerStyle, createDividerStyle, detachDividerStyle, dividerStyleUses, editDividerStyle } from "./sharedDividerEdit";
++
++const first = "page:home/0", second = "page:home/1";
++function line(anchor: string, more: Record<string,string> = {}): DNode {
++  return {type:"separator", props:{dividerKind:"line",dividerStyle:"dashed",borderWidth:"3px",anchor,
++    dividerTopic:"true",boxWidth:"35%",dividerFixedColor:"#2c3c76", ...more}};
++}
++function fixture(): Doc {
++  const d = JSON.parse(starter) as Doc;
++  d.pages![0].nodes = [line("first"),line("second",{boxWidth:"70%",dividerTopic:""})];
++  return d;
++}
++
++it("creates, links, updates and detaches one style without affecting placement and topic semantics",()=>{
++  const original=fixture(), selected=getNode(original,first)!;
++  const created=createDividerStyle(original,first,selected,"rule-1"," Editorial rule ");
++  expect(created?.schema).toBe(19);
++  expect(created?.dividerStyles?.[0].name).toBe("Editorial rule");
++  const profile=created!.dividerStyles![0];
++  expect(dividerStyleUses(created!,profile.id)).toHaveLength(1);
++  const link=attachDividerStyle(created!,second,getNode(created!,second)!,profile);
++  expect(dividerStyleUses(link!,profile.id)).toHaveLength(2);
++  const revised={...profile,style:"double",thickness:"8px",token:"accent",fixedColor:undefined};
++  const applied=editDividerStyle(link!,profile,dividerStyleUses(link!,profile.id),revised);
++  expect(applied?.dividerStyles?.[0]).toEqual(revised);
++  expect(getNode(applied!,first)?.props).toMatchObject({anchor:"first",boxWidth:"35%",dividerTopic:"true",dividerStyle:"double",borderWidth:"8px",color:"accent"});
++  expect(getNode(applied!,second)?.props).toMatchObject({anchor:"second",boxWidth:"70%",dividerTopic:"",dividerStyle:"double"});
++  expect(getNode(applied!,first)?.props?.dividerFixedColor).toBeUndefined();
++  const detached=detachDividerStyle(applied!,second,getNode(applied!,second)!);
++  expect(dividerStyleUses(detached!,profile.id)).toHaveLength(1);
++  expect(getNode(detached!,second)?.props).toMatchObject({borderWidth:"8px",color:"accent"});
++  expect(getNode(detached!,second)?.props?.dividerStyleRef).toBeUndefined();
++  expect(original.dividerStyles).toBeUndefined();
++  expect(getNode(original,first)?.props).toMatchObject({dividerStyle:"dashed",dividerFixedColor:"#2c3c76"});
++});
++
++it("refuses stale equal-count changes, conflicting overrides, duplicate names and missing tokens",()=>{
++  const original=fixture();
++  const created=createDividerStyle(original,first,getNode(original,first)!,"one","Editorial rule")!;
++  const profile=created.dividerStyles![0];
++  expect(createDividerStyle(created,second,getNode(created,second)!,"two","editorial rule")).toBeNull();
++  const old=dividerStyleUses(created,profile.id);
++  const replaced={...created,pages:created.pages!.map((p,i)=>i===0?{...p,nodes:[line("replaced", {dividerStyleRef:profile.id}),p.nodes![1]]}:p)};
++  expect(editDividerStyle(replaced,profile,old,{...profile,style:"fade"})).toBeNull();
++  expect(editDividerStyle(created,profile,old,{...profile,token:"missing",fixedColor:undefined})).toBeNull();
++  const outside=fixture();
++  outside.pages![0].nodes![0]=line("first",{"borderWidth@mobile":"7px"});
++  expect(createDividerStyle(outside,first,getNode(outside,first)!,"one","Rule")).toBeNull();
++});
++
++it("treats a palette token referenced by an unused shared divider style as in use", () => {
++  const d=fixture();
++  const previous=tokenUses(d,"colors","accent");
++  d.dividerStyles=[{id:"unused-style",name:"Unused style",style:"fade",token:"accent"}];
++  expect(tokenUses(d,"colors","accent")).toBe(previous+1);
++});
+diff --git a/frontend/src/studio/sharedDividerEdit.ts b/frontend/src/studio/sharedDividerEdit.ts
+new file mode 100644
+index 0000000..bc319ce
+--- /dev/null
++++ b/frontend/src/studio/sharedDividerEdit.ts
+@@ -0,0 +1,121 @@
++import { getNode, updateNode, type DNode, type Doc, type SharedDividerStyle, type Props } from "./doc";
++import { dividerStyles } from "./dividerCatalog";
++
++type Use = { path: string; node: DNode };
++const schema = 19;
++const fields = { style: "dividerStyle", thickness: "borderWidth", token: "color", fixedColor: "dividerFixedColor" } as const;
++const appearanceFields = Object.entries(fields) as [keyof typeof fields, typeof fields[keyof typeof fields]][];
++const validLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
++
++export function lineAppearance(node: DNode) {
++  return Object.fromEntries(appearanceFields.map(([k,p]) => [k, node.props?.[p] || undefined])) as
++    Pick<SharedDividerStyle, keyof typeof fields>;
++}
++
++export function shareableLine(node?: DNode): node is DNode {
++  return node?.type === "separator" && node.props?.dividerKind === "line" && !node.children?.length &&
++    !Object.entries(node.props).some(([key,value]) => {
++      const [base, device] = key.split("@");
++      return value && (base === "borderColor" || base === "advancedCss" ||
++        (device && appearanceFields.some(([, prop]) => prop === base)));
++    });
++}
++
++function traverse(doc: Doc, visit: (n: DNode, path: string) => DNode): Doc {
++  const walk = (nodes: DNode[] | null | undefined, owner: string): typeof nodes => {
++    if (!nodes) return nodes;
++    let changed = false;
++    const next = nodes.map((node, i) => {
++      const path = owner + "/" + i;
++      const updated = visit(node, path);
++      const children = walk(updated.children, path);
++      const result = children === updated.children ? updated : { ...updated, children };
++      changed ||= result !== node;
++      return result;
++    });
++    return changed ? next : nodes;
++  };
++  function owners<T extends { id: string; nodes: DNode[] | null }>(items: T[] | null, scope: string): T[] | null {
++    if (!items) return items;
++    let changed = false;
++    const next = items.map(owner => {
++      const nodes = walk(owner.nodes, scope + ":" + owner.id) ?? null;
++      changed ||= nodes !== owner.nodes;
++      return nodes === owner.nodes ? owner : { ...owner, nodes };
++    });
++    return changed ? next : items;
++  }
++  let heldChanged = false;
++  const held = doc.editorTray?.map(entry => {
++    const [body] = walk([entry.body], "held:" + entry.id)!;
++    heldChanged ||= body !== entry.body;
++    return body === entry.body ? entry : { ...entry, body };
++  });
++  const pages = owners(doc.pages, "page"), parts = owners(doc.parts, "part"), templates = owners(doc.templates, "template");
++  return pages !== doc.pages || parts !== doc.parts || templates !== doc.templates || heldChanged ?
++    {...doc, pages, parts, templates, editorTray: heldChanged ? held : doc.editorTray} : doc;
++}
++
++export function dividerStyleUses(doc: Doc, id: string): Use[] {
++  const uses: Use[] = [];
++  traverse(doc, (node, path) => {
++    if (node.props?.dividerStyleRef === id) uses.push({path,node});
++    return node;
++  });
++  return uses;
++}
++
++function validStyle(doc: Doc, style: SharedDividerStyle) {
++  const name = style.name.trim();
++  if (name !== style.name || !name || Array.from(name).length > 64 || /\p{Cc}/u.test(name) ||
++    !/^[a-z][a-z0-9-]{0,59}$/.test(style.id)) return false;
++  if (doc.dividerStyles?.some(x => x.id !== style.id && x.name.toLowerCase() === name.toLowerCase())) return false;
++  if (style.style && !dividerStyles.some(v => v === style.style)) return false;
++  if (style.thickness && !validLength.test(style.thickness)) return false;
++  if (style.token && (style.fixedColor || !doc.tokens.colors?.some(c => c.slug === style.token))) return false;
++  return !style.fixedColor || /^#[0-9a-f]{6}$/i.test(style.fixedColor);
++}
++
++function hasAppearance(node: DNode, style: SharedDividerStyle) {
++  return appearanceFields.every(([k,p]) => (node.props?.[p] || "") === (style[k] || ""));
++}
++
++function withLink(node: DNode, style: SharedDividerStyle): DNode {
++  const props: Props = {...node.props, dividerStyleRef: style.id};
++  for (const [k,p] of appearanceFields) {
++    const value = style[k];
++    if (value) props[p] = value;
++    else delete props[p];
++  }
++  return {...node, props};
++}
++
++export function createDividerStyle(doc: Doc, path: string, node: DNode, id: string, name: string): Doc | null {
++  if (getNode(doc,path) !== node || !shareableLine(node) || node.props?.dividerStyleRef) return null;
++  const style = { id, name:name.trim(), ...lineAppearance(node) };
++  const styles = doc.dividerStyles ?? [];
++  if (styles.length >= 24 || styles.some(x => x.id === id) || !validStyle(doc,style)) return null;
++  return {...updateNode(doc,path,()=>withLink(node,style)),schema:Math.max(doc.schema,schema),dividerStyles:[...styles,style]};
++}
++
++export function attachDividerStyle(doc: Doc, path: string, node: DNode, style: SharedDividerStyle): Doc | null {
++  if (getNode(doc,path) !== node || !shareableLine(node) || node.props?.dividerStyleRef ||
++    !doc.dividerStyles?.includes(style) || !validStyle(doc, style)) return null;
++  return {...updateNode(doc,path,()=>withLink(node,style)),schema:Math.max(doc.schema,schema)};
++}
++
++export function detachDividerStyle(doc: Doc, path: string, node: DNode): Doc | null {
++  if (getNode(doc,path) !== node || !node.props?.dividerStyleRef) return null;
++  const props={...node.props};
++  delete props.dividerStyleRef;
++  return updateNode(doc,path,()=>({...node,props}));
++}
++
++export function editDividerStyle(doc: Doc, style: SharedDividerStyle, uses: Use[], next: SharedDividerStyle): Doc | null {
++  if (!doc.dividerStyles?.includes(style) || next.id !== style.id || !validStyle(doc,next)) return null;
++  const current = dividerStyleUses(doc,style.id);
++  if (current.length !== uses.length || current.some(({node,path},i) =>
++    uses[i].path !== path || uses[i].node !== node || !shareableLine(node) || !hasAppearance(node,style))) return null;
++  const proposal = traverse(doc, node => node.props?.dividerStyleRef === style.id ? withLink(node,next) : node);
++  return {...proposal,dividerStyles:doc.dividerStyles.map(entry => entry === style ? next : entry)};
++}
+diff --git a/frontend/src/studio/tokenUses.ts b/frontend/src/studio/tokenUses.ts
+index 567b8ef..a03a14c 100644
+--- a/frontend/src/studio/tokenUses.ts
++++ b/frontend/src/studio/tokenUses.ts
+@@ -16,6 +16,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
+   let n = 0;
+   if (list === "colors") {
+     n += [b.background, b.text].filter((v) => v === slug).length;
++    for (const style of doc.dividerStyles ?? []) n += Number(style.token === slug);
+     for (const style of doc.listStyles ?? []) for (const level of style.levels)
+       n += Number(level.bullets?.color === slug) + Number(level.numbers?.color === slug);
+   }
+diff --git a/internal/adapters/fsstore/store_test.go b/internal/adapters/fsstore/store_test.go
+index eeb35a8..0aa8857 100644
+--- a/internal/adapters/fsstore/store_test.go
++++ b/internal/adapters/fsstore/store_test.go
+@@ -286,3 +286,24 @@ func TestSaveDesignKeepsGridSchemaOnLegacyUndoSnapshot(t *testing.T) {
+ 		t.Fatalf("undo downgraded prepared grid geometry format: %d, %v", undone.Schema, err)
+ 	}
+ }
++
++func TestSharedDividerStyleHasStickySavedSchemaEvenAfterCatalogIsRemoved(t *testing.T) {
++	l := project.Layout{Root: t.TempDir()}
++	s := &Store{}
++	first, err := s.SaveDesign(ctx, l, design.Document{Meta: design.Meta{Name: "Private layout"}, DividerStyles: []design.SharedDividerStyle{
++		{ID: "studio-line", Name: "A reusable line", Style: "dashed", Thickness: "3px", FixedColor: "#2c3c76"},
++	}})
++	if err != nil || first.Schema != 19 {
++		t.Fatalf("shared style save: schema %d, %v", first.Schema, err)
++	}
++	reopened, err := s.LoadDesign(ctx, l)
++	if err != nil || len(reopened.DividerStyles) != 1 || reopened.DividerStyles[0].ID != "studio-line" {
++		t.Fatalf("could not load actual stored metadata: %v", err)
++	}
++	reopened.DividerStyles = nil
++	reopened.Schema = 1
++	second, err := s.SaveDesign(ctx, l, reopened)
++	if err != nil || second.Schema != 19 || second.PublishedDesign().Schema != design.SchemaVersion {
++		t.Fatalf("storage rollback protection missing after removing the last style: %d, %v", second.Schema, err)
++	}
++}
+diff --git a/internal/application/studio/library.go b/internal/application/studio/library.go
+index 06db115..283cc8a 100644
+--- a/internal/application/studio/library.go
++++ b/internal/application/studio/library.go
+@@ -104,7 +104,7 @@ func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node desi
+ 	if !knownType(node.Type) {
+ 		return LibraryItem{}, fmt.Errorf("unknown element type %q", node.Type)
+ 	}
+-	_, _, assets, err := s.assetState(ctx, dir)
++	_, doc, assets, err := s.assetState(ctx, dir)
+ 	if err != nil {
+ 		return LibraryItem{}, err
+ 	}
+@@ -131,7 +131,7 @@ func (s *Service) SaveToLibrary(ctx context.Context, dir, name string, node desi
+ 			item.Assets = append(item.Assets, a)
+ 		}
+ 	}
+-	data, err := json.MarshalIndent(libraryFile{LibraryItem: item, Node: node}, "", "  ")
++	data, err := json.MarshalIndent(libraryFile{LibraryItem: item, Node: node.PortableDividerCopy(doc.Tokens)}, "", "  ")
+ 	if err != nil {
+ 		return LibraryItem{}, err
+ 	}
+@@ -228,7 +228,7 @@ func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design
+ 	if len(created) > 0 {
+ 		s.assetsChanged(context.WithoutCancel(ctx), dir)
+ 	}
+-	return design.RenameAssets(f.Node, renames), nil
++	return design.RenameAssets(f.Node.PortableDividerCopy(design.Tokens{}), renames), nil
+ }
+ 
+ // RemoveFromLibrary drops only the requested item and its listed media.
+diff --git a/internal/application/studio/library_test.go b/internal/application/studio/library_test.go
+index 3fefa46..c971563 100644
+--- a/internal/application/studio/library_test.go
++++ b/internal/application/studio/library_test.go
+@@ -136,3 +136,27 @@ func TestRemoveLibraryPreservesUnlistedLocalFiles(t *testing.T) {
+ 		t.Fatalf("saved asset still present: %v", err)
+ 	}
+ }
++
++func TestLibraryCopiesSharedDividerAppearanceWithoutCrossProjectReference(t *testing.T) {
++	e := newEnv()
++	e.studio.Library = t.TempDir()
++	a, b := e.create(t, project.KindSite, "simple"), e.create(t, project.KindSite, "simple")
++	n := design.Node{Type: design.NodeGroup, Children: []design.Node{{Type: design.NodeSeparator, Props: map[string]string{
++		"dividerKind": "line", "dividerStyleRef": "origin-catalog", "dividerStyle": "dashed", "borderWidth": "7px", "color": "accent", "anchor": "still-here",
++	}}}}
++	info, err := e.studio.SaveToLibrary(ctx, a, "Rule", n)
++	if err != nil {
++		t.Fatal(err)
++	}
++	copied, err := e.studio.InsertFromLibrary(ctx, b, info.ID)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r := copied.Children[0]
++	if r.Prop("dividerStyleRef") != "" || r.Prop("color") != "" || r.Prop("dividerFixedColor") != "#3858e9" || r.Prop("borderWidth") != "7px" || r.Prop("anchor") != "still-here" {
++		t.Fatalf("copy should carry the appearance and placement, not its project link: %+v", r.Props)
++	}
++	if n.Children[0].Prop("dividerStyleRef") != "origin-catalog" {
++		t.Fatal("copy mutated the original")
++	}
++}
+diff --git a/internal/domain/design/design.go b/internal/domain/design/design.go
+index db831fe..50fe5c6 100644
+--- a/internal/domain/design/design.go
++++ b/internal/domain/design/design.go
+@@ -32,6 +32,8 @@ type Document struct {
+ 	EditorTray []HeldSectionContent `json:"editorTray,omitempty"`
+ 	// ListStyles are project-private editor appearance snapshots.
+ 	ListStyles []SavedListStyle `json:"listStyles,omitempty"`
++	// DividerStyles are private project-local styles for linked line rules.
++	DividerStyles []SharedDividerStyle `json:"dividerStyles,omitempty"`
+ 	// ListStyleDefaults are explicit editor preferences for newly made lists.
+ 	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
+ }
+diff --git a/internal/domain/design/divider.go b/internal/domain/design/divider.go
+index 5427d17..cf73042 100644
+--- a/internal/domain/design/divider.go
++++ b/internal/domain/design/divider.go
+@@ -13,6 +13,7 @@ var dividerOrnaments = []string{"", "triple", "diamonds", "split", "braid", "pip
+ var dividerRaster = regexp.MustCompile(`^assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?i:png|jpe?g|webp|gif|avif)$`)
+ 
+ func (v *validator) checkDivider(path string, n Node) {
++	v.sharedDividerLink(path, n)
+ 	kind := n.Prop("dividerKind")
+ 	applies := map[string]bool{
+ 		"dividerStyle": kind != "" && kind != "shape" && kind != "decorative",
+diff --git a/internal/domain/design/editor_tray.go b/internal/domain/design/editor_tray.go
+index 7edb6f9..fea84dd 100644
+--- a/internal/domain/design/editor_tray.go
++++ b/internal/domain/design/editor_tray.go
+@@ -62,7 +62,10 @@ const FixedDividerColorSchemaVersion = 17
+ // AdaptiveGridSchemaVersion protects responsive adaptive card grids.
+ const AdaptiveGridSchemaVersion = 18
+ 
+-const MaxReadableSchemaVersion = AdaptiveGridSchemaVersion
++// SharedDividerStyleSchemaVersion protects linked line appearance and its private catalog.
++const SharedDividerStyleSchemaVersion = 19
++
++const MaxReadableSchemaVersion = SharedDividerStyleSchemaVersion
+ 
+ const (
+ 	maxHeldSections   = 16
+@@ -97,7 +100,11 @@ func (d Document) PublishedDesign() Document {
+ 	d.EditorTray = nil
+ 	d.ListStyles = nil
+ 	d.ListStyleDefaults = nil
+-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion {
++	d.DividerStyles = nil
++	if d.Schema == SharedDividerStyleSchemaVersion {
++		d = stripDividerStyleReferences(d)
++	}
++	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion {
+ 		d.Schema = d.protectedSchema(SchemaVersion, false)
+ 	} else if d.Schema == EditorTraySchemaVersion {
+ 		d.Schema = SchemaVersion
+@@ -114,6 +121,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 	if found >= MaxReadableSchemaVersion {
+ 		return found
+ 	}
++	if private && len(d.DividerStyles) != 0 {
++		return SharedDividerStyleSchemaVersion
++	}
+ 	if private && !d.ListStyleDefaults.empty() {
+ 		found = max(found, ListStyleDefaultSchemaVersion)
+ 	}
+@@ -124,10 +134,14 @@ func (d Document) protectedSchema(floor int, private bool) int {
+ 		found = max(found, EditorTraySchemaVersion)
+ 	}
+ 	d.anyDesignNode(func(n Node) bool {
+-		if n.adaptiveGrid() {
+-			found = AdaptiveGridSchemaVersion
++		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
++			found = SharedDividerStyleSchemaVersion
+ 			return true
+ 		}
++		if n.adaptiveGrid() {
++			found = max(found, AdaptiveGridSchemaVersion)
++			return false
++		}
+ 		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
+ 			found = max(found, FixedDividerColorSchemaVersion)
+ 			return false
+diff --git a/internal/domain/design/shared_divider_styles.go b/internal/domain/design/shared_divider_styles.go
+new file mode 100644
+index 0000000..6bafb7e
+--- /dev/null
++++ b/internal/domain/design/shared_divider_styles.go
+@@ -0,0 +1,127 @@
++package design
++
++import (
++	"fmt"
++	"slices"
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++const MaxSharedDividerStyles = 24
++
++// SharedDividerStyle is a private, project-local appearance for line rules.
++// Linked nodes also carry the resolved values for ordinary renderer output.
++type SharedDividerStyle struct {
++	ID         string `json:"id"`
++	Name       string `json:"name"`
++	Style      string `json:"style,omitempty"`
++	Thickness  string `json:"thickness,omitempty"`
++	Token      string `json:"token,omitempty"`
++	FixedColor string `json:"fixedColor,omitempty"`
++}
++
++func (s SharedDividerStyle) appearance() sharedLineAppearance {
++	return sharedLineAppearance{s.Style, s.Thickness, s.Token, s.FixedColor}
++}
++
++func (v *validator) sharedDividerStyles() {
++	styles := v.doc.DividerStyles
++	if len(styles) == 0 {
++		return
++	}
++	if v.doc.Schema < SharedDividerStyleSchemaVersion {
++		v.add("dividerStyles", "shared divider styles require schema %d", SharedDividerStyleSchemaVersion)
++		return
++	}
++	if len(styles) > MaxSharedDividerStyles {
++		v.add("dividerStyles", "shared divider styles exceed the %d-entry limit", MaxSharedDividerStyles)
++		return
++	}
++	v.dividerStyleIDs = make(map[string]SharedDividerStyle, len(styles))
++	names := make([]string, 0, len(styles))
++	for i, style := range styles {
++		path := fmt.Sprintf("dividerStyles[%d]", i)
++		if !slugRe.MatchString(style.ID) {
++			v.add(path+".id", "invalid shared divider id")
++		}
++		if _, duplicate := v.dividerStyleIDs[style.ID]; duplicate {
++			v.add(path+".id", "duplicate shared divider id")
++		}
++		v.dividerStyleIDs[style.ID] = style
++		n := utf8.RuneCountInString(style.Name)
++		if n < 1 || n > 64 || strings.TrimSpace(style.Name) != style.Name ||
++			strings.IndexFunc(style.Name, unicode.IsControl) >= 0 {
++			v.add(path+".name", "use a name of 1–64 characters without control characters or outer spaces")
++		}
++		for _, prior := range names {
++			if strings.EqualFold(prior, style.Name) {
++				v.add(path+".name", "duplicate shared divider name")
++				break
++			}
++		}
++		names = append(names, style.Name)
++		if !validSharedLineAppearance(v.doc.Tokens, style.appearance()) {
++			v.add(path, "invalid shared divider appearance")
++		}
++	}
++}
++
++func (v *validator) sharedDividerLink(path string, n Node) {
++	ref := n.Prop("dividerStyleRef")
++	if ref == "" {
++		return
++	}
++	if v.doc.Schema < SharedDividerStyleSchemaVersion {
++		v.add(path, "shared divider references require schema %d", SharedDividerStyleSchemaVersion)
++		return
++	}
++	style, ok := v.dividerStyleIDs[ref]
++	if !ok {
++		v.add(path, "unknown shared divider style")
++		return
++	}
++	if !matchesSharedLineAppearance(n, style.appearance()) {
++		v.add(path, "line must match its resolved shared divider appearance; detach the style to override it")
++	}
++}
++
++type catalogDividerEdit struct {
++	plan          sharedLineEditPlan
++	before, after SharedDividerStyle
++}
++
++func planCatalogDividerEdit(d Document, next SharedDividerStyle) (catalogDividerEdit, error) {
++	for _, old := range d.DividerStyles {
++		if old.ID == next.ID {
++			p, err := planSharedLineEdit(d, old.ID, old.appearance(), next.appearance())
++			if err != nil {
++				return catalogDividerEdit{}, err
++			}
++			return catalogDividerEdit{plan: p, before: old, after: next}, nil
++		}
++	}
++	return catalogDividerEdit{}, errSharedDividerChanged
++}
++
++func applyCatalogDividerEdit(d Document, p catalogDividerEdit) (Document, error) {
++	for i, style := range d.DividerStyles {
++		if style.ID != p.before.ID {
++			continue
++		}
++		if style != p.before || p.before.ID != p.after.ID {
++			return d, errSharedDividerChanged
++		}
++		next, err := applySharedLineEdit(d, p.plan)
++		if err != nil {
++			return d, err
++		}
++		next.DividerStyles = slices.Clone(d.DividerStyles)
++		next.DividerStyles[i] = p.after
++		if err := next.Validate(); err != nil {
++			return d, err
++		}
++		return next, nil
++	}
++	return d, errSharedDividerChanged
++}
+diff --git a/internal/domain/design/shared_divider_styles_test.go b/internal/domain/design/shared_divider_styles_test.go
+new file mode 100644
+index 0000000..01c1825
+--- /dev/null
++++ b/internal/domain/design/shared_divider_styles_test.go
+@@ -0,0 +1,124 @@
++package design
++
++import (
++	"encoding/json"
++	"strings"
++	"testing"
++)
++
++func linkedDocumentFixture(t *testing.T, jsonText string, node Node) Document {
++	t.Helper()
++	d := load(t, "simple")
++	if jsonText != "" {
++		if err := json.Unmarshal([]byte(jsonText), &d); err != nil {
++			t.Fatal(err)
++		}
++	}
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, node)
++	return d
++}
++
++func TestLinkedDividerCatalogRoundtripsWithoutLeakingToPublishedDesign(t *testing.T) {
++	catalog := `{"dividerStyles":[{"id":"linked-alpha","name":"Private note: selected studio rule","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"}]}`
++	d := linkedDocumentFixture(t, catalog, sharedDividerFixture("owned-anchor", "linked-alpha"))
++	if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "shared divider styles require schema 19") {
++		t.Fatalf("linked style must reject a legacy file without protection: %v", err)
++	}
++	kept := d.ForWrite()
++	if kept.Schema != 19 || kept.Validate() != nil {
++		t.Fatalf("saved linked design invalid: schema %d, %v", kept.Schema, kept.Validate())
++	}
++	raw, err := json.Marshal(kept)
++	if err != nil || !strings.Contains(string(raw), "Private note: selected studio rule") || !strings.Contains(string(raw), "linked-alpha") {
++		t.Fatalf("linked author catalogue didn't serialize: %v", err)
++	}
++	var copy Document
++	if err := json.Unmarshal(raw, &copy); err != nil {
++		t.Fatal(err)
++	}
++	pub := copy.PublishedDesign()
++	if pub.Schema != 17 || pub.Validate() != nil {
++		t.Fatalf("public projection invalid: schema %d, %v", pub.Schema, pub.Validate())
++	}
++	n := pub.Pages[0].Nodes[len(pub.Pages[0].Nodes)-1]
++	if n.Prop("dividerStyleRef") != "" || n.Prop("dividerFixedColor") != "#2c3c76" || n.Prop("anchor") != "owned-anchor" || n.Prop("dividerTopic") != "true" {
++		t.Errorf("lost authored appearance or exposed the reference: %+v", n.Props)
++	}
++	publicJSON, err := json.Marshal(pub)
++	if err != nil || strings.Contains(string(publicJSON), "linked-alpha") || strings.Contains(string(publicJSON), "Private note") {
++		t.Fatalf("public bytes leaked editor metadata: %v", err)
++	}
++	if copy.ForWrite().Schema != 19 || copy.Pages[0].Nodes[len(copy.Pages[0].Nodes)-1].Prop("dividerStyleRef") != "linked-alpha" {
++		t.Fatal("publishing changed editor state")
++	}
++	copy.Schema = 99
++	if copy.ForWrite().Schema != 99 || copy.PublishedDesign().Schema != 99 || copy.CheckReadableSchema() == nil {
++		t.Fatal("future protect floor changed")
++	}
++}
++
++func TestLinkedDividerRefusesBrokenOrConflictingLinks(t *testing.T) {
++	for _, tc := range []struct {
++		name, catalog, problem string
++		alter                  func(Node)
++	}{
++		{"missing", `{"dividerStyles":[]}`, "unknown shared divider style", func(Node) {}},
++		{"disagrees", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"solid","thickness":"3px","fixedColor":"#2c3c76"}]}`, "resolved shared divider appearance", func(Node) {}},
++		{"two colours", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"dashed","thickness":"3px","token":"accent","fixedColor":"#2c3c76"}]}`, "invalid shared divider appearance", func(Node) {}},
++		{"duplicated", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"},{"id":"linked-alpha","name":"Line B","style":"solid"}]}`, "duplicate shared divider id", func(Node) {}},
++		{"responsive override", `{"dividerStyles":[{"id":"linked-alpha","name":"Line","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"}]}`, "resolved shared divider appearance", func(n Node) { n.Props["borderWidth@mobile"] = "8px" }},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			n := sharedDividerFixture("p", "linked-alpha")
++			tc.alter(n)
++			d := linkedDocumentFixture(t, tc.catalog, n).ForWrite()
++			if err := d.Validate(); err == nil || !strings.Contains(err.Error(), tc.problem) {
++				t.Fatalf("wanted %q, got %v", tc.problem, err)
++			}
++		})
++	}
++}
++
++func TestSharedDividerCatalogPreservesActiveOlderFormatAndSavedFloorWhenRemoved(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = append(d.Pages[0].Nodes, adaptiveFixture("240"))
++	d.DividerStyles = []SharedDividerStyle{{ID: "saved-style", Name: "Unlinked private style", Style: "solid"}}
++	d = d.ForWrite()
++	if d.Schema != 19 || d.Validate() != nil {
++		t.Fatalf("saved catalog does not protect adaptive and linked metadata: schema %d, %v", d.Schema, d.Validate())
++	}
++	guest := d.PublishedDesign()
++	if guest.Schema != 18 || len(guest.DividerStyles) > 0 || guest.Validate() != nil {
++		t.Fatalf("adaptive should survive a removed private catalog: schema %d, %v", guest.Schema, guest.Validate())
++	}
++	d.DividerStyles = nil
++	if d.ForWrite().Schema != 19 || d.PublishedDesign().Schema != 18 {
++		t.Fatal("last catalog removal must not weaken saved historical format protection")
++	}
++}
++
++func TestSharedDividerEditUpdatesValidCatalogAndUsagesTogether(t *testing.T) {
++	catalog := `{"dividerStyles":[{"id":"linked-alpha","name":"Shared default","style":"dashed","thickness":"3px","fixedColor":"#2c3c76"}]}`
++	d := linkedDocumentFixture(t, catalog, sharedDividerFixture("test-anchor", "linked-alpha")).ForWrite()
++	next := SharedDividerStyle{ID: "linked-alpha", Name: "Selected rule", Style: "double", Thickness: "6px", Token: "accent"}
++	p, err := planCatalogDividerEdit(d, next)
++	if err != nil || len(p.plan.uses) != 1 {
++		t.Fatalf("wanted one valid planned use: %+v, %v", p, err)
++	}
++	result, err := applyCatalogDividerEdit(d, p)
++	if err != nil || result.Validate() != nil || result.DividerStyles[0] != next {
++		t.Fatalf("atomic catalogue and node write invalid: %v, %v", err, result.Validate())
++	}
++	n := result.Pages[0].Nodes[len(result.Pages[0].Nodes)-1]
++	if n.Prop("dividerStyle") != "double" || n.Prop("borderWidth") != "6px" || n.Prop("color") != "accent" || n.Prop("dividerFixedColor") != "" {
++		t.Fatalf("stale per-node representation: %+v", n.Props)
++	}
++	if d.DividerStyles[0].Name != "Shared default" {
++		t.Fatal("original catalog mutated")
++	}
++	d.DividerStyles[0].Name = "Someone renamed this style"
++	unchanged, err := applyCatalogDividerEdit(d, p)
++	if err == nil || unchanged.DividerStyles[0].Name != "Someone renamed this style" {
++		t.Fatal("stale catalog overwrite should fail atomically")
++	}
++}
+diff --git a/internal/domain/design/shared_line.go b/internal/domain/design/shared_line.go
+new file mode 100644
+index 0000000..1d7abaa
+--- /dev/null
++++ b/internal/domain/design/shared_line.go
+@@ -0,0 +1,218 @@
++package design
++
++import (
++	"crypto/sha256"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"maps"
++	"slices"
++	"strings"
++)
++
++type sharedLineAppearance struct{ Style, Thickness, Token, Fixed string }
++
++type sharedLineEditPlan struct {
++	id            string
++	before, after sharedLineAppearance
++	uses          map[string][32]byte
++}
++
++func validSharedLineAppearance(t Tokens, a sharedLineAppearance) bool {
++	if !slices.Contains(dividerStyles, a.Style) || (a.Token != "" && a.Fixed != "") {
++		return false
++	}
++	if a.Token != "" {
++		if _, ok := t.Color(a.Token); !ok {
++			return false
++		}
++	}
++	if a.Fixed != "" && !ValidDividerColor(a.Fixed) {
++		return false
++	}
++	return a.Thickness == "" || t.checkStyle("borderWidth", StyleProps["borderWidth"], a.Thickness) == ""
++}
++
++func matchesSharedLineAppearance(n Node, before sharedLineAppearance) bool {
++	if n.Type != NodeSeparator || n.Prop("dividerKind") != "line" || len(n.Children) != 0 {
++		return false
++	}
++	if (sharedLineAppearance{n.Prop("dividerStyle"), n.Prop("borderWidth"), n.Prop("color"), n.Prop("dividerFixedColor")}) != before {
++		return false
++	}
++	for key, val := range n.Props {
++		if val == "" {
++			continue
++		}
++		base, _, responsive := strings.Cut(key, "@")
++		if base == "borderColor" || base == "advancedCss" ||
++			(responsive && slices.Contains([]string{"dividerStyle", "borderWidth", "dividerFixedColor", "color"}, base)) {
++			return false
++		}
++	}
++	return true
++}
++
++var errSharedDividerChanged = errors.New("shared divider style or one of its linked placements changed")
++
++func planSharedLineEdit(d Document, id string, before, after sharedLineAppearance) (sharedLineEditPlan, error) {
++	p := sharedLineEditPlan{id: id, before: before, after: after, uses: make(map[string][32]byte)}
++	if !slugRe.MatchString(id) || !validSharedLineAppearance(d.Tokens, before) || !validSharedLineAppearance(d.Tokens, after) {
++		return sharedLineEditPlan{}, errSharedDividerChanged
++	}
++	valid := true
++	walkDividerPlacements(d, func(path string, n Node) (Node, bool) {
++		if n.Prop("dividerStyleRef") != id {
++			return n, false
++		}
++		if !matchesSharedLineAppearance(n, before) {
++			valid = false
++			return n, false
++		}
++		bytes, err := json.Marshal(n)
++		if err != nil {
++			valid = false
++			return n, false
++		}
++		p.uses[path] = sha256.Sum256(bytes)
++		return n, false
++	})
++	if !valid {
++		return sharedLineEditPlan{}, errSharedDividerChanged
++	}
++	return p, nil
++}
++
++func applySharedLineEdit(d Document, p sharedLineEditPlan) (Document, error) {
++	current, err := planSharedLineEdit(d, p.id, p.before, p.after)
++	if err != nil || !maps.Equal(current.uses, p.uses) {
++		return d, errSharedDividerChanged
++	}
++	next := walkDividerPlacements(d, func(path string, n Node) (Node, bool) {
++		if _, ok := p.uses[path]; !ok {
++			return n, false
++		}
++		n.Props = maps.Clone(n.Props)
++		for key, value := range map[string]string{"dividerStyle": p.after.Style, "borderWidth": p.after.Thickness,
++			"color": p.after.Token, "dividerFixedColor": p.after.Fixed} {
++			if value == "" {
++				delete(n.Props, key)
++			} else {
++				n.Props[key] = value
++			}
++		}
++		return n, true
++	})
++	return next, nil
++}
++
++func walkDividerPlacements(d Document, visit func(string, Node) (Node, bool)) Document {
++	var walk func(string, []Node) ([]Node, bool)
++	walk = func(scope string, nodes []Node) ([]Node, bool) {
++		var copied []Node
++		for i, n := range nodes {
++			path := fmt.Sprintf("%s/%d", scope, i)
++			updated, changed := visit(path, n)
++			children, changedChildren := walk(path, updated.Children)
++			if changed || changedChildren {
++				if copied == nil {
++					copied = slices.Clone(nodes)
++				}
++				updated.Children = children
++				copied[i] = updated
++			}
++		}
++		if copied == nil {
++			return nodes, false
++		}
++		return copied, true
++	}
++	pages, parts, templates, held := false, false, false, false
++	for i, root := range d.Pages {
++		if updated, ok := walk("page:"+root.ID, root.Nodes); ok {
++			if !pages {
++				d.Pages = slices.Clone(d.Pages)
++				pages = true
++			}
++			d.Pages[i].Nodes = updated
++		}
++	}
++	for i, root := range d.Parts {
++		if updated, ok := walk("part:"+root.ID, root.Nodes); ok {
++			if !parts {
++				d.Parts = slices.Clone(d.Parts)
++				parts = true
++			}
++			d.Parts[i].Nodes = updated
++		}
++	}
++	for i, root := range d.Templates {
++		if updated, ok := walk("template:"+root.ID, root.Nodes); ok {
++			if !templates {
++				d.Templates = slices.Clone(d.Templates)
++				templates = true
++			}
++			d.Templates[i].Nodes = updated
++		}
++	}
++	for i, root := range d.EditorTray {
++		if updated, ok := walk("held:"+root.ID, []Node{root.Body}); ok {
++			if !held {
++				d.EditorTray = slices.Clone(d.EditorTray)
++				held = true
++			}
++			d.EditorTray[i].Body = updated[0]
++		}
++	}
++	return d
++}
++
++func stripDividerStyleReferences(d Document) Document {
++	return walkDividerPlacements(d, func(_ string, n Node) (Node, bool) {
++		if n.Prop("dividerStyleRef") == "" {
++			return n, false
++		}
++		n.Props = maps.Clone(n.Props)
++		delete(n.Props, "dividerStyleRef")
++		return n, true
++	})
++}
++
++// PortableDividerCopy detaches project-local links at a cross-project
++// boundary. An explicit palette choice is snapshotted as a literal rather
++// than leaving a colour reference into a different project's palette.
++func (n Node) PortableDividerCopy(tokens Tokens) Node {
++	out, _ := n.portableDividerCopy(tokens)
++	return out
++}
++
++func (n Node) portableDividerCopy(tokens Tokens) (Node, bool) {
++	var children []Node
++	for i, child := range n.Children {
++		if next, changed := child.portableDividerCopy(tokens); changed {
++			if children == nil {
++				children = slices.Clone(n.Children)
++			}
++			children[i] = next
++		}
++	}
++	if children != nil {
++		n.Children = children
++	}
++	if n.Prop("dividerStyleRef") == "" {
++		return n, children != nil
++	}
++	n.Props = maps.Clone(n.Props)
++	fixed := n.Prop("dividerFixedColor")
++	if fixed == "" {
++		if token, ok := tokens.Color(n.Prop("color")); ok {
++			fixed = token.Value
++		}
++	}
++	delete(n.Props, "dividerStyleRef")
++	delete(n.Props, "color")
++	if ValidDividerColor(fixed) {
++		n.Props["dividerFixedColor"] = fixed
++	}
++	return n, true
++}
+diff --git a/internal/domain/design/shared_line_probe_test.go b/internal/domain/design/shared_line_probe_test.go
+new file mode 100644
+index 0000000..102b84c
+--- /dev/null
++++ b/internal/domain/design/shared_line_probe_test.go
+@@ -0,0 +1,124 @@
++package design
++
++import (
++	"reflect"
++	"testing"
++)
++
++func sharedDividerFixture(anchor, ref string) Node {
++	return Node{Type: NodeSeparator, Props: map[string]string{
++		"anchor": anchor, "dividerStyleRef": ref, "dividerKind": "line", "dividerStyle": "dashed", "dividerFixedColor": "#2c3c76",
++		"borderWidth": "3px", "dividerTopic": "true", "dividerAlign": "start", "boxWidth": "43%", "marginTop": "27px",
++	}}
++}
++
++func TestSharedLineProbeUpdatesOnlyLinkedPlacements(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = []Node{{Type: NodeGroup, Children: []Node{
++		sharedDividerFixture("primary", "s"), sharedDividerFixture("untouched", "another"),
++	}}}
++	d.Parts[0].Nodes = []Node{sharedDividerFixture("part", "s")}
++	d.Templates[0].Nodes = []Node{sharedDividerFixture("template", "s")}
++	d.EditorTray = []HeldSectionContent{{ID: "held-probe", PageID: d.Pages[0].ID, Body: sharedDividerFixture("held", "s")}}
++	before, after := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}, sharedLineAppearance{"fade", "11px", "accent", ""}
++	plan, err := planSharedLineEdit(d, "s", before, after)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(plan.uses) != 4 {
++		t.Fatalf("want four physical stored references, got %v", plan.uses)
++	}
++	result, err := applySharedLineEdit(d, plan)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, n := range []Node{result.Pages[0].Nodes[0].Children[0], result.Parts[0].Nodes[0], result.Templates[0].Nodes[0], result.EditorTray[0].Body} {
++		if n.Prop("dividerStyleRef") != "s" || n.Prop("dividerStyle") != "fade" || n.Prop("borderWidth") != "11px" ||
++			n.Prop("color") != "accent" || n.Prop("dividerFixedColor") != "" || n.Prop("dividerTopic") != "true" ||
++			n.Prop("dividerAlign") != "start" || n.Prop("boxWidth") != "43%" || n.Prop("marginTop") != "27px" || n.Prop("anchor") == "" {
++			t.Fatalf("incomplete appearance or altered placement: %+v", n.Props)
++		}
++	}
++	if !reflect.DeepEqual(result.Pages[0].Nodes[0].Children[1], d.Pages[0].Nodes[0].Children[1]) || d.Parts[0].Nodes[0].Prop("dividerStyle") != "dashed" {
++		t.Fatal("edited unrelated content or mutated original")
++	}
++}
++
++func TestSharedLineProbeRefusesStaleEqualCountOrDangerousOverrides(t *testing.T) {
++	before := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}
++	after := sharedLineAppearance{"solid", "2px", "", "#223355"}
++	for _, change := range []struct {
++		name  string
++		apply func(*Document)
++	}{
++		{"same count changed identity", func(d *Document) { d.Pages[0].Nodes[0].Props["anchor"] = "replacement" }},
++		{"same count moved", func(d *Document) { d.Pages[0].Nodes[0], d.Pages[0].Nodes[1] = d.Pages[0].Nodes[1], d.Pages[0].Nodes[0] }},
++		{"added reference", func(d *Document) { d.Pages[0].Nodes = append(d.Pages[0].Nodes, sharedDividerFixture("new", "s")) }},
++		{"unsupported responsive override", func(d *Document) { d.Pages[0].Nodes[0].Props["borderWidth@mobile"] = "10px" }},
++		{"non-line", func(d *Document) { d.Pages[0].Nodes[0].Props["dividerKind"] = "text" }},
++	} {
++		t.Run(change.name, func(t *testing.T) {
++			d := load(t, "simple")
++			d.Pages[0].Nodes = []Node{sharedDividerFixture("first", "s"), sharedDividerFixture("independent", "another")}
++			plan, err := planSharedLineEdit(d, "s", before, after)
++			if err != nil {
++				t.Fatal(err)
++			}
++			change.apply(&d)
++			got, err := applySharedLineEdit(d, plan)
++			if err == nil || !reflect.DeepEqual(got, d) {
++				t.Fatal("unsafe preview applied or left a partial edit")
++			}
++		})
++	}
++}
++
++func TestSharedLineProbeRejectsInvalidPaintAndAllowsUnrelatedEdits(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = []Node{sharedDividerFixture("a", "s"), {Type: NodeParagraph, Props: map[string]string{"text": "old"}}}
++	before := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}
++	for _, a := range []sharedLineAppearance{
++		{"dashed", "3px", "accent", "#2c3c76"}, {"wrong", "3px", "", "#2c3c76"}, {"solid", "calc(1px; nope)", "", "#2c3c76"}, {"solid", "3px", "missing-token", ""},
++	} {
++		if _, err := planSharedLineEdit(d, "s", before, a); err == nil {
++			t.Fatalf("invalid appearance accepted: %+v", a)
++		}
++	}
++	p, err := planSharedLineEdit(d, "s", before, sharedLineAppearance{"solid", "2px", "", ""})
++	if err != nil {
++		t.Fatal(err)
++	}
++	d.Pages[0].Nodes[1].Props["text"] = "editor kept me"
++	result, err := applySharedLineEdit(d, p)
++	if err != nil || result.Pages[0].Nodes[1].Prop("text") != "editor kept me" || result.Pages[0].Nodes[0].Prop("dividerFixedColor") != "" {
++		t.Fatalf("stale guard changed unrelated content or retained an obsolete style value: %v", err)
++	}
++}
++
++func TestSharedLineProbeDetachingProjectionKeepsOnlyResolvedValues(t *testing.T) {
++	d := load(t, "simple")
++	d.Pages[0].Nodes = []Node{sharedDividerFixture("editorial-rule", "shared-sensitive-name")}
++	d.EditorTray = []HeldSectionContent{{ID: "private-held-fixture", PageID: d.Pages[0].ID, Body: sharedDividerFixture("do-not-export", "shared-sensitive-name")}}
++	before := sharedLineAppearance{"dashed", "3px", "", "#2c3c76"}
++	desired := sharedLineAppearance{"fade", "9px", "", "#253361"}
++	plan, err := planSharedLineEdit(d, "shared-sensitive-name", before, desired)
++	if err != nil {
++		t.Fatal(err)
++	}
++	saved, err := applySharedLineEdit(d, plan)
++	if err != nil {
++		t.Fatal(err)
++	}
++	out := stripDividerStyleReferences(saved.PublishedDesign()).ForWrite()
++	if err := out.Validate(); err != nil {
++		t.Fatalf("resolved export is not an ordinary valid project: %v", err)
++	}
++	rule := out.Pages[0].Nodes[0]
++	if len(out.EditorTray) != 0 || rule.Prop("dividerStyleRef") != "" || rule.Prop("anchor") != "editorial-rule" ||
++		rule.Prop("dividerStyle") != "fade" || rule.Prop("dividerFixedColor") != "#253361" || rule.Prop("dividerTopic") != "true" || out.Schema != 17 {
++		t.Fatalf("published value lost semantics or leaked editor metadata: %+v", rule.Props)
++	}
++	if saved.Pages[0].Nodes[0].Prop("dividerStyleRef") != "shared-sensitive-name" || len(saved.EditorTray) != 1 {
++		t.Fatal("publishing changed stored author data")
++	}
++}
+diff --git a/internal/domain/design/validate.go b/internal/domain/design/validate.go
+index 0694dda..9ac72ba 100644
+--- a/internal/domain/design/validate.go
++++ b/internal/domain/design/validate.go
+@@ -81,8 +81,9 @@ func (d Document) Validate() error {
+ }
+ 
+ type validator struct {
+-	doc    Document
+-	issues []Issue
++	doc             Document
++	issues          []Issue
++	dividerStyleIDs map[string]SharedDividerStyle
+ 	// parent is the type of the node whose children are being checked
+ 	// ("" at the top of a scope).
+ 	parent     NodeType
+@@ -110,6 +111,7 @@ func (v *validator) run() {
+ 	}
+ 	v.tokens()
+ 	v.site()
++	v.sharedDividerStyles()
+ 	v.editorTray()
+ 	v.listStyles()
+ 	v.listStyleDefaults()
+diff --git a/internal/domain/design/vocabulary.go b/internal/domain/design/vocabulary.go
+index 53b8bdc..7bf3dd6 100644
+--- a/internal/domain/design/vocabulary.go
++++ b/internal/domain/design/vocabulary.go
+@@ -175,7 +175,7 @@ var Vocabulary = map[NodeType]Spec{
+ 	NodePublishedPageList: {Props: []string{"pageListLimit", "pageListOrder", "pageListHome", "pageListBadge", "pageListBadgePosition", "pageListEmpty"}},
+ 
+ 	NodeQuote: {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "cite", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
+-	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic", "dividerFixedColor"},
++	NodeSeparator: {Props: []string{"style", "dividerKind", "dividerStyle", "dividerShape", "dividerOrnament", "dividerText", "dividerIcon", "dividerImage", "dividerGap", "dividerAlign", "dividerTopic", "dividerFixedColor", "dividerStyleRef"},
+ 		Allowed: map[string][]string{"style": {"", "wide", "dots", "wave"}, "dividerKind": dividerKinds,
+ 			"dividerStyle": dividerStyles, "dividerShape": dividerShapes, "dividerOrnament": dividerOrnaments,
+ 			"dividerAlign": {"", "start", "center", "end"}, "dividerTopic": {"", "true"}}},
+diff --git a/tests/e2e/e2e_test.go b/tests/e2e/e2e_test.go
+index e901b0d..e8ae9c3 100644
+--- a/tests/e2e/e2e_test.go
++++ b/tests/e2e/e2e_test.go
+@@ -54,7 +54,7 @@ func run(t *testing.T, dir, name string, args ...string) {
+ 
+ const strictBrowserSpec = "e2e/perf-budgets.spec.ts"
+ 
+-var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/legacy-gallery-upgrade.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/grid-picker.spec.ts", "e2e/adaptive-grid.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/visitor-list-published.spec.ts", "e2e/visitor-list-authoring.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/download-pdf.spec.ts", "e2e/published-pages-list.spec.ts", "e2e/rich-list-item.spec.ts"}
++var defaultBrowserSpecs = []string{"e2e/studio.spec.ts", "e2e/command-finder.spec.ts", "e2e/editor-accessibility.spec.ts", "e2e/french-ribbon.spec.ts", "e2e/save-recovery.spec.ts", "e2e/browser-close-recovery.spec.ts", "e2e/interrupted-recovery.spec.ts", "e2e/conflict-recovery.spec.ts", "e2e/webkit-canvas-input.spec.ts", "e2e/file-backstage.spec.ts", "e2e/ribbon-compact.spec.ts", "e2e/ribbon-geometry.spec.ts", "e2e/ribbon-taxonomy.spec.ts", "e2e/ribbon-controls.spec.ts", "e2e/phosphor-pack.spec.ts", "e2e/live-feedback.spec.ts", "e2e/live-preflight.spec.ts", "e2e/canvas-media.spec.ts", "e2e/media-thumbnails.spec.ts", "e2e/large-canvas.spec.ts", "e2e/responsive-images.spec.ts", "e2e/canvas-grid.spec.ts", "e2e/spreadsheet-paste.spec.ts", "e2e/grid-data-conversion.spec.ts", "e2e/footer-flow.spec.ts", "e2e/content-gutters.spec.ts", "e2e/outer-regions.spec.ts", "e2e/outline-navigation.spec.ts", "e2e/workspace-keyboard.spec.ts", "e2e/container-width.spec.ts", "e2e/canvas-actions.spec.ts", "e2e/move-elements.spec.ts", "e2e/duplicate-row.spec.ts", "e2e/measurements.spec.ts", "e2e/element-source.spec.ts", "e2e/element-css.spec.ts", "e2e/website-settings.spec.ts", "e2e/image-caption.spec.ts", "e2e/image-source.spec.ts", "e2e/image-with-text.spec.ts", "e2e/section-library.spec.ts", "e2e/pricing-comparison.spec.ts", "e2e/gallery-layout.spec.ts", "e2e/legacy-gallery-upgrade.spec.ts", "e2e/divider-gallery.spec.ts", "e2e/shared-divider-style.spec.ts", "e2e/grid-picker.spec.ts", "e2e/adaptive-grid.spec.ts", "e2e/grid-span.spec.ts", "e2e/grid-pointer-span.spec.ts", "e2e/grid-follow.spec.ts", "e2e/native-writer-checkpoint.spec.ts", "e2e/faq-mode.spec.ts", "e2e/hero-composition.spec.ts", "e2e/hero-published.spec.ts", "e2e/visitor-list-published.spec.ts", "e2e/visitor-list-authoring.spec.ts", "e2e/expandable-section.spec.ts", "e2e/canvas-writing.spec.ts", "e2e/region-layouts.spec.ts", "e2e/wizard-flow.spec.ts", "e2e/contextual-ribbon.spec.ts", "e2e/hero-patterns.spec.ts", "e2e/template-gallery.spec.ts", "e2e/list-markers.spec.ts", "e2e/list-item-marker.spec.ts", "e2e/feature-list.spec.ts", "e2e/step-list.spec.ts", "e2e/description-list.spec.ts", "e2e/list-columns.spec.ts", "e2e/list-inline.spec.ts", "e2e/list-paste.spec.ts", "e2e/list-sort.spec.ts", "e2e/list-nudge.spec.ts", "e2e/nested-list.spec.ts", "e2e/row-shrink.spec.ts", "e2e/chosen-column-removal.spec.ts", "e2e/adjacent-column.spec.ts", "e2e/adjacent-row.spec.ts", "e2e/column-pair-resize.spec.ts", "e2e/numeric-row-count.spec.ts", "e2e/page-menu.spec.ts", "e2e/page-layout-settings.spec.ts", "e2e/menu-section-links.spec.ts", "e2e/menu-workspace.spec.ts", "e2e/resource-menu.spec.ts", "e2e/download-list.spec.ts", "e2e/download-pdf.spec.ts", "e2e/published-pages-list.spec.ts", "e2e/rich-list-item.spec.ts"}
+ 
+ // Use a fail-closed inventory rather than silently ignoring new scenarios.
+ // Strict budgets have a separate one-worker run; the server suite owns its
+@@ -162,6 +162,7 @@ func TestStudioInBrowser(t *testing.T) {
+ 	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
+ 	mux.HandleFunc("/__e2e__/fade-rule-export/", serveStaticFixtureExport(parent, "fade-rule-thickness", "/__e2e__/fade-rule-export", ""))
+ 	mux.HandleFunc("/__e2e__/fixed-divider-export/", serveStaticFixtureExport(parent, "fixed-divider-colour", "/__e2e__/fixed-divider-export", ""))
++	mux.HandleFunc("/__e2e__/shared-divider-export/", serveStaticFixtureExport(parent, "shared-editorial-rules", "/__e2e__/shared-divider-export", ""))
+ 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
+ 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
+ 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))
+diff --git a/tests/targetcoverage/shared_divider_styles_test.go b/tests/targetcoverage/shared_divider_styles_test.go
+new file mode 100644
+index 0000000..d56f605
+--- /dev/null
++++ b/tests/targetcoverage/shared_divider_styles_test.go
+@@ -0,0 +1,53 @@
++package targetcoverage
++
++import (
++	"bytes"
++	"strings"
++	"testing"
++
++	"studiora/internal/domain/design"
++)
++
++func TestSharedDividerStylePublishedProjectionKeepsNativeMarkupWithoutPrivateKeys(t *testing.T) {
++	for _, target := range registeredTargets(t) {
++		t.Run(target.Info().ID, func(t *testing.T) {
++			src := source(t)
++			src.Design.DividerStyles = []design.SharedDividerStyle{{
++				ID: "private-divider-reference", Name: "PRIVATE AUTHOR CATALOG TITLE",
++				Style: "double", Thickness: "6px", FixedColor: "#2c3c76",
++			}}
++			src.Design.Pages[0].Nodes = []design.Node{{Type: design.NodeSeparator, Props: map[string]string{
++				"dividerKind": "line", "dividerStyle": "double", "dividerFixedColor": "#2c3c76", "borderWidth": "6px",
++				"dividerStyleRef": "private-divider-reference", "anchor": "authored-divider", "dividerTopic": "true",
++			}}}
++			write := src.Design.ForWrite()
++			if err := write.Validate(); err != nil {
++				t.Fatal(err)
++			}
++			guest := write.PublishedDesign()
++			src.Design = &guest
++			result := compile(t, target, src)
++			haveColor := false
++			for name, b := range result.files {
++				for _, needle := range []string{"private-divider-reference", "PRIVATE AUTHOR CATALOG TITLE", "dividerStyleRef", "dividerStyles"} {
++					if bytes.Contains(b, []byte(needle)) {
++						t.Errorf("private value %q escaped in %s", needle, name)
++					}
++				}
++				if bytes.Contains(b, []byte("--divider-fixed-color: #2c3c76")) {
++					haveColor = true
++				}
++			}
++			if target.Info().ID == "drupal" {
++				return
++			}
++			out := compiledPage(t, target, result, src.Slug)
++			if !strings.Contains(out, "authored-divider") || !haveColor {
++				t.Fatal("visible authored anchor or resolved fixed colour was lost")
++			}
++			if isWordPressGridTarget(target.Info().ID) && !strings.Contains(out, "<!-- wp:separator") {
++				t.Fatal("resolved line is no longer a native editable Separator")
++			}
++		})
++	}
++}
