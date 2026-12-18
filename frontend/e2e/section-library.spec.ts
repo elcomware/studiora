@@ -25,11 +25,17 @@ test("previews a real section without saving, then rearranges it without replaci
   await dialog.getByRole("button", { name: "Phone preview", exact: true }).click();
   await expect(preview).toHaveCSS("width", "390px");
   const previewBody = preview.contentFrame().locator("body");
-  const siteBackground = await previewBody.evaluate(el => getComputedStyle(el).backgroundColor);
-  await dialog.getByRole("button", { name: "Original colors", exact: true }).click();
+  const siteStyle = await previewBody.evaluate(el => {
+    const computed = getComputedStyle(el);
+    return { background: computed.backgroundColor, font: computed.fontFamily };
+  });
+  const originalStyle = dialog.getByRole("button", { name: "Original style", exact: true });
+  await originalStyle.press("Enter");
+  await expect(originalStyle).toHaveAttribute("aria-pressed", "true");
   await expect(previewBody).toHaveCSS("background-color", "rgb(245, 242, 237)");
-  await expect(canvas.locator("body")).toHaveCSS("background-color", siteBackground);
-  await expect(dialog.getByRole("button", { name: "Original colors", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(previewBody).toHaveCSS("font-family", /Georgia/);
+  await expect(canvas.locator("body")).toHaveCSS("background-color", siteStyle.background);
+  await expect(canvas.locator("body")).toHaveCSS("font-family", siteStyle.font);
   await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -114,6 +120,14 @@ test("opens the localized section library by keyboard at laptop widths without c
     await expect(preview).toHaveCount(1);
     await expect(preview).toHaveCSS("width", "390px");
     await expect(preview).toHaveAttribute("sandbox", "allow-same-origin");
+    if (width === 1366) {
+      const originalStyle = dialog.getByRole("button", { name: "Style d’origine", exact: true });
+      await originalStyle.press("Enter");
+      await expect(originalStyle).toHaveAttribute("aria-pressed", "true");
+      await expect(preview.contentFrame().locator("body")).toHaveCSS("font-family", /Georgia/);
+      await originalStyle.press("Enter");
+      await expect(originalStyle).toHaveAttribute("aria-pressed", "false");
+    }
     await expect(preview.contentFrame().locator("details")).toHaveCount(3);
     const answers = preview.contentFrame().locator("details");
     await expect(answers.first()).toHaveAttribute("name", /^studiora-faq-/);
