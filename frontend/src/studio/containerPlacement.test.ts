@@ -29,6 +29,17 @@ describe("placing new containers", () => {
     expect(insertContainer(doc, target!, "forged-layout")).toBeNull();
   });
 
+  it("inserts adaptive grids independently of existing fixed grids and authored children", () => {
+    const target = containerPlacement(doc, "page:home/0", "page:home")!;
+    const result = insertContainer(doc, target, "adaptive-grid");
+    expect(result?.path).toBe("page:home/0/1");
+    expect(result && getNode(result.doc, result.path)).toEqual({
+      type: "group", props: { layout: "adaptive-grid", gridMinCardWidth: "240" }, children: [],
+    });
+    expect(getNode(doc, "page:home/0/0")?.type).toBe("heading");
+    expect(getNode(doc, "page:home/0/1")).toBeUndefined();
+  });
+
   it("places a row after another row, never inside its specialized list of cells", () => {
     const target = containerPlacement(doc, "page:home/1", "page:home");
     expect(target).toMatchObject({ into: "page:home", index: 2, relation: "after" });

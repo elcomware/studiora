@@ -356,6 +356,10 @@ func (w *blockWriter) groupWithContent(n design.Node, render func()) {
 			l["justifyContent"] = map[string]string{"start": "left", "center": "center", "end": "right", "space-between": "space-between"}[j]
 		}
 		attrs["layout"] = l
+	case "adaptive-grid":
+		if minWidth, ok := n.AdaptiveGridMin(); ok {
+			attrs["layout"] = map[string]any{"type": "grid", "minimumColumnWidth": fmt.Sprintf("%dpx", minWidth), "autoFit": true}
+		}
 	case "stack", "grid":
 		// In a vertical layout WordPress uses verticalAlignment for the
 		// main axis and justifyContent for the cross axis.
@@ -378,6 +382,9 @@ func (w *blockWriter) groupWithContent(n design.Node, render func()) {
 		classes = append(classes, c)
 	}
 	classesForSection := stylecss.SectionClasses(n)
+	if _, ok := n.AdaptiveGridMin(); ok {
+		classesForSection = join(classesForSection, "studiora-adaptive-grid")
+	}
 	if mode := n.FAQMode(); mode != "" {
 		classesForSection = join(classesForSection, "studiora-faq-"+mode)
 	}

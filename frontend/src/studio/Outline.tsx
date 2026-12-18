@@ -1,3 +1,4 @@
+import { adaptiveGridText } from "./adaptiveGridText";
 import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
 import { isRowStack } from "./structureDescription";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -256,13 +257,14 @@ function OutlineBranch({ nodes, scope, paths, covered, ...props }: BranchProps) 
 function OutlineNode({ node, path, paths, selected, onSelect, renderNodeDetails, dragMove, onMove, onNudge }: Omit<BranchProps, "nodes" | "scope"> & {
   node: DNode; path: string;
 }) {
-  const { text, caption } = useText();
+  const { text, caption, locale } = useText();
   const [choice, setChoice] = useState<{ selection: string; open: boolean }>();
   const covered = coveredGridCells(node);
   const hasChildren = Boolean(node.children?.some((_, index) => !covered?.has(index) && (!paths || paths.has(`${path}/${index}`))));
   const activeDescendant = selected.startsWith(`${path}/`);
   const open = paths ? hasChildren : choice?.selection === selected ? choice.open : activeDescendant || !!choice?.open;
   const kind = node.type === "group" && node.props?.layout === "grid" ? text("containers.addGrid") :
+    node.type === "group" && node.props?.layout === "adaptive-grid" ? adaptiveGridText(locale).title :
     node.type === "group" && node.props?.gridCell === "true" ? text("containers.gridCell") :
       caption(isRowStack(node) ? "Stack of rows" : spec(node.type)?.label ?? node.type);
   const content = nodeContent(node);

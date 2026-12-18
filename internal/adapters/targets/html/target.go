@@ -495,6 +495,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if g := n.Prop("gap"); g != "" {
 			style = append(style, "--gap:"+g)
 		}
+		if minWidth, ok := n.AdaptiveGridMin(); ok {
+			style = append(style, fmt.Sprintf("--studiora-card-min:%dpx", minWidth))
+		}
 		if columns, _, ok := n.GridSize(); ok {
 			style = append(style, fmt.Sprintf("--studiora-grid-columns:%d", columns))
 			m += " data-studiora-grid"

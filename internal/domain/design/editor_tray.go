@@ -59,7 +59,10 @@ const PublishedPageListSchemaVersion = 16
 // FixedDividerColorSchemaVersion protects authored literal divider colours.
 const FixedDividerColorSchemaVersion = 17
 
-const MaxReadableSchemaVersion = FixedDividerColorSchemaVersion
+// AdaptiveGridSchemaVersion protects responsive adaptive card grids.
+const AdaptiveGridSchemaVersion = 18
+
+const MaxReadableSchemaVersion = AdaptiveGridSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -94,7 +97,7 @@ func (d Document) PublishedDesign() Document {
 	d.EditorTray = nil
 	d.ListStyles = nil
 	d.ListStyleDefaults = nil
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -121,16 +124,20 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
-		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
-			found = FixedDividerColorSchemaVersion
+		if n.adaptiveGrid() {
+			found = AdaptiveGridSchemaVersion
 			return true
+		}
+		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
+			found = max(found, FixedDividerColorSchemaVersion)
+			return false
 		}
 		if n.Type == NodePublishedPageList {
 			found = max(found, PublishedPageListSchemaVersion)
 			return false
 		}
 		if found >= PDFDownloadSchemaVersion {
-			// No other public node raises the floor past PDF.
+			// Higher versioned public nodes are handled above.
 			return false
 		}
 		_, rich := n.ListItemDetails()

@@ -7,7 +7,7 @@ import { FeatureListField } from "./FeatureListField";
 import { StepListField } from "./StepListField";
 import { stepListStyle } from "./stepList";
 import { itemMarkerMode } from "./listItemMarker";
-import { GridControls } from "./GridControls";
+import { AdaptiveGridFields, GridControls } from "./GridControls";
 import { gridSizeOf } from "./gridShape";
 import { hasGridPlacement } from "./gridPlacement";
 import type { GridGapGuide } from "./gridGapGuides";
@@ -157,8 +157,9 @@ export default function NodeInspector(props: {
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
   const gridSize = gridSizeOf(node);
+  const adaptive = node.type === "group" && node.props?.layout === "adaptive-grid";
   const inlineActive = allowsInlineList(node) && !!node.props?.listInlineSeparator;
-  const layoutFields = fieldsFor("layout").filter(field => (!gridSize || (field.key !== "layout" && field.key !== "gap")) &&
+  const layoutFields = fieldsFor("layout").filter(field => ((!gridSize && !adaptive) || (field.key !== "layout" && (adaptive || field.key !== "gap"))) &&
     ((!inlineActive && !stepListStyle(node)) || field.key !== "listColumns"));
   const inlineField = node.type === "list" && <InlineListField node={node} active={inlineActive} onChange={(value) => {
     const latest = props.latestDoc();
@@ -483,7 +484,7 @@ export default function NodeInspector(props: {
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {
               layout: <>
-                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || featureField || gridCellOwner) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
+                {(layoutFields.length > 0 || columnControls || widthPresets || inlineField || markerField || featureField || gridCellOwner || adaptive) && <PropertySection title={text("inspector.structure")} icon="columns" summary={text("style.allDevices")}
                   open={props.view.folds.structure ?? true}
                   onOpen={(open) => props.onView({ folds: { structure: open } })}>
                   {widthPresets}
@@ -495,7 +496,16 @@ export default function NodeInspector(props: {
                   {gridCellOwner && <button type="button" aria-haspopup="dialog" onClick={() => setSpanRequest({ grid: gridCellOwner, path: parentPath, anchor: index })}>
                     {text("containers.gridSpanOpen")}
                   </button>}
-                  {node.type === "group" && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
+                  {adaptive && <AdaptiveGridFields key={`${path}:${node.props?.gridMinCardWidth}`}
+                    width={node.props?.gridMinCardWidth ?? ""}
+                    tracks={props.rendered?.path === path ? props.rendered.values.gridTracks ?? "" : ""}
+                    onApply={value => {
+                      const latest = props.latestDoc();
+                      if (latest && getNode(latest, path)?.props?.layout === "adaptive-grid") {
+                        props.onChange(setProp(latest, path, "gridMinCardWidth", value));
+                      }
+                    }} />}
+                  {node.type === "group" && !adaptive && <GridControls key={`${path}:${gridSize?.columns}:${gridSize?.rows}:${node.props?.layout}`}
                     node={node} onChange={next => props.onChange(updateNode(doc, path, () => next))}
                     guidePath={path} guide={props.onGridGapGuide}
                     onConvertData={props.onGridDataConversion ? () => props.onGridDataConversion?.(path) : undefined}

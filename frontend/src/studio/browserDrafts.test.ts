@@ -55,7 +55,7 @@ it("recovers schema 17 with the authored divider colour and leaves newer bytes a
     nodes: [{ type: "separator", props: { dividerKind: "line", dividerFixedColor: "#2c3c76" } }],
   }] };
   writeBrowserDraft(storage, prefix + "current", doc);
-  writeBrowserDraft(storage, prefix + "future", { ...doc, schema: 18 });
+  writeBrowserDraft(storage, prefix + "future", { ...doc, schema: maxReadableDraftSchema + 1 });
   const future = storage.getItem(prefix + "future");
   expect(readBrowserDrafts(storage, prefix).map(draft => [draft.key, draft.doc])).toEqual([[prefix + "current", doc]]);
   expect(storage.getItem(prefix + "future")).toBe(future);

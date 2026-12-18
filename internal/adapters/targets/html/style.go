@@ -90,7 +90,7 @@ body > :not(.skip-link) + *,
 .content > * + *,
 .column > * + *,
 .area > * + * { margin-block-start: var(--block-gap); }
-.group:not(.is-row, .is-stack, .is-grid, .is-wrap) > * + *,
+.group:not(.is-row, .is-stack, .is-grid, .is-adaptive-grid, .is-wrap) > * + *,
 .slide > * + * { margin-block-start: var(--gap); }
 ` + stylecss.OuterStripFlowCSS("body") + `:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
@@ -235,6 +235,9 @@ body > :not(.skip-link) + *,
 }
 `)
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+	if d.UsesAdaptiveGrid() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, adaptiveGridCSS)
+	}
 	if d.UsesSpannedGrid() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, gridPlacementCSS)
 	}
@@ -342,4 +345,13 @@ const gridFollowColumnsCSS = `@supports (grid-template-columns: subgrid) {
     }
   }
 }
+`
+
+const adaptiveGridCSS = `.is-adaptive-grid {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--studiora-card-min)), 1fr));
+  gap: var(--gap, var(--block-gap));
+}
+.is-adaptive-grid > * { min-inline-size: 0; overflow-wrap: anywhere; }
 `

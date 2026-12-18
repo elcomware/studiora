@@ -1,4 +1,4 @@
-# Project format (manifest schema 2, design schemas 1–17)
+# Project format (manifest schema 2, design schemas 1–18)
 
 A Studiora project is a plain folder. The user owns everything outside
 `.studiora/`. Studiora can rebuild `.studiora/`, except the live site's
@@ -123,6 +123,16 @@ at schema 17, an editable document keeps that protection even if the fixed
 colour is removed. Keep an untouched pre-upgrade project copy when testing
 rollback to an older build. Browser recovery leaves newer unreadable draft
 records untouched.
+
+An adaptive card grid is an ordinary Group with `layout: "adaptive-grid"`
+and a canonical whole pixel value `gridMinCardWidth` from 160 to 480 (schema
+18). Its authored children are not fixed cells and keep their source order.
+It does not use a row count, column count, spans or inherited parent tracks.
+Preview and Static HTML calculate columns from the actual available width.
+WordPress and WooCommerce export an editable native Grid Group; older core
+versions may leave empty tracks instead of expanding sparse rows. Drupal's
+theme-only export does not install this grid or its cards. Older documents
+that do not use this layout are not upgraded.
 
 ### Kept design versions
 

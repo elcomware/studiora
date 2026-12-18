@@ -118,6 +118,11 @@ func customCSS(d *design.Document) string {
 	var b strings.Builder
 	t := d.Tokens
 	b.WriteString(layoutCSS(d))
+	if d.UsesAdaptiveGrid() {
+		b.WriteString(`.studiora-adaptive-grid:where(.is-layout-grid) { min-inline-size: 0; overflow-wrap: anywhere; }
+.studiora-adaptive-grid:where(.is-layout-grid) > * { min-inline-size: 0; }
+`)
+	}
 	b.WriteString(stylecss.FooterFlowCSS(".wp-site-blocks", ":is(main, .wp-block-post-content, .with-sidebar)", "var(--wp-admin--admin-bar--height, 0px)"))
 	// WordPress's global root block gap should not detach an optional site strip from its immediate neighbor.
 	b.WriteString(stylecss.OuterStripFlowCSS(":root .wp-site-blocks"))
