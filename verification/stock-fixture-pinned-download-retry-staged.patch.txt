@@ -1,0 +1,170 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ed21136..4f7d522 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -19,6 +19,8 @@ jobs:
+         run: go install github.com/go-task/task/v3/cmd/task@latest
+       - name: Frontend dist (embedded by main.go)
+         run: cd frontend && bun install --frozen-lockfile && bun run build
++      - name: Stock fixture download retry contract
++        run: bash tests/fresh/pinned-plugin-retry-test.sh
+       - name: Fast checks
+         run: task check
+       - name: Desktop binary builds
+diff --git a/tests/fresh/faq-import.sh b/tests/fresh/faq-import.sh
+index 5076c28..c95241a 100644
+--- a/tests/fresh/faq-import.sh
++++ b/tests/fresh/faq-import.sh
+@@ -1,5 +1,5 @@
+ # Sourced only during setup of the disposable stock WordPress FAQ fixture.
+-wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "stock importer did not activate for FAQ fixture"
++install_pinned_fixture_plugin wordpress-importer 0.9.7 || fail "stock importer did not activate for FAQ fixture"
+ dc run --rm -T -v "$STUDIORA_FRESH_FAQ_DIR:/faq:ro" cli wp import /faq/content.xml --authors=skip >/dev/null ||
+   fail "FAQ native content did not import"
+ wp plugin deactivate wordpress-importer >/dev/null
+diff --git a/tests/fresh/locales.sh b/tests/fresh/locales.sh
+index fda7f9e..dee7633 100644
+--- a/tests/fresh/locales.sh
++++ b/tests/fresh/locales.sh
+@@ -4,11 +4,11 @@
+ # markup, not a CSS selector, and refuse visible unprocessed shortcode text.
+ [[ $html != *'<nav class="studiora-language-switcher"'* && $html != *'[studiora_language_switcher'* ]] ||
+   fail "switcher rendered before Polylang was configured"
+-wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "standard importer did not activate"
++install_pinned_fixture_plugin wordpress-importer 0.9.7 || fail "standard importer did not activate"
+ with_locale_files() { dc run --rm -T -v "$STUDIORA_FRESH_LOCALES_DIR:/locales:ro" cli wp "$@"; }
+ with_locale_files import /locales/content.xml --authors=skip --rewrite_urls || fail "native content import failed"
+ wp plugin deactivate wordpress-importer >/dev/null
+-wp plugin install polylang --version=3.9.3 --activate >/dev/null || fail "Polylang Free did not activate"
++install_pinned_fixture_plugin polylang 3.9.3 || fail "Polylang Free did not activate"
+ wp --user=admin eval '
+   foreach (array("en" => "en_US", "fr" => "fr_FR") as $slug => $locale) {
+     $request = new WP_REST_Request("POST", "/pll/v1/languages");
+diff --git a/tests/fresh/pinned-plugin-retry-test.sh b/tests/fresh/pinned-plugin-retry-test.sh
+new file mode 100644
+index 0000000..a1674af
+--- /dev/null
++++ b/tests/fresh/pinned-plugin-retry-test.sh
+@@ -0,0 +1,56 @@
++#!/usr/bin/env bash
++# Offline contract for the stock test helper. No WordPress or network calls.
++set -euo pipefail
++here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
++. "$here/pinned-plugin.sh"
++scratch=$(mktemp -d)
++trap 'rm -rf "$scratch"' EXIT
++
++wp() {
++  printf '%s\n' "$*" >> "$scratch/calls"
++  case "$*" in
++    'plugin install wordpress-importer --version=0.9.7 --activate')
++      count=$(grep -c '^plugin install ' "$scratch/calls")
++      if [[ "$mode" = transient && "$count" = 1 ]] || [[ "$mode" = persistent ]]; then
++        printf 'Warning: Download failed. "Bad Gateway"\n' >&2
++        return 1
++      elif [[ "$mode" = http502 && "$count" = 1 ]]; then
++        printf "Error: The requested version was not found (HTTP code 502).\n" >&2
++        return 1
++      elif [[ "$mode" = missing ]]; then
++        printf "Error: The requested version was not found (HTTP code 404).\n" >&2
++        return 1
++      elif [[ "$mode" = ambiguous ]]; then
++        printf 'Error: WordPress build refused activation, arbitrary 502 text.\n' >&2
++        return 1
++      fi
++      ;;
++    'plugin get wordpress-importer --field=version')
++      if [[ "$mode" == wrong ]]; then printf '0.8.1\n'; else printf '0.9.7\n'; fi
++      ;;
++    'plugin is-active wordpress-importer')
++      [[ "$mode" != inactive ]]
++      ;;
++    *) return 2 ;;
++  esac
++}
++
++sleep() { printf '%s\n' "$*" >> "$scratch/sleeps"; }
++check() {
++  mode=$1
++  local wanted=$2 installs=$3 sleeps=$4 rc=0
++  : > "$scratch/calls"; : > "$scratch/sleeps"
++  install_pinned_fixture_plugin wordpress-importer 0.9.7 >"$scratch/out" 2>&1 || rc=$?
++  [[ "$wanted" = "$rc" ]]
++  [[ $(grep -c '^plugin install ' "$scratch/calls") = "$installs" ]]
++  [[ $(wc -l <"$scratch/sleeps") -eq "$sleeps" ]]
++  printf 'PASS %s\n' "$mode"
++}
++check healthy 0 1 0
++check transient 0 2 1
++check http502 0 2 1
++check persistent 1 3 2
++check missing 1 1 0
++check ambiguous 1 1 0
++check wrong 1 1 0
++check inactive 1 1 0
+diff --git a/tests/fresh/pinned-plugin.sh b/tests/fresh/pinned-plugin.sh
+new file mode 100644
+index 0000000..41acb0e
+--- /dev/null
++++ b/tests/fresh/pinned-plugin.sh
+@@ -0,0 +1,29 @@
++#!/usr/bin/env bash
++# Sourced by verify.sh. Only retry documented upstream download failures;
++# never relax activation, the pinned version, or downstream assertions.
++install_pinned_fixture_plugin() {
++  local slug=$1 version=$2 attempt output status actual
++  if ! [[ "$slug" =~ ^[a-z0-9-]+$ && "$version" =~ ^[0-9]+([.][0-9]+)+$ ]]; then
++    printf 'Invalid stock fixture plugin or version.\n' >&2
++    return 1
++  fi
++  for attempt in 1 2 3; do
++    if output=$(wp plugin install "$slug" --version="$version" --activate 2>&1); then
++      if actual=$(wp plugin get "$slug" --field=version) &&
++          [[ "$actual" = "$version" ]] && wp plugin is-active "$slug"; then
++        return 0
++      fi
++      printf 'Stock fixture %s must be active at version %s.\n' "$slug" "$version" >&2
++      return 1
++    else
++      status=$?
++    fi
++    printf '%s\n' "$output" >&2
++    if (( attempt == 3 )) ||
++       ! LC_ALL=C grep -Eq '^((Error|Warning): .*[(]HTTP code (429|500|502|503|504)[)]|Warning: Download failed[.] "(Bad Gateway|Service Unavailable|Gateway Timeout|Too Many Requests|Internal Server Error)")([.]|$)' <<<"$output"; then
++      return "$status"
++    fi
++    printf 'Stock fixture %s@%s upstream download failed (attempt %d/3); retrying.\n' "$slug" "$version" "$attempt" >&2
++    sleep "$(( attempt * 2 ))"
++  done
++}
+diff --git a/tests/fresh/verify.sh b/tests/fresh/verify.sh
+index 6bca851..32cecaf 100755
+--- a/tests/fresh/verify.sh
++++ b/tests/fresh/verify.sh
+@@ -15,6 +15,8 @@ project="studiora-fresh-$$"
+ export STUDIORA_EXPORT_ZIP="$zip" STUDIORA_PLUGIN_DIR="$plugin" STUDIORA_FRESH_PORT="$port"
+ dc() { docker compose -p "$project" -f "$here/compose.yml" "$@"; }
+ wp() { dc run --rm -T cli wp "$@"; }
++# shellcheck source=./pinned-plugin.sh
++. "$here/pinned-plugin.sh"
+ cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; }
+ trap cleanup EXIT
+ 
+@@ -44,7 +46,7 @@ fi
+ if [[ ${STUDIORA_FRESH_WOOCOMMERCE:-0} = 1 || ${STUDIORA_FRESH_FAQ_WOO:-0} = 1 ]]; then
+   # Templates intentionally contain WooCommerce blocks. Register them
+   # before the standard template-vocabulary check below.
+-  wp plugin install woocommerce --version=11.3.2 --activate >/dev/null ||
++  install_pinned_fixture_plugin woocommerce 11.3.2 ||
+     fail "pinned WooCommerce did not install"
+ fi
+ 
+@@ -200,7 +202,7 @@ if [[ -n ${STUDIORA_FRESH_FAQ_DIR:-} ]]; then
+   source "$here/faq.sh"
+ fi
+ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
+-  wp plugin install wordpress-importer --version=0.9.7 --activate >/dev/null || fail "standard WordPress Importer did not activate"
++  install_pinned_fixture_plugin wordpress-importer 0.9.7 || fail "standard WordPress Importer did not activate"
+   front_before=$(wp option get show_on_front)
+   dc run --rm -T -v "$STUDIORA_FRESH_CONTENT_DIR:/content:ro" cli wp import /content/content.xml \
+     --authors=skip --rewrite_urls --source-dir=/content/media || fail "portable WXR import failed"
