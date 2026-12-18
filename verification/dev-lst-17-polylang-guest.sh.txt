@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export HOME=/tmp/st1140-wp/home npm_config_cache=/tmp/st1140-wp/cache
+cd /tmp/st1140-wp/npm
+PORT=9624
+./node_modules/.bin/wp-playground-cli server --verbosity=debug --wp=7.2 --php=8.4 --workers=2 --port="$PORT" --site-url="http://127.0.0.1:$PORT" --mount=/tmp/st1140-wp/locale-fixture:/fixture --blueprint=/tmp/st1140-wp/locale-fixture/blueprint.json >/tmp/st1140-wp/locale-server.log 2>&1 &
+p=$!; trap 'kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true' EXIT
+for i in $(seq 1 82); do
+ http=$(curl --noproxy '*' --max-time 2 -sSL -w '%{http_code}' -H 'Cookie: playground_auto_login_already_happened=1' "http://127.0.0.1:$PORT/fr/fr-route-source/" -o /tmp/st1140-wp/locale-source.html 2>/dev/null || :)
+ if [[ "$http" == "200" ]] && grep -q "Ouvrir le guide" /tmp/st1140-wp/locale-source.html; then break; fi
+ if ! kill -0 "$p" 2>/dev/null; then tail -45 /tmp/st1140-wp/locale-server.log; exit 4; fi
+ sleep 1
+done
+python3 - <<'PY'
+import json,http.client
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+class Link(HTMLParser):
+ def __init__(self):
+  super().__init__(); self.links=[]
+ def handle_starttag(self,tag,attrs):
+  d=dict(attrs)
+  if tag=="a" and "wp-block-button__link" in d.get("class",""): self.links.append(d.get("href",""))
+x=Link(); x.feed(open("/tmp/st1140-wp/locale-source.html").read())
+link,=x.links
+w=json.load(open("/tmp/st1140-wp/locale-fixture/localized-witness.json"))
+assert link==w["authored_old_link"]
+def guest(u):
+ p=urlsplit(u);assert p.hostname=="127.0.0.1" and p.port==9624
+ c=http.client.HTTPConnection(p.hostname,p.port,timeout=12)
+ try:
+  c.request("GET",p.path,headers={"Cookie":"playground_auto_login_already_happened=1"})
+  r=c.getresponse();return r.status,r.getheader("Location"),r.read().decode()
+ finally: c.close()
+old,redir,body=guest(link)
+new,_,target=guest(w["installed_link"])
+assert new==200 and "Contenu exact de la fiche française" in target and 'lang="fr-FR"' in target
+w.update(authored_guest_status=old,authored_guest_location=redir,resolved_guest_status=new,
+         authored_guest_contains_intended_body="Contenu exact de la fiche française" in body)
+with open("/tmp/st1140-wp/locale-guest-witness.json","w") as out:json.dump(w,out,ensure_ascii=False,indent=2)
+print(json.dumps(w,ensure_ascii=False))
+PY

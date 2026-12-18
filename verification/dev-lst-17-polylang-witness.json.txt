@@ -1,0 +1,13 @@
+{
+  "wordpress": "7.2",
+  "php": "8.4.28",
+  "source": "http://127.0.0.1:9624/fr/fr-route-source/",
+  "installed_link": "http://127.0.0.1:9624/fr/fr-route-guide/",
+  "authored_old_link": "http://127.0.0.1:9624/fr-route-guide/",
+  "has_exact_identity": true,
+  "language": "fr",
+  "authored_guest_status": 301,
+  "authored_guest_location": "http://127.0.0.1:9624/fr/fr-route-guide/",
+  "resolved_guest_status": 200,
+  "authored_guest_contains_intended_body": false
+}
