@@ -56,7 +56,10 @@ const ListStyleDefaultSchemaVersion = 15
 // PublishedPageListSchemaVersion protects active collection nodes.
 const PublishedPageListSchemaVersion = 16
 
-const MaxReadableSchemaVersion = PublishedPageListSchemaVersion
+// FixedDividerColorSchemaVersion protects authored literal divider colours.
+const FixedDividerColorSchemaVersion = 17
+
+const MaxReadableSchemaVersion = FixedDividerColorSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -91,7 +94,7 @@ func (d Document) PublishedDesign() Document {
 	d.EditorTray = nil
 	d.ListStyles = nil
 	d.ListStyleDefaults = nil
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -118,9 +121,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
-		if n.Type == NodePublishedPageList {
-			found = PublishedPageListSchemaVersion
+		if n.Type == NodeSeparator && n.Prop("dividerFixedColor") != "" {
+			found = FixedDividerColorSchemaVersion
 			return true
+		}
+		if n.Type == NodePublishedPageList {
+			found = max(found, PublishedPageListSchemaVersion)
+			return false
 		}
 		if found >= PDFDownloadSchemaVersion {
 			// No other public node raises the floor past PDF.

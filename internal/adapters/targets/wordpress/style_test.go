@@ -310,3 +310,33 @@ func TestAuthoredColumnRowsOverruleNativeAlignmentOnlyWhenExplicit(t *testing.T)
 		t.Error("unset rows should keep stock WordPress alignment")
 	}
 }
+
+func TestFixedDividerColorCompilesWithEditableNativeSeparator(t *testing.T) {
+	src := liveSource(t, "site", false)
+	n := design.Node{Type: design.NodeSeparator, Props: map[string]string{
+		"dividerKind": "line", "dividerStyle": "double", "dividerFixedColor": "#2c3c76", "anchor": "fixed-rule",
+	}}
+	src.Design.Pages[0].Nodes = append(src.Design.Pages[0].Nodes, n)
+	saved := src.Design.ForWrite()
+	src.Design = &saved
+	bundles, err := (Target{}).Compile(src)
+	if err != nil || len(bundles) < 2 {
+		t.Fatalf("portable output %v", err)
+	}
+	content := string(bundles[1].Files[ContentRoot(src.Slug)+"/content.xml"])
+	styleClass := stylecss.Class(n)
+	if !strings.Contains(content, `<!-- wp:separator {"anchor":"fixed-rule","className":"studiora-divider divider-style-double divider-align-center `+styleClass+`"} -->`) {
+		t.Fatal("fixed rule was not a native separator with the authored style class")
+	}
+	var theme struct {
+		Styles struct {
+			CSS string `json:"css"`
+		} `json:"styles"`
+	}
+	if err := json.Unmarshal(bundles[0].Files[src.Slug+"/theme.json"], &theme); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(theme.Styles.CSS, `.`+styleClass+` { --divider-fixed-color: #2c3c76; }`) {
+		t.Fatal("fixed rule did not receive its scoped literal in theme styles")
+	}
+}

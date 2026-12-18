@@ -44,7 +44,7 @@ func Styled(key string) bool {
 	if _, ok := design.StyleProps[base]; ok {
 		return true
 	}
-	return base == "alignItems" || base == "alignSelf" || dev != "" && slices.Contains(design.ResponsiveContentProps, base)
+	return base == "dividerFixedColor" && dev == "" || base == "alignItems" || base == "alignSelf" || dev != "" && slices.Contains(design.ResponsiveContentProps, base)
 }
 
 // Class is the class carrying n's style, or "" when it has none.
@@ -150,6 +150,10 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			continue
 		}
 		switch k {
+		case "dividerFixedColor":
+			if nt == design.NodeSeparator && design.ValidDividerColor(v) {
+				out = append(out, "--divider-fixed-color: "+v)
+			}
 		case "hidden", "alignItems":
 			// Cross alignment is applied after any layout defaults below.
 		case "alignSelf":

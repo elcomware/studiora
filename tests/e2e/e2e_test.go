@@ -161,6 +161,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
 	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
 	mux.HandleFunc("/__e2e__/fade-rule-export/", serveStaticFixtureExport(parent, "fade-rule-thickness", "/__e2e__/fade-rule-export", ""))
+	mux.HandleFunc("/__e2e__/fixed-divider-export/", serveStaticFixtureExport(parent, "fixed-divider-colour", "/__e2e__/fixed-divider-export", ""))
 	mux.HandleFunc("/__e2e__/gallery-export/", serveGalleryArchive(parent))
 	mux.HandleFunc("/__e2e__/menu-art/", serveMenuArtworkExport(parent))
 	mux.Handle("/", svc.Handler(http.FileServer(http.Dir(filepath.Join(frontend, "dist-e2e")))))

@@ -8,6 +8,9 @@ import type { DNode, Doc, Props } from "./doc";
 import "../../../internal/adapters/targets/stylecss/divider.css";
 import "./divider-gallery.css";
 
+const fixedColour = /^#[0-9a-f]{6}$/i;
+const fixedChoice = "@fixed";
+
 type PropsForGallery = { doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean };
 const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
 
@@ -18,7 +21,8 @@ function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc
     (doc.tokens.colors ?? []).find(c => c.slug === slug)?.value || fallback;
   const surface = palette(doc.tokens.base.background, "#fff");
   const ink = palette(doc.tokens.base.text, "#181c22");
-  const tone = palette(props.color || props.borderColor, dark ? surface : ink);
+  const literal = props.dividerFixedColor || "";
+  const tone = fixedColour.test(literal) ? literal : palette(props.color || props.borderColor, dark ? surface : ink);
   const kind = props.dividerKind ?? "";
   const style = kind === "shape" || kind === "decorative" ? kind : props.dividerStyle || "solid";
   const length = props.boxWidth && cssLength.test(props.boxWidth) ? props.boxWidth : undefined;
@@ -77,11 +81,13 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
     <label className="section-library-category"><span>{label}</span>
       <input value={props[key] || ""} placeholder={placeholder} maxLength={key === "dividerText" ? 90 : undefined} onChange={event => set(key,event.target.value)} />
     </label>;
+  const fixed = props.dividerFixedColor !== undefined;
+  const badColour = fixed && !fixedColour.test(props.dividerFixedColor || "");
   const asCaption = props.dividerKind === "text" || props.dividerKind === "icon" || props.dividerKind === "image";
   const spacing = doc.tokens.spacing ?? [];
   const badLength = ["boxWidth","borderWidth","height","boxHeight","boxHeight@desktop","boxHeight@tablet","boxHeight@mobile"].some(key => props[key] && !cssLength.test(props[key])) ||
     ["dividerGap","dividerSpace","dividerSpaceTablet","dividerSpaceMobile"].some(key => props[key] && !cssLength.test(props[key]) && !spacing.some(token => token.slug === props[key]));
-  const incomplete = badLength || (props.dividerKind === "text" && !(props.dividerText || "").trim()) ||
+  const incomplete = badLength || badColour || (props.dividerKind === "text" && !(props.dividerText || "").trim()) ||
     (showImage && !rasterImages.some(asset => assetRef(asset.name) === props.dividerImage));
   return <section className="divider-gallery">
     <div className="divider-gallery-filter">
@@ -151,11 +157,22 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
             </select>
           </label>
           <label className="section-library-category"><span>{text("dividers.color")}</span>
-            <select value={props.color || ""} onChange={event => set("color",event.target.value)}>
+            <select value={fixed ? fixedChoice : props.color || ""} onChange={event => {
+              const colour = event.target.value;
+              setEdits(old => colour === fixedChoice
+                ? {...old,color:undefined,dividerFixedColor:doc.tokens.colors?.find(c => c.slug === (props.color || doc.tokens.base.text))?.value || "#243347"}
+                : {...old,color:colour,dividerFixedColor:undefined});
+            }}>
               <option value="">{text("dividers.siteColor")}</option>
+              {props.dividerKind === "line" && <option value={fixedChoice}>{french ? "Couleur fixe" : "Fixed colour"}</option>}
               {(doc.tokens.colors ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name || c.slug}</option>)}
             </select>
           </label>
+          {fixed && <label className="section-library-category">
+            <span>{french ? "Couleur hexadécimale" : "Hex colour"}</span>
+            <input value={props.dividerFixedColor || ""} placeholder="#243347"
+              aria-invalid={badColour || undefined} onChange={event => set("dividerFixedColor",event.target.value)} />
+          </label>}
           {asCaption && <>
             {props.dividerKind === "text" && field(text("dividers.label"),"dividerText")}
             {field(text("dividers.gap"),"dividerGap","0.75rem")}
@@ -175,6 +192,7 @@ export default function DividerGallery({ doc, existing, onApply }: PropsForGalle
       </div>
     </div>}
     {badLength && <p role="status">{text("dividers.invalidLength")}</p>}
+    {badColour && <p role="status">{french ? "Saisissez six chiffres hexadécimaux après #." : "Enter six hexadecimal digits after #."}</p>}
     {failed && <p role="alert">{text("dividers.changed")}</p>}
     <ToolDraftActions>
       <button className="primary" type="button" disabled={!draft || incomplete}

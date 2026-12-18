@@ -535,3 +535,76 @@ test("a fading divider respects authored thickness in its draft and exported lin
     await context.close();
   }
 });
+
+test("keeps a fixed divider line colour separate from a changed palette", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({width:1366,height:900});
+  await page.goto("/");
+  await createProject(page, "Fixed divider colour");
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((h,c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design } = await call("LoadWorkspace", dir);
+  design.tokens.colors.push({slug:"divider-linked-proof",name:"Linked test colour",value:"#247651"});
+  design.pages[0].nodes.push({type:"separator",props:{dividerKind:"line",dividerStyle:"dashed",color:"divider-linked-proof",anchor:"divider-linked-proof"}});
+  expect((await call("SaveDesign",dir,design)).saved).toBe(true);
+  await page.reload();
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const linked = canvas.locator("#divider-linked-proof");
+  await expect(linked).toHaveCSS("border-top-color","rgb(36, 118, 81)");
+  const open = async () => {
+    await page.getByRole("tab",{name:"Elements",exact:true}).click();
+    await page.locator('[data-command="divider-gallery"]').press("Enter");
+    const picker=page.getByRole("dialog",{name:"Dividers gallery",exact:true});
+    await picker.getByRole("combobox",{name:"Divider family",exact:true}).selectOption("lines");
+    await picker.getByRole("button",{name:"Double rule",exact:true}).press("Enter");
+    await picker.getByRole("combobox",{name:"Colour",exact:true}).selectOption({label:"Fixed colour"});
+    return picker;
+  };
+  const old = (await call("LoadWorkspace",dir)).design.revision;
+  let picker = await open();
+  await picker.getByRole("textbox",{name:"Hex colour",exact:true}).fill("#2c3c76");
+  await expect(picker.locator('[data-divider-preview="light"] hr')).toHaveCSS("border-top-color","rgb(44, 60, 118)");
+  await page.keyboard.press("Escape");
+  expect((await call("LoadWorkspace",dir)).design.revision).toBe(old);
+  picker = await open();
+  const hex = picker.getByRole("textbox",{name:"Hex colour",exact:true});
+  const insert=picker.getByRole("button",{name:"Insert divider",exact:true});
+  await hex.fill("#abc");
+  await expect(insert).toBeDisabled();
+  await hex.fill("#2c3c76");
+  await insert.press("Enter");
+  await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
+  const fixed = canvas.locator('hr[data-divider-style="double"]');
+  await expect(fixed).toHaveCSS("border-top-color","rgb(44, 60, 118)");
+  const changed = (await call("LoadWorkspace",dir)).design;
+  expect(changed.schema).toBe(17);
+  expect(changed.pages[0].nodes.some(n => n.props?.dividerFixedColor==="#2c3c76")).toBe(true);
+  changed.tokens.colors.find(c => c.slug==="divider-linked-proof").value="#b44c36";
+  expect((await call("SaveDesign",dir,changed)).saved).toBe(true);
+  await page.reload();
+  await expect(linked).toHaveCSS("border-top-color","rgb(180, 76, 54)");
+  await expect(fixed).toHaveCSS("border-top-color","rgb(44, 60, 118)");
+
+  await page.getByRole("button",{name:"File",exact:true}).click();
+  await page.getByRole("menuitem",{name:/^Export…/}).click();
+  const exported = page.getByRole("dialog",{name:"Export as…",exact:true});
+  await exported.getByRole("radio",{name:/^Static HTML/}).check();
+  await exported.getByRole("button",{name:"Export",exact:true}).click();
+  await expect(exported.locator("code",{hasText:"fixed-divider-colour-html-site-0.1.0.zip"})).toBeVisible();
+  const guest = await browser.newContext({baseURL,javaScriptEnabled:false});
+  try {
+    const visitor = await guest.newPage();
+    for (const width of [390,1280]) {
+      await visitor.setViewportSize({width,height:850});
+      await visitor.goto("/__e2e__/fixed-divider-export/");
+      await expect(visitor.locator("#divider-linked-proof")).toHaveCSS("border-top-color","rgb(180, 76, 54)");
+      await expect(visitor.locator('hr[data-divider-style="double"]')).toHaveCSS("border-top-color","rgb(44, 60, 118)");
+    }
+    await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
+  } finally { await guest.close(); }
+});
