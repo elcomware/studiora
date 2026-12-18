@@ -1,0 +1,7 @@
+.studiora-billing-controls { margin-block: 0 1rem; padding: .5rem .75rem; }
+.studiora-billing-controls label { display: inline-flex; align-items: baseline; margin-inline-end: 1rem; }
+@media screen {
+  [data-studiora-billing-choice="monthly"] > table > tbody > tr[data-studiora-billing-period="yearly"],
+  [data-studiora-billing-choice="yearly"] > table > tbody > tr[data-studiora-billing-period="monthly"] { display: none; }
+}
+@media print { .studiora-billing-controls { display: none; } }

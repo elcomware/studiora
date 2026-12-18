@@ -177,24 +177,25 @@ func assetStylesheet(d *design.Document) string {
 // each only when the design needs it.
 // themeFeatures are the design features functions.php must load.
 type themeFeatures struct {
-	CSS         bool // studiora-assets.css (ADR 0014)
-	Slideshow   bool // studiora-slideshow.js (ADR 0013)
-	Consent     bool // studiora-consent.js (S6b)
-	Anchors     bool // fallback anchors for dynamic blocks
-	Breadcrumbs bool
-	Locales     bool // optional Polylang language switcher
-	SEO         bool // native page metadata and sitemap integration
-	FAQ         bool // native Details mode and public structured data
-	VisitorList bool
-	ToTop       bool // the back-to-top button (R2), printed in the footer
-	Site        siteThemeFiles
-	Videos      themeVideos
-	ImageHooks  string
-	PhoneScroll bool
+	CSS            bool // studiora-assets.css (ADR 0014)
+	Slideshow      bool // studiora-slideshow.js (ADR 0013)
+	Consent        bool // studiora-consent.js (S6b)
+	Anchors        bool // fallback anchors for dynamic blocks
+	Breadcrumbs    bool
+	Locales        bool // optional Polylang language switcher
+	SEO            bool // native page metadata and sitemap integration
+	FAQ            bool // native Details mode and public structured data
+	VisitorList    bool
+	PricingBilling bool
+	ToTop          bool // the back-to-top button (R2), printed in the footer
+	Site           siteThemeFiles
+	Videos         themeVideos
+	ImageHooks     string
+	PhoneScroll    bool
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.PricingBilling || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -206,7 +207,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Slideshow || f.Consent {
+	if f.CSS || f.Slideshow || f.Consent || f.PricingBilling {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
@@ -216,6 +217,10 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		}
 		if f.Consent {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-consent', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, consent.Script, version)
+		}
+		if f.PricingBilling {
+			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-pricing-billing', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, pricingBillingStyle, version)
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-pricing-billing', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, pricingBillingScript, version)
 		}
 		b.WriteString("} );\n")
 	}

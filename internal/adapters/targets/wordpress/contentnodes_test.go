@@ -185,7 +185,7 @@ func TestSectionPricingUsesEditableCoreTableWithTwoPeriods(t *testing.T) {
 	b := compileStarterTheme(t, d)
 	html := string(b.Files[b.Root+"/templates/"+d.Templates[0].ID+".html"])
 	checkBlocks(t, "editable pricing", html)
-	for _, want := range []string{`<!-- wp:table {"hasFixedLayout":false}`, `Plus (Recommended)`, `<th scope="row">Monthly</th><td>10 €</td><td>Not specified</td>`, `<th scope="row">Yearly</th><td>100 €</td><td>Not specified</td>`, `<th scope="row">Support &amp; advice</th><td>Not included</td><td>Included</td>`} {
+	for _, want := range []string{`<!-- wp:table {"className":"studiora-billing-`, `"hasFixedLayout":false}`, `Plus (Recommended)`, `<th scope="row">Monthly</th><td>10 €</td><td>Not specified</td>`, `<th scope="row">Yearly</th><td>100 €</td><td>Not specified</td>`, `<th scope="row">Support &amp; advice</th><td>Not included</td><td>Included</td>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("native pricing missing %q", want)
 		}

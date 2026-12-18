@@ -236,9 +236,15 @@ func (w *blockWriter) icon(n design.Node) {
 	render(w, design.IconSVG(name, label))
 }
 
-func (w *blockWriter) table(n design.Node) {
+func (w *blockWriter) table(n design.Node) { w.tableWithClass(n, "") }
+
+func (w *blockWriter) tableWithClass(n design.Node, extra string) {
 	attrs := map[string]any{"hasFixedLayout": false}
-	class := join("wp-block-table", classed(n, attrs))
+	classes := strings.TrimSpace(join(classed(n, attrs), extra))
+	if classes != "" {
+		attrs["className"] = classes
+	}
+	class := join("wp-block-table", classes)
 	id := blockAnchor(n.Prop("anchor"), attrs)
 	w.open("table", attrs)
 	w.raw(`<figure class="` + class + `"` + id + `><table>`)

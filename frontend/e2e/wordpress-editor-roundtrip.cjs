@@ -417,9 +417,43 @@ assert.match(postID, /^\d+$/);
         }), ["column", "24px", 24, "Nested native title", price]);
       }
     };
+    async function assertBillingChoice(expectedYearly) {
+      const pricing = visitor.locator("#fresh-pricing-comparison");
+      const monthly = pricing.getByRole("radio", { name: "Monthly rates", exact: true });
+      const yearly = pricing.getByRole("radio", { name: "Yearly rates", exact: true });
+      const monthRow = pricing.locator('[data-studiora-billing-period="monthly"]');
+      const yearRow = pricing.locator('[data-studiora-billing-period="yearly"]');
+      await monthly.waitFor({ state: "visible" });
+      assert.equal(await monthly.isChecked(), true);
+      assert.equal(await monthRow.isVisible(), true);
+      assert.equal(await yearRow.isVisible(), false);
+      await monthly.focus();
+      await visitor.keyboard.press("ArrowRight");
+      assert.equal(await yearly.isChecked(), true);
+      assert.equal(await yearRow.isVisible(), true);
+      assert.equal(await monthRow.isVisible(), false);
+      assert.match(await yearRow.textContent(), new RegExp(expectedYearly));
+      assert.equal(await pricing.getByText("Shared fixture storage", { exact: true }).isVisible(), true);
+      await visitor.emulateMedia({ media: "print" });
+      assert.equal(await monthRow.isVisible(), true);
+      assert.equal(await yearRow.isVisible(), true);
+      assert.equal(await pricing.locator(".studiora-billing-controls").isVisible(), false);
+      await visitor.emulateMedia({ media: "screen" });
+    }
     // The importer installs this page as the homepage. Check that canonical
     // route so literal fragments and imported root-relative links are equivalent.
     await visitor.goto(new URL("/", baseURL).href);
+    await assertBillingChoice("100 €");
+    const scriptless = await browser.newPage({ javaScriptEnabled: false });
+    try {
+      await scriptless.goto(new URL("/", baseURL).href);
+      const price = scriptless.locator("#fresh-pricing-comparison");
+      assert.equal(await price.getByText("Monthly rates", { exact: true }).isVisible(), true);
+      assert.equal(await price.getByText("Yearly rates", { exact: true }).isVisible(), true);
+      assert.equal(await price.getByRole("radio").count(), 0);
+    } finally {
+      await scriptless.close();
+    }
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();
@@ -1107,6 +1141,8 @@ assert.match(postID, /^\d+$/);
       pricing: { valid: true, monthly: "10 €", yearly: "110 €", feature: "Shared fixture storage", included: "Included" },
     });
     await visitor.reload();
+    await assertBillingChoice("110 €");
+    console.log("Stock WordPress kept keyboard billing choices, both scriptless and printed periods, and the changed native Table price after editor save and reopen.");
     await assertMarkerAppearance();
     await assertBehindTreatments();
     await assertOpticalMarker();

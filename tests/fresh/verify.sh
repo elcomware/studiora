@@ -268,6 +268,7 @@ if [[ -n ${STUDIORA_FRESH_CONTENT_DIR:-} ]]; then
      $imported == *'Hero second feature'* && $imported == *'studiora-slideshow.js'* ]] ||
     fail "imported hero compositions lost their native form or slideshow"
   [[ $imported == *'id="fresh-pricing-comparison"'* && $imported == *'Compare fixture plans'* &&
+     $imported == *'studiora-pricing-billing.js'* && $imported == *'studiora-pricing-billing.css'* &&
      $imported == *'<th scope="row">Monthly rates</th><td>10 €</td><td>20 €</td>'* &&
      $imported == *'<th scope="row">Yearly rates</th><td>100 €</td><td>200 €</td>'* &&
      $imported == *'<th scope="row">Shared fixture storage</th><td>Not included</td><td>Included</td>'* ]] ||

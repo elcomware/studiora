@@ -132,7 +132,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				}
 				if _, ok := n.Pricing(); ok {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback",
-						Message: "Monthly and yearly prices are two labelled rows in an editable WordPress Table block; the billing switch is not exported."})
+						Message: "Monthly and yearly prices remain editable native Table rows. The theme adds visitor billing choices when both uniquely labelled rows survive editing; otherwise both remain visible."})
 				}
 				if n.Type == design.NodeLanguageSwitcher {
 					out = append(out, design.Issue{Path: np, Message: "The language-switcher renders on the live site once Polylang has linked published translations."})
@@ -306,6 +306,14 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
 		VisitorList: usesNode(d, func(n design.Node) bool { _, active := n.VisitorListOptions(); return active }),
+		PricingBilling: usesNode(d, func(n design.Node) bool {
+			p, active := n.Pricing()
+			return active && nativePricingBillingClass(p) != ""
+		}),
+	}
+	if f.PricingBilling {
+		put(pricingBillingScript, pricingBillingJS)
+		put(pricingBillingStyle, pricingBillingCSS)
 	}
 	if f.FAQ {
 		put("studiora-faq.php", faqView)
