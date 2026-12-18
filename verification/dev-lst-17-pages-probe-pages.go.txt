@@ -1,0 +1,118 @@
+package collectionprobe
+
+import (
+	"errors"
+	"sort"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+const MaxRows = 24
+
+type Query struct {
+	Language      string
+	Order         string
+	Limit         int
+	IncludeHome   bool
+	ExcludePageID string
+}
+
+type Row struct {
+	PageID string
+	Title  string
+}
+
+var errQuery = errors.New("invalid published-page collection query")
+
+// PublishedPages is a read-only bounded proof, not the shipped collection
+// model. Links remain PageIDs, resolved by each actual adapter.
+func PublishedPages(d design.Document, q Query) ([]Row, error) {
+	if q.Limit < 1 || q.Limit > MaxRows {
+		return nil, errQuery
+	}
+	if q.Order != "" && q.Order != "project" && q.Order != "title" {
+		return nil, errQuery
+	}
+	if q.ExcludePageID != "" {
+		if _, ok := d.Page(q.ExcludePageID); !ok {
+			return nil, errQuery
+		}
+	}
+	locale := d.DefaultContentLanguage()
+	if q.Language != "" && !strings.EqualFold(locale, q.Language) {
+		found := false
+		if d.Site != nil {
+			for _, l := range d.Site.Locales {
+				if strings.EqualFold(l.Tag, q.Language) {
+					locale, found = l.Tag, true
+					break
+				}
+			}
+		}
+		if !found {
+			return nil, errQuery
+		}
+	}
+	homeIDs := make(map[string]bool)
+	if !q.IncludeHome {
+		for _, p := range d.Pages {
+			if p.Home {
+				homeIDs[p.ID] = true
+			}
+		}
+	}
+	if q.Order != "title" {
+		out := make([]Row, 0, q.Limit)
+		for _, p := range d.Pages {
+			if row, ok := eligible(d, q, p, locale, homeIDs); ok {
+				out = append(out, row)
+				if len(out) == q.Limit {
+					break
+				}
+			}
+		}
+		return out, nil
+	}
+	// Retain at most the requested limit while scanning; inserting after equal
+	// keys preserves project order without collecting or sorting all rows.
+	type keyed struct {
+		row Row
+		key string
+	}
+	ordered := make([]keyed, 0, q.Limit+1)
+	for _, p := range d.Pages {
+		row, ok := eligible(d, q, p, locale, homeIDs)
+		if !ok {
+			continue
+		}
+		key := strings.ToLower(row.Title)
+		at := sort.Search(len(ordered), func(i int) bool { return ordered[i].key > key })
+		if at >= q.Limit {
+			continue
+		}
+		ordered = append(ordered, keyed{})
+		copy(ordered[at+1:], ordered[at:])
+		ordered[at] = keyed{row: row, key: key}
+		if len(ordered) > q.Limit {
+			ordered = ordered[:q.Limit]
+		}
+	}
+	out := make([]Row, 0, len(ordered))
+	for _, entry := range ordered {
+		out = append(out, entry.row)
+	}
+	return out, nil
+}
+
+func eligible(d design.Document, q Query, p design.Page, lang string, homeIDs map[string]bool) (Row, bool) {
+	if p.Status != design.PagePublished || p.ID == q.ExcludePageID ||
+		(!q.IncludeHome && (p.Home || homeIDs[p.TranslationOf])) || !strings.EqualFold(d.PageLanguage(p), lang) {
+		return Row{}, false
+	}
+	title := strings.TrimSpace(p.Title)
+	if p.ID == "" || title == "" {
+		return Row{}, false
+	}
+	return Row{PageID: p.ID, Title: title}, true
+}

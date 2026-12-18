@@ -1,0 +1,79 @@
+package collectionprobe
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+
+	"studiora/internal/domain/design"
+)
+
+func sample() design.Document {
+	return design.Document{
+		Site: &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}, {Tag: "ar", Label: "Arabic"}}},
+		Pages: []design.Page{
+			{ID: "home", Home: true, Status: design.PagePublished, Title: "Home"},
+			{ID: "alpha", Slug: "alpha", Status: design.PagePublished, Title: "Alpha"},
+			{ID: "private", Slug: "private-note", Status: "draft", Title: "Do not publish this draft title"},
+			{ID: "zen", Slug: "zen", Status: design.PagePublished, Title: "Zen"},
+			{ID: "home-fr", TranslationOf: "home", Language: "fr", Status: design.PagePublished, Title: "Accueil"},
+			{ID: "queue", Slug: "queue", Status: design.PagePublished, Title: "Queue"},
+			{ID: "alpha-fr", TranslationOf: "queue", Language: "fr", Slug: "alpha-fr", Status: "draft", Title: "Brouillon privé"},
+			{ID: "zen-fr", TranslationOf: "zen", Language: "fr", Slug: "zen-fr", Status: design.PagePublished, Title: "Zénith"},
+			{ID: "alpha-alt", TranslationOf: "alpha", Language: "fr", Slug: "second", Status: design.PagePublished, Title: "Atelier"},
+			{ID: "bad-case", Language: "zz", Slug: "reserved", Status: design.PagePublished, Title: "Unconfigured locale"},
+		},
+	}
+}
+
+func TestExactLocaleNoDraftAndRetainTypedPageIdentity(t *testing.T) {
+	d := sample()
+	r, err := PublishedPages(d, Query{Language: "FR", Order: "title", Limit: 4})
+	want := []Row{{PageID: "alpha-alt", Title: "Atelier"}, {PageID: "zen-fr", Title: "Zénith"}}
+	if err != nil || !reflect.DeepEqual(r, want) {
+		t.Fatalf("wrong locale, draft leak, or unstable sort: %v %v", r, err)
+	}
+	a, err := PublishedPages(d, Query{Language: "ar", Order: "project", Limit: 4})
+	if err != nil || len(a) != 0 {
+		t.Fatalf("missing locale fell back to a different language: %v %v", a, err)
+	}
+	p, _ := d.Page("zen-fr")
+	if d.PageRoute(p) != "fr/zen-fr/" {
+		t.Fatal("adapter remains responsible for actual locale paths")
+	}
+}
+func TestExcludeCurrentAndHomeBeforeLimit(t *testing.T) {
+	d := sample()
+	for _, tcase := range []struct {
+		q    Query
+		want []Row
+	}{
+		{Query{Order: "project", Limit: 1}, []Row{{PageID: "alpha", Title: "Alpha"}}},
+		{Query{Order: "project", Limit: 1, ExcludePageID: "alpha"}, []Row{{PageID: "zen", Title: "Zen"}}},
+		{Query{Language: "fr", Order: "project", Limit: 1, IncludeHome: true}, []Row{{PageID: "home-fr", Title: "Accueil"}}},
+		{Query{Language: "fr", Order: "project", Limit: 1, IncludeHome: true, ExcludePageID: "home-fr"}, []Row{{PageID: "zen-fr", Title: "Zénith"}}},
+	} {
+		r, err := PublishedPages(d, tcase.q)
+		if err != nil || !reflect.DeepEqual(r, tcase.want) {
+			t.Fatalf("%+v: %v %v", tcase.q, r, err)
+		}
+	}
+}
+func TestExplicitBoundsStableTiesAndNoMutation(t *testing.T) {
+	d := sample()
+	for _, q := range []Query{{Limit: 0}, {Limit: 25}, {Limit: 4, Language: "zz"}, {Limit: 4, Order: "sql"}, {Limit: 4, ExcludePageID: "not-in-project"}} {
+		if r, err := PublishedPages(d, q); err == nil || r != nil {
+			t.Fatalf("unsafe query accepted: %+v %v %v", q, r, err)
+		}
+	}
+	d.Pages = append(d.Pages, design.Page{ID: "tie", Slug: "tie", Status: design.PagePublished, Title: "alpha"})
+	before, _ := json.Marshal(d)
+	r, err := PublishedPages(d, Query{Order: "title", Limit: 2})
+	if err != nil || len(r) != 2 || r[0].PageID != "alpha" || r[1].PageID != "tie" {
+		t.Fatalf("lost stable tie order: %v %v", r, err)
+	}
+	after, _ := json.Marshal(d)
+	if string(before) != string(after) {
+		t.Fatal("collection probe rewrote project data")
+	}
+}
