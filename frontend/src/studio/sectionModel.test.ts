@@ -176,3 +176,37 @@ describe("section presets use the site's editable content tree", () => {
     }
   });
 });
+
+describe("testimonial sample review", () => {
+  it.each(["en", "fr"])("keeps the whole attributed prefab quote in review after editing its body in %s", language => {
+    const start = JSON.parse(simple) as Doc;
+    const page = start.pages![0];
+    page.language = language;
+    const preset = makeSection(start, page.id, "testimonials", "stack");
+    const inserted = insertSection(start, page.id, preset)!;
+    const path = inserted.path + "/1/0";
+    const sample = getNode(inserted.doc, path)!;
+    expect(sample.type).toBe("quote");
+    expect(sample.props?.sectionSample).toBe("true");
+    expect(sample.props?.cite).toBeTruthy();
+
+    const edited = setProp(inserted.doc, path, "text", "A verified quotation");
+    expect(getNode(edited, path)?.props).toMatchObject({
+      text: "A verified quotation", cite: sample.props?.cite, sectionSample: "true",
+    });
+    const attributed = setProp(edited, path, "cite", "A consenting customer");
+    expect(getNode(attributed, path)?.props?.sectionSample).toBe("true");
+    const approved = setProp(attributed, path, "sectionSample", "");
+    const authored = setProp(approved, path, "text", "A corrected quotation");
+    expect(getNode(authored, path)?.props).toMatchObject({
+      text: "A corrected quotation", cite: "A consenting customer",
+    });
+    expect(getNode(authored, path)?.props?.sectionSample).toBeUndefined();
+    expect(getNode(inserted.doc, path)).toBe(sample);
+
+    const noCitation = setProp(inserted.doc, path, "cite", "");
+    expect(getNode(noCitation, path)?.props?.sectionSample).toBe("true");
+    const bodyReplaced = setProp(noCitation, path, "text", "An unattributed quotation");
+    expect(getNode(bodyReplaced, path)?.props?.sectionSample).toBeUndefined();
+  });
+});
