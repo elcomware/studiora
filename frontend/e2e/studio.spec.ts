@@ -906,10 +906,21 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator(".studiora-slideshow")).toHaveClass(/has-fade/);
   await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
+  const addSlideText = page.locator('[data-command="slideshow-add-text"]');
+  await expect(addSlideText).toBeDisabled();
+  await expect(addSlideText).toHaveAttribute("title", /Manage slides/);
+  await openRegion(page, "Slideshow");
+  await page.locator('[data-command="select-slideshow"]').click();
+  const slideList = page.getByRole("region", { name: "Slides", exact: true });
+  await slideList.getByRole("combobox", { name: "Slides" }).selectOption("1");
+  await slideList.getByRole("button", { name: "Edit on canvas", exact: true }).click();
+  await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
   await clickRibbonCommand(page, "slideshow-add-text", "Slideshow elements");
   await openRegion(page, "Slideshow");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expect(canvas.locator(".studiora-slideshow .slide").first().getByText("Write something…")).toHaveCount(1);
+  const authoredSlides = canvas.locator(".studiora-slideshow > .slides > .slide");
+  await expect(authoredSlides.nth(1).getByText("Write something…")).toHaveCount(1);
+  await expect(authoredSlides.nth(0).getByText("Write something…")).toHaveCount(0);
   // Position (R17): into the header, so every page shows it, then back to
   // the top of this page.
   await page.locator('[data-command="slide-place-header"]').click();

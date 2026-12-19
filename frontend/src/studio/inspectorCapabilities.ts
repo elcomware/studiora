@@ -35,7 +35,7 @@ export function inspectorFieldTab(type: string, key: string): InspectorTab {
   if (layoutFields.has(key)) return "layout";
   if ((type === "video" && (key === "loop" || key === "autoplay")) ||
       (type === "slideshow" && (key === "transition" || key === "interval" || key === "autoplay"))) return "motion";
-  if ((type === "slideshow" && (key === "arrows" || key === "dots")) ||
+  if ((type === "slideshow" && (key === "arrows" || key === "dots" || key === "arrowPlacement")) ||
       ((type === "button" || type === "separator") && key === "style") ||
       (type === "social-links" && key === "size")) return "appearance";
   return "content";

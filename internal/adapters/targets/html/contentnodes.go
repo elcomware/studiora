@@ -217,6 +217,11 @@ func (r *renderer) tableMarkup(np string, n design.Node, m, sc, video string, pr
 func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 	r.shows++
 	count := len(n.Children)
+	_, arrows, indicators := n.SlideshowNavigation()
+	previous, next := "‹", "›"
+	if arrows == "arrow" {
+		previous, next = "←", "→"
+	}
 	ids := make([]string, count)
 	for i, slide := range n.Children {
 		ids[i] = r.nodeAnchor(slide)
@@ -232,20 +237,24 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 		r.w("<div%s id=\"%s\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
 			classAttr("slide", styleClass(c), backgroundVideoClass(slideVideo)), esc(ids[i]), i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
 		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
-		if count > 1 {
+		if count > 1 && n.Prop("arrows") != "hide" && arrows != "none" {
 			// Without script each slide links to its own neighbours, so
 			// Previous and Next are right on every slide.
-			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"Previous slide\">‹</a>", esc(ids[(i+count-1)%count]))
-			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"Next slide\">›</a>\n", esc(ids[(i+1)%count]))
+			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"Previous slide\"><span aria-hidden=\"true\">%s</span></a>", esc(ids[(i+count-1)%count]), previous)
+			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"Next slide\"><span aria-hidden=\"true\">%s</span></a>\n", esc(ids[(i+1)%count]), next)
 		}
 		r.writeBackgroundVideo(slideVideo)
 		r.w("</div>\n")
 	}
 	r.w("</div>")
-	if count > 1 {
+	if count > 1 && n.Prop("dots") != "hide" && indicators != "none" {
 		r.w("<ol class=\"slideshow-dots\">")
 		for i, id := range ids {
-			r.w("<li><a href=\"#%s\" aria-label=\"Slide %d\"></a></li>", esc(id), i+1)
+			r.w("<li><a href=\"#%s\" aria-label=\"Slide %d\">", esc(id), i+1)
+			if indicators == "numbers" {
+				r.w("<span aria-hidden=\"true\">%d</span>", i+1)
+			}
+			r.w("</a></li>")
 		}
 		r.w("</ol>")
 	}

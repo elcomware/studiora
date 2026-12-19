@@ -130,7 +130,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 24;
+export const maxReadableDesignSchema = 25;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;
@@ -364,6 +364,8 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
 export function remove(doc: Doc, path: string): Doc {
   const p = parsePath(path);
   if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true" || getNode(doc, parentOf(path))?.type === "description-item") return doc;
+  const parent = getNode(doc, parentOf(path));
+  if (parent?.type === "slideshow" && parent.children?.length === 1) return doc;
   const next = clone(doc);
   const list = siblingsOf(next, p);
   const i = p.indexes[p.indexes.length - 1];

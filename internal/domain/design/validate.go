@@ -524,6 +524,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 			}
 		}
 	case NodeSlideshow:
+		if n.HasSlideshowNavigation() && v.doc.Schema < SlideshowNavigationSchemaVersion {
+			v.add(path, "authored slideshow navigation requires schema %d", SlideshowNavigationSchemaVersion)
+		}
 		if len(n.Children) == 0 {
 			v.add(path, "a slideshow needs at least one slide")
 		}

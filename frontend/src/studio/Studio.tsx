@@ -61,7 +61,6 @@ import { ToolDialog } from "./ToolDialog";
 import type { ColumnRemoval } from "./columnRemoval";
 import { createDragMove } from "./dragMove";
 import { containerPlacement } from "./containerPlacement";
-import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
@@ -908,7 +907,9 @@ export function Studio(props: StudioProps) {
         setMessage(text("canvas.selectionChanged"));
         return;
       }
-      edit(remove(latest, path), "");
+      const after = remove(latest, path);
+      if (after === latest) return;
+      edit(after, "");
       if (restoreCanvas) requestAnimationFrame(() => {
         const host = document.querySelector<HTMLElement>(".studio .canvas-input-plane");
         (host ?? document.querySelector<HTMLIFrameElement>(".studio iframe.canvas"))?.focus();
@@ -1596,7 +1597,6 @@ export function Studio(props: StudioProps) {
                       return result.path;
                     }}
                     dragMove={dragMove}
-                    renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
                   /></Suspense>
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
                 </div>
@@ -1810,6 +1810,7 @@ export function Studio(props: StudioProps) {
                 doc={doc}
                 path={selected}
                 onCanvasText={() => canvasText.current?.(selected)}
+                onSelect={setSelected}
                 onWritingChange={(text, rich) => applyText(selected, { text, rich })}
                 latestDoc={() => docRef.current}
                 onExpandText={() => openExpandedWriter(selected)}
