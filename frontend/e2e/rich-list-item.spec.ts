@@ -33,6 +33,7 @@ test("edits optional rich list details without replacing the original native ite
   const openListItem=async(lang:"en"|"fr"="en")=>{
     const listPath=`page:${home.id}/0`;
     const listRow=outline.locator(`[data-outline-path="${listPath}"]`);
+    await expect(listRow).toBeVisible(); // The deferred Structure pane must mount before the optional disclosure query.
     const disclosure=listRow.locator("xpath=../..").getByRole("button",{name:lang==="en"?/^Expand /:/^Développer /});
     if(await disclosure.count()) await disclosure.press("Enter");
     await outline.locator(`[data-outline-path="${listPath}/0"]`).press("Enter");

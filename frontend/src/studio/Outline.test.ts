@@ -1,7 +1,8 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { NodeOutline, PageOutline, samePageRows } from "./Outline";
+import { PageOutline, samePageRows } from "./Outline";
+import NodeOutline from "./NodeOutline";
 import type { Page } from "./doc";
 
 const home: Page = {

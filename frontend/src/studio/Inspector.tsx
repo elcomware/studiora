@@ -24,7 +24,7 @@ import { ToolDialog } from "./ToolDialog";
 import { IconField } from "./IconField";
 import type { RenderedElement } from "./measurements";
 import { inheritedStyle, inspectorTabs, styleKey, type InspectorTab, type InspectorView, type PreviewDevice } from "./styles";
-import { structureIcon } from "./Outline";
+import { structureIcon } from "./NodeOutline";
 import { Icon } from "./icons";
 import { describeStructureNode } from "./structureDescription";
 import { PropertySection } from "./PropertySection";
