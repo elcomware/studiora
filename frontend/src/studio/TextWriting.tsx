@@ -1,12 +1,15 @@
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
+import type { RichColour } from "./richtext";
+import type { Doc } from "./doc";
 import "./text-writing.css";
 
-export type WritingValue = { text: string; rich: string };
+export type WritingValue = { text: string; rich: string; colours?: RichColour[] };
+export type WriterEdit = (doc: Doc, path: string) => Doc | undefined;
 export const inlineTextTypes = new Set(["heading", "paragraph", "list-item"]);
 export type WritingCommand = "bold" | "italic" | "link";
 
-export function WritingTools({ onCommand }: { onCommand: (command: WritingCommand) => void }) {
+export function WritingTools({ onCommand, onColour }: { onCommand: (command: WritingCommand) => void; onColour?: () => void }) {
   const { text } = useText();
   return (
     <div className="writing-tools" role="group" aria-label={text("writing.format")}>
@@ -16,6 +19,8 @@ export function WritingTools({ onCommand }: { onCommand: (command: WritingComman
           <Icon name={command} size={15} />
         </button>
       )}
+      {onColour && <button type="button" title={text("rich.colours")} aria-label={text("rich.colours")}
+        onPointerDown={event => event.preventDefault()} onClick={onColour}><Icon name="textColor" size={15} /></button>}
     </div>
   );
 }

@@ -90,3 +90,62 @@ func TestWriterCheckpointValidationRejectsMarkupMismatchBoundsAndFutureSchema(t 
 		}
 	}
 }
+
+func TestWriterCheckpointRecoversAnExactColourWithoutWritingToThePrimary(t *testing.T) {
+	d, path := writerFixture(t)
+	draft := recorder(t, d, path)
+	draft.Schema = 2
+	draft.Rich = `<span data-color="custom-285179">Recovered</span> paragraph`
+	// Decode the stored record as a new process would; this also checks
+	// the existing storage shape rather than bypassing its JSON boundary.
+	raw, err := json.Marshal(draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(raw[:len(raw)-1], []byte(`,"colours":[{"slug":"custom-285179","name":"#285179","value":"#285179"}]}`)...)
+	if err := json.Unmarshal(raw, &draft); err != nil {
+		t.Fatal(err)
+	}
+	review, err := d.ReviewWriterCheckpoint(draft)
+	if err != nil || review.Design == nil {
+		t.Fatalf("could not recover exact ink on the still unchanged words: %v", err)
+	}
+	got, ok := review.Design.Tokens.Color("custom-285179")
+	if !ok || got.Value != "#285179" || review.Design.Pages[0].Nodes[0].Prop("rich") != draft.Rich {
+		t.Fatalf("lost the colour or its selected words: %+v", got)
+	}
+	if _, ok := d.Tokens.Color("custom-285179"); ok {
+		t.Fatal("review added a colour to the primary document")
+	}
+	d.Tokens.Colors = append(d.Tokens.Colors, Color{Slug: "custom-285179", Name: "Existing", Value: "#700000"})
+	conflict, err := d.ReviewWriterCheckpoint(draft)
+	if err != nil || conflict.Design != nil || conflict.Plain != draft.Plain {
+		t.Fatalf("a changed palette should give a copy-only review, got %+v / %v", conflict, err)
+	}
+}
+
+func TestWriterCheckpointCannotUseColoursToChangeUnrelatedPaletteEntries(t *testing.T) {
+	d, path := writerFixture(t)
+	for name, mutate := range map[string]func(*WriterCheckpoint){
+		"unused":                     func(r *WriterCheckpoint) { r.Rich = "" },
+		"wrong value for slug":       func(r *WriterCheckpoint) { r.Colours[0].Value = "#bbbbbb" },
+		"invalid duplicate slug":     func(r *WriterCheckpoint) { r.Colours = append(r.Colours, r.Colours[0]) },
+		"custom name":                func(r *WriterCheckpoint) { r.Colours[0].Name = "Different" },
+		"legacy record with entries": func(r *WriterCheckpoint) { r.Schema = 1 },
+		"existing slug": func(r *WriterCheckpoint) {
+			r.Colours[0].Slug = "accent"
+			r.Rich = `<span data-color="accent">Recovered</span> paragraph`
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			draft := recorder(t, d, path)
+			draft.Schema = 2
+			draft.Rich = `<span data-color="custom-285179">Recovered</span> paragraph`
+			draft.Colours = []Color{{Slug: "custom-285179", Name: "#285179", Value: "#285179"}}
+			mutate(&draft)
+			if err := draft.Validate(); !errors.Is(err, ErrWriterCheckpoint) {
+				t.Fatalf("accepted unsupported colour checkpoint: %v", err)
+			}
+		})
+	}
+}

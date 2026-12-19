@@ -55,7 +55,7 @@ import { giveShutdownSaveOpportunity } from "./shutdownSave";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
 import { panelTitles } from "./panelCatalog";
-import type { WritingValue } from "./TextWriting";
+import type { WriterEdit, WritingValue } from "./TextWriting";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import type { ColumnRemoval } from "./columnRemoval";
@@ -115,13 +115,11 @@ const HeroPatterns = lazy(() => import("./HeroPatterns"));
 // or the user agreed to leave changes that cannot be saved.
 type CloseOrigin = "native" | "shutdown";
 type WriterAnchor = { path: string; node: DNode; base: Doc };
-type WriterDraft = WriterAnchor & { value: WritingValue };
+type WriterDraft = WriterAnchor & { write: WriterEdit };
 
-function writerSnapshot(latest: Doc, { path, node, base, value }: WriterDraft): Doc {
-  // If the path now names a different node, keep a copy of the writer's
-  // original document rather than replacing somebody else's content.
-  const source = sameNode(getNode(latest, path), node) ? latest : base;
-  return setProp(setProp(source, path, "text", value.text), path, "rich", value.rich);
+function writerSnapshot(latest: Doc, { path, node, base, write }: WriterDraft): Doc {
+  // Never replace another node or an existing token with conflicting ink.
+  return (sameNode(getNode(latest, path), node) && write(latest, path)) || write(base, path) || base;
 }
 export type LeaveGuard = (origin?: CloseOrigin) => Promise<boolean>;
 export type StudioNav = "new" | "open" | { dir: string };
@@ -1851,22 +1849,29 @@ export function Studio(props: StudioProps) {
           journalScope={[projectID, textDraft]}
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
-          colours={doc.tokens.colors ?? []}
+          colours={textDraft.base.tokens.colors ?? []}
           closeBlocked={writingExitBlocked}
           closeNotice={closeNotice}
-          onDraftChange={(value) => {
+          onDraftChange={(value, write) => {
             lastAuthoredAt.current = performance.now();
             if (value.text === (textDraft.node.props?.text ?? "") && value.rich === (textDraft.node.props?.rich ?? "")) {
               expandedWriting.current = undefined;
               setWritingExitBlocked(false);
             } else {
-              expandedWriting.current = { ...textDraft, value };
+              expandedWriting.current = { ...textDraft, write };
             }
           }}
           onClose={closeExpandedWriter}
-          onApply={value => {
-            applyText(textDraft.path, value, textDraft.node);
+          onApply={write => {
+            const current = docRef.current;
+            const next = current && sameNode(getNode(current, textDraft.path), textDraft.node) && write(current, textDraft.path);
+            if (!next) {
+              setCloseNotice(text("canvas.selectionChanged"));
+              return false;
+            }
+            if (expandedWriting.current) edit(next);
             closeExpandedWriter();
+            return true;
           }} />
         </Suspense>}
         {columnDistribution && (

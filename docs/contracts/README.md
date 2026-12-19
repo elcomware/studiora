@@ -39,6 +39,15 @@ and Static HTML use a semantic figure, and installed WordPress uses the
 native Image block and the exported theme's label styles. Keep an untouched
 project copy before enabling this option on projects shared with older builds.
 
+**Exact photo label background (protected schema 24).** Optional
+`captionFixedBackground` is an opaque `#rrggbb` value. It overrides the
+chosen preset only while the label is on the photo. Studio chooses black or
+white text for contrast and keeps the visitor's forced-colours setting.
+Selecting a preset clears the exact value in one edit. Setting an exact colour
+upgrades the saved project to schema 24; older builds reject it rather than
+changing the design. No image bytes, caption text, alt text, or native block
+structure change. Drupal theme export continues not to import page content.
+
 A `published-page-list` is a versioned page-only collection node: Static
 HTML and canvas rebuild its native list from matching published pages.
 WordPress, WooCommerce and Drupal compatibility report omission; they do

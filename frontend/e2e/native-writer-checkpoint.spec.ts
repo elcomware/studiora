@@ -24,6 +24,13 @@ test("native writing checkpoint is private until Review and explicit Save", asyn
   await editor.fill(sample);
   await editor.press("Control+a");
   await dialog.getByRole("button",{name:"Bold",exact:true}).click();
+  await editor.press("Control+a");
+  await dialog.getByRole("button", { name: "Colour of the selected words", exact: true }).click();
+  const palette = dialog.getByRole("group", { name: "Colour of the selected words" });
+  await palette.getByRole("button", { name: /^Custom colour:/ }).click();
+  await palette.getByRole("textbox", { name: "Hex code", exact: true }).fill("#285179");
+  await palette.getByRole("button", { name: "Apply colour", exact: true }).press("Enter");
+  await expect(editor.locator("span[data-color]")).toHaveCSS("color", "rgb(40, 81, 121)");
   await expect(page.locator("[data-private-writer-status]")).toHaveText("Private copy kept on this computer",{timeout:8000});
   expect(writes).toBe(0);
   await page.reload();
@@ -35,6 +42,7 @@ test("native writing checkpoint is private until Review and explicit Save", asyn
   await expect(review.getByRole("textbox",{name:"Recovered text",exact:true})).toHaveValue(sample);
   await review.getByRole("button",{name:"Review on canvas",exact:true}).click();
   await expect(canvas.getByRole("heading",{name:sample,exact:true})).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: sample, exact: true }).locator(".has-inline-color")).toHaveCSS("color", "rgb(40, 81, 121)");
   expect(writes).toBe(0);
   await page.getByRole("button",{name:"Save recovered writing",exact:true}).click();
   await expect(page.getByText("All changes saved",{exact:true})).toBeVisible();
@@ -42,6 +50,7 @@ test("native writing checkpoint is private until Review and explicit Save", asyn
   await expect(page.getByRole("button",{name:"Save recovered writing",exact:true})).toHaveCount(0);
   await page.reload();
   await expect(canvas.getByRole("heading",{name:sample,exact:true})).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: sample, exact: true }).locator(".has-inline-color")).toHaveCSS("color", "rgb(40, 81, 121)");
   await expect(recovery).toHaveCount(0);
 });
 

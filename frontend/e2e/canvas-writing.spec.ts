@@ -178,3 +178,51 @@ test("loads only the expanded writer on demand and can cancel a pending load", a
     await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   } finally { release(); }
 });
+
+test("stages a precise selected-word colour in the expanded writer until Apply", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Writer custom ink");
+  const project = new URL(page.url()).searchParams.get("studio");
+  async function read() {
+    const response = await page.request.post("/call/1548551897", { data: [project] });
+    return (await response.json()).design;
+  }
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
+  await heading.click();
+  const before = await read();
+  const dialog = page.getByRole("dialog", { name: "Write and format text" });
+  const writer = dialog.getByRole("textbox", { name: "Text", exact: true });
+  const open = page.getByRole("button", { name: "Expand editor", exact: true });
+  async function choose(hex: string) {
+    await open.click();
+    await expect(writer).toBeFocused();
+    await writer.press("Home");
+    for (let i = 0; i < 4; i++) await writer.press("Shift+ArrowRight");
+    await dialog.getByRole("button", { name: "Colour of the selected words", exact: true }).click({ timeout: 5000 });
+    const palette = dialog.getByRole("group", { name: "Colour of the selected words" });
+    await palette.getByRole("button", { name: /^Custom colour:/ }).click();
+    await palette.getByRole("textbox", { name: "Hex code", exact: true }).fill(hex);
+    await palette.getByRole("button", { name: "Apply colour", exact: true }).press("Enter");
+    await expect(writer.locator("span[data-color]")).toHaveText("What");
+    await expect(heading.locator(".has-inline-color")).toHaveCount(0);
+    expect(await read()).toEqual(before);
+  }
+  await choose("#79351b");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await read()).toEqual(before);
+  await choose("#285179");
+  await dialog.getByRole("button", { name: "Apply text", exact: true }).click();
+  const selected = heading.locator(".has-inline-color");
+  await expect(selected).toHaveText("What");
+  await expect(selected).toHaveCSS("color", "rgb(40, 81, 121)");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(selected).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(selected).toHaveCSS("color", "rgb(40, 81, 121)");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(selected).toHaveText("What");
+  await expect(selected).toHaveCSS("color", "rgb(40, 81, 121)");
+  const after = await read();
+  expect(after.tokens.colors.map((c: { value: string }) => c.value)).not.toContain("#79351b");
+});

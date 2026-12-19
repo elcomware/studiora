@@ -154,6 +154,24 @@ test("puts a founder label directly on a portrait and keeps its background edita
   await page.getByRole("group", { name: "Canvas width" }).getByRole("button", { name: "Mobile", exact: true }).click();
   await expect.poll(insidePhoto).toBe(true);
   await expect(image).toHaveJSProperty("naturalWidth", 280);
+  await label.click();
+  const exact = inspector.getByRole("button", { name: "Custom colour: Label background", exact: true });
+  await exact.click({ timeout: 5000 });
+  await inspector.getByRole("textbox", { name: "Hex code", exact: true }).fill("#fef2c1");
+  await inspector.getByRole("button", { name: "Apply colour", exact: true }).press("Enter");
+  await expect(label).toHaveCSS("background-color", "rgb(254, 242, 193)");
+  await expect(label).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(image).not.toHaveCSS("background-color", "rgb(254, 242, 193)");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(label).toHaveCSS("background-color", "rgb(254, 242, 193)");
+  await label.click();
+  await background.selectOption("light");
+  await expect(label).toHaveCSS("background-color", "rgb(246, 245, 239)");
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(label).toHaveCSS("background-color", "rgb(254, 242, 193)");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(label).not.toHaveCSS("background-color", "rgb(254, 242, 193)");
 });
 
 test("combined photo label and contained portrait height geometry", async ({ page }) => {
@@ -226,7 +244,7 @@ test("checks the same About portrait and menu around adaptive widths in Studio, 
   nav.props = { ...nav.props, overlay: "mobile", submenu: "mega" };
   design.menus[0].items = [{ label: "Services", page: "home", items: [{ label: "Design", page: "about" }] }, { label: "Contact", page: "contact" }];
   const about = design.pages.find((p: { id: string }) => p.id === "about");
-  about.nodes.splice(1, 0, { type: "image", props: { src: "assets/founder.png", alt: "Synthetic founder portrait", caption: name, captionPlacement: "overlay", captionTone: "blue", boxWidth: "280px", boxHeight: "220px" } });
+  about.nodes.splice(1, 0, { type: "image", props: { src: "assets/founder.png", alt: "Synthetic founder portrait", caption: name, captionPlacement: "overlay", captionTone: "blue", captionFixedBackground: "#fef2c1", boxWidth: "280px", boxHeight: "220px" } });
   about.nodes.splice(2, 0, { type: "button", props: { text: "Nous contacter", page: "contact", style: "fill" } });
   const receipt = await call("SaveDesign", project, design);
   expect(receipt.saved, JSON.stringify(receipt.issues)).toBe(true);
@@ -237,6 +255,8 @@ test("checks the same About portrait and menu around adaptive widths in Studio, 
   const before = (await call("LoadWorkspace", project)).design;
   async function geometry(label: ReturnType<typeof page.locator>, pixels: number, surface: string) {
     await expect(label).toHaveText(name);
+    await expect(label).toHaveCSS("background-color", "rgb(254, 242, 193)");
+    await expect(label).toHaveCSS("color", "rgb(0, 0, 0)");
     await expect.poll(() => label.evaluate(el => el.parentElement?.querySelector("img")?.naturalWidth)).toBeGreaterThan(0);
     const { width, overflow, inside } = await label.evaluate(el => {
       const doc = el.ownerDocument;

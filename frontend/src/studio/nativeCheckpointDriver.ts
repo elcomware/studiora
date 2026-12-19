@@ -1,4 +1,6 @@
-export type Words = { text: string; rich: string };
+import type { WritingValue } from "./TextWriting";
+
+export type Words = WritingValue;
 export type Port = {
   begin(): Promise<string>;
   capture(session: string, generation: number, words: Words): Promise<void>;

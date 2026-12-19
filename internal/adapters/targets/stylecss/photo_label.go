@@ -1,11 +1,18 @@
 package stylecss
 
-import "studiora/internal/domain/design"
+import (
+	"fmt"
+	"strings"
+	"studiora/internal/domain/design"
+)
 
 // Allowlisted, contrast-paired tones apply only to the label, not the image.
 func PhotoLabelClass(n design.Node) string {
 	if !n.PhotoLabel() {
 		return ""
+	}
+	if colour, ok := n.PhotoLabelBackground(); ok {
+		return "studiora-photo-label photo-label-fixed-" + colour[1:]
 	}
 	switch n.Prop("captionTone") {
 	case "blue":
@@ -20,6 +27,11 @@ func PhotoLabelClass(n design.Node) string {
 func PhotoLabelCSS(d *design.Document) string {
 	if !d.UsesPhotoLabels() {
 		return ""
+	}
+	var fixed strings.Builder
+	for _, colour := range d.PhotoLabelBackgrounds() {
+		fmt.Fprintf(&fixed, "figure.photo-label-fixed-%s > figcaption { color: %s; background: %s; }\n",
+			colour[1:], design.PhotoLabelForeground(colour), colour)
 	}
 	return `
 @media screen {
@@ -43,7 +55,7 @@ figure.studiora-photo-label > figcaption {
 }
 figure.photo-label-light > figcaption { color: #202733; background: #f6f5ef; }
 figure.photo-label-blue > figcaption { color: #fff; background: #273b75; }
-}
+` + fixed.String() + `}
 @media (forced-colors: active) {
   figure.studiora-photo-label > figcaption { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
 }

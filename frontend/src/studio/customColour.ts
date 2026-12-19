@@ -42,14 +42,20 @@ export function hexToHsl(hex: string): [number, number, number] {
 
 /** The persisted style remains a regular palette reference. Selecting a
  * custom colour does not edit any existing token, or require a new schema. */
-export function colourToken(doc: Doc, value: string): { doc: Doc; slug: string } | undefined {
+export function precisePaletteEntry(colors: Readonly<NonNullable<Doc["tokens"]["colors"]>>, value: string) {
   const hex = normalHex(value);
   if (!hex) return undefined;
-  const colors = doc.tokens.colors ?? [];
   const existing = colors.find(c => c.value.toLowerCase() === hex);
-  if (existing) return { doc, slug: existing.slug };
+  if (existing) return { entry: existing, added: false };
   const base = "custom-" + hex.slice(1);
   let slug = base;
   for (let i = 2; colors.some(c => c.slug === slug); i++) slug = base + "-" + i;
-  return { doc: { ...doc, tokens: { ...doc.tokens, colors: [...colors, { slug, name: hex, value: hex }] } }, slug };
+  return { entry: { slug, name: hex, value: hex }, added: true };
+}
+
+export function colourToken(doc: Doc, value: string): { doc: Doc; slug: string } | undefined {
+  const colors = doc.tokens.colors ?? [];
+  const picked = precisePaletteEntry(colors, value);
+  if (!picked) return undefined;
+  return { doc: picked.added ? { ...doc, tokens: { ...doc.tokens, colors: [...colors, picked.entry] } } : doc, slug: picked.entry.slug };
 }

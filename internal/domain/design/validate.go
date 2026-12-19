@@ -364,6 +364,14 @@ func (v *validator) node(path string, n Node, sc scope) {
 			}
 		}
 	}
+	if colour := n.Prop("captionFixedBackground"); n.Type == NodeImage && colour != "" {
+		if v.doc.Schema < PhotoLabelBackgroundSchemaVersion {
+			v.add(path, "exact photo label colour requires schema %d", PhotoLabelBackgroundSchemaVersion)
+		}
+		if _, ok := n.PhotoLabelBackground(); !ok {
+			v.add(path, "exact photo label colour must be #rrggbb")
+		}
+	}
 	if n.HasPhotoLabelPreference() && v.doc.Schema < PhotoLabelSchemaVersion {
 		v.add(path, "photo label requires schema %d", PhotoLabelSchemaVersion)
 	}

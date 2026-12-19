@@ -17,7 +17,7 @@ func studioTestBridge(s *bootstrap.Services) http.Handler {
 	writer := httpbridge.New(s.NativeWriter)
 	root := "studiora/internal/application/studio.WriterCheckpoints."
 	private := map[string]bool{}
-	for _, name := range []string{"Begin", "Capture", "List", "Review", "Discard", "FinishApplied"} {
+	for _, name := range []string{"Begin", "Capture", "CaptureColours", "List", "Review", "Discard", "FinishApplied"} {
 		private[httpbridge.Prefix+strconv.FormatUint(uint64(httpbridge.ID(root+name)), 10)] = true
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

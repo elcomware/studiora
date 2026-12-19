@@ -93,13 +93,23 @@ func (w *WriterCheckpoints) Begin(ctx context.Context, id, path string, revision
 }
 
 func (w *WriterCheckpoints) Capture(session string, generation uint64, plain, rich string) error {
+	return w.CaptureColours(session, generation, plain, rich, nil)
+}
+
+// CaptureColours also keeps exact palette entries referenced by a private
+// expanded-writer draft. It does not add anything to the authored project.
+func (w *WriterCheckpoints) CaptureColours(session string, generation uint64, plain, rich string, colours []design.Color) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s, ok := w.sessions[session]
 	if !ok {
 		return ErrWriterSession
 	}
-	record := design.WriterCheckpoint{Schema: 1, Generation: generation, Anchor: s.anchor, Plain: plain, Rich: rich}
+	schema := 1
+	if len(colours) != 0 {
+		schema = 2
+	}
+	record := design.WriterCheckpoint{Schema: schema, Generation: generation, Anchor: s.anchor, Plain: plain, Rich: rich, Colours: colours}
 	if err := record.Validate(); err != nil {
 		return err
 	}

@@ -206,3 +206,39 @@ func TestWriterCheckpointListHidesCopyAlreadySavedThroughAnotherRecoveryFlow(t *
 		t.Fatalf("list removed the record instead of hiding it: %v", err)
 	}
 }
+
+func TestWriterCheckpointServiceRoundTripsExactColourPrivately(t *testing.T) {
+	w, dir, id, path := seedWriter(t)
+	session := startCheckpoint(t, w, id, path)
+	sink, ok := any(w).(interface {
+		CaptureColours(string, uint64, string, string, []design.Color) error
+	})
+	if !ok {
+		t.Fatal("exact colour has no checkpoint transport")
+	}
+	ink := design.Color{Slug: "custom-285179", Name: "#285179", Value: "#285179"}
+	if err := sink.CaptureColours(session, 2, "Private words", `<span data-color="custom-285179">Private</span> words`, []design.Color{ink}); err != nil {
+		t.Fatal(err)
+	}
+	other := newEnv()
+	if _, err := other.studio.Load(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	reopened := &WriterCheckpoints{Studio: other.studio, Storage: w.Storage}
+	if err := reopened.FinishApplied(ctx, id, session, 2); !errors.Is(err, ErrWriterNotApplied) {
+		t.Fatalf("cleared before disk ack: %v", err)
+	}
+	review, err := reopened.Review(ctx, id, session, 2)
+	if err != nil || review.Design == nil {
+		t.Fatalf("review after reopening: %+v %v", review, err)
+	}
+	if got, ok := review.Design.Tokens.Color(ink.Slug); !ok || got != ink {
+		t.Fatalf("review lost the exact colour: %+v", got)
+	}
+	if _, err := other.studio.SaveDesign(ctx, dir, *review.Design); err != nil {
+		t.Fatal(err)
+	}
+	if err := reopened.FinishApplied(ctx, id, session, 2); err != nil {
+		t.Fatal(err)
+	}
+}

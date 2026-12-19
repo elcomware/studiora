@@ -1,10 +1,12 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { RichText, richCommand, type RichColour } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import { useNativeWriterCheckpoint } from "./useNativeWriterCheckpoint";
-import type { DNode } from "./doc";
-import { WritingTools, type WritingValue } from "./TextWriting";
+import { setProp, type DNode } from "./doc";
+import { WritingTools, type WriterEdit, type WritingValue } from "./TextWriting";
+import { PrecisionColour } from "./PrecisionColour";
+import { precisePaletteEntry } from "./customColour";
 
 export function ExpandedTextWriter(props: {
   value: WritingValue;
@@ -13,13 +15,22 @@ export function ExpandedTextWriter(props: {
   required: boolean;
   closeBlocked?: boolean;
   closeNotice?: string;
-  onDraftChange?: (value: WritingValue) => void;
-  onApply: (value: WritingValue) => void;
+  onDraftChange?: (value: WritingValue, write: WriterEdit) => void;
+  onApply: (write: WriterEdit) => boolean;
   onClose: () => void;
 }) {
   const { text, locale } = useText();
   const id = useId();
   const [draft, setDraft] = useState(props.value);
+  const staged = useRef<RichColour[]>([]);
+  const updateDraft = (text: string, rich: string) => {
+    const colours = staged.current.filter(c => rich.includes(`<span data-color="${c.slug}">`));
+    staged.current = colours;
+    const next = { text, rich, colours };
+    setDraft(next);
+    journal.edit(next);
+    props.onDraftChange?.(next, writeDraft(next));
+  };
   const [project, anchor] = props.journalScope ?? [];
   const journal = useNativeWriterCheckpoint(anchor ? { project, path: anchor.path, node: anchor.node, revision: anchor.base.revision } : undefined);
   const cancel = () => { journal.finish("cancel"); props.onClose(); };
@@ -32,20 +43,37 @@ export function ExpandedTextWriter(props: {
         journal.kept ? <span role="status" data-private-writer-status>{locale === "fr" ? "Copie privée conservée sur cet ordinateur" : "Private copy kept on this computer"}</span> : undefined}
       actions={<>
         <button type="button" onClick={cancel}>{text("common.cancel")}</button>
-        <button type="button" className="primary" disabled={invalid} onClick={() => { journal.finish("apply"); props.onApply(draft); }}>{text("writing.apply")}</button>
+        <button type="button" className="primary" disabled={invalid} onClick={() => { if (props.onApply(writeDraft(draft))) journal.finish("apply"); }}>{text("writing.apply")}</button>
       </>}>
       <div className="writing-expanded">
-        <WritingTools onCommand={richCommand} />
+        <WritingTools onCommand={richCommand} onColour={() => richCommand("colour")} />
         <RichText id={id} label={text("writing.text")} text={draft.text} rich={draft.rich}
-          colours={props.colours} hideHelp onChange={(text, rich) => {
-            const next = { text, rich };
-            setDraft(next);
-            journal.edit(next);
-            props.onDraftChange?.(next);
-          }} />
+          colours={[...props.colours, ...staged.current]} hideHelp onChange={updateDraft}
+          colourPicker={apply => <PrecisionColour label={text("rich.colours")} usePalette keepFocusOnApply
+            onApply={hex => {
+              const picked = precisePaletteEntry([...props.colours, ...staged.current], hex);
+              if (!picked || (picked.added && staged.current.length >= 64)) return;
+              apply(picked.entry.slug, { value: hex, commit: (text, rich) => {
+                if (picked.added) staged.current = [...staged.current, picked.entry];
+                updateDraft(text, rich);
+              } });
+            }} />} />
       </div>
     </ToolDialog>
   );
+}
+
+function writeDraft({ text, rich, colours }: WritingValue): WriterEdit {
+  return (doc, path) => {
+    const colors = [...(doc.tokens.colors ?? [])];
+    for (const colour of colours ?? []) {
+      const old = colors.find(c => c.slug === colour.slug);
+      if (old && old.value !== colour.value) return undefined;
+      if (!old) colors.push(colour);
+    }
+    const next = colours?.length ? { ...doc, tokens: { ...doc.tokens, colors } } : doc;
+    return setProp(setProp(next, path, "text", text), path, "rich", rich);
+  };
 }
 
 export default ExpandedTextWriter;

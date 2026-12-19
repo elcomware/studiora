@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,6 +26,7 @@ type WriterCheckpoint struct {
 	Anchor     WriterAnchor `json:"anchor"`
 	Plain      string       `json:"plain"`
 	Rich       string       `json:"rich"`
+	Colours    []Color      `json:"colours,omitempty"`
 }
 type WriterReview struct {
 	// Plain is always available to copy for a valid checkpoint. A nil Design
@@ -111,7 +113,7 @@ func (d Document) WriterAnchor(path string) (WriterAnchor, error) {
 	return WriterAnchor{Path: path, Revision: d.Revision, Digest: writerDigest(*n), Shape: writerShape(*n)}, nil
 }
 func (r WriterCheckpoint) Validate() error {
-	if r.Schema != 1 || r.Generation == 0 || r.Anchor.Revision < 0 || len(r.Plain)+len(r.Rich) > 480<<10 {
+	if (r.Schema != 1 && r.Schema != 2) || (r.Schema == 2) != (len(r.Colours) != 0) || len(r.Colours) > 64 || r.Generation == 0 || r.Anchor.Revision < 0 || len(r.Plain)+len(r.Rich) > 480<<10 {
 		return ErrWriterCheckpoint
 	}
 	if _, _, _, ok := writerPath(r.Anchor.Path); !ok {
@@ -120,11 +122,35 @@ func (r WriterCheckpoint) Validate() error {
 	if !validWriterDigest(r.Anchor.Digest) || !validWriterDigest(r.Anchor.Shape) {
 		return ErrWriterCheckpoint
 	}
+	var used []string
 	if r.Rich != "" {
 		tree, err := ParseInline(r.Rich)
 		if err != nil || words(InlinePlain(tree)) != words(r.Plain) {
 			return ErrWriterCheckpoint
 		}
+		if len(r.Colours) != 0 {
+			used = InlineColors(tree)
+		}
+	}
+	// A checkpoint may introduce only generated, actually used colours. It
+	// cannot import arbitrary palette entries or retheme existing content.
+	seen := map[string]bool{}
+	for _, c := range r.Colours {
+		if seen[c.Slug] || !hexRe.MatchString(c.Value) || c.Value != strings.ToLower(c.Value) ||
+			c.Name != c.Value || len(c.Slug) > 36 || !slices.Contains(used, c.Slug) {
+			return ErrWriterCheckpoint
+		}
+		suffix, ok := strings.CutPrefix(c.Slug, "custom-"+c.Value[1:])
+		if !ok {
+			return ErrWriterCheckpoint
+		}
+		if suffix != "" {
+			n, err := strconv.Atoi(strings.TrimPrefix(suffix, "-"))
+			if err != nil || n < 2 || suffix != "-"+strconv.Itoa(n) {
+				return ErrWriterCheckpoint
+			}
+		}
+		seen[c.Slug] = true
 	}
 	return nil
 }
@@ -154,6 +180,15 @@ func (d Document) ReviewWriterCheckpoint(r WriterCheckpoint) (WriterReview, erro
 	if err = json.Unmarshal(raw, &next); err != nil {
 		return WriterReview{}, err
 	}
+	for _, c := range r.Colours {
+		old, exists := next.Tokens.Color(c.Slug)
+		if exists && old.Value != c.Value {
+			return view, nil
+		}
+		if !exists {
+			next.Tokens.Colors = append(next.Tokens.Colors, c)
+		}
+	}
 	n := next.writerNode(r.Anchor.Path)
 	if n.Props == nil {
 		n.Props = map[string]string{}
@@ -182,6 +217,12 @@ func (d Document) AppliedWriterCheckpoint(r WriterCheckpoint) bool {
 	if r.Validate() != nil || d.CheckReadableSchema() != nil || d.Revision <= r.Anchor.Revision ||
 		d.Revision-r.Anchor.Revision != 1 {
 		return false
+	}
+	for _, c := range r.Colours {
+		old, exists := d.Tokens.Color(c.Slug)
+		if !exists || old.Value != c.Value {
+			return false
+		}
 	}
 	n := d.writerNode(r.Anchor.Path)
 	return n != nil && writerShape(*n) == r.Anchor.Shape &&

@@ -77,7 +77,10 @@ const SiteScrollbarSchemaVersion = 22
 // TextureOpacitySchemaVersion protects authored pattern opacity.
 const TextureOpacitySchemaVersion = 23
 
-const MaxReadableSchemaVersion = TextureOpacitySchemaVersion
+// PhotoLabelBackgroundSchemaVersion protects the exact custom colour of a photo label.
+const PhotoLabelBackgroundSchemaVersion = 24
+
+const MaxReadableSchemaVersion = PhotoLabelBackgroundSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -116,7 +119,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -162,9 +165,12 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		}
 	}
 	d.anyDesignNode(func(n Node) bool {
+		if n.Type == NodeImage && n.Prop("captionFixedBackground") != "" {
+			found = PhotoLabelBackgroundSchemaVersion
+			return true
+		}
 		if hasTextureOpacity(n.Props) {
 			found = max(found, TextureOpacitySchemaVersion)
-			return true
 		}
 		if n.WantsHorizontalSteps() {
 			found = max(found, HorizontalStepSchemaVersion)

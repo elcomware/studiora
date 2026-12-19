@@ -24,6 +24,14 @@ export function Capture(session: string, generation: number, plain: string, rich
     return $Call.ByID(473228662, session, generation, plain, rich);
 }
 
+/**
+ * CaptureColours also keeps exact palette entries referenced by a private
+ * expanded-writer draft. It does not add anything to the authored project.
+ */
+export function CaptureColours(session: string, generation: number, plain: string, rich: string, colours: design$0.Color[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2727435211, session, generation, plain, rich, colours);
+}
+
 export function Discard(id: string, session: string, generation: number): $CancellablePromise<void> {
     return $Call.ByID(2498977270, id, session, generation);
 }
