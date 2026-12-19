@@ -29,11 +29,21 @@ func Classes(n design.Node) []string {
 	if n.Prop("autoplay") == "true" {
 		out = append(out, "has-autoplay", "interval-"+strconv.Itoa(Interval(n)))
 	}
-	if n.Prop("arrows") == "hide" {
+	placement, appearance, indicators := n.SlideshowNavigation()
+	if n.Prop("arrows") == "hide" || appearance == "none" {
 		out = append(out, "hide-arrows")
 	}
-	if n.Prop("dots") == "hide" {
+	if n.Prop("dots") == "hide" || indicators == "none" {
 		out = append(out, "hide-dots")
+	}
+	if placement != "" {
+		out = append(out, "arrows-"+placement)
+	}
+	if appearance != "" && appearance != "none" {
+		out = append(out, "arrows-"+appearance)
+	}
+	if indicators != "" && indicators != "none" {
+		out = append(out, "indicators-"+indicators)
 	}
 	return out
 }
@@ -79,29 +89,52 @@ func Uses(d *design.Document) bool {
 // CMS block styles; it suits plain HTML too. The scroll strip reserves room
 // for text ink outside its line box (some fallback fonts have taller glyph
 // metrics). Offset the added room so the slide still aligns with its region.
-const CSS = `:root .studiora-slideshow { position: relative; display: flow-root; }
-:root .studiora-slideshow .slides { display: flex; gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding-block: .25em; margin-block: -.25em; }
-:root .studiora-slideshow .slides::-webkit-scrollbar { display: none; }
-:root .studiora-slideshow .slides > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
-:root .studiora-slideshow .slides > * { position: relative; }
-:root .studiora-slideshow .slides:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-:root .studiora-slideshow .slideshow-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: rgba(0,0,0,.6) !important; color: #fff !important; font-size: 1.25rem; line-height: 1; text-decoration: none !important; cursor: pointer; }
-:root .studiora-slideshow .slideshow-arrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.6); }
-:root .studiora-slideshow .slideshow-prev { left: .75rem; }
-:root .studiora-slideshow .slideshow-next { right: .75rem; }
-:root .studiora-slideshow .slideshow-dots { position: absolute; left: 0; right: 0; bottom: .75rem; z-index: 2; display: flex; justify-content: center; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-:root .studiora-slideshow .slideshow-dots a, :root .studiora-slideshow .slideshow-dots button { display: block; width: .75rem; height: .75rem; padding: 0; border: 2px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 2px rgba(0,0,0,.6); cursor: pointer; }
-:root .studiora-slideshow .slideshow-dots [aria-current="true"] { background: #fff; }
-:root .studiora-slideshow.hide-arrows .slideshow-arrow, :root .studiora-slideshow.hide-dots .slideshow-dots { display: none; }
-:root .studiora-slideshow.is-fading .slides { display: grid; overflow: hidden; }
-:root .studiora-slideshow.is-fading .slides > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
-/* Hide the old slide after its fade, but expose the incoming actions
-   immediately so Tab cannot outrun the first animation frame. */
-:root .studiora-slideshow.is-fading .slides > .is-current { opacity: 1; visibility: visible; transition: opacity .6s; }
+const CSS = `:root .studiora-slideshow { position: relative; display: flow-root;
+  --arrow-size: 2.5rem; --arrow-edge: .75rem; --arrow-pair: 3.5rem;
+  --prev-start: var(--arrow-edge); --prev-end: auto; --next-start: auto; --next-end: var(--arrow-edge);
+  --arrow-top: 50%; --arrow-bottom: auto; --arrow-translate: -50%; --selector-bottom: .75rem;
+  --arrow-radius: 50%; --arrow-bg: rgba(0,0,0,.6);
+  --selector-size: .75rem; --selector-height: .75rem; --selector-radius: 50%; --selector-number: none;
+}
+:root .studiora-slideshow:is(.arrows-edge-top,.arrows-top-start,.arrows-top-center,.arrows-top-end) { --arrow-top: var(--arrow-edge); --arrow-translate: 0px; }
+:root .studiora-slideshow:is(.arrows-edge-bottom,.arrows-bottom-start,.arrows-bottom-center,.arrows-bottom-end) { --arrow-top: auto; --arrow-bottom: var(--arrow-edge); --arrow-translate: 0px; --selector-bottom: 3.6rem; }
+:root .studiora-slideshow:is(.arrows-top-start,.arrows-bottom-start) { --next-start: var(--arrow-pair); --next-end: auto; }
+:root .studiora-slideshow:is(.arrows-top-center,.arrows-bottom-center) { --prev-start: calc(50% - 2.65rem); --next-start: calc(50% + .15rem); --next-end: auto; }
+:root .studiora-slideshow:is(.arrows-top-end,.arrows-bottom-end) { --prev-start: auto; --prev-end: var(--arrow-pair); }
+:root .studiora-slideshow.arrows-plain { --arrow-radius: .25rem; --arrow-bg: rgba(0,0,0,.72); }
+:root .studiora-slideshow.indicators-dashes { --selector-size: 1rem; --selector-height: .375rem; --selector-radius: .25rem; }
+:root .studiora-slideshow.indicators-lines { --selector-size: 1.375rem; --selector-height: .125rem; --selector-radius: 0; }
+:root .studiora-slideshow.indicators-numbers { --selector-size: 1.5rem; --selector-height: 1.5rem; --selector-radius: .25rem; --selector-number: inline; }
+:root .studiora-slideshow > .slides { display: flex; gap: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding-block: .25em; margin-block: -.25em; }
+:root .studiora-slideshow > .slides::-webkit-scrollbar { display: none; }
+:root .studiora-slideshow > .slides > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; position: relative; }
+:root .studiora-slideshow > .slides:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+:root .slideshow-arrow { position: absolute; inset-block-start: var(--arrow-top); inset-block-end: var(--arrow-bottom); transform: translateY(var(--arrow-translate)); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: var(--arrow-size); height: var(--arrow-size); border: 0; border-radius: var(--arrow-radius); background: var(--arrow-bg) !important; color: #fff !important; font-size: 1.25rem; line-height: 1; text-decoration: none !important; cursor: pointer; }
+:root .slideshow-arrow:focus-visible, :root .studiora-slideshow > .slideshow-dots :focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.6); }
+:root .slideshow-prev { inset-inline-start: var(--prev-start); inset-inline-end: var(--prev-end); }
+:root .slideshow-next { inset-inline-start: var(--next-start); inset-inline-end: var(--next-end); }
+:root .slideshow-arrow > span:dir(rtl) { transform: scaleX(-1); }
+:root .studiora-slideshow > .slideshow-dots { position: absolute; inset-inline: 0; bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: safe center; overflow-x: auto; max-inline-size: 100%; gap: .125rem; margin: 0; padding: .25rem; list-style: none; pointer-events: none; }
+:root .studiora-slideshow > .slideshow-dots > li { flex: 0 0 auto; }
+:root .studiora-slideshow > .slideshow-dots :is(a,button) { position: relative; display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; background: transparent; color: #fff !important; text-decoration: none; font-size: .75rem; line-height: 1; cursor: pointer; pointer-events: auto; isolation: isolate; }
+:root .studiora-slideshow > .slideshow-dots :is(a,button)::before { content: ""; position: absolute; box-sizing: border-box; width: var(--selector-size); height: var(--selector-height); border: 1px solid #fff; border-radius: var(--selector-radius); background: #303030; box-shadow: 0 0 2px #000; z-index: -1; }
+:root .studiora-slideshow > .slideshow-dots [aria-current="true"]::before { background: #fff; }
+:root .studiora-slideshow.indicators-lines > .slideshow-dots [aria-current="true"]::before { height: .25rem; }
+:root .studiora-slideshow > .slideshow-dots [aria-current="true"] { color: #151515 !important; }
+:root .studiora-slideshow > .slideshow-dots span { display: var(--selector-number); }
+:root .studiora-slideshow.hide-arrows > .slideshow-arrow, :root .studiora-slideshow.hide-arrows > .slides > .slide > .slideshow-arrow, :root .studiora-slideshow.hide-dots > .slideshow-dots { display: none; }
+:root .studiora-slideshow.is-fading > .slides { display: grid; overflow: hidden; }
+:root .studiora-slideshow.is-fading > .slides > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+/* Hide the old slide after its fade, but immediately expose incoming links. */
+:root .studiora-slideshow.is-fading > .slides > .is-current { opacity: 1; visibility: visible; transition: opacity .6s; }
+@media (forced-colors: active) {
+  :root .studiora-slideshow > .slideshow-dots :is(a,button)::before { border-color: ButtonText; background: ButtonFace; }
+  :root .studiora-slideshow > .slideshow-dots [aria-current="true"]::before { border: 2px solid Highlight; }
+}
 @media (prefers-reduced-motion: reduce) {
-  :root .studiora-slideshow .slides { scroll-behavior: auto; }
-  :root .studiora-slideshow.is-fading .slides > *,
-  :root .studiora-slideshow.is-fading .slides > .is-current { transition: none; }
+  :root .studiora-slideshow > .slides { scroll-behavior: auto; }
+  :root .studiora-slideshow.is-fading > .slides > *,
+  :root .studiora-slideshow.is-fading > .slides > .is-current { transition: none; }
 }
 `
 
@@ -111,7 +144,7 @@ const JS = `(function () {
   "use strict";
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function setup(show) {
-    var track = show.querySelector(".slides");
+    var track = show.querySelector(":scope > .slides");
     if (!track || show.dataset.studioraReady) return;
     show.dataset.studioraReady = "1";
     var slides = Array.prototype.slice.call(track.children);
@@ -121,22 +154,32 @@ const JS = `(function () {
     if (fade) show.classList.add("is-fading");
     // Script-free pages link each slide to its neighbours; with script one
     // pair of buttons moves through the slides instead.
-    Array.prototype.forEach.call(show.querySelectorAll(".slides .slideshow-arrow"), function (a) { a.parentNode.removeChild(a); });
+    Array.prototype.forEach.call(show.querySelectorAll(".slides .slideshow-arrow"), function (a) { if (a.closest(".studiora-slideshow") === show) a.remove(); });
     if (!track.hasAttribute("tabindex")) track.tabIndex = 0;
-    var prev = show.querySelector(".slideshow-prev"), next = show.querySelector(".slideshow-next");
-    var dots = show.querySelector(".slideshow-dots");
+    var prev = show.querySelector(":scope > .slideshow-prev"), next = show.querySelector(":scope > .slideshow-next");
+    var dots = show.querySelector(":scope > .slideshow-dots");
+    var indicators = show.classList.contains("indicators-numbers");
+    var arrows = show.classList.contains("arrows-arrow");
+    var rtl = getComputedStyle(track).direction === "rtl";
     function button(cls, label, text) {
       var b = document.createElement("button");
-      b.type = "button"; b.className = "slideshow-arrow " + cls; b.setAttribute("aria-label", label); b.textContent = text;
+      b.type = "button"; b.className = "slideshow-arrow " + cls; b.setAttribute("aria-label", label);
+      var icon = document.createElement("span");
+      icon.setAttribute("aria-hidden", "true"); icon.textContent = text; b.appendChild(icon);
       show.appendChild(b); return b;
     }
-    if (!prev && slides.length > 1) prev = button("slideshow-prev", "Previous slide", "‹");
-    if (!next && slides.length > 1) next = button("slideshow-next", "Next slide", "›");
-    if (!dots && slides.length > 1) {
+    if (!prev && slides.length > 1 && !show.classList.contains("hide-arrows")) prev = button("slideshow-prev", "Previous slide", arrows ? "←" : "‹");
+    if (!next && slides.length > 1 && !show.classList.contains("hide-arrows")) next = button("slideshow-next", "Next slide", arrows ? "→" : "›");
+    if (!dots && slides.length > 1 && !show.classList.contains("hide-dots")) {
       dots = document.createElement("ol"); dots.className = "slideshow-dots";
       slides.forEach(function (_, i) {
         var li = document.createElement("li"), b = document.createElement("button");
-        b.type = "button"; b.setAttribute("aria-label", "Slide " + (i + 1)); li.appendChild(b); dots.appendChild(li);
+        b.type = "button"; b.setAttribute("aria-label", "Slide " + (i + 1));
+        if (indicators) {
+          var number = document.createElement("span");
+          number.setAttribute("aria-hidden", "true"); number.textContent = i + 1; b.appendChild(number);
+        }
+        li.appendChild(b); dots.appendChild(li);
       });
       show.appendChild(dots);
     }
@@ -160,7 +203,10 @@ const JS = `(function () {
     }
     function go(i) {
       cur = (i + slides.length) % slides.length;
-      if (!fade) track.scrollTo({ left: slides[cur].offsetLeft - track.offsetLeft, behavior: reduce ? "auto" : "smooth" });
+      if (!fade) {
+        var edge = rtl ? "right" : "left";
+        track.scrollBy({ left: slides[cur].getBoundingClientRect()[edge] - track.getBoundingClientRect()[edge], behavior: reduce ? "auto" : "smooth" });
+      }
       mark();
     }
     function on(el, fn) { if (el) el.addEventListener("click", function (e) { e.preventDefault(); fn(); restart(); }); }
@@ -171,7 +217,15 @@ const JS = `(function () {
       var t = null;
       track.addEventListener("scroll", function () {
         clearTimeout(t);
-        t = setTimeout(function () { cur = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); mark(); }, 80);
+        t = setTimeout(function () {
+          var edge = rtl ? "right" : "left", anchor = track.getBoundingClientRect()[edge];
+          var best = Infinity;
+          slides.forEach(function (slide, i) {
+            var distance = Math.abs(slide.getBoundingClientRect()[edge] - anchor);
+            if (distance < best) { best = distance; cur = i; }
+          });
+          mark();
+        }, 80);
       }, { passive: true });
     }
     var m = /(?:^| )interval-(\d+)(?: |$)/.exec(show.className);
@@ -194,7 +248,8 @@ const JS = `(function () {
     });
     track.addEventListener("keydown", function (e) {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      e.preventDefault(); go(cur + (e.key === "ArrowRight" ? 1 : -1));
+      if (e.target.closest(".studiora-slideshow") !== show) return;
+      e.preventDefault(); go(cur + ((e.key === "ArrowRight") !== rtl ? 1 : -1));
     });
     function openFragment() {
       var id = window.location.hash.slice(1);

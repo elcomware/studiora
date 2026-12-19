@@ -60,7 +60,7 @@ func TestStripAndArrowsAreAccessible(t *testing.T) {
 		}
 	}
 	// Arrows keep white on dark whatever link colour the theme sets.
-	for _, want := range []string{"background: rgba(0,0,0,.6) !important; color: #fff !important;", ".slides:focus-visible"} {
+	for _, want := range []string{"--arrow-bg: rgba(0,0,0,.6)", "background: var(--arrow-bg) !important; color: #fff !important;", ".slides:focus-visible"} {
 		if !strings.Contains(CSS, want) {
 			t.Errorf("CSS lacks %q", want)
 		}
@@ -79,5 +79,21 @@ func TestFragmentsOpenTheirSlides(t *testing.T) {
 		if !strings.Contains(JS, want) {
 			t.Errorf("slideshow JS does not open the slide that contains a fragment: missing %q", want)
 		}
+	}
+}
+
+func TestAuthoredNavigationClassesDoNotChangeLegacyOrAcceptFreeform(t *testing.T) {
+	n := design.Node{Type: design.NodeSlideshow, Props: map[string]string{
+		"arrowPlacement": "bottom-end", "arrowAppearance": "plain", "indicatorStyle": "numbers",
+	}}
+	want := []string{"studiora-slideshow", "arrows-bottom-end", "arrows-plain", "indicators-numbers"}
+	if got := Classes(n); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	n.Props["arrowPlacement"] = "not-a-position"
+	n.Props["arrowAppearance"] = "html"
+	n.Props["indicatorStyle"] = "not-an-indicator"
+	if got := Classes(n); !slices.Equal(got, []string{"studiora-slideshow"}) {
+		t.Fatalf("untrusted class value leaked: %v", got)
 	}
 }

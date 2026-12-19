@@ -7,7 +7,7 @@ import type { DragMove } from "./dragMove";
 import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
 import { Icon, type IconName } from "./icons";
 import { normalizeOutlineSearch, OutlineLabel } from "./Outline";
-import { isRowStack } from "./structureDescription";
+import { describeStructureNode, isRowStack } from "./structureDescription";
 
 const blockIcons = new Map<string, IconName>([
   ["group", "group"], ["columns", "columns"], ["column", "sidebar"],
@@ -65,11 +65,14 @@ type NodeOutlineProps = {
 export default function NodeOutline({ filter = "", grouping, ...props }: NodeOutlineProps & {
   filter?: string; grouping?: { doc: Doc; onUngroup: () => void };
 }) {
-  const { caption, text, locale } = useText();
+  const labels = useText();
+  const { caption, text, locale } = labels;
+  const defaultDetails = useMemo(() => (node: DNode) => describeStructureNode(node, labels) || null, [labels]);
+  const details = props.renderNodeDetails ?? defaultDetails;
   const query = normalizeOutlineSearch(filter);
   const paths = useMemo(() => query
-    ? matchingOutlinePaths(props.nodes, props.scope, query, caption, props.renderNodeDetails)
-    : undefined, [query, props.nodes, props.scope, caption, props.renderNodeDetails]);
+    ? matchingOutlinePaths(props.nodes, props.scope, query, caption, details)
+    : undefined, [query, props.nodes, props.scope, caption, details]);
   const groupingDoc = grouping?.doc;
   const showUngroup = useMemo(() => {
     const node = !query && groupingDoc ? getNode(groupingDoc, props.selected) : undefined;
@@ -81,7 +84,7 @@ export default function NodeOutline({ filter = "", grouping, ...props }: NodeOut
       {showUngroup && <button className="link small" type="button" onClick={grouping!.onUngroup}>
         {locale === "fr" ? "Dissocier" : "Ungroup"}
       </button>}
-      <OutlineBranch {...props} paths={paths} />
+      <OutlineBranch {...props} renderNodeDetails={details} paths={paths} />
     </>;
 }
 

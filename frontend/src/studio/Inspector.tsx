@@ -1,3 +1,5 @@
+import SlideNavigation from "./SlideNavigation";
+import SlideEditing from "./SlideEditing";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
@@ -87,6 +89,7 @@ export default function NodeInspector(props: {
   doc: Doc;
   path: string;
   onCanvasText: () => void;
+  onSelect: (path: string) => void;
   onWritingChange: (text: string, rich: string) => void;
   latestDoc: () => Doc | null;
   onExpandText: () => void;
@@ -157,6 +160,7 @@ export default function NodeInspector(props: {
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
     !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
+    !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
     field.key !== "captionFixedBackground" &&
     !(field.key === "captionTone" && node.props?.captionPlacement !== "overlay") &&
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
@@ -425,6 +429,14 @@ export default function NodeInspector(props: {
             }}>{text("sections.keepCopy")}</button>
           </div>
         )}
+        {node.type === "slideshow" && (
+          <SlideEditing show={path} owner={node} latest={props.latestDoc} change={props.onChange}
+            select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
+        )}
+        {node.type === "slide" && parent?.type === "slideshow" && (
+          <SlideEditing show={parentPath} owner={parent} index={index} latest={props.latestDoc} change={props.onChange}
+            select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
+        )}
         {contentFields.map(renderField)}
         {node.type === "published-page-list" && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
           <PublishedPageListFields node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
@@ -563,10 +575,11 @@ export default function NodeInspector(props: {
                     onSet={value => props.onChange(setProp(doc, path, styleKey("alignSelf", props.view.device), value))} />
                 </PropertySection>}
               </>,
-              appearance: appearanceFields.length > 0 && (
+              appearance: (appearanceFields.length > 0 || node.type === "slideshow") && (
                 <PropertySection title={text("inspector.elementAppearance")} icon="background" summary={text("style.allDevices")}
                   open={props.view.folds.elementAppearance ?? true}
                   onOpen={(open) => props.onView({ folds: { elementAppearance: open } })}>
+                  {node.type === "slideshow" && <SlideNavigation node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />}
                   {appearanceFields.map(renderField)}
                 </PropertySection>
               ),
@@ -617,7 +630,7 @@ export default function NodeInspector(props: {
           <button disabled={node.type === "description-item"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
         <button disabled={fixedGridCell || fixedDefinition} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
-        {node.props?.gridCell !== "true" && !fixedDefinition && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
+        {node.props?.gridCell !== "true" && node.type !== "slide" && !fixedDefinition && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
         </button>}
       </div>

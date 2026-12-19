@@ -39,6 +39,17 @@ and Static HTML use a semantic figure, and installed WordPress uses the
 native Image block and the exported theme's label styles. Keep an untouched
 project copy before enabling this option on projects shared with older builds.
 
+**Slideshow navigation (protected schema 25).** Optional authored
+`arrowPlacement`, `arrowAppearance` and `indicatorStyle` are closed
+vocabularies for slideshow nodes. Empty values keep the historical arrows
+and dots. Missing controls never remove the slide content from an export.
+Updated active designs carry schema 25 in Static HTML and WordPress
+(including WooCommerce) export paths; the WordPress renderer keeps native
+Group blocks and progressively enhances their scroll track. Theme-only
+exports do not install a slideshow authored in a page. Stored designs keep
+their version if the last authored choice is removed; published data is
+reduced to the schema that its remaining active content requires.
+
 **Exact photo label background (protected schema 24).** Optional
 `captionFixedBackground` is an opaque `#rrggbb` value. It overrides the
 chosen preset only while the label is on the photo. Studio chooses black or

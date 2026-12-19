@@ -44,7 +44,7 @@ const (
 	NodePublishedPageList NodeType = "published-page-list"
 
 	// Batch S4
-	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: transition, interval, autoplay, arrows, dots
+	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: playback and navigation controls
 	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
 	NodeArea      NodeType = "area"      // a named area filled in the CMS (widget area, region, position); props: name, label
 	// Batch S6b: embeds that ask the visitor before they load anything
@@ -185,12 +185,15 @@ var Vocabulary = map[NodeType]Spec{
 	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders"}, Allowed: map[string][]string{"header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
-	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots"},
+	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots", "arrowPlacement", "arrowAppearance", "indicatorStyle"},
 		Allowed: map[string][]string{
-			"transition": {"", "slide", "fade"},
-			"autoplay":   {"", "true"},
-			"arrows":     {"", "hide"},
-			"dots":       {"", "hide"},
+			"transition":      {"", "slide", "fade"},
+			"autoplay":        {"", "true"},
+			"arrows":          {"", "hide"},
+			"dots":            {"", "hide"},
+			"arrowPlacement":  {"", "edge-top", "edge-bottom", "top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end"},
+			"arrowAppearance": {"", "arrow", "plain", "none"},
+			"indicatorStyle":  {"", "dashes", "lines", "numbers", "none"},
 		}},
 	NodeSlide: {Container: true, Parent: NodeSlideshow},
 	// An area's children are its default content, shown until the CMS fills it.

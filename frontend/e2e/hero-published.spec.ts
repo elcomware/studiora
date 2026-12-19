@@ -68,3 +68,53 @@ test("a published hero allows reduced motion and keeps native controls when scri
     await noScript.close();
   }
 });
+
+test("styled RTL slideshow controls work at phone and desktop widths, even without JavaScript", async ({ page, browser, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/__e2e__/slideshow-nav/");
+  const show = page.locator(".studiora-slideshow.arrows-bottom-end");
+  const track = show.locator(":scope > .slides");
+  const next = show.locator(":scope > button.slideshow-next");
+  const prev = show.locator(":scope > button.slideshow-prev");
+  const slides = track.locator(":scope > .slide");
+  const dots = show.locator(":scope > .slideshow-dots");
+  await expect(track).toHaveCSS("direction", "rtl");
+  await expect(next).toHaveText("→");
+  await expect(dots.getByRole("link", { name: "Slide 2" })).toHaveText("2");
+  await expect(show.locator(".hide-arrows button.slideshow-arrow")).toHaveCount(0);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    const outer = (await show.boundingBox())!;
+    const a = (await next.boundingBox())!;
+    const b = (await prev.boundingBox())!;
+    const d = (await dots.boundingBox())!;
+    expect(a.x - outer.x).toBeLessThan(20);
+    expect(a.x + a.width).toBeLessThan(b.x);
+    expect(d.y + d.height).toBeLessThan(a.y + 1);
+    expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+    await dots.getByRole("link", { name: "Slide 1" }).click();
+    await expect(slides.nth(0)).toHaveClass(/is-current/);
+    await next.click();
+    await expect(slides.nth(1)).toHaveClass(/is-current/);
+    await expect(dots.getByRole("link", { name: "Slide 2" })).toHaveAttribute("aria-current", "true");
+    await track.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(slides.nth(0)).toHaveClass(/is-current/);
+  }
+
+  const native = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 850 } });
+  try {
+    const fallback = await native.newPage();
+    await fallback.goto("/__e2e__/slideshow-nav/");
+    const host = fallback.locator(".studiora-slideshow.arrows-bottom-end");
+    const first = host.locator(":scope > .slides > .slide").nth(0);
+    await expect(first.getByRole("link", { name: "Next slide", exact: true })).toHaveText("→");
+    const second = host.locator(":scope > .slides > .slide").nth(1);
+    const target = await second.getAttribute("id");
+    await host.locator(":scope > .slideshow-dots").getByRole("link", { name: "Slide 2" }).click();
+    await expect(fallback).toHaveURL(new RegExp("#" + target + "$"));
+    await expect(second.getByRole("heading", { name: "Second feature" })).toBeInViewport();
+  } finally {
+    await native.close();
+  }
+});

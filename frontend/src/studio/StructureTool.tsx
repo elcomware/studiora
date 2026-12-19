@@ -77,9 +77,6 @@ function StructureScope({ kind, item, selected, onSelect, onAdd, labels, initial
   const [choice, setChoice] = useState<{ selection: string; open: boolean }>();
   const selectedInStructure = selected.startsWith("template:") || selected.startsWith("part:");
   const open = searching || (choice?.selection === selected ? choice.open : active || (choice?.open ?? (initiallyOpen && !selectedInStructure)));
-  const outlineDetails = {
-    renderNodeDetails: (node: DNode) => describeStructureNode(node, labels) || null,
-  };
   return (
     <li className="structure-tool-scope">
       <button className="structure-tool-scope-toggle" type="button" id={labelID}
@@ -92,7 +89,7 @@ function StructureScope({ kind, item, selected, onSelect, onAdd, labels, initial
       <div id={bodyID} className="structure-tool-scope-body" role="group" aria-labelledby={labelID} hidden={!open}>
         {open && <>
           {item.nodes?.length ?
-            <NodeOutline filter={nodeFilter} nodes={item.nodes} scope={scope} selected={selected} onSelect={onSelect} {...outlineDetails} /> :
+            <NodeOutline filter={nodeFilter} nodes={item.nodes} scope={scope} selected={selected} onSelect={onSelect} /> :
             <p className="structure-tool-empty">{labels.text("studio.structureNoElements")}</p>}
           <button type="button" className="structure-tool-add" onClick={() => onAdd(scope, "group")}>
             {labels.text("studio.addGroup")}

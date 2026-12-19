@@ -16,9 +16,12 @@ import (
 	"studiora/starters"
 )
 
-func serveHeroRuntime(t *testing.T) http.HandlerFunc {
+func serveHeroRuntime(t *testing.T, custom bool) http.HandlerFunc {
 	t.Helper()
-	const root = "hero-runtime"
+	root := "hero-runtime"
+	if custom {
+		root = "slideshow-nav"
+	}
 	raw, err := starters.Designs.ReadFile("designs/simple.json")
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +49,19 @@ func serveHeroRuntime(t *testing.T) http.HandlerFunc {
 			}},
 		},
 	})
+	if custom {
+		doc.Site = &design.Site{Language: "ar", Direction: "rtl"}
+		section := &doc.Pages[0].Nodes[len(doc.Pages[0].Nodes)-1]
+		show := &section.Children[1].Children[0]
+		show.Props = map[string]string{
+			"arrowPlacement": "bottom-end", "arrowAppearance": "arrow", "indicatorStyle": "numbers",
+		}
+		show.Children[0].Children = append(show.Children[0].Children, design.Node{
+			Type: design.NodeSlideshow, Props: map[string]string{"arrows": "hide", "dots": "hide"},
+			Children: []design.Node{slide("Nested first", "Read nested story", "about"), slide("Nested second", "Meet nested team", "contact")},
+		})
+		doc = doc.ForWrite()
+	}
 	bundles, err := (statichtml.Target{}).Compile(ports.Source{Design: &doc, Slug: root, Kind: project.KindSite})
 	if err != nil || len(bundles) != 1 {
 		t.Fatalf("compile standalone hero: got %d bundles, %v", len(bundles), err)
@@ -56,7 +72,7 @@ func serveHeroRuntime(t *testing.T) http.HandlerFunc {
 		slideshow.Script:      "text/javascript; charset=utf-8",
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		entry := strings.TrimPrefix(r.URL.Path, "/__e2e__/hero-runtime/")
+		entry := strings.TrimPrefix(r.URL.Path, "/__e2e__/"+root+"/")
 		contentType, ok := mediaTypes[entry]
 		if !ok || r.Method != http.MethodGet {
 			http.NotFound(w, r)

@@ -120,3 +120,90 @@ test("View controls the canvas directly and table design stays separate from str
   await page.getByRole("textbox", {name: "Caption", exact: true}).fill("Opening hours");
   await expect(canvas.getByText("Opening hours", {exact: true})).toBeVisible();
 });
+
+test("the slideshow's Manage slides route targets the chosen slide for image and text", async ({ page, context }) => {
+  const liveWordPress = process.env.STUDIORA_REAL_WORDPRESS_IMAGE === "1";
+  if (liveWordPress) test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1660, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Slideshow authoring");
+  const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+  await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "insert-slideshow", "Slideshow and sidebar");
+  await ribbon.getByRole("tab", { name: "Slideshow", exact: true }).click();
+  await expect(page.locator('[data-command="select-slideshow"]')).toHaveAccessibleName("Manage slides");
+  await page.locator('[data-command="select-slideshow"]').click();
+  const panel = page.getByRole("region", { name: "Slides", exact: true });
+  await expect(panel.getByRole("combobox", { name: "Slides" })).toBeVisible();
+  await panel.getByRole("button", { name: "Add slide", exact: true }).click();
+  await expect(panel.getByText("Slide 3 / 3", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Add text", exact: true }).click();
+  const track = page.frameLocator("iframe.canvas").locator(".studiora-slideshow > .slides");
+  const third = track.locator(":scope > *").nth(2);
+  await expect(third.locator("p")).toHaveCount(1);
+  await expect(track.locator(":scope > *").nth(0).locator("p")).toHaveCount(0);
+  await expect(track.locator(":scope > *").nth(1).locator("p")).toHaveCount(0);
+  await page.locator('[data-command="select-slideshow"]').click();
+  await panel.getByRole("combobox", { name: "Slides" }).selectOption("2");
+  await panel.getByRole("button", { name: "Add image…", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Add image", exact: true });
+  const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");
+  await picker.getByLabel("Image files").setInputFiles({ name: "slide-image.png", mimeType: "image/png", buffer: picture });
+  await picker.getByRole("button", { name: "Insert image", exact: true }).click();
+  await expect(third.locator('img[src$="/slide-image.png"]')).toHaveJSProperty("naturalWidth", 2);
+  await expect(track.locator(":scope > *").nth(0).locator("img")).toHaveCount(0);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(third.locator("p")).toHaveCount(1);
+  await expect(third.locator('img[src$="/slide-image.png"]')).toHaveJSProperty("naturalWidth", 2);
+  await ribbon.getByRole("tab", { name: "Regions", exact: true }).click();
+  await page.locator('[data-command="region-open-slideshow"]').click();
+  await clickRibbonCommand(page, "slide-nav", "Navigation");
+  const position = page.getByRole("combobox", { name: "Arrow position", exact: true });
+  await expect(position).toBeFocused();
+  await position.selectOption("top-center");
+  await page.getByRole("combobox", { name: "Arrow style", exact: true }).selectOption("arrow");
+  const indicators = page.getByRole("combobox", { name: "Slide indicators", exact: true });
+  const show = page.frameLocator("iframe.canvas").locator(".studiora-slideshow");
+  await indicators.selectOption("dashes");
+  await expect(show).toHaveClass(/indicators-dashes/);
+  await indicators.selectOption("lines");
+  await expect(show).toHaveClass(/indicators-lines/);
+  await indicators.selectOption("none");
+  await expect(show.locator(":scope > .slideshow-dots")).toHaveCount(0);
+  await indicators.selectOption("numbers");
+  await expect(show).toHaveClass(/arrows-top-center.*arrows-arrow.*indicators-numbers/);
+  await expect(show.locator(":scope > .slideshow-dots a")).toHaveText(["1", "2", "3"]);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(show).toHaveClass(/arrows-top-center.*arrows-arrow.*indicators-numbers/);
+  if (!liveWordPress) return;
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: [project], timeout: 185_000 });
+    expect(response.ok(), method).toBe(true);
+    return response.json();
+  };
+  const live = await call("StartLive");
+  try {
+    expect(live.state).toBe("running");
+    const url = new URL(live.url);
+    await context.addCookies([{ name: "playground_auto_login_already_happened", value: "1", url: url.origin }]);
+    const visitor = await context.newPage();
+    await visitor.setViewportSize({ width: 390, height: 850 });
+    try {
+      expect((await visitor.goto(url.href))?.status()).toBe(200);
+      const guest = visitor.locator(".wp-block-group.studiora-slideshow");
+      await expect(guest).toHaveClass(/arrows-top-center.*arrows-arrow.*indicators-numbers/);
+      const next = guest.getByRole("button", { name: "Next slide", exact: true });
+      const numbered = guest.getByRole("button", { name: "Slide 3", exact: true });
+      await expect(next).toHaveText("→");
+      await expect(numbered).toHaveText("3");
+      await numbered.click();
+      await expect(numbered).toHaveAttribute("aria-current", "true");
+      await expect(guest.locator(":scope > .slides > .is-current img")).toHaveJSProperty("naturalWidth", 2);
+    } finally { await visitor.close(); }
+  } finally { await call("StopLive"); }
+});

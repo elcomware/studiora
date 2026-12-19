@@ -52,3 +52,16 @@ classes, the CSS and the script.
   hovered nor focused. A click on a control while it is hovered or
   focused no longer restarts it, and focus moving inside does not count
   as leaving.
+
+**Authored navigation.** Editors pick arrow placement (opposite edges at top,
+middle or bottom, or together at the start, centre or end of the top/bottom),
+arrow style, and dots, dashes, lines, numbers or no indicators. These
+allowlisted preferences use protected design schema 25. Empty preferences
+retain legacy navigation; explicit new visibility choices replace legacy
+hide values. In RTL, start/end follow the page direction and keyboard
+navigation follows the visible scroll direction. The editor never needs
+visitor JavaScript to select or edit a slide. It provides explicit slide
+selection, foreground image insertion through the media picker, text as
+editable child content, and a shortcut to the slide's own appearance for
+background images. Removing the final slide is refused; deleting the whole
+slideshow is a separate operation.

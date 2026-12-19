@@ -80,7 +80,10 @@ const TextureOpacitySchemaVersion = 23
 // PhotoLabelBackgroundSchemaVersion protects the exact custom colour of a photo label.
 const PhotoLabelBackgroundSchemaVersion = 24
 
-const MaxReadableSchemaVersion = PhotoLabelBackgroundSchemaVersion
+// SlideshowNavigationSchemaVersion protects authored visitor controls.
+const SlideshowNavigationSchemaVersion = 25
+
+const MaxReadableSchemaVersion = SlideshowNavigationSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -119,7 +122,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -165,9 +168,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		}
 	}
 	d.anyDesignNode(func(n Node) bool {
-		if n.Type == NodeImage && n.Prop("captionFixedBackground") != "" {
-			found = PhotoLabelBackgroundSchemaVersion
+		if n.HasSlideshowNavigation() {
+			found = SlideshowNavigationSchemaVersion
 			return true
+		}
+		if n.Type == NodeImage && n.Prop("captionFixedBackground") != "" {
+			found = max(found, PhotoLabelBackgroundSchemaVersion)
+			return false
 		}
 		if hasTextureOpacity(n.Props) {
 			found = max(found, TextureOpacitySchemaVersion)

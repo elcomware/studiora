@@ -401,7 +401,7 @@ type Region = "header" | "footer" | "slideshow" | "menu";
 
 // regionSpot says where a new element goes in a region: next to the
 // selection when it is inside the region, else at the end of the region's
-// first container (the selected or first slide for a slideshow; after the
+// first container (the explicitly selected slide for a slideshow; after the
 // menu for the menu).
 function regionSpot(ctx: TabContext, region: Region, type: string): { anchor: string; into: string; why?: string } {
   const inside = (scope: string) => (ctx.selected === scope || ctx.selected.startsWith(scope + "/") ? ctx.selected : "");
@@ -411,14 +411,9 @@ function regionSpot(ctx: TabContext, region: Region, type: string): { anchor: st
     const slides = getNode(ctx.doc, ss)?.children ?? [];
     if (!slides.length) return { anchor: "", into: "", why: "Add a slide first" };
     const sel = inside(ss);
-    const slide =
-      sel && sel !== ss
-        ? sel
-            .split("/")
-            .slice(0, ss.split("/").length + 1)
-            .join("/")
-        : `${ss}/0`;
-    return { anchor: sel && sel !== ss && sel !== slide ? sel : "", into: slide };
+    if (!sel || sel === ss) return { anchor: "", into: "", why: "Select a slide first" };
+    const slide = ss + "/" + sel.slice(ss.length + 1).split("/")[0];
+    return { anchor: sel === slide ? "" : sel, into: slide };
   }
   const part = regionPart(ctx, region === "menu" ? "header" : region);
   if (!part) return { anchor: "", into: "", why: `This design has no ${region === "menu" ? "header" : region}` };
@@ -1322,8 +1317,8 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Slides",
           commands: slideshowPath(ctx) ? [{
-            id: "select-slideshow", label: "Select slideshow", icon: "slides",
-            run: () => ctx.select(slideshowPath(ctx)),
+            id: "select-slideshow", label: "Manage slides", icon: "slides",
+            run: () => { ctx.select(slideshowPath(ctx)); requestAnimationFrame(() => selectInspectorTab("content")); },
           }] : [openComponentsTab(ctx, "slideshow")],
         },
         {
@@ -1331,7 +1326,12 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             slideshowField(ctx, "slide-transition", "Transition", "transition", "transition", "fade slide effect"),
             slideshowField(ctx, "slide-timing", "Timing", "timer", "interval", "autoplay seconds speed"),
-            slideshowField(ctx, "slide-nav", "Arrows and dots", "slides", "arrows", "navigation controls"),
+          ],
+        },
+        {
+          label: "Navigation",
+          commands: [
+            slideshowField(ctx, "slide-nav", "Navigation", "slides", ready.boxStyles ? "arrowPlacement" : "arrows", "navigation controls arrows indicators dots"),
           ],
         },
         slideshowPosition(ctx),
