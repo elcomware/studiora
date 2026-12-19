@@ -475,3 +475,42 @@ func TestManagedDownloadThroughAPIIsNotAnOrdinaryPreviewAsset(t *testing.T) {
 		}
 	}
 }
+
+func TestSavedSectionGapThroughAPI(t *testing.T) {
+	a, _ := newAPI()
+	a.Studio.Library = t.TempDir()
+	dir := create(t, a)
+	w, err := a.LoadWorkspace(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	section := func(anchor string) design.Node {
+		return design.Node{Type: design.NodeGroup, Props: map[string]string{"tag": "section", "anchor": anchor}}
+	}
+	w.Design.Pages[0].Nodes = []design.Node{section("first"), section("last")}
+	original, err := a.SaveDesign(ctx, dir, *w.Design)
+	if err != nil || !original.Saved {
+		t.Fatalf("setup save: %+v %v", original, err)
+	}
+	item, err := a.SaveToLibrary(ctx, dir, "Reusable", section("middle"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := a.OrdinaryLibrarySections(ctx)
+	if err != nil || len(list) != 1 || list[0].ID != item.ID {
+		t.Fatalf("picker inventory: %+v %v", list, err)
+	}
+	page, rev := original.Design.Pages[0].ID, original.Design.Revision
+	stale, err := a.CommitLibrarySectionAtGap(ctx, dir, item.ID, page, 1, rev-1)
+	if err != nil || stale.Saved || !stale.Conflict {
+		t.Fatalf("stale contract: %+v %v", stale, err)
+	}
+	applied, err := a.CommitLibrarySectionAtGap(ctx, dir, item.ID, page, 1, rev)
+	if err != nil || !applied.Saved || applied.Design == nil || applied.Design.Revision != rev+1 {
+		t.Fatalf("successful contract: %+v %v", applied, err)
+	}
+	nodes := applied.Design.Pages[0].Nodes
+	if len(nodes) != 3 || nodes[1].Prop("anchor") != "middle" {
+		t.Fatalf("unexpected receipt content: %+v", nodes)
+	}
+}

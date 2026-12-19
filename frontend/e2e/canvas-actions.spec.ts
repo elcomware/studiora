@@ -199,6 +199,8 @@ test("empty canvas section suggests legal content without writing until chosen",
   await expect(add).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect(box.getByRole("heading")).toHaveCount(0);
+  // After the save acknowledgement the canvas still displays the same authored empty node.
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Preferences/ }).click();
   await page.getByLabel("Interface language").selectOption("fr");

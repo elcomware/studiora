@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"studiora/internal/domain/design"
+	"studiora/internal/domain/project"
 )
 
 // The library (R23, atlas screen 43): sections saved once and inserted in
@@ -58,13 +60,23 @@ func (s *Service) libraryItems(ctx context.Context) (map[string][]byte, error) {
 // LibraryItems lists the saved sections, newest first. A damaged file is
 // left out rather than failing the list.
 func (s *Service) LibraryItems(ctx context.Context) ([]LibraryItem, error) {
+	return s.listLibraryItems(ctx, false)
+}
+
+// OrdinaryLibrarySections lists gap-eligible items without loading or copying
+// their media. Check eligibility again when resolving an item for insertion.
+func (s *Service) OrdinaryLibrarySections(ctx context.Context) ([]LibraryItem, error) {
+	return s.listLibraryItems(ctx, true)
+}
+
+func (s *Service) listLibraryItems(ctx context.Context, ordinaryOnly bool) ([]LibraryItem, error) {
 	files, err := s.libraryItems(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []LibraryItem{}
 	for name, data := range files {
-		if f, ok := readLibraryFile(name, data); ok {
+		if f, ok := readLibraryFile(name, data); ok && (!ordinaryOnly || f.Node.IsOrdinarySection()) {
 			out = append(out, f.LibraryItem)
 		}
 	}
@@ -171,9 +183,26 @@ func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design
 	if err != nil {
 		return design.Node{}, err
 	}
-	carried, err := s.Store.ReadTree(ctx, filepath.Join(s.Library, "assets", id))
+	node, created, err := s.copyLibraryAssets(ctx, l, f, assets, false)
 	if err != nil {
+		if cleanup := s.removeCreated(ctx, dir, created); cleanup != nil {
+			s.assetsChanged(context.WithoutCancel(ctx), dir)
+			return design.Node{}, errors.Join(err, cleanup)
+		}
 		return design.Node{}, err
+	}
+	if len(created) > 0 {
+		s.assetsChanged(context.WithoutCancel(ctx), dir)
+	}
+	return node, nil
+}
+
+// copyLibraryAssets runs under the library and project locks. The caller
+// owns compensation for the exact leaves returned, even on partial failure.
+func (s *Service) copyLibraryAssets(ctx context.Context, l project.Layout, f libraryFile, assets map[string][]byte, requireComplete bool) (design.Node, []string, error) {
+	carried, err := s.Store.ReadTree(ctx, filepath.Join(s.Library, "assets", f.ID))
+	if err != nil {
+		return design.Node{}, nil, err
 	}
 	renames := map[string]string{}
 	type candidate struct {
@@ -186,38 +215,45 @@ func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design
 	for n := range assets {
 		taken = append(taken, strings.ToLower(n))
 	}
-	for _, a := range f.Assets {
+	names := f.Assets
+	if requireComplete {
+		names = design.NodeAssets(f.Node)
+	}
+	for _, a := range names {
 		data, ok := carried[a]
+		if requireComplete && (!ok || !slices.Contains(f.Assets, a)) {
+			return design.Node{}, nil, fmt.Errorf("%w: missing carried file %q", ErrLibraryItem, a)
+		}
 		if !ok || seen[a] {
 			continue
 		}
 		seen[a] = true
-		if old, ok := assets[a]; ok && bytes.Equal(old, data) {
+		old, exists := assets[a]
+		reuse := exists && bytes.Equal(old, data)
+		if reuse && !requireComplete {
 			continue
 		}
 		safe, err := AssetName(a, nil)
 		if err != nil {
-			return design.Node{}, err
+			return design.Node{}, nil, err
 		}
 		if err := checkAsset(path.Ext(safe), data); err != nil {
-			return design.Node{}, fmt.Errorf("%s: %w", a, err)
+			return design.Node{}, nil, fmt.Errorf("%s: %w", a, err)
 		}
 		if strings.HasPrefix(safe, "icon-") && path.Ext(safe) == ".svg" {
 			if err := checkIconSVG(data); err != nil {
-				return design.Node{}, err
+				return design.Node{}, nil, err
 			}
 		}
-		add = append(add, candidate{a, data})
+		if !reuse {
+			add = append(add, candidate{a, data})
+		}
 	}
 	var created []string
 	for _, a := range add {
 		to, err := s.createAsset(ctx, l, a.name, a.data, taken)
 		if err != nil {
-			cleanup := s.removeCreated(ctx, dir, created)
-			if cleanup != nil {
-				s.assetsChanged(context.WithoutCancel(ctx), dir)
-			}
-			return design.Node{}, errors.Join(err, cleanup)
+			return design.Node{}, created, err
 		}
 		taken = append(taken, to)
 		created = append(created, "design/assets/"+to)
@@ -225,10 +261,7 @@ func (s *Service) InsertFromLibrary(ctx context.Context, dir, id string) (design
 			renames[a.name] = to
 		}
 	}
-	if len(created) > 0 {
-		s.assetsChanged(context.WithoutCancel(ctx), dir)
-	}
-	return design.RenameAssets(f.Node.PortableDividerCopy(design.Tokens{}), renames), nil
+	return design.RenameAssets(f.Node.PortableDividerCopy(design.Tokens{}), renames), created, nil
 }
 
 // RemoveFromLibrary drops only the requested item and its listed media.

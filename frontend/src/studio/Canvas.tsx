@@ -1,11 +1,12 @@
 import { guidePositions, layoutGuidePreset, type LayoutGuideMargins } from "./layoutGuide";
 import { ColumnPairHandles } from "./ColumnPairHandles";
+import type { GapInsertion } from "./sectionGap";
 import type { PairPlan } from "./columnPairResize";
 import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { getNode, rowOf, type Doc, type DNode, type PostView } from "./doc";
+import { getNode, rowOf, type Doc, type PostView } from "./doc";
 import type { RowSide } from "./adjacentRows";
 import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
@@ -90,7 +91,7 @@ export function Canvas(props: {
   textCommand?: CanvasTextCommand;
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
-  onAddAt?: (path: string, insertAt?: (doc: Doc, node: DNode) => {doc: Doc; path: string} | null) => void;
+  onAddAt?: (path: string, insertAt?: GapInsertion) => void;
   onInsertEmpty?: (doc: Doc, path: string) => void;
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
@@ -758,7 +759,9 @@ export function Canvas(props: {
                 fresh={() => displayedDesign() === design}
                 onChoose={(choice) => {
                   const latest = current.current.latestDesign?.();
-                  if (!latest || latest !== displayedDesign() || current.current.selected !== props.selected ||
+                  // A save can advance the revision without changing the displayed node.
+                  // The insertion planner still requires that exact node in the latest design.
+                  if (!latest || displayedDesign() !== design || current.current.selected !== props.selected ||
                       !writingRef.current.finish()) return false;
                   const next = addEmptyCanvasContent(latest, props.selected, emptyTarget, choice);
                   if (!next) return false;

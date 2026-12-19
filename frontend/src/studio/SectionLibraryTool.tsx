@@ -5,7 +5,9 @@ import { ToolDraftActions } from "./ToolDialog";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
 import { planParkCtaBody, planParkHeroBody, planRestoreHeldBody } from "./editorTray";
 import { changeCtaComposition, ctaCompositionState, type CtaComposition } from "./ctaComposition";
-import type { TrayCommitOutcome } from "./trayCommit";
+import type { SectionWrite, SectionWriteStatus } from "./trayCommit";
+import type { GapInsertion } from "./sectionGap";
+import SavedGapSections, { gapLibraryCopy } from "./SavedGapSections";
 import { applySectionFrame, insertSection, heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
 import { heroSecondaryDestinations } from "./heroPatternModel";
@@ -37,7 +39,7 @@ const ctaCompositionCopy = {
   fr: { label: "Composition de l’appel à l’action", standard: "Standard", short: "Courte",
     locked: "Cette section contient des emplacements personnalisés. Vous pouvez changer la disposition sans remplacer le contenu.", held: "Contenu précédent de la section" },
 };
-type TrayStatus = Exclude<TrayCommitOutcome<unknown>["kind"], "committed"> | "save-first";
+type TrayStatus = Exclude<SectionWriteStatus, "committed">;
 function heldTitle(node: DNode): string | undefined {
   if (node.props?.text?.trim()) return node.props.text.trim().slice(0, 80);
   for (const child of node.children ?? []) {
@@ -49,12 +51,12 @@ function heldTitle(node: DNode): string | undefined {
 export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, insertAt, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
   doc: Doc; previewDoc: Doc; projectId: string; pageId: string;
   existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
-  insertAt?: (latest: Doc, node: DNode) => { doc: Doc; path: string } | null;
+  insertAt?: GapInsertion;
   onApply: (plan: (latest: Doc) => { doc: Doc; path?: string } | null) => boolean;
   onClose: () => void;
   onOpenHeroPatterns?: () => void;
   trayBusy: boolean;
-  onCommitTray: (original: Doc, proposal: Doc) => Promise<TrayStatus | "committed">;
+  onCommitTray: (original: Doc, proposal: SectionWrite) => Promise<SectionWriteStatus>;
 }) {
   const { text, locale } = useText();
   const language = locale === "fr" ? "fr" : "en";
@@ -137,7 +139,16 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
     return arranged ? sectionPreview(previewDoc, pageId, arranged, original) : undefined;
   }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, upgradingGallery, original, parkSelected, planParking, changingCta, ctaComposition]);
 
-  return <div className="section-library">
+  const [source, setSource] = useState<"prefabs" | "saved" | "recent">("prefabs");
+  const labels = gapLibraryCopy(locale);
+  return <>
+    {insertAt && <div className="library-filters" role="group" aria-label={labels.modes}>
+      {(["prefabs", "saved", "recent"] as const).map(key => <button className="btn small" type="button"
+        key={key} aria-pressed={source === key} disabled={trayBusy} onClick={() => setSource(key)}>{labels[key]}</button>)}
+    </div>}
+    {source !== "prefabs" && insertAt
+      ? <SavedGapSections mode={source} busy={trayBusy} onInsert={itemId => onCommitTray(doc, { itemId, gap: insertAt })} />
+      : <div className="section-library">
     <aside className="section-library-options" ref={disableWhileSaving}>
       <label className="section-library-category">
         <span>{text("sections.category")}</span>
@@ -298,7 +309,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
             const prepared = category === "cta" && ctaComposition === "short"
               ? changeCtaComposition(latest, pageId, node, ctaComposition) ?? node
               : galleryActive ? writeGallery(node, gallery) : node;
-            return insertAt ? insertAt(latest, prepared) : insertSection(latest, pageId, prepared);
+            return insertAt ? insertAt.plan(latest, prepared) : insertSection(latest, pageId, prepared);
           }));
         }}>
           {text(existing ? "sections.apply" : "sections.insert")}
@@ -306,5 +317,6 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
       </ToolDraftActions>
       {!trayStatus && failed && <p className="section-library-error" role="alert">{text("sections.changed")}</p>}
     </div>
-  </div>;
+  </div>}
+  </>;
 }

@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import type { DNode, Doc } from "./doc";
+import type { Doc } from "./doc";
 import { Icon } from "./icons";
-import { insertSectionAtGap, sectionGapAfter, type SectionGap } from "./sectionGap";
+import { anchoredInsertion, sectionGapAfter, type GapInsertion, type SectionGap } from "./sectionGap";
 
 type Point = { x: number; y: number };
 type Edge = Point & { path: string; gap: SectionGap; left: number; right: number };
@@ -10,7 +10,7 @@ type Edge = Point & { path: string; gap: SectionGap; left: number; right: number
 export default function SectionGapAction({ frameDoc, design, pageId, selected, scale, fresh, queueMeasure, onOpen }: {
   frameDoc: Document; design: Doc; pageId: string; selected: string; scale: number; fresh: () => boolean;
   queueMeasure: MutableRefObject<(() => void) | undefined>;
-  onOpen: (path: string, insertAt: (doc: Doc, node: DNode) => { doc: Doc; path: string } | null) => void;
+  onOpen: (path: string, insertAt: GapInsertion) => void;
 }) {
   const { locale } = useText();
   const label = locale === "fr" ? "Ajouter une section entre ces sections" : "Add section between these sections";
@@ -109,7 +109,7 @@ export default function SectionGapAction({ frameDoc, design, pageId, selected, s
     onClick={() => {
       if (!fresh()) return;
       held.current = point.path;
-      onOpen(point.path, (latest, node) => insertSectionAtGap(latest, point.gap, node));
+      onOpen(point.path, anchoredInsertion(point.gap));
     }}>
     <Icon name="new" size={16} />
   </button> : null;

@@ -159,7 +159,10 @@ type SaveOutcome struct {
 }
 
 func (a *API) SaveDesign(ctx context.Context, dir string, doc design.Document) (SaveOutcome, error) {
-	res, err := a.Studio.SaveDesign(ctx, dir, doc)
+	return saveOutcome(a.Studio.SaveDesign(ctx, dir, doc))
+}
+
+func saveOutcome(res studio.SaveResult, err error) (SaveOutcome, error) {
 	var verr *design.ValidationError
 	switch {
 	case errors.As(err, &verr):
@@ -292,6 +295,16 @@ func (a *API) DeleteVersion(ctx context.Context, dir, id string) error {
 // LibraryItems lists the sections saved for every project, newest first.
 func (a *API) LibraryItems(ctx context.Context) ([]studio.LibraryItem, error) {
 	return a.Studio.LibraryItems(ctx)
+}
+
+// OrdinaryLibrarySections lists the read-only inventory for a section gap.
+func (a *API) OrdinaryLibrarySections(ctx context.Context) ([]studio.LibraryItem, error) {
+	return a.Studio.OrdinaryLibrarySections(ctx)
+}
+
+// CommitLibrarySectionAtGap saves a library section at the requested revision and gap.
+func (a *API) CommitLibrarySectionAtGap(ctx context.Context, dir, id, pageID string, index, revision int) (SaveOutcome, error) {
+	return saveOutcome(a.Studio.CommitLibrarySectionAtGap(ctx, dir, id, pageID, index, revision))
 }
 
 // SaveToLibrary keeps an element of the project, with its files, in the library.

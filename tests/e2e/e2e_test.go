@@ -159,6 +159,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/fill-an-empty-box/", serveStaticFixtureExport(parent, "fill-an-empty-box", "/__e2e__/fill-an-empty-box", ""))
 	mux.HandleFunc("/__e2e__/exact-section-gap/", serveStaticFixtureExport(parent, "exact-section-gap", "/__e2e__/exact-section-gap", ""))
 	mux.HandleFunc("/__e2e__/exact-section-gap-host/", serveStaticFixtureExport(parent, "exact-section-gap-host", "/__e2e__/exact-section-gap-host", ""))
+	mux.HandleFunc("/__e2e__/saved-gap-fixture/", serveStaticFixtureExport(parent, "saved-gap-fixture", "/__e2e__/saved-gap-fixture", ""))
 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
 	mux.HandleFunc("/__e2e__/visitor-list-runtime/", serveVisitorListRuntime(t))
 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
