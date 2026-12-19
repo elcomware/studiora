@@ -21,6 +21,8 @@ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./
 import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
+import { EmptyCanvasActions } from "./EmptyCanvasActions";
+import { addEmptyCanvasContent, emptyCanvasTarget } from "./emptyCanvasContent";
 import type { GridSpanRequest } from "./gridSpanEdit";
 
 const GridSpanHandle = lazy(() => import("./GridSpanHandle"));
@@ -88,6 +90,7 @@ export function Canvas(props: {
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string) => void;
+  onInsertEmpty?: (doc: Doc, path: string) => void;
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
   onResizeColumns?: (plan: PairPlan, width: number) => void;
@@ -135,6 +138,7 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const requestEmptyActions = useRef<(() => void) | undefined>();
   const requestColumnEdges = useRef<(() => void) | undefined>();
   const requestPairHandles = useRef<(() => void) | undefined>();
   const continueListWriting = useRef("");
@@ -416,6 +420,7 @@ export function Canvas(props: {
         revealNext.current = false;
         requestMeasure.current?.();
         requestColumnEdges.current?.();
+        requestEmptyActions.current?.();
         requestPairHandles.current?.();
         track();
         setFailed(null);
@@ -555,6 +560,7 @@ export function Canvas(props: {
     };
   }, [document, hostInput, ready, room.h, scale]);
 
+  const emptyTarget = props.onInsertEmpty && emptyCanvasTarget(design, props.selected);
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table structure still uses its table ribbon, Outline and context menu.
   const hasQuickActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
@@ -735,6 +741,20 @@ export function Canvas(props: {
                 }}
               />
             )}
+            {!props.previewOnly && ready && document && emptyTarget && !context && !writing.active &&
+              <EmptyCanvasActions key={props.selected} frameDoc={document} design={design} path={props.selected}
+                target={emptyTarget} scale={scale} queueMeasure={requestEmptyActions}
+                fresh={() => displayedDesign() === design}
+                onChoose={(choice) => {
+                  const latest = current.current.latestDesign?.();
+                  if (!latest || latest !== displayedDesign() || current.current.selected !== props.selected ||
+                      !writingRef.current.finish()) return false;
+                  const next = addEmptyCanvasContent(latest, props.selected, emptyTarget, choice);
+                  if (!next) return false;
+                  current.current.onInsertEmpty?.(next.doc, next.path);
+                  frame.current?.focus();
+                  return true;
+                }} />}
             {!props.previewOnly && ready && document && selectedColumn && !writing.active && (
               <ColumnEdgeActions doc={document} path={selectedColumn} scale={scale} fresh={() => !!displayedDesign()}
                 queueMeasure={requestColumnEdges} onAdd={addColumn} />

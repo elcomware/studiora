@@ -156,6 +156,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/download-pdf/", serveStaticFixtureExport(parent, "pdf-download-proof", "/__e2e__/download-pdf", "", "downloads/guide.pdf", "downloads/unselected.pdf"))
 	mux.HandleFunc("/__e2e__/rtl-editorial-edge/", serveStaticFixtureExport(parent, "rtl-editorial-edge", "/__e2e__/rtl-editorial-edge", ""))
 	mux.HandleFunc("/__e2e__/hero-parity/", serveStaticFixtureExport(parent, "hero-parity", "/__e2e__/hero-parity", "about"))
+	mux.HandleFunc("/__e2e__/fill-an-empty-box/", serveStaticFixtureExport(parent, "fill-an-empty-box", "/__e2e__/fill-an-empty-box", ""))
 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t))
 	mux.HandleFunc("/__e2e__/visitor-list-runtime/", serveVisitorListRuntime(t))
 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
