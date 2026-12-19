@@ -111,6 +111,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
     : null, [existing, retainingHero, retainingCta, heroComposition, entryID]);
   const parking = useMemo(() => planParking(doc), [planParking, doc]);
   const parkSelected = parkBody && !!parking;
+  const retentionHint = text(parkSelected ? "sections.parkHeroHint" : parking ? "sections.retainHeroBody" : "sections.trayUnavailable");
   const disableWhileSaving = (node: HTMLElement | null) => { if (node) node.inert = trayBusy; };
   const commit = async (proposal: Doc | null) => {
     setTrayStatus(undefined);
@@ -189,10 +190,10 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
         </select>
       </label>}
       {(ctaLocked || retainingCta) && <p id={`${radioName}-custom-cta`} className="section-library-note">
-        {ctaLocked ? ctaCopy.locked : text(parkSelected ? "sections.parkHeroHint" : "sections.retainHeroBody")}
+        {ctaLocked ? ctaCopy.locked : retentionHint}
       </p>}
       {(heroLocked || retainingHero) && <p id={`${radioName}-custom-hero`} className="section-library-note">
-        {text(parkSelected ? "sections.parkHeroHint" : retainingHero ? "sections.retainHeroBody" : "sections.customHeroBodyProtected")}
+        {retainingHero ? retentionHint : text("sections.customHeroBodyProtected")}
       </p>}
       {parking && <label className="section-pricing-check">
         <input type="checkbox" checked={parkSelected} onChange={event => {

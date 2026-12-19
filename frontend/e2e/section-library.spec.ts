@@ -258,3 +258,101 @@ test("a short CTA parks and restores only its previous body in a newer project",
   expect(restored.schema).toBe(17);
   expect(JSON.stringify(restored.pages[0].nodes)).toContain("#2c3c76");
 });
+
+test("explains an unavailable private tray while keeping the existing CTA photo on the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 940 });
+  await page.goto("/");
+  await createProject(page, "CTA media retention");
+  const dir = new URL(page.url()).searchParams.get("studio");
+  expect(dir).toBeTruthy();
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('[data-command="images"]').click();
+  const media = page.getByRole("dialog", { name: "Images and videos" });
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 24;
+    canvas.height = 19;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#635243";
+    ctx.fillRect(0, 0, 24, 19);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  await media.getByLabel("Image or video files").setInputFiles({
+    name: "studio-window.png", mimeType: "image/png", buffer: Buffer.from(png, "base64"),
+  });
+  await expect(media.getByRole("listitem").filter({ hasText: "studio-window.png" })).toBeVisible();
+  await media.getByRole("button", { name: "Close", exact: true }).click();
+  const read = async () => {
+    const response = await page.request.post("/call/1548551897", { data: [dir] });
+    expect(response.ok()).toBe(true);
+    return (await response.json()).design;
+  };
+  const design = await read();
+  const caption = "The afternoon light through the studio window";
+  const photo = { type: "image", props: { src: "assets/studio-window.png", alt: "Studio window", caption } };
+  design.pages[0].nodes.push({
+    type: "group", props: { tag: "section", sectionCategory: "cta", sectionFrame: "stack" },
+    children: [
+      { type: "group", props: { sectionSlot: "lead" }, children: [{ type: "heading", props: { text: "Visit the print studio", level: "2" } }] },
+      { type: "group", props: { sectionSlot: "body" }, children: [photo] },
+      { type: "group", props: { sectionSlot: "action" }, children: [{ type: "button", props: { text: "About the studio", page: design.pages[1].id } }] },
+    ],
+  });
+  const saved = await page.request.post("/call/2022586983", { data: [dir, design] });
+  expect(saved.ok()).toBe(true);
+  expect((await saved.json()).saved).toBe(true);
+  await page.reload();
+  const section = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator(".section-category-cta");
+  const heading = section.getByRole("heading", { name: "Visit the print studio" });
+  const image = section.getByRole("img", { name: "Studio window" });
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
+  const before = await read();
+  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
+  const stage = async () => {
+    await heading.click();
+    await page.getByRole("tab", { name: "Components", exact: true }).click();
+    await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
+    const composition = dialog.getByRole("combobox", { name: "Call-to-action composition", exact: true });
+    await composition.selectOption("short");
+    await expect(composition).toHaveAccessibleDescription(/private tray is unavailable/i);
+    await expect(dialog.getByRole("checkbox", { name: "Keep previous body in the private tray", exact: true })).toHaveCount(0);
+    const preview = dialog.frameLocator("iframe.template-preview-frame");
+    await expect(preview.getByRole("img", { name: "Studio window" })).toHaveCount(1);
+    expect(await read()).toEqual(before);
+  };
+  await stage();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await read()).toEqual(before);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language", { exact: true }).selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences" }).getByRole("button", { name: "Fermer", exact: true }).click();
+  await heading.click();
+  await page.getByRole("tab", { name: "Composants", exact: true }).click();
+  await clickRibbonCommand(page, "section-arrangement", "Sections prédéfinies");
+  const french = page.getByRole("dialog", { name: "Bibliothèque de sections", exact: true });
+  const frenchComposition = french.getByRole("combobox", { name: "Composition de l’appel à l’action", exact: true });
+  await frenchComposition.selectOption("short");
+  await expect(frenchComposition).toHaveAccessibleDescription(/la réserve privée n’est pas disponible/i);
+  await expect(french.frameLocator("iframe.template-preview-frame").getByRole("img", { name: "Studio window" })).toHaveCount(1);
+  expect(await read()).toEqual(before);
+  await french.getByRole("button", { name: "Appliquer la disposition", exact: true }).press("Enter");
+  await expect(french).toBeHidden();
+  await expect(section.locator(".section-slot-body")).toHaveCount(0);
+  await expect(image).toHaveCount(1);
+  await expect(section.getByText(caption, { exact: true })).toHaveCount(1);
+  await expect(section.getByRole("link", { name: "About the studio" })).toHaveAttribute("href", /about/);
+  await expect(page.getByText("Toutes les modifications sont enregistrées", { exact: true })).toBeVisible();
+  expect((await read()).editorTray ?? []).toEqual([]);
+  await page.getByRole("button", { name: "Annuler", exact: true }).press("Enter");
+  await expect(section.locator(".section-slot-body").getByRole("img", { name: "Studio window" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Rétablir", exact: true }).press("Enter");
+  await expect(section.locator(".section-slot-body")).toHaveCount(0);
+  await expect(page.getByText("Toutes les modifications sont enregistrées", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(image).toHaveCount(1);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
+  expect((await read()).editorTray ?? []).toEqual([]);
+});
