@@ -318,8 +318,12 @@ Defined in `design.go`, `style.go` and `validate.go`; tests in
 | `gradientAngle` | `0` `45` … `315` (degrees, default `180`: top to bottom) |
 | `texture` | `dots` `grid` `lines` `diagonal` `cross` |
 | `textureTone` | `dark` (default) or `light` |
+| `textureOpacity` | whole percentage `0`–`100` for the texture marks only; absent retains 12% (dark) or 18% (light). Authoring requires schema 23. |
 | `backgroundAttachment` | `scroll` or `fixed` |
 | `backgroundVideo` | safe URL or `assets/…` ending `.mp4`, `.webm` or `.ogv`; containers and `tokens.body` only; no device overrides |
+
+A texture on a shared parent container repeats continuously behind all its
+child sections. Child sections with their own background may cover it.
 
 Layers, top first: texture, gradient, `backgroundImage`, then
 `backgroundVideo` behind the content, then `background`. Every target draws

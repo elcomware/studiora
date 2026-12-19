@@ -75,3 +75,120 @@ test("website settings panes keep one dialog size and deep links focus compact a
   await page.setViewportSize({ width: 390, height: 540 });
   expect(await exports.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+test("website scrollbar colours affect the public viewport without recolouring either editor pane", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 570 });
+  await page.goto("/");
+  await createProject(page, "Website scrollbar");
+  const canvasRoot = page.frameLocator("iframe.canvas").locator("html");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector).toBeVisible();
+  const chromeColours = async () => [
+    await canvasRoot.evaluate(el => getComputedStyle(el).scrollbarColor),
+    await inspector.evaluate(el => getComputedStyle(el).scrollbarColor),
+  ];
+  const before = await chromeColours();
+  const dialog = page.getByRole("dialog", { name: "Website settings", exact: true });
+  async function openBranding() {
+    await page.locator('[data-command="favicon"]').click();
+    await dialog.getByRole("tab", { name: "Branding", exact: true }).click();
+  }
+  await openBranding();
+  await dialog.getByLabel("Scrollbar thumb colour", { exact: true }).selectOption("contrast");
+  await dialog.getByLabel("Scrollbar track colour", { exact: true }).selectOption("contrast");
+  await expect(dialog.getByRole("status").filter({ hasText: /too little contrast/ })).toBeVisible();
+  await dialog.getByLabel("Scrollbar track colour", { exact: true }).selectOption("base");
+  await expect(dialog.getByText(/too little contrast/)).toHaveCount(0);
+  await expect(dialog.getByText("All changes saved")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect.poll(chromeColours).toEqual(before);
+  await page.reload();
+  await openBranding();
+  await expect(dialog.getByLabel("Scrollbar thumb colour", { exact: true })).toHaveValue("contrast");
+  await expect(dialog.getByLabel("Scrollbar track colour", { exact: true })).toHaveValue("base");
+  const custom = dialog.getByRole("button", { name: "Custom colour: Scrollbar thumb colour", exact: true });
+  await custom.click();
+  await dialog.getByRole("textbox", { name: "Hex code" }).fill("#264463");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog.getByLabel("Scrollbar thumb colour", { exact: true })).toHaveValue("contrast");
+  await expect(dialog.locator('select option[value="custom-264463"]')).toHaveCount(0);
+  await custom.click();
+  await dialog.getByRole("textbox", { name: "Hex code" }).fill("#264463");
+  await dialog.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(dialog.getByLabel("Scrollbar thumb colour", { exact: true })).toHaveValue("custom-264463");
+  await expect(dialog.getByText("All changes saved")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.reload();
+  await openBranding();
+  await expect(dialog.getByLabel("Scrollbar thumb colour", { exact: true })).toHaveValue("custom-264463");
+  await expect(dialog.getByLabel("Scrollbar track colour", { exact: true })).toHaveValue("base");
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  await exports.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exports.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exports.locator("code", { hasText: "website-scrollbar-html-site-0.1.0.zip" })).toBeVisible();
+
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 650, height: 340 } });
+  try {
+    const guest = await context.newPage();
+    await guest.goto("/__e2e__/site-scrollbar/");
+    const root = guest.locator("html");
+    await expect(root).toHaveCSS("scrollbar-color", "rgb(38, 68, 99) rgb(255, 255, 255)");
+    await expect(root).toHaveCSS("scrollbar-width", "auto");
+    await expect(guest.locator("body")).toHaveCSS("scrollbar-color", "auto");
+    await guest.keyboard.press("End");
+    await expect.poll(() => root.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await guest.emulateMedia({ forcedColors: "active" });
+    await expect(root).toHaveCSS("scrollbar-color", "auto");
+    await guest.emulateMedia({ forcedColors: "none", contrast: "more" });
+    await expect(root).toHaveCSS("scrollbar-color", "auto");
+  } finally {
+    await context.close();
+  }
+});
+
+test("scrolls a crowded Inspector independently from a long editable canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/");
+  await createProject(page, "Independent editor scroll panes");
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const doc = (await (await page.request.post("/call/1548551897", { data: [dir] })).json()).design;
+  const home = doc.pages.find((p: { home?: boolean }) => p.home);
+  home.nodes = [{ type: "group", props: { anchor: "long-section", layout: "stack" }, children:
+    Array.from({ length: 28 }, (_, n) => ({ type: "paragraph", props: { text: `Editable line ${n + 1}` } })),
+  }];
+  expect((await (await page.request.post("/call/2022586983", { data: [dir, doc] })).json()).saved).toBe(true);
+  await page.reload();
+
+  const iframe = page.locator("iframe.canvas:not(.template-preview-frame)");
+  const canvas = iframe.contentFrame().locator("html");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await page.locator(`[data-outline-path="page:${home.id}/0"]`).press("Enter");
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
+  await expect(inspector.locator(".inspector-style-editor")).toBeVisible();
+  for (const summary of await inspector.locator("details.property-section:visible > summary").elementHandles()) {
+    if (!(await summary.evaluate(el => (el.parentElement as HTMLDetailsElement).open))) await summary.click({ timeout: 2500 });
+  }
+  await expect.poll(() => inspector.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  await expect.poll(() => canvas.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
+  await expect(inspector).not.toHaveCSS("scrollbar-width", "none");
+  await expect(canvas).not.toHaveCSS("scrollbar-width", "none");
+  await inspector.evaluate(el => { el.scrollTop = 0; });
+  await canvas.evaluate(el => { el.scrollTop = 0; });
+  const top = (loc: typeof canvas) => loc.evaluate(el => el.scrollTop);
+  const i = (await inspector.boundingBox())!;
+  await page.mouse.move(i.x + i.width / 2, i.y + Math.min(i.height - 15, 150));
+  await page.mouse.wheel(0, 270);
+  await expect.poll(() => top(inspector)).toBeGreaterThan(30);
+  const inspectorPosition = await top(inspector);
+  expect(await top(canvas)).toBe(0);
+
+  const f = (await iframe.boundingBox())!;
+  await page.mouse.move(f.x + f.width / 2, f.y + Math.min(f.height - 15, 160));
+  await page.mouse.wheel(0, 310);
+  await expect.poll(() => top(canvas)).toBeGreaterThan(30);
+  expect(await top(inspector)).toBe(inspectorPosition);
+});

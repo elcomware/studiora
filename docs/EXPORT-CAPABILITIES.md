@@ -70,6 +70,7 @@ Generated from the application registry. This describes the destination export, 
 | `site.icon` | native | native | native | none |
 | `site.language` | none | native | none | none |
 | `site.locales` | companion (Polylang) | native | companion (Polylang) | none |
+| `site.scrollbar` | emulated | native | emulated | emulated |
 | `site.seo` | emulated | native | emulated | none |
 | `site.storefront` | none | none | native | none |
 | `site.thumbnail` | native | native | native | none |
@@ -130,6 +131,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.textAlign` | emulated | native | emulated | none |
 | `style.textTransform` | emulated | native | emulated | none |
 | `style.texture` | emulated | native | emulated | none |
+| `style.textureOpacity` | emulated | native | emulated | none |
 | `style.textureTone` | emulated | native | emulated | none |
 | `style.zIndex` | emulated | native | emulated | none |
 | `tokens.base` | native | native | native | emulated |

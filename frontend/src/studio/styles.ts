@@ -141,6 +141,7 @@ export const styleSections: {
         values: ["0", "45", "90", "135", "180", "225", "270", "315"],
       },
       { key: "texture", label: "Texture", kind: "enum", values: ["dots", "grid", "lines", "diagonal", "cross"] },
+      { key: "textureOpacity", label: "Pattern opacity (%)", kind: "percent" },
       { key: "textureTone", label: "Texture tone", kind: "enum", values: ["dark", "light"] },
       { key: "backgroundAttachment", label: "Image scrolls", kind: "enum", values: ["scroll", "fixed"] },
       { key: "backgroundVideo", label: "Background video", kind: "video" },

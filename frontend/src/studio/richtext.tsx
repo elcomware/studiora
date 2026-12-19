@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 
 // Rich text (R9, schema batch S3): heading, paragraph, list item, quote and
@@ -153,12 +153,15 @@ export function richCommand(cmd: RichCommand): boolean {
   return true;
 }
 
+type ApplyInlineColour = (slug: string, staged?: { value: string; commit: (text: string, rich: string) => void }) => void;
+
 export function RichText(props: {
   id: string;
   label: string;
   text: string;
   rich: string;
   colours?: RichColour[];
+  colourPicker?: (apply: ApplyInlineColour) => ReactNode;
   hideHelp?: boolean;
   onChange: (text: string, rich: string) => void;
 }) {
@@ -170,10 +173,10 @@ export function RichText(props: {
   const colours = props.colours ?? [];
   const coloursRef = useRef(colours);
   coloursRef.current = colours;
-  const emit = () => {
+  const emit = (change = props.onChange) => {
     if (!el.current) return;
     const out = serialize(el.current);
-    props.onChange(out.text, out.formatted ? out.rich : "");
+    change(out.text, out.formatted ? out.rich : "");
   };
   const emitRef = useRef(emit);
   emitRef.current = emit;
@@ -263,7 +266,8 @@ export function RichText(props: {
     };
   }, []);
 
-  const applyColour = (slug: string) => {
+  const applyColour: ApplyInlineColour = (slug, staged) => {
+    if (staged && (!range.current || range.current.collapsed || !el.current?.contains(range.current.commonAncestorContainer))) return;
     restore();
     if (slug)
       wrapSelection(() => {
@@ -271,9 +275,9 @@ export function RichText(props: {
         span.dataset.color = slug;
         return span;
       });
-    if (el.current) paint(el.current, colours);
+    if (el.current) paint(el.current, staged ? [...colours, { slug, name: staged.value, value: staged.value }] : colours);
     setColouring(false);
-    emit();
+    emit(staged?.commit);
   };
 
   const applyLink = (url: string) => {
@@ -296,7 +300,7 @@ export function RichText(props: {
         aria-labelledby={`${props.id}-label`}
         contentEditable
         suppressContentEditableWarning
-        onInput={emit}
+        onInput={() => emit()}
         onPaste={(event) => {
           event.preventDefault();
           insertPlainText(event.currentTarget, event.clipboardData.getData("text/plain"));
@@ -345,6 +349,7 @@ export function RichText(props: {
               <span className="swatch" style={{ background: c.value }} /> {c.name}
             </button>
           ))}
+          {props.colourPicker?.(applyColour)}
           <button onClick={() => setColouring(false)}>{text("common.cancel")}</button>
         </div>
       )}

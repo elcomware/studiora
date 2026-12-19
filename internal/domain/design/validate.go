@@ -662,6 +662,9 @@ func (v *validator) props(path string, n Node, spec Spec) {
 				}
 			}
 			if val != "" {
+				if base == "textureOpacity" && v.doc.Schema < TextureOpacitySchemaVersion {
+					v.add(path, "texture opacity requires schema %d", TextureOpacitySchemaVersion)
+				}
 				if msg := v.doc.Tokens.checkStyle(base, sp, val); msg != "" {
 					v.add(path, "%s", msg)
 				}
@@ -722,6 +725,26 @@ func (v *validator) site() {
 	}
 	v.siteSEO(s.SEO)
 	v.storefront(s.Storefront)
+	if s.Scrollbar != nil {
+		if v.doc.Schema < SiteScrollbarSchemaVersion {
+			v.add("site.scrollbar", "scrollbar colours require schema %d", SiteScrollbarSchemaVersion)
+		}
+		for _, entry := range []struct{ name, value string }{{"thumb", s.Scrollbar.Thumb}, {"track", s.Scrollbar.Track}} {
+			if entry.value == "" {
+				continue
+			}
+			found := false
+			for _, c := range v.doc.Tokens.Colors {
+				if c.Slug == entry.value {
+					found = true
+					break
+				}
+			}
+			if !found {
+				v.add("site.scrollbar."+entry.name, "choose a colour from the site palette")
+			}
+		}
+	}
 	if s.Language != "" && !langRe.MatchString(s.Language) {
 		v.add("site.language", "language must be a tag like en or fr-CA, got %q", s.Language)
 	}

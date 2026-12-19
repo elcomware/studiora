@@ -49,7 +49,7 @@ func TestHorizontalStepsProtectedWithSharedDividersAndPrivateBody(t *testing.T) 
 				t.Fatal("sticky schema downgraded when the feature was removed")
 			}
 			future := saved
-			future.Schema = HorizontalStepSchemaVersion + 1
+			future.Schema = MaxReadableSchemaVersion + 1
 			if future.CheckReadableSchema() == nil || future.ForWrite().Schema != future.Schema || future.PublishedDesign().Schema != future.Schema {
 				t.Fatal("an unknown future schema was normalized")
 			}

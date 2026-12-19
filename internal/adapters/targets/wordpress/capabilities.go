@@ -38,6 +38,7 @@ func capabilities() []ports.Capability {
 		{Feature: "site.customCss", Support: ports.CapabilityNative},
 		{Feature: "site.customJs", Support: ports.CapabilityNative},
 		{Feature: "site.seo", Support: ports.CapabilityEmulated, Note: "The export carries the search and sharing defaults but uses the destination site's URL. Check that address before publishing."},
+		{Feature: "site.scrollbar", Support: ports.CapabilityEmulated, Note: "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."},
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The export uses ordinary page layouts, not the authored store layouts. Choose a target with storefront layout support."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
 		{Feature: "node.language-switcher", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Link the published translations in the destination to show this language switcher."},

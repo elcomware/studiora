@@ -2,11 +2,13 @@ import { guidePositions, layoutGuidePreset, type LayoutGuideMargins } from "./la
 import { ColumnPairHandles } from "./ColumnPairHandles";
 import type { GapInsertion } from "./sectionGap";
 import type { PairPlan } from "./columnPairResize";
+import type { BoxResize } from "./boxResizeGeometry";
+import { previewStyleDevice, styleKey, type PreviewDevice } from "./styles";
 import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { getNode, rowOf, type Doc, type PostView } from "./doc";
+import { getNode, rowOf, setProp, type Doc, type PostView } from "./doc";
 import type { RowSide } from "./adjacentRows";
 import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
@@ -27,6 +29,7 @@ import { addCanvasContent, canvasContentTarget } from "./emptyCanvasContent";
 import type { GridSpanRequest } from "./gridSpanEdit";
 
 const SectionGapAction = lazy(() => import("./SectionGapAction"));
+const BoxResizeHandles = lazy(() => import("./BoxResizeHandles"));
 const GridSpanHandle = lazy(() => import("./GridSpanHandle"));
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 
@@ -97,6 +100,9 @@ export function Canvas(props: {
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
   onResizeColumns?: (plan: PairPlan, width: number) => void;
+  onBoxResizeStart?: (device: PreviewDevice) => void;
+  onBoxResizePreview?: (path: string, patch?: Record<string, string>) => void;
+  onBoxResize?: (doc: Doc) => void;
   applyGridSpan?: (doc: Doc, path: string) => void;
   latestDesign?: () => Doc | null;
   onDeleteAt?: (path: string) => void;
@@ -578,6 +584,9 @@ export function Canvas(props: {
     props.onAddColumn?.(path, side);
   };
   const resizeRow = props.onResizeColumns && rowOf(design, props.selected);
+  const resizeNode = props.onBoxResize && getNode(design, props.selected);
+  const boxScope = previewStyleDevice(props.width);
+  const boxValues = (patch: BoxResize) => Object.entries(patch).map(([key, value]) => [styleKey(key, boxScope), value] as const);
   const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
   return (
     <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
@@ -775,6 +784,21 @@ export function Canvas(props: {
               <ColumnEdgeActions doc={document} path={selectedColumn} scale={scale} fresh={() => !!displayedDesign()}
                 queueMeasure={requestColumnEdges} onAdd={addColumn} />
             )}
+            {!props.previewOnly && ready && document && !context && !writing.active && !props.view && resizeNode &&
+              resizeNode.type === "group" && !resizeNode.props?.gridCell && !resizeNode.props?.imageTextLayout &&
+              !resizeNode.props?.galleryLayout && !resizeNode.props?.pricingData && <Suspense fallback={null}>
+                <BoxResizeHandles key={props.selected} doc={document} path={props.selected} scale={scale}
+                  fresh={() => displayedDesign() === design && current.current.selected === props.selected &&
+                    getNode(current.current.latestDesign?.() ?? design, props.selected) === resizeNode}
+                  start={() => current.current.onBoxResizeStart?.(boxScope)}
+                  preview={patch => current.current.onBoxResizePreview?.(props.selected, patch && Object.fromEntries(boxValues(patch)))}
+                  commit={patch => {
+                    const latest = current.current.latestDesign?.();
+                    if (!latest || current.current.selected !== props.selected || getNode(latest, props.selected) !== resizeNode) return;
+                    const next = boxValues(patch).reduce((draft, [key, value]) => setProp(draft, props.selected, key, value), latest);
+                    if (next !== latest) current.current.onBoxResize?.(next);
+                  }} />
+              </Suspense>}
             {!props.previewOnly && ready && document && resizeRow && !context && !writing.active && props.onResizeColumns && (
               <ColumnPairHandles doc={document} design={design} rowPath={resizeRow} selection={props.selected}
                 scale={scale} guideLines={layoutLines} refresh={requestPairHandles} fresh={() => !!displayedDesign()} commit={props.onResizeColumns} />

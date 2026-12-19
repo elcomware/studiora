@@ -324,6 +324,7 @@ const captions: Record<string, string> = {
   "Table row": "Ligne de tableau",
   Tables: "Tableaux",
   "Tablet and up (600px)": "Tablette et plus (600 px)",
+  "Pattern opacity (%)": "Opacité du motif (%)",
   "Texture tone": "Teinte de la texture",
   "Three equal cells": "Trois cellules égales",
   "Three quarters and one": "Trois quarts puis un quart",

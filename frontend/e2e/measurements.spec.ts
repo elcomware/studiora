@@ -644,3 +644,118 @@ test("copies an exact column width only when the row can fit it", async ({ page,
     await visitor.close();
   }
 });
+
+test("uses exact custom colours while keeping the palette and inherited controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Precision colours");
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
+  const inspector = page.locator(".inspector");
+  await heading.click();
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
+  async function reveal(id: string) {
+    const input = page.locator("#st-" + id);
+    const section = inspector.locator("details.property-section").filter({ has: input });
+    if (!(await section.evaluate((node: HTMLDetailsElement) => node.open))) await section.locator("summary").click();
+    return inspector.locator(".field").filter({ has: input }).getByRole("button", { name: /^Custom colour:/ });
+  }
+  const background = await reveal("background");
+  await background.click();
+  await expect(inspector.getByRole("textbox", { name: "Hex code" })).toBeFocused();
+  await inspector.getByRole("textbox", { name: "Hex code" }).fill("not a colour");
+  await expect(inspector.getByRole("button", { name: "Apply colour", exact: true })).toBeDisabled();
+  await inspector.getByRole("textbox", { name: "Hex code" }).press("Escape");
+  await expect(background).toBeFocused();
+
+  await background.click();
+  await inspector.getByRole("combobox", { name: "Format", exact: true }).selectOption("RGB");
+  await inspector.getByRole("spinbutton", { name: "Red", exact: true }).fill("38");
+  await inspector.getByRole("spinbutton", { name: "Green", exact: true }).fill("84");
+  await inspector.getByRole("spinbutton", { name: "Blue", exact: true }).fill("118");
+  await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(heading).toHaveCSS("background-color", "rgb(38, 84, 118)");
+  await expect(inspector.locator("#st-background")).toHaveValue("custom-265476");
+
+  const text = await reveal("color");
+  await text.click();
+  await inspector.getByRole("textbox", { name: "Hex code" }).fill("#fdc");
+  await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(heading).toHaveCSS("color", "rgb(255, 221, 204)");
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(heading).not.toHaveCSS("color", "rgb(255, 221, 204)");
+  await expect(heading).toHaveCSS("background-color", "rgb(38, 84, 118)");
+
+  const columnControl = page.locator('[data-outline-path="page:home/0/0"]');
+  const column = heading.locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' column ')][1]");
+  await columnControl.press("Enter");
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
+  const gradient = await reveal("gradientFrom");
+  await gradient.click();
+  await inspector.getByRole("combobox", { name: "Format", exact: true }).selectOption("HSL");
+  await inspector.getByRole("spinbutton", { name: "Hue (°)", exact: true }).fill("240");
+  await inspector.getByRole("spinbutton", { name: "Saturation (%)", exact: true }).fill("100");
+  await inspector.getByRole("spinbutton", { name: "Lightness (%)", exact: true }).fill("50");
+  await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(inspector.locator("#st-gradientFrom")).toHaveValue("custom-0000ff");
+  await (await reveal("gradientTo")).click();
+  await inspector.getByRole("textbox", { name: "Hex code" }).fill("#def");
+  await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(column).toHaveCSS("background-image", /linear-gradient.*rgb\(0, 0, 255\).*rgb\(221, 238, 255\)/);
+
+  const button = page.frameLocator("iframe.canvas").getByRole("link", { name: "Get in touch", exact: true });
+  await button.click();
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
+  await (await reveal("background")).click();
+  await inspector.getByRole("textbox", { name: "Hex code" }).fill("#9d431b");
+  await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(button).toHaveCSS("background-color", "rgb(157, 67, 27)");
+  await expect(button).toHaveAttribute("href", /contact/);
+
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(button).toHaveCSS("background-color", "rgb(157, 67, 27)");
+  await expect(heading).toHaveCSS("background-color", "rgb(38, 84, 118)");
+  await heading.click();
+  await columnControl.press("Enter");
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
+  await expect(inspector.locator("#st-gradientFrom")).toHaveValue("custom-0000ff");
+  await expect(inspector.locator("#st-background option[value='']")).toHaveCount(1);
+});
+
+test("uses a custom palette colour on only the Inspector's selected words as one undo", async ({ page }) => {
+  await page.setViewportSize({ width: 2400, height: 950 });
+  await page.goto("/");
+  await createProject(page, "Selected words colour");
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
+  await heading.click();
+  await page.getByRole("tab", { name: "Editor", exact: true }).click();
+  const inspector = page.locator(".inspector");
+  const editor = inspector.locator(".rich-text");
+  await editor.focus();
+  await editor.evaluate(element => {
+    const text = element.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 4);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await page.locator('[data-command="inline-colour"]').click();
+  const palette = inspector.getByRole("group", { name: "Colour of the selected words" });
+  await palette.getByRole("button", { name: /^Custom colour:/ }).click({ timeout: 5000 });
+  await palette.getByRole("textbox", { name: "Hex code", exact: true }).fill("#1b4d75");
+  await palette.getByRole("button", { name: "Apply colour", exact: true }).press("Enter");
+  const selected = heading.locator("span.has-inline-color");
+  await expect(selected).toHaveText("What");
+  await expect(selected).toHaveCSS("color", "rgb(27, 77, 117)");
+  await expect(heading).toHaveText("What we do");
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(selected).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).press("Enter");
+  await expect(selected).toHaveCSS("color", "rgb(27, 77, 117)");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(selected).toHaveText("What");
+  await expect(selected).toHaveCSS("color", "rgb(27, 77, 117)");
+});

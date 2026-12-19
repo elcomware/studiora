@@ -40,6 +40,7 @@ func capabilities() []ports.Capability {
 		{Feature: "site.customCss", Support: ports.CapabilityNone, Note: "Custom website styles are not applied by this theme. Add the styles to the installed Drupal theme if the site needs them."},
 		{Feature: "site.customJs", Support: ports.CapabilityNone, Note: "Custom website scripts do not run after installation. Review and install any scripts the site needs separately in Drupal."},
 		{Feature: "site.seo", Support: ports.CapabilityNone, Note: "The theme does not set the live site's search and sharing defaults. Set the public site address and metadata in Drupal."},
+		{Feature: "site.scrollbar", Support: ports.CapabilityEmulated, Note: "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."},
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "Shop, product, cart and checkout layouts are not assigned by this theme. Configure them in the destination's commerce tools."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNone, Note: "The exported theme does not add a back-to-top link. Add one in your Drupal layout if visitors should be able to return to the top of the page."},
 	}

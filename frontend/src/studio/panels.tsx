@@ -3,6 +3,7 @@ import { MenuEditor } from "./MenuEditor";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { SettingHelp } from "./SettingHelp";
+import { SiteScrollbarSettings } from "./SiteScrollbarSettings";
 import {
   applyPartPreset,
   alternateLanguage,
@@ -31,6 +32,8 @@ import { setStorefrontLayout, setProductFields } from "./storefrontSettings";
 import { setStyleToken, tokenSlug } from "./tokenTools";
 import { tokenUses } from "./tokenUses";
 import { StyleFields } from "./StyleEditor";
+import { PrecisionColour } from "./PrecisionColour";
+import { colourToken } from "./customColour";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ready } from "./ready";
 import { panelTitles, type Panel } from "./panelCatalog";
@@ -130,20 +133,25 @@ function Colours({ doc, onChange }: PanelProps) {
     <>
       <p className="muted small">{text("panel.colourAdvice")}</p>
       {colors.map((c, i) => (
-        <div key={c.slug} className="token-row">
-          <input
-            type="color"
-            aria-label={text("panel.fieldColour", { name: c.name })}
-            value={c.value}
-            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = e.target.value)))}
-          />
-          <input
-            aria-label={text("panel.fieldName", { name: c.name })}
-            value={c.name}
-            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].name = e.target.value)))}
-          />
-          <code>{c.value}</code>
-          <RemoveButton doc={doc} onChange={onChange} list="colors" slug={c.slug} name={c.name} last={colors.length === 1} />
+        <div key={c.slug} className="token-colour">
+          <div className="token-row">
+            <input
+              type="color"
+              aria-label={text("panel.fieldColour", { name: c.name })}
+              value={c.value}
+              onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = e.target.value)))}
+            />
+            <input
+              aria-label={text("panel.fieldName", { name: c.name })}
+              value={c.name}
+              onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].name = e.target.value)))}
+            />
+            <code>{c.value}</code>
+            <RemoveButton doc={doc} onChange={onChange} list="colors" slug={c.slug} name={c.name} last={colors.length === 1} />
+          </div>
+          <PrecisionColour label={c.name} value={c.value} onApply={hex => {
+            if (hex !== c.value) onChange(updateTokens(doc, t => { t.colors![i].value = hex; }));
+          }} />
         </div>
       ))}
       <button
@@ -381,6 +389,12 @@ function PageColours({ doc, onChange }: PanelProps) {
           ))}
         </select>
       </div>
+      <PrecisionColour label={label} usePalette value={colors.find(c => c.slug === doc.tokens.base[key])?.value}
+        onApply={hex => {
+          const next = colourToken(doc, hex);
+          if (next && next.slug !== doc.tokens.base[key])
+            onChange(updateTokens(next.doc, t => { t.base[key] = next.slug; }));
+        }} />
     </div>
   );
   return (
@@ -447,7 +461,7 @@ function PageBackground({ doc, onChange }: PanelProps) {
         idPrefix="body"
         whole
         sections={["Background", "Gradient and texture"]}
-        onSet={(k, v) => onChange(setStyleToken(doc, "body", k, v))}
+        onSet={(k, v, next) => onChange(setStyleToken(next ?? doc, "body", k, v))}
       />
     </>
   );
@@ -523,7 +537,7 @@ function ElementDefaults({
         values={doc.tokens.elements?.[el] ?? {}}
         label={choices.find((c) => c.key === el)!.label}
         idPrefix="el"
-        onSet={(k, v) => onChange(setStyleToken(doc, `element:${el}`, k, v))}
+        onSet={(k, v, next) => onChange(setStyleToken(next ?? doc, `element:${el}`, k, v))}
       />
     </>
   );
@@ -698,6 +712,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
           <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
           <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
         </div>
+        <SiteScrollbarSettings doc={doc} onChange={onChange} />
       </>)}
       {pane("search", <>
         <div className="field compact">
