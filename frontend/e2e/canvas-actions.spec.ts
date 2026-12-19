@@ -207,7 +207,9 @@ test("empty canvas section suggests legal content without writing until chosen",
   const addFrench = page.getByRole("button", { name: "Ajouter du contenu au conteneur vide", exact: true });
   await addFrench.press("Enter");
   await page.getByRole("group", { name: "Ajouter du contenu au conteneur vide" }).getByRole("button", { name: "Titre", exact: true }).click();
+  await expect(box.getByRole("heading")).toHaveCount(1);
   await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes[0].children?.[0]?.type).toBe("heading");
   await page.reload();
   await expect(box.getByRole("heading")).toHaveCount(1);
   const result = await call("ExportAs", project, "html");
@@ -215,4 +217,61 @@ test("empty canvas section suggests legal content without writing until chosen",
   await page.goto("/__e2e__/fill-an-empty-box/");
   await expect(page.locator("#empty-box").getByRole("heading")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Add content to empty container|Ajouter du contenu au conteneur vide/ })).toHaveCount(0);
+});
+
+test("a selected section boundary inserts only at the chosen gap", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  await createProject(page, "Exact section gap");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", project);
+  design.pages![0].nodes = ["before-gap", "after-gap"].map(anchor => ({
+    type: "group", props: { tag: "section", anchor, minHeight: "5rem" },
+  }));
+  expect((await call("SaveDesign", project, design)).saved).toBe(true);
+  const before = (await call("LoadWorkspace", project)).design;
+  await page.reload();
+  const canvas = page.frameLocator("iframe.canvas");
+  const lead = canvas.locator("#before-gap");
+  await lead.click();
+  const add = page.getByRole("button", { name: "Add section between these sections" });
+  const sectionLibrary = page.getByRole("dialog", { name: "Section library", exact: true });
+  await add.press("Enter");
+  await expect(sectionLibrary).toBeVisible();
+  await sectionLibrary.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(add).toBeFocused();
+  expect((await call("LoadWorkspace", project)).design).toEqual(before);
+  await add.click();
+  await sectionLibrary.getByRole("button", { name: "Insert section", exact: true }).click();
+  await expect(canvas.locator("#before-gap + section + #after-gap")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(canvas.locator("#before-gap + #after-gap")).toHaveCount(1);
+  await lead.click();
+  await add.click();
+  await sectionLibrary.getByRole("button", { name: "Insert section", exact: true }).click();
+  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes.length).toBe(3);
+  const saved: Doc = (await call("LoadWorkspace", project)).design;
+  const inserted = saved.pages![0].nodes![1];
+  inserted.props!.anchor = "confirmed-insert";
+  // Finish this disposable fixture’s draft copy before testing real export.
+  const review = (node: typeof inserted) => {
+    if (node.props?.sectionSample) {
+      node.props.text = "Reviewed section content";
+      delete node.props.sectionSample;
+    }
+    node.children?.forEach(review);
+  };
+  review(inserted);
+  expect((await call("SaveDesign", project, saved)).saved).toBe(true);
+  expect((await call("ExportAs", project, "html")).artifacts).toHaveLength(1);
+  await page.goto("/__e2e__/exact-section-gap/");
+  await expect(page.locator("#before-gap + #confirmed-insert + #after-gap")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Add section between these sections" })).toHaveCount(0);
 });
