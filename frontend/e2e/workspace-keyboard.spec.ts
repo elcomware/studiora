@@ -272,3 +272,49 @@ test("dismisses pointer-only splitter help without stealing focus", async ({ pag
   await split.hover();
   await expect(tip).toBeVisible();
 });
+
+test("samples several mobile and tablet widths without authoring a change", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Responsive width samples");
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const read = async () => (await (await page.request.post("/call/1548551897", { data: [dir] })).json()).design;
+  const toolbar = page.getByRole("group", { name: "Canvas width", exact: true });
+  const iframe = page.locator("iframe.canvas");
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do" })).toBeVisible();
+  const actualWidth = () => iframe.evaluate(el => (el as HTMLIFrameElement).contentWindow?.innerWidth);
+  const before = await read();
+  await toolbar.getByRole("button", { name: "Mobile", exact: true }).press("Enter");
+  await expect.poll(actualWidth).toBe(390);
+  const change = toolbar.getByRole("button", { name: "Canvas width", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Canvas width", exact: true });
+  const width = dialog.getByRole("spinbutton", { name: "Width (px)", exact: true });
+  const apply = dialog.getByRole("button", { name: "Preview width", exact: true });
+  await change.press("Enter");
+  await expect(width).toBeFocused();
+  await dialog.getByRole("combobox", { name: "Sample width", exact: true }).selectOption("320");
+  await expect(width).toHaveValue("320");
+  await expect.poll(actualWidth).toBe(390);
+  await apply.click();
+  await expect.poll(actualWidth).toBe(320);
+  await expect(change).toBeFocused();
+
+  await toolbar.getByRole("button", { name: "Tablet", exact: true }).click();
+  await expect.poll(actualWidth).toBe(820);
+  await change.press("Enter");
+  await width.fill("180");
+  await expect(apply).toBeDisabled();
+  await width.fill("768");
+  await width.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect.poll(actualWidth).toBe(820);
+  await change.press("Enter");
+  await width.fill("834");
+  await width.press("Enter");
+  await expect.poll(actualWidth).toBe(834);
+  expect(await iframe.evaluate(el => {
+    const frame = (el as HTMLIFrameElement).contentWindow!;
+    return frame.matchMedia("(min-width: 600px) and (max-width: 1023px)").matches;
+  })).toBe(true);
+  expect(await read()).toEqual(before);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+});

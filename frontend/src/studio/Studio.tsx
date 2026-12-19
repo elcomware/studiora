@@ -78,6 +78,7 @@ const SpreadsheetPasteDialog = lazy(() => import("./SpreadsheetPasteDialog"));
 const ListPasteDialog = lazy(() => import("./ListPasteDialog"));
 const ListStylesDialog = lazy(() => import("./ListStylesDialog"));
 const LayoutGuideDialog = lazy(() => import("./LayoutGuideDialog"));
+const CanvasWidthControl = lazy(() => import("./CanvasWidthDialog"));
 const PrefsDialog = lazy(() => import("../PrefsDialog"));
 const LibraryDialog = lazy(() => import("./LibraryDialog"));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
@@ -1749,7 +1750,9 @@ export function Studio(props: StudioProps) {
               >
                 <Icon name="width" size={13} /> {text("studio.focusCanvas")}
               </button>
-              <span className="canvas-size">{text("studio.width", { width: number.format(device) })}</span>
+              <Suspense fallback={null}>
+                <CanvasWidthControl width={device} disabled={!page} onChange={setDevice} />
+              </Suspense>
               <div className="canvas-zoom" role="group" aria-label={text("studio.zoom")}>
                 <button type="button" aria-label={text("studio.zoomOut")} title={text("studio.zoomOut")}
                   disabled={!page || (zoom ?? Math.round(scale * 100)) <= zoomLevels[0]} onClick={() => stepZoom(-1)}>−</button>

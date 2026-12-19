@@ -30,13 +30,20 @@ const (
 	startupHardLimit    = 20 * time.Minute
 )
 
-// lineWatcher reports whether a byte sequence has appeared in a stream,
+const (
+	npmFetchPrefix  = "npm http fetch "
+	playgroundTitle = "WordPress Playground CLI"
+)
+
+// lineWatcher reports readiness and which tool is still starting,
 // across write boundaries.
 type lineWatcher struct {
 	needle []byte
 	mu     sync.Mutex
 	carry  []byte
 	seen   bool
+	npm    bool
+	server bool
 	last   time.Time
 }
 
@@ -49,7 +56,9 @@ func (w *lineWatcher) Write(p []byte) (int, error) {
 	if !w.seen {
 		buf := append(w.carry, p...)
 		w.seen = bytes.Contains(buf, w.needle)
-		if keep := len(w.needle) - 1; len(buf) > keep {
+		w.npm = w.npm || bytes.Contains(buf, []byte(npmFetchPrefix))
+		w.server = w.server || bytes.Contains(buf, []byte(playgroundTitle))
+		if keep := max(len(w.needle), len(npmFetchPrefix), len(playgroundTitle)) - 1; len(buf) > keep {
 			buf = buf[len(buf)-keep:]
 		}
 		w.carry = append([]byte(nil), buf...)
@@ -67,6 +76,12 @@ func (w *lineWatcher) RecordProgress() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.last = time.Now()
+}
+
+func (w *lineWatcher) NpmPreparing() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.npm && !w.server && !w.seen
 }
 
 func (w *lineWatcher) Seen() bool {
@@ -328,6 +343,7 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		return ports.Site{}, fmt.Errorf("Wait for the WordPress archive download: %w", err)
 	}
 	booted.RecordProgress()
+	npm := r.watchNpmTransfer(engine, l.Root)
 	args := Args(r.Package, spec, Mounts(spec, r.CompanionDir), port, bpPath)
 	// Register the launch under the same lock that StopAll uses for its
 	// snapshot. It can invalidate starts that were waiting on an archive.
@@ -407,6 +423,9 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 			return r.fail(s, fmt.Errorf("Live preview did not become ready within %s: %s", r.ReadyTimeout, log))
 		}
 		if download.record(rawLog) {
+			booted.RecordProgress()
+		}
+		if booted.NpmPreparing() && npm.record(rawLog) {
 			booted.RecordProgress()
 		}
 		if time.Since(booted.LastOutput()) >= startupSilenceLimit {
