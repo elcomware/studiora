@@ -128,6 +128,9 @@ export interface SharedDividerStyle {
   token?: string;
   fixedColor?: string;
 }
+// Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
+export const maxReadableDesignSchema = 19;
+
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;
   editorTray?: HeldSectionContent[] | null;

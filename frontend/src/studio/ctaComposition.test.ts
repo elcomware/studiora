@@ -59,7 +59,7 @@ describe("call-to-action role preservation", () => {
     expect(getNode(added.doc, added.path)?.children).toEqual([lead, body, action]);
     const stale = setProp(added.doc, added.path + "/1/0", "text", "Later revision");
     expect(planParkCtaBody(stale, added.path, saved, "held-note")).toBeNull();
-    expect(planParkCtaBody({ ...added.doc, schema: 16 }, added.path, saved, "held-note")).toBeNull();
+    expect(planParkCtaBody({ ...added.doc, schema: 16 }, added.path, saved, "held-note")?.schema).toBe(16);
     const ambiguous = { ...source, children: [...source.children!, body] };
     expect(ctaCompositionState(doc, page, ambiguous)).toBeUndefined();
     expect(changeCtaComposition(doc, page, ambiguous, "short")).toBeNull();

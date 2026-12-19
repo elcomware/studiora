@@ -47,6 +47,31 @@ func TestEditorTrayPromotesOnlyAnEditorDocumentAndIsOmittedFromProjection(t *tes
 	}
 }
 
+func TestEditorTrayAndFixedDividerKeepTheirSeparateEditorAndPublicData(t *testing.T) {
+	d := load(t, "simple")
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSeparator, Props: map[string]string{
+		"dividerKind": "line", "dividerFixedColor": "#2c3c76",
+	}})
+	d.EditorTray = []HeldSectionContent{{ID: "held-hero", PageID: d.Pages[0].ID, Body: testTrayBody()}}
+	d = d.ForWrite()
+	if d.Schema != FixedDividerColorSchemaVersion {
+		t.Fatalf("saved project lost the newer divider format: %d", d.Schema)
+	}
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	out := d.PublishedDesign()
+	if out.Schema != FixedDividerColorSchemaVersion || len(out.EditorTray) != 0 ||
+		out.Pages[0].Nodes[len(out.Pages[0].Nodes)-1].Prop("dividerFixedColor") != "#2c3c76" ||
+		len(d.EditorTray) != 1 {
+		t.Fatal("public projection changed the divider or exposed private content")
+	}
+	d.EditorTray = nil
+	if d.ForWrite().Schema != FixedDividerColorSchemaVersion {
+		t.Fatal("restoring the last entry downgraded the project")
+	}
+}
+
 func TestEditorTrayRejectsUnsafeUnpublishedMediaAndMalformedSlots(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string

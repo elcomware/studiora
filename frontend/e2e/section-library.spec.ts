@@ -151,7 +151,7 @@ test("opens the localized section library by keyboard at laptop widths without c
   }
 });
 
-test("a short CTA carries its authored action and safely parks only its previous body", async ({ page }) => {
+test("a short CTA parks and restores only its previous body in a newer project", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await createProject(page, "CTA protected replacement");
@@ -187,7 +187,21 @@ test("a short CTA carries its authored action and safely parks only its previous
     expect(r.ok()).toBe(true);
     return (await r.json()).design;
   };
+  // A real saved fixed divider upgrades the format. Parking and restoring
+  // must not downgrade it, drop that feature, or touch its authored color.
+  const baseline = await disk();
+  const divider = { type: "separator", props: { dividerKind: "line", dividerFixedColor: "#2c3c76" } };
+  baseline.pages[0].nodes.push(divider);
+  const updated = await page.request.post("/call/2022586983", { data: [dir, baseline] });
+  expect(updated.ok()).toBe(true);
+  expect((await updated.json()).saved).toBe(true);
+  await page.reload();
+  await expect(link).toHaveAttribute("href", origin!);
   const before = await disk();
+  expect(before.schema).toBe(17);
+  expect(before.pages[0].nodes.at(-1)).toMatchObject(divider);
+  await link.focus();
+  await link.click();
 
   const stage = async () => {
     await open("section-arrangement");
@@ -218,6 +232,8 @@ test("a short CTA carries its authored action and safely parks only its previous
   await expect(link).toHaveAttribute("href", origin!);
   const parked = await disk();
   expect(parked.revision).toBe(before.revision + 1);
+  expect(parked.schema).toBe(17);
+  expect(parked.pages[0].nodes.at(-1)).toMatchObject(divider);
   expect(parked.editorTray).toHaveLength(1);
   expect(JSON.stringify(parked.editorTray[0].body)).toContain(previous);
 
@@ -237,5 +253,8 @@ test("a short CTA carries its authored action and safely parks only its previous
   await expect(dialog).toBeHidden();
   await expect(canvas.getByText(previous, { exact: true })).toHaveCount(1);
   await expect(link).toHaveAttribute("href", origin!);
-  expect((await disk()).editorTray ?? []).toEqual([]);
+  const restored = await disk();
+  expect(restored.editorTray ?? []).toEqual([]);
+  expect(restored.schema).toBe(17);
+  expect(JSON.stringify(restored.pages[0].nodes)).toContain("#2c3c76");
 });

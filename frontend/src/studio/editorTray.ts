@@ -1,7 +1,10 @@
-import { getNode, parsePath, updateNode, type DNode, type Doc, type Page } from "./doc";
+import { getNode, maxReadableDesignSchema, parsePath, updateNode, type DNode, type Doc, type Page } from "./doc";
 import { ctaCompositionState } from "./ctaComposition";
 import { heroCompositionState, makeSection } from "./sectionCatalog";
 import type { HeroComposition } from "./sectionModel";
+
+const traySchema = 2;
+const readableSchema = (schema: number) => Number.isInteger(schema) && schema >= 1 && schema <= maxReadableDesignSchema;
 
 const entryID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const textTrayTypes = new Set([
@@ -54,7 +57,7 @@ export function planParkCtaBody(doc: Doc, anchor: string, original: DNode, id: s
 
 function planParkPreviousBody(doc: Doc, anchor: string, original: DNode, id: string, nextBody?: DNode): Doc | null {
   const path = parsePath(anchor);
-  if (doc.schema > 2 || path?.scope !== "page" || path.indexes.length !== 1 ||
+  if (!readableSchema(doc.schema) || path?.scope !== "page" || path.indexes.length !== 1 ||
       getNode(doc, anchor) !== original || !entryID.test(id)) return null;
   const tray = doc.editorTray ?? [];
   if (tray.length >= 16 || tray.some(entry => entry.id === id)) return null;
@@ -76,7 +79,7 @@ function planParkPreviousBody(doc: Doc, anchor: string, original: DNode, id: str
   if (lead < 0) return null;
   if (nextBody) children.splice(lead + 1, 0, nextBody);
   const next = updateNode(doc, anchor, () => ({ ...original, children }));
-  return { ...next, schema: 2, editorTray: [...tray, { id, pageId: path.id, body }] };
+  return { ...next, schema: Math.max(doc.schema, traySchema), editorTray: [...tray, { id, pageId: path.id, body }] };
 }
 
 function collectAnchors(nodes: DNode[], found: Set<string>): boolean {
@@ -96,7 +99,7 @@ function collectAnchors(nodes: DNode[], found: Set<string>): boolean {
 export function planRestoreHeldBody(doc: Doc, page: Page, id: string): Doc | null {
   const tray = doc.editorTray ?? [];
   const matches = tray.filter(entry => entry.id === id);
-  if (!doc.pages?.includes(page) || doc.schema !== 2 || matches.length !== 1 || matches[0].pageId !== page.id) return null;
+  if (!doc.pages?.includes(page) || !readableSchema(doc.schema) || doc.schema < traySchema || matches.length !== 1 || matches[0].pageId !== page.id) return null;
   const { body } = matches[0];
   if (supportedBodyBytes(body) === undefined) return null;
   const anchors = new Set<string>();
