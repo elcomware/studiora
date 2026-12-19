@@ -137,3 +137,56 @@ func TestTextureAndGradientImages(t *testing.T) {
 		t.Error("a gradient needs both colours")
 	}
 }
+
+func TestTextureOpacityProtectsTheAuthoringSchema(t *testing.T) {
+	for _, where := range []string{"group", "body", "element"} {
+		t.Run(where, func(t *testing.T) {
+			d := s5(t)
+			d.Schema = HorizontalStepSchemaVersion
+			switch where {
+			case "group":
+				d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeGroup, Props: map[string]string{"texture": "lines", "textureOpacity@tablet": "0"}})
+			case "body":
+				d.Tokens.Body["textureOpacity"] = "36"
+			case "element":
+				d.Tokens.Elements = map[string]map[string]string{"button": {"texture": "dots", "textureOpacity": "100"}}
+			}
+			if err := d.Validate(); err == nil || !strings.Contains(err.Error(), "texture opacity requires schema") {
+				t.Fatalf("older design accepted new opacity without an explicit schema issue: %v", err)
+			}
+			saved := d.ForWrite()
+			if saved.Schema != 23 || saved.PublishedDesign().Schema != 23 {
+				t.Fatalf("opacity version lost: %+v", saved.Meta)
+			}
+			if err := saved.Validate(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestPatternAndScrollbarKeepDistinctVersionFloorsWithHorizontalSteps(t *testing.T) {
+	d := s5(t)
+	d.Site.Scrollbar = &SiteScrollbar{Thumb: d.Tokens.Colors[0].Slug, Track: d.Tokens.Colors[1].Slug}
+	steps := Node{Type: NodeList, Props: map[string]string{"ordered": "true", "listSteps": "circle", "stepLayout": "horizontal"}, Children: []Node{
+		{Type: NodeListItem, Props: map[string]string{"text": "First"}},
+		{Type: NodeListItem, Props: map[string]string{"text": "Second"}},
+	}}
+	textured := Node{Type: NodeGroup, Props: map[string]string{"texture": "grid", "textureOpacity": "36"}}
+	d.Pages[0].Nodes = []Node{steps, textured}
+	saved := d.ForWrite()
+	if saved.Schema != TextureOpacitySchemaVersion || saved.PublishedDesign().Schema != TextureOpacitySchemaVersion {
+		t.Fatal("horizontal list before the texture must not lower or terminate schema discovery")
+	}
+	if err := saved.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	saved.Pages[0].Nodes = []Node{steps}
+	if saved.ForWrite().Schema != TextureOpacitySchemaVersion || saved.PublishedDesign().Schema != SiteScrollbarSchemaVersion {
+		t.Fatal("source must remain sticky while the public version follows the remaining scrollbar")
+	}
+	saved.Site.Scrollbar = nil
+	if saved.PublishedDesign().Schema != HorizontalStepSchemaVersion {
+		t.Fatal("dropping both new preferences must leave the original horizontal Steps fence")
+	}
+}

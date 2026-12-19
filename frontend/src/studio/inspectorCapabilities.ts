@@ -3,7 +3,7 @@ import { styleKey, type Device, type InspectorTab } from "./styles";
 
 const noTypography = new Set(["image", "video", "site-logo", "post-image", "icon", "separator", "spacer", "social-link", "social-links"]);
 const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textAlign"]);
-const backgroundLayers = new Set(["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundOverlay", "backgroundOverlayOpacity", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "backgroundAttachment"]);
+const backgroundLayers = new Set(["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundOverlay", "backgroundOverlayOpacity", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundAttachment"]);
 const boxLayers = new Set(["group", "columns", "column", "table", "slideshow", "slide", "area", "part", "content", "menu", "list", "post-list"]);
 // Intersection of HTML SupportsBackgroundVideo and WordPress backgroundVideoBlock.
 const backgroundVideo = new Set(["group", "columns", "column", "table", "slideshow", "slide", "area"]);

@@ -48,6 +48,7 @@ func (i TargetInfo) UnsupportedSettings(doc *design.Document) []design.Issue {
 		active["site.customCss"] = s.CustomCSS != ""
 		active["site.customJs"] = s.CustomJS != ""
 		active["site.seo"] = s.SEO != nil
+		active["site.scrollbar"] = s.Scrollbar != nil && (s.Scrollbar.Thumb != "" || s.Scrollbar.Track != "")
 		active["site.storefront"] = s.Storefront.HasAssignments()
 	}
 	var issues []design.Issue

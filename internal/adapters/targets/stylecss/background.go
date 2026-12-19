@@ -14,7 +14,7 @@ func BackgroundLayerProp(key string) bool {
 	base, _ := design.SplitProp(key)
 	switch base {
 	case "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundAttachment", "backgroundVideo",
-		"gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "backgroundOverlay", "backgroundOverlayOpacity":
+		"gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 		return true
 	}
 	return false
@@ -25,7 +25,7 @@ func UsesBackgroundDepth(props map[string]string) bool {
 	for key, value := range props {
 		base, _ := design.SplitProp(key)
 		switch base {
-		case "backgroundAttachment", "backgroundVideo", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "backgroundOverlay", "backgroundOverlayOpacity":
+		case "backgroundAttachment", "backgroundVideo", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 			if value != "" {
 				return true
 			}
@@ -45,7 +45,7 @@ func (o Options) imageURL(url string) string {
 // override to one layer must retain the other layers from smaller viewports.
 func (o Options) backgroundDeclarations(props map[string]string) []string {
 	var images []string
-	if texture := design.TextureImage(props["texture"], props["textureTone"]); texture != "" {
+	if texture := design.TextureImageWithOpacity(props["texture"], props["textureTone"], props["textureOpacity"]); texture != "" {
 		images = append(images, texture)
 	}
 	from, to := props["gradientFrom"], props["gradientTo"]

@@ -118,6 +118,7 @@ func Styles(support ports.CapabilitySupport, note string) []ports.Capability {
 		"style.textAlign",
 		"style.textTransform",
 		"style.texture",
+		"style.textureOpacity",
 		"style.textureTone",
 		"style.zIndex",
 	)

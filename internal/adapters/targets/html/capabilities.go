@@ -24,6 +24,7 @@ func capabilities() []ports.Capability {
 		{Feature: "site.customCss", Support: ports.CapabilityNative},
 		{Feature: "site.customJs", Support: ports.CapabilityNative},
 		{Feature: "site.seo", Support: ports.CapabilityNative},
+		{Feature: "site.scrollbar", Support: ports.CapabilityNative, Note: "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."},
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The exported pages do not assign shop, product, cart or checkout layouts. Use a destination with storefront layout support."},
 		{Feature: "node.contact-form", Support: ports.CapabilityNone, Note: "The static page does not deliver contact messages. Use a separate contact service or a destination with delivery support."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},

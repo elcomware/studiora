@@ -71,7 +71,13 @@ const PhotoLabelSchemaVersion = 20
 // HorizontalStepSchemaVersion protects the optional authored Step List arrangement.
 const HorizontalStepSchemaVersion = 21
 
-const MaxReadableSchemaVersion = HorizontalStepSchemaVersion
+// SiteScrollbarSchemaVersion protects saved visitor scrollbar preferences.
+const SiteScrollbarSchemaVersion = 22
+
+// TextureOpacitySchemaVersion protects authored pattern opacity.
+const TextureOpacitySchemaVersion = 23
+
+const MaxReadableSchemaVersion = TextureOpacitySchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -110,7 +116,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -120,10 +126,18 @@ func (d Document) PublishedDesign() Document {
 	return d
 }
 
+func hasTextureOpacity(props map[string]string) bool {
+	return props["textureOpacity"] != "" || props["textureOpacity@mobile"] != "" ||
+		props["textureOpacity@tablet"] != "" || props["textureOpacity@desktop"] != ""
+}
+
 // Do one pass when upgrading an old document, regardless of how many
 // separately versioned features it contains. Existing versions are sticky.
 func (d Document) protectedSchema(floor int, private bool) int {
 	found := max(SchemaVersion, floor)
+	if d.Site != nil && d.Site.Scrollbar != nil {
+		found = max(found, SiteScrollbarSchemaVersion)
+	}
 	if found >= MaxReadableSchemaVersion {
 		return found
 	}
@@ -139,10 +153,22 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	if private && len(d.EditorTray) != 0 {
 		found = max(found, EditorTraySchemaVersion)
 	}
+	if hasTextureOpacity(d.Tokens.Body) {
+		found = max(found, TextureOpacitySchemaVersion)
+	}
+	for _, props := range d.Tokens.Elements {
+		if hasTextureOpacity(props) {
+			found = max(found, TextureOpacitySchemaVersion)
+		}
+	}
 	d.anyDesignNode(func(n Node) bool {
-		if n.WantsHorizontalSteps() {
-			found = HorizontalStepSchemaVersion
+		if hasTextureOpacity(n.Props) {
+			found = max(found, TextureOpacitySchemaVersion)
 			return true
+		}
+		if n.WantsHorizontalSteps() {
+			found = max(found, HorizontalStepSchemaVersion)
+			return false
 		}
 		if n.HasPhotoLabelPreference() {
 			found = max(found, PhotoLabelSchemaVersion)

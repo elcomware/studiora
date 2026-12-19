@@ -82,3 +82,20 @@ func TestSolidBackdropUsesModerateDefaultOpacity(t *testing.T) {
 		t.Fatalf("solid tint must not obscure the page: %s", css.String())
 	}
 }
+
+func TestTextureOpacityFadesOnlyThePatternAcrossViewportOverrides(t *testing.T) {
+	var css strings.Builder
+	opts.Rules(&css, tokens, design.NodeGroup, ".shared", map[string]string{
+		"texture": "dots", "textureOpacity": "37", "textureOpacity@tablet": "0", "textureOpacity@desktop": "100",
+		"backgroundImage": "assets/wall.png", "backgroundOverlay": "ink", "backgroundOverlayOpacity": "45",
+	})
+	got := css.String()
+	for _, want := range []string{"opacity='.37'", "opacity='0'", "opacity='1'", "45%, transparent)", `url("../assets/wall.png")`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "opacity:") {
+		t.Fatal("texture opacity must not fade the whole container")
+	}
+}

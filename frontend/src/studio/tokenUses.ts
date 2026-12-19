@@ -15,7 +15,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
   const b = doc.tokens.base;
   let n = 0;
   if (list === "colors") {
-    n += [b.background, b.text].filter((v) => v === slug).length;
+    n += [b.background, b.text, doc.site?.scrollbar?.thumb, doc.site?.scrollbar?.track].filter((v) => v === slug).length;
     for (const style of doc.dividerStyles ?? []) n += Number(style.token === slug);
     for (const style of doc.listStyles ?? []) for (const level of style.levels)
       n += Number(level.bullets?.color === slug) + Number(level.numbers?.color === slug);

@@ -116,3 +116,63 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await expect(page.getByText("All changes saved")).toBeVisible();
   expect(await frame.evaluate((el: HTMLIFrameElement & { beforeLayout?: Document }) => el.beforeLayout === el.contentDocument)).toBe(true);
 });
+
+test("fades a continuous pattern behind two sections without fading content", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/");
+  await createProject(page, "Shared pattern density", "blank");
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const read = async () => (await (await page.request.post("/call/1548551897", { data: [dir] })).json()).design;
+  const authored = await read();
+  const home = authored.pages.find((p: { home?: boolean }) => p.home);
+  home.nodes = [{ type: "group", props: { anchor: "shared-pattern", layout: "stack", padding: "24px", texture: "grid" }, children: [
+    { type: "group", props: { tag: "section", anchor: "pattern-one" }, children: [
+      { type: "heading", props: { level: "2", text: "First section is clear" } },
+    ] },
+    { type: "group", props: { tag: "section", anchor: "pattern-two" }, children: [
+      { type: "button", props: { text: "Second section is clear", url: "https://example.org/" } },
+    ] },
+  ] }];
+  expect((await (await page.request.post("/call/2022586983", { data: [dir, authored] })).json()).saved).toBe(true);
+  await page.reload();
+  const canvas = page.frameLocator("iframe.canvas");
+  const shared = canvas.locator("#shared-pattern");
+  // Padding deliberately leaves a click point outside both child sections.
+  await shared.click({ position: { x: 8, y: 8 } });
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).click();
+  const opacity = inspector.getByLabel("Pattern opacity (%)", { exact: true });
+  const group = inspector.locator("details.property-section").filter({ hasText: "Gradient and texture" });
+  if (!(await group.evaluate((node: HTMLDetailsElement) => node.open))) await group.locator("summary").click();
+  await opacity.fill("37");
+  await expect(shared).toHaveCSS("background-image", /opacity='\.37'/);
+  await expect(shared).toHaveCSS("opacity", "1");
+  await expect(shared.locator(":scope > #pattern-one")).toHaveCSS("background-image", "none");
+  await expect(shared.locator(":scope > #pattern-two")).toHaveCSS("background-image", "none");
+  await expect(shared.getByRole("heading", { name: "First section is clear" })).toBeVisible();
+  await expect(shared.getByRole("link", { name: "Second section is clear" })).toHaveAttribute("href", "https://example.org/");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const saved = await read();
+  expect(saved.schema).toBe(23);
+  expect(saved.pages.find((p: { home?: boolean }) => p.home).nodes[0].props.textureOpacity).toBe("37");
+  await page.reload();
+  await expect(shared).toHaveCSS("background-image", /opacity='\.37'/);
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Export as…" });
+  await exportDialog.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exportDialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exportDialog.locator("code", { hasText: "shared-pattern-density-html-site-0.1.0.zip" })).toBeVisible();
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 850 } });
+  try {
+    const visitor = await guest.newPage();
+    await visitor.goto("/__e2e__/shared-pattern-density/");
+    const pattern = visitor.locator("#shared-pattern");
+    await expect(pattern).toHaveCSS("background-image", /opacity='\.37'/);
+    await expect(pattern).toHaveCSS("opacity", "1");
+    await expect(pattern.locator(":scope > section")).toHaveCount(2);
+    await expect(pattern.getByRole("heading", { name: "First section is clear" })).toBeVisible();
+    await expect(pattern.getByRole("link", { name: "Second section is clear" })).toHaveAttribute("href", "https://example.org/");
+  } finally { await guest.close(); }
+});

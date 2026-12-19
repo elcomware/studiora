@@ -36,6 +36,7 @@ const tokenLabels: Record<string, string> = {
 };
 
 export function capabilityLabel(feature: string, text: (message: Message) => string, caption: (label: string) => string, locale = "en") {
+  if (feature === "site.scrollbar") return locale === "fr" ? "Barre de défilement du site" : "Website scrollbar";
   if (feature === "element.richListItem") return locale === "fr" ? "Éléments de liste enrichis" : "Rich list items";
   if (feature === "element.visitorList") return locale === "fr" ? "Outils de liste pour les visiteurs" : "Visitor list tools";
   if (features[feature]) return text(features[feature]);

@@ -3,6 +3,7 @@ import { MenuEditor } from "./MenuEditor";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { SettingHelp } from "./SettingHelp";
+import { SiteScrollbarSettings } from "./SiteScrollbarSettings";
 import {
   applyPartPreset,
   alternateLanguage,
@@ -711,6 +712,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
           <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
           <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
         </div>
+        <SiteScrollbarSettings doc={doc} onChange={onChange} />
       </>)}
       {pane("search", <>
         <div className="field compact">

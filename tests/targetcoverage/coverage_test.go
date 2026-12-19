@@ -106,6 +106,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"gradientTo":               {"accent", "linear-gradient(135deg,"},
 		"gradientAngle":            {"135", "linear-gradient(135deg,"},
 		"texture":                  {"lines", design.TextureImage("lines", "light")},
+		"textureOpacity":           {"37", design.TextureImageWithOpacity("lines", "light", "37")},
 		"textureTone":              {"light", design.TextureImage("lines", "light")},
 		"backgroundAttachment":     {"fixed", "background-attachment: fixed"},
 		"backgroundOverlay":        {"ink", "color-mix(in srgb, var("},
@@ -140,6 +141,8 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 						s.declaration = design.GradientImage("var(--color-"+from+")", "var(--color-"+to+")", "135")
 					case "backgroundOverlay", "backgroundOverlayOpacity":
 						props = map[string]string{"backgroundOverlay": src.Design.Tokens.Base.Text, "backgroundOverlayOpacity": "45"}
+					case "textureOpacity":
+						props = map[string]string{"texture": "lines", "textureTone": "light", "textureOpacity": s.value}
 					case "texture", "textureTone":
 						props = map[string]string{"texture": "lines", "textureTone": "light"}
 					}
@@ -147,6 +150,9 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
+					if field == "textureOpacity" {
+						*src.Design = src.Design.ForWrite()
+					}
 					out := compile(t, target, src)
 					if reported(target, src, nodePath, field) || reported(target, src, "page:"+page.ID, "") {
 						return
@@ -214,6 +220,10 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 						}
 						return
 					}
+					if field == "scrollbar" {
+						verifySiteScrollbar(t, target)
+						return
+					}
 					if field == "seo" {
 						verifySiteSEO(t, target)
 						return
@@ -233,6 +243,39 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func verifySiteScrollbar(t *testing.T, target ports.Target) {
+	t.Helper()
+	src := source(t)
+	src.Design.Site = &design.Site{Scrollbar: &design.SiteScrollbar{Thumb: "contrast", Track: "base"}}
+	saved := src.Design.ForWrite()
+	src.Design = &saved
+	if reported(target, src, "site.scrollbar", "") {
+		return
+	}
+	out := compile(t, target, src)
+	var stylesheet string
+	switch target.Info().ID {
+	case "html":
+		stylesheet = "coverage/studiora.css"
+	case "drupal":
+		stylesheet = "studiora_coverage/css/styles.css"
+	case "wordpress", "woocommerce":
+		stylesheet = "coverage/studiora-scrollbar.css"
+		hooks := string(out.files["coverage/functions.php"])
+		if !strings.Contains(hooks, "wp_enqueue_style( 'coverage-scrollbar', get_theme_file_uri( 'studiora-scrollbar.css' )") ||
+			strings.Contains(hooks, "add_editor_style( 'studiora-scrollbar.css' )") {
+			t.Fatal("visitor scrollbar stylesheet is not enqueued exclusively on the public site")
+		}
+	default:
+		t.Fatal("target needs a named scrollbar output witness or a Compatibility assertion")
+	}
+	css := string(out.files[stylesheet])
+	if !strings.Contains(css, "@media (forced-colors: none) and (prefers-contrast: no-preference)") ||
+		!strings.Contains(css, ":root { scrollbar-color: #111111 #ffffff; }") {
+		t.Fatal("expected the visitor viewport colour pair and accessibility media guard in " + stylesheet)
 	}
 }
 

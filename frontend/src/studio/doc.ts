@@ -97,6 +97,7 @@ export interface SiteSettings {
   customJs?: string;
   seo?: SiteSEO;
   storefront?: Partial<Record<StorefrontRole, string>> & { productFields?: ProductField[] };
+  scrollbar?: { thumb?: string; track?: string };
 }
 export interface HeldSectionContent {
   id: string;
@@ -129,7 +130,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 21;
+export const maxReadableDesignSchema = 23;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;

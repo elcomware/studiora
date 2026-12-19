@@ -60,6 +60,7 @@ type Site struct {
 	CustomJS   string             `json:"customJs,omitempty"`
 	SEO        *SiteSEO           `json:"seo,omitempty"`
 	Storefront *StorefrontLayouts `json:"storefront,omitempty"`
+	Scrollbar  *SiteScrollbar     `json:"scrollbar,omitempty"`
 }
 
 // Meta describes the design as a product (theme name, version).

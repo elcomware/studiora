@@ -177,6 +177,7 @@ func assetStylesheet(d *design.Document) string {
 // each only when the design needs it.
 // themeFeatures are the design features functions.php must load.
 type themeFeatures struct {
+	Scrollbar      bool // site-only viewport colours
 	CSS            bool // studiora-assets.css (ADR 0014)
 	Slideshow      bool // studiora-slideshow.js (ADR 0013)
 	Consent        bool // studiora-consent.js (S6b)
@@ -195,7 +196,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.PricingBilling || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.PricingBilling || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -207,10 +208,13 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Slideshow || f.Consent || f.PricingBilling {
+	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
+		}
+		if f.Scrollbar {
+			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-scrollbar', get_theme_file_uri( 'studiora-scrollbar.css' ), array(), '%s' );\n", slug, version)
 		}
 		if f.Slideshow {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-slideshow', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer' ) );\n", slug, slideshow.Script, version)

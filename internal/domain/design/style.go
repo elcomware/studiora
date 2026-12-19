@@ -121,6 +121,7 @@ var StyleProps = map[string]StyleProp{
 	"gradientTo":               {Kind: KindColor},
 	"gradientAngle":            {Kind: KindEnum, Values: []string{"0", "45", "90", "135", "180", "225", "270", "315"}},
 	"texture":                  {Kind: KindEnum, Values: []string{"dots", "grid", "lines", "diagonal", "cross"}},
+	"textureOpacity":           {Kind: KindPercent},
 	"textureTone":              {Kind: KindEnum, Values: []string{"dark", "light"}},
 	"backgroundAttachment":     {Kind: KindEnum, Values: []string{"scroll", "fixed"}},
 	"backgroundVideo":          {Kind: KindVideo},
@@ -155,6 +156,12 @@ var textureMarks = map[string]string{
 // marks at 12% opacity, "light" white marks at 18%), the same in every
 // target. It returns "" for an unknown texture.
 func TextureImage(name, tone string) string {
+	return TextureImageWithOpacity(name, tone, "")
+}
+
+// TextureImageWithOpacity applies a whole percentage to the SVG marks
+// only. Empty leaves the original tone opacity intact.
+func TextureImageWithOpacity(name, tone, percent string) string {
 	marks, ok := textureMarks[name]
 	if !ok {
 		return ""
@@ -162,6 +169,12 @@ func TextureImage(name, tone string) string {
 	ink, opacity := "%23000", ".12"
 	if tone == "light" {
 		ink, opacity = "%23fff", ".18"
+	}
+	if value, err := strconv.Atoi(percent); err == nil && value >= 0 && value <= 100 {
+		opacity = strconv.FormatFloat(float64(value)/100, 'f', -1, 64)
+		if value > 0 && value < 100 {
+			opacity = strings.TrimPrefix(opacity, "0")
+		}
 	}
 	g := "<g fill='" + ink + "' stroke='" + ink + "' opacity='" + opacity + "'>" + marks + "</g>"
 	svg := "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>" + g + "</svg>"
@@ -422,6 +435,9 @@ func (v *validator) checkStyleMap(path string, m map[string]string) {
 		}
 		if m[k] == "" {
 			continue
+		}
+		if base == "textureOpacity" && v.doc.Schema < TextureOpacitySchemaVersion {
+			v.add(path, "texture opacity requires schema %d", TextureOpacitySchemaVersion)
 		}
 		if msg := v.doc.Tokens.checkStyle(base, p, m[k]); msg != "" {
 			v.add(path, "%s", msg)
