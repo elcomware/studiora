@@ -21,12 +21,11 @@ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./
 import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
-import { SectionGapAction } from "./SectionGapAction";
-import { insertSectionAtGap, sectionGapAfter } from "./sectionGap";
 import { EmptyCanvasActions } from "./EmptyCanvasActions";
 import { addEmptyCanvasContent, emptyCanvasTarget } from "./emptyCanvasContent";
 import type { GridSpanRequest } from "./gridSpanEdit";
 
+const SectionGapAction = lazy(() => import("./SectionGapAction"));
 const GridSpanHandle = lazy(() => import("./GridSpanHandle"));
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 
@@ -564,7 +563,6 @@ export function Canvas(props: {
     };
   }, [document, hostInput, ready, room.h, scale]);
 
-  const gap = props.onAddAt && !props.view && sectionGapAfter(design, props.selected);
   const emptyTarget = props.onInsertEmpty && emptyCanvasTarget(design, props.selected);
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table structure still uses its table ribbon, Outline and context menu.
@@ -746,13 +744,14 @@ export function Canvas(props: {
                 }}
               />
             )}
-            {!props.previewOnly && ready && document && gap && !context && !writing.active &&
-              <SectionGapAction frameDoc={document} gap={gap} path={props.selected} scale={scale}
-                fresh={() => displayedDesign() === design} queueMeasure={requestSectionGap}
-                onOpen={() => {
-                  if (current.current.selected === props.selected && writingRef.current.finish())
-                    current.current.onAddAt?.(props.selected, (latest, node) => insertSectionAtGap(latest, gap, node));
-                }} />}
+            {!props.previewOnly && ready && document && props.onAddAt && !props.view && !context && !writing.active &&
+              <Suspense fallback={null}>
+                <SectionGapAction frameDoc={document} design={design} pageId={props.pageId} selected={props.selected}
+                  scale={scale} fresh={() => displayedDesign() === design} queueMeasure={requestSectionGap}
+                  onOpen={(path, insertAt) => {
+                    if (writingRef.current.finish()) current.current.onAddAt?.(path, insertAt);
+                  }} />
+              </Suspense>}
             {!props.previewOnly && ready && document && emptyTarget && !context && !writing.active &&
               <EmptyCanvasActions key={props.selected} frameDoc={document} design={design} path={props.selected}
                 target={emptyTarget} scale={scale} queueMeasure={requestEmptyActions}
