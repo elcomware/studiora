@@ -1,6 +1,6 @@
 import simple from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it } from "vitest";
-import { getNode, insert, setProp, type DNode, type Doc } from "./doc";
+import { getNode, insert, maxReadableDesignSchema, setProp, type DNode, type Doc } from "./doc";
 import { makeSection } from "./sectionCatalog";
 import { planParkHeroBody, planRestoreHeldBody } from "./editorTray";
 
@@ -29,6 +29,27 @@ describe("private text tray transaction planning", () => {
     expect(getNode(next, path)?.children?.[3]).toBe(original.children![3]);
     expect(JSON.stringify(next.pages)).not.toContain("Our actual registration form");
     expect(JSON.stringify(doc)).toBe(originalSnapshot);
+  });
+
+  it("keeps an existing readable schema when parking and restoring, but refuses unknown formats", () => {
+    const { doc, path, pageId } = ready();
+    const original = getNode(doc, path)!;
+    for (const schema of [3, 17, maxReadableDesignSchema]) {
+      const current = { ...doc, schema };
+      const parked = planParkHeroBody(current, path, original, "text", "held-newer");
+      expect(parked?.schema).toBe(schema);
+      expect(parked?.editorTray?.map(entry => entry.body)).toEqual([original.children![1]]);
+      const stored = JSON.parse(JSON.stringify(parked)) as Doc;
+      const storedPage = stored.pages!.find(p => p.id === pageId)!;
+      const restored = planRestoreHeldBody(stored, storedPage, "held-newer");
+      expect(restored?.schema).toBe(schema);
+      expect(restored?.editorTray).toEqual([]);
+      expect(JSON.stringify(restored?.pages).match(/Our actual registration form/g)).toHaveLength(1);
+      const future = { ...stored, schema: maxReadableDesignSchema + 1 };
+      expect(planRestoreHeldBody(future, storedPage, "held-newer")).toBeNull();
+    }
+    expect(planParkHeroBody({ ...doc, schema: maxReadableDesignSchema + 1 }, path, original, "text", "held-newer")).toBeNull();
+    expect(planParkHeroBody({ ...doc, schema: 0 }, path, original, "text", "held-newer")).toBeNull();
   });
 
   it("leaves stale, duplicate, media-bearing or unchanged variations untouched", () => {
