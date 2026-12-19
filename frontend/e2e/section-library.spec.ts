@@ -259,7 +259,7 @@ test("a short CTA parks and restores only its previous body in a newer project",
   expect(JSON.stringify(restored.pages[0].nodes)).toContain("#2c3c76");
 });
 
-test("explains an unavailable private tray while keeping the existing CTA photo on the page", async ({ page }) => {
+test("explains an unavailable private tray while keeping the existing CTA photo on the page", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1366, height: 940 });
   await page.goto("/");
   await createProject(page, "CTA media retention");
@@ -355,6 +355,35 @@ test("explains an unavailable private tray while keeping the existing CTA photo 
   await expect(image).toHaveCount(1);
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
   expect((await read()).editorTray ?? []).toEqual([]);
+
+  await page.getByRole("button", { name: "Fichier", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Préférences/ }).click();
+  await page.getByLabel("Langue de l’interface", { exact: true }).selectOption("en");
+  await page.getByRole("dialog", { name: "Preferences" }).getByRole("button", { name: "Close" }).click();
+  for (const [label, artifact] of [[/^Static HTML/, /html-site-.*\.zip/], [/^WordPress/, /wordpress-content-.*\.zip/]] as const) {
+    await page.getByRole("button", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^Export…/ }).click();
+    const exports = page.getByRole("dialog", { name: "Export as…" });
+    await exports.getByRole("radio", { name: label }).check();
+    await exports.getByRole("button", { name: "Export", exact: true }).click();
+    await expect(exports.getByText(artifact)).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const published = await guest.newPage();
+    await published.goto("/__e2e__/cta-media-retention/");
+    const card = published.locator("section.section-category-cta");
+    await expect(card.getByRole("heading", { name: "Visit the print studio" })).toHaveCount(1);
+    await expect(card.getByText(caption, { exact: true })).toHaveCount(1);
+    await expect.poll(() => card.getByRole("img", { name: "Studio window" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
+    await expect(card.locator(".section-slot-body")).toHaveCount(0);
+    await card.getByRole("link", { name: "About the studio" }).click();
+    await expect(published).toHaveURL(/about/);
+    expect(await published.locator("main").getByRole("heading").count()).toBeGreaterThan(0);
+  } finally {
+    await guest.close();
+  }
 });
 
 test("previews and inserts connected, native number markers in new Steps sections", async ({ page, browser, baseURL }) => {
