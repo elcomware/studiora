@@ -264,6 +264,83 @@ test("empty canvas section suggests legal content without writing until chosen",
   await expect(page.getByRole("button", { name: /Add content to empty container|Ajouter du contenu au conteneur vide|Add inside this container|Ajouter dans ce conteneur/ })).toHaveCount(0);
 });
 
+test("contextual insertion offers only typed list items and edits the exact uncovered grid cell", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Context destinations");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", project);
+  const cell = (props: Record<string, string> = {}) => ({ type: "group", props: { gridCell: "true", ...props } });
+  design.pages![0].nodes = [
+    { type: "list", props: { anchor: "context-list" }, children: [{ type: "list-item", props: { text: "Keep this point" } }] },
+    { type: "group", props: { anchor: "context-grid", layout: "grid", gridColumns: "2", gridRows: "2" },
+      children: [cell({ gridColumnSpan: "2", anchor: "context-wide" }), cell(), cell({ anchor: "context-chosen", minHeight: "4rem" }), cell({ anchor: "context-other" })] },
+  ];
+  expect((await call("SaveDesign", project, design)).saved).toBe(true);
+  const baseline = (await call("LoadWorkspace", project)).design;
+  await page.reload();
+  const canvas = page.frameLocator("iframe.canvas");
+  const list = canvas.locator("#context-list");
+  const chooseOutline = (path: string) => page.locator(`button[data-outline-path="${path}"]`).click();
+  await chooseOutline("page:home/0");
+  await expect(list).toHaveAttribute("data-studiora-selected", "");
+  const inside = page.getByRole("button", { name: "Add inside this container", exact: true });
+  await expect(inside).toBeVisible();
+  await inside.press("Enter");
+  const picker = page.getByRole("group", { name: "Add inside this container", exact: true });
+  const input = picker.getByRole("searchbox", { name: "Search elements" });
+  await expect(picker.getByRole("button")).toHaveCount(1);
+  await input.fill("heading");
+  await expect(picker.getByRole("status")).toHaveText("No matching elements");
+  await input.press("Enter");
+  expect((await call("LoadWorkspace", project)).design).toEqual(baseline);
+  await input.fill("list item");
+  await input.press("Enter");
+  await expect(list.locator(":scope > li")).toHaveCount(2);
+  await expect(list.locator(":scope > li").first()).toContainText("Keep this point");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+
+  await chooseOutline("page:home/1");
+  await expect(canvas.locator("#context-grid")).toHaveAttribute("data-studiora-selected", "");
+  await expect(inside).toHaveCount(0);
+  const chosen = canvas.locator("#context-chosen");
+  await chosen.click();
+  await expect(chosen).toHaveAttribute("data-studiora-selected", "");
+  const add = page.getByRole("button", { name: "Add content to empty container", exact: true });
+  await add.press("Enter");
+  const cellPicker = page.getByRole("group", { name: "Add content to empty container", exact: true });
+  await expect(cellPicker.getByRole("button", { name: "List item", exact: true })).toHaveCount(0);
+  const search = cellPicker.getByRole("searchbox", { name: "Search elements" });
+  await search.fill("heading");
+  await search.press("Enter");
+  await expect(chosen.getByRole("heading")).toHaveCount(1);
+  await expect(canvas.locator("#context-wide,#context-other").getByRole("heading")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(chosen.getByRole("heading")).toHaveCount(0);
+  await expect(list.locator(":scope > li")).toHaveCount(2);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await chosen.click();
+  await add.press("Enter");
+  await cellPicker.getByRole("button", { name: "Heading", exact: true }).click();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes[1].children[2].children?.[0]?.type).toBe("heading");
+  await page.reload();
+  await expect(chosen.getByRole("heading")).toHaveCount(1);
+  expect((await call("ExportAs", project, "html")).artifacts).toHaveLength(1);
+  await page.goto("/__e2e__/context-insert/");
+  await expect(page.locator("#context-list > li")).toHaveCount(2);
+  await expect(page.locator("#context-chosen").getByRole("heading")).toHaveCount(1);
+  await expect(page.locator("#context-wide,#context-other").getByRole("heading")).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Search elements" })).toHaveCount(0);
+});
+
 for (const hostInput of [false, true]) {
   test(`a hovered or selected section boundary inserts at the chosen gap (${hostInput ? "host plane" : "iframe"})`, async ({ page }) => {
     if (hostInput) await page.addInitScript(() => {

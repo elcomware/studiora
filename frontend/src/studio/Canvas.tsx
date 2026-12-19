@@ -92,7 +92,7 @@ export function Canvas(props: {
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
   onAddAt?: (path: string, insertAt?: GapInsertion) => void;
-  onInsertEmpty?: (doc: Doc, path: string) => void;
+  onAddChild?: (doc: Doc, path: string) => void;
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
   onResizeColumns?: (plan: PairPlan, width: number) => void;
@@ -141,7 +141,7 @@ export function Canvas(props: {
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
   const requestSectionGap = useRef<(() => void) | undefined>();
-  const requestEmptyActions = useRef<(() => void) | undefined>();
+  const requestChildActions = useRef<(() => void) | undefined>();
   const requestColumnEdges = useRef<(() => void) | undefined>();
   const requestPairHandles = useRef<(() => void) | undefined>();
   const continueListWriting = useRef("");
@@ -423,7 +423,7 @@ export function Canvas(props: {
         revealNext.current = false;
         requestMeasure.current?.();
         requestColumnEdges.current?.();
-        requestEmptyActions.current?.();
+        requestChildActions.current?.();
         requestSectionGap.current?.();
         requestPairHandles.current?.();
         track();
@@ -564,7 +564,7 @@ export function Canvas(props: {
     };
   }, [document, hostInput, ready, room.h, scale]);
 
-  const contentTarget = props.onInsertEmpty && canvasContentTarget(design, props.selected);
+  const contentTarget = props.onAddChild && canvasContentTarget(design, props.selected);
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table structure still uses its table ribbon, Outline and context menu.
   const hasQuickActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
@@ -755,7 +755,7 @@ export function Canvas(props: {
               </Suspense>}
             {!props.previewOnly && ready && document && contentTarget && !context && !writing.active &&
               <CanvasContentActions key={props.selected} frameDoc={document} design={design} path={props.selected}
-                target={contentTarget} scale={scale} queueMeasure={requestEmptyActions}
+                target={contentTarget} scale={scale} queueMeasure={requestChildActions}
                 fresh={() => displayedDesign() === design}
                 onChoose={(choice) => {
                   const latest = current.current.latestDesign?.();
@@ -765,7 +765,7 @@ export function Canvas(props: {
                       !writingRef.current.finish()) return false;
                   const next = addCanvasContent(latest, props.selected, contentTarget, choice);
                   if (!next) return false;
-                  current.current.onInsertEmpty?.(next.doc, next.path);
+                  current.current.onAddChild?.(next.doc, next.path);
                   frame.current?.focus();
                   return true;
                 }} />}

@@ -60,7 +60,7 @@ import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import type { ColumnRemoval } from "./columnRemoval";
 import { createDragMove } from "./dragMove";
-import { containerPlacement, insertContainer } from "./containerPlacement";
+import { containerPlacement } from "./containerPlacement";
 import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
@@ -1557,7 +1557,7 @@ export function Studio(props: StudioProps) {
                 textCommand={canvasText}
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
-                onInsertEmpty={edit}
+                onAddChild={edit}
                 onAddAt={(anchor, insertAt) => setTool(insertAt ? { panel: "section-library", pageId: page?.id, insertAt } : { panel: "containers", anchor })}
                 onAddColumn={addColumnAt}
                 onAddRow={addRowAt}
@@ -1872,9 +1872,7 @@ export function Studio(props: StudioProps) {
             )}
           >
             {tool.panel === "containers" ? (
-              <ContainerPicker doc={doc} target={containerTarget} columnsOnly={!!tool.columnsOnly} onChoose={(choice, size) => {
-                const added = containerTarget && insertContainer(doc, containerTarget, choice, size);
-                if (!added) return;
+              <ContainerPicker doc={doc} target={containerTarget} columnsOnly={!!tool.columnsOnly} onInsert={(added, choice) => {
                 edit(added.doc, added.path);
                 setShowInspector(true);
                 setTool(null);
