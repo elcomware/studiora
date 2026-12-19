@@ -26,7 +26,8 @@ export function canvasContentTarget(doc: Doc, path: string): DNode | undefined {
 
 // Defaults which can be added as one authored edit. Menus, media workflows,
 // structured rows and other specialised tools keep their existing flows.
-const quickChoices = ["heading", "paragraph", "image", "button", "quote", "separator", "spacer", "group", "details"];
+const quickChoices = ["heading", "paragraph", "image", "button", "quote", "separator", "spacer", "group", "details",
+  "description-list", "icon", "slideshow"];
 
 export function canvasContentChoices(doc: Doc, path: string, target: DNode, query = "", recent: readonly string[] = []) {
   const p = parsePath(path);

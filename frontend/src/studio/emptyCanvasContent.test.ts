@@ -51,6 +51,23 @@ describe("adding content inside an exact canvas box", () => {
     expect(getNode(doc, path)?.children).toBeUndefined();
   });
 
+  it.each([
+    ["description-list", "liste de definitions", ["description-item"]],
+    ["icon", "icone", []],
+    ["slideshow", "diaporama", ["slide", "slide"]],
+  ] as const)("inserts the native %s starter exactly once, with its authored children", (type, query, childTypes) => {
+    const { doc, path, target } = fixture({ type: "group", children: [{ type: "paragraph", props: { text: "Keep me" } }] });
+    const before = JSON.stringify(doc);
+    expect(canvasContentChoices(doc, path, target, query).map(choice => choice.type)).toEqual([type]);
+    const result = addCanvasContent(doc, path, target, type);
+    expect(result?.path).toBe(path + "/1");
+    const added = getNode(result!.doc, result!.path);
+    expect(added?.type).toBe(type);
+    expect(added?.children?.map(child => child.type) ?? []).toEqual(childTypes);
+    expect(getNode(result!.doc, path)?.children?.[0]?.props?.text).toBe("Keep me");
+    expect(JSON.stringify(doc)).toBe(before);
+  });
+
   it("keeps safe options in open content and restricts widget areas to their scope", () => {
     for (const type of ["slide", "details"]) {
       const { doc, path, target } = fixture({ type });
