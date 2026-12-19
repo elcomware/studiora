@@ -133,6 +133,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/spreadsheet-export/", serveStaticFixtureExport(parent, "spreadsheet-cells", "/__e2e__/spreadsheet-export", ""))
 	mux.HandleFunc("/__e2e__/layout-guide-export/", serveStaticFixtureExport(parent, "layout-columns", "/__e2e__/layout-guide-export", ""))
 	mux.HandleFunc("/__e2e__/column-pair-export/", serveStaticFixtureExport(parent, "resize-a-native-column-pair", "/__e2e__/column-pair-export", ""))
+	mux.HandleFunc("/__e2e__/canvas-box-resize/", serveStaticFixtureExport(parent, "canvas-box-resize", "/__e2e__/canvas-box-resize", ""))
 	mux.HandleFunc("/__e2e__/duplicate-row-export/", serveStaticFixtureExport(parent, "duplicate-authored-rows", "/__e2e__/duplicate-row-export", ""))
 	mux.HandleFunc("/__e2e__/native-column-alignment/", serveStaticFixtureExport(parent, "native-column-alignment", "/__e2e__/native-column-alignment", ""))
 	mux.HandleFunc("/__e2e__/phone-row-policy/", serveStaticFixtureExport(parent, "phone-row-policy", "/__e2e__/phone-row-policy", ""))

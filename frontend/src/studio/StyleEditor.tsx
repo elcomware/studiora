@@ -4,6 +4,8 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { PropertySection } from "./PropertySection";
 import { ListMarkerField } from "./ListMarkerField";
+import { PrecisionColour } from "./PrecisionColour";
+import { colourToken } from "./customColour";
 import { MeasurementInput } from "./MeasurementInput";
 import type { MeasurementKind, RenderedElement } from "./measurements";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
@@ -36,6 +38,7 @@ type InspectorStyleView = {
 // workspace state; the fields themselves stay keyed to the selected node.
 export function StyleEditor(props: {
   doc: Doc; path: string; rendered?: RenderedElement; previewDevice: PreviewDevice;
+  stylePreview?: Record<string, string>;
   inspector: InspectorStyleView; onChange: (d: Doc) => void;
 }) {
   const { doc, path, inspector } = props;
@@ -45,7 +48,7 @@ export function StyleEditor(props: {
   return (
     <StyleFields
       doc={doc}
-      values={node.props ?? {}}
+      values={props.stylePreview ? { ...node.props, ...props.stylePreview } : node.props ?? {}}
       label="Style"
       idPrefix="st"
       whole
@@ -63,12 +66,16 @@ export function StyleEditor(props: {
               <ListMarkerField value={node.props?.marker ?? ""} ordered={node.props?.ordered === "true"}
                 color={node.props?.markerColor ?? ""} scale={node.props?.markerScale ?? ""}
                 gap={node.props?.markerGap ?? ""} alignment={node.props?.markerAlign ?? ""} colors={doc.tokens.colors}
-                onChange={(key, value) => props.onChange(setProp(doc, path, key, value))} />
+                onChange={(key, value) => props.onChange(setProp(doc, path, key, value))}
+                onCustomColour={hex => {
+                  const next = colourToken(doc, hex);
+                  if (next && next.slug !== node.props?.markerColor) props.onChange(setProp(next.doc, path, "markerColor", next.slug));
+                }} />
             </PropertySection>
           ),
         },
       }}
-      onSet={(key, v) => props.onChange(setProp(doc, path, key, v))}
+      onSet={(key, v, next) => props.onChange(setProp(next ?? doc, path, key, v))}
     />
   );
 }
@@ -78,7 +85,7 @@ export function StyleFields(props: {
   values: Record<string, string | undefined>;
   label: string;
   idPrefix: string;
-  onSet: (key: string, value: string) => void;
+  onSet: (key: string, value: string, next?: Doc) => void;
   sections?: string[];
   rendered?: RenderedElement;
   inspector?: InspectorStyleView;
@@ -149,6 +156,7 @@ export function StyleFields(props: {
               <StyleControl
                 key={key}
                 prop={p}
+                section={sec.label}
                 doc={doc}
                 id={`${idPrefix}-${key}`}
                 value={values[key] ?? ""}
@@ -157,7 +165,7 @@ export function StyleFields(props: {
                 spacingList={listId}
                 gradient={!!(values[styleKey("gradientFrom", device)] || values.gradientFrom) &&
                   !!(values[styleKey("gradientTo", device)] || values.gradientTo)}
-                onChange={(v) => props.onSet(key, v)}
+                onChange={(v, next) => props.onSet(key, v, next)}
               />
             );
           })}
@@ -212,6 +220,7 @@ export function StyleFields(props: {
 
 function StyleControl(props: {
   prop: StyleProp;
+  section: string;
   doc: Doc;
   id: string;
   value: string;
@@ -219,7 +228,7 @@ function StyleControl(props: {
   rendered?: Record<string, string>;
   gradient?: boolean;
   spacingList: string;
-  onChange: (v: string) => void;
+  onChange: (v: string, next?: Doc) => void;
 }) {
   const { prop: p, doc, id, value } = props;
   const { text, caption } = useText();
@@ -257,7 +266,16 @@ function StyleControl(props: {
   let control;
   switch (p.kind) {
     case "color":
-      control = select((doc.tokens.colors ?? []).map((c) => ({ value: c.slug, label: c.name })));
+      control = <>
+        {select((doc.tokens.colors ?? []).map(c => ({ value: c.slug, label: c.name })))}
+        <PrecisionColour label={caption(p.label === "Colour" ? props.section : p.label)} usePalette
+          value={doc.tokens.colors?.find(c => c.slug === (value || props.inherited ||
+            (p.key === "background" ? doc.tokens.base.background : doc.tokens.base.text)))?.value}
+          onApply={hex => {
+            const next = colourToken(doc, hex);
+            if (next && next.slug !== value) props.onChange(next.slug, next.doc);
+          }} />
+      </>;
       break;
     case "font":
       control = select((doc.tokens.fonts ?? []).map((f) => ({ value: f.slug, label: f.name })));

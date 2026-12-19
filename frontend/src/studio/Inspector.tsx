@@ -1,3 +1,5 @@
+import { PrecisionColour } from "./PrecisionColour";
+import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
 import { allowsInlineList } from "./listLayout";
 import { applyListItemDetails } from "./listItemDetailsEdit";
@@ -36,7 +38,7 @@ import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./bo
 import {
   columnLayouts,
   columnWidths,
-  getNode,
+  getNode, sameNode,
   insert,
   insertable,
   layoutOf,
@@ -91,6 +93,7 @@ export default function NodeInspector(props: {
   issues: { path: string; message: string }[];
   onInsertImage: (into: string, index: number | undefined, type: "image" | "site-logo") => void;
   rendered?: RenderedElement;
+  stylePreview?: Record<string, string>;
   previewDevice: PreviewDevice;
   view: InspectorView;
   onView: (patch: Partial<InspectorView>) => void;
@@ -190,6 +193,16 @@ export default function NodeInspector(props: {
         text={node.props?.text ?? ""}
         rich={node.props?.rich ?? ""}
         colours={doc.tokens.colors ?? []}
+        colourPicker={apply => <PrecisionColour label={text("rich.colours")} usePalette keepFocusOnApply
+          onApply={hex => {
+            const latest = props.latestDoc();
+            if (!latest || !sameNode(getNode(latest, path), node)) return;
+            const next = colourToken(latest, hex);
+            if (!next) return;
+            apply(next.slug, { value: hex, commit: (text, rich) => {
+              props.onChange(setProp(setProp(next.doc, path, "text", text), path, "rich", rich));
+            } });
+          }} />}
         onChange={props.onWritingChange}
       />
       <div className="writing-launch">
@@ -480,7 +493,7 @@ export default function NodeInspector(props: {
           onClose={() => setSpanRequest(undefined)} />
       </Suspense>}
       {ready.boxStyles && (
-        <StyleEditor doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice}
+        <StyleEditor doc={doc} path={path} rendered={props.rendered} previewDevice={props.previewDevice} stylePreview={props.stylePreview}
           onChange={(d) => props.onChange(d)}
           inspector={{ id, view: props.view, onView: props.onView,
             sectionsBefore: {

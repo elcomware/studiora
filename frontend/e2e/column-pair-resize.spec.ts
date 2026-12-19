@@ -210,3 +210,118 @@ test("snaps a dragged shared boundary to the visible layout guide and Alt bypass
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect.poll(() => atBoundary(x, withinOnePixel), { message: "Undo restores the original visible boundary" }).toBe(true);
 });
+
+test("container hits its visual edges, previews Inspector values, and saves one resize", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto("/");
+  await createProject(page, "Canvas box resize");
+  const dir = new URL(page.url()).searchParams.get("studio");
+  const read = async () => (await (await page.request.post("/call/1548551897", { data: [dir] })).json()).design;
+  const doc = await read();
+  const home = doc.pages.find((p: {home?: boolean}) => p.home);
+  home.nodes = [{ type: "group", props: { layout: "stack" }, children: [
+    { type: "group", props: { anchor: "resize-box", layout: "stack", boxWidth: "280px", boxHeight: "160px", marginTop: "18px", marginLeft: "24px" },
+      children: [{ type: "paragraph", props: {text: "The contents stay in the container."} }] },
+  ] }];
+  expect((await (await page.request.post("/call/2022586983", { data: [dir, doc] })).json()).saved).toBe(true);
+  await page.reload();
+  const box = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator("#resize-box");
+  await expect(box).toBeVisible();
+  const select = () => box.click({ position: { x: 200, y: 100 } });
+  await select();
+  const rect = () => box.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom, r.width, r.height].map(Math.round);
+  });
+  const original = await rect();
+  const start = async (id: string, dx: number, dy: number) => {
+    const handle = page.locator(`[data-box-resize="${id}"]`);
+    await expect(handle).toBeVisible({ timeout: 3000 });
+    const spot = (await handle.boundingBox())!;
+    const x = spot.x + spot.width / 2, y = spot.y + spot.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 5 });
+  };
+  const before = await read();
+  await start("se", 50, 35);
+  const preview = await rect();
+  expect(preview[4]).toBeGreaterThan(original[4] + 30);
+  expect(preview[5]).toBeGreaterThan(original[5] + 20);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.locator('input[id^="st-boxWidth"]')).toHaveValue(`${preview[4]}px`);
+  expect(await read()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(rect).toEqual(original);
+  expect(await read()).toEqual(before);
+
+  await start("nw", 32, 25);
+  const shrunk = await rect();
+  expect(shrunk[0]).toBeGreaterThan(original[0] + 10);
+  expect(shrunk[1]).toBeGreaterThan(original[1] + 10);
+  expect(Math.abs(shrunk[2] - original[2])).toBeLessThanOrEqual(2);
+  expect(Math.abs(shrunk[3] - original[3])).toBeLessThanOrEqual(2);
+  await page.mouse.up();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await expect(inspector.locator('input[id^="st-boxWidth"]')).toHaveValue(`${shrunk[4]}px`);
+  await expect(inspector.locator('input[id^="st-boxHeight"]')).toHaveValue(`${shrunk[5]}px`);
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect.poll(rect).toEqual(original);
+  await page.getByRole("button", { name: "Redo", exact: true }).press("Enter");
+  await expect.poll(rect).toEqual(shrunk);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect.poll(rect).toEqual(shrunk);
+  await expect(box.getByText("The contents stay in the container.")).toBeVisible();
+  const saved = (await read()).pages.find((p: { home?: boolean }) => p.home).nodes[0].children[0].props;
+  expect(saved).toMatchObject({ boxWidth: "280px", boxHeight: "160px",
+    "boxWidth@desktop": `${shrunk[4]}px`, "boxHeight@desktop": `${shrunk[5]}px` });
+  const devices = page.getByRole("group", { name: "Canvas width" });
+  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect.poll(async () => (await rect()).slice(4)).toEqual(original.slice(4));
+  await box.click({ position: { x: 110, y: 75 } });
+  const right = page.getByRole("button", { name: "Resize: Right edge", exact: true });
+  await right.press("Shift+ArrowLeft");
+  await expect.poll(async () => (await rect()).slice(4)).toEqual([original[4] - 12, original[5]]);
+  await expect(inspector.locator('input[id^="st-boxWidth"]')).toHaveValue(`${original[4] - 12}px`);
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect.poll(async () => (await rect()).slice(4)).toEqual(original.slice(4));
+  await devices.getByRole("button", { name: "Desktop", exact: true }).click();
+  await expect.poll(() => rect()).toEqual(shrunk);
+  await select();
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  const rtl = page.locator('[data-command="view-rtl"]');
+  await rtl.click();
+  await expect(box).toHaveCSS("direction", "rtl");
+  const rtlStart = await rect();
+  await start("e", -28, 0);
+  const rtlEnd = await rect();
+  expect(Math.abs(rtlStart[0] - rtlEnd[0])).toBeLessThanOrEqual(2);
+  expect(rtlEnd[2]).toBeLessThan(rtlStart[2] - 15);
+  await page.mouse.up();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const rtlProps = (await read()).pages.find((p: { home?: boolean }) => p.home).nodes[0].children[0].props;
+  expect(rtlProps["marginRight@desktop"]).toMatch(/^[1-9]\d*px$/);
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect.poll(rect).toEqual(rtlStart);
+  await rtl.click();
+  await expect.poll(rect).toEqual(shrunk);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const exported = page.getByRole("dialog", { name: "Export as…", exact: true });
+  await exported.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exported.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exported.locator("code", { hasText: "canvas-box-resize-html-site-0.1.0.zip" })).toBeVisible();
+  const guest = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+  try {
+    const visitor = await guest.newPage();
+    await visitor.goto("/__e2e__/canvas-box-resize/");
+    const actual = visitor.locator("#resize-box");
+    await expect(actual).toHaveCSS("width", `${shrunk[4]}px`);
+    await expect(actual).toHaveCSS("height", `${shrunk[5]}px`);
+    await expect(actual.getByText("The contents stay in the container.")).toBeVisible();
+  } finally { await guest.close(); }
+});

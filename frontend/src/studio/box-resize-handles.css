@@ -1,0 +1,45 @@
+.box-resize-grip {
+  position: absolute;
+  z-index: 2;
+  translate: -50% -50%;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+}
+.box-resize-grip[data-resizing] { z-index: 5; }
+.box-resize-grip::before {
+  position: absolute;
+  content: "";
+  inset: 5px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--surface);
+}
+.box-resize-grip:nth-child(even)::before { border-radius: 50%; }
+.box-resize-grip:is(:hover,:focus-visible,[data-resizing])::before { background: var(--accent); }
+.box-resize-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.box-resize-grip:is([data-box-resize="n"],[data-box-resize="s"]) { cursor: ns-resize; }
+.box-resize-grip:is([data-box-resize="e"],[data-box-resize="w"]) { cursor: ew-resize; }
+.box-resize-grip:is([data-box-resize="nw"],[data-box-resize="se"]) { cursor: nwse-resize; }
+.box-resize-grip:is([data-box-resize="ne"],[data-box-resize="sw"]) { cursor: nesw-resize; }
+.box-resize-value {
+  position: absolute;
+  z-index: 6;
+  translate: -50% calc(-100% - 8px);
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 3px 6px;
+  font: 11px/1.2 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+@media (forced-colors: active) {
+  .box-resize-grip::before { border-color: ButtonText; background: Canvas; }
+  .box-resize-grip:is(:focus-visible,[data-resizing]) { outline-color: Highlight; }
+}

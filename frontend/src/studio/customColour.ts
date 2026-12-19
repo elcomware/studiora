@@ -1,0 +1,55 @@
+import type { Doc } from "./doc";
+
+export type ColourChannels = [string, string, string];
+
+export function normalHex(value: string): string | undefined {
+  const hex = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(hex)) return hex;
+  if (/^#[0-9a-f]{3}$/.test(hex)) return "#" + Array.from(hex.slice(1), d => d + d).join("");
+  return undefined;
+}
+
+const hexOf = (values: readonly number[]) => "#" + values.map(n => Math.round(n).toString(16).padStart(2, "0")).join("");
+
+export function rgbToHex(values: ColourChannels): string | undefined {
+  if (!values.every(value => /^\d{1,3}$/.test(value) && Number(value) <= 255)) return undefined;
+  return hexOf(values.map(Number));
+}
+
+export function hslToHex(values: ColourChannels): string | undefined {
+  if (!values.every((value, i) => /^\d+(\.\d+)?$/.test(value) && Number(value) <= (i ? 100 : 360))) return undefined;
+  const [h, sat, light] = values.map(Number);
+  const s = sat / 100, l = light / 100, a = s * Math.min(l, 1 - l);
+  const rgb = [0, 8, 4].map(n => {
+    const k = (n + h / 30) % 12;
+    return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  });
+  return hexOf(rgb);
+}
+
+export function hexToRgb(hex: string): [number, number, number] {
+  return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+export function hexToHsl(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map(n => n / 255);
+  const min = Math.min(r, g, b), max = Math.max(r, g, b), delta = max - min;
+  const l = (min + max) / 2;
+  const s = delta ? delta / (1 - Math.abs(2 * l - 1)) : 0;
+  const h = !delta ? 0 : max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return [((h * 60 + 360) % 360), s * 100, l * 100].map(n => Math.round(n * 100) / 100) as [number, number, number];
+}
+
+/** The persisted style remains a regular palette reference. Selecting a
+ * custom colour does not edit any existing token, or require a new schema. */
+export function colourToken(doc: Doc, value: string): { doc: Doc; slug: string } | undefined {
+  const hex = normalHex(value);
+  if (!hex) return undefined;
+  const colors = doc.tokens.colors ?? [];
+  const existing = colors.find(c => c.value.toLowerCase() === hex);
+  if (existing) return { doc, slug: existing.slug };
+  const base = "custom-" + hex.slice(1);
+  let slug = base;
+  for (let i = 2; colors.some(c => c.slug === slug); i++) slug = base + "-" + i;
+  return { doc: { ...doc, tokens: { ...doc.tokens, colors: [...colors, { slug, name: hex, value: hex }] } }, slug };
+}

@@ -822,3 +822,16 @@ it("keeps a published-page list and containing subtrees out of shared scopes", (
   expect(insert(d, part, { type: "group", children: [node] })).toBeNull();
   expect(insert(d, "template:" + d.templates![0].id, node)).toBeNull();
 });
+
+it("protects custom palette colours used by gradients, overlays and selected words", () => {
+  const doc = simple();
+  const slug = "custom-123456";
+  doc.tokens.colors = [...(doc.tokens.colors ?? []), { slug, name: "#123456", value: "#123456" }];
+  doc.tokens.body = { ...doc.tokens.body, gradientFrom: slug };
+  doc.tokens.elements = { ...doc.tokens.elements, button: { "gradientTo@mobile": slug } };
+  doc.pages![0].nodes!.push({ type: "group", props: { backgroundOverlay: slug }, children: [
+    { type: "heading", props: { text: "A heading", rich: `<span data-color="${slug}">A</span> heading` } },
+  ] });
+  expect(tokenUses(doc, "colors", slug)).toBe(4);
+  expect(tokenUses(doc, "colors", slug.slice(0, -1))).toBe(0);
+});

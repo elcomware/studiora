@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { PrecisionColour } from "./PrecisionColour";
 import type { Doc } from "./doc";
 
 export const listMarkerOptions = [
@@ -16,8 +17,9 @@ export const listMarkerOptions = [
   ["diamond", "list.marker.diamond"],
 ] as const;
 
-export function ListMarkerField({ value, ordered, color, scale, gap, alignment, colors, onChange }: {
+export function ListMarkerField({ value, ordered, color, scale, gap, alignment, colors, onChange, onCustomColour }: {
   value: string; ordered: boolean; color: string; scale: string; gap: string; alignment: string; colors: Doc["tokens"]["colors"];
+  onCustomColour?: (hex: string) => void;
   onChange: (key: "marker" | "markerColor" | "markerScale" | "markerGap" | "markerAlign", value: string) => void;
 }) {
   const id = useId();
@@ -39,6 +41,8 @@ export function ListMarkerField({ value, ordered, color, scale, gap, alignment, 
         <option value="">{text("list.marker.inherit")}</option>
         {(colors ?? []).map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
       </select>
+      {onCustomColour && <PrecisionColour label={text("list.marker.color")} usePalette
+        value={colors?.find(item => item.slug === color)?.value} onApply={onCustomColour} />}
     </div>
     <div className="field compact">
       <label htmlFor={`${id}-size`}>{text("list.marker.size")}</label>

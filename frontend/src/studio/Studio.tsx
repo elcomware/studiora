@@ -179,6 +179,7 @@ export function Studio(props: StudioProps) {
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
     ...previous, ...patch, folds: patch.folds ? { ...previous.folds, ...patch.folds } : previous.folds,
   }));
+  const [boxPreview, setBoxPreview] = useState<{ path: string; values: Record<string, string> }>();
   const [rendered, setRendered] = useState<RenderedElement | null>(null);
   const onMeasure = useCallback((next: RenderedElement | null) => {
     setRendered((previous) => sameMeasurement(previous, next) ? previous : next);
@@ -1646,6 +1647,9 @@ export function Studio(props: StudioProps) {
                 onAddColumn={addColumnAt}
                 onAddRow={addRowAt}
                 onResizeColumns={resizeColumns}
+                onBoxResizeStart={device => updateInspectorView({ tab: "layout", device, folds: { Dimensions: true } })}
+                onBoxResizePreview={(path, values) => setBoxPreview(values ? { path, values } : undefined)}
+                onBoxResize={edit}
                 applyGridSpan={edit} latestDesign={() => docRef.current}
                 onDeleteAt={deleteNode}
                 onMoveAt={openMove}
@@ -1811,6 +1815,7 @@ export function Studio(props: StudioProps) {
                 issues={selectedIssues}
                 onInsertImage={(fallback, index, type) => setImageInsert({ fallback, anchor: "", exact: true, index, type })}
                 rendered={rendered?.path === selected ? rendered : undefined}
+                stylePreview={boxPreview?.path === selected ? boxPreview.values : undefined}
                 previewDevice={previewStyleDevice(device)}
                 view={inspectorView}
                 onView={updateInspectorView}
@@ -2000,9 +2005,10 @@ export function Studio(props: StudioProps) {
                 edit(next,anchor);
                 setTool(null);
                 return true;
-              }} onApply={node => {
-                const latest = docRef.current;
-                if (!latest || !tool.pageId || tool.pageId !== page?.id) return false;
+              }} onApply={stage => {
+                const current = docRef.current;
+                if (!current || !tool.pageId || tool.pageId !== page?.id) return false;
+                const [latest, node] = stage(current);
                 const anchor = tool.anchor ?? "";
                 let result;
                 if (tool.dividerOriginal) {

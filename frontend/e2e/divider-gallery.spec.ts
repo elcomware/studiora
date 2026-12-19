@@ -567,7 +567,10 @@ test("keeps a fixed divider line colour separate from a changed palette", async 
   };
   const old = (await call("LoadWorkspace",dir)).design.revision;
   let picker = await open();
-  await picker.getByRole("textbox",{name:"Hex colour",exact:true}).fill("#2c3c76");
+  await picker.getByRole("button", { name: "Custom colour: Colour", exact: true }).click();
+  await picker.getByRole("textbox", { name: "Hex code", exact: true }).fill("#2c3c76");
+  await picker.getByRole("button", { name: "Apply colour", exact: true }).click();
+  await expect(picker.getByRole("textbox",{name:"Hex colour",exact:true})).toHaveValue("#2c3c76");
   await expect(picker.locator('[data-divider-preview="light"] hr')).toHaveCSS("border-top-color","rgb(44, 60, 118)");
   await page.keyboard.press("Escape");
   expect((await call("LoadWorkspace",dir)).design.revision).toBe(old);
@@ -607,4 +610,42 @@ test("keeps a fixed divider line colour separate from a changed palette", async 
     }
     await expect(visitor.locator("[data-studiora]")).toHaveCount(0);
   } finally { await guest.close(); }
+});
+
+test("stages a custom colour on a text divider and only creates its token on insert", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Custom text divider colour");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const read = async () => (await (await page.request.post("/call/1548551897", { data: [project] })).json()).design;
+  const before = await read();
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const marker = canvas.getByText("Chapter I", { exact: true });
+  const picker = page.getByRole("dialog", { name: "Dividers gallery", exact: true });
+  async function preview() {
+    await page.getByRole("tab", { name: "Elements", exact: true }).click();
+    await page.locator('[data-command="divider-gallery"]').press("Enter");
+    await picker.getByRole("combobox", { name: "Divider family", exact: true }).selectOption("text");
+    await picker.getByRole("button", { name: "Chapter marker", exact: true }).press("Enter");
+    await picker.getByRole("button", { name: "Custom colour: Colour", exact: true }).click();
+    await picker.getByRole("textbox", { name: "Hex code", exact: true }).fill("#a83659");
+    await picker.getByRole("button", { name: "Apply colour", exact: true }).press("Enter");
+    await expect(picker.locator('[data-divider-preview="light"]')).toHaveCSS("color", "rgb(168, 54, 89)");
+    await expect(marker).toHaveCount(0);
+    expect(await read()).toEqual(before);
+  }
+  await preview();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  expect(await read()).toEqual(before);
+
+  await preview();
+  await picker.getByRole("button", { name: "Insert divider", exact: true }).press("Enter");
+  await expect(marker).toHaveCSS("color", "rgb(168, 54, 89)");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect((await read()).tokens.colors.filter((item: {value: string}) => item.value === "#a83659")).toHaveLength(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(marker).toHaveCount(0);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  expect((await read()).tokens.colors).toEqual(before.tokens.colors);
 });

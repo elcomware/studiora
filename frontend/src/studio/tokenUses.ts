@@ -3,7 +3,7 @@ import type { DNode, Doc, TokenList } from "./doc";
 // Which node props hold a slug of each token list. Spacing slugs are words
 // of a box value ("md 2rem").
 const tokenProps: Record<TokenList, string[]> = {
-  colors: ["background", "color", "borderColor", "markerColor"],
+  colors: ["background", "color", "borderColor", "markerColor", "gradientFrom", "gradientTo", "backgroundOverlay"],
   fonts: ["fontFamily"],
   fontSizes: ["fontSize"],
   spacing: ["padding", "margin", "borderRadius"],
@@ -31,6 +31,10 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
   const walk = (nodes: DNode[] | null | undefined) => {
     for (const node of nodes ?? []) {
       count(node.props);
+      if (list === "colors" && node.props?.rich) {
+        for (const match of node.props.rich.matchAll(/<span\s+data-color="([a-z0-9][a-z0-9-]*)"\s*>/g))
+          if (match[1] === slug) n++;
+      }
       walk(node.children);
     }
   };

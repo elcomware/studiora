@@ -1,3 +1,5 @@
+import { colourToken } from "./customColour";
+import { PrecisionColour } from "./PrecisionColour";
 import { useMemo, useRef, useState, type CSSProperties, type ComponentProps } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { assetOf, assetRef, useAssetsContext } from "./assets";
@@ -11,15 +13,16 @@ import "./divider-gallery.css";
 
 const fixedColour = /^#[0-9a-f]{6}$/i;
 const fixedChoice = "@fixed";
+const customChoice = "@custom";
 
 type SharedAction = (latest: Doc, path: string) => Doc | null;
 type PropsForGallery = {
-  doc: Doc; existing?: DNode; onApply: (node: DNode) => boolean;
+  doc: Doc; existing?: DNode; onApply: (stage: (latest: Doc) => [Doc, DNode]) => boolean;
   onSharedApply: (action: SharedAction) => boolean;
 };
 const cssLength = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|ch))$/;
 
-function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc; dark: boolean; labelled?: boolean }) {
+function Specimen({ node, doc, dark, labelled = false, custom }: { node: DNode; doc: Doc; dark: boolean; labelled?: boolean; custom?: string }) {
   const assets = useAssetsContext();
   const props = node.props ?? {};
   const palette = (slug: string | undefined, fallback: string) =>
@@ -27,7 +30,7 @@ function Specimen({ node, doc, dark, labelled = false }: { node: DNode; doc: Doc
   const surface = palette(doc.tokens.base.background, "#fff");
   const ink = palette(doc.tokens.base.text, "#181c22");
   const literal = props.dividerFixedColor || "";
-  const tone = fixedColour.test(literal) ? literal : palette(props.color || props.borderColor, dark ? surface : ink);
+  const tone = custom ?? (fixedColour.test(literal) ? literal : palette(props.color || props.borderColor, dark ? surface : ink));
   const kind = props.dividerKind ?? "";
   const style = kind === "shape" || kind === "decorative" ? kind : props.dividerStyle || "solid";
   const length = props.boxWidth && cssLength.test(props.boxWidth) ? props.boxWidth : undefined;
@@ -109,9 +112,12 @@ function SharedLineStyle({doc, existing, onApply, onBack}: {
             {(doc.tokens.colors ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name || c.slug}</option>)}
           </select>
         </label>
-        {color === fixedChoice && <label className="section-library-category"><span>{fr ? "Couleur hexadécimale" : "Hex colour"}</span>
-          <input value={literal} onChange={e => setLiteral(e.target.value)} aria-invalid={!fixedColour.test(literal) || undefined} />
-        </label>}
+        {color === fixedChoice && <>
+          <label className="section-library-category"><span>{fr ? "Couleur hexadécimale" : "Hex colour"}</span>
+            <input value={literal} onChange={e => setLiteral(e.target.value)} aria-invalid={!fixedColour.test(literal) || undefined} />
+          </label>
+          <PrecisionColour label={text("dividers.color")} value={literal} onApply={setLiteral} />
+        </>}
       </>}
     </fieldset>
     <div className="divider-selected-swatches"><Specimen node={sample} doc={doc} dark={false} labelled /><Specimen node={sample} doc={doc} dark labelled /></div>
@@ -143,6 +149,7 @@ export default function DividerGallery({ doc, existing, onApply, onSharedApply }
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<DividerRecipe>();
   const [edits, setEdits] = useState<Props>({});
+  const [custom, setCustom] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [showImage, setShowImage] = useState(false);
   const [showShared, setShowShared] = useState(!!existing?.props?.dividerStyleRef);
@@ -150,7 +157,7 @@ export default function DividerGallery({ doc, existing, onApply, onSharedApply }
   const localName = (r: DividerRecipe) => r.name[french ? 1 : 0];
   const found = dividerRecipes.filter(item => (!family || item.family === family) &&
     matchesDividerSearch(item, text(`dividers.family.${item.family}`), query, french));
-  const choose = (item: DividerRecipe) => { setChosen(item); setEdits({}); setFailed(false); setShowImage(false); };
+  const choose = (item: DividerRecipe) => { setChosen(item); setEdits({}); setCustom(undefined); setFailed(false); setShowImage(false); };
   const picked = chosen ? retainDividerStyle(dividerNode(chosen,french),existing) : undefined;
   const draft = picked && {...picked, props:{...picked.props,...edits}};
   if (draft && !showImage && draft.props.dividerImage) delete draft.props.dividerImage;
@@ -218,7 +225,7 @@ export default function DividerGallery({ doc, existing, onApply, onSharedApply }
       {!found.length && <p>{text("dividers.noMatch")}</p>}
     </div>
     {draft && <div className="divider-gallery-detail">
-      <div className="divider-selected-swatches"><Specimen node={draft} doc={doc} dark={false} labelled /><Specimen node={draft} doc={doc} dark labelled /></div>
+      <div className="divider-selected-swatches"><Specimen node={draft} doc={doc} dark={false} labelled custom={custom} /><Specimen node={draft} doc={doc} dark labelled custom={custom} /></div>
       <div className="divider-gallery-fields">
         {draft.type === "spacer" ? <>
           {(["dividerSpace","dividerSpaceTablet","dividerSpaceMobile"] as const).map((key, index) => <label key={key} className="section-library-category">
@@ -247,22 +254,32 @@ export default function DividerGallery({ doc, existing, onApply, onSharedApply }
             </select>
           </label>
           <label className="section-library-category"><span>{text("dividers.color")}</span>
-            <select value={fixed ? fixedChoice : props.color || ""} onChange={event => {
+            <select value={custom ? customChoice : fixed ? fixedChoice : props.color || ""} onChange={event => {
               const colour = event.target.value;
+              if (colour === customChoice) return;
+              setCustom(undefined);
               setEdits(old => colour === fixedChoice
                 ? {...old,color:undefined,dividerFixedColor:doc.tokens.colors?.find(c => c.slug === (props.color || doc.tokens.base.text))?.value || "#243347"}
                 : {...old,color:colour,dividerFixedColor:undefined});
             }}>
               <option value="">{text("dividers.siteColor")}</option>
               {props.dividerKind === "line" && <option value={fixedChoice}>{french ? "Couleur fixe" : "Fixed colour"}</option>}
+              {custom && <option value={customChoice}>{custom}</option>}
               {(doc.tokens.colors ?? []).map(c => <option key={c.slug} value={c.slug}>{c.name || c.slug}</option>)}
             </select>
           </label>
-          {fixed && <label className="section-library-category">
-            <span>{french ? "Couleur hexadécimale" : "Hex colour"}</span>
-            <input value={props.dividerFixedColor || ""} placeholder="#243347"
-              aria-invalid={badColour || undefined} onChange={event => set("dividerFixedColor",event.target.value)} />
-          </label>}
+          {props.dividerKind !== "line" && <PrecisionColour label={text("dividers.color")} usePalette
+            value={custom ?? doc.tokens.colors?.find(item => item.slug === (props.color || doc.tokens.base.text))?.value}
+            onApply={setCustom} />}
+          {fixed && <>
+            <label className="section-library-category">
+              <span>{french ? "Couleur hexadécimale" : "Hex colour"}</span>
+              <input value={props.dividerFixedColor || ""} placeholder="#243347"
+                aria-invalid={badColour || undefined} onChange={event => set("dividerFixedColor",event.target.value)} />
+            </label>
+            <PrecisionColour label={text("dividers.color")} value={props.dividerFixedColor}
+              onApply={hex => set("dividerFixedColor", hex)} />
+          </>}
           {asCaption && <>
             {props.dividerKind === "text" && field(text("dividers.label"),"dividerText")}
             {field(text("dividers.gap"),"dividerGap","0.75rem")}
@@ -286,7 +303,13 @@ export default function DividerGallery({ doc, existing, onApply, onSharedApply }
     {failed && <p role="alert">{text("dividers.changed")}</p>}
     <ToolDraftActions>
       <button className="primary" type="button" disabled={!draft || incomplete}
-        onClick={() => { if (draft) setFailed(!onApply(draft)); }}>
+        onClick={() => {
+          if (!draft) return;
+          setFailed(!onApply(latest => {
+            const selection = custom && colourToken(latest, custom);
+            return selection ? [selection.doc, { ...draft, props: { ...draft.props, color: selection.slug } }] : [latest, draft];
+          }));
+        }}>
         {text(existing ? "dividers.replace" : "dividers.insert")}
       </button>
     </ToolDraftActions>
