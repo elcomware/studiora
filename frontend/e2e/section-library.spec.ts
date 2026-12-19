@@ -356,3 +356,79 @@ test("explains an unavailable private tray while keeping the existing CTA photo 
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);
   expect((await read()).editorTray ?? []).toEqual([]);
 });
+
+test("previews and inserts connected, native number markers in new Steps sections", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 1366, height: 940 });
+  await page.goto("/");
+  await createProject(page, "Connected Steps section");
+  const ribbon = page.getByRole("tab", { name: "Components", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
+  const live = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  const prep = async () => {
+    await ribbon.click();
+    await clickRibbonCommand(page, "section-library", "Ready-made sections");
+    await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("steps");
+    await dialog.getByRole("button", { name: "Phone preview", exact: true }).click();
+    const frame = dialog.locator("iframe.template-preview-frame");
+    await expect(frame).toHaveCSS("width", "390px");
+    const list = frame.contentFrame().locator(".section-category-steps ol");
+    await expect(list).toHaveClass(/studiora-steps-circle/);
+    const items = list.locator(":scope > li");
+    await expect(items).toHaveText(["Get in touch", "Agree on a plan", "Start the work"]);
+    const decoration = await items.evaluateAll(rows => rows.map(row => ({
+      marker: getComputedStyle(row, "::before").content,
+      connector: getComputedStyle(row, "::after").content,
+    })));
+    expect(decoration.every(row => row.marker.includes("counter(list-item"))).toBe(true);
+    expect(decoration.map(row => row.connector)).toEqual(['""', '""', "none"]);
+    await expect(live.locator(".section-category-steps")).toHaveCount(0);
+  };
+  await prep();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(live.locator(".section-category-steps")).toHaveCount(0);
+  await prep();
+  await dialog.getByRole("button", { name: "Insert section", exact: true }).press("Enter");
+  await expect(dialog).toBeHidden();
+  const list = live.locator(".section-category-steps ol");
+  await expect(list).toHaveClass(/studiora-steps-circle/);
+  await expect(list.locator(":scope > li")).toHaveCount(3);
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(list).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).press("Enter");
+  await expect(list).toHaveClass(/studiora-steps-circle/);
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(list).toHaveClass(/studiora-steps-circle/);
+  await expect(list.locator(":scope > li")).toHaveText(["Get in touch", "Agree on a plan", "Start the work"]);
+
+  const section = live.locator(".section-category-steps");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const review = inspector.getByRole("button", { name: "Keep this text", exact: true });
+  await list.getByText("Get in touch", { exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Share a workshop brief");
+  for (const label of ["How it works", "Guide visitors from the first step to the outcome.", "Agree on a plan", "Start the work"]) {
+    await section.getByText(label, { exact: true }).click();
+    await review.press("Enter");
+    await expect(review).toHaveCount(0);
+  }
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  for (const [label, artifact] of [[/^Static HTML/, /html-site-.*\.zip/], [/^WordPress/, /wordpress-content-.*\.zip/]] as const) {
+    await exports.getByRole("radio", { name: label }).check();
+    await exports.getByRole("button", { name: "Export", exact: true }).click();
+    await expect(exports.getByText(artifact)).toBeVisible();
+  }
+  const publicContext = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 820 } });
+  try {
+    const guest = await publicContext.newPage();
+    await guest.goto("/__e2e__/connected-steps/");
+    const exported = guest.locator(".section-category-steps ol.studiora-steps-circle");
+    await expect(exported.locator(":scope > li")).toHaveText(["Share a workshop brief", "Agree on a plan", "Start the work"]);
+    await expect.poll(() => exported.locator(":scope > li").first().evaluate(row => getComputedStyle(row, "::after").content)).toBe('""');
+  } finally {
+    await publicContext.close();
+  }
+});
