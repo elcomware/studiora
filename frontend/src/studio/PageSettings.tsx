@@ -3,6 +3,7 @@ import { copyPageLayout, findFirst, templateFor, type Template } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
 import { PropertySection } from "./PropertySection";
+import { SettingHelp } from "./SettingHelp";
 import { Icon, type IconName } from "./icons";
 import { PageMenuPlacement } from "./PageMenuPlacement";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
@@ -103,7 +104,10 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
         </PropertySection>
         <PropertySection title={text("studio.pageLayoutSettings")} icon="template" open>
           <div className="field compact">
-            <label htmlFor="pg-template">{text("studio.layoutUse")}</label>
+            <SettingHelp label={text("studio.layoutHelpButton")} id={`${tabId}-layout-help`}
+              help={<>{text("studio.layoutWhatItControls")} {text("studio.copyPageLayoutHelp")}</>}>
+              <label htmlFor="pg-template">{text("studio.layoutUse")}</label>
+            </SettingHelp>
             <select
               id="pg-template"
               aria-describedby={`${tabId}-layout-help`}
@@ -120,7 +124,6 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
                 {savedLayouts.map((layout) => <option key={layout.id} value={layout.id}>{layoutLabel(layout)}</option>)}
               </optgroup>}
             </select>
-            <small id={`${tabId}-layout-help`}>{text("studio.layoutWhatItControls")}</small>
             {currentLayout && <small aria-live="polite">
               {text("studio.layoutCurrent", { layout: layoutLabel(currentLayout) })}
             </small>}
@@ -130,7 +133,6 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
                 if (copy) props.onChange(copy.doc);
               }}>{text("studio.copyPageLayout")}</button>
             </div>
-            <small className="muted">{text("studio.copyPageLayoutHelp")}</small>
           </div>
         </PropertySection>
         {!page.home && !!doc.site?.locales?.length && (

@@ -65,7 +65,10 @@ const AdaptiveGridSchemaVersion = 18
 // SharedDividerStyleSchemaVersion protects linked line appearance and its private catalog.
 const SharedDividerStyleSchemaVersion = 19
 
-const MaxReadableSchemaVersion = SharedDividerStyleSchemaVersion
+// PhotoLabelSchemaVersion protects authored photo caption placement and tone.
+const PhotoLabelSchemaVersion = 20
+
+const MaxReadableSchemaVersion = PhotoLabelSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -101,10 +104,10 @@ func (d Document) PublishedDesign() Document {
 	d.ListStyles = nil
 	d.ListStyleDefaults = nil
 	d.DividerStyles = nil
-	if d.Schema == SharedDividerStyleSchemaVersion {
+	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -122,7 +125,7 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		return found
 	}
 	if private && len(d.DividerStyles) != 0 {
-		return SharedDividerStyleSchemaVersion
+		found = max(found, SharedDividerStyleSchemaVersion)
 	}
 	if private && !d.ListStyleDefaults.empty() {
 		found = max(found, ListStyleDefaultSchemaVersion)
@@ -134,9 +137,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
-		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
-			found = SharedDividerStyleSchemaVersion
+		if n.HasPhotoLabelPreference() {
+			found = PhotoLabelSchemaVersion
 			return true
+		}
+		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
+			found = max(found, SharedDividerStyleSchemaVersion)
+			return false
 		}
 		if n.adaptiveGrid() {
 			found = max(found, AdaptiveGridSchemaVersion)

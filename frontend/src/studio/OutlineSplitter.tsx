@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
 import "./outline-splitter.css";
@@ -8,7 +8,9 @@ const labels = {
   en: { label: "Resize Pages and Structure", hint: "Drag up or down, or use the Up and Down arrow keys." },
   fr: { label: "Redimensionner Pages et Structure", hint: "Faites glisser ou utilisez les flèches Haut et Bas." },
 } as const;
-const clamp = (n: number) => Math.min(65, Math.max(24, Math.round(n)));
+const minimum = 0;
+const maximum = 65;
+const clamp = (n: number) => Math.min(maximum, Math.max(minimum, Math.round(n)));
 function saved() {
   try {
     const value = localStorage.getItem(key);
@@ -25,6 +27,8 @@ export default function OutlineSplitter() {
   const start = useRef<{ pointer: number; y: number; from: number; height: number }>();
   const [value, setValue] = useState(saved);
   const current = useRef(value);
+  const toolbarHeight = useRef(0);
+  const pageRows = useRef<HTMLElement | null>(null);
   const [muted, setMuted] = useState(false);
   const [hover, setHover] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -33,16 +37,35 @@ export default function OutlineSplitter() {
   const update = (n: number) => {
     const next = clamp(n);
     current.current = next;
-    grip.current?.parentElement?.style.setProperty("--outline-split", `${next}%`);
+    grip.current?.parentElement?.style.setProperty("--outline-split", String(next / 100));
+    pageRows.current?.toggleAttribute("hidden", next === minimum);
     setValue(next);
   };
   const remember = () => {
     try { localStorage.setItem(key, String(current.current)); } catch { /* optional preference */ }
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const parent = grip.current?.parentElement;
-    parent?.style.setProperty("--outline-split", `${current.current}%`);
-    return () => { parent?.style.removeProperty("--outline-split"); };
+    const toolbar = parent?.querySelector<HTMLElement>(":scope > .editor-outline-pages > .outline-page-toolbar");
+    if (!parent || !toolbar) return;
+    const rows = parent.querySelector<HTMLElement>(":scope > .editor-outline-pages > .outline-scroll");
+    pageRows.current = rows;
+    parent.style.setProperty("--outline-split", String(current.current / 100));
+    rows?.toggleAttribute("hidden", current.current === minimum);
+    const measure = () => {
+      toolbarHeight.current = toolbar.getBoundingClientRect().height + (parseFloat(getComputedStyle(toolbar).marginBlockEnd) || 0);
+      parent.style.setProperty("--outline-toolbar", `${toolbarHeight.current}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(toolbar);
+    return () => {
+      observer.disconnect();
+      parent.style.removeProperty("--outline-split");
+      parent.style.removeProperty("--outline-toolbar");
+      rows?.removeAttribute("hidden");
+      pageRows.current = null;
+    };
   }, []);
   useEffect(() => {
     const owner = grip.current?.ownerDocument;
@@ -55,7 +78,7 @@ export default function OutlineSplitter() {
   }, [hover, muted, dragging]);
   return <div ref={grip} className="outline-splitter" role="separator" tabIndex={0}
     aria-orientation="horizontal" aria-label={copy.label} aria-describedby={hint} aria-controls="studio-outline-pages-panel"
-    aria-valuemin={24} aria-valuemax={65} aria-valuenow={value}
+    aria-valuemin={minimum} aria-valuemax={maximum} aria-valuenow={value}
     data-muted={muted || dragging || undefined} data-dragging={dragging || undefined}
     onPointerEnter={() => { setMuted(false); setHover(true); }} onPointerLeave={() => setHover(false)}
     onFocus={() => setMuted(false)}
@@ -65,7 +88,9 @@ export default function OutlineSplitter() {
       if (!host?.clientHeight) return;
       e.currentTarget.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
-      start.current = { pointer: e.pointerId, y: e.clientY, from: current.current, height: host.clientHeight };
+      const { paddingBlockStart, paddingBlockEnd } = getComputedStyle(host);
+      const height = host.clientHeight - toolbarHeight.current - parseFloat(paddingBlockStart) - parseFloat(paddingBlockEnd);
+      start.current = { pointer: e.pointerId, y: e.clientY, from: current.current, height: Math.max(1, height) };
       setDragging(true);
     }}
     onPointerMove={e => {
@@ -96,7 +121,7 @@ export default function OutlineSplitter() {
       }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const next = e.key === "ArrowUp" ? current.current - 3 : e.key === "ArrowDown" ? current.current + 3 :
-        e.key === "Home" ? 24 : e.key === "End" ? 65 : undefined;
+        e.key === "Home" ? minimum : e.key === "End" ? maximum : undefined;
       if (next === undefined) return;
       e.preventDefault();
       e.stopPropagation();

@@ -8,10 +8,11 @@ import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { shell, studioDirFromURL, studioPath } from "./shell";
 import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
 
+const Welcome = lazy(() => import("./screens/Welcome"));
 const NewProject = lazy(() => import("./screens/NewProject"));
 const ProjectPanel = lazy(() => import("./screens/ProjectPanel"));
 
-type View = { kind: "home" } | { kind: "new" } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
+type View = { kind: "home" } | { kind: "new"; starter?: string } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
 
 // One window (ADR 0010): the project list and Studio take turns. Studio's
 // address is /?studio=<dir>, so Back (the browser's, or "← Projects")
@@ -188,7 +189,7 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className="shell" data-view={view.kind}>
       <aside className="sidebar">
         <div className="brand">
           <img src={brandLogo} alt="Studiora" height={22} />
@@ -225,18 +226,11 @@ export default function App() {
           </div>
         )}
 
-        {view.kind === "home" && (
-          <section className="empty">
-            <h1>{text("project.welcome")}</h1>
-            <p className="muted">{text("project.intro")}</p>
-            <button className="primary" onClick={() => setView({ kind: "new" })}>
-              {text("project.new")}
-            </button>
-          </section>
-        )}
         <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
+          {view.kind === "home" && <Welcome onStart={(starter) => setView({ kind: "new", starter })} />}
           {view.kind === "new" && (
             <NewProject
+              startingStarter={view.starter}
               onCancel={() => setView({ kind: "home" })}
               onCreated={(dir) => {
                 openStudio(dir);

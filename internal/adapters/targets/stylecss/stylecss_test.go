@@ -241,3 +241,26 @@ func TestFixedDividerLineColorIsIndependentAndScoped(t *testing.T) {
 		t.Fatalf("divider style leaked to paragraph %v", got)
 	}
 }
+
+func TestImageHeightRulesSizeTheMediaWithoutConstrainingItsCaption(t *testing.T) {
+	n := design.Node{Type: design.NodeImage, Props: map[string]string{
+		"boxWidth": "280px", "boxHeight": "160px", "maxHeight@mobile": "120px",
+	}}
+	var b strings.Builder
+	opts.NodeRules(&b, tokens, n, ".image-size", ".image-size")
+	got := b.String()
+	const media = ".image-size:where(img), .image-size:where(figure) > :where(img), .image-size:where(figure) > :where(a) > :where(img)"
+	for _, want := range []string{
+		media + " { object-fit: contain; }",
+		media + " { height: 160px; }",
+		"@media (width < 600px) {\n  " + media + " { max-height: 120px; }",
+		".image-size { width: 280px; }",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, ".image-size { height:") || strings.Contains(got, ".image-size { max-height:") {
+		t.Fatalf("figure still has a fixed height:\n%s", got)
+	}
+}

@@ -218,6 +218,10 @@ func (w *blockWriter) node(n design.Node) {
 		write := func(w *blockWriter, src string) {
 			attrs := map[string]any{}
 			c := classed(n, attrs)
+			if label := stylecss.PhotoLabelClass(n); label != "" {
+				c = strings.TrimSpace(join(c, label))
+				attrs["className"] = c
+			}
 			id := blockAnchor(n.Prop("anchor"), attrs)
 			w.open("image", attrs)
 			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))

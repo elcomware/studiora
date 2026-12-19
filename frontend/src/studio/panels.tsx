@@ -2,6 +2,7 @@ import { AssetsPanel, FontFileField, ImageField, ShareImageField } from "./asset
 import { MenuEditor } from "./MenuEditor";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
+import { SettingHelp } from "./SettingHelp";
 import {
   applyPartPreset,
   alternateLanguage,
@@ -757,8 +758,10 @@ function StorefrontLayoutFields({ doc, onChange }: PanelProps) {
   const layouts = (doc.templates ?? []).filter((tpl) => findFirst(doc, `template:${tpl.id}`, "content"));
   return (
     <section className="website-settings-group">
-      <h3>{text("panel.storefront")}</h3>
-      <p className="muted small">{text("panel.storefrontHelp")}</p>
+      <SettingHelp label={text("panel.storefrontHelpButton")} help={text("panel.storefrontHelp")}>
+        <h3>{text("panel.storefront")}</h3>
+      </SettingHelp>
+      <div className="storefront-layout-fields">
       {storeRoles.map((role) => (
         <div className="field compact" key={role}>
           <label htmlFor={`site-store-${role}`}>{text(`panel.storefront.${role}`)}</label>
@@ -776,6 +779,7 @@ function StorefrontLayoutFields({ doc, onChange }: PanelProps) {
           </select>
         </div>
       ))}
+      </div>
       <ProductFields doc={doc} onChange={onChange} />
     </section>
   );
@@ -795,9 +799,10 @@ function ProductFields({ doc, onChange }: PanelProps) {
     update(next);
   };
   return (
-    <fieldset className="field compact">
-      <legend>{text("panel.productFields")}</legend>
-      <small className="muted">{text("panel.productFieldsHelp")}</small>
+    <fieldset aria-label={text("panel.productFields")} className="field compact storefront-product-fields">
+      <SettingHelp label={text("panel.productFieldsHelpButton")} help={text("panel.productFieldsHelp")}>
+        <h4>{text("panel.productFields")}</h4>
+      </SettingHelp>
       {fields.length > 0 ? (
         <ol aria-label={text("panel.productFields")}>
           {fields.map((field, index) => {

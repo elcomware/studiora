@@ -1,14 +1,35 @@
-.container-picker { display: grid; gap: 14px; }
-.container-picker h3, .container-picker p { margin: 0 0 5px; }
-.container-picker h3 { font-size: 13px; }
-.container-picker p { color: var(--muted); }
-
-.container-picker-group small { display: block; margin-top: 3px; color: var(--muted); }
-.container-picker-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 7px; }
-.container-picker-layouts button { display: grid; gap: 6px; text-align: start; align-content: start; }
-.container-picker-layouts .container-picker-group { grid-template-columns: auto minmax(0, 1fr); }
-.container-picker-diagram { display: flex; gap: 3px; height: 15px; }
+.container-picker { container-type: inline-size; display: grid; gap: 12px; }
+.container-picker h3 { margin: 0 0 6px; font-size: 13px; }
+.container-picker-target { margin: 0; color: var(--muted); font-size: 12px; }
+.container-picker-layouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+@container (min-width: 580px) {
+  .container-picker-layouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 280px) {
+  .container-picker-layouts { grid-template-columns: minmax(0, 1fr); }
+}
+.container-picker-layouts button {
+  display: grid;
+  gap: 5px;
+  min-block-size: 46px;
+  min-inline-size: 0;
+  padding: 7px 8px;
+  text-align: start;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+.container-picker-layouts .container-picker-group {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.container-picker-layouts .icon { color: var(--accent); }
+.container-picker-diagram { display: flex; gap: 3px; block-size: 12px; }
 .container-picker-diagram span { flex-basis: 0; border: 1px solid var(--muted); background: var(--bg); }
+.container-picker .custom-columns { margin-block: 8px 0; padding-block-start: 5px; border-block-start: 1px solid var(--line); }
 
 .grid-size-picker { display: grid; justify-items: start; gap: .65rem; }
 .grid-size-picker h3, .grid-size-picker p { margin: 0; }
@@ -34,5 +55,4 @@
 .grid-structure-fields fieldset:not(.grid-spacing-fields) input { inline-size: 4rem; }
 .grid-structure-fields > label { display: grid; gap: .2rem; }
 
-.container-picker-grid-choice { display: grid; align-content: start; gap: 4px; }
-.container-picker-grid-choice small { padding-inline: 7px; color: var(--muted); }
+/* The fixed grid dimensions remain in the separate matrix. */

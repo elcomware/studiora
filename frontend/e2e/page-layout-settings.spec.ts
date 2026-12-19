@@ -39,6 +39,16 @@ test("new pages show the resolved layout and keep the shared footer at the end",
   await expect(settings.getByText("Layout in use: Standard page")).toBeVisible();
   await expect(layout.locator('option[value="index"]')).toHaveText("Site fallback");
   await expect(settings.getByLabel("Layout to use")).toHaveAccessibleDescription(/header and footer/);
+  const explanation = settings.getByText(/The layout arranges the shared header and footer/);
+  await expect(explanation).toBeHidden();
+  const help = settings.getByRole("button", { name: "Layout help", exact: true });
+  await help.press("Enter");
+  await expect(help).toHaveAttribute("aria-expanded", "true");
+  await expect(explanation).toBeVisible();
+  await help.press("Escape");
+  await expect(explanation).toBeHidden();
+  await expect(help).toBeFocused();
+  await expect(settings).toBeVisible();
   await settings.getByRole("button", { name: "Make a copy for this page" }).click();
   await expect(layout).toHaveValue("layout-services");
   await expect(settings.getByText("Layout in use: Services layout")).toBeVisible();

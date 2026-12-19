@@ -1,5 +1,5 @@
 .pages:has(> .outline-splitter) > .editor-outline-pages {
-  flex: 0 0 var(--outline-split, 42%);
+  flex: 0 0 calc(var(--outline-toolbar, 30px) + (100% - var(--outline-toolbar, 30px)) * var(--outline-split, .42));
   max-block-size: none;
 }
 .pages:has(> .outline-splitter) > .editor-page-structure { flex: 1 1 0; }

@@ -9,7 +9,16 @@ test("grid gaps start linked and keep distinct row and column values after reope
   await tab.click();
   await page.locator('[data-command="container-add"]').press("Enter");
   const picker = page.getByRole("dialog", {name:"Add container",exact:true});
-  await picker.getByRole("button", {name:"Grid",exact:true}).press("Enter");
+  const palette = picker.locator("[data-container-choice]");
+  await expect(palette).toHaveCount(15);
+  await expect(picker.getByLabel("Column sizing")).toBeHidden();
+  const gridChoice = picker.getByRole("button", {name:"Grid",exact:true});
+  await expect(gridChoice).toHaveAccessibleDescription("Even rows and columns with a separate space for each item.");
+  const diagrams = picker.locator("[data-container-choice] .container-picker-diagram");
+  await expect(diagrams).toHaveCount(8);
+  const size = await picker.boundingBox();
+  expect(size!.height).toBeLessThan(510);
+  await gridChoice.press("Enter");
   await picker.getByRole("spinbutton", {name:"Columns",exact:true}).fill("2");
   await picker.getByRole("spinbutton", {name:"Rows",exact:true}).fill("2");
   await picker.getByRole("button", {name:"Insert grid",exact:true}).press("Enter");

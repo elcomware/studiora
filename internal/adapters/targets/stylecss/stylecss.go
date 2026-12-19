@@ -240,6 +240,26 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 // node (for example, a button link inside a Buttons block).
 func (o Options) NodeRules(b *strings.Builder, t design.Tokens, n design.Node, sel, item string) {
 	p := Props(n)
+	if n.Type == design.NodeImage {
+		// A caption (and native WordPress markup) wraps the image in a
+		// figure. Size the media, not the wrapper, so the caption is
+		// still in the natural flow below it. Keep the other box styles
+		// and alignment on the node; do not crop or stretch the source.
+		heights := make(map[string]string)
+		for key, value := range p {
+			base, _ := design.SplitProp(key)
+			switch base {
+			case "boxHeight", "minHeight", "maxHeight":
+				heights[key] = value
+				delete(p, key)
+			}
+		}
+		if len(heights) != 0 {
+			media := sel + ":where(img), " + sel + ":where(figure) > :where(img), " + sel + ":where(figure) > :where(a) > :where(img)"
+			fmt.Fprintf(b, "%s { object-fit: contain; }\n", media)
+			o.Rules(b, t, n.Type, media, heights)
+		}
+	}
 	if item != sel {
 		directionalMargin := func(key string) bool {
 			prop := design.StyleProps[key]

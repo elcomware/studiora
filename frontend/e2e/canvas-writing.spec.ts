@@ -29,6 +29,7 @@ test("writes on the canvas, then undoes the completed edit as one action", async
 });
 
 test("opens a larger paragraph editor and applies or discards a formatted draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 680 });
   await page.goto("/");
   await createProject(page, "Expanded Writing");
   const frame = page.locator("iframe.canvas").contentFrame();
@@ -38,6 +39,16 @@ test("opens a larger paragraph editor and applies or discards a formatted draft"
   await launch.click();
   const dialog = page.getByRole("dialog", { name: "Write and format text" });
   const writing = dialog.getByRole("textbox", { name: "Text", exact: true });
+  const surface = await dialog.boundingBox();
+  const area = await writing.boundingBox();
+  const apply = await dialog.getByRole("button", { name: "Apply text" }).boundingBox();
+  expect(surface).not.toBeNull();
+  expect(area).not.toBeNull();
+  expect(apply).not.toBeNull();
+  expect(surface!.width).toBeLessThanOrEqual(700);
+  expect(surface!.height).toBeLessThan(470);
+  expect(area!.width / surface!.width).toBeGreaterThan(0.87);
+  expect(apply!.y + apply!.height).toBeLessThan(680);
   await writing.fill("A paragraph worth keeping.");
   await writing.press("Control+a");
   await dialog.getByRole("button", { name: "Bold", exact: true }).click();
