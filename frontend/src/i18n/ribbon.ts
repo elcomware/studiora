@@ -354,7 +354,7 @@ const captions: Record<string, string> = {
   "Add a sidebar first": "Ajoutez d’abord une barre latérale",
   "Add a sidebar menu first": "Ajoutez d’abord un menu à la barre latérale",
   "Add a slideshow first": "Ajoutez d’abord un diaporama",
-  "Select a slide first": "Sélectionnez d’abord une diapositive",
+  "Use Manage slides to edit a slide": "Ouvrez Gérer les diapositives pour modifier une diapositive",
   "Add a slide first": "Ajoutez d’abord une diapositive",
   "Add a menu first (Menu › Menu items)": "Ajoutez d’abord un menu (Menu › Éléments du menu)",
   "Add the post templates first": "Ajoutez d’abord les modèles d’articles",

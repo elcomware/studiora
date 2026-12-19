@@ -411,7 +411,7 @@ function regionSpot(ctx: TabContext, region: Region, type: string): { anchor: st
     const slides = getNode(ctx.doc, ss)?.children ?? [];
     if (!slides.length) return { anchor: "", into: "", why: "Add a slide first" };
     const sel = inside(ss);
-    if (!sel || sel === ss) return { anchor: "", into: "", why: "Select a slide first" };
+    if (!sel || sel === ss) return { anchor: "", into: "", why: "Use Manage slides to edit a slide" };
     const slide = ss + "/" + sel.slice(ss.length + 1).split("/")[0];
     return { anchor: sel === slide ? "" : sel, into: slide };
   }
@@ -1331,7 +1331,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Navigation",
           commands: [
-            slideshowField(ctx, "slide-nav", "Navigation", "slides", ready.boxStyles ? "arrowPlacement" : "arrows", "navigation controls arrows indicators dots"),
+            slideshowField(ctx, "slide-nav", "Navigation", "slides", ready.boxStyles ? "arrowPlacement" : "arrows", "navigation controls arrows indicators dots arrows and dots flèches et points"),
           ],
         },
         slideshowPosition(ctx),
