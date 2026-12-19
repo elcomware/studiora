@@ -92,7 +92,7 @@ pass "WooCommerce kept the written native feature availability states"
 [[ $single == *'id="fresh-description-list"'*'Service hours'*'full hours'*'Response time'*'Two working days'* ]] ||
   fail "WooCommerce did not retain the native description pairs"
 pass "WooCommerce kept the term and explanation pairs in native content"
-[[ $single == *'id="fresh-steps-list"'*'Native step nine'*'native step eight'*'Native step seven'* ]] ||
+[[ $single == *'studiora-steps-horizontal'*'id="fresh-steps-list"'*'Native step nine'*'native step eight'*'Native step seven'* ]] ||
   fail "WooCommerce lost native step timeline order"
 pass "WooCommerce kept the reversed native step list in reading order"
 

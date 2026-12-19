@@ -27,6 +27,18 @@ plain-text `summary`, optional `open: "true"` and ordinary nested content.
 It uses HTML details/summary and the native WordPress Details block; the
 authoring canvas opens it for editing without changing the site default.
 Drupal theme export does not import content.
+
+**Photo caption placement (protected schema 20).** An Image can set
+`captionPlacement: "overlay"` to put its existing caption at the bottom
+of the visible photo and optionally set `captionTone` to `light` or
+`blue`; omission keeps the dark label. The existing editable caption
+remains separate from alt text and from the image file. Authoring either
+preference protects the saved document at schema 20 even before caption
+text is entered. An empty caption produces no visible label. The canvas
+and Static HTML use a semantic figure, and installed WordPress uses the
+native Image block and the exported theme's label styles. Keep an untouched
+project copy before enabling this option on projects shared with older builds.
+
 A `published-page-list` is a versioned page-only collection node: Static
 HTML and canvas rebuild its native list from matching published pages.
 WordPress, WooCommerce and Drupal compatibility report omission; they do
@@ -720,6 +732,22 @@ remain saved. Balanced columns stay inactive while the single-track
 step timeline is enabled. WordPress and
 WooCommerce use native list blocks with the theme's decorative CSS;
 Drupal's theme does not install the authored list.
+
+**Horizontal Step layout (protected schema 21).** On a List,
+`stepLayout: "horizontal"` explicitly opts into a single row when there
+is room: flat sequences of two to four compact step numbers need at
+least 35rem of their own inline space, and five need 48rem. The existing
+vertical sequence remains the default and the fallback for nested lists,
+long step numbers, narrower containers, print, forced colors, and engines
+without the required CSS. The preference is dormant without an active
+ordered Step List style. It does not alter list order, nesting, link
+content or native numbering. Static HTML and the canvas apply the same
+rules; WordPress/WooCommerce retain native lists styled by the theme.
+Drupal theme export does not install the authored list. Saving the
+preference protects the project at schema 21. Removing it does not
+downgrade a saved project, and an earlier reader cannot open the upgraded
+copy. Existing photo-only projects retain schema 20.
+
 
 
 Schema 6 adds `featureList: "true"` on a List and optional `featureState`

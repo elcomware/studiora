@@ -18,6 +18,9 @@ func StepListClass(n design.Node) string {
 	}
 	switch maxStepLabel(n) {
 	case 0, 1, 2:
+		if flatHorizontalSteps(n) {
+			classes += " studiora-steps-horizontal"
+		}
 	case 3, 4, 5, 6:
 		classes += " studiora-step-label-wide"
 	default:
@@ -62,6 +65,46 @@ ol.studiora-steps.studiora-step-label-wide > li {
 `)
 	b.WriteString(strings.ReplaceAll(stepDecoration, "@list", wide))
 	b.WriteString("}\n}\n}\n}\n")
+	if d.UsesHorizontalSteps() {
+		b.WriteString(horizontalStepsCSS())
+	}
+	return b.String()
+}
+
+// A nested or compound sequence remains a real vertical list. Short label
+// geometry is also checked by StepListClass before this class is exposed.
+func flatHorizontalSteps(n design.Node) bool {
+	if !n.WantsHorizontalSteps() || len(n.Children) < 2 || len(n.Children) > 5 {
+		return false
+	}
+	for _, c := range n.Children {
+		if c.Type != design.NodeListItem || len(c.Children) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func horizontalStepsCSS() string {
+	var b strings.Builder
+	const root = "ol.studiora-steps-horizontal[class]"
+	b.WriteString(`
+@media screen and (forced-colors: none) {
+@supports (container-type: inline-size) and (content: counter(list-item) / "") and selector(:has(> li)) {
+ol.studiora-steps-horizontal[class] { container-type: inline-size; display: flex; flex-flow: row wrap; }
+ol.studiora-steps-horizontal[class] > li { flex: 0 1 100%; overflow-wrap: anywhere; }
+`)
+	for _, rangeLimit := range []struct{ width, count string }{
+		{"35rem", ":has(> li:nth-child(2)):not(:has(> li:nth-child(5)))"},
+		{"48rem", ":has(> li:nth-child(5)):not(:has(> li:nth-child(6)))"},
+	} {
+		target := root + rangeLimit.count + ":not(:has(> li > ol, > li > ul))"
+		fmt.Fprintf(&b, "@container (min-width: %s) {\n", rangeLimit.width)
+		fmt.Fprintf(&b, "%s > li { flex: 1 1 0; min-inline-size: 0; margin: 0; padding-block-start: 2.5rem; padding-inline-end: 1rem; --studiora-step-inset: 0px; }\n", target)
+		fmt.Fprintf(&b, "%s > li:not(:last-child)::after { inset-inline-start: 2rem; inset-inline-end: 0; inset-block-start: calc(1rem - 1px); inset-block-end: auto; inline-size: auto; block-size: 2px; }\n", target)
+		b.WriteString("}\n")
+	}
+	b.WriteString("}\n}\n")
 	return b.String()
 }
 

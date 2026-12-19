@@ -68,7 +68,10 @@ const SharedDividerStyleSchemaVersion = 19
 // PhotoLabelSchemaVersion protects authored photo caption placement and tone.
 const PhotoLabelSchemaVersion = 20
 
-const MaxReadableSchemaVersion = PhotoLabelSchemaVersion
+// HorizontalStepSchemaVersion protects the optional authored Step List arrangement.
+const HorizontalStepSchemaVersion = 21
+
+const MaxReadableSchemaVersion = HorizontalStepSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -107,7 +110,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -137,8 +140,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		found = max(found, EditorTraySchemaVersion)
 	}
 	d.anyDesignNode(func(n Node) bool {
+		if n.WantsHorizontalSteps() {
+			found = HorizontalStepSchemaVersion
+			return true
+		}
 		if n.HasPhotoLabelPreference() {
-			found = PhotoLabelSchemaVersion
+			found = max(found, PhotoLabelSchemaVersion)
+			return false
 			return true
 		}
 		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
