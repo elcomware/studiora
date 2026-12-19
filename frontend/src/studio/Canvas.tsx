@@ -22,8 +22,8 @@ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./
 import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
-import { EmptyCanvasActions } from "./EmptyCanvasActions";
-import { addEmptyCanvasContent, emptyCanvasTarget } from "./emptyCanvasContent";
+import CanvasContentActions from "./EmptyCanvasActions";
+import { addCanvasContent, canvasContentTarget } from "./emptyCanvasContent";
 import type { GridSpanRequest } from "./gridSpanEdit";
 
 const SectionGapAction = lazy(() => import("./SectionGapAction"));
@@ -564,7 +564,7 @@ export function Canvas(props: {
     };
   }, [document, hostInput, ready, room.h, scale]);
 
-  const emptyTarget = props.onInsertEmpty && emptyCanvasTarget(design, props.selected);
+  const contentTarget = props.onInsertEmpty && canvasContentTarget(design, props.selected);
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table structure still uses its table ribbon, Outline and context menu.
   const hasQuickActions = selectedKind && selectedKind !== "table-row" && selectedKind !== "table-cell";
@@ -753,9 +753,9 @@ export function Canvas(props: {
                     if (writingRef.current.finish()) current.current.onAddAt?.(path, insertAt);
                   }} />
               </Suspense>}
-            {!props.previewOnly && ready && document && emptyTarget && !context && !writing.active &&
-              <EmptyCanvasActions key={props.selected} frameDoc={document} design={design} path={props.selected}
-                target={emptyTarget} scale={scale} queueMeasure={requestEmptyActions}
+            {!props.previewOnly && ready && document && contentTarget && !context && !writing.active &&
+              <CanvasContentActions key={props.selected} frameDoc={document} design={design} path={props.selected}
+                target={contentTarget} scale={scale} queueMeasure={requestEmptyActions}
                 fresh={() => displayedDesign() === design}
                 onChoose={(choice) => {
                   const latest = current.current.latestDesign?.();
@@ -763,7 +763,7 @@ export function Canvas(props: {
                   // The insertion planner still requires that exact node in the latest design.
                   if (!latest || displayedDesign() !== design || current.current.selected !== props.selected ||
                       !writingRef.current.finish()) return false;
-                  const next = addEmptyCanvasContent(latest, props.selected, emptyTarget, choice);
+                  const next = addCanvasContent(latest, props.selected, contentTarget, choice);
                   if (!next) return false;
                   current.current.onInsertEmpty?.(next.doc, next.path);
                   frame.current?.focus();
