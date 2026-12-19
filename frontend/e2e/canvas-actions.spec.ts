@@ -199,6 +199,8 @@ test("empty canvas section suggests legal content without writing until chosen",
   await expect(add).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect(box.getByRole("heading")).toHaveCount(0);
+  // After the save acknowledgement the canvas still displays the same authored empty node.
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Preferences/ }).click();
   await page.getByLabel("Interface language").selectOption("fr");
@@ -306,75 +308,3 @@ for (const hostInput of [false, true]) {
     await expect(page.getByRole("button", { name: "Add section between these sections" })).toHaveCount(0);
   });
 }
-
-test("saved and recent sections use the same exact gap without writing on cancel", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto("/");
-  await createProject(page, "Saved gap fixture");
-  const project = new URL(page.url()).searchParams.get("studio");
-  const call = async (method: string, ...args: unknown[]) => {
-    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
-      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
-    const response = await page.request.post(`/call/${id}`, { data: args });
-    expect(response.ok()).toBe(true);
-    return response.json();
-  };
-  const section = (anchor: string) => ({ type: "group", props: { tag: "section", anchor, minHeight: "5rem" },
-    children: [{ type: "paragraph", props: { text: `Content at ${anchor}` } }] });
-  const { design }: { design: Doc } = await call("LoadWorkspace", project);
-  design.pages![0].nodes = [section("first-gap"), section("second-gap")];
-  expect((await call("SaveDesign", project, design)).saved).toBe(true);
-  const original = (await call("LoadWorkspace", project)).design;
-  await call("SaveToLibrary", project, "Gap reusable example", { ...section("chosen-saved"),
-    children: [{ type: "paragraph", props: { text: "A section kept for later." } }] });
-  await call("SaveToLibrary", project, "Gap ineligible slot", { type: "group", props: { tag: "section", sectionSlot: "body" } });
-  await page.reload();
-  const canvas = page.frameLocator("iframe.canvas");
-  const add = page.getByRole("button", { name: "Add section between these sections" });
-  const chooser = page.getByRole("dialog", { name: "Section library", exact: true });
-  const open = async () => {
-    await canvas.locator("#first-gap").click();
-    await add.click();
-    await expect(chooser).toBeVisible();
-  };
-  await open();
-  await chooser.getByRole("button", { name: "Saved", exact: true }).click({ timeout: 3500 });
-  const option = chooser.getByRole("button", { name: "Insert Gap reusable example", exact: true });
-  await expect(option).toBeVisible();
-  await expect(chooser.getByText("Gap ineligible slot")).toHaveCount(0);
-  await chooser.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(add).toBeFocused();
-  expect((await call("LoadWorkspace", project)).design).toEqual(original);
-  await open();
-  await chooser.getByRole("button", { name: "Saved", exact: true }).click();
-  await option.click();
-  await expect(canvas.locator("#first-gap + #chosen-saved + #second-gap")).toHaveCount(1);
-  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes.length).toBe(3);
-  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
-  await expect(canvas.locator("#first-gap + #second-gap")).toHaveCount(1);
-  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes.length).toBe(2);
-  await open();
-  await chooser.getByRole("button", { name: "Recent", exact: true }).click();
-  await option.click();
-  await expect(canvas.locator("#first-gap + #chosen-saved + #second-gap")).toHaveCount(1);
-  const saved = (await call("LoadWorkspace", project)).design;
-  expect(saved.pages[0].nodes).toHaveLength(3);
-  await page.reload();
-  await expect(canvas.locator("#first-gap + #chosen-saved + #second-gap")).toHaveCount(1);
-  await open();
-  await chooser.getByRole("button", { name: "Saved", exact: true }).click();
-  await expect(option).toBeVisible();
-  const concurrent = (await call("LoadWorkspace", project)).design;
-  concurrent.pages[0].nodes[0].children[0].props.text = "A second editor saved this.";
-  expect((await call("SaveDesign", project, concurrent)).saved).toBe(true);
-  await option.click();
-  await expect(chooser.getByRole("alert")).toContainText("The saved page changed");
-  await expect(option).toBeDisabled();
-  const kept = (await call("LoadWorkspace", project)).design;
-  expect(kept.pages[0].nodes).toHaveLength(3);
-  expect(kept.pages[0].nodes[0].children[0].props.text).toBe("A second editor saved this.");
-  expect((await call("ExportAs", project, "html")).artifacts).toHaveLength(1);
-  await page.goto("/__e2e__/saved-gap-fixture/");
-  await expect(page.locator("#first-gap + #chosen-saved + #second-gap")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Add section between these sections" })).toHaveCount(0);
-});

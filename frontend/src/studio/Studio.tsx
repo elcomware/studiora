@@ -622,7 +622,7 @@ export function Studio(props: StudioProps) {
         setSelected(result.path ?? "");
         resetSave();
         setCloseNotice("");
-        setMessage("");
+        setMessage(result.liveError ?? "");
         setTool(null);
       } else if (result.kind === "conflict" || result.hold) {
         holdDraft(true);

@@ -759,7 +759,9 @@ export function Canvas(props: {
                 fresh={() => displayedDesign() === design}
                 onChoose={(choice) => {
                   const latest = current.current.latestDesign?.();
-                  if (!latest || latest !== displayedDesign() || current.current.selected !== props.selected ||
+                  // A save can advance the revision without changing the displayed node.
+                  // The insertion planner still requires that exact node in the latest design.
+                  if (!latest || displayedDesign() !== design || current.current.selected !== props.selected ||
                       !writingRef.current.finish()) return false;
                   const next = addEmptyCanvasContent(latest, props.selected, emptyTarget, choice);
                   if (!next) return false;

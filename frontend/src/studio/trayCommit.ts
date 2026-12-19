@@ -7,6 +7,7 @@ type Receipt<Issue> = {
   saved: boolean;
   design?: Doc | null;
   conflict?: boolean;
+  liveError?: string;
   issues?: Issue[];
 };
 type TrayIO<Issue> = {
@@ -15,7 +16,7 @@ type TrayIO<Issue> = {
   read: () => Promise<Doc | null>;
 };
 export type TrayCommitOutcome<Issue> =
-  | { kind: "committed"; doc: Doc }
+  | { kind: "committed"; doc: Doc; liveError?: string }
   | { kind: "changed" }
   | { kind: "conflict" }
   | { kind: "rejected"; issues: Issue[] }
@@ -42,13 +43,13 @@ export async function commitTrayPlan<Issue>(
   if (io.current() !== original) return { kind: "changed" };
   if (response?.conflict) return { kind: "conflict" };
   if (response && !response.saved) return { kind: "rejected", issues: response.issues ?? [] };
-  if (response?.saved && response.design && matches(response.design)) return { kind: "committed", doc: response.design };
+  if (response?.saved && response.design && matches(response.design)) return { kind: "committed", doc: response.design, liveError: response.liveError };
 
   let stored: Doc | null = null;
   try { stored = await io.read(); }
   catch { /* A failed read cannot prove durability. */ }
   if (io.current() !== original) return { kind: "changed" };
-  if (stored && matches(stored)) return { kind: "committed", doc: stored };
+  if (stored && matches(stored)) return { kind: "committed", doc: stored, liveError: response?.liveError };
   if (stored && stored.revision > original.revision) return { kind: "conflict" };
   return { kind: "unverified" };
 }
@@ -62,12 +63,11 @@ export async function writeSection(dir: string, original: Doc, proposal: Section
     return { ...receipt, design: toDoc(receipt.design), issues: receipt.issues ?? undefined };
   };
   if (!("itemId" in proposal)) {
-    const result = await commitTrayPlan(original, proposal, {
+    return commitTrayPlan(original, proposal, {
       current,
       write: async draft => adapt(await Desktop.SaveDesign(dir, fromDoc(draft))),
       read: async () => toDoc((await Desktop.LoadWorkspace(dir)).design),
     });
-    return result;
   }
   const uncertain = { kind: "unverified", hold: true } as const;
   const { gap, itemId } = proposal;
@@ -83,6 +83,6 @@ export async function writeSection(dir: string, original: Doc, proposal: Section
     const allowed = section && gap.plan(original, section);
     if (!allowed || snapshotKey({ ...allowed.doc, schema: stored.schema }) !== snapshotKey(stored))
       return uncertain;
-    return { kind: "committed", doc: stored, path: allowed.path };
+    return { kind: "committed", doc: stored, path: allowed.path, liveError: receipt.liveError };
   } catch { return uncertain; }
 }

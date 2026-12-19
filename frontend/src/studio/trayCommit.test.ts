@@ -28,6 +28,14 @@ describe("durable tray proposal acknowledgement", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("keeps the live preview warning on a confirmed durable save", async () => {
+    const {original,plan,stored}=state();
+    const liveError="Live preview could not refresh";
+    const write=async()=>({saved:true,design:stored,liveError}), read=vi.fn();
+    expect(await commitTrayPlan(original,plan,{current:()=>original,write,read})).toEqual({kind:"committed",doc:stored,liveError});
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("leaves a rejected candidate or a confirmed revision conflict for the editor to show", async () => {
     const {original,plan}=state();
     const issues=["That title is unavailable"];

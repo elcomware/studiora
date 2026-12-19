@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand, openRegion } from "./fixtures/ribbon";
-import { exerciseSavedLibraryBrowsing } from "./fixtures/saved-library";
+import { exerciseSavedLibraryBrowsing, exerciseSavedLibraryGap } from "./fixtures/saved-library";
 
 test.use({ actionTimeout: 15_000 });
 // Only these scenarios write to the shared, installation-wide fixture library.
@@ -1463,3 +1463,5 @@ test("switches the desktop interface to French without translating the site", as
 });
 
 test("finds accented saved sections and preserves local favourites and successful recent inserts", exerciseSavedLibraryBrowsing);
+
+test("saved and recent sections use the same exact gap without writing on cancel", exerciseSavedLibraryGap);
