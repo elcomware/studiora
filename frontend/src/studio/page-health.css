@@ -1,0 +1,4 @@
+.page-health-preview { display: flex; block-size: min(260px, 38vh); min-inline-size: 0; }
+.page-health-preview .canvas-stage { padding: 0; }
+.page-health-controls { flex-wrap: wrap; }
+.page-health-controls button[aria-pressed="true"] { color: var(--accent); background: var(--hover); }

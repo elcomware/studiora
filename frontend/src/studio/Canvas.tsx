@@ -72,6 +72,7 @@ export function Canvas(props: {
   projectID: string;
   previewOnly?: boolean;
   previewLabel?: string;
+  onPreviewReady?: () => void;
   design: Doc;
   pageId: string;
   view: PostView;
@@ -429,6 +430,7 @@ export function Canvas(props: {
         track();
         setFailed(null);
         setReady(true);
+        if (next.previewOnly) next.onPreviewReady?.();
       },
       (error) => {
         // Invalid intermediate drafts are reported by autosave. The last

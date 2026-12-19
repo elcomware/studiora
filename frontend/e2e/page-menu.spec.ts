@@ -87,3 +87,52 @@ test("property dialogs keep navigation, editing controls and save status separat
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("reviews wrapper removal in the real canvas before a single explicit edit", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Page health review");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, ch) => Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design } = await call("LoadWorkspace", project);
+  const content = { type: "paragraph", props: { text: "School resources and contact details", anchor: "proof-copy" } };
+  const wrapper = { type: "group", children: [content] };
+  design.pages[0].nodes = [wrapper];
+  expect((await call("SaveDesign", project, design)).saved).toBe(true);
+  await page.reload();
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
+  await page.locator('[data-command="page-settings"]').click();
+  const settings = page.getByRole("dialog", { name: "Page settings" });
+  const trigger = settings.getByRole("button", { name: "Review wrapper removal" });
+  await trigger.press("Enter");
+  await expect(settings.getByLabel("Preview width")).toBeFocused();
+  await settings.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(trigger).toBeFocused();
+  expect((await call("LoadWorkspace", project)).design.pages[0].nodes).toMatchObject([wrapper]);
+  await trigger.press("Enter");
+  const health = settings.getByRole("region", { name: "Page health" });
+  await expect(health.getByText(/line breaks/i)).toBeVisible();
+  const apply = health.getByRole("button", { name: "Remove wrapper" });
+  await expect(apply).toBeDisabled();
+  await expect(health.frameLocator("iframe").locator(".group > #proof-copy")).toBeVisible();
+  await health.getByRole("button", { name: "After", exact: true }).click();
+  await expect(health.frameLocator("iframe").locator("#proof-copy")).toBeVisible();
+  await expect(health.frameLocator("iframe").locator(".group > #proof-copy")).toHaveCount(0);
+  expect((await call("LoadWorkspace", project)).design.pages[0].nodes).toMatchObject([wrapper]);
+  await health.getByLabel("Preview width").selectOption("768");
+  await expect(health.frameLocator("iframe").locator("#proof-copy")).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await health.getByRole("button", { name: "Before", exact: true }).click();
+  await expect(health.frameLocator("iframe").locator(".group > #proof-copy")).toBeVisible();
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes).toMatchObject([content]);
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes).toMatchObject([wrapper]);
+});

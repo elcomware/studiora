@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { copyPageLayout, findFirst, templateFor, type Template } from "./doc";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
@@ -7,7 +7,9 @@ import { Icon, type IconName } from "./icons";
 import { PageMenuPlacement } from "./PageMenuPlacement";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
 
-export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Doc, select?: string) => void }) {
+const PageHealth = lazy(() => import("./PageHealth"));
+
+export function PageSettings(props: { doc: Doc; pageId: string; projectId: string; latest: () => Doc | null; onChange: (d: Doc, select?: string) => void }) {
   const { doc } = props;
   const { text } = useText();
   const tabId = useId();
@@ -156,6 +158,9 @@ export function PageSettings(props: { doc: Doc; pageId: string; onChange: (d: Do
           </PropertySection>
         )}
         <p className="muted small">{text("studio.pageHelp")}</p>
+        {activeTab === "page" && <Suspense fallback={null}>
+          <PageHealth key={page.id} doc={doc} pageId={page.id} projectId={props.projectId} latest={props.latest} onApply={props.onChange} />
+        </Suspense>}
       </section>
       <section className="page-settings-pane" role="tabpanel" id={`${tabId}-navigation-panel`}
         aria-labelledby={`${tabId}-navigation`} hidden={activeTab !== "navigation"}>

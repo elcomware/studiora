@@ -2041,7 +2041,7 @@ export function Studio(props: StudioProps) {
                   onApply={(next) => { edit(next, ""); setTool(null); }} />
               </Suspense>
             ) : tool.panel === "page-settings" ? (
-              page && <PageSettings doc={doc} pageId={page.id} onChange={edit} />
+              page && <PageSettings doc={doc} pageId={page.id} projectId={ws.manifest.id} latest={() => docRef.current} onChange={edit} />
             ) : tool.panel === "structure" ? (
               <>
               <button type="button" onClick={() => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined })}>
