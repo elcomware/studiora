@@ -196,3 +196,119 @@ test("combined photo label and contained portrait height geometry", async ({ pag
   await expect(figure).toHaveCSS("width", "280px");
   await expect.poll(async () => (await geometry()).inside).toBe(true);
 });
+
+test("checks the same About portrait and menu around adaptive widths in Studio, HTML and WordPress", async ({ page, context }) => {
+  const realWordPress = process.env.STUDIORA_REAL_WORDPRESS_IMAGE === "1";
+  if (realWordPress) test.setTimeout(240_000);
+  page.setDefaultTimeout(7_000);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto("/");
+  await createProject(page, "About viewport proof", "restaurant");
+  const project = new URL(page.url()).searchParams.get("studio");
+  async function call(name: string, ...data: unknown[]) {
+    const id = [...`studiora/internal/presentation/desktop.API.${name}`]
+      .reduce((hash, character) => Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data, timeout: 185_000 });
+    expect(response.ok(), `${name}: ${response.status()}`).toBe(true);
+    return response.json();
+  }
+  const name = "Marie-Claire Ndombe de la Vallée, fondatrice";
+  const png = await page.evaluate(() => {
+    const portrait = document.createElement("canvas");
+    portrait.width = 280; portrait.height = 420;
+    const ctx = portrait.getContext("2d")!;
+    ctx.fillStyle = "#87634a"; ctx.fillRect(0, 0, 280, 420);
+    return portrait.toDataURL("image/png").split(",")[1]!;
+  });
+  await call("AddAsset", project, "founder.png", png);
+  const { design } = await call("LoadWorkspace", project);
+  const nav = design.parts.find((part: { id: string }) => part.id === "header").nodes[0].children.find((node: { type: string }) => node.type === "menu");
+  nav.props = { ...nav.props, overlay: "mobile", submenu: "mega" };
+  design.menus[0].items = [{ label: "Services", page: "home", items: [{ label: "Design", page: "about" }] }, { label: "Contact", page: "contact" }];
+  const about = design.pages.find((p: { id: string }) => p.id === "about");
+  about.nodes.splice(1, 0, { type: "image", props: { src: "assets/founder.png", alt: "Synthetic founder portrait", caption: name, captionPlacement: "overlay", captionTone: "blue", boxWidth: "280px", boxHeight: "220px" } });
+  about.nodes.splice(2, 0, { type: "button", props: { text: "Nous contacter", page: "contact", style: "fill" } });
+  const receipt = await call("SaveDesign", project, design);
+  expect(receipt.saved, JSON.stringify(receipt.issues)).toBe(true);
+  await page.reload();
+  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
+  const canvas = page.frameLocator("iframe.canvas");
+  const bar = page.getByRole("group", { name: "Canvas width", exact: true });
+  const before = (await call("LoadWorkspace", project)).design;
+  async function geometry(label: ReturnType<typeof page.locator>, pixels: number, surface: string) {
+    await expect(label).toHaveText(name);
+    await expect.poll(() => label.evaluate(el => el.parentElement?.querySelector("img")?.naturalWidth)).toBeGreaterThan(0);
+    const { width, overflow, inside } = await label.evaluate(el => {
+      const doc = el.ownerDocument;
+      const photo = el.parentElement!.querySelector("img") as HTMLImageElement;
+      const img = photo.getBoundingClientRect(), text = el.getBoundingClientRect();
+      const contain = getComputedStyle(photo).objectFit === "contain";
+      const scale = Math.min(img.width / photo.naturalWidth, img.height / photo.naturalHeight);
+      const w = contain ? photo.naturalWidth * scale : img.width;
+      const h = contain ? photo.naturalHeight * scale : img.height;
+      const l = img.left + (img.width - w) / 2, t = img.top + (img.height - h) / 2;
+      return { width: doc.defaultView!.innerWidth, overflow: doc.documentElement.scrollWidth - doc.defaultView!.innerWidth,
+        inside: text.left >= l - 1 && text.right <= l + w + 1 && text.top >= t - 1 && text.bottom <= t + h + 1 &&
+          el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 };
+    });
+    expect(width, surface + " viewport").toBe(pixels);
+    expect(inside, surface + " portrait label at " + pixels).toBe(true);
+    expect(overflow, surface + " page overflow at " + pixels).toBeLessThanOrEqual(1);
+  }
+  const widths = [320, 390, 599, 600, 781, 782, 1023, 1024];
+  for (const pixels of widths) {
+    await bar.getByRole("button", { name: /^.+ px wide, Canvas width$/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Canvas width", exact: true });
+    const field = dialog.getByRole("spinbutton", { name: "Width (px)" });
+    await field.fill(String(pixels));
+    await field.press("Enter");
+    await expect.poll(() => page.locator("iframe.canvas").evaluate(e => (e as HTMLIFrameElement).contentWindow!.innerWidth)).toBe(pixels);
+    await geometry(canvas.locator("figcaption", { hasText: name }), pixels, "Studio");
+    await expect(canvas.getByRole("navigation").first()).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", /contact/);
+    console.log(`Studio About viewport ${pixels} passed`);
+  }
+  expect((await call("LoadWorkspace", project)).design).toEqual(before);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Export…/ }).click();
+  const output = page.getByRole("dialog", { name: "Export as…" });
+  await output.getByRole("radio", { name: /^Static HTML/ }).check();
+  await output.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(output.locator("code", { hasText: "about-viewport-proof-html-site-0.1.0.zip" })).toBeVisible();
+  const guest = await context.newPage();
+  guest.setDefaultTimeout(7000);
+  const exportURL = new URL("/__e2e__/about-viewport/about/", page.url()).href;
+  for (const pixels of widths) {
+    await guest.setViewportSize({ width: pixels, height: 850 });
+    await guest.goto(exportURL);
+    await geometry(guest.locator("figcaption", { hasText: name }), pixels, "Static HTML");
+    const menu = guest.getByRole("navigation", { name: /^Main(?: navigation)?$/ });
+    const mobile = menu.locator('summary[aria-label="Menu"]');
+    if (await mobile.isVisible()) await mobile.click();
+    await menu.locator('summary[aria-label="Services submenu"]:visible').click();
+    await expect(menu.getByRole("link", { name: "Design", exact: true })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", /contact\//);
+    console.log(`Static About viewport ${pixels} passed`);
+  }
+  if (!realWordPress) return;
+  const live = await call("StartLive", project);
+  expect(live.state).toBe("running");
+  const wpURL = new URL("about/", live.url.endsWith("/") ? live.url : live.url + "/");
+  await context.addCookies([{ name: "playground_auto_login_already_happened", value: "1", url: wpURL.origin }]);
+  for (const pixels of widths) {
+    await guest.setViewportSize({ width: pixels, height: 850 });
+    const visitor = await guest.goto(wpURL.href);
+    expect(visitor?.status()).toBe(200);
+    await geometry(guest.locator("figcaption", { hasText: name }), pixels, "Fresh WordPress");
+    const menu = guest.locator("nav.studiora-mega-menu");
+    await expect(menu).toBeVisible();
+    const mobile = menu.locator(".wp-block-navigation__responsive-container-open");
+    if (await mobile.isVisible()) await mobile.click();
+    const child = menu.getByRole("link", { name: "Design", exact: true });
+    if (!await child.isVisible()) await menu.locator(".wp-block-navigation-submenu__toggle:visible").first().click();
+    await expect(child).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", /contact\//);
+    console.log(`WordPress About viewport ${pixels} passed`);
+  }
+  await call("StopLive", project);
+});

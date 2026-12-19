@@ -37,6 +37,10 @@ func serveStaticFixtureExport(parent, project, prefix, page string, assets ...st
 					switch filepath.Ext(asset) {
 					case ".png":
 						entry, contentType = project+"/"+asset, "image/png"
+					case ".svg":
+						entry, contentType = project+"/"+asset, "image/svg+xml"
+					case ".js":
+						entry, contentType = project+"/"+asset, "text/javascript"
 					case ".pdf":
 						entry, contentType = project+"/"+asset, "application/pdf"
 					}

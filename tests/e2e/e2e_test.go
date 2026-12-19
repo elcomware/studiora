@@ -127,6 +127,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/large-canvas", largeCanvasSeed(parent, svc.API))
 	mux.HandleFunc(responsivePhotosURL, responsivePhotos(parent, svc.API))
 	mux.HandleFunc("/__e2e__/gutters/", serveGutterExport(parent))
+	mux.HandleFunc("/__e2e__/about-viewport/", serveStaticFixtureExport(parent, "about-viewport-proof", "/__e2e__/about-viewport", "about", "assets/founder.png", "assets/juniper-mark.svg", "studiora-menu.js"))
 	mux.HandleFunc("/__e2e__/grid-export/", serveStaticFixtureExport(parent, "grid-size-fixture", "/__e2e__/grid-export", ""))
 	mux.HandleFunc("/__e2e__/column-insert-export/", serveStaticFixtureExport(parent, "contextual-columns", "/__e2e__/column-insert-export", ""))
 	mux.HandleFunc("/__e2e__/grid-data-export/", serveStaticFixtureExport(parent, "grid-data-conversion", "/__e2e__/grid-data-export", ""))

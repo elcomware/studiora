@@ -29,6 +29,12 @@ figure.studiora-photo-label {
 }
 :where(figure.studiora-photo-label) { inline-size: fit-content; }
 figure.studiora-photo-label > :is(img, a, figcaption) { grid-area: 1 / 1; align-self: end; }
+/* Static and WordPress exports carry intrinsic width and height attributes.
+   Size the image track by the actual portrait ratio, not that width hint.
+   At narrow widths a contained photo still meets its label at the bottom. */
+figure.studiora-photo-label > img, figure.studiora-photo-label > a > img {
+  inline-size: auto; object-position: center bottom;
+}
 figure.studiora-photo-label > figcaption {
   z-index: 1; justify-self: stretch; contain: inline-size; box-sizing: border-box;
   max-inline-size: calc(100% - 1rem); overflow-wrap: anywhere;
