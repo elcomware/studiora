@@ -64,10 +64,11 @@ export default function CanvasWidthControl({ width, disabled, onChange }: {
   const { number, text } = useText();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const size = text("studio.width", { width: number.format(width) });
   return <>
-    <button className="canvas-size" type="button" aria-haspopup="dialog" aria-label={text("studio.canvasWidth")}
+    <button className="canvas-size" type="button" aria-haspopup="dialog" aria-label={`${size}, ${text("studio.canvasWidth")}`}
       disabled={disabled} onClick={() => setOpen(true)} title={text("studio.canvasWidth")}>
-      {text("studio.width", { width: number.format(width) })} <span aria-hidden="true">▾</span>
+      {size} <span aria-hidden="true">▾</span>
     </button>
     {open && <CanvasWidthDialog initial={width} onClose={close} onApply={next => { onChange(next); close(); }} />}
   </>;

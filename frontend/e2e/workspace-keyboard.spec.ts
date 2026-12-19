@@ -285,7 +285,8 @@ test("samples several mobile and tablet widths without authoring a change", asyn
   const before = await read();
   await toolbar.getByRole("button", { name: "Mobile", exact: true }).press("Enter");
   await expect.poll(actualWidth).toBe(390);
-  const change = toolbar.getByRole("button", { name: "Canvas width", exact: true });
+  const change = toolbar.getByRole("button", { name: /^.+ px wide, Canvas width$/ });
+  await expect(change).toHaveAccessibleName("390 px wide, Canvas width");
   const dialog = page.getByRole("dialog", { name: "Canvas width", exact: true });
   const width = dialog.getByRole("spinbutton", { name: "Width (px)", exact: true });
   const apply = dialog.getByRole("button", { name: "Preview width", exact: true });
@@ -296,6 +297,7 @@ test("samples several mobile and tablet widths without authoring a change", asyn
   await expect.poll(actualWidth).toBe(390);
   await apply.click();
   await expect.poll(actualWidth).toBe(320);
+  await expect(change).toHaveAccessibleName("320 px wide, Canvas width");
   await expect(change).toBeFocused();
 
   await toolbar.getByRole("button", { name: "Tablet", exact: true }).click();
@@ -311,6 +313,7 @@ test("samples several mobile and tablet widths without authoring a change", asyn
   await width.fill("834");
   await width.press("Enter");
   await expect.poll(actualWidth).toBe(834);
+  await expect(change).toHaveAccessibleName("834 px wide, Canvas width");
   expect(await iframe.evaluate(el => {
     const frame = (el as HTMLIFrameElement).contentWindow!;
     return frame.matchMedia("(min-width: 600px) and (max-width: 1023px)").matches;
