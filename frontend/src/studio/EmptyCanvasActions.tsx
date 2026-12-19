@@ -1,16 +1,38 @@
 import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
-import { emptyCanvasChoices } from "./emptyCanvasContent";
+import { canvasContentChoices } from "./emptyCanvasContent";
 import type { Doc, DNode } from "./doc";
 
-export function EmptyCanvasActions({ frameDoc, design, path, target, scale, fresh, queueMeasure, onChoose }: {
+const recentKey = "studiora.canvas.elements.v1";
+function readRecent(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, 6) : [];
+  } catch { return []; }
+}
+
+export default function CanvasContentActions({ frameDoc, design, path, target, scale, fresh, queueMeasure, onChoose }: {
   frameDoc: Document; design: Doc; path: string; target: DNode; scale: number;
   fresh: () => boolean; queueMeasure: MutableRefObject<(() => void) | undefined>;
   onChoose: (choice: string) => boolean;
 }) {
   const { caption, locale } = useText();
-  const label = locale === "fr" ? "Ajouter du contenu au conteneur vide" : "Add content to empty container";
+  const french = locale === "fr";
+  const empty = !target.children?.length;
+  const label = empty
+    ? (french ? "Ajouter du contenu au conteneur vide" : "Add content to empty container")
+    : (french ? "Ajouter dans ce conteneur" : "Add inside this container");
+  const [query, setQuery] = useState("");
+  const [recent, setRecent] = useState(readRecent);
+  const options = canvasContentChoices(design, path, target, query, recent);
+  const choose = (type: string) => {
+    if (!onChoose(type)) return;
+    const next = [type, ...readRecent().filter(item => item !== type)].slice(0, 6);
+    try { localStorage.setItem(recentKey, JSON.stringify(next)); } catch { /* optional device preference */ }
+    setRecent(next);
+    setOpen(false);
+  };
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{x: number; y: number; width: number; height: number}>();
   const plus = useRef<HTMLButtonElement>(null);
@@ -41,7 +63,11 @@ export function EmptyCanvasActions({ frameDoc, design, path, target, scale, fres
         return;
       }
       const clamp = (value: number, max: number) => Math.max(16, Math.min(max * scale - 16, value * scale));
-      setAt({ x: clamp((left + right) / 2, w), y: clamp((top + bottom) / 2, h), width: w * scale, height: h * scale });
+      const rtl = element && win.getComputedStyle(element).direction === "rtl";
+      const offset = Math.min((right - left) / 2, 16 / scale);
+      const x = empty ? (left + right) / 2 : rtl ? left + offset : right - offset;
+      const y = empty ? (top + bottom) / 2 : Math.min(bottom, top + 16 / scale);
+      setAt({ x: clamp(x, w), y: clamp(y, h), width: w * scale, height: h * scale });
     };
     function queue() { if (!scheduled) scheduled = requestAnimationFrame(scan); }
     queueMeasure.current = queue;
@@ -55,11 +81,11 @@ export function EmptyCanvasActions({ frameDoc, design, path, target, scale, fres
       win.removeEventListener("resize", queue);
       queueMeasure.current = undefined;
     };
-  }, [frameDoc, path, queueMeasure, scale]);
+  }, [empty, frameDoc, path, queueMeasure, scale]);
   useLayoutEffect(() => {
     if (!open || !choices.current) return;
     const panel = choices.current;
-    panel.querySelector("button")?.focus();
+    panel.querySelector("input")?.focus();
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!panel.contains(target) && !plus.current?.contains(target)) setOpen(false);
@@ -68,24 +94,50 @@ export function EmptyCanvasActions({ frameDoc, design, path, target, scale, fres
     return () => panel.ownerDocument.removeEventListener("pointerdown", outside);
   }, [open]);
   if (!at) return null;
+  const width = Math.min(224, at.width - 8);
+  const below = at.height - at.y >= Math.min(at.y, 250);
   return <>
     <button ref={plus} className="canvas-column-edge" type="button" aria-expanded={open}
       aria-label={label} title={label} style={{ left: at.x, top: at.y }}
-      onClick={() => { if (fresh()) setOpen(previous => !previous); }}>
+      onClick={() => {
+        if (!fresh()) return;
+        if (!open) { setRecent(readRecent()); setQuery(""); }
+        setOpen(!open);
+      }}>
       <Icon name="new" size={16} />
     </button>
-    {open && <div ref={choices} className="canvas-context" role="group" aria-label={label}
-      style={{ left: Math.max(4, Math.min(at.x - 57, at.width - 132)),
-        ...(at.height - at.y > 116 ? { top: at.y + 16 } : { bottom: Math.max(4, at.height - at.y + 16) }) }}
+    {open && <div ref={choices} className="canvas-context canvas-insert-choices" role="group" aria-label={label}
+      style={{ left: Math.max(4, Math.min(at.x - 50, at.width - width - 4)), width,
+        maxHeight: Math.max(32, Math.min(265, (below ? at.height - at.y : at.y) - 20)),
+        ...(below ? { top: at.y + 16 } : { bottom: at.height - at.y + 16 }) }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        event.preventDefault();
-        setOpen(false);
-        plus.current?.focus();
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          event.preventDefault();
+          setOpen(false);
+          plus.current?.focus();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          const buttons = [...event.currentTarget.querySelectorAll("button")];
+          if (!buttons.length) return;
+          event.preventDefault();
+          const index = buttons.indexOf(event.target as HTMLButtonElement);
+          const next = event.key === "ArrowDown" ? index + 1 : index < 0 ? buttons.length - 1 : index - 1;
+          if (next < 0) event.currentTarget.querySelector("input")?.focus();
+          else buttons[next % buttons.length].focus();
+        }
       }}>
-      {emptyCanvasChoices(design, path, target).map(({type, label}) =>
-        <button key={type} type="button" onClick={() => { if (onChoose(type)) setOpen(false); }}>
+      <input className="canvas-insert-search" type="search" maxLength={96} value={query}
+        aria-label={french ? "Rechercher un élément" : "Search elements"}
+        placeholder={french ? "Rechercher…" : "Search…"}
+        onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || !options.length) return;
+          event.preventDefault();
+          choose(options[0].type);
+        }} />
+      {options.length === 0 && <p role="status">{french ? "Aucun élément correspondant" : "No matching elements"}</p>}
+      {options.map(({type, label}) =>
+        <button key={type} type="button" onClick={() => choose(type)}>
           <Icon name="new" size={16} /><span>{caption(label)}</span>
         </button>,
       )}

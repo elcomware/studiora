@@ -74,6 +74,15 @@
 .canvas-context button:focus-visible { outline-offset: -2px; }
 .canvas-context kbd { font: inherit; margin-inline-start: 12px; color: var(--muted); }
 
+.canvas-insert-choices { overflow: auto; overscroll-behavior: contain; align-content: start; }
+.canvas-insert-choices .canvas-insert-search {
+  position: sticky; top: 0; z-index: 1; min-width: 0; width: 100%; padding: 4px 7px;
+  background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: 3px; font: inherit;
+}
+.canvas-insert-choices .canvas-insert-search:focus-visible { outline-offset: -2px; }
+.canvas-insert-choices p { margin: 3px 6px; color: var(--muted); }
+
+
 .canvas-move-handle, .outline-move-handle { cursor: grab; }
 .canvas-move-handle:active, .outline-move-handle:active { cursor: grabbing; }
 .outline-move-handle {
