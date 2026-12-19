@@ -52,3 +52,15 @@ describe("curated page section kits", () => {
     expect(kits.applyPageSectionKit(changed, page, "contact", ["contact"])).toBeNull();
   });
 });
+
+it.each(["services", "event"])("adds Steps from the %s kit with a connected native list, without changing the target page", kit => {
+  const doc = start(), page = doc.pages![0];
+  const result = kits.planPageSectionKit(doc, page.id, kit, ["steps"])!;
+  const nodes = result.pages![0].nodes!;
+  const added = nodes[nodes.length - 1];
+  expect(added).toMatchObject({ props: { sectionCategory: "steps" } });
+  const body = added.children?.find(child => child.props?.sectionSlot === "body")?.children?.[0];
+  expect(body).toMatchObject({ type: "list", props: { ordered: "true", listSteps: "circle" } });
+  expect(body?.children).toHaveLength(3);
+  expect(nodes.slice(0, -1)).toEqual(page.nodes);
+});

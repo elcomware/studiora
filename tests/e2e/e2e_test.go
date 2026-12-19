@@ -148,6 +148,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/list-columns/", serveStaticFixtureExport(parent, "balanced-native-lists", "/__e2e__/list-columns", ""))
 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
 	mux.HandleFunc("/__e2e__/step-width/", serveStaticFixtureExport(parent, "step-width-proof", "/__e2e__/step-width", ""))
+	mux.HandleFunc("/__e2e__/connected-steps/", serveStaticFixtureExport(parent, "connected-steps-section", "/__e2e__/connected-steps", ""))
 	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
 	mux.HandleFunc("/__e2e__/sorted-list/", serveStaticFixtureExport(parent, "native-list-order-proof", "/__e2e__/sorted-list", ""))
 	mux.HandleFunc("/__e2e__/nudged-list/", serveStaticFixtureExport(parent, "native-list-nudge", "/__e2e__/nudged-list", ""))
@@ -224,6 +225,11 @@ func TestStudioInBrowser(t *testing.T) {
 	}
 	if matched, _ := regexp.MatchString(spec, "e2e/hero-patterns.spec.ts"); matched {
 		assertCinematicHeroExports(t, parent)
+	}
+	if spec == "" || spec == "e2e/section-library.spec.ts" {
+		t.Run("wordpress content keeps the connected Steps as editable native blocks", func(t *testing.T) {
+			assertConnectedStepsWordPressContent(t, parent)
+		})
 	}
 	// Alternate specs use the same entry point but do not own these files.
 	if spec != "" && spec != "e2e/studio.spec.ts" {
@@ -429,5 +435,42 @@ func assertCinematicHeroExports(t *testing.T, parent string) {
 	}
 	if count != 1 {
 		t.Fatalf("expected one edited Hero badge in portable WordPress, got %d", count)
+	}
+}
+
+func assertConnectedStepsWordPressContent(t *testing.T, parent string) {
+	t.Helper()
+	const project = "connected-steps-section"
+	artifact := heroArtifacts(t, parent, project)
+	var feed struct {
+		Items []struct {
+			Content string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+		} `xml:"channel>item"`
+	}
+	if err := xml.Unmarshal(artifact("wordpress-content-*.zip", project+"-content/content.xml"), &feed); err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, item := range feed.Items {
+		if strings.Contains(item.Content, "Share a workshop brief") {
+			if body != "" {
+				t.Fatal("authored Steps must appear on only one page")
+			}
+			body = item.Content
+		}
+	}
+	want := []string{`<!-- wp:list {"className":"studiora-steps studiora-steps-circle","ordered":true} -->`, `<ol class="wp-block-list studiora-steps studiora-steps-circle">`}
+	for _, text := range want {
+		if strings.Count(body, text) != 1 {
+			t.Fatalf("connected native list marker missing or duplicated: %s", text)
+		}
+	}
+	for _, text := range []string{"Share a workshop brief", "Agree on a plan", "Start the work"} {
+		if strings.Count(body, "<li>"+text+"</li>") != 1 {
+			t.Fatalf("connected Steps did not keep native list item %q once", text)
+		}
+	}
+	if strings.Contains(body, "Get in touch</li>") {
+		t.Fatal("the replaced sample reached the WordPress export")
 	}
 }

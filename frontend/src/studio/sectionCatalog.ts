@@ -70,7 +70,7 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
       break;
     case "steps":
     case "features":
-      body = [{ type: "list", props: category === "steps" ? { ordered: "true" } : {},
+      body = [{ type: "list", props: category === "steps" ? { ordered: "true", listSteps: "circle" } : {},
         children: items.map(text => ({ type: "list-item", props: { text, sectionSample: "true" } })) }];
       break;
     case "image-text":

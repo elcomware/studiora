@@ -210,3 +210,19 @@ describe("testimonial sample review", () => {
     expect(getNode(bodyReplaced, path)?.props?.sectionSample).toBeUndefined();
   });
 });
+
+describe("ready-made Steps", () => {
+  it.each([
+    ["en", ["Get in touch", "Agree on a plan", "Start the work"]],
+    ["fr", ["Prenez contact", "Convenez d’un plan", "Lancez le travail"]],
+  ] as const)("uses marked native process steps in %s without changing Features", (language, labels) => {
+    const doc = JSON.parse(simple) as Doc;
+    const page = doc.pages![0];
+    page.language = language;
+    const body = (section: DNode) => section.children?.find(child => child.props?.sectionSlot === "body")?.children?.[0];
+    const steps = body(makeSection(doc, page.id, "steps", "stack"));
+    expect(steps).toMatchObject({ type: "list", props: { ordered: "true", listSteps: "circle" } });
+    expect(steps?.children).toEqual(labels.map(text => ({ type: "list-item", props: { text, sectionSample: "true" } })));
+    expect(body(makeSection(doc, page.id, "features", "stack"))?.props).toEqual({});
+  });
+});
