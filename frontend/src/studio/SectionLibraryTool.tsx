@@ -6,7 +6,7 @@ import { getNode, setProp, type DNode, type Doc } from "./doc";
 import { planParkCtaBody, planParkHeroBody, planRestoreHeldBody } from "./editorTray";
 import { changeCtaComposition, ctaCompositionState, type CtaComposition } from "./ctaComposition";
 import type { TrayCommitOutcome } from "./trayCommit";
-import { heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
+import { applySectionFrame, insertSection, heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
 import { heroSecondaryDestinations } from "./heroPatternModel";
 import { HeroExtrasFields } from "./HeroExtrasFields";
@@ -46,12 +46,13 @@ function heldTitle(node: DNode): string | undefined {
   }
 }
 
-export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
+export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, insertAt, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
   doc: Doc; previewDoc: Doc; projectId: string; pageId: string;
   existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
-  onApply: (frame: SectionFrame, create: (latest: Doc) => DNode, faqMode?: FAQMode, pricingData?: string, gallery?: GalleryDraft, heroBody?: HeroBodyEdit) => boolean;
+  insertAt?: (latest: Doc, node: DNode) => { doc: Doc; path: string } | null;
+  onApply: (plan: (latest: Doc) => { doc: Doc; path?: string } | null) => boolean;
   onClose: () => void;
-  onOpenHeroPatterns: () => void;
+  onOpenHeroPatterns?: () => void;
   trayBusy: boolean;
   onCommitTray: (original: Doc, proposal: Doc) => Promise<TrayStatus | "committed">;
 }) {
@@ -144,7 +145,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           const next = sectionCategories.find(key => key === event.target.value);
           if (next) setCategory(next);
         }}>
-          {sectionCategories.map(key => <option key={key} value={key}>{text(`sections.category.${key}`)}</option>)}
+          {sectionCategories.filter(key => key !== "footer" || !!onOpenHeroPatterns || !!existing).map(key => <option key={key} value={key}>{text(`sections.category.${key}`)}</option>)}
         </select>
       </label>
       {category === "faq" && <label className="section-library-category">
@@ -189,7 +190,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
         }} />
         {text("sections.parkHeroBody")}
       </label>}
-      {category === "hero" && !existing && <>
+      {category === "hero" && !existing && onOpenHeroPatterns && <>
         <button type="button" onClick={onOpenHeroPatterns}>{text("sections.openHeroPatterns")}</button>
         <p className="section-library-note">{text("sections.heroPatternsSeparate")}</p>
       </>}
@@ -283,16 +284,22 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
             void commit(setProp(parking, existing.anchor, "sectionFrame", frame));
             return;
           }
-          setFailed(!onApply(frame,
-          latest => {
+          setFailed(!onApply(latest => {
+            if (existing) {
+              const heroBody: HeroBodyEdit | undefined = upgradingGallery
+                ? (currentDoc, current) => planLegacyGalleryUpgrade(current, makeSection(currentDoc, pageId, "gallery", "stack"), gallery.layout)
+                : changingHero ? (currentDoc, current) => changeHeroCompositionKeepingAuthoredBody(currentDoc, pageId, current, heroComposition)
+                : changingCta ? (currentDoc, current) => changeCtaComposition(currentDoc, pageId, current, ctaComposition) : undefined;
+              const arranged = applySectionFrame(latest, existing.anchor, existing.node, frame, category === "faq" ? faqMode : undefined,
+                pricingData, galleryActive && !upgradingGallery ? gallery : undefined, heroBody);
+              return arranged ? { doc: arranged } : null;
+            }
             const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
-            if (category === "cta" && ctaComposition === "short")
-              return changeCtaComposition(latest, pageId, node, ctaComposition) ?? node;
-            return galleryActive ? writeGallery(node, gallery) : node;
-          }, category === "faq" ? faqMode : undefined, pricingData, galleryActive && !upgradingGallery ? gallery : undefined, upgradingGallery
-            ? (latest, current) => planLegacyGalleryUpgrade(current, makeSection(latest, pageId, "gallery", "stack"), gallery.layout)
-            : changingHero ? (latest, current) => changeHeroCompositionKeepingAuthoredBody(latest, pageId, current, heroComposition)
-            : changingCta ? (latest, current) => changeCtaComposition(latest, pageId, current, ctaComposition) : undefined));
+            const prepared = category === "cta" && ctaComposition === "short"
+              ? changeCtaComposition(latest, pageId, node, ctaComposition) ?? node
+              : galleryActive ? writeGallery(node, gallery) : node;
+            return insertAt ? insertAt(latest, prepared) : insertSection(latest, pageId, prepared);
+          }));
         }}>
           {text(existing ? "sections.apply" : "sections.insert")}
         </button>

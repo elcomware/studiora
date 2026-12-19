@@ -5,7 +5,7 @@ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { getNode, rowOf, type Doc, type PostView } from "./doc";
+import { getNode, rowOf, type Doc, type DNode, type PostView } from "./doc";
 import type { RowSide } from "./adjacentRows";
 import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
@@ -21,6 +21,8 @@ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./
 import type { WritingValue } from "./TextWriting";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
+import { SectionGapAction } from "./SectionGapAction";
+import { insertSectionAtGap, sectionGapAfter } from "./sectionGap";
 import { EmptyCanvasActions } from "./EmptyCanvasActions";
 import { addEmptyCanvasContent, emptyCanvasTarget } from "./emptyCanvasContent";
 import type { GridSpanRequest } from "./gridSpanEdit";
@@ -89,7 +91,7 @@ export function Canvas(props: {
   textCommand?: CanvasTextCommand;
   finishWriting?: MutableRefObject<(() => boolean) | undefined>;
   onMeasure?: (element: RenderedElement | null) => void;
-  onAddAt?: (path: string) => void;
+  onAddAt?: (path: string, insertAt?: (doc: Doc, node: DNode) => {doc: Doc; path: string} | null) => void;
   onInsertEmpty?: (doc: Doc, path: string) => void;
   onAddColumn?: (path: string, side: ColumnSide) => void;
   onAddRow?: (path: string, side: RowSide) => void;
@@ -138,6 +140,7 @@ export function Canvas(props: {
   const worker = useRef<Work<CanvasDraft>>();
   const originalDirection = useRef("");
   const appliedView = useRef<CanvasDraft>();
+  const requestSectionGap = useRef<(() => void) | undefined>();
   const requestEmptyActions = useRef<(() => void) | undefined>();
   const requestColumnEdges = useRef<(() => void) | undefined>();
   const requestPairHandles = useRef<(() => void) | undefined>();
@@ -421,6 +424,7 @@ export function Canvas(props: {
         requestMeasure.current?.();
         requestColumnEdges.current?.();
         requestEmptyActions.current?.();
+        requestSectionGap.current?.();
         requestPairHandles.current?.();
         track();
         setFailed(null);
@@ -560,6 +564,7 @@ export function Canvas(props: {
     };
   }, [document, hostInput, ready, room.h, scale]);
 
+  const gap = props.onAddAt && !props.view && sectionGapAfter(design, props.selected);
   const emptyTarget = props.onInsertEmpty && emptyCanvasTarget(design, props.selected);
   const selectedKind = props.selected ? getNode(design, props.selected)?.type : undefined;
   // Table structure still uses its table ribbon, Outline and context menu.
@@ -741,6 +746,13 @@ export function Canvas(props: {
                 }}
               />
             )}
+            {!props.previewOnly && ready && document && gap && !context && !writing.active &&
+              <SectionGapAction frameDoc={document} gap={gap} path={props.selected} scale={scale}
+                fresh={() => displayedDesign() === design} queueMeasure={requestSectionGap}
+                onOpen={() => {
+                  if (current.current.selected === props.selected && writingRef.current.finish())
+                    current.current.onAddAt?.(props.selected, (latest, node) => insertSectionAtGap(latest, gap, node));
+                }} />}
             {!props.previewOnly && ready && document && emptyTarget && !context && !writing.active &&
               <EmptyCanvasActions key={props.selected} frameDoc={document} design={design} path={props.selected}
                 target={emptyTarget} scale={scale} queueMeasure={requestEmptyActions}

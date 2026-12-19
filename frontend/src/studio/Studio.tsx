@@ -80,7 +80,7 @@ const LibraryDialog = lazy(() => import("./LibraryDialog"));
 const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
 const ExportDialog = lazy(() => import("./ExportDialog"));
 const LiveStatusDialogs = lazy(() => import("./LiveStatusDialogs"));
-import { applySectionFrame, insertSection, sectionSelection } from "./sectionModel";
+import { sectionSelection } from "./sectionModel";
 
 
 const ElementSource = lazy(() => import("./ElementSource"));
@@ -176,7 +176,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; dividerOriginal?: DNode; sectionFlow?: true; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; insertAt?: (doc: Doc, node: DNode) => {doc: Doc; path: string} | null; dividerOriginal?: DNode; sectionFlow?: true; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -1566,7 +1566,7 @@ export function Studio(props: StudioProps) {
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
                 onInsertEmpty={edit}
-                onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
+                onAddAt={(anchor, insertAt) => setTool(insertAt ? { panel: "section-library", pageId: page?.id, insertAt } : { panel: "containers", anchor })}
                 onAddColumn={addColumnAt}
                 onAddRow={addRowAt}
                 onResizeColumns={resizeColumns}
@@ -1945,23 +1945,17 @@ export function Studio(props: StudioProps) {
               }} />
             ) : tool.panel === "section-library" ? (
               tool.pageId && <SectionLibraryTool doc={doc} previewDoc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
-                existing={tool.section} onClose={dismissTool}
+                existing={tool.section} insertAt={tool.insertAt} onClose={dismissTool}
                 trayBusy={trayBusy} onCommitTray={commitSectionTray}
-                onOpenHeroPatterns={() => {
+                onOpenHeroPatterns={tool.insertAt ? undefined : () => {
                   if (!tool.section && tool.pageId && tool.pageId === page?.id)
                     setTool({ panel: "hero-patterns", pageId: tool.pageId, sectionFlow: true });
-                }} onApply={(frame, create, faqMode, pricingData, gallery, heroBody) => {
+                }} onApply={plan => {
                   const latest = docRef.current;
                   if (trayWriting.current || !latest || !tool.pageId || tool.pageId !== page?.id) return false;
-                  if (tool.section) {
-                    const result = applySectionFrame(latest, tool.section.anchor, tool.section.node, frame, faqMode, pricingData, gallery, heroBody);
-                    if (!result) return false;
-                    if (result !== latest) edit(result);
-                  } else {
-                    const result = insertSection(latest, tool.pageId, create(latest));
-                    if (!result) return false;
-                    edit(result.doc, result.path);
-                  }
+                  const result = plan(latest);
+                  if (!result) return false;
+                  if (result.doc !== latest) edit(result.doc, result.path);
                   setTool(null);
                   return true;
                 }} />
