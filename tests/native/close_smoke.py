@@ -5,6 +5,7 @@ import struct
 import zlib
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -64,6 +65,10 @@ def focus_x_window(pid):
 def click_at_visible_bounds(pid, name, roles):
     control = wait(lambda n: (n.name or "").casefold() == name.casefold()
                             and n.getRoleName() in roles and visible(n), name, timeout=12)
+    click_control_at_visible_bounds(pid, control, name)
+
+
+def click_control_at_visible_bounds(pid, control, name):
     # WebKitGTK exposes the ribbon tab and dialog launcher to AT-SPI, but
     # neither has a working accessibility click action in bare Xvfb. Use
     # the real X pointer path with explicit client-to-window translation.
@@ -384,6 +389,17 @@ def expanded_shutdown(app, project, original):
     print("Native SIGTERM kept plain and bold expanded writing privately without changing saved project bytes.", flush=True)
 
 
+# WebKitGTK may include the entry's current value in its accessible name.
+# Scope the match to the visible hex entry, not any palette button or text.
+HEX_COLOUR_FIELD = re.compile(r"Hex code(?: #[0-9a-fA-F]{6})?")
+
+
+def is_hex_colour_field(node):
+    return (node.getRoleName() in {"entry", "text"} and visible(node)
+            and any(HEX_COLOUR_FIELD.fullmatch((label or "").strip())
+                    for label in (node.name, node.description, info(node))))
+
+
 def expanded_hard_stop(app, binary, log, project, baseline):
     original = project.read_bytes()
     private = Path(os.environ["XDG_CONFIG_HOME"]) / "studiora" / "writer-recovery"
@@ -428,14 +444,13 @@ def expanded_hard_stop(app, binary, log, project, baseline):
     sleep(.15)
     click_at_visible_bounds(app.pid, "Colour of the selected words", BUTTONS)
     click_at_visible_bounds(app.pid, "Custom colour: Colour of the selected words", BUTTONS)
-    # The nested picker can be visible before Xvfb/AT-SPI reports the
-    # browser's scheduled autofocus. Exercise the field as a pointer user.
-    click_at_visible_bounds(app.pid, "Hex code", {"entry", "text"})
-    wait(lambda n: n.name == "Hex code" and visible(n)
-                    and n.getState().contains(pyatspi.STATE_FOCUSED), "focused colour hex field")
+    field = wait(is_hex_colour_field, "visible colour hex field")
+    click_control_at_visible_bounds(app.pid, field, "Hex code")
+    wait(lambda n: is_hex_colour_field(n) and n.getState().contains(pyatspi.STATE_FOCUSED),
+         "focused colour hex field")
     send("key", "--clearmodifiers", "ctrl+a")
     send("type", "--clearmodifiers", "--delay", "0", ink["value"])
-    wait(lambda n: n.name == "Hex code" and visible(n) and editor_value(n) == ink["value"],
+    wait(lambda n: is_hex_colour_field(n) and editor_value(n) == ink["value"],
          "exact typed colour hex value")
     send("key", "--clearmodifiers", "Return")
     wait_record(recover, ink_rich, [ink])
