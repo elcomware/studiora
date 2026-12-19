@@ -47,7 +47,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
 import { ready } from "./ready";
-import { NodeOutline, OutlineSearch, PageOutline } from "./Outline";
+import { OutlineSearch, PageOutline } from "./Outline";
 import { useLive, type LiveProblem } from "./live";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
 import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
@@ -65,6 +65,7 @@ import { describeStructureNode } from "./structureDescription";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
+const NodeOutline = lazy(() => import("./NodeOutline"));
 const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
 const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineHelp })));
 const StructureTool = lazy(() => import("./StructureTool"));
@@ -143,7 +144,7 @@ const devices: { label: Message; width: number; icon: IconName }[] = [
 const zoomLevels = [25, 50, 75, 100, 125, 150, 200];
 
 export function Studio(props: StudioProps) {
-  const { number, text, caption } = useText();
+  const { number, text, caption, locale } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [doc, setDocState] = useState<Doc | null>(null);
   // Save responses advance the disk revision, but are not a second edit.
@@ -158,6 +159,13 @@ export function Studio(props: StudioProps) {
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
   const [selected, setSelectedState] = useState("");
+  type RangeCapture = NonNullable<ReturnType<typeof import("./blockGrouping").captureGroupingRange>>;
+  const [blockRange, setBlockRange] = useState<{ anchor: string; end: string; capture: RangeCapture } | null>(null);
+  const groupingToken = useRef(0);
+  const clearBlockRange = useCallback(() => {
+    groupingToken.current++;
+    setBlockRange(null);
+  }, []);
   const [gridGapGuide, setGridGapGuide] = useState<GridGapGuide | null>(null);
   const [imageInsert, setImageInsert] = useState<{ anchor: string; fallback: string; type?: "image" | "site-logo"; exact?: boolean; index?: number } | null>(null);
   const finishCanvasWriting = useRef<() => boolean>();
@@ -405,9 +413,10 @@ export function Studio(props: StudioProps) {
 
   // The inspector is driven by the canvas or outline selection only.
   const setSelected = useCallback((path: string) => {
+    clearBlockRange();
     setSelectedState(path);
     if (path && !canvasFocus) showProperties();
-  }, [canvasFocus, showProperties]);
+  }, [canvasFocus, clearBlockRange, showProperties]);
 
   // Project navigation and the native window both await the same guard.
   const { guard } = props;
@@ -790,18 +799,20 @@ export function Studio(props: StudioProps) {
   const undo = useCallback(() => {
     const cur = docRef.current;
     if (!past.length || !cur || trayWriting.current) return;
+    clearBlockRange();
     setFuture((f) => [cur, ...f].slice(0, HISTORY));
     setPast(past.slice(0, -1));
     show({ ...past[past.length - 1], revision: cur.revision });
-  }, [past, show]);
+  }, [clearBlockRange, past, show]);
 
   const redo = useCallback(() => {
     const cur = docRef.current;
     if (!future.length || !cur || trayWriting.current) return;
+    clearBlockRange();
     setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
     setFuture(future.slice(1));
     show({ ...future[0], revision: cur.revision });
-  }, [future, show]);
+  }, [clearBlockRange, future, show]);
 
   const resizeColumns = useCallback(async (plan: PairPlan, width: number) => {
     try {
@@ -915,6 +926,7 @@ export function Studio(props: StudioProps) {
     if (r) edit(r.doc, r.path);
   } : null;
 
+  const canvasGroupingKey = useRef<(unwrap: boolean) => void>();
   const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
   const toggleRibbon = useCallback(() => {
@@ -972,6 +984,14 @@ export function Studio(props: StudioProps) {
       if (!e.repeat) toggleLayoutGuide();
       return;
     }
+    if (k === "g" && !e.altKey && canvasGroupingKey.current &&
+        (target?.ownerDocument !== window.document || target?.closest(".canvas-input-plane, .canvas-actions")) &&
+        !target?.ownerDocument?.getSelection()?.toString() &&
+        !window.document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) {
+      e.preventDefault();
+      if (!e.repeat) canvasGroupingKey.current(e.shiftKey);
+      return;
+    }
     if (k === "d" && !e.shiftKey && !e.altKey && duplicateRowKey.current &&
         (target?.ownerDocument !== window.document || target?.closest?.(".canvas-input-plane, .canvas-actions, .editor-page-structure"))) {
       e.preventDefault();
@@ -1007,6 +1027,49 @@ export function Studio(props: StudioProps) {
   type MoveRevision = { design: Doc; view: string; selection?: string };
   const moveRevision = useRef<MoveRevision>();
   moveRevision.current = doc ? { design: canvasDesign ?? doc, selection: selected, view: `${page?.id ?? ""}/${postView}` } : undefined;
+  const structureFilter = elementSearch.pageId === page?.id ? elementSearch.value : "";
+  const range = doc && !structureFilter.trim() && blockRange?.end === selected &&
+    blockRange.capture.paths.every((path, i) => getNode(doc, path) === blockRange.capture.nodes[i]) ? blockRange : null;
+  const frenchGrouping = locale === "fr";
+  const selectStructure = async (path: string) => {
+    const before = docRef.current, view = moveRevision.current?.view, anchor = range?.anchor ?? selected;
+    if (!before || !anchor || structureFilter.trim()) return;
+    const token = ++groupingToken.current;
+    try {
+      const { captureGroupingRange } = await import("./blockGrouping");
+      const latest = docRef.current;
+      if (groupingToken.current !== token || !latest || moveRevision.current?.view !== view ||
+          moveRevision.current?.selection !== selected) return;
+      const captured = captureGroupingRange(before, anchor, path), fresh = captureGroupingRange(latest, anchor, path);
+      if (!captured || !fresh || captured.nodes.some((node, i) => node !== fresh.nodes[i])) return;
+      setBlockRange({ anchor, end: path, capture: fresh });
+      setSelectedState(path);
+      showProperties();
+    } catch (cause) { setMessage(errorMessage(cause)); }
+  };
+  const changeBlockGroup = async (layout?: "stack" | "row", focusOutline = true) => {
+    if (structureFilter.trim() || trayWriting.current || finishCanvasWriting.current?.() === false) return;
+    const before = docRef.current, original = before && getNode(before, selected), view = moveRevision.current?.view;
+    if (!before || !original) return;
+    const token = ++groupingToken.current;
+    try {
+      const { captureGrouping, groupCaptured, ungroupBlock } = await import("./blockGrouping");
+      const latest = docRef.current;
+      if (groupingToken.current !== token || !latest || moveRevision.current?.view !== view ||
+          moveRevision.current?.selection !== selected || trayWriting.current) return;
+      const captured = range?.capture ?? captureGrouping(before, [selected]);
+      const result = layout ? captured && groupCaptured(latest, captured, layout) : ungroupBlock(latest, selected, original);
+      if (!result) return;
+      const previousFocus = document.activeElement;
+      edit(result.doc, result.path);
+      if (focusOutline) requestAnimationFrame(() => {
+        if (document.activeElement === previousFocus || document.activeElement === document.body)
+          outlineRows.current?.querySelector<HTMLButtonElement>(`button[data-outline-path="${CSS.escape(result.path)}"]`)?.focus();
+      });
+    } catch (cause) { setMessage(errorMessage(cause)); }
+  };
+  canvasGroupingKey.current = !postView && selected.startsWith("page:") && !structureFilter.trim() ?
+    unwrap => { void changeBlockGroup(unwrap ? undefined : "stack", false); } : undefined;
   const [gridDataRequest, setGridDataRequest] = useState<{ revision: MoveRevision; node: DNode; path: string; into: "table" | "grid" } | null>(null);
   const openGridDataConversion = useCallback((path: string, into: "table" | "grid") => {
     const revision = moveRevision.current;
@@ -1133,8 +1196,8 @@ export function Studio(props: StudioProps) {
   const selectOutlinePage = useCallback((id: string) => {
     setPageId(id);
     setPostViewState("");
-    setSelectedState("");
-  }, []);
+    setSelected("");
+  }, [setSelected]);
 
   const createPage = useCallback(async () => {
     if (!docRef.current) return;
@@ -1489,20 +1552,41 @@ export function Studio(props: StudioProps) {
             />
             {page && !postView && !canvasFocus && showPages && <Suspense fallback={null}><OutlineSplitter /></Suspense>}
             {page && !postView && (
-              <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading">
+              <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading"
+                onKeyDown={event => {
+                  const row = (event.target as HTMLElement).closest("button[data-outline-path]");
+                  if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
+                      event.key.toLowerCase() !== "g" || !row || structureFilter.trim()) return;
+                  event.preventDefault();
+                  if (!event.repeat) void changeBlockGroup(event.shiftKey ? undefined : "stack");
+                }}>
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
                 {!canvasFocus && showPages && <Suspense fallback={null}><OutlineHelp /></Suspense>}
                 {page.nodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
-                  value={elementSearch.pageId === page.id ? elementSearch.value : ""}
-                  onChange={(value) => setElementSearch({ pageId: page.id, value })} />}
+                  value={structureFilter}
+                  onChange={(value) => { clearBlockRange(); setElementSearch({ pageId: page.id, value }); }} />}
+                {range && <div className="outline-group-actions" role="group"
+                  aria-label={frenchGrouping ? "Grouper les blocs sélectionnés" : "Group selected blocks"}>
+                  <span className="small muted" role="status">{number.format(range.capture.paths.length)} {range.capture.paths.length === 1
+                    ? (frenchGrouping ? "bloc sélectionné" : "block selected") : (frenchGrouping ? "blocs sélectionnés" : "blocks selected")}</span>
+                  <button className="link small" type="button" onClick={() => void changeBlockGroup("stack")}>
+                    {frenchGrouping ? "Grouper verticalement" : "Group vertically"}
+                  </button>
+                  <button className="link small" type="button" onClick={() => void changeBlockGroup("row")}>
+                    {frenchGrouping ? "Grouper horizontalement" : "Group horizontally"}
+                  </button>
+                </div>}
                 <div className="outline-scroll">
                 {page.nodes?.length ? (
-                  <NodeOutline
-                    filter={elementSearch.pageId === page.id ? elementSearch.value : ""}
+                  <Suspense fallback={null}><NodeOutline
+                    filter={structureFilter}
                     nodes={page.nodes}
                     scope={`page:${page.id}`}
                     selected={selected}
+                    range={range ? new Set(range.capture.paths) : undefined}
+                    grouping={!range ? { doc, onUngroup: () => void changeBlockGroup() } : undefined}
                     onSelect={setSelected}
+                    onExtend={selectStructure}
                     onMove={openMove}
                     onNudge={(path, item, delta) => {
                       const current = docRef.current;
@@ -1513,7 +1597,7 @@ export function Studio(props: StudioProps) {
                     }}
                     dragMove={dragMove}
                     renderNodeDetails={(node) => describeStructureNode(node, { text, caption, number }) || null}
-                  />
+                  /></Suspense>
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
                 </div>
               </section>

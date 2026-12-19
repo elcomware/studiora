@@ -280,4 +280,5 @@
 .outline-row-card > small { pointer-events: none; }
 .outline-row-card > .outline-page-meta { margin-inline-start: calc(6px + var(--outline-icon) + var(--outline-gap)); }
 .outline-row-card > .outline-node-meta { margin-inline-start: calc(6px + var(--outline-icon) + var(--outline-gap)); }
-.outline-row-card:has(> .active), .outline-row-card:has(> .row:hover) { background: var(--hover); }
+.outline-row-card:has(> .active, > .row:hover, > [data-group-range]) { background: var(--hover); }
+.outline-group-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }

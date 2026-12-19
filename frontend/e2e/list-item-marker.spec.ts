@@ -36,6 +36,7 @@ test("changes and resets one native list marker without changing text, links, ne
   const select=async(i:number,itemIndex:number)=>{
     const path=`page:${home?.id}/${i}`;
     const row=outline.locator(`[data-outline-path="${path}"]`);
+    await expect(row).toBeVisible(); // The deferred Structure pane must mount before the optional disclosure query.
     const disclosure=row.locator("xpath=../..").getByRole("button",{name:/^Expand /});
     if(await disclosure.count()) await disclosure.press("Enter");
     await outline.locator(`[data-outline-path="${path}/${itemIndex}"]`).press("Enter");

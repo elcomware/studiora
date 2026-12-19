@@ -3,7 +3,8 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { DNode, Doc } from "./doc";
 import { describeStructureNode } from "./structureDescription";
 import { Icon } from "./icons";
-import { matchingOutlinePaths, NodeOutline, normalizeOutlineSearch, OutlineSearch } from "./Outline";
+import { normalizeOutlineSearch, OutlineSearch } from "./Outline";
+import NodeOutline, { matchingOutlinePaths } from "./NodeOutline";
 import "./structure-tool.css";
 
 type StructureToolProps = {
