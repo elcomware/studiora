@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
-import type { Doc } from "../src/studio/doc";
+import type { Doc, DNode } from "../src/studio/doc";
 
 test("left-click selects and right-click opens block actions, without reloading", async ({ page }) => {
   await page.goto("/");
@@ -257,10 +257,27 @@ test("empty canvas section suggests legal content without writing until chosen",
   await expect(filledChoices.getByRole("button").first()).toHaveText("Titre");
   await page.keyboard.press("Escape");
   await expect(filledFrench).toBeFocused();
+  await filledFrench.press("Enter");
+  const savedBeforeList = (await call("LoadWorkspace", project)).design;
+  const filledSearch = filledChoices.getByRole("searchbox", { name: "Rechercher un élément" });
+  await filledSearch.fill("liste de definitions");
+  const definition = filledChoices.getByRole("button", { name: "Liste de définitions", exact: true });
+  await expect(definition).toBeVisible();
+  expect((await call("LoadWorkspace", project)).design).toEqual(savedBeforeList);
+  await filledSearch.press("Enter");
+  await expect(box.locator("h2 + dl dt")).toHaveCount(1);
+  await expect(box.locator("dl dd")).toHaveCount(1);
+  await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  const stored = (await call("LoadWorkspace", project)).design.pages[0].nodes[0].children as DNode[];
+  expect(stored.map(node => node.type)).toEqual(["heading", "description-list"]);
+  await page.reload();
+  await expect(box.locator("h2 + dl dd")).toHaveCount(1);
   const result = await call("ExportAs", project, "html");
   expect(result.artifacts).toHaveLength(1);
   await page.goto("/__e2e__/fill-an-empty-box/");
   await expect(page.locator("#empty-box").getByRole("heading")).toHaveCount(1);
+  await expect(page.locator("#empty-box h2 + dl dt")).toHaveCount(1);
+  await expect(page.locator("#empty-box h2 + dl dd")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Add content to empty container|Ajouter du contenu au conteneur vide|Add inside this container|Ajouter dans ce conteneur/ })).toHaveCount(0);
 });
 
