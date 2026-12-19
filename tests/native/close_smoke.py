@@ -428,10 +428,15 @@ def expanded_hard_stop(app, binary, log, project, baseline):
     sleep(.15)
     click_at_visible_bounds(app.pid, "Colour of the selected words", BUTTONS)
     click_at_visible_bounds(app.pid, "Custom colour: Colour of the selected words", BUTTONS)
-    wait(lambda n: n.name == "Hex code" and n.getState().contains(pyatspi.STATE_FOCUSED),
-         "focused colour hex field")
+    # The nested picker can be visible before Xvfb/AT-SPI reports the
+    # browser's scheduled autofocus. Exercise the field as a pointer user.
+    click_at_visible_bounds(app.pid, "Hex code", {"entry", "text"})
+    wait(lambda n: n.name == "Hex code" and visible(n)
+                    and n.getState().contains(pyatspi.STATE_FOCUSED), "focused colour hex field")
     send("key", "--clearmodifiers", "ctrl+a")
     send("type", "--clearmodifiers", "--delay", "0", ink["value"])
+    wait(lambda n: n.name == "Hex code" and visible(n) and editor_value(n) == ink["value"],
+         "exact typed colour hex value")
     send("key", "--clearmodifiers", "Return")
     wait_record(recover, ink_rich, [ink])
     if project.read_bytes() != original:
