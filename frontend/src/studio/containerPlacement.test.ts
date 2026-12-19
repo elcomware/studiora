@@ -1,6 +1,7 @@
 import starter from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it } from "vitest";
-import { containerPlacement, insertContainer } from "./containerPlacement";
+import { containerPlacement } from "./containerPlacement";
+import { insertContainer } from "./containerInsertion";
 import { getNode, type Doc } from "./doc";
 
 const doc: Doc = {
