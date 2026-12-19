@@ -363,7 +363,7 @@ assert.match(postID, /^\d+$/);
       }
     };
     const assertNativeSteps = async (last) => {
-      const list=visitor.locator("ol#fresh-steps-list.wp-block-list.studiora-steps-circle");
+      const list=visitor.locator("ol#fresh-steps-list.wp-block-list.studiora-steps-circle.studiora-steps-horizontal");
       await list.waitFor({state:"visible"});
       const checked=await list.evaluate(el=>{
         const rows=[...el.children];
@@ -372,6 +372,18 @@ assert.match(postID, /^\d+$/);
           firstLine:getComputedStyle(rows[0],"::after").content};
       });
       assert.deepEqual(checked,{start:"9",reversed:true,body:["Native step nine","Read the native step eight",last],lastLine:"none",firstLine:'""'});
+      const previous=visitor.viewportSize();
+      try {
+        for (const [width, vertical] of [[390,true],[1440,false]]) {
+          await visitor.setViewportSize({width,height:1000});
+          assert.equal(await list.evaluate(el=>{
+            const [first,second]=el.children;
+            return second.getBoundingClientRect().top > first.getBoundingClientRect().top+4;
+          }),vertical,`Unexpected Steps layout at ${width}px`);
+        }
+      } finally {
+        if (previous) await visitor.setViewportSize(previous);
+      }
     };
     const assertNativeDescriptions = async (last) => {
       const list=visitor.locator("#fresh-description-list.wp-block-group");
@@ -700,6 +712,7 @@ assert.match(postID, /^\d+$/);
       const stepItems=nativeSteps?.innerBlocks ?? [];
       if(!nativeSteps?.isValid || !nativeSteps.attributes.ordered || !nativeSteps.attributes.reversed ||
          nativeSteps.attributes.start !== 9 || !nativeSteps.attributes.className?.includes("studiora-steps-circle") ||
+         !nativeSteps.attributes.className?.includes("studiora-steps-horizontal") ||
          stepItems.length !== 3 || !stepItems.every(step=>step.name==="core/list-item" && step.isValid) ||
          !html(stepItems[1].attributes.content).includes("#fresh-steps-list")){
         throw Error("The styled steps must remain an editable native reversed ordered list");
@@ -1040,6 +1053,7 @@ assert.match(postID, /^\d+$/);
           const a=steps?.innerBlocks ?? [];
           return {valid:Boolean(steps?.isValid && steps.attributes.ordered && steps.attributes.reversed &&
             steps.attributes.start===9 && steps.attributes.className?.includes("studiora-steps-circle") &&
+            steps.attributes.className?.includes("studiora-steps-horizontal") &&
             a.length===3 && a.every(b=>b.name==="core/list-item" && b.isValid) &&
             html(a[1]?.attributes.content).includes("#fresh-steps-list")), last:html(a[2]?.attributes.content)};
         })(),

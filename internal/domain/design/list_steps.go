@@ -1,5 +1,10 @@
 package design
 
+// WantsHorizontalSteps includes a saved preference dormant in a different list mode.
+func (n Node) WantsHorizontalSteps() bool {
+	return n.Type == NodeList && n.Prop("stepLayout") == "horizontal"
+}
+
 func (n Node) StepListPreference() string {
 	if n.Type != NodeList {
 		return ""
@@ -40,4 +45,11 @@ func (n Node) ActiveListColumns() int {
 func (d Document) UsesStepLists() bool {
 	return d.Schema >= StepListSchemaVersion &&
 		d.anyDesignNode(func(n Node) bool { return n.StepListStyle() != "" }, false)
+}
+
+// UsesHorizontalSteps controls inclusion of the optional presentation rules;
+// publishing a file never adds the preference to lists that do not opt in.
+func (d Document) UsesHorizontalSteps() bool {
+	return d.Schema >= HorizontalStepSchemaVersion &&
+		d.anyDesignNode(func(n Node) bool { return n.WantsHorizontalSteps() && n.StepListStyle() != "" }, false)
 }

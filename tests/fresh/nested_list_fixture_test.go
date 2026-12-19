@@ -119,7 +119,7 @@ func descriptionListFixture() design.Node {
 }
 
 func stepTimelineFixture() design.Node {
-	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-steps-list", "ordered": "true", "reversed": "true", "start": "9", "listSteps": "circle", "listColumns": "2"},
+	return design.Node{Type: design.NodeList, Props: map[string]string{"anchor": "fresh-steps-list", "ordered": "true", "reversed": "true", "start": "9", "listSteps": "circle", "stepLayout": "horizontal", "listColumns": "2"},
 		Children: []design.Node{
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Native step nine"}},
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Read the native step eight", "rich": `Read the <a href="#fresh-steps-list">native step eight</a>`}},

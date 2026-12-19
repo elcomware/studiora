@@ -148,6 +148,7 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/list-columns/", serveStaticFixtureExport(parent, "balanced-native-lists", "/__e2e__/list-columns", ""))
 	mux.HandleFunc("/__e2e__/rtl-list/", serveStaticFixtureExport(parent, "rtl-native-list", "/__e2e__/rtl-list", ""))
 	mux.HandleFunc("/__e2e__/step-width/", serveStaticFixtureExport(parent, "step-width-proof", "/__e2e__/step-width", ""))
+	mux.HandleFunc("/__e2e__/horizontal-steps/", serveStaticFixtureExport(parent, "horizontal-steps-choice", "/__e2e__/horizontal-steps", ""))
 	mux.HandleFunc("/__e2e__/connected-steps/", serveStaticFixtureExport(parent, "connected-steps-section", "/__e2e__/connected-steps", ""))
 	mux.HandleFunc("/__e2e__/converted-list/", serveStaticFixtureExport(parent, "selected-list-conversion-proof", "/__e2e__/converted-list", ""))
 	mux.HandleFunc("/__e2e__/sorted-list/", serveStaticFixtureExport(parent, "native-list-order-proof", "/__e2e__/sorted-list", ""))

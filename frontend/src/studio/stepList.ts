@@ -17,3 +17,10 @@ export function updateStepList(doc: Doc, path: string, snapshot: DNode, value: s
       !stepListKinds.some(k => k === value) || (value !== "" && stepListControl(node) !== "active")) return doc;
   return setProp(doc, path, "listSteps", value);
 }
+
+export function updateStepLayout(doc: Doc, path: string, snapshot: DNode, value: string): Doc {
+  const node = getNode(doc, path);
+  if (node !== snapshot || node.type !== "list" || (node.props?.stepLayout ?? "") === value ||
+      (value !== "" && (value !== "horizontal" || !stepListStyle(node)))) return doc;
+  return setProp(doc, path, "stepLayout", value);
+}

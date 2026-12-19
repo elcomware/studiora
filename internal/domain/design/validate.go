@@ -367,6 +367,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if n.HasPhotoLabelPreference() && v.doc.Schema < PhotoLabelSchemaVersion {
 		v.add(path, "photo label requires schema %d", PhotoLabelSchemaVersion)
 	}
+	if n.WantsHorizontalSteps() && v.doc.Schema < HorizontalStepSchemaVersion {
+		v.add(path, "horizontal step layout requires schema %d", HorizontalStepSchemaVersion)
+	}
 	if n.StepListPreference() != "" && v.doc.Schema < StepListSchemaVersion {
 		v.add(path, "step style requires schema %d", StepListSchemaVersion)
 	}
