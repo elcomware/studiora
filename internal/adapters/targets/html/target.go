@@ -634,7 +634,12 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			width = styleAttr([]string{"width:" + w})
 		}
 		if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
-			r.w("<figure%s%s>", classAttr("studiora-image-figure", sc), m)
+			if label := stylecss.PhotoLabelClass(n); label != "" {
+				r.w("<figure%s%s%s>", classAttr("studiora-image-figure", sc, label), m, width)
+				width = ""
+			} else {
+				r.w("<figure%s%s>", classAttr("studiora-image-figure", sc), m)
+			}
 			r.w("<img src=\"%s\" alt=\"%s\"%s%s>", esc(src), esc(n.Prop("alt")), width, attrs)
 			r.w("<figcaption>%s</figcaption></figure>", esc(caption))
 		} else {

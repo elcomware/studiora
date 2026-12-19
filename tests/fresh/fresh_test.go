@@ -355,7 +355,7 @@ func portableContent(d *design.Document) []string {
 		design.Node{Type: design.NodeList, Props: map[string]string{"marker": "check"}, Children: []design.Node{
 			{Type: design.NodeListItem, Props: map[string]string{"text": "Native marked list item"}},
 		}},
-		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset", "caption": "Harbour at sunrise"}},
+		design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/studiora-fixture.png", "alt": "Imported test asset", "caption": "Harbour at sunrise", "captionPlacement": "overlay", "captionTone": "blue"}},
 		design.Node{Type: design.NodeDetails, Props: map[string]string{"summary": "Delivery information"}, Children: []design.Node{
 			{Type: design.NodeParagraph, Props: map[string]string{"text": "Ships in two days."}},
 		}},

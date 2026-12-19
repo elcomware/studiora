@@ -11,6 +11,14 @@ assert.match(postID, /^\d+$/);
   const browser = await chromium.launch({ executablePath: process.env.STUDIORA_E2E_CHROMIUM });
   try {
     const visitor = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const assertPhotoLabel = async (caption) => {
+      const label = visitor.locator("figure.studiora-photo-label.photo-label-blue").filter({
+        has: visitor.getByRole("img", { name: "Imported test asset", exact: true }),
+      }).locator("figcaption");
+      await label.waitFor({state:"visible"});
+      assert.equal((await label.textContent()).trim(), caption);
+      assert.equal(await label.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(39, 59, 117)");
+    };
     const assertMarkerAppearance = async () => {
       const item = visitor.locator("#fresh-nested-list > li").first();
       await item.waitFor({ state: "visible" });
@@ -460,6 +468,7 @@ assert.match(postID, /^\d+$/);
     await visitor.goto(new URL("/", baseURL).href);
     await assertBillingChoice("100 €");
     await assertNativeGalleryViewer("Gallery pier");
+    await assertPhotoLabel("Harbour at sunrise");
     const scriptless = await browser.newPage({ javaScriptEnabled: false });
     try {
       await scriptless.goto(new URL("/", baseURL).href);
@@ -611,7 +620,7 @@ assert.match(postID, /^\d+$/);
       const validPreset = Boolean(preset?.isValid && lead?.isValid && content?.isValid &&
         presetTitle?.isValid && question?.isValid && answer?.isValid && extra?.isValid &&
         preset.attributes.className?.includes("section-frame-editorial"));
-      if (!image?.isValid || !details?.isValid || !nested?.isValid || !section?.isValid ||
+      if (!image?.isValid || !image.attributes.className?.split(/\s+/).includes("photo-label-blue") || !details?.isValid || !nested?.isValid || !section?.isValid ||
           !media?.isValid || !copy?.isValid || !arrangedImage?.isValid || !arrangedTitle?.isValid || !validPreset || !validHero) {
         throw Error("Imported native block validation failed: " + JSON.stringify({
           image: !!image?.isValid, details: !!details?.isValid, imageText: !!section?.isValid,
@@ -969,7 +978,7 @@ assert.match(postID, /^\d+$/);
         preset.attributes.className?.includes("section-frame-editorial"));
       const html = (value) => value?.toHTMLString?.() ?? String(value);
       return {
-        valid: Boolean(image?.isValid && details?.isValid && nested?.isValid &&
+        valid: Boolean(image?.isValid && image.attributes.className?.split(/\s+/).includes("photo-label-blue") && details?.isValid && nested?.isValid &&
           section?.isValid && media?.isValid && copy?.isValid && arrangedImage?.isValid && arrangedTitle?.isValid && validPreset && validHero),
         caption: html(image?.attributes.caption), body: html(nested?.attributes.content),
         arrangedCaption: html(arrangedImage?.attributes.caption), arrangedTitle: html(arrangedTitle?.attributes.content),
@@ -1170,6 +1179,7 @@ assert.match(postID, /^\d+$/);
     await visitor.reload();
     await assertBillingChoice("110 €");
     await assertNativeGalleryViewer("Edited gallery pier");
+    await assertPhotoLabel("Harbour after sunset");
     console.log("Stock WordPress kept native Gallery keyboard navigation and focus after Image edits, save, and reopen.");
     console.log("Stock WordPress kept keyboard billing choices, both scriptless and printed periods, and the changed native Table price after editor save and reopen.");
     await assertMarkerAppearance();

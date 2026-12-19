@@ -20,7 +20,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Exercise expanded commands here; the responsive ribbon suite covers popup access.
   await page.setViewportSize({ width: 2400, height: 900 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Build sites, themes and plugins visually" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start building", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Restaurant/ })).toBeVisible();
 
   // New project is one decision screen; changing starters shows one real preview.
   await page.getByRole("button", { name: "New project" }).first().click();

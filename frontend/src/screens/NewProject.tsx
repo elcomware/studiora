@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Desktop, errorMessage, type KindOption, type StarterInfo, type TargetInfo } from "../api";
 import { shell } from "../shell";
@@ -12,9 +12,21 @@ type Destination = { key: string; dir: string; error?: string };
 
 const kindIcon: Record<Kind, IconName> = { site: "page", theme: "template", plugin: "part" };
 
-export default function NewProject({ onCancel, onCreated }: { onCancel: () => void; onCreated: (dir: string) => void }) {
-  const { text } = useText();
-  const [draft, setDraft] = useState(initialWizard);
+function SetupHelp({ label, children }: { label: string; children: ReactNode }) {
+  return <details className="setup-help">
+    <summary aria-label={label}><Icon name="help" size={17} /></summary>
+    <div>{children}</div>
+  </details>;
+}
+
+export default function NewProject({ onCancel, onCreated, startingStarter }: {
+  onCancel: () => void;
+  onCreated: (dir: string) => void;
+  startingStarter?: string;
+}) {
+  const { text, locale } = useText();
+  const french = locale === "fr";
+  const [draft, setDraft] = useState(() => ({ ...initialWizard, starterId: startingStarter ?? initialWizard.starterId }));
   const [catalog, setCatalog] = useState<Catalog>();
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
@@ -96,7 +108,7 @@ export default function NewProject({ onCancel, onCreated }: { onCancel: () => vo
         <span className="setup-mark" aria-hidden="true"><Icon name="new" size={22} /></span>
         <div>
           <h1 id="project-setup-title">{text("project.new")}</h1>
-          <p>{text("wizard.intro")}</p>
+          <p>{french ? "Nommez le projet et choisissez son emplacement." : "Name your project and choose where to save it."}</p>
         </div>
       </header>
 
@@ -123,7 +135,6 @@ export default function NewProject({ onCancel, onCreated }: { onCancel: () => vo
                   </label>;
                 })}
               </div>
-              {scope?.id && <p className="setup-hint">{text(`project.kind.${scope.id}Help`)}</p>}
             </fieldset>
 
             <div className="field">
@@ -137,11 +148,15 @@ export default function NewProject({ onCancel, onCreated }: { onCancel: () => vo
 
             <div className="field">
               {catalog.browser ? <>
-                <label htmlFor="setup-folder">{text("wizard.serverFolder")}</label>
+                <div className="setup-field-label">
+                  <label htmlFor="setup-folder">{text("wizard.serverFolder")}</label>
+                  <SetupHelp label={french ? "Aide sur le dossier du projet" : "Help with the project folder"}>
+                    {text("wizard.serverFolderHelp")}
+                  </SetupHelp>
+                </div>
                 <input id="setup-folder" value={draft.parentDir} spellCheck={false} disabled={busy || !!created}
-                  placeholder="/home/you/Sites" aria-describedby="setup-folder-help"
+                  placeholder="/home/you/Sites"
                   onChange={(event) => { setDraft((current) => ({ ...current, parentDir: event.target.value })); setError(""); }} />
-                <small id="setup-folder-help" className="setup-hint">{text("wizard.serverFolderHelp")}</small>
               </> : <>
                 <span>{text("wizard.step.folder")}</span>
                 <div className="setup-native-folder">
@@ -150,32 +165,37 @@ export default function NewProject({ onCancel, onCreated }: { onCancel: () => vo
                   </button>
                   <span>{parentDir || text("wizard.noFolder")}</span>
                 </div>
-                <small className="setup-hint">{text("wizard.nativeFolderHelp")}</small>
+
               </>}
             </div>
 
-            <details className="setup-options">
+            <details className="setup-options" open={startingStarter ? true : undefined}>
               <summary><span>{text("wizard.options")}</span>
                 <small>{[target?.name, starter?.name].filter(Boolean).join(" · ")}</small>
               </summary>
               <div className="setup-option-fields">
                 <div className="field">
-                  <label htmlFor="setup-target">{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</label>
-                  <select id="setup-target" value={targetId} aria-describedby="setup-target-help" disabled={busy || !!created}
+                  <div className="setup-field-label">
+                    <label htmlFor="setup-target">{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</label>
+                    <SetupHelp label={french ? "Aide sur la plateforme" : "Help with the platform"}>
+                      {text(scope?.portable ? "wizard.whyCMS" : "wizard.whyPluginCMS")}
+                    </SetupHelp>
+                  </div>
+                  <select id="setup-target" value={targetId} disabled={busy || !!created}
                     onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))}>
                     {forKind.map((item) => <option key={item.id} value={item.id} disabled={item.status !== "available"}>
                       {item.status === "available" ? item.name : `${item.name} · ${text("wizard.planned", { milestone: item.milestone ?? "" })}`}
                     </option>)}
                   </select>
-                  <small id="setup-target-help" className="setup-hint">{text(scope?.portable ? "wizard.whyCMS" : "wizard.whyPluginCMS")}</small>
+
                 </div>
                 <div className="field">
                   <label htmlFor="setup-starter">{text("wizard.step.starter")}</label>
-                  <select id="setup-starter" value={starterId} aria-describedby="setup-starter-help" disabled={!fitting.length || busy || !!created}
+                  <select id="setup-starter" value={starterId} disabled={!fitting.length || busy || !!created}
                     onChange={(event) => setDraft((current) => ({ ...current, starterId: event.target.value }))}>
                     {fitting.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
-                  <small id="setup-starter-help" className="setup-hint">{starter?.description || text("wizard.noStarter")}</small>
+                  {!starter && <small className="setup-hint">{text("wizard.noStarter")}</small>}
                 </div>
               </div>
             </details>
@@ -201,15 +221,14 @@ export default function NewProject({ onCancel, onCreated }: { onCancel: () => vo
                     text("wizard.findingFolder") : text("wizard.destinationPending")}</dd>
               </div>
             </dl>
+            <footer className="setup-actions">
+              <button type="button" onClick={onCancel} disabled={busy}>{text("common.cancel")}</button>
+              <button type="submit" className="primary" disabled={busy || picking || (!valid && !created)}>
+                {text(busy ? (created ? "wizard.opening" : "wizard.creating") : created ? "wizard.openAgain" : "wizard.createAndOpen")}
+              </button>
+            </footer>
           </aside>
         </div>
-
-        <footer className="setup-actions">
-          <button type="button" onClick={onCancel} disabled={busy}>{text("common.cancel")}</button>
-          <button type="submit" className="primary" disabled={busy || picking || (!valid && !created)}>
-            {text(busy ? (created ? "wizard.opening" : "wizard.creating") : created ? "wizard.openAgain" : "wizard.createAndOpen")}
-          </button>
-        </footer>
       </form>}
     </section>
   );

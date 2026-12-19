@@ -94,3 +94,31 @@ test("loads project screens on demand without blocking the project shell", async
     expect([wizardRequests, panelRequests]).toEqual([1, 1]);
   } finally { releaseWizard(); releasePanel(); }
 });
+
+test("starts from a real starter preview and keeps the create action next to the project details", async ({ page }) => {
+  await page.setViewportSize({ width: 1380, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "New project", exact: true })).toHaveCount(1);
+  const starters = page.getByRole("region", { name: "Start with a layout" });
+  const restaurant = starters.getByRole("button", { name: "Use Restaurant starter", exact: true });
+  await expect(restaurant).toBeVisible();
+  const preview = starters.getByRole("article", { name: "Restaurant" }).frameLocator("iframe");
+  await expect(preview.getByText("Juniper Table", { exact: true }).first()).toBeVisible();
+  await restaurant.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Project name", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Starting point", { exact: true })).toHaveValue("restaurant");
+  const summary = page.getByRole("complementary", { name: "Project summary" });
+  await expect(summary.getByText("Restaurant", { exact: true }).first()).toBeVisible();
+  await expect(summary.getByRole("button", { name: "Create and open editor" })).toBeDisabled();
+
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByLabel("Project name", { exact: true }).fill("Restaurant from the launcher");
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+  await expect(summary.getByText(/restaurant-from-the-launcher/)).toBeVisible();
+  await summary.getByRole("button", { name: "Create and open editor" }).click();
+  await expect(page).toHaveURL(/studio=.*restaurant-from-the-launcher/);
+  await expect(page.frameLocator("iframe.canvas").getByText("Juniper Table", { exact: true }).first()).toBeVisible();
+});

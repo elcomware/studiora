@@ -1,0 +1,18 @@
+.launcher-welcome { max-inline-size: 67rem; margin-inline: auto; }
+.launcher-welcome > header { padding-block: 0 22px; border-block-end: 1px solid var(--line); }
+.launcher-welcome h1 { margin: 0; font-size: clamp(25px, 3vw, 36px); letter-spacing: -.028em; font-weight: 650; }
+.launcher-welcome header p { max-inline-size: 56ch; margin: 6px 0 0; color: var(--muted); line-height: 1.55; }
+.launcher-starters { margin-block-start: 22px; }
+.launcher-starters h2 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
+.launcher-starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.launcher-starter { position: relative; min-inline-size: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.launcher-starter-preview { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--hover); border-block-end: 1px solid var(--line); }
+.launcher-starter-preview iframe { position: absolute; inset: 0 auto auto 0; width: 266.6667%; height: 266.6667%; transform: scale(.375); transform-origin: top left; border: 0; pointer-events: none; }
+.launcher-starter-copy { padding: 10px 12px 12px; }
+.launcher-starter-copy button { display: flex; align-items: center; justify-content: space-between; gap: 8px; inline-size: 100%; padding: 0; border: 0; text-align: start; font-size: 15px; font-weight: 650; }
+.launcher-starter-copy button::after { content: ""; position: absolute; inset: 0; }
+.launcher-starter-copy button:focus-visible { outline: 0; }
+.launcher-starter:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.launcher-starter:has(button:hover) { border-color: var(--accent); }
+.launcher-starter-copy button:hover { color: var(--accent); background: transparent; }
+.launcher-starter-copy p { margin: 3px 0 0; color: var(--muted); }

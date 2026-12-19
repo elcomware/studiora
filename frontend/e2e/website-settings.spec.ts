@@ -30,6 +30,22 @@ test("website settings panes keep one dialog size and deep links focus compact a
   await dialog.getByLabel("Public website address").fill("https://example.test/");
   await expect(dialog.getByText("All changes saved")).toBeVisible();
   expect(await dialog.boundingBox()).toEqual(original);
+  await tabs.getByRole("tab", { name: "Storefront", exact: true }).click();
+  const catalog = dialog.getByLabel("Shop catalog layout", { exact: true });
+  const product = dialog.getByLabel("Product page layout", { exact: true });
+  expect((await catalog.boundingBox())!.y).toBe((await product.boundingBox())!.y);
+  const storefrontCopy = dialog.getByText(/Choose a template for each store view/);
+  await expect(storefrontCopy).toBeHidden();
+  const storefrontHelp = dialog.getByRole("button", { name: "Storefront layout help", exact: true });
+  await storefrontHelp.press("Enter");
+  await expect(storefrontCopy).toBeVisible();
+  await storefrontHelp.press("Escape");
+  await expect(storefrontCopy).toBeHidden();
+  const fieldsHelp = dialog.getByRole("button", { name: "Product fields help", exact: true });
+  await fieldsHelp.click();
+  await expect(dialog.getByText(/These fields appear in this order/)).toBeVisible();
+  await fieldsHelp.press("Escape");
+  await tabs.getByRole("tab", { name: "Search and sharing" }).click();
 
   await page.setViewportSize({ width: 390, height: 490 });
   const mobile = await dialog.boundingBox();

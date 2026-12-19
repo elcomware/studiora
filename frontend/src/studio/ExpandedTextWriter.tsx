@@ -25,7 +25,7 @@ export function ExpandedTextWriter(props: {
   const cancel = () => { journal.finish("cancel"); props.onClose(); };
   const invalid = props.required && !draft.text.trim();
   return (
-    <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="gallery" stable
+    <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="standard"
       focusId={id} onClose={cancel}
       status={props.closeNotice || props.closeBlocked ? <span role="alert">{props.closeNotice || text("writing.applyBeforeClosing")}</span> :
         invalid ? <span role="status">{text("writing.textRequired")}</span> :

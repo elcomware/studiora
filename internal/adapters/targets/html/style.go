@@ -300,6 +300,7 @@ body > :not(.skip-link) + *,
 	}
 	b.WriteString(stylecss.BackgroundVideoCSS)
 	b.WriteString(stylecss.ImageTextCSS(d))
+	b.WriteString(stylecss.PhotoLabelCSS(d))
 	b.WriteString(stylecss.SectionCSS(d))
 	if consent.Uses(d) || consent.UsesRatio(d) {
 		b.WriteString(consent.CSS)

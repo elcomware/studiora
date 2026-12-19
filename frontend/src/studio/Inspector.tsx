@@ -154,6 +154,7 @@ export default function NodeInspector(props: {
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
     !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
+    !(field.key === "captionTone" && node.props?.captionPlacement !== "overlay") &&
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
   const gridSize = gridSizeOf(node);
