@@ -164,3 +164,55 @@ test("physical clicks select every neighboring block on a dense canvas without o
   await picker.getByRole("button", { name: "Close", exact: true }).click();
   await expect(canvas.locator("#tight-line")).toHaveAttribute("data-studiora-selected", "");
 });
+
+test("empty canvas section suggests legal content without writing until chosen", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  await createProject(page, "Fill an empty box");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: args });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { design }: { design: Doc } = await call("LoadWorkspace", project);
+  design.pages![0].nodes = [{ type: "group", props: { tag: "section", anchor: "empty-box", minHeight: "5rem" } }];
+  expect((await call("SaveDesign", project, design)).saved).toBe(true);
+  const before = (await call("LoadWorkspace", project)).design;
+  await page.reload();
+  const box = page.frameLocator("iframe.canvas").locator("#empty-box");
+  await box.click();
+  const add = page.getByRole("button", { name: "Add content to empty container" });
+  await expect(add).toBeVisible();
+  await add.focus();
+  await add.press("Enter");
+  const choices = page.getByRole("group", { name: "Add content to empty container" });
+  await expect(choices.getByRole("button", { name: "Heading" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  expect((await call("LoadWorkspace", project)).design).toEqual(before);
+  await add.press("Enter");
+  await choices.getByRole("button", { name: "Heading" }).click();
+  await expect(box.getByRole("heading")).toHaveCount(1);
+  await expect(add).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(box.getByRole("heading")).toHaveCount(0);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Preferences/ }).click();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("dialog", { name: "Préférences", exact: true }).getByRole("button", { name: "Fermer", exact: true }).click();
+  await box.click();
+  const addFrench = page.getByRole("button", { name: "Ajouter du contenu au conteneur vide", exact: true });
+  await addFrench.press("Enter");
+  await page.getByRole("group", { name: "Ajouter du contenu au conteneur vide" }).getByRole("button", { name: "Titre", exact: true }).click();
+  await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  await page.reload();
+  await expect(box.getByRole("heading")).toHaveCount(1);
+  const result = await call("ExportAs", project, "html");
+  expect(result.artifacts).toHaveLength(1);
+  await page.goto("/__e2e__/fill-an-empty-box/");
+  await expect(page.locator("#empty-box").getByRole("heading")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Add content to empty container|Ajouter du contenu au conteneur vide/ })).toHaveCount(0);
+});

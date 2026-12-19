@@ -1565,6 +1565,7 @@ export function Studio(props: StudioProps) {
                 textCommand={canvasText}
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
+                onInsertEmpty={edit}
                 onAddAt={(anchor) => setTool({ panel: "containers", anchor })}
                 onAddColumn={addColumnAt}
                 onAddRow={addRowAt}
