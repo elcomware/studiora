@@ -229,6 +229,7 @@ const captions: Record<string, string> = {
   "Below the photo": "Sous la photo",
   "On the photo": "Sur la photo",
   "Label background": "Fond de la légende",
+  "Custom colour": "Couleur personnalisée",
   "Dark label": "Fond sombre",
   "Light label": "Fond clair",
   "Blue label": "Fond bleu",

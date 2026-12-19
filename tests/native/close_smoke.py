@@ -389,6 +389,8 @@ def expanded_hard_stop(app, binary, log, project, baseline):
     private = Path(os.environ["XDG_CONFIG_HOME"]) / "studiora" / "writer-recovery"
     canceled = "Canceled private writer checkpoint must not reappear"
     recover = "Native hard-stop checkpoint stays private until explicit Save"
+    ink = {"slug": "custom-285179", "name": "#285179", "value": "#285179"}
+    ink_rich = f'<span data-color="{ink["slug"]}">{recover}</span>'
 
     def records(plain):
         found = []
@@ -401,11 +403,11 @@ def expanded_hard_stop(app, binary, log, project, baseline):
                 found.append((path, item))
         return found
 
-    def wait_record(plain, rich=None):
+    def wait_record(plain, rich=None, colours=None):
         end = monotonic() + 16
         while monotonic() < end:
             for path, item in records(plain):
-                if rich is None or item.get("rich") == rich:
+                if (rich is None or item.get("rich") == rich) and (colours is None or item.get("colours") == colours):
                     if (path.stat().st_mode & 0o777) != 0o600:
                         raise AssertionError("Native checkpoint was not owner-only")
                     return
@@ -424,14 +426,20 @@ def expanded_hard_stop(app, binary, log, project, baseline):
     type_expanded_heading(recover)
     send("key", "--clearmodifiers", "ctrl+a")
     sleep(.15)
-    click_at_visible_bounds(app.pid, "Bold", BUTTONS | {"toggle button"})
-    wait_record(recover, f"<strong>{recover}</strong>")
+    click_at_visible_bounds(app.pid, "Colour of the selected words", BUTTONS)
+    click_at_visible_bounds(app.pid, "Custom colour: Colour of the selected words", BUTTONS)
+    wait(lambda n: n.name == "Hex code" and n.getState().contains(pyatspi.STATE_FOCUSED),
+         "focused colour hex field")
+    send("key", "--clearmodifiers", "ctrl+a")
+    send("type", "--clearmodifiers", "--delay", "0", ink["value"])
+    send("key", "--clearmodifiers", "Return")
+    wait_record(recover, ink_rich, [ink])
     if project.read_bytes() != original:
         raise AssertionError("Native checkpoint wrote the primary design")
     app.kill()
     if app.wait(timeout=8) != -signal.SIGKILL:
         raise AssertionError("The disposable GUI fixture did not terminate abruptly")
-    print("Hard stop preserved a private plain and bold checkpoint; Cancel removed its own copy.", flush=True)
+    print("Hard stop preserved the precise text colour privately; Cancel removed its own copy.", flush=True)
 
     reopened = subprocess.Popen([binary], stdout=log, stderr=log)
     try:
@@ -452,9 +460,9 @@ def expanded_hard_stop(app, binary, log, project, baseline):
         while monotonic() < end:
             saved = json.loads(project.read_text())
             if (saved["revision"] > baseline["revision"] and any(
-                props.get("text") == recover and props.get("rich") == f"<strong>{recover}</strong>"
+                props.get("text") == recover and props.get("rich") == ink_rich
                 for props in heading_values(saved)
-            ) and not records(recover)):
+            ) and ink in saved["tokens"]["colors"] and not records(recover)):
                 print("Native reopened the private checkpoint; only explicit Save committed and cleared it.", flush=True)
                 return
             sleep(.1)

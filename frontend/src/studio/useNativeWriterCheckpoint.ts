@@ -20,7 +20,9 @@ export function useNativeWriterCheckpoint(source: Source | undefined) {
       if (!mounted || !info.nativeWriter || info.browser) return;
       const driver = new NativeCheckpointDriver({
         begin: () => Writer.Begin(project, source.path, source.revision, source.node as Parameters<typeof Writer.Begin>[3]),
-        capture: (session, generation, words) => Writer.Capture(session, generation, words.text, words.rich),
+        capture: (session, generation, words) => words.colours?.length
+          ? Writer.CaptureColours(session, generation, words.text, words.rich, words.colours)
+          : Writer.Capture(session, generation, words.text, words.rich),
         list: async () => (await Writer.List(project)) ?? [],
         discard: (session, generation) => Writer.Discard(project, session, generation),
         finishApplied: (session, generation) => Writer.FinishApplied(project, session, generation),

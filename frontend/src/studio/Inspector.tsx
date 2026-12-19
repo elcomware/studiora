@@ -157,6 +157,7 @@ export default function NodeInspector(props: {
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
     !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
+    field.key !== "captionFixedBackground" &&
     !(field.key === "captionTone" && node.props?.captionPlacement !== "overlay") &&
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
@@ -184,7 +185,23 @@ export default function NodeInspector(props: {
   const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
     <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
       onCommit={(video, provider) => props.onChange(setProp(setProp(doc, path, "provider", provider), path, "video", video))} />
-  ) : f.key === "text" && richTypes.has(node.type) ? (
+  ) : f.key === "captionTone" ? (() => {
+    const tone = node.props?.captionTone ?? "";
+    const fixed = node.props?.captionFixedBackground ?? "";
+    const options = fixed ? { ...f, options: [...(f.options ?? []), { value: "custom", label: "Custom colour" }] } : f;
+    const setLabel = (key: string, value: string, clear = false) => {
+      const latest = props.latestDoc();
+      if (!latest || !sameNode(getNode(latest, path), node)) return;
+      const next = setProp(latest, path, key, value);
+      props.onChange(clear ? setProp(next, path, "captionFixedBackground", "") : next);
+    };
+    return <div key={f.key}>
+      <FieldControl doc={doc} field={options} value={fixed ? "custom" : tone}
+        onChange={value => { if (value !== "custom") setLabel("captionTone", value, true); }} />
+      <PrecisionColour label={caption(f.label)} value={fixed || (tone === "light" ? "#f6f5ef" : tone === "blue" ? "#273b75" : "#202733")}
+        onApply={hex => setLabel("captionFixedBackground", hex)} />
+    </div>;
+  })() : f.key === "text" && richTypes.has(node.type) ? (
     <div key={f.key} className="inspector-writing">
       <RichText
         key={`${path}:text`}

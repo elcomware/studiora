@@ -140,7 +140,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
 	NodeButton:           {Required: []string{"text"}, Props: []string{"text", "page", "url", "style"}, Allowed: map[string][]string{"style": {"", "fill", "outline"}}},
-	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
+	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay"}, Allowed: map[string][]string{

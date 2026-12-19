@@ -130,7 +130,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 23;
+export const maxReadableDesignSchema = 24;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;
@@ -1626,6 +1626,7 @@ export const specs: Spec[] = [
       { key: "captionTone", label: "Label background", kind: "select", options: [
         { value: "", label: "Dark label" }, { value: "light", label: "Light label" }, { value: "blue", label: "Blue label" },
       ] },
+      { key: "captionFixedBackground", label: "Label background", kind: "text" },
       length("width", "Width"),
     ],
     make: () => ({ type: "image", props: { src: "", alt: "" } }), // a source can be added after saving the draft
