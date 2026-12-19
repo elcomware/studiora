@@ -147,7 +147,6 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		if n.HasPhotoLabelPreference() {
 			found = max(found, PhotoLabelSchemaVersion)
 			return false
-			return true
 		}
 		if private && n.Type == NodeSeparator && n.Prop("dividerStyleRef") != "" {
 			found = max(found, SharedDividerStyleSchemaVersion)
