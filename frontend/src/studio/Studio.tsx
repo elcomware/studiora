@@ -1,3 +1,5 @@
+import type { GapInsertion } from "./sectionGap";
+import type { SectionWrite } from "./trayCommit";
 import type { PairPlan } from "./columnPairResize";
 import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
 import { changeListLevel, nudgeListItem } from "./listEditing";
@@ -176,7 +178,7 @@ export function Studio(props: StudioProps) {
   // postView shows a post template on the canvas with sample posts (S7).
   const [postView, setPostViewState] = useState<PostView>("");
   useEffect(() => setPostViewState(""), [pageId]);
-  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; insertAt?: (doc: Doc, node: DNode) => {doc: Doc; path: string} | null; dividerOriginal?: DNode; sectionFlow?: true; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
+  const [tool, setTool] = useState<{ panel: Panel | "containers" | "hero-patterns" | "template-gallery" | "section-library" | "divider-gallery" | "shapes"; insertAt?: GapInsertion; dividerOriginal?: DNode; sectionFlow?: true; section?: ReturnType<typeof sectionSelection>; focusId?: string; columnsOnly?: boolean; anchor?: string; menuId?: string; partId?: string; pageId?: string } | null>(null);
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
@@ -604,35 +606,25 @@ export function Studio(props: StudioProps) {
 
   const dismissTool = () => { if (!trayWriting.current) setTool(null); };
 
-  const commitSectionTray = async (original: Doc, proposal: Doc) => {
-    if (trayWriting.current) return "changed" as const;
+  const commitSectionTray = async (original: Doc, proposal: SectionWrite) => {
+    if (trayWriting.current || docRef.current !== original || expandedWriting.current) return "changed" as const;
     if (statusRef.current !== "saved") {
       if (statusRef.current === "dirty" || statusRef.current === "saving") requestSave();
       return "save-first" as const;
     }
-    if (docRef.current !== original || expandedWriting.current) return "changed" as const;
     trayWriting.current = true;
     setTrayBusy(true);
-    let liveError = "";
     try {
-      const { commitTrayPlan } = await import("./trayCommit");
-      const result = await commitTrayPlan(original, proposal, {
-        current: () => docRef.current,
-        write: async (draft) => {
-          const receipt = await Desktop.SaveDesign(props.dir, fromDoc(draft));
-          liveError = receipt.liveError ?? "";
-          return { ...receipt, design: toDoc(receipt.design), issues: receipt.issues ?? undefined };
-        },
-        read: async () => toDoc((await Desktop.LoadWorkspace(props.dir)).design),
-      });
+      const { writeSection } = await import("./trayCommit");
+      const result = await writeSection(props.dir, original, proposal, () => docRef.current);
       if (result.kind === "committed") {
         showRecovered(result.doc, original);
-        setSelected("");
+        setSelected(result.path ?? "");
         resetSave();
         setCloseNotice("");
-        setMessage(liveError);
+        setMessage("");
         setTool(null);
-      } else if (result.kind === "conflict") {
+      } else if (result.kind === "conflict" || result.hold) {
         holdDraft(true);
       }
       return result.kind;

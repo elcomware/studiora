@@ -61,6 +61,13 @@ export function ChooseFolder(title: string): $CancellablePromise<string> {
 }
 
 /**
+ * CommitLibrarySectionAtGap saves a library section at the requested revision and gap.
+ */
+export function CommitLibrarySectionAtGap(dir: string, id: string, pageID: string, index: number, revision: number): $CancellablePromise<$models.SaveOutcome> {
+    return $Call.ByID(2042710166, dir, id, pageID, index, revision);
+}
+
+/**
  * CompareVersion lists what changed from a kept version to the saved design.
  */
 export function CompareVersion(dir: string, id: string): $CancellablePromise<design$0.Change[] | null> {
@@ -201,6 +208,13 @@ export function OpenProject(dir: string): $CancellablePromise<projects$0.Summary
  */
 export function OpenStudio(dir: string): $CancellablePromise<projects$0.Summary> {
     return $Call.ByID(2961343918, dir);
+}
+
+/**
+ * OrdinaryLibrarySections lists the read-only inventory for a section gap.
+ */
+export function OrdinaryLibrarySections(): $CancellablePromise<studio$0.LibraryItem[] | null> {
+    return $Call.ByID(1283268369);
 }
 
 export function Preview(req: projects$0.CreateRequest): $CancellablePromise<$models.NewProjectPreview> {

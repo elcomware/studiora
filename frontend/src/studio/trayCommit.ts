@@ -1,3 +1,5 @@
+import { Desktop, fromDoc, toDoc, type Issue } from "../api";
+import type { GapInsertion } from "./sectionGap";
 import type { Doc } from "./doc";
 import { snapshotKey } from "./useAutosave";
 
@@ -49,4 +51,38 @@ export async function commitTrayPlan<Issue>(
   if (stored && matches(stored)) return { kind: "committed", doc: stored };
   if (stored && stored.revision > original.revision) return { kind: "conflict" };
   return { kind: "unverified" };
+}
+
+export type SectionWrite = Doc | { itemId: string; gap: GapInsertion };
+export type SectionWriteStatus = "save-first" | TrayCommitOutcome<Issue>["kind"];
+
+export async function writeSection(dir: string, original: Doc, proposal: SectionWrite, current: () => Doc | null):
+  Promise<TrayCommitOutcome<Issue> & { path?: string; hold?: true }> {
+  const adapt = (receipt: Awaited<ReturnType<typeof Desktop.SaveDesign>>) => {
+    return { ...receipt, design: toDoc(receipt.design), issues: receipt.issues ?? undefined };
+  };
+  if (!("itemId" in proposal)) {
+    const result = await commitTrayPlan(original, proposal, {
+      current,
+      write: async draft => adapt(await Desktop.SaveDesign(dir, fromDoc(draft))),
+      read: async () => toDoc((await Desktop.LoadWorkspace(dir)).design),
+    });
+    return result;
+  }
+  const uncertain = { kind: "unverified", hold: true } as const;
+  const { gap, itemId } = proposal;
+  if (current() !== original || !gap.valid(original)) return { kind: "changed" };
+  try {
+    const receipt = adapt(await Desktop.CommitLibrarySectionAtGap(dir, itemId, gap.pageId, gap.index, original.revision));
+    if (current() !== original) return uncertain;
+    if (receipt.conflict) return { kind: "conflict" };
+    if (!receipt.saved) return { kind: "rejected", issues: receipt.issues ?? [] };
+    const stored = receipt.design;
+    if (!stored || stored.revision !== original.revision + 1 || stored.schema < original.schema) return uncertain;
+    const section = stored.pages?.find(p => p.id === gap.pageId)?.nodes?.[gap.index];
+    const allowed = section && gap.plan(original, section);
+    if (!allowed || snapshotKey({ ...allowed.doc, schema: stored.schema }) !== snapshotKey(stored))
+      return uncertain;
+    return { kind: "committed", doc: stored, path: allowed.path };
+  } catch { return uncertain; }
 }
