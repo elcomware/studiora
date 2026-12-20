@@ -107,6 +107,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
       <header className="setup-heading">
         <span className="setup-mark" aria-hidden="true"><Icon name="new" size={22} /></span>
         <div>
+          <span className="desk-kicker">{french ? "CONFIGURATION" : "PROJECT SETUP"}</span>
           <h1 id="project-setup-title">{text("project.new")}</h1>
           <p>{french ? "Nommez le projet et choisissez son emplacement." : "Name your project and choose where to save it."}</p>
         </div>
@@ -169,9 +170,20 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
               </>}
             </div>
 
+            {fitting.length > 1 && <section className="setup-starter-section" aria-labelledby="setup-layouts">
+              <h2 id="setup-layouts">{french ? "Choisir une disposition" : "Choose a layout"}</h2>
+              <div className="setup-starter-grid">
+                {fitting.map((item) => <button type="button" key={item.id} aria-pressed={starterId === item.id}
+                  disabled={busy || !!created}
+                  onClick={() => setDraft((current) => ({ ...current, starterId: item.id }))}>
+                  <span className="setup-card-icon" aria-hidden="true"><Icon name={item.id === "blank" ? "new" : "template"} size={18} /></span>
+                  <span><strong>{item.name}</strong><small>{item.description}</small></span>
+                </button>)}
+              </div>
+            </section>}
             <details className="setup-options" open={startingStarter ? true : undefined}>
               <summary><span>{text("wizard.options")}</span>
-                <small>{[target?.name, starter?.name].filter(Boolean).join(" · ")}</small>
+                <small>{target?.name}</small>
               </summary>
               <div className="setup-option-fields">
                 <div className="field">
@@ -203,7 +215,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
           </div>
 
           <aside className="setup-summary" aria-label={text("wizard.summary")}>
-            <h2>{text("wizard.summary")}</h2>
+            <h2 className="desk-kicker">{text("wizard.summary")}</h2>
             {starter && starter.id !== "blank" && kind !== "plugin" ? (
               <div className="setup-thumbnail" aria-hidden="true">
                 <iframe src={`/starter-preview/${encodeURIComponent(starter.id)}/`} tabIndex={-1}

@@ -227,6 +227,14 @@ func (v *validator) run() {
 
 func (v *validator) tokens() {
 	t := v.doc.Tokens
+	if t.ScrollToTopStyle != "" {
+		if v.doc.Schema < ScrollToTopStyleSchemaVersion {
+			v.add("tokens.scrollToTopStyle", "an authored back-to-top style requires schema %d", ScrollToTopStyleSchemaVersion)
+		}
+		if t.ScrollToTopStyle != "rounded-square" && t.ScrollToTopStyle != "outline" {
+			v.add("tokens.scrollToTopStyle", "choose a supported back-to-top style")
+		}
+	}
 	seen := map[string]bool{}
 	for i, c := range t.Colors {
 		p := fmt.Sprintf("tokens.colors[%d]", i)
@@ -338,6 +346,15 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if !slices.Contains(allowed, n.Prop(prop)) {
 			v.add(path, "%s: %q is not a valid %s", n.Type, n.Prop(prop), prop)
 		}
+	}
+	if name := n.Prop("labelIcon"); name != "" {
+		if !validLabelIcon(name) {
+			v.add(path, "choose a built-in or imported label icon")
+		} else if v.doc.Schema < LabelIconSchemaVersion {
+			v.add(path, "authored label icon requires schema %d", LabelIconSchemaVersion)
+		}
+	} else if n.Prop("labelIconPosition") != "" {
+		v.add(path, "label icon position requires a label icon")
 	}
 	v.props(path, n, spec)
 	if spec.Children != "" {

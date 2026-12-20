@@ -1,3 +1,4 @@
+import { addFloatingRail, findFloatingRail, floatingRailBlocker } from "./floatingRail";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { askConfirm, askText } from "../dialogs";
@@ -32,9 +33,10 @@ const URL_CHOICE = "__url";
 // Page IDs and anchor slugs cannot contain a hash.
 const sectionChoice = (page: string, anchor: string) => `${page}#${anchor}`;
 
-export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initialMenuId?: string }) {
+export function MenuEditor(props: { doc: Doc; onChange: (d: Doc, select?: string) => void; initialMenuId?: string; partId?: string; onSelect?: (path: string) => void }) {
   const { doc, onChange } = props;
-  const { text, number } = useText();
+  const { text, number, locale } = useText();
+  const fr = locale === "fr";
   const menus = doc.menus ?? [];
   // Start with the menu selected on the canvas or used by its header.
   const [menuId, setMenuId] = useState(() => menus.find((m) => m.id === props.initialMenuId)?.id ??
@@ -59,6 +61,8 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
       </>
     );
 
+  const rail = props.partId ? findFloatingRail(doc, props.partId) : "";
+  const blocked = props.partId ? floatingRailBlocker(doc, props.partId, menu.id) : "footer";
   const uses = menuUses(doc, menu.id);
   const home = doc.pages?.find((p) => p.home) ?? doc.pages?.[0];
   const linked = new Set<string>();
@@ -96,6 +100,24 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc) => void; initia
         {text("menu.levels", { count: number.format(MAX_DEPTH) })}
       </p>
 
+      {props.partId && <div className="field compact">
+        <button type="button" disabled={blocked === "footer" || (!rail && !!blocked)}
+          onClick={() => {
+            if (rail) props.onSelect?.(rail);
+            else {
+              const placed = addFloatingRail(doc, props.partId!, menu.id);
+              if (placed) onChange(placed.doc, placed.path);
+            }
+          }}>
+          {rail ? (fr ? "Sélectionner la barre flottante" : "Select floating links rail") :
+            (fr ? "Ajouter une barre de liens flottante" : "Add floating links rail")}
+        </button>
+        <small className="muted">{rail ? (fr
+          ? "Personnalisez la barre dans l’inspecteur."
+          : "Style the rail in the Inspector.") : (fr
+          ? "Choisissez un menu de 1 à 6 liens sans sous-menu. La barre s’affiche sur ordinateur sur les pages qui utilisent ce pied de page."
+          : "Choose a menu with 1–6 links and no submenus. The rail appears on desktop pages using this footer.")}</small>
+      </div>}
       <MenuWorkspace key={menu.id} {...{ menu, anchors, doc, onChange, home, unlinked }} />
       <button
         className="danger"

@@ -43,6 +43,7 @@ func capabilities() []ports.Capability {
 		{Feature: "site.scrollbar", Support: ports.CapabilityEmulated, Note: "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."},
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "Shop, product, cart and checkout layouts are not assigned by this theme. Configure them in the destination's commerce tools."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNone, Note: "The exported theme does not add a back-to-top link. Add one in your Drupal layout if visitors should be able to return to the top of the page."},
+		{Feature: "tokens.scrollToTopStyle", Support: ports.CapabilityNone, Note: "This appearance is not installed because the exported theme does not include a back-to-top link."},
 	}
 	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityNone, "The theme does not install authored content or regions. Recreate these in the destination's page or block editor."))
 	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityNone, "Styles for authored elements are not applied to existing Drupal content. Add the content and configure its layout after installation."))

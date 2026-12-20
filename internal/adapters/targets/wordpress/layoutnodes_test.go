@@ -134,3 +134,27 @@ func TestScrollToTop(t *testing.T) {
 		t.Errorf("theme.json styles.css lacks the button:\n%s", tj.Styles.CSS)
 	}
 }
+
+func TestScrollToTopStyleIsIncludedInWordPressTheme(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Tokens.ScrollToTop = true
+	d.Tokens.ScrollToTopStyle = "outline"
+	upgraded := d.ForWrite()
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Slug: "bake", Version: "1.0.0", Design: &upgraded})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := bundles[0].Files
+	var theme struct {
+		Styles struct {
+			CSS string `json:"css"`
+		} `json:"styles"`
+	}
+	if err := json.Unmarshal(f["bake/theme.json"], &theme); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(theme.Styles.CSS, ":root .to-top { box-sizing: border-box; border: 2px solid var(--wp--preset--color--"+d.Tokens.Base.Text+")") ||
+		!strings.Contains(string(f["bake/functions.php"]), `class="to-top" href="#" aria-label="Back to top"`) {
+		t.Fatal("outline style or scriptless accessible link absent from WordPress theme")
+	}
+}

@@ -1,18 +1,16 @@
 import { Events } from "@wailsio/runtime";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import brandLogo from "./assets/studiora-logo.png";
 import { askText } from "./dialogs";
 import { useText } from "./i18n/InterfaceLanguage";
 import { getPrefs } from "./prefs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
 import { shell, studioDirFromURL, studioPath } from "./shell";
 import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
+import type { DeskView } from "./screens/ProjectDesk";
 
-const Welcome = lazy(() => import("./screens/Welcome"));
-const NewProject = lazy(() => import("./screens/NewProject"));
-const ProjectPanel = lazy(() => import("./screens/ProjectPanel"));
+const ProjectDesk = lazy(() => import("./screens/ProjectDesk"));
 
-type View = { kind: "home" } | { kind: "new"; starter?: string } | { kind: "project"; dir: string } | { kind: "studio"; dir: string };
+type View = DeskView | { kind: "studio"; dir: string };
 
 // One window (ADR 0010): the project list and Studio take turns. Studio's
 // address is /?studio=<dir>, so Back (the browser's, or "← Projects")
@@ -188,70 +186,18 @@ export default function App() {
     }
   }
 
-  return (
-    <div className="shell" data-view={view.kind}>
-      <aside className="sidebar">
-        <div className="brand">
-          <img src={brandLogo} alt="Studiora" height={22} />
-        </div>
-        <button className="primary" onClick={() => setView({ kind: "new" })}>
-          {text("project.new")}
-        </button>
-        <button onClick={openExisting}>{text("project.openFolder")}</button>
-        <h2 className="section-label">{text("project.recent")}</h2>
-        {recent.length === 0 ? (
-          <p className="muted">{text("project.none")}</p>
-        ) : (
-          <ul className="recent">
-            {recent.map((r) => (
-              <li key={r.dir}>
-                <button
-                  className={view.kind === "project" && view.dir === r.dir ? "row active" : "row"}
-                  onClick={() => setView({ kind: "project", dir: r.dir })}
-                  title={r.dir}
-                >
-                  <span>{r.name}</span>
-                  <small>{r.dir}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
-
-      <main className="content">
-        {error && (
-          <div className="banner error" role="alert">
-            {error}
-          </div>
-        )}
-
-        <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
-          {view.kind === "home" && <Welcome onStart={(starter) => setView({ kind: "new", starter })} />}
-          {view.kind === "new" && (
-            <NewProject
-              startingStarter={view.starter}
-              onCancel={() => setView({ kind: "home" })}
-              onCreated={(dir) => {
-                openStudio(dir);
-                void refresh();
-              }}
-            />
-          )}
-          {view.kind === "project" && (
-            <ProjectPanel
-              key={view.dir}
-              dir={view.dir}
-              onOpenStudio={openStudio}
-              onForget={async () => {
-                await Desktop.Forget(view.dir);
-                await refresh();
-                setView({ kind: "home" });
-              }}
-            />
-          )}
-        </Suspense>
-      </main>
-    </div>
-  );
+  return <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
+    <ProjectDesk view={view} setView={setView} recent={recent} error={error} setError={setError}
+      onOpenExisting={() => void openExisting()}
+      onResume={async (dir) => { const project = await Desktop.OpenStudio(dir); openStudio(project.dir); }}
+      onCreated={(dir) => { openStudio(dir); void refresh(); }}
+      onOpenStudio={openStudio}
+      onForget={async (dir) => {
+        try {
+          await Desktop.Forget(dir);
+          await refresh();
+          setView({ kind: "projects" });
+        } catch (error) { setError(errorMessage(error)); }
+      }} />
+  </Suspense>;
 }

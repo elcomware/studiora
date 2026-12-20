@@ -87,6 +87,8 @@ test("website scrollbar colours affect the public viewport without recolouring e
     await canvasRoot.evaluate(el => getComputedStyle(el).scrollbarColor),
     await inspector.evaluate(el => getComputedStyle(el).scrollbarColor),
   ];
+  // Compare the same rest state, separate from transient pointer/focus chrome.
+  await page.mouse.move(0, 0);
   const before = await chromeColours();
   const dialog = page.getByRole("dialog", { name: "Website settings", exact: true });
   async function openBranding() {
@@ -101,6 +103,7 @@ test("website scrollbar colours affect the public viewport without recolouring e
   await expect(dialog.getByText(/too little contrast/)).toHaveCount(0);
   await expect(dialog.getByText("All changes saved")).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
+  await page.mouse.move(0, 0);
   await expect.poll(chromeColours).toEqual(before);
   await page.reload();
   await openBranding();
@@ -174,8 +177,21 @@ test("scrolls a crowded Inspector independently from a long editable canvas", as
   }
   await expect.poll(() => inspector.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
   await expect.poll(() => canvas.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
-  await expect(inspector).not.toHaveCSS("scrollbar-width", "none");
+  const outline = page.locator(".editor-page-structure .outline-scroll");
+  await expect(outline).toHaveCSS("scrollbar-color", "rgb(104, 119, 137) rgb(237, 241, 245)");
+  await expect(outline).toHaveCSS("scrollbar-width", "thin");
+  await expect(inspector).toHaveCSS("scrollbar-width", "thin");
   await expect(canvas).not.toHaveCSS("scrollbar-width", "none");
+  await expect(canvas).toHaveCSS("scrollbar-color", "rgb(104, 119, 137) rgb(237, 241, 245)");
+  for (const media of [{ forcedColors: "active" }, { forcedColors: "none", contrast: "more" }] as const) {
+    await page.emulateMedia(media);
+    await expect(canvas).toHaveCSS("scrollbar-color", "auto");
+    for (const pane of [outline, inspector]) {
+      await expect(pane).toHaveCSS("scrollbar-color", "auto");
+      await expect(pane).toHaveCSS("scrollbar-width", "auto");
+    }
+  }
+  await page.emulateMedia({ contrast: "no-preference" });
   await inspector.evaluate(el => { el.scrollTop = 0; });
   await canvas.evaluate(el => { el.scrollTop = 0; });
   const top = (loc: typeof canvas) => loc.evaluate(el => el.scrollTop);
@@ -191,4 +207,58 @@ test("scrolls a crowded Inspector independently from a long editable canvas", as
   await page.mouse.wheel(0, 310);
   await expect.poll(() => top(canvas)).toBeGreaterThan(30);
   expect(await top(inspector)).toBe(inspectorPosition);
+});
+
+test("back-to-top presets survive reopening and a scriptless visitor can use the exported link", async ({ page, browser, baseURL }) => {
+  await page.goto("/");
+  await createProject(page, "Back to top appearance");
+  const dialog = page.getByRole("dialog", { name: "Website settings", exact: true });
+  const choose = dialog.getByLabel("Back-to-top button", { exact: true });
+  const canvas = page.frameLocator("iframe.canvas").getByRole("link", { name: "Back to top", exact: true });
+  const open = async () => {
+    await page.locator('[data-command="favicon"]').click();
+    await expect(choose).toBeVisible();
+  };
+  const close = async () => {
+    await expect(dialog.getByText("All changes saved")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+  };
+  await open();
+  await expect(choose).toHaveValue("off");
+  await choose.selectOption("rounded-square");
+  await close();
+  await expect(canvas).toHaveCSS("border-radius", "8.8px");
+  await page.reload();
+  await open();
+  await expect(choose).toHaveValue("rounded-square");
+  await choose.selectOption("outline");
+  await close();
+  await expect(canvas).toHaveCSS("border-top-width", "2px");
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  await exports.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exports.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exports.locator("code", { hasText: "back-to-top-appearance-html-site-0.1.0.zip" })).toBeVisible();
+
+  const ctx = await browser.newContext({ baseURL, javaScriptEnabled: false, reducedMotion: "reduce", viewport: { width: 390, height: 220 } });
+  try {
+    const guest = await ctx.newPage();
+    await guest.goto("/__e2e__/back-to-top/");
+    const root = guest.locator("html");
+    const scroll = () => root.evaluate(el => el.scrollTop);
+    const end = await root.evaluate(el => el.scrollHeight - el.clientHeight);
+    expect(end).toBeGreaterThan(0);
+    await guest.keyboard.press("End");
+    await expect.poll(scroll).toBe(end);
+    const link = guest.getByRole("link", { name: "Back to top", exact: true });
+    await expect(link).toHaveCSS("border-top-width", "2px");
+    await link.focus();
+    await expect(link).toBeFocused();
+    await guest.keyboard.press("Enter");
+    await expect.poll(scroll).toBe(0);
+  } finally {
+    await ctx.close();
+  }
 });

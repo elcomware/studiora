@@ -68,3 +68,21 @@
 @media (max-width: 330px) {
   .setup-kinds { grid-template-columns: 1fr; }
 }
+
+/* A layout stays selectable without opening platform options. */
+.project-desk .project-setup { max-inline-size: 88rem; }
+.project-desk .setup-heading { margin-block-end: 24px; gap: 13px; }
+.project-desk .setup-heading h1 { margin-block-start: 3px; font: 590 clamp(26px, 3vw, 37px)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.026em; }
+.project-desk .setup-mark { inline-size: 42px; block-size: 42px; border-radius: 6px; }
+.project-desk .setup-fields, .project-desk .setup-summary { padding: clamp(14px, 2.1vw, 27px); }
+.project-desk .setup-summary { background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+.project-desk .setup-summary h2.desk-kicker { font-size: 11px; font-weight: 720; }
+.project-desk .setup-thumbnail, .project-desk .setup-summary-icon { margin-block-start: 13px; }
+.setup-starter-section { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
+.setup-starter-section h2 { font-size: 14px; margin: 0 0 8px; }
+.setup-starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr)); gap: 6px; }
+.setup-starter-grid button { display: flex; align-items: flex-start; text-align: start; gap: 8px; min-inline-size: 0; padding: 8px; }
+.setup-starter-grid button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.setup-starter-grid button strong, .setup-starter-grid button small { display: block; overflow-wrap: anywhere; }
+.setup-starter-grid button small { color: var(--muted); line-height: 1.32; margin-block-start: 2px; font-size: 11px; }
+.setup-card-icon { display: grid; place-items: center; flex: none; inline-size: 31px; block-size: 33px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }

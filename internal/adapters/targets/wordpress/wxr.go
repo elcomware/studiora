@@ -200,7 +200,10 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		firstDownload := len(entries)
 		for _, item := range downloads {
 			src.ShipDownload(&bundle, path.Join(root, "media", item.alias), item.name)
-			i := add(strings.TrimSuffix(item.name, path.Ext(item.name)), item.alias, item.url, "attachment", "inherit", "")
+			// The stock importer deduplicates by title, date and post type.
+			// Use a namespaced title with the extension so guide.pdf and
+			// guide.webp (a thumbnail) both import as real attachments.
+			i := add("Download: "+item.name, item.alias, item.url, "attachment", "inherit", "")
 			i.Attachment = item.url
 		}
 		// Put the new media before the pages that use it without renumbering other records.

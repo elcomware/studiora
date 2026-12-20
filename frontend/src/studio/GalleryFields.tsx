@@ -1,12 +1,61 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { assetRef, useAssetsContext } from "./assets";
 import { galleryCrops, gallerySource as source, type GalleryDraft } from "./galleryModel";
 
-export default function GalleryFields({ draft, onChange }: { draft: GalleryDraft; onChange: (draft: GalleryDraft) => void }) {
-  const { text } = useText();
+const photoFiles = ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.ico";
+
+export default function GalleryFields({ draft, onChange, onBusyChange }: {
+  draft: GalleryDraft;
+  onChange: Dispatch<SetStateAction<GalleryDraft>>;
+  onBusyChange: (busy: boolean) => void;
+}) {
+  const { locale, text } = useText();
+  const french = locale === "fr";
+  const input = useRef<HTMLInputElement>(null);
+  const mounted = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [skipped, setSkipped] = useState(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; onBusyChange(false); };
+  }, [onBusyChange]);
   const assets = useAssetsContext();
   const [query, setQuery] = useState("");
+  const addLocal = async (files: File[]) => {
+    if (!assets || !files.length || busy) return;
+    setBusy(true);
+    onBusyChange(true);
+    setSkipped(0);
+    try {
+      const refs = new Set<string>();
+      let failed = 0;
+      // Preserve chooser order. Validate through the same project media API;
+      // this only stages references and does not insert the section.
+      for (const file of files) {
+        if (!mounted.current) return;
+        const ext = /\.[^.]+$/.exec(file.name)?.[0].toLowerCase();
+        const asset = ext && photoFiles.split(",").includes(ext) ? await assets.upload(file) : null;
+        if (asset?.kind === "image") refs.add(assetRef(asset.name));
+        else failed++;
+      }
+      if (!mounted.current) return;
+      setSkipped(failed);
+      if (refs.size) {
+        setQuery("");
+        onChange(latest => {
+          const present = new Set(latest.photos.map(source));
+          return { ...latest, photos: [...latest.photos, ...[...refs].filter(ref => !present.has(ref))
+            .map(ref => ({ key: ref, node: { type: "image", props: { src: ref } } }))] };
+        });
+      }
+    } finally {
+      if (mounted.current) {
+        setBusy(false);
+        onBusyChange(false);
+      }
+    }
+  };
   const images = (assets?.list ?? []).filter(a => a.kind === "image");
   const filtered = images.filter(a => a.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const toggle = (name: string, selected: boolean) => {
@@ -29,11 +78,27 @@ export default function GalleryFields({ draft, onChange }: { draft: GalleryDraft
   return <div className="section-gallery-fields">
     <fieldset className="section-gallery-list">
       <legend>{text("sections.galleryPhotos")}</legend>
+      {assets && <>
+        <button type="button" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? text("asset.uploading") : french ? "Ajouter des photos…" : "Upload photos…"}
+        </button>
+        <input ref={input} type="file" hidden multiple disabled={busy} accept={photoFiles}
+          aria-label={text("asset.filesImage")} onChange={event => {
+            const files = [...(event.currentTarget.files ?? [])];
+            event.currentTarget.value = "";
+            void addLocal(files);
+          }} />
+        <p className="section-pricing-hint">{french ? "Les fichiers restent dans les médias du projet, même si vous fermez cette fenêtre." : "Files stay in project media even if you close without applying."}</p>
+        {skipped > 0 && <p role="status">{french
+          ? skipped === 1 ? "Impossible d’ajouter un fichier à la galerie." : `${skipped} fichiers n’ont pas été ajoutés à la galerie.`
+          : skipped === 1 ? "1 file could not be added to the gallery." : `${skipped} files could not be added to the gallery.`}</p>}
+      </>}
       <label className="section-library-category"><span>{text("sections.gallerySearch")}</span>
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
       </label>
       {assets?.error && <p role="status">{assets.error}</p>}
-      {!filtered.length && <p>{text(images.length ? "sections.galleryNoMatch" : "sections.galleryNoPhotos")}</p>}
+      {!filtered.length && <p>{images.length ? text("sections.galleryNoMatch")
+        : french ? "Aucune photo dans ce projet. Vous pouvez en ajouter ici." : "No project photos yet. You can upload them here."}</p>}
       <div className="section-gallery-options">
         {filtered.map(a => <label className="section-pricing-check" key={a.name}>
           <input type="checkbox" checked={draft.photos.some(item => source(item) === assetRef(a.name))}

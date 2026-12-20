@@ -28,6 +28,7 @@ func capabilities() []ports.Capability {
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The exported pages do not assign shop, product, cart or checkout layouts. Use a destination with storefront layout support."},
 		{Feature: "node.contact-form", Support: ports.CapabilityNone, Note: "The static page does not deliver contact messages. Use a separate contact service or a destination with delivery support."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
+		{Feature: "tokens.scrollToTopStyle", Support: ports.CapabilityNative},
 	}
 	for _, kind := range []string{"post-list", "post-title", "post-date", "post-author", "post-categories", "post-excerpt", "post-image", "post-read-more", "pagination"} {
 		explicit = append(explicit, ports.Capability{Feature: "node." + kind, Support: ports.CapabilityNone,

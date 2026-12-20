@@ -83,7 +83,13 @@ const PhotoLabelBackgroundSchemaVersion = 24
 // SlideshowNavigationSchemaVersion protects authored visitor controls.
 const SlideshowNavigationSchemaVersion = 25
 
-const MaxReadableSchemaVersion = SlideshowNavigationSchemaVersion
+// ScrollToTopStyleSchemaVersion protects authored back-to-top appearance.
+const ScrollToTopStyleSchemaVersion = 26
+
+// LabelIconSchemaVersion protects decorative icons attached to authored text.
+const LabelIconSchemaVersion = 27
+
+const MaxReadableSchemaVersion = LabelIconSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -122,7 +128,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -141,6 +147,9 @@ func hasTextureOpacity(props map[string]string) bool {
 // separately versioned features it contains. Existing versions are sticky.
 func (d Document) protectedSchema(floor int, private bool) int {
 	found := max(SchemaVersion, floor)
+	if d.Tokens.ScrollToTopStyle != "" {
+		found = max(found, ScrollToTopStyleSchemaVersion)
+	}
 	if d.Site != nil && d.Site.Scrollbar != nil {
 		found = max(found, SiteScrollbarSchemaVersion)
 	}
@@ -168,9 +177,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		}
 	}
 	d.anyDesignNode(func(n Node) bool {
-		if n.HasSlideshowNavigation() {
-			found = SlideshowNavigationSchemaVersion
+		if n.HasLabelIcon() {
+			found = max(found, LabelIconSchemaVersion)
 			return true
+		}
+		if n.HasSlideshowNavigation() {
+			found = max(found, SlideshowNavigationSchemaVersion)
+			return false
 		}
 		if n.Type == NodeImage && n.Prop("captionFixedBackground") != "" {
 			found = max(found, PhotoLabelBackgroundSchemaVersion)

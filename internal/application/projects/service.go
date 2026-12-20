@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/downloadfile"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
@@ -142,12 +144,31 @@ func initialFiles(target ports.Target, st ports.Starter, m project.Manifest) (ma
 		files := map[string][]byte{project.DesignFile: append(raw, '\n')}
 		// The starter's own files (its logo, …) become the project's design
 		// assets, which its design refers to as assets/<name>.
+		selected := d.SelectedStarterDownloadNames()
+		if len(selected) > 128 {
+			return nil, fmt.Errorf("starter %s: too many managed downloads", st.Info.ID)
+		}
 		for p, b := range st.Files {
+			if name, ok := strings.CutPrefix(p, "downloads/"); ok {
+				_, wanted := selected[name]
+				if !wanted || !design.DownloadFilename(name) {
+					return nil, fmt.Errorf("starter %s: unselected or invalid managed download %q", st.Info.ID, name)
+				}
+				if _, err := downloadfile.Check(name, b); err != nil {
+					return nil, fmt.Errorf("starter %s: %w", st.Info.ID, err)
+				}
+				files[path.Join(path.Dir(project.DesignFile), p)] = b
+				delete(selected, name)
+				continue
+			}
 			name, ok := strings.CutPrefix(p, "assets/")
 			if !ok || name == "" || path.Base(name) != name || strings.HasPrefix(name, ".") {
 				return nil, fmt.Errorf("starter %s: %q is not a design asset", st.Info.ID, p)
 			}
 			files[path.Join(path.Dir(project.DesignFile), "assets", name)] = b
+		}
+		if len(selected) != 0 {
+			return nil, fmt.Errorf("starter %s: selected download is missing", st.Info.ID)
 		}
 		return files, nil
 	}

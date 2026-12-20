@@ -37,7 +37,7 @@ const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const GRID_STEP = 24;
 
 const overlayCSS = `
-@media (forced-colors: none) { html { scrollbar-color: #7d8999 transparent; } }
+@media (pointer:fine) and (not (forced-colors:active)) and (not (prefers-contrast:more)) { html { scrollbar-color:#687789 #edf1f5; } }
 [data-studiora] { cursor: pointer; }
 [data-canvas-writing], [data-canvas-writing] * { cursor: text; }
 [data-studiora]:hover, [data-studiora-host-hovered] { outline: 1px dashed #3858e9; outline-offset: 1px; }
@@ -161,9 +161,10 @@ export function Canvas(props: {
     if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view) return;
     const node = getNode(live.design, path), rendered = getNode(shown.design, path);
     const host = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
-    const el = node?.type === "list-item" ? host?.querySelector<HTMLElement>(":scope > [data-studiora-list-copy]") : host;
+    const el = node?.type === "list-item" ? host?.querySelector<HTMLElement>(":scope > [data-studiora-list-copy]") :
+      host?.querySelector<HTMLElement>(":scope > [data-studiora-label-copy]") ?? host;
     if (!el || !node || node.type !== rendered?.type || node.props?.text !== rendered.props?.text ||
-      node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6,[data-studiora-list-copy]")) return;
+      node.props?.rich !== rendered.props?.rich || !el.matches("p,h1,h2,h3,h4,h5,h6,[data-studiora-list-copy],[data-studiora-label-copy]")) return;
     setContext(null);
     if (hostInput) live.onOpenWriting?.(path);
     else writingRef.current.begin(el, path, node.type, text("writing.text"), at);
@@ -478,7 +479,8 @@ export function Canvas(props: {
     if (!after || before?.type !== after.type || !["heading", "paragraph", "list-item"].includes(after.type) ||
       before.props?.rich || after.props?.rich || before.props?.text === after.props?.text) return;
     const original = document.querySelector(`[data-studiora="${CSS.escape(path)}"]`);
-    const el = after.type === "list-item" ? original?.querySelector(":scope > [data-studiora-list-copy]") : original;
+    const el = after.type === "list-item" ? original?.querySelector(":scope > [data-studiora-list-copy]") :
+      original?.querySelector(":scope > [data-studiora-label-copy]") ?? original;
     if (el && !el.children.length) {
       el.textContent = after.props?.text ?? "";
       requestMeasure.current?.();

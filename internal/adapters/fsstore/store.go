@@ -74,6 +74,12 @@ func (s *Store) Create(ctx context.Context, l project.Layout, m project.Manifest
 		if err = ctx.Err(); err != nil {
 			return err
 		}
+		if name, ok := strings.CutPrefix(p, "design/downloads/"); ok {
+			if err = s.WriteDownloadMedia(ctx, l, name, files[p]); err != nil {
+				return err
+			}
+			continue
+		}
 		if err = writeFileAtomic(filepath.Join(l.Root, filepath.FromSlash(p)), files[p]); err != nil {
 			return err
 		}

@@ -13,6 +13,13 @@ import (
 	"studiora/starters"
 )
 
+func TestDrupalTargetMakesThemeOnlyScopeClearBeforeExport(t *testing.T) {
+	info := (Target{}).Info()
+	if !info.ExportOnly || !strings.Contains(info.Description, "Theme only") || !strings.Contains(info.Description, "Pages and menus stay in Drupal.") {
+		t.Fatalf("export choice does not disclose the theme-only scope: exportOnly=%v description=%q", info.ExportOnly, info.Description)
+	}
+}
+
 func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
 	raw, err := starters.Designs.ReadFile("designs/simple.json")
 	if err != nil {
@@ -70,7 +77,7 @@ func TestDrupalThemeBundleUsesNativeRegionsAndLocalAssets(t *testing.T) {
 func TestDrupalReportsDesignSettingsTheThemeCannotInstall(t *testing.T) {
 	var d design.Document
 	src := ports.Source{Kind: project.KindTheme, Design: &d, Slug: "studio-theme"}
-	wanted := []string{"site.language", "site.direction", "site.icon", "site.thumbnail", "tokens.scrollToTop"}
+	wanted := []string{"site.language", "site.direction", "site.icon", "site.thumbnail", "tokens.scrollToTop", "tokens.scrollToTopStyle"}
 
 	for _, issue := range (Target{}).Compatibility(src) {
 		for _, absent := range wanted {
@@ -85,6 +92,7 @@ func TestDrupalReportsDesignSettingsTheThemeCannotInstall(t *testing.T) {
 		Icon: "assets/mark.svg", Thumbnail: "assets/thumbnail.png",
 	}
 	d.Tokens.ScrollToTop = true
+	d.Tokens.ScrollToTopStyle = "outline"
 	byPath := make(map[string]string)
 	for _, issue := range (Target{}).Compatibility(src) {
 		if _, duplicate := byPath[issue.Path]; duplicate {

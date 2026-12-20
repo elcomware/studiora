@@ -41,6 +41,7 @@ func capabilities() []ports.Capability {
 		{Feature: "site.scrollbar", Support: ports.CapabilityEmulated, Note: "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."},
 		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "The export uses ordinary page layouts, not the authored store layouts. Choose a target with storefront layout support."},
 		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNative},
+		{Feature: "tokens.scrollToTopStyle", Support: ports.CapabilityEmulated, Note: "The theme stylesheet preserves the chosen appearance; it is not a separate WordPress editor setting."},
 		{Feature: "node.language-switcher", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Link the published translations in the destination to show this language switcher."},
 		{Feature: "node.download-list", Support: ports.CapabilityEmulated, Note: "The portable site content includes published page downloads as editable lists and local attachments. Draft-only files, theme regions and live previews do not publish them."},
 		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},

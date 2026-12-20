@@ -207,7 +207,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	out = append(out, seoIssues(src)...)
 	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.AssetSize)...)
 	out = append(out, anchorCollisions(src)...)
-	out = append(out, menuArtworkIssues(src.Design)...)
+	out = append(out, menuArtworkIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
 	return append(out, tableIssues(src.Design)...)
 }
@@ -306,7 +306,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	bundle := export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}
 	shipAssets(&bundle, src)
-	css := assetStylesheet(d)
+	css := assetStylesheet(d, src.AssetSize) + menuArtworkCSS(src)
 	if css != "" {
 		put(assetCSS, []byte(css))
 	}

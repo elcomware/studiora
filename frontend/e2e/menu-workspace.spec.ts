@@ -202,3 +202,50 @@ test("adds decorative art to one menu branch, restores it and exports HTML", asy
   expect(saved.menus![0].items![0]).not.toHaveProperty("icon");
   expect(saved.menus![0].items![0]).not.toHaveProperty("panelImage");
 });
+
+test("places a real selected menu as an editable desktop floating rail", async ({ page, browser, baseURL }) => {
+  await page.goto("/");
+  await createProject(page, "Floating links proof");
+  const dialog = page.getByRole("dialog", { name: "Menu items" });
+  const openMenu = async () => {
+    await page.getByRole("tab", { name: "Menu", exact: true }).click();
+    await page.locator('[data-command="menu-editor"]').click();
+  };
+  await openMenu();
+  await dialog.getByRole("button", { name: "Add floating links rail", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await openMenu();
+  await expect(dialog.getByRole("button", { name: "Select floating links rail", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  await exports.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exports.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exports.locator("code", { hasText: "floating-links-proof-html-site-0.1.0.zip" })).toBeVisible();
+
+  const ctx = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1440, height: 800 } });
+  try {
+    const guest = await ctx.newPage();
+    await guest.goto("/__e2e__/floating-rail/");
+    const rail = guest.locator(".studiora-footer-region aside");
+    await expect(rail).toHaveCount(1);
+    await expect(rail).toBeVisible();
+    await expect(rail).toHaveCSS("position", "fixed");
+    await expect(rail).toHaveCSS("bottom", "68px");
+    const link = rail.getByRole("link", { name: "About", exact: true });
+    await expect(link).toHaveAttribute("href", "about/");
+    await link.click();
+    await expect(guest).toHaveURL(/floating-rail\/about\/$/);
+    await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(rail).toBeVisible();
+    await guest.setViewportSize({ width: 390, height: 650 });
+    await expect(rail).toBeHidden();
+    expect(await guest.locator("html").evaluate(el => el.scrollWidth)).toBe(390);
+  } finally {
+    await ctx.close();
+  }
+});

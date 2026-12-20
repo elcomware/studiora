@@ -51,25 +51,3 @@ func writeMegaCSS(b *strings.Builder) {
 }
 `)
 }
-
-// Decorative extras currently belong to the HTML renderer, not unsupported
-// markup inside a core navigation-link. Keep native WordPress editing intact.
-func menuArtworkIssues(d *design.Document) []design.Issue {
-	var hasArtwork func([]design.MenuItem) bool
-	hasArtwork = func(items []design.MenuItem) bool {
-		for _, item := range items {
-			if item.Icon != "" || item.PanelImage != "" || hasArtwork(item.Items) {
-				return true
-			}
-		}
-		return false
-	}
-	var out []design.Issue
-	for _, menu := range d.Menus {
-		if hasArtwork(menu.Items) {
-			out = append(out, design.Issue{Path: "menu:" + menu.ID,
-				Message: "WordPress keeps this menu’s editable links and nesting. Decorative link icons and mega-panel images are only shown in the canvas and Static HTML export."})
-		}
-	}
-	return out
-}

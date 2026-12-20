@@ -1235,9 +1235,9 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: () => {
                 const selectedMenu = getNode(ctx.doc, ctx.selected);
                 const menu = selectedMenu?.type === "menu" ? selectedMenu : getNode(ctx.doc, findInHeader(ctx, "menu"));
-                ctx.showPanel("menu", undefined, { menuId: menu?.props?.menu });
+                ctx.showPanel("menu", undefined, { menuId: menu?.props?.menu, partId: regionPart(ctx, "footer")?.id });
               },
-              keywords: "links nest reorder submenu navigation",
+              keywords: "links nest reorder submenu navigation floating links rail",
             },
           ],
         },

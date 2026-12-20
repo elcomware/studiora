@@ -62,6 +62,7 @@ func Diff(a, b Document) []Change {
 		{"Page background", a.Tokens.Body, b.Tokens.Body},
 		{"Element defaults", a.Tokens.Elements, b.Tokens.Elements},
 		{"Scroll to top", a.Tokens.ScrollToTop, b.Tokens.ScrollToTop},
+		{"Back-to-top appearance", a.Tokens.ScrollToTopStyle, b.Tokens.ScrollToTopStyle},
 	} {
 		if !same(g.a, g.b) {
 			add("changed", "styles", g.name, "", "")

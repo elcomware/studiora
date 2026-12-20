@@ -143,7 +143,7 @@ func customCSS(d *design.Document) string {
 `)
 	}
 	if t.ScrollToTop {
-		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")"))
+		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")", t.ScrollToTopStyle))
 	}
 	b.WriteString(`:root .is-layout-constrained > .wp-block-post-content:where(:has(> :is(.wp-block-group, .wp-block-columns):is(.alignwide, .alignfull))) { max-width: none; }
 `)

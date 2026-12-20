@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Icon, type IconName } from "./icons";
 import { SettingHelp } from "./SettingHelp";
 import { SiteScrollbarSettings } from "./SiteScrollbarSettings";
+import { BackToTopSettings } from "./BackToTopSettings";
 import {
   applyPartPreset,
   alternateLanguage,
@@ -50,6 +51,7 @@ export function SitePanel(
     menuId?: string;
     partId?: string;
     focusId?: string;
+    onSelect?: (path: string) => void;
     onInsertImage: (ref: string, alt: string, kind: "image" | "video") => void;
   },
 ) {
@@ -80,7 +82,7 @@ export function SitePanel(
         }[props.panel];
   return (
     <div className="tool-fields">
-      {Body ? <Body key={props.panel === "site" ? props.focusId : undefined} doc={props.doc} onChange={props.onChange} initialMenuId={props.menuId} partId={props.partId} focusId={props.focusId} /> : <AssetsPanel onInsert={props.onInsertImage} />}
+      {Body ? <Body key={props.panel === "site" ? props.focusId : undefined} doc={props.doc} onChange={props.onChange} initialMenuId={props.menuId} partId={props.partId} focusId={props.focusId} onSelect={props.onSelect} /> : <AssetsPanel onInsert={props.onInsertImage} />}
     </div>
   );
 }
@@ -713,6 +715,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
           <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
         </div>
         <SiteScrollbarSettings doc={doc} onChange={onChange} />
+        <BackToTopSettings doc={doc} onChange={onChange} />
       </>)}
       {pane("search", <>
         <div className="field compact">

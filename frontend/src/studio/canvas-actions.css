@@ -37,14 +37,30 @@
 .canvas-actions .canvas-delete-action:hover .icon { color: #a3302a; }
 .canvas-actions .icon-fill { display: none; }
 
-.studio :is(.pages, .inspector, .studio-tool-body, .tool-fields textarea, .inspector textarea, .inspector .rich-text) {
-  scrollbar-color: #7d8999 transparent;
-  scrollbar-width: thin;
-}
-@media (forced-colors: active) {
-  .studio :is(.pages, .inspector, .studio-tool-body, .tool-fields textarea, .inspector textarea, .inspector .rich-text) {
-    scrollbar-color: auto;
-    scrollbar-width: auto;
+/* Authoring chrome only: the site canvas lives in a separate document.
+ * Keep native scrollbars for touch, forced colours and higher contrast. */
+@media (pointer: fine) and (not (forced-colors: active)) and (not (prefers-contrast: more)) {
+  .studio :is(.outline-scroll, .inspector, .studio-tool-body, .canvas-pan, .tool-fields textarea, .inspector textarea, .inspector .rich-text) {
+    --editor-scroll-thumb: #687789;
+    --editor-scroll-track: #edf1f5;
+    scrollbar-color: var(--editor-scroll-thumb) var(--editor-scroll-track);
+    scrollbar-width: thin;
+  }
+  .studio :is(.outline-scroll, .inspector, .studio-tool-body, .canvas-pan, .tool-fields textarea, .inspector textarea, .inspector .rich-text):is(:hover, :focus-within) {
+    --editor-scroll-thumb: #46586f;
+  }
+  /* Older WebKitGTK lacks scrollbar-color; keep the track and thumb visible. */
+  @supports not (scrollbar-color: #687789 #edf1f5) {
+    .studio :is(.outline-scroll, .inspector, .studio-tool-body, .canvas-pan, .tool-fields textarea, .inspector textarea, .inspector .rich-text)::-webkit-scrollbar {
+      width: 11px; height: 11px;
+    }
+    .studio :is(.outline-scroll, .inspector, .studio-tool-body, .canvas-pan, .tool-fields textarea, .inspector textarea, .inspector .rich-text)::-webkit-scrollbar-track {
+      background: var(--editor-scroll-track);
+    }
+    .studio :is(.outline-scroll, .inspector, .studio-tool-body, .canvas-pan, .tool-fields textarea, .inspector textarea, .inspector .rich-text)::-webkit-scrollbar-thumb {
+      background: var(--editor-scroll-thumb); border: 2px solid var(--editor-scroll-track);
+      border-radius: 20px;
+    }
   }
 }
 

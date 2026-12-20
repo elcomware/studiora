@@ -136,3 +136,39 @@ test("lists page kits in French without changing the page language", async ({ pa
   await expect(dialog.getByRole("button", { name: "Ajouter les sections cochées", exact: true })).toBeEnabled();
   await expect(page.locator("iframe.canvas:not(.template-preview-frame)").contentFrame().locator("html")).toHaveAttribute("lang", "en");
 });
+
+test("adds a Publication layout with author details and a real managed downloads block", async ({ page }) => {
+  await page.setViewportSize({ width: 1540, height: 940 });
+  await page.goto("/");
+  await createProject(page, "Publication page kit");
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
+  await clickRibbonCommand(page, "template-gallery", "Structure");
+  const dialog = page.getByRole("dialog", { name: "Template gallery" });
+  await dialog.getByRole("button", { name: "Section kits", exact: true }).click();
+  await dialog.getByLabel("Page kit", { exact: true }).selectOption("publication");
+  await expect(dialog.getByText(/not a CMS post/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Preview actual page", exact: true }).click();
+  const preview = dialog.frameLocator(".template-preview-frame");
+  await expect(preview.getByRole("heading", { name: "Publication details", exact: true })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Publication details", exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Add selected sections", exact: true }).click();
+
+  await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
+  await expect(canvas.getByText("Author or organisation: Add a name", { exact: true })).toBeVisible();
+  await expect(canvas.getByText("Publication date: Add the date", { exact: true })).toBeVisible();
+  const downloads = canvas.locator(".studiora-download-list");
+  await expect(downloads).toContainText("No downloads selected.");
+  await expect(downloads.getByRole("link")).toHaveCount(0);
+  await downloads.click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
+  await inspector.getByRole("button", { name: "Choose downloads" }).click();
+  const managed = page.getByRole("dialog", { name: "Choose downloads" });
+  await expect(managed.getByRole("button", { name: "Upload PNG, JPEG or PDF" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await expect(canvas.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
+  await expect(downloads).toContainText("No downloads selected.");
+});

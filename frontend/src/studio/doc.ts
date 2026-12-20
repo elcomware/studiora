@@ -130,7 +130,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 25;
+export const maxReadableDesignSchema = 27;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;
@@ -151,6 +151,7 @@ export interface Doc {
     spacing?: { slug: string; name: string; value: string }[] | null;
     body?: Record<string, string> | null;
     scrollToTop?: boolean;
+    scrollToTopStyle?: "rounded-square" | "outline";
     elements?: Record<string, Record<string, string>> | null;
   };
   parts: Part[] | null;
@@ -287,6 +288,7 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
     // An attributed sample quote has two fields to review. Replacing its body
     // must not approve a citation that the author has not reviewed.
     if ((key === "text" || key === "summary") && !props.cite && (props[key] || "") !== value) delete props.sectionSample;
+    if (key === "labelIcon" && value === "") delete props.labelIconPosition;
     if (value === "") delete props[key];
     else {
       props[key] = value;
