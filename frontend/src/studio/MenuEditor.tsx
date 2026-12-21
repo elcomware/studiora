@@ -1,5 +1,6 @@
 import { addFloatingRail, findFloatingRail, floatingRailBlocker } from "./floatingRail";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { SettingHelp } from "./SettingHelp";
 import { useText } from "../i18n/InterfaceLanguage";
 import { askConfirm, askText } from "../dialogs";
 import { anchorsOf, type Doc, type Menu, type MenuItem } from "./doc";
@@ -37,6 +38,7 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc, select?: string
   const { doc, onChange } = props;
   const { text, number, locale } = useText();
   const fr = locale === "fr";
+  const railReasonId = useId();
   const menus = doc.menus ?? [];
   // Start with the menu selected on the canvas or used by its header.
   const [menuId, setMenuId] = useState(() => menus.find((m) => m.id === props.initialMenuId)?.id ??
@@ -63,6 +65,24 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc, select?: string
 
   const rail = props.partId ? findFloatingRail(doc, props.partId) : "";
   const blocked = props.partId ? floatingRailBlocker(doc, props.partId, menu.id) : "footer";
+  const railReason = blocked === "footer"
+    ? (fr ? "Cette mise en page n’a pas de pied de page partagé." : "This layout has no shared footer.")
+    : !rail && blocked === "menu"
+      ? (fr ? "Utilisez 1 à 6 liens vers des pages publiées ou des URL, sans sous-menu." : "Use 1–6 links to published pages or URLs, without submenus.")
+      : "";
+  const railButton = (
+    <button type="button" disabled={!!railReason} aria-describedby={railReason ? railReasonId : undefined}
+      onClick={() => {
+        if (rail) props.onSelect?.(rail);
+        else if (props.partId) {
+          const placed = addFloatingRail(doc, props.partId, menu.id);
+          if (placed) onChange(placed.doc, placed.path);
+        }
+      }}>
+      {rail ? (fr ? "Sélectionner la barre flottante" : "Select floating links rail") :
+        (fr ? "Ajouter une barre de liens flottante" : "Add floating links rail")}
+    </button>
+  );
   const uses = menuUses(doc, menu.id);
   const home = doc.pages?.find((p) => p.home) ?? doc.pages?.[0];
   const linked = new Set<string>();
@@ -100,24 +120,15 @@ export function MenuEditor(props: { doc: Doc; onChange: (d: Doc, select?: string
         {text("menu.levels", { count: number.format(MAX_DEPTH) })}
       </p>
 
-      {props.partId && <div className="field compact">
-        <button type="button" disabled={blocked === "footer" || (!rail && !!blocked)}
-          onClick={() => {
-            if (rail) props.onSelect?.(rail);
-            else {
-              const placed = addFloatingRail(doc, props.partId!, menu.id);
-              if (placed) onChange(placed.doc, placed.path);
-            }
-          }}>
-          {rail ? (fr ? "Sélectionner la barre flottante" : "Select floating links rail") :
-            (fr ? "Ajouter une barre de liens flottante" : "Add floating links rail")}
-        </button>
-        <small className="muted">{rail ? (fr
-          ? "Personnalisez la barre dans l’inspecteur."
-          : "Style the rail in the Inspector.") : (fr
-          ? "Choisissez un menu de 1 à 6 liens sans sous-menu. La barre s’affiche sur ordinateur sur les pages qui utilisent ce pied de page."
-          : "Choose a menu with 1–6 links and no submenus. The rail appears on desktop pages using this footer.")}</small>
-      </div>}
+      {props.partId && (railReason ? <div className="field compact">
+        {railButton}
+        <small className="muted" id={railReasonId}>{railReason}</small>
+      </div> : <SettingHelp key={rail ? "select" : "add"} label={fr ? "À propos des barres de liens flottantes" : "About floating links rails"}
+        help={rail ? (fr ? "Personnalisez la barre dans l’inspecteur." : "Style the rail in the Inspector.") :
+          (fr ? "La barre s’affiche sur ordinateur sur les pages qui utilisent ce pied de page."
+            : "The rail appears on desktop pages that use this footer.")}>
+        {railButton}
+      </SettingHelp>)}
       <MenuWorkspace key={menu.id} {...{ menu, anchors, doc, onChange, home, unlinked }} />
       <button
         className="danger"

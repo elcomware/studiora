@@ -203,6 +203,34 @@ test("adds decorative art to one menu branch, restores it and exports HTML", asy
   expect(saved.menus![0].items![0]).not.toHaveProperty("panelImage");
 });
 
+test("keeps a blocked floating rail reason visible and offers advice on demand", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Floating rail help");
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  await page.locator('[data-command="menu-editor"]').click();
+  const dialog = page.getByRole("dialog", { name: "Menu items" });
+  const addRail = dialog.getByRole("button", { name: "Add floating links rail", exact: true });
+  await expect(addRail).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 620 });
+  const help = dialog.getByRole("button", { name: "About floating links rails", exact: true });
+  const note = dialog.getByText("The rail appears on desktop pages that use this footer.", { exact: true });
+  await expect(note).toHaveCount(1, { timeout: 5000 });
+  await expect(note).toBeHidden();
+  await help.press("Enter");
+  await expect(note).toBeVisible();
+  await help.press("Escape");
+  await expect(help).toBeFocused();
+  await expect(note).toBeHidden();
+  await dialog.getByRole("button", { name: "+ New", exact: true }).click();
+  const prompt = page.locator(".app-dialog");
+  await prompt.getByRole("textbox").fill("Empty rail menu");
+  await prompt.getByRole("button", { name: "Add menu", exact: true }).click();
+  await expect(addRail).toBeDisabled();
+  await expect(addRail).toHaveAccessibleDescription("Use 1–6 links to published pages or URLs, without submenus.");
+  await expect(dialog.getByText("Use 1–6 links to published pages or URLs, without submenus.", { exact: true })).toBeVisible();
+  await expect(dialog).toBeVisible();
+});
+
 test("places a real selected menu as an editable desktop floating rail", async ({ page, browser, baseURL }) => {
   await page.goto("/");
   await createProject(page, "Floating links proof");
