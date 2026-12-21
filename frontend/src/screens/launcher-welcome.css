@@ -45,7 +45,9 @@
 .launcher-starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
 .launcher-starter { position: relative; min-inline-size: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
 .launcher-starter-preview { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--hover); border-block-end: 1px solid var(--line); }
-.launcher-starter-preview iframe { position: absolute; inset: 0 auto auto 0; width: 266.6667%; height: 266.6667%; transform: scale(.375); transform-origin: top left; border: 0; pointer-events: none; }
+.starter-cover { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: center top; }
+.starter-cover-fallback { display: grid; place-items: center; inline-size: 100%; block-size: 100%; background: linear-gradient(145deg, var(--surface), var(--hover)); color: var(--muted); }
+.desk-project-actions .primary { min-inline-size: 120px; min-block-size: 34px; white-space: nowrap; }
 .launcher-starter-copy { padding: 10px 12px 12px; }
 .launcher-starter-copy button { display: flex; align-items: center; justify-content: space-between; gap: 8px; inline-size: 100%; padding: 0; border: 0; text-align: start; font-size: 14px; font-weight: 650; }
 .launcher-starter-copy button::after { content: ""; position: absolute; inset: 0; }

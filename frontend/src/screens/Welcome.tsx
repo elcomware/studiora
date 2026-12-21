@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Desktop, errorMessage, type RecentEntry, type StarterInfo } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
+import { StarterCover } from "./StarterCover";
 
 const copy = {
   en: {
@@ -96,7 +97,7 @@ export default function Welcome({ onStart, recent, onProject, onBrowse, onResume
             {(allLayouts ? starters : starters.slice(0, 5)).map(({ id, name, description }) =>
               <article className="launcher-starter" key={id} aria-label={name}>
                 <div className="launcher-starter-preview" aria-hidden="true">
-                  <iframe src={`/starter-preview/${encodeURIComponent(id)}/`} title="" tabIndex={-1} sandbox="" loading="lazy" />
+                  <StarterCover id={id} />
                 </div>
                 <div className="launcher-starter-copy">
                   <button type="button" aria-label={words.use(name)} onClick={() => onStart(id)}>

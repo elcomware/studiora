@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../studio/icons";
 import { canCreateProject, defaultStarter, initialWizard, projectChoices, type Kind } from "../wizard";
 import type { Kind as ProjectKind } from "../../bindings/studiora/internal/domain/project/models";
 import "./new-project.css";
+import { StarterCover } from "./StarterCover";
 
 type Catalog = { browser: boolean; kinds: KindOption[]; targets: TargetInfo[]; starters: StarterInfo[] };
 type Destination = { key: string; dir: string; error?: string };
@@ -176,8 +177,8 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
                 {fitting.map((item) => <button type="button" key={item.id} aria-pressed={starterId === item.id}
                   disabled={busy || !!created}
                   onClick={() => setDraft((current) => ({ ...current, starterId: item.id }))}>
-                  <span className="setup-card-icon" aria-hidden="true"><Icon name={item.id === "blank" ? "new" : "template"} size={18} /></span>
-                  <span><strong>{item.name}</strong><small>{item.description}</small></span>
+                  <span className="setup-card-preview" aria-hidden="true"><StarterCover id={item.id} /></span>
+                  <span className="setup-card-copy"><strong>{item.name}</strong><small>{item.description}</small></span>
                 </button>)}
               </div>
             </section>}
@@ -218,8 +219,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
             <h2 className="desk-kicker">{text("wizard.summary")}</h2>
             {starter && starter.id !== "blank" && kind !== "plugin" ? (
               <div className="setup-thumbnail" aria-hidden="true">
-                <iframe src={`/starter-preview/${encodeURIComponent(starter.id)}/`} tabIndex={-1}
-                  loading="lazy" sandbox="" title="" />
+                <StarterCover key={starter.id} id={starter.id} />
               </div>
             ) : <div className="setup-summary-icon" aria-hidden="true"><Icon name={kindIcon[kind]} size={34} /></div>}
             <dl>

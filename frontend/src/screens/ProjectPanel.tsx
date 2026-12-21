@@ -72,9 +72,9 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
         </dl>
       </header>
 
-      <div className="actions">
+      <div className="actions desk-project-actions">
         <SettingHelp label={locale === "fr" ? "Aide à l’ouverture de Studio" : "Help with opening Studio"} help={text("project.studioHelp")}>
-          <button className="primary" disabled={busy} onClick={openStudio}>
+          <button type="button" className="primary" disabled={busy} onClick={openStudio}>
             {text(busy ? "project.opening" : "project.openStudio")}
           </button>
         </SettingHelp>

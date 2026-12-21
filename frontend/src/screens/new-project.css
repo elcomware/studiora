@@ -43,7 +43,6 @@
 .setup-summary-icon, .setup-thumbnail { margin: 8px 0 11px; overflow: hidden; }
 .setup-summary-icon { min-block-size: 64px; }
 .setup-thumbnail { aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: var(--radius); position: relative; background: var(--hover); }
-.setup-thumbnail iframe { position: absolute; inset: 0 auto auto 0; width: 266.6667%; height: 266.6667%; transform: scale(.375); transform-origin: top left; pointer-events: none; border: 0; }
 .setup-summary dl { display: grid; gap: 6px; margin: 0; }
 .setup-summary dl > div { display: grid; grid-template-columns: minmax(80px, 43%) minmax(0, 1fr); align-items: start; gap: 7px; }
 .setup-summary dt { color: var(--muted); font-size: 12px; }
@@ -80,9 +79,10 @@
 .project-desk .setup-thumbnail, .project-desk .setup-summary-icon { margin-block-start: 13px; }
 .setup-starter-section { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
 .setup-starter-section h2 { font-size: 14px; margin: 0 0 8px; }
-.setup-starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr)); gap: 6px; }
-.setup-starter-grid button { display: flex; align-items: flex-start; text-align: start; gap: 8px; min-inline-size: 0; padding: 8px; }
+.setup-starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr)); gap: 8px; }
+.setup-starter-grid button { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); text-align: start; min-inline-size: 0; padding: 0; overflow: hidden; }
 .setup-starter-grid button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.setup-card-preview { display: block; aspect-ratio: 16 / 8; overflow: hidden; border-block-end: 1px solid var(--line); background: var(--hover); }
+.setup-card-copy { display: block; padding: 7px 8px 8px; }
 .setup-starter-grid button strong, .setup-starter-grid button small { display: block; overflow-wrap: anywhere; }
 .setup-starter-grid button small { color: var(--muted); line-height: 1.32; margin-block-start: 2px; font-size: 11px; }
-.setup-card-icon { display: grid; place-items: center; flex: none; inline-size: 31px; block-size: 33px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }

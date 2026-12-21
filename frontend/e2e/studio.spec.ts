@@ -35,8 +35,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
     await expect(starter.getByRole("option", { name })).toHaveCount(1);
   await starter.selectOption("restaurant");
-  await expect(page.locator(".setup-thumbnail iframe")).toHaveCount(1);
-  await expect(page.locator(".setup-thumbnail iframe").contentFrame().locator('img[src="assets/juniper-mark.svg"]')).toBeVisible();
+  const starterCover = page.locator(".setup-thumbnail img");
+  await expect.poll(() => starterCover.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([640]);
   await starter.selectOption("simple");
   const create = page.getByRole("button", { name: "Create and open editor", exact: true });
   await expect(create).toBeDisabled();
