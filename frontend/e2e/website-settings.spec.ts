@@ -48,6 +48,21 @@ test("website settings panes keep one dialog size and deep links focus compact a
   await tabs.getByRole("tab", { name: "Search and sharing" }).click();
 
   await page.setViewportSize({ width: 390, height: 490 });
+  for (const name of ["Language", "Storefront", "Search and sharing"]) {
+    const tab = tabs.getByRole("tab", { name, exact: true });
+    await tab.click();
+    const splitWord = await tab.locator("span").last().evaluate(el => {
+      const text = el.firstChild;
+      if (!text?.textContent) return false;
+      return [...text.textContent.matchAll(/[^\s]+/gu)].some(word => {
+        const range = document.createRange();
+        range.setStart(text, word.index!);
+        range.setEnd(text, word.index! + word[0].length);
+        return range.getClientRects().length > 1;
+      });
+    });
+    expect(splitWord, name + " should not break inside a word").toBe(false);
+  }
   const mobile = await dialog.boundingBox();
   await tabs.getByRole("tab", { name: "Search and sharing" }).press("End");
   await expect(tabs.getByRole("tab", { name: "Code" })).toBeFocused();

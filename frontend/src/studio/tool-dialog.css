@@ -212,6 +212,13 @@
 }
 .website-settings-pane .image-field > :is(img, input:not([hidden]), small, p) { grid-column: 1 / -1; min-inline-size: 0; }
 @media (max-width: 540px) {
+  .website-settings-tabs { display: flex; flex-wrap: wrap; }
+  .website-settings-tabs button {
+    flex: 1 0 auto;
+    min-block-size: 36px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
   .website-settings-tabs button .icon { display: none; }
 }
 
