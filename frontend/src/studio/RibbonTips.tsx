@@ -88,6 +88,6 @@ export function RibbonTips({ root, reset }: { root: RefObject<HTMLDivElement | n
       <div><strong>{tip.label}</strong>{tip.shortcut && <kbd>{tip.shortcut}</kbd>}</div>
       {tip.detail && <p>{tip.detail}</p>}
     </div>,
-    document.body,
+    tip.anchor.closest("dialog[open]") ?? document.body,
   ) : null;
 }

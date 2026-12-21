@@ -49,6 +49,17 @@ test("opens a larger paragraph editor and applies or discards a formatted draft"
   expect(surface!.height).toBeLessThan(470);
   expect(area!.width / surface!.width).toBeGreaterThan(0.87);
   expect(apply!.y + apply!.height).toBeLessThan(680);
+  const bold = dialog.getByRole("button", { name: "Bold", exact: true });
+  await bold.hover();
+  const tip = dialog.getByRole("tooltip");
+  await expect(tip).toHaveText("Bold");
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Tab");
+  await bold.focus();
+  await expect(tip).toBeVisible();
+  await expect(bold).toBeFocused();
   await writing.fill("A paragraph worth keeping.");
   await writing.press("Control+a");
   await dialog.getByRole("button", { name: "Bold", exact: true }).click();

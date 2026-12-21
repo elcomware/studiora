@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { RibbonTips } from "./RibbonTips";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
 import type { RichColour } from "./richtext";
@@ -11,15 +13,17 @@ export type WritingCommand = "bold" | "italic" | "link";
 
 export function WritingTools({ onCommand, onColour }: { onCommand: (command: WritingCommand) => void; onColour?: () => void }) {
   const { text } = useText();
+  const toolbar = useRef<HTMLDivElement>(null);
   return (
-    <div className="writing-tools" role="group" aria-label={text("writing.format")}>
+    <div ref={toolbar} className="writing-tools" role="group" aria-label={text("writing.format")}>
+      <RibbonTips root={toolbar} reset="" />
       {(["bold", "italic", "link"] as const).map(command =>
-        <button key={command} type="button" title={text(`writing.${command}`)} aria-label={text(`writing.${command}`)}
+        <button key={command} type="button" data-ribbon-tip={text(`writing.${command}`)} aria-label={text(`writing.${command}`)}
           onPointerDown={event => event.preventDefault()} onClick={() => onCommand(command)}>
           <Icon name={command} size={15} />
         </button>
       )}
-      {onColour && <button type="button" title={text("rich.colours")} aria-label={text("rich.colours")}
+      {onColour && <button type="button" data-ribbon-tip={text("rich.colours")} aria-label={text("rich.colours")}
         onPointerDown={event => event.preventDefault()} onClick={onColour}><Icon name="textColor" size={15} /></button>}
     </div>
   );
