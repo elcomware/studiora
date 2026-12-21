@@ -1353,7 +1353,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               keywords: "new",
             },
             {
-              id: "page-settings",
+              id: "page-settings", tip: "studio.ribbonPageSettingsTip",
               label: "Page settings",
               icon: "settings",
               run: () => ctx.showPanel("page-settings"),
@@ -1389,7 +1389,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             pageTitleCmd(ctx),
             {
-              id: "page-template",
+              id: "page-template", tip: "studio.ribbonLayoutTip",
               label: "Template",
               icon: "template",
               run: () => ctx.showPanel("page-settings", "pg-template"),
@@ -1603,7 +1603,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             ready.boxStyles
               ? {
-                  id: "box-devices",
+                  id: "box-devices", tip: "studio.ribbonDeviceStylesTip",
                   label: "Responsive styles",
                   icon: "tablet",
                   keywords: "responsive breakpoint hide show",

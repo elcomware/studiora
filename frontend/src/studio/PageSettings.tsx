@@ -105,7 +105,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
         <PropertySection title={text("studio.pageLayoutSettings")} icon="template" open>
           <div className="field compact">
             <SettingHelp label={text("studio.layoutHelpButton")} id={`${tabId}-layout-help`}
-              help={<>{text("studio.layoutWhatItControls")} {text("studio.copyPageLayoutHelp")}</>}>
+              help={text("studio.layoutWhatItControls")}>
               <label htmlFor="pg-template">{text("studio.layoutUse")}</label>
             </SettingHelp>
             <select
@@ -128,10 +128,12 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
               {text("studio.layoutCurrent", { layout: layoutLabel(currentLayout) })}
             </small>}
             <div className="tool-row">
-              <button type="button" disabled={!currentLayout} onClick={() => {
+              <SettingHelp label={text("studio.copyLayoutHelpButton")} id={`${tabId}-copy-layout-help`} help={text("studio.copyPageLayoutHelp")}>
+              <button type="button" aria-describedby={`${tabId}-copy-layout-help`} disabled={!currentLayout} onClick={() => {
                 const copy = copyPageLayout(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
                 if (copy) props.onChange(copy.doc);
               }}>{text("studio.copyPageLayout")}</button>
+              </SettingHelp>
             </div>
           </div>
         </PropertySection>
@@ -159,7 +161,6 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
             )}
           </PropertySection>
         )}
-        <p className="muted small">{text("studio.pageHelp")}</p>
         {activeTab === "page" && <Suspense fallback={null}>
           <PageHealth key={page.id} doc={doc} pageId={page.id} projectId={props.projectId} latest={props.latest} onApply={props.onChange} />
         </Suspense>}

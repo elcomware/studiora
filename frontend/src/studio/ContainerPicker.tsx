@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { GridSizePicker } from "./GridSizePicker";
 import type { GridSize } from "./gridShape";
 import { adaptiveGridText } from "./adaptiveGridText";
@@ -16,6 +16,14 @@ export function ContainerPicker({ doc, target, columnsOnly, onInsert }: {
   const { text, caption, locale } = useText();
   const adaptive = adaptiveGridText(locale);
   const [grid, setGrid] = useState(false);
+  const gridButton = useRef<HTMLButtonElement>(null);
+  const restoreGrid = useRef(false);
+  useLayoutEffect(() => {
+    if (!grid && restoreGrid.current) {
+      restoreGrid.current = false;
+      gridButton.current?.focus({ preventScroll: true });
+    }
+  }, [grid]);
   if (!target) return <p>{text("containers.noTarget")}</p>;
   // The dialog constructs optional layouts only after it is opened.
   const onChoose = (choice: string, size?: GridSize) => {
@@ -28,7 +36,7 @@ export function ContainerPicker({ doc, target, columnsOnly, onInsert }: {
     p?.scope === "template" ? doc.templates?.find((x) => x.id === p.id)?.name :
     doc.parts?.find((x) => x.id === p?.id)?.name;
   const name = node ? [scopeName, caption(spec(node.type)?.label ?? node.type)].filter(Boolean).join(" / ") : scopeName;
-  if (grid) return <GridSizePicker onConfirm={(size) => onChoose("grid", size)} onBack={() => setGrid(false)} />;
+  if (grid) return <GridSizePicker onConfirm={(size) => onChoose("grid", size)} onBack={() => { restoreGrid.current = true; setGrid(false); }} />;
   return <div className="container-picker">
     <p className="container-picker-target">{text(target.relation === "inside" ? "containers.inside" :
       target.relation === "after" ? "containers.after" : "containers.end", { name: name ?? "" })}</p>
@@ -45,7 +53,7 @@ export function ContainerPicker({ doc, target, columnsOnly, onInsert }: {
           ["grid", "table", text("containers.addGrid"), text("containers.gridHint")],
         ] as const).map(([id, icon, label, hint]) => (
           <button key={id} type="button" className="container-picker-group" data-container-choice={id}
-            aria-description={hint} title={hint} onClick={() => id === "grid" ? setGrid(true) : onChoose(id)}>
+            ref={id === "grid" ? gridButton : undefined} aria-description={hint} title={hint} onClick={() => id === "grid" ? setGrid(true) : onChoose(id)}>
             <Icon name={icon} size={17} />
             <span>{label}</span>
           </button>

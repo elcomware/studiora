@@ -662,19 +662,33 @@ test("uses exact custom colours while keeping the palette and inherited controls
   const background = await reveal("background");
   await background.click();
   await expect(inspector.getByRole("textbox", { name: "Hex code" })).toBeFocused();
-  await inspector.getByRole("textbox", { name: "Hex code" }).fill("not a colour");
+  const hex = inspector.getByRole("textbox", { name: "Hex code" });
+  const sample = inspector.getByTestId("precision-colour-sample");
+  await hex.fill("#265476");
+  await expect(sample).toHaveText("#265476");
+  await expect(sample.locator("[aria-hidden]")).toHaveCSS("background-color", "rgb(38, 84, 118)");
+  await expect(hex).toHaveAccessibleDescription(/three or six hex digits/i);
+  await hex.fill("not a colour");
   await expect(inspector.getByRole("button", { name: "Apply colour", exact: true })).toBeDisabled();
+  await expect(sample).toHaveText("Last valid · #265476");
+  await expect(hex).toHaveAccessibleDescription(/enter a hex code/i);
   await inspector.getByRole("textbox", { name: "Hex code" }).press("Escape");
   await expect(background).toBeFocused();
 
   await background.click();
-  await inspector.getByRole("combobox", { name: "Format", exact: true }).selectOption("RGB");
+  const format = inspector.getByRole("combobox", { name: "Format", exact: true });
+  await format.focus();
+  await format.selectOption("RGB");
+  await page.waitForTimeout(50); // detect focus stolen on the next animation frame
+  await expect(format).toBeFocused();
   await inspector.getByRole("spinbutton", { name: "Red", exact: true }).fill("38");
   await inspector.getByRole("spinbutton", { name: "Green", exact: true }).fill("84");
   await inspector.getByRole("spinbutton", { name: "Blue", exact: true }).fill("118");
   await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
   await expect(heading).toHaveCSS("background-color", "rgb(38, 84, 118)");
   await expect(inspector.locator("#st-background")).toHaveValue("custom-265476");
+  await expect(background).toContainText("#265476");
+  await expect(background).toHaveAccessibleDescription("#265476");
 
   const text = await reveal("color");
   await text.click();

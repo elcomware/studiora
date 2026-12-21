@@ -19,6 +19,11 @@ test("grid gaps start linked and keep distinct row and column values after reope
   const size = await picker.boundingBox();
   expect(size!.height).toBeLessThan(510);
   await gridChoice.press("Enter");
+  const back = picker.getByRole("button", {name:"Back to containers",exact:true});
+  await back.press("Enter");
+  await expect(gridChoice).toBeFocused();
+  await gridChoice.press("Enter");
+
   await picker.getByRole("spinbutton", {name:"Columns",exact:true}).fill("2");
   await picker.getByRole("spinbutton", {name:"Rows",exact:true}).fill("2");
   await picker.getByRole("button", {name:"Insert grid",exact:true}).press("Enter");
