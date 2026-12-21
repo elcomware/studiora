@@ -3,6 +3,7 @@ package wordpress
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"strings"
 	"testing"
 
@@ -65,5 +66,63 @@ func TestSingleLocaleExportDoesNotRequireLanguageTools(t *testing.T) {
 	}
 	if len(out[0].Files["acme/studiora-locales.php"]) != 0 || len(out[1].Files["acme-content/assign-page-languages.php"]) != 0 {
 		t.Fatal("a single language project does not need the handoff")
+	}
+}
+
+func TestPortablePagesKeepSameTitleAsSeparateImportRecords(t *testing.T) {
+	src := liveSource(t, project.KindSite, false)
+	src.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}
+	src.Design.Pages[0].Title = "Admissions"
+	src.Design.Pages = append(src.Design.Pages,
+		design.Page{ID: "admissions-fr", Slug: "admissions-fr", Title: "Admissions", Language: "fr", TranslationOf: src.Design.Pages[0].ID, Status: design.PagePublished},
+		design.Page{ID: "admissions-draft", Slug: "admissions-draft", Title: "Admissions", Status: design.PageDraft},
+	)
+	read := func() map[string]wxrItem {
+		t.Helper()
+		out, err := (Target{}).Compile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var file struct {
+			Items []struct {
+				Title  string `xml:"title"`
+				Slug   string `xml:"post_name"`
+				Date   string `xml:"post_date"`
+				GMT    string `xml:"post_date_gmt"`
+				Type   string `xml:"post_type"`
+				Status string `xml:"status"`
+			} `xml:"channel>item"`
+		}
+		if err := xml.Unmarshal(out[1].Files["acme-content/content.xml"], &file); err != nil {
+			t.Fatal(err)
+		}
+		pages := map[string]wxrItem{}
+		dates := map[string]string{}
+		for _, item := range file.Items {
+			if item.Type != "page" || item.Title != "Admissions" {
+				continue
+			}
+			// WordPress Importer's stock duplicate lookup uses title, date and post type.
+			if prior, exists := dates[item.Date]; exists {
+				t.Fatalf("stock importer conflates %q and %q on %s", prior, item.Slug, item.Date)
+			}
+			if item.Date == "" || item.Date != item.GMT {
+				t.Fatalf("nonportable timestamp for %q: %q / %q", item.Slug, item.Date, item.GMT)
+			}
+			dates[item.Date] = item.Slug
+			pages[item.Slug] = wxrItem{Date: item.Date, Status: item.Status}
+		}
+		if len(pages) != 3 || pages["admissions-draft"].Status != "draft" {
+			t.Fatalf("lost editable pages or draft status: %v", pages)
+		}
+		return pages
+	}
+	before := read()
+	first, last := 0, len(src.Design.Pages)-1
+	src.Design.Pages[first], src.Design.Pages[last] = src.Design.Pages[last], src.Design.Pages[first]
+	for slug, item := range read() {
+		if before[slug].Date != item.Date {
+			t.Fatalf("reordering changed the import timestamp for %q", slug)
+		}
 	}
 }
