@@ -908,7 +908,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
   const addSlideText = page.locator('[data-command="slideshow-add-text"]');
   await expect(addSlideText).toBeDisabled();
-  await expect(addSlideText).toHaveAttribute("title", /Manage slides/);
+  await expect(addSlideText).toHaveAccessibleDescription(/Manage slides/);
+  await addSlideText.hover();
+  await expect(page.locator(".ribbon-tip")).toContainText("Use Manage slides to edit a slide");
   await openRegion(page, "Slideshow");
   await page.locator('[data-command="select-slideshow"]').click();
   const slideList = page.getByRole("region", { name: "Slides", exact: true });
