@@ -331,3 +331,28 @@ test("ribbon tips follow mouse and keyboard without trapping focus or clipping",
   await expect(page.getByRole("dialog", { name: "Page settings" })).toBeVisible();
   await expect(tip).toHaveCount(0);
 });
+
+test("palette, width and spacing explain choices on demand", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto("/");
+  await createProject(page, "Setting help proof");
+  await page.getByRole("tab", { name: "General", exact: true }).click();
+  for (const [command, advice] of [
+    ["site-colors", /^Name a colour by its role/],
+    ["widths", /^How wide text/],
+    ["spacing", /^Named spaces/],
+  ] as const) {
+    await page.locator(`[data-command="${command}"]`).click();
+    const dialog = page.getByRole("dialog");
+    const note = dialog.getByText(advice);
+    const help = dialog.getByRole("button", { name: "About this setting", exact: true });
+    await expect(note).toHaveCount(1);
+    await expect(note).toBeHidden();
+    await help.press("Enter");
+    await expect(note).toBeVisible();
+    await help.press("Escape");
+    await expect(help).toBeFocused();
+    await expect(note).toBeHidden();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  }
+});

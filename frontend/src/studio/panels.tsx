@@ -133,7 +133,9 @@ function Colours({ doc, onChange }: PanelProps) {
   const colors = doc.tokens.colors ?? [];
   return (
     <>
-      <p className="muted small">{text("panel.colourAdvice")}</p>
+      <SettingHelp label={text("panel.settingHelp")} help={text("panel.colourAdvice")}>
+        <strong>{text("panel.paletteLabel")}</strong>
+      </SettingHelp>
       {colors.map((c, i) => (
         <div key={c.slug} className="token-colour">
           <div className="token-row">
@@ -343,13 +345,15 @@ function Sizes({ doc, onChange }: PanelProps) {
 
 function Widths({ doc, onChange }: PanelProps) {
   const { text } = useText();
+  const help = useId();
   return (
     <>
-      <p className="muted small">{text("panel.widthAdvice")}</p>
       <div className="field compact">
-        <label htmlFor="tk-content-width">{text("panel.widthContent")}</label>
+        <SettingHelp label={text("panel.settingHelp")} id={help} help={text("panel.widthAdvice")}>
+          <label htmlFor="tk-content-width">{text("panel.widthContent")}</label>
+        </SettingHelp>
         <input
-          id="tk-content-width"
+          id="tk-content-width" aria-describedby={help}
           value={doc.tokens.contentWidth}
           onChange={(e) => onChange(updateTokens(doc, (t) => void (t.contentWidth = e.target.value)))}
         />
@@ -357,7 +361,7 @@ function Widths({ doc, onChange }: PanelProps) {
       <div className="field compact">
         <label htmlFor="tk-wide-width">{text("panel.widthWide")}</label>
         <input
-          id="tk-wide-width"
+          id="tk-wide-width" aria-describedby={help}
           value={doc.tokens.wideWidth}
           onChange={(e) => onChange(updateTokens(doc, (t) => void (t.wideWidth = e.target.value)))}
         />
@@ -413,7 +417,9 @@ function Spacing({ doc, onChange }: PanelProps) {
   const spacing = doc.tokens.spacing ?? [];
   return (
     <>
-      <p className="muted small">{text("panel.spacingAdvice")}</p>
+      <SettingHelp label={text("panel.settingHelp")} help={text("panel.spacingAdvice")}>
+        <strong>{text("panel.reusableSpaces")}</strong>
+      </SettingHelp>
       {spacing.map((s, i) => (
         <div key={s.slug} className="token-row">
           <input
