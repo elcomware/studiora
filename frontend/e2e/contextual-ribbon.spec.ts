@@ -156,6 +156,12 @@ test("the slideshow's Manage slides route targets the chosen slide for image and
   }
   await expect(manage).toBeFocused();
   await expect(page.getByRole("tooltip")).toContainText("Choose a slide to add text or an image.", { timeout: 5000 });
+  await manage.hover();
+  await page.mouse.move(4, 4);
+  // Cross the pointer-exit grace period while keyboard focus is unchanged.
+  await page.waitForTimeout(230);
+  await expect(manage).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("Choose a slide to add text or an image.", { timeout: 250 });
   await page.keyboard.press("Escape");
   await expect(manage).toBeFocused();
   await page.keyboard.press("Enter");

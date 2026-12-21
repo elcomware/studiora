@@ -12,64 +12,91 @@ export function RibbonTips({ root, reset }: { root: RefObject<HTMLDivElement | n
     const element = root.current;
     if (!element) return;
     let timer: number | undefined;
-    let open = false;
+    let focused: HTMLElement | null = null;
+    let hovered: HTMLElement | null = null;
+    let open: HTMLElement | null = null;
+    let overCard = false;
     const clear = () => window.clearTimeout(timer);
-    const hide = () => { clear(); open = false; setTip(undefined); };
-    const later = () => { clear(); timer = window.setTimeout(hide, 150); };
-    const show = (anchor: HTMLElement, delay: number) => {
+    const hide = () => { clear(); open = null; overCard = false; setTip(undefined); };
+    const dismiss = () => { focused = null; hovered = null; hide(); };
+    const inCard = (node: EventTarget | null) => node instanceof Node && !!card.current?.contains(node);
+    const refresh = (preferred?: HTMLElement) => {
       clear();
+      // Moving the pointer off a still-focused command must not dismiss its help.
+      const stillActive = open && (open === focused || open === hovered || overCard);
+      const anchor = preferred ?? (stillActive ? open : hovered ?? focused);
+      if (!anchor) { timer = window.setTimeout(hide, 150); return; }
+      if (anchor === open) return;
       timer = window.setTimeout(() => {
-        if (!anchor.isConnected || !element.contains(anchor) || !anchor.getClientRects().length) return;
+        if (!anchor.isConnected || !element.contains(anchor) || !anchor.getClientRects().length) { hide(); return; }
         const { ribbonTip: label, ribbonDetail: detail, ribbonShortcut: shortcut } = anchor.dataset;
-        if (label) { open = true; setTip({ anchor, label, detail, shortcut }); }
-      }, delay);
+        if (!label) { hide(); return; }
+        open = anchor;
+        setTip({ anchor, label, detail, shortcut });
+      }, anchor === hovered ? 350 : 180);
     };
     const over = (e: PointerEvent) => {
       const anchor = targetOf(e.target);
-      if (anchor && anchor !== targetOf(e.relatedTarget) && e.pointerType !== "touch") show(anchor, 350);
+      if (!anchor || anchor === targetOf(e.relatedTarget) || e.pointerType === "touch") return;
+      hovered = anchor;
+      refresh(anchor);
     };
     const out = (e: PointerEvent) => {
       const anchor = targetOf(e.target);
-      if (anchor && anchor !== targetOf(e.relatedTarget) && !(e.relatedTarget instanceof Node && card.current?.contains(e.relatedTarget))) later();
+      if (!anchor || hovered !== anchor || anchor === targetOf(e.relatedTarget) || e.pointerType === "touch") return;
+      hovered = null;
+      overCard = inCard(e.relatedTarget);
+      refresh();
     };
     const focus = (e: FocusEvent) => {
       const anchor = targetOf(e.target);
-      if (anchor?.matches(":focus-visible")) show(anchor, 180);
+      if (anchor?.matches(":focus-visible")) { focused = anchor; refresh(anchor); }
+    };
+    const blur = (e: FocusEvent) => {
+      if (focused && focused === targetOf(e.target) && focused !== targetOf(e.relatedTarget)) {
+        focused = null;
+        refresh();
+      }
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (open) { e.preventDefault(); e.stopPropagation(); }
-      hide();
+      dismiss();
     };
-    const cardOver = (e: PointerEvent) => { if (e.target instanceof Node && card.current?.contains(e.target)) clear(); };
+    const cardOver = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" && inCard(e.target)) { overCard = true; refresh(); }
+    };
     const cardOut = (e: PointerEvent) => {
-      if (e.target instanceof Node && card.current?.contains(e.target) && !(e.relatedTarget instanceof Node && card.current.contains(e.relatedTarget))) later();
+      if (e.pointerType !== "touch" && inCard(e.target) && !inCard(e.relatedTarget)) {
+        overCard = false;
+        refresh();
+      }
     };
     hide();
     element.addEventListener("pointerover", over);
     element.addEventListener("pointerout", out);
     element.addEventListener("focusin", focus);
-    element.addEventListener("focusout", hide);
+    element.addEventListener("focusout", blur);
     document.addEventListener("pointerover", cardOver);
     document.addEventListener("pointerout", cardOut);
     window.addEventListener("keydown", escape, true);
-    window.addEventListener("pointerdown", hide, true);
-    window.addEventListener("resize", hide);
-    window.addEventListener("scroll", hide, true);
-    window.addEventListener("blur", hide);
+    window.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("blur", dismiss);
     return () => {
       clear();
       element.removeEventListener("pointerover", over);
       element.removeEventListener("pointerout", out);
       element.removeEventListener("focusin", focus);
-      element.removeEventListener("focusout", hide);
+      element.removeEventListener("focusout", blur);
       document.removeEventListener("pointerover", cardOver);
       document.removeEventListener("pointerout", cardOut);
       window.removeEventListener("keydown", escape, true);
-      window.removeEventListener("pointerdown", hide, true);
-      window.removeEventListener("resize", hide);
-      window.removeEventListener("scroll", hide, true);
-      window.removeEventListener("blur", hide);
+      window.removeEventListener("pointerdown", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("blur", dismiss);
     };
   }, [root, reset]);
 
