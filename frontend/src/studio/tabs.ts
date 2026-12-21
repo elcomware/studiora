@@ -1317,7 +1317,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Slides",
           commands: slideshowPath(ctx) ? [{
-            id: "select-slideshow", label: "Manage slides", icon: "slides",
+            id: "select-slideshow", label: "Manage slides", icon: "slides", tip: "studio.slideEditingTip",
             run: () => { ctx.select(slideshowPath(ctx)); requestAnimationFrame(() => selectInspectorTab("content")); },
           }] : [openComponentsTab(ctx, "slideshow")],
         },
