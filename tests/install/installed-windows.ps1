@@ -56,6 +56,8 @@ function Invoke-Control($Control) {
 function Enter-Text($App, $Control, [string] $Value) {
   if (!$keyboard.AppActivate($App.Id)) { throw 'No interactive Windows desktop for native keyboard input' }
   $Control.SetFocus()
+  # WebView2 moves focus asynchronously. Keys sent earlier go elsewhere.
+  $null = Wait-Until 'keyboard focus in the field' { $Control.Current.HasKeyboardFocus } 10
   $keyboard.SendKeys('^a')
   $keyboard.SendKeys($Value, $true)
 }
@@ -97,8 +99,14 @@ try {
   Invoke-Control (Find-Control $root 'Heading: What we do' 'Button')
   $editor = Find-Control $root 'Text' 'Edit'
   Enter-Text $app $editor $proof
-  $null = Wait-Until 'the actual installed editor contains the full keyboard edit' {
-    (Read-Text $editor) -eq $proof
+  try {
+    $null = Wait-Until 'the actual installed editor contains the full keyboard edit' {
+      (Read-Text $editor) -eq $proof
+    }
+  } catch {
+    # Say what arrived: nothing, part of the text, or text in the wrong place.
+    $seen = try { Read-Text $editor } catch { "unreadable: $_" }
+    throw "$_; the editor holds '$seen'"
   }
   Close-Studiora $app
   $raw = Get-Content -Raw -LiteralPath $Project

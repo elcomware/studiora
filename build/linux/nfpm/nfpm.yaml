@@ -23,11 +23,22 @@ contents:
     dst: "/usr/share/icons/hicolor/128x128/apps/studiora.png"
   - src: "./build/linux/studiora.desktop"
     dst: "/usr/share/applications/studiora.desktop"
+  # Ubuntu 24.04+ denies WebKit's own sandbox to programs without a profile.
+  - src: "./build/linux/nfpm/apparmor/studiora"
+    dst: "/etc/apparmor.d/studiora"
+    type: config
+    file_info:
+      mode: 0644
+    packager: deb
 
-# Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
+# Default dependencies for the GTK4 + WebKitGTK 6.0 stack: Ubuntu 24.04+,
+# Linux Mint 22+, Debian 13+ and LMDE 7. The binary calls GTK 4.14 functions.
+# Without the versions, apt installs on Linux Mint 21 (GTK 4.6) and the app
+# then fails to start.
 depends:
-  - libgtk-4-1
-  - libwebkitgtk-6.0-4
+  - libc6 (>= 2.34)
+  - libgtk-4-1 (>= 4.14)
+  - libwebkitgtk-6.0-4 (>= 2.44)
 
 # Distribution-specific overrides for different package formats
 overrides:
