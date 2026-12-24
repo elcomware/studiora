@@ -14,10 +14,10 @@ package starters
 
 import "embed"
 
-// Designs holds designs/<id>.json, designs/<id>/starter.json and
-// designs/<id>/assets/.
+// Designs holds designs/<id>.json, designs/<id>/starter.json,
+// designs/<id>/assets/ and designs/<id>/downloads/.
 //
-//go:embed designs/*.json designs/*/starter.json designs/*/assets/*
+//go:embed designs
 var Designs embed.FS
 
 // Plugins holds plugins/<target>/<id>/.
