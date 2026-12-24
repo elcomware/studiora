@@ -26,7 +26,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
 }
-.container-picker-layouts .icon { color: var(--accent); }
+.container-picker-picture { fill: var(--accent); opacity: .85; }
+.container-picker-page { fill: var(--bg); stroke: var(--line); }
 .container-picker-diagram { display: flex; gap: 3px; block-size: 12px; }
 .container-picker-diagram span { flex-basis: 0; border: 1px solid var(--muted); background: var(--bg); }
 .container-picker .custom-columns { margin-block: 8px 0; padding-block-start: 5px; border-block-start: 1px solid var(--line); }

@@ -16,6 +16,9 @@ const blockIcons = new Map<string, IconName>([
   ["button", "button"], ["spacer", "spacer"], ["menu", "menu"],
   ["site-title", "title"], ["page-title", "title"], ["site-logo", "logo"],
   ["part", "part"], ["post-list", "posts"], ["breadcrumbs", "breadcrumbs"],
+  ["separator", "separator"], ["table", "table"], ["quote", "quote"], ["icon", "star"],
+  ["slideshow", "slides"], ["slide", "image"], ["embed", "video"], ["map", "pin"],
+  ["contact-form", "form"], ["social-links", "social"], ["copyright", "copyright"],
 ]);
 
 export const structureIcon = (node: DNode): IconName =>

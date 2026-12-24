@@ -926,7 +926,7 @@ function elementGroups(ctx: TabContext): Group[] {
     },
     {
       label: "Lists and quotes",
-      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "list"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
+      commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "definitions"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
         id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
       }],
@@ -950,7 +950,7 @@ function elementGroups(ctx: TabContext): Group[] {
           opensDialog: true, keywords: "divider gallery rule ornament section edge spacer separator", run: ctx.openDividerGallery,
         }] : []),
         {
-          ...insertCmd(ctx, "separator", "separator"),
+          ...insertCmd(ctx, "separator", "wave"),
           id: "wave-divider", label: "Wave divider", keywords: "section edge full width wavy separator",
           run: () => ctx.insertElement("separator", { style: "wave" }),
         },
@@ -1032,7 +1032,7 @@ function baseTabs(ctx: TabContext): Tab[] {
             {
               id: "font-sizes",
               label: "Font sizes",
-              icon: "font",
+              icon: "fontSize",
               run: () => ctx.showPanel("sizes"),
               keywords: "typography scale",
             },
@@ -2019,8 +2019,8 @@ function outerRegionsGroup(ctx: TabContext): Group {
     const keywords = top ? "announcement top contact social preheader strip" : "copyright legal bottom postfooter strip";
     commands.push({
       id: `region-${area}`, icon, keywords, navigatesRibbon: true,
-      label: here ? (top ? "Edit strip before header" : "Edit strip after footer") :
-        (top ? "Add strip before header" : "Add strip after footer"),
+      label: here ? (top ? "Edit top strip" : "Edit bottom strip") :
+        (top ? "Add top strip" : "Add bottom strip"),
       disabled: ctx.doc.templates?.length ? undefined : "Add a page first",
       run: () => {
         if (here) ctx.select(`part:${part.id}/0`);
@@ -2033,7 +2033,7 @@ function outerRegionsGroup(ctx: TabContext): Group {
     });
     if (shown) commands.push({
       id: `region-hide-${area}`, icon: "part",
-      label: top ? "Hide strip before header" : "Hide strip after footer",
+      label: top ? "Hide top strip" : "Hide bottom strip",
       keywords,
       run: () => ctx.edit(showOuterRegion(ctx.doc, area, false).doc, ""),
     });

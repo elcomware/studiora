@@ -139,7 +139,7 @@ export function StyleFields(props: {
             </div>
             {spacingMode !== "all" && <small className="muted">{text(spacingMode === "axes" ? "style.spacing.axesHint" : "style.spacing.sidesHint")}</small>}
           </>}
-          {sec.label === "Positioning" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
+          {sec.label === "Positioning" && position !== "static" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
             position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
           {sec.props.filter(p => !p.key.startsWith("offset") || position !== "static").filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
             spacingMode === "axes" && /[XY]$/.test(p.key) || spacingMode === "sides" && p.kind === "spacing" && !/[XY]$/.test(p.key)).map((p) => {
@@ -218,6 +218,24 @@ export function StyleFields(props: {
   );
 }
 
+// The stored words are CSS-like ("slide-left"); people read plain labels.
+const valueWords: Record<string, [string, string]> = {
+  true: ["Yes", "Oui"], false: ["No", "Non"], small: ["Small", "Petite"], medium: ["Medium", "Moyenne"], large: ["Large", "Grande"],
+  dots: ["Dots", "Points"], grid: ["Grid", "Grille"], lines: ["Lines", "Lignes"], diagonal: ["Diagonal", "Diagonales"], cross: ["Cross", "Croix"],
+  static: ["Static", "Statique"], auto: ["Automatic", "Automatique"], normal: ["Normal", "Normale"],
+  dark: ["Dark", "Foncé"], light: ["Light", "Clair"], fade: ["Fade", "Fondu"], rise: ["Rise", "Montée"], zoom: ["Zoom", "Zoom"],
+  "slide-left": ["Slide left", "Glisser vers la gauche"], "slide-right": ["Slide right", "Glisser vers la droite"],
+};
+
+// Browsers report "28.7969px" and "rgb(17, 17, 17)"; the panel shows what a
+// person would type.
+export function readableMeasure(value: string): string {
+  const rgb = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value);
+  if (rgb) return rgb[4] === "0" ? "transparent" : rgb[4] ? value :
+    "#" + rgb.slice(1, 4).map(part => Number(part).toString(16).padStart(2, "0")).join("");
+  return value.replace(/\d+\.\d+px/g, length => `${Math.round(parseFloat(length) * 10) / 10}px`);
+}
+
 function StyleControl(props: {
   prop: StyleProp;
   section: string;
@@ -231,7 +249,11 @@ function StyleControl(props: {
   onChange: (v: string, next?: Doc) => void;
 }) {
   const { prop: p, doc, id, value } = props;
-  const { text, caption } = useText();
+  const { text, caption, locale } = useText();
+  const word = (v: string) => {
+    const label = valueWords[v]?.[locale === "fr" ? 1 : 0] ?? caption(v);
+    return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+  };
   const def = props.inherited ? text("style.inherited", { value: props.inherited }) : text("style.default");
   const select = (options: { value: string; label: string }[]) => (
     <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
@@ -243,8 +265,11 @@ function StyleControl(props: {
       ))}
     </select>
   );
-  const measured = props.rendered?.[p.key];
+  const raw = props.rendered?.[p.key];
+  const measured = raw && readableMeasure(raw);
+  let typed = false;
   const stepper = (kind: MeasurementKind, place?: string, list?: string) => {
+    typed = true;
     let actual = measured;
     if (p.key === "maxWidth" && actual === "none") actual = props.rendered?.boxWidth;
     if (p.key === "maxHeight" && actual === "none") actual = props.rendered?.boxHeight;
@@ -252,11 +277,12 @@ function StyleControl(props: {
       const size = parseFloat(props.rendered.fontSize);
       if (size > 0) actual = String(Math.round(parseFloat(actual) / size * 100) / 100);
     }
+    if (actual) actual = readableMeasure(actual);
     return (
       <MeasurementInput
         id={id} label={caption(p.label)} kind={kind} value={value} list={list}
         allowNegative={p.key.startsWith("margin") || p.key.startsWith("offset") || p.key === "letterSpacing"}
-        fallback={props.inherited || actual} place={props.inherited || (measured !== "none" ? actual : undefined) || place}
+        fallback={props.inherited || actual} place={props.inherited || (measured === "none" ? word("none") : actual && valueWords[actual] ? word(actual) : actual) || place}
         resolve={(token) => (kind === "box" || p.kind === "spacing" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
           ?.find((size) => size.slug === token)?.value ?? token}
         onChange={props.onChange}
@@ -281,7 +307,7 @@ function StyleControl(props: {
       control = select((doc.tokens.fonts ?? []).map((f) => ({ value: f.slug, label: f.name })));
       break;
     case "enum":
-      control = select((p.values ?? []).map((v) => ({ value: v, label: caption(v) })));
+      control = select((p.values ?? []).map((v) => ({ value: v, label: word(v) })));
       break;
     case "image":
       control = <ImageField id={id} value={value} onChange={props.onChange} />;
@@ -330,7 +356,8 @@ function StyleControl(props: {
     <div className="field compact">
       <label htmlFor={id}>{caption(p.label)}</label>
       {control}
-      {!value && measured && <small className="muted">{text("style.onCanvas", { value: measured })}</small>}
+      {/* A number field already shows the size as its placeholder. */}
+      {!value && measured && !measured.startsWith("#") && (!typed || props.inherited) && <small className="muted">{text("style.onCanvas", { value: valueWords[measured] ? word(measured) : measured })}</small>}
     </div>
   );
 }

@@ -439,6 +439,8 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
   const labels = useText();
   const { text, caption } = labels;
   const label = commandLabel(c, labels);
+  // The Elements and Components tabs already say that these add something.
+  const brief = c.action === "add" && /^(insert|add|wave)-/.test(c.id);
   const advisory = capabilityDescription(c, labels);
   const off = !!c.unavailable || !!c.disabled;
   const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
@@ -457,6 +459,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       onClick={props.measuring ? undefined : c.run}
       tabIndex={props.measuring ? -1 : undefined}
       disabled={off}
+      aria-label={brief ? label : undefined}
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
       aria-keyshortcuts={c.shortcut}
@@ -468,7 +471,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >
       <Icon name={c.icon} />
-      <span>{label}</span>
+      <span>{brief ? caption(c.label) : label}</span>
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
       {advisory && !c.unavailable && <small className="cmd-capability" aria-hidden="true" data-capability={c.capability?.support}>!</small>}
     </button>

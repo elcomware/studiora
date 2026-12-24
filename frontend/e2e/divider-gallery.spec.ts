@@ -494,6 +494,20 @@ test("a fading divider respects authored thickness in its draft and exported lin
   await gallery.getByRole("combobox", {name:"Alignment",exact:true}).selectOption("end");
   await expect.poll(() => height(light)).toBe(11);
   await expect.poll(() => height(dark)).toBe(11);
+  // The right height is not enough: the rule once had no painted pixel at all.
+  const shot = (await light.screenshot()).toString("base64");
+  expect(await page.evaluate(async data => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const at = (x: number) => [...context.getImageData(Math.floor(x), Math.floor(image.height / 2), 1, 1).data].slice(0, 3);
+    const middle = at(image.width / 2), edge = at(1);
+    return Math.max(...middle.map((value, index) => Math.abs(value - edge[index])));
+  }, shot)).toBeGreaterThan(60);
   const authored = page.frameLocator("iframe.canvas:not(.template-preview-frame)").locator('hr[data-divider-style="fade"]');
   await expect(authored).toHaveCount(0);
   expect(writes).toBe(0);
