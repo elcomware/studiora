@@ -1,0 +1,17 @@
+{
+  "order": 60,
+  "name": "Portfolio",
+  "category": "Creative work",
+  "description": "A design studio: a slideshow of selected projects, a profile and a contact page.",
+  "pages": 3,
+  "languages": [
+    "en"
+  ],
+  "translations": {
+    "fr": {
+      "name": "Portfolio",
+      "category": "Création",
+      "description": "Un studio de design : diaporama de projets, profil et page de contact."
+    }
+  }
+}

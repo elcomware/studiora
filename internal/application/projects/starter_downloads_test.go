@@ -33,6 +33,7 @@ func starterFixture(t *testing.T, files fstest.MapFS) fstest.MapFS {
 		t.Fatal(e)
 	}
 	files["designs/simple.json"] = &fstest.MapFile{Data: raw}
+	files["designs/simple/starter.json"] = &fstest.MapFile{Data: []byte(`{"name":"Simple business"}`)}
 	return files
 }
 

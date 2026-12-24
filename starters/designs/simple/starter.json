@@ -1,0 +1,17 @@
+{
+  "order": 40,
+  "name": "Simple business",
+  "category": "Business",
+  "description": "Navigation, a hero front page, About and Contact pages and a footer.",
+  "pages": 3,
+  "languages": [
+    "en"
+  ],
+  "translations": {
+    "fr": {
+      "name": "Petite entreprise",
+      "category": "Entreprise",
+      "description": "Un menu, une page d’accueil avec bannière, des pages À propos et Contact, et un pied de page."
+    }
+  }
+}

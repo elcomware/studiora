@@ -60,9 +60,14 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
   with another existing folder also keeps an icon, so its images are never
   mixed up with the other project's.
 - Home, after the owner's comments: a banner across the whole workspace, then
-  a two-row layout gallery beside a large preview of the selected layout, then
-  recent projects as a compact list. The banner reopens the last project.
+  the starters beside a large preview of the selected one, then recent projects
+  as a compact list. The banner reopens the last project.
   New project is a settings form with a summary beside it.
+- The sidebar has a Starters page with every website starter, its category,
+  page count, languages and a search. Adding a starter means adding its files:
+  `starters/designs/<id>.json`, `<id>/starter.json`, `<id>/assets/` and two
+  pictures in `frontend/src/screens/starter-covers/`. Home, Starters and New
+  project then list it. Checked with made-up starters only.
 - Interface language and Preferences are on the launcher. A first start
   follows a French system language. Starter names and descriptions are
   translated; error messages from the Go side are still English.
@@ -70,7 +75,7 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
 - In New project, keystrokes still queued when a button is clicked reach the
   name. On a loaded Linux WebKitGTK window the old form lost letters in 6 of 6
   attempts and the new one in 0 of 6, with synthetic X input.
-- Unused interface text was removed: startup JavaScript is 178,801 of 180,000
+- Unused interface text was removed: startup JavaScript is 178,794 of 180,000
   gzip bytes with Bun 1.5.0. The limit is unchanged, and CI now pins that Bun
   version because compressed size differs between versions.
 
