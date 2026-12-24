@@ -1,0 +1,10 @@
+# Lets WebKitGTK isolate page content with user namespaces on systems that
+# restrict them (Ubuntu 24.04 and later). It does not confine Studiora.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile studiora /usr/local/bin/studiora flags=(unconfined) {
+  userns,
+
+  include if exists <local/studiora>
+}
