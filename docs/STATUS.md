@@ -18,7 +18,8 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
   with another existing folder also keeps an icon, so its images are never
   mixed up with the other project's.
 - Home, after the owner's comments: a banner across the whole workspace, then
-  the last project beside a smaller two-row layout gallery, then recent work.
+  a two-row layout gallery beside a large preview of the selected layout, then
+  recent projects as a compact list. The banner reopens the last project.
   New project is a settings form with a summary beside it.
 - Interface language and Preferences are on the launcher. A first start
   follows a French system language. Starter names and descriptions are
@@ -27,7 +28,7 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
 - In New project, keystrokes still queued when a button is clicked reach the
   name. On a loaded Linux WebKitGTK window the old form lost letters in 6 of 6
   attempts and the new one in 0 of 6, with synthetic X input.
-- Unused interface text was removed: startup JavaScript is 178,776 of 180,000
+- Unused interface text was removed: startup JavaScript is 178,801 of 180,000
   gzip bytes with Bun 1.5.0. The limit is unchanged, and CI now pins that Bun
   version because compressed size differs between versions.
 

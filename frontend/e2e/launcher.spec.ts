@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function create(page: Page, name: string, starter: string) {
   await page.goto("/");
   await page.getByRole("region", { name: "Start with a layout" }).getByRole("button", { name: starter, exact: true }).click();
+  await page.getByRole("region", { name: "Preview", exact: true }).getByRole("button", { name: "Use this layout", exact: true }).click();
   await page.getByLabel("Project name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
   await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
@@ -11,7 +12,7 @@ async function create(page: Page, name: string, starter: string) {
 }
 
 test("shows each project as its own saved, styled home page", async ({ page }) => {
-  await create(page, "Cover proof", "Use Simple business starter");
+  await create(page, "Cover proof", "Simple business");
   const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
   await heading.click();
   const field = page.getByRole("complementary", { name: "Inspector" }).getByLabel("Text", { exact: true }).first();
@@ -42,7 +43,7 @@ test("shows each project as its own saved, styled home page", async ({ page }) =
 });
 
 test("draws only the project pictures near the view", async ({ page }) => {
-  await create(page, "Bounded covers", "Use Agency starter");
+  await create(page, "Bounded covers", "Agency");
   const recent = await page.evaluate(() => location.search);
   const dir = new URLSearchParams(recent).get("studio")!;
   await page.goto("about:blank");
@@ -71,8 +72,8 @@ test("draws only the project pictures near the view", async ({ page }) => {
   await expect(page.locator(".desk-project-card").first().locator("iframe")).toHaveCount(0);
 });
 
-test("lays Home out as a full-width banner, the last project beside the layouts, then recent work", async ({ page }) => {
-  await create(page, "Layout proof", "Use Portfolio starter");
+test("lays Home out as a full-width banner, the layouts beside a preview, then recent work", async ({ page }) => {
+  await create(page, "Layout proof", "Portfolio");
   await page.getByRole("button", { name: "← Projects" }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   const box = async (name: string) => (await page.getByRole("region", { name, exact: true }).boundingBox())!;
@@ -82,24 +83,24 @@ test("lays Home out as a full-width banner, the last project beside the layouts,
     const inner = await page.locator("main").evaluate((element) => element.clientWidth);
     const hero = (await page.locator(".launcher-hero").boundingBox())!;
     expect([hero.x, hero.y, hero.width], `banner at ${width}`).toEqual([main.x, main.y, inner]);
-    const [last, layouts, recent] = [await box("Last opened project"), await box("Start with a layout"), await box("Recently opened")];
-    expect(last.y).toBeGreaterThan(hero.y + hero.height);
-    expect(Math.abs(last.y - layouts.y)).toBeLessThan(1);
-    expect(last.x + last.width).toBeLessThan(layouts.x);
-    expect(recent.y).toBeGreaterThan(Math.max(last.y + last.height, layouts.y + layouts.height));
+    const [layouts, preview, recent] = [await box("Start with a layout"), await box("Preview"), await box("Recently opened")];
+    expect(layouts.y).toBeGreaterThan(hero.y + hero.height);
+    expect(Math.abs(layouts.y - preview.y)).toBeLessThan(1);
+    expect(layouts.x + layouts.width).toBeLessThan(preview.x);
+    expect(recent.y).toBeGreaterThan(Math.max(layouts.y + layouts.height, preview.y + preview.height));
     const rows = await page.locator(".launcher-starter").evaluateAll((cards) => new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top))).size);
     expect(rows, `layout rows at ${width}`).toBe(2);
   }
 });
 
 test("changes language and preferences without opening a project", async ({ page }) => {
-  await create(page, "Language proof", "Use Portfolio starter");
+  await create(page, "Language proof", "Portfolio");
   await page.getByRole("button", { name: "← Projects" }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByLabel("Interface language", { exact: true }).selectOption("fr");
   await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await expect(page.getByRole("article", { name: "Petite entreprise" })).toContainText("Un menu, une page d’accueil");
+  await expect(page.getByRole("region", { name: "Aperçu", exact: true })).toContainText("Un menu, une page d’accueil");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
 
