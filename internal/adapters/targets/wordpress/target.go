@@ -60,6 +60,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		return nil
 	}
 	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedContent()...)
+	out = append(out, presetSlugIssues(src.Design.Tokens)...)
 	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
@@ -478,9 +479,7 @@ func themeJSON(d *design.Document, assetSize func(string) (int64, bool), hasBack
 // designStyles applies the schema 1 roles on top of the configured presets.
 // The HTML compiler uses the same roles and fallback values.
 func designStyles(t design.Tokens) map[string]any {
-	preset := func(kind, slug string) string {
-		return "var(--wp--preset--" + kind + "--" + slug + ")"
-	}
+	preset := presetVar
 	size := func(slug, fallback string) string {
 		for _, s := range t.FontSizes {
 			if s.Slug == slug {
