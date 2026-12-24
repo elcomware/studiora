@@ -11,22 +11,39 @@
 .desk-nav > button[aria-current="page"] .icon { color: currentColor; }
 .desk-nav > button[aria-current="page"] .icon-fill { display: none; }
 
-.launcher-welcome { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-inline-size: 1560px; margin-inline: auto; }
-.launcher-welcome:has(.launcher-last) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.launcher-welcome > :is(.launcher-recent, .launcher-starters) { grid-column: 1 / -1; }
-.launcher-hero { isolation: isolate; position: relative; overflow: hidden; min-block-size: 172px; display: grid; justify-items: start; align-content: center; gap: 7px; padding: clamp(18px, 2.4vw, 34px); border-radius: 6px; background: #19234a; color: #fff; }
-.launcher-hero .desk-kicker { color: #a9bdff; }
-.launcher-hero h1, .desk-projects-header h1, .launcher-last h2 { margin: 0; font: 590 clamp(27px, 3vw, 40px)/1.04 Georgia, "Times New Roman", serif; letter-spacing: -.032em; }
-.launcher-hero h1 { max-inline-size: 16ch; }
-.launcher-hero p { margin: 4px 0 0; max-inline-size: 42ch; color: #dce5fb; line-height: 1.48; }
-.launcher-blueprint { position: absolute; z-index: -1; inset-block-start: 2%; inset-inline-start: 60%; width: clamp(310px, 46vw, 660px); height: 220px; border: 1px solid #91a9fc66; transform: rotate(-8deg) skew(-9deg); border-radius: 6px; background: repeating-linear-gradient(to right, transparent 0 32px, #8299e217 33px 34px), repeating-linear-gradient(to bottom, transparent 0 31px, #8299e219 32px 33px), #263463; display: grid; grid-template-columns: 1fr .58fr .64fr; grid-template-rows: 78px 58px; gap: 13px; padding: 35px 18px 18px; opacity: .75; }
-.launcher-blueprint i { display: block; border: 1px solid #9db7fe65; border-radius: 3px; background: #93b0ff10; }
-.launcher-blueprint i:first-child { grid-column: span 2; background: linear-gradient(132deg, #526fb65e 0 59%, #a3beff37 60%); }
-.launcher-blueprint i:last-child { grid-column: span 2; }
+.launcher-welcome { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+
+/* The banner reaches every edge of the workspace, past the page padding. */
+.launcher-hero { --desk-pad: clamp(16px, 2.4vw, 34px); margin: calc(-1 * var(--desk-pad)) calc(-1 * var(--desk-pad)) 0; padding-inline: var(--desk-pad); min-block-size: 220px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: clamp(18px, 3vw, 48px); overflow: hidden; color: #fff; background: radial-gradient(90% 150% at 100% 0, #35488f 0, transparent 62%), linear-gradient(100deg, #111a3a, #1b2757); }
+.launcher-hero .desk-kicker { color: #b4c4ff; }
+.launcher-hero-copy { align-self: center; display: grid; gap: 9px; padding-block: 24px; }
+.launcher-hero h1, .desk-projects-header h1 { margin: 0; font: 590 clamp(27px, 2.9vw, 42px)/1.06 Georgia, "Times New Roman", serif; letter-spacing: -.028em; }
+.launcher-hero-copy p { margin: 0; max-inline-size: 38ch; color: #d6dffa; line-height: 1.5; }
+
+/* Pages in their windows, rising to the right and running out of the lower edge.
+   They take the banner's height and never set it. */
+.launcher-showcase { inline-size: 100%; max-inline-size: 960px; justify-self: end; block-size: 0; min-block-size: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: end; }
+.launcher-window { min-inline-size: 0; margin-block-end: -44px; overflow: hidden; border: 1px solid #ffffff3d; border-radius: 8px; background: #e9edf8; box-shadow: 0 18px 44px #070c2199; }
+.launcher-window:nth-child(2) { margin-block-end: -26px; }
+.launcher-window:nth-child(3) { margin-block-end: -8px; }
+.launcher-window::before { content: ""; display: block; block-size: 18px; background: radial-gradient(circle at 12px 9px, #9aa6c6 3px, transparent 3.6px), radial-gradient(circle at 23px 9px, #9aa6c6 3px, transparent 3.6px), radial-gradient(circle at 34px 9px, #9aa6c6 3px, transparent 3.6px); }
+.launcher-window > * { block-size: auto; aspect-ratio: 16 / 9; }
+
+.launcher-begin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.launcher-begin:has(.launcher-last) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.launcher-last { min-inline-size: 0; display: flex; flex-direction: column; }
+.launcher-last-card { flex: 1; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+.launcher-last-card .project-cover { flex: 1 0 auto; border-block-end: 1px solid var(--line); }
+.launcher-last-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 14px; }
+.launcher-last-copy > div { min-inline-size: 0; flex: 1 1 150px; }
+.launcher-last-copy h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.launcher-last-copy p { margin: 3px 0 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.launcher-last-copy .banner { flex-basis: 100%; }
+.launcher-last-copy .primary { min-block-size: 34px; white-space: nowrap; }
 
 .desk-section-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-block-end: 9px; }
 .desk-section-title h2 { margin: 0; font-size: 16px; font-weight: 675; }
-.launcher-starters h2 { font: 590 23px/1.16 Georgia, "Times New Roman", serif; }
+.launcher-welcome .desk-section-title h2 { font: 590 23px/1.16 Georgia, "Times New Roman", serif; }
 .desk-section-title p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .desk-section-title .link { color: var(--accent); }
 .desk-empty { margin: 0; padding: 14px; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; }
@@ -50,7 +67,7 @@
 .desk-preferences button { display: flex; gap: 9px; align-items: center; padding: 8px; border-color: transparent; background: transparent; text-align: start; }
 .desk-preferences button:hover { background: var(--hover); }
 
-.launcher-starters { border-block-start: 1px solid var(--line); padding-block-start: 15px; }
+.launcher-recent { border-block-start: 1px solid var(--line); padding-block-start: 15px; }
 .launcher-starter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 14px; }
 .launcher-starter { position: relative; min-inline-size: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
 .launcher-starter-preview { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--hover); border-block-end: 1px solid var(--line); }
@@ -66,14 +83,10 @@
 .launcher-starter-copy button:hover { color: var(--accent); background: transparent; }
 .launcher-starter-copy p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 
-.launcher-last { min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); border: 1px solid var(--line); background: var(--surface); border-radius: 6px; overflow: hidden; }
-.launcher-last > .project-cover { block-size: 100%; inline-size: 100%; aspect-ratio: auto; min-block-size: 172px; border-inline-end: 1px solid var(--line); }
-.launcher-last-copy { min-inline-size: 0; align-self: center; padding: 16px 18px; }
-.launcher-last .desk-kicker { margin: 0 0 8px; }
-.launcher-last h2 { font-size: 23px; overflow-wrap: anywhere; }
-.launcher-last-path { margin: 7px 0 13px; color: var(--muted); overflow-wrap: anywhere; font-size: 12px; }
-.launcher-last button { inline-size: 100%; }
-.launcher-last .banner { margin: 10px 0 0; }
+/* Beside the last project the layouts are smaller, in two rows. New project describes each one. */
+.launcher-last + .launcher-starters .launcher-starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.launcher-last + .launcher-starters .launcher-starter-copy { padding-block: 9px; }
+.launcher-last + .launcher-starters .launcher-starter-copy p { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .desk-projects-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); column-gap: 18px; border-block-end: 1px solid var(--line); margin-block-end: 17px; padding-block-end: 13px; }
 .desk-projects-header > * { grid-column: 1; }
@@ -98,8 +111,9 @@
 @media (max-width: 1200px) {
   .desk-library-grid:has(.desk-project-details) .desk-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
 }
-@media (max-width: 980px) {
-  .launcher-welcome:has(.launcher-last) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) {
+  .launcher-showcase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .launcher-window:nth-child(3) { display: none; }
 }
 @media (max-width: 760px) {
   .shell.project-desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -117,6 +131,9 @@
   .desk-project-copy { padding-inline-end: 12px; }
   .desk-preferences { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 0 auto; padding: 0; border: 0; }
   .desk-preferences label { padding: 0; position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .launcher-blueprint { inset-inline-start: 68%; opacity: .5; }
+  .launcher-hero { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .launcher-hero-copy { padding-block: 22px 0; }
+  .launcher-showcase { min-block-size: 130px; }
+  .launcher-begin:has(.launcher-last) { grid-template-columns: minmax(0, 1fr); }
   .launcher-starter-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 149px), 1fr)); gap: 8px; }
 }

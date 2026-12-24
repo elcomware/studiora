@@ -17,6 +17,9 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
   unreadable projects keep an icon. A copied folder that shares its project ID
   with another existing folder also keeps an icon, so its images are never
   mixed up with the other project's.
+- Home, after the owner's comments: a banner across the whole workspace, then
+  the last project beside a smaller two-row layout gallery, then recent work.
+  New project is a settings form with a summary beside it.
 - Interface language and Preferences are on the launcher. A first start
   follows a French system language. Starter names and descriptions are
   translated; error messages from the Go side are still English.
@@ -24,12 +27,12 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
 - In New project, keystrokes still queued when a button is clicked reach the
   name. On a loaded Linux WebKitGTK window the old form lost letters in 6 of 6
   attempts and the new one in 0 of 6, with synthetic X input.
-- Unused interface text was removed: startup JavaScript is 178,847 of 180,000
+- Unused interface text was removed: startup JavaScript is 178,776 of 180,000
   gzip bytes with Bun 1.5.0. The limit is unchanged, and CI now pins that Bun
   version because compressed size differs between versions.
 
 Evidence: `frontend/e2e/launcher.spec.ts` (Chromium: saved edits in the
-picture, styles, bounded drawing, language, preferences, axe, no clipped
+picture, Home layout at 1920, 1440 and 1024, styles, bounded drawing, language, preferences, axe, no clipped
 buttons or sideways scrolling at 1440, 1024 and 390 in French) and
 `internal/application/studio/cover_test.go`. The compiled app was also opened
 in a real WebKitGTK window on Ubuntu 24.04 with a virtual display, in English

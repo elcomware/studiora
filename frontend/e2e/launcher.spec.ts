@@ -71,6 +71,27 @@ test("draws only the project pictures near the view", async ({ page }) => {
   await expect(page.locator(".desk-project-card").first().locator("iframe")).toHaveCount(0);
 });
 
+test("lays Home out as a full-width banner, the last project beside the layouts, then recent work", async ({ page }) => {
+  await create(page, "Layout proof", "Use Portfolio starter");
+  await page.getByRole("button", { name: "← Projects" }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  const box = async (name: string) => (await page.getByRole("region", { name, exact: true }).boundingBox())!;
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1024, 640]]) {
+    await page.setViewportSize({ width, height });
+    const main = (await page.locator("main").boundingBox())!;
+    const inner = await page.locator("main").evaluate((element) => element.clientWidth);
+    const hero = (await page.locator(".launcher-hero").boundingBox())!;
+    expect([hero.x, hero.y, hero.width], `banner at ${width}`).toEqual([main.x, main.y, inner]);
+    const [last, layouts, recent] = [await box("Last opened project"), await box("Start with a layout"), await box("Recently opened")];
+    expect(last.y).toBeGreaterThan(hero.y + hero.height);
+    expect(Math.abs(last.y - layouts.y)).toBeLessThan(1);
+    expect(last.x + last.width).toBeLessThan(layouts.x);
+    expect(recent.y).toBeGreaterThan(Math.max(last.y + last.height, layouts.y + layouts.height));
+    const rows = await page.locator(".launcher-starter").evaluateAll((cards) => new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top))).size);
+    expect(rows, `layout rows at ${width}`).toBe(2);
+  }
+});
+
 test("changes language and preferences without opening a project", async ({ page }) => {
   await create(page, "Language proof", "Use Portfolio starter");
   await page.getByRole("button", { name: "← Projects" }).click();

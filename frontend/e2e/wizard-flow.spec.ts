@@ -145,7 +145,7 @@ test("resumes a real project from Home and finds it in My projects", async ({ pa
   await page.getByRole("button", { name: "Home", exact: true }).click();
   const recent = page.getByRole("region", { name: "Recently opened" });
   await expect(recent.getByRole("button", { name: /Library workflow proof/ })).toBeVisible();
-  const details = page.getByRole("complementary", { name: "Last opened project" });
+  const details = page.getByRole("region", { name: "Last opened project" });
   await details.getByRole("button", { name: "Open Studio", exact: true }).click();
   await expect(page).toHaveURL(/studio=.*library-workflow-proof/);
   await page.getByRole("button", { name: "← Projects" }).click();

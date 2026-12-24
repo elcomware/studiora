@@ -1233,7 +1233,7 @@ export const french: Record<Message, string> = {
   "wizard.openError": "Le projet a été créé, mais l’éditeur n’a pas pu s’ouvrir : {reason}",
   "wizard.step.starter": "Point de départ",
   "wizard.step.folder": "Emplacement",
-  "wizard.kind": "Que souhaitez-vous créer ?",
+  "wizard.kind": "Que souhaitez-vous créer ?",
   "wizard.name": "Nom du projet",
   "wizard.whyCMS":
     "Le CMS principal sert à l’aperçu en direct. Vous pourrez ensuite exporter la création vers tout autre CMS disponible.",
