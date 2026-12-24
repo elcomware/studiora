@@ -38,6 +38,8 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   gap for Columns, menus that collapse on tablets, a space between menu items
   and between header, page and footer, 163 more icons (docs/THIRD-PARTY.md).
   Imported icons still keep their own colours.
+- **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
+  bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a
   column's width per device and a single button's corners were lost in
   WordPress; an image width for one device was ignored in static HTML; wide
