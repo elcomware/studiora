@@ -151,7 +151,7 @@ body > :not(.skip-link) + *,
 .menu-overlay > summary::-webkit-details-marker { display: none; }
 .menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
-.menu-bar > ul > li:has(> ul) > a::after { content: "▾"; display: inline-block; margin-inline-start: .25em; }
+.menu-bar > ul > li:has(> ul) > a::after { content: "▾"; content: "▾" / ""; display: inline-block; margin-inline-start: .25em; }
 .overlay-mobile > .menu-bar, .overlay-tablet > .menu-bar { display: none; }
 .overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary, .overlay-tablet > .menu-overlay > summary { display: inline-flex; }
 @media (min-width: 600px) {

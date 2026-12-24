@@ -1,4 +1,3 @@
-import { pasteLook } from "./pasteLook";
 import { canChangeListLevel, changeListLevel, type ListLevelDirection } from "./listEditing";
 import { insertImageText } from "./imageTextModel";
 import { advisoryFor, type CapabilityEntry } from "./capabilities";
@@ -1565,7 +1564,12 @@ function baseTabs(ctx: TabContext): Tab[] {
               id: "paste-look", label: "Paste look", icon: "textColor", small: true,
               keywords: "style format painter copy appearance colours border font",
               disabled: ctx.clipboard ? undefined : "Copy an element first",
-              run: () => { if (ctx.clipboard) ctx.edit(pasteLook(doc, selected, ctx.clipboard), selected); },
+              run: async () => {
+                const from = ctx.clipboard;
+                if (!from) return;
+                const { pasteLook } = await import("./pasteLook");
+                if (!ctx.latestDoc || ctx.latestDoc() === doc) ctx.edit(pasteLook(doc, selected, from), selected);
+              },
             },
             {
               id: "library-save",

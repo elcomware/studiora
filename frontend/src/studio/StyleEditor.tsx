@@ -146,7 +146,7 @@ export function StyleFields(props: {
           </>}
           {sec.label === "Positioning" && position !== "static" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
             position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
-          {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} onChange={changes => {
+          {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} device={device} onChange={changes => {
             let next = doc;
             for (const [key, value] of Object.entries(changes)) next = setProp(next, props.path!, key, value);
             props.onSet("hidden", changes.hidden, next);

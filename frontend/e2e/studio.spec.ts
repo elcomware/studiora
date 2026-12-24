@@ -447,10 +447,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Hidden on desktop: dimmed on the canvas so it stays selectable.
   await inspector.getByRole("button", { name: "Desktop" }).click();
   await page.locator('[data-command="box-hidden"]').click();
-  await page.locator('.inspector [id="st-hidden@desktop"]').selectOption("true");
+  await page.locator('.inspector [id="st-hidden@desktop"]').uncheck();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("opacity", "0.35");
-  await page.locator('.inspector [id="st-hidden@desktop"]').selectOption("");
+  await page.locator('.inspector [id="st-hidden@desktop"]').check();
   await expect(freshHeading).toHaveCSS("opacity", "1");
   await inspector.getByRole("button", { name: "Tablet" }).click();
   await page.locator('.inspector [id="st-padding@tablet"]').fill("");
