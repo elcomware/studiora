@@ -131,6 +131,9 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
 	}
+	if d.MarksActiveMenuItems() {
+		b.WriteString(stylecss.MenuActiveCSS(menuActive))
+	}
 	if usesMegaMenu(d) {
 		writeMegaCSS(&b)
 	}

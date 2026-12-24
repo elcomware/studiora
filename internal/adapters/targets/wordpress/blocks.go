@@ -508,6 +508,10 @@ func (w *blockWriter) menu(n design.Node) {
 	if n.Prop("submenu") == "mega" {
 		attrs["className"] = megaMenuClass
 	}
+	if active := stylecss.MenuActiveClass(n); active != "" {
+		mega, _ := attrs["className"].(string)
+		attrs["className"] = strings.TrimSpace(mega + " " + active)
+	}
 	classed(n, attrs)
 	dynamicAnchor(n, attrs)
 	w.open("navigation", attrs)

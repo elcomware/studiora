@@ -1682,6 +1682,10 @@ export const specs: Spec[] = [
           ];
         },
       },
+      { key: "activeStyle", label: "Mark the active item", kind: "select", options: [
+        { value: "", label: "Colour only" }, { value: "line", label: "Line underneath" }, { value: "bold", label: "Bold" },
+      ] },
+      { key: "activeColor", label: "Active item colour", kind: "color" },
     ],
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
   },

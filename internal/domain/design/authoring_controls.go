@@ -29,6 +29,8 @@ func (n Node) usesAuthoringControls() bool {
 		return n.Prop("pageAnchor") != ""
 	case NodeGroup:
 		return n.Prop("galleryColumns") != ""
+	case NodeMenu:
+		return n.MarksActiveItem()
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
 			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""
@@ -53,6 +55,16 @@ func (t Tokens) usesAuthoringControls() bool {
 	return false
 }
 
+// MarksActiveItem reports a menu that marks the current page and open submenus.
+func (n Node) MarksActiveItem() bool {
+	return n.Type == NodeMenu && !n.ResourceMenu() && (n.Prop("activeStyle") != "" || n.Prop("activeColor") != "")
+}
+
+// MarksActiveMenuItems reports whether any menu in the design does.
+func (d Document) MarksActiveMenuItems() bool {
+	return d.anyDesignNode(Node.MarksActiveItem, false)
+}
+
 // checkAuthoringControls validates the content props of schema 28.
 func (v *validator) checkAuthoringControls(path string, n Node) {
 	if anchor := n.Prop("pageAnchor"); n.Type == NodeButton && anchor != "" {
@@ -66,9 +78,11 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 	if n.Type == NodeGroup && n.Prop("galleryColumns") != "" && n.GalleryLayout() == "" {
 		v.add(path, "galleryColumns belongs only to a configured gallery section")
 	}
-	if color := n.Prop("arrowColor"); n.Type == NodeSlideshow && color != "" {
-		if _, ok := v.doc.Tokens.Color(color); !ok {
-			v.add(path, "arrowColor must be a site palette token")
+	for key, owner := range map[string]NodeType{"arrowColor": NodeSlideshow, "activeColor": NodeMenu} {
+		if color := n.Prop(key); n.Type == owner && color != "" {
+			if _, ok := v.doc.Tokens.Color(color); !ok {
+				v.add(path, "%s must be a site palette token", key)
+			}
 		}
 	}
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {

@@ -17,8 +17,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Colours** in style controls and the palette can be see-through. Gradients
   take a middle colour, colour positions, any angle and a round shape.
 - **Slideshows** have a "1 / 4" counter, six more indicator positions, light
-  navigation, see-through or coloured arrows and an option to stop at the ends. **Galleries** have a column
-  count. **Buttons** can open a section of another page.
+  navigation, see-through or coloured arrows and an option to stop at the ends.
+  **Galleries** have a column count. **Buttons** can open a section of another
+  page.
+- **Menus** can mark the current page and an open submenu, arrow included, with a
+  line, bold words or a colour. The same made-up menu matched in static HTML and
+  WordPress for the hover, click and Mega kinds.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a
   column's width per device and a single button's corners were lost in
   WordPress; an image width for one device was ignored in static HTML; wide

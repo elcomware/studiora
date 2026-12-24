@@ -63,6 +63,11 @@ older builds then reject the project rather than drop the setting.
   stops at the first and last slide.
 - *Galleries.* `galleryColumns` (`2` to `6`) on a configured gallery is the most
   photos a row shows; narrow screens show fewer.
+- *Menus.* `activeStyle` (`line` or `bold`) and `activeColor` (a palette token)
+  mark the current page's item, the item whose submenu holds that page, and an
+  open submenu with its arrow. The colour applies to the line when there is one,
+  otherwise to the words. Resource links have no active item. The WordPress
+  theme adds `aria-current` itself, since core needs a post ID for it.
 - *Buttons.* `pageAnchor` opens the button's `page` at a named section. It
   needs a page, and links nowhere while that page is a draft.
 

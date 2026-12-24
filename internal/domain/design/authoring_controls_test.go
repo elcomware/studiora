@@ -25,6 +25,9 @@ func TestAuthoringControlsNeedSchema28(t *testing.T) {
 		"arrow colour": func(d *Document) {
 			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSlideshow, Children: slides, Props: map[string]string{"arrowBackground": "none", "arrowColor": d.Tokens.Base.Text}})
 		},
+		"active menu item": func(d *Document) {
+			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeMenu, Props: map[string]string{"menu": d.Menus[0].ID, "activeStyle": "line"}})
+		},
 		"stop at ends": func(d *Document) {
 			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSlideshow, Children: slides, Props: map[string]string{"loop": "false"}})
 		},

@@ -3,7 +3,7 @@ import type { DNode, Doc, TokenList } from "./doc";
 // Which node props hold a slug of each token list. Spacing slugs are words
 // of a box value ("md 2rem").
 const tokenProps: Record<TokenList, string[]> = {
-  colors: ["background", "color", "borderColor", "markerColor", "gradientFrom", "gradientVia", "gradientTo", "backgroundOverlay", "arrowColor"],
+  colors: ["background", "color", "borderColor", "markerColor", "gradientFrom", "gradientVia", "gradientTo", "backgroundOverlay", "arrowColor", "activeColor"],
   fonts: ["fontFamily"],
   fontSizes: ["fontSize"],
   spacing: ["padding", "margin", "borderRadius"],

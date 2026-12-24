@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
 
@@ -124,7 +125,7 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	if overlay == "" {
 		overlay = "mobile"
 	}
-	classes := []string{"menu", "overlay-" + overlay, sc}
+	classes := []string{"menu", "overlay-" + overlay, stylecss.MenuActiveClass(n), sc}
 	if n.Prop("orientation") == "vertical" {
 		classes = append(classes, "is-vertical")
 	}

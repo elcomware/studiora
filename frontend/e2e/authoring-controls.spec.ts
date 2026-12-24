@@ -7,6 +7,7 @@ import { clickRibbonCommand } from "./fixtures/ribbon";
 test.use({ actionTimeout: 8_000 });
 
 type Node = { type: string; props?: Record<string, string>; children?: Node[] };
+type MenuItem = { label: string; page: string; items?: MenuItem[] };
 type Page_ = { id: string; home?: boolean; title: string; nodes: Node[] };
 
 const project = (page: Page) => new URL(page.url()).searchParams.get("studio");
@@ -159,6 +160,31 @@ test("a colour can be see-through and a gradient takes a middle colour and any a
   const design = await read(page);
   expect(design.schema).toBe(28);
   expect(design.tokens.colors.some((entry: { value: string }) => entry.value === "#33669966")).toBe(true);
+});
+
+test("a menu marks the current page and its open submenu", async ({ page }) => {
+  const canvas = await startWith(page, "Active menu", (_, design) => {
+    const other = design.pages.find(entry => !entry.home)!.id, front = home(design).id;
+    (design as unknown as { menus: { id: string; name: string; items: MenuItem[] }[] }).menus.push({ id: "tree", name: "Tree", items: [
+      { label: "Welcome", page: front }, { label: "More", page: other, items: [{ label: "Reach us", page: other }] },
+      { label: "Group", page: other, items: [{ label: "Back to start", page: front }] },
+    ] });
+    return [{ type: "menu", props: { menu: "tree", overlay: "never", anchor: "tree" } }];
+  });
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: /^Menu/ }).first().click();
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await inspector.getByLabel("Mark the active item").selectOption("line");
+  await inspector.getByRole("button", { name: "Custom colour: Active item colour", exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Hex code" }).fill("#b3261e");
+  await inspector.getByRole("button", { name: "Apply colour" }).click();
+  await saved(page);
+  const item = (name: string) => canvas.locator("#tree .menu-bar").getByText(name, { exact: true });
+  for (const name of ["Welcome", "Group"]) {
+    await expect(item(name)).toHaveCSS("text-decoration-line", "underline");
+    await expect(item(name)).toHaveCSS("text-decoration-color", "rgb(179, 38, 30)");
+  }
+  await expect(item("More")).toHaveCSS("text-decoration-line", "none");
 });
 
 test("slideshow counter, gallery columns and a button's section reach the published page", async ({ page, browser, baseURL }) => {
