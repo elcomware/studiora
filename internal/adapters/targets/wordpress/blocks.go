@@ -223,9 +223,18 @@ func (w *blockWriter) node(n design.Node) {
 				c = strings.TrimSpace(join(c, label))
 				attrs["className"] = c
 			}
+			class, style := "wp-block-image", ""
+			if sized := figureWidthClass(n); sized != "" {
+				c = strings.TrimSpace(join(c, sized))
+				attrs["className"] = c
+			} else if width := n.Prop("width"); width != "" {
+				attrs["width"] = width
+				class += " is-resized"
+				style = ` style="width:` + esc(width) + `"`
+			}
 			id := blockAnchor(n.Prop("anchor"), attrs)
 			w.open("image", attrs)
-			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"/>`, join("wp-block-image", c), id, esc(src), esc(n.Prop("alt"))))
+			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"%s/>`, join(class, c), id, esc(src), esc(n.Prop("alt")), style))
 			if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
 				w.raw(`<figcaption class="wp-element-caption">` + esc(caption) + `</figcaption>`)
 			}
@@ -401,11 +410,11 @@ func (w *blockWriter) groupWithContent(n design.Node, render func()) {
 	var styles []string
 	if c := n.Prop("color"); c != "" {
 		attrs["textColor"] = c
-		classes = append(classes, "has-"+c+"-color")
+		classes = append(classes, "has-"+presetSlug(c)+"-color")
 	}
 	if bg := n.Prop("background"); bg != "" {
 		attrs["backgroundColor"] = bg
-		classes = append(classes, "has-"+bg+"-background-color")
+		classes = append(classes, "has-"+presetSlug(bg)+"-background-color")
 	}
 	if n.Prop("color") != "" {
 		classes = append(classes, "has-text-color")
