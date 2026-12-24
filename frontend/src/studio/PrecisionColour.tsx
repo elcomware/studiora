@@ -7,6 +7,9 @@ type Format = "HEX" | "RGB" | "HSL";
 const channels = (format: Format, hex: string): ColourChannels =>
   (format === "HSL" ? hexToHsl(hex) : hexToRgb(hex)).map(String) as ColourChannels;
 
+const chip = (colour: string) => ({ "aria-hidden": true, ...(opacityOf(colour) < 100
+  ? { "data-see-through": "", style: { "--chip": colour } as CSSProperties } : { style: { backgroundColor: colour } }) });
+
 export function PrecisionColour({ label, value, onApply, usePalette = false, keepFocusOnApply = false, withAlpha = false }: {
   label: string; value?: string; onApply: (hex: string) => void; usePalette?: boolean; keepFocusOnApply?: boolean;
   /** Offer opacity; the applied value is then #rrggbbaa below 100%. */
@@ -66,7 +69,7 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     <button ref={opener} type="button" className="precision-colour-open" aria-label={`${action}: ${label}`}
       aria-expanded={open} aria-controls={open ? id : undefined} aria-describedby={selected ? selectedId : undefined}
       onClick={open ? close : begin}>
-      {selected && <span className="precision-colour-chip" aria-hidden="true" style={{ "--chip": selected } as CSSProperties} />}
+      {selected && <span className="precision-colour-chip" {...chip(selected)} />}
       <span>{action}…</span>
       {selected && <code id={selectedId} className="precision-colour-code">{selected}</code>}
     </button>
@@ -77,7 +80,7 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
       }
     }}>
       <div className="precision-colour-sample" data-testid="precision-colour-sample">
-        <span className="precision-colour-chip" aria-hidden="true" style={{ "--chip": shown } as CSSProperties} />
+        <span className="precision-colour-chip" {...chip(shown)} />
         <span>{!hex && (fr ? "Dernière valide · " : "Last valid · ")}<code>{shown}</code></span>
       </div>
       <div className="precision-colour-top">

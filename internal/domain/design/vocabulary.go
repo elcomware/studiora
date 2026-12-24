@@ -186,7 +186,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders"}, Allowed: map[string][]string{"header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
-	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots", "arrowPlacement", "arrowAppearance", "indicatorStyle", "indicatorPlacement", "navigationTone", "loop"},
+	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots", "arrowPlacement", "arrowAppearance", "indicatorStyle", "indicatorPlacement", "navigationTone", "loop", "arrowBackground", "arrowColor"},
 		Allowed: map[string][]string{
 			"transition":      {"", "slide", "fade"},
 			"autoplay":        {"", "true"},
@@ -198,6 +198,8 @@ var Vocabulary = map[NodeType]Spec{
 			// indicatorPlacement: "" is centred at the bottom of the slide.
 			"indicatorPlacement": {"", "bottom-start", "bottom-end", "top-start", "top-center", "top-end", "below"},
 			"navigationTone":     {"", "light"},
+			// arrowBackground: "none" shows the arrow alone, over the slide.
+			"arrowBackground": {"", "none"},
 			// loop: "false" stops at the first and last slide.
 			"loop": {"", "false"},
 		}},

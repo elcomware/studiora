@@ -22,6 +22,9 @@ func TestAuthoringControlsNeedSchema28(t *testing.T) {
 		"counter": func(d *Document) {
 			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSlideshow, Children: slides, Props: map[string]string{"indicatorStyle": "fraction"}})
 		},
+		"arrow colour": func(d *Document) {
+			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSlideshow, Children: slides, Props: map[string]string{"arrowBackground": "none", "arrowColor": d.Tokens.Base.Text}})
+		},
 		"stop at ends": func(d *Document) {
 			d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeSlideshow, Children: slides, Props: map[string]string{"loop": "false"}})
 		},
@@ -52,6 +55,9 @@ func TestAuthoringControlsNeedSchema28(t *testing.T) {
 
 func TestAuthoringControlRefusals(t *testing.T) {
 	for want, change := range map[string]func(*Document){
+		"arrowColor must be": func(d *Document) {
+			d.Pages[0].Nodes = []Node{{Type: NodeSlideshow, Children: []Node{{Type: NodeSlide}}, Props: map[string]string{"arrowColor": "missing"}}}
+		},
 		"goes on an image": func(d *Document) {
 			d.Pages[0].Nodes = []Node{{Type: NodeGroup, Props: map[string]string{"imageFit": "cover"}}}
 		},

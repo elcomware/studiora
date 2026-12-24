@@ -31,7 +31,7 @@ func (n Node) usesAuthoringControls() bool {
 		return n.Prop("galleryColumns") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
-			n.Prop("navigationTone") != "" || n.Prop("loop") != ""
+			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""
 	}
 	return false
 }
@@ -65,6 +65,11 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 	}
 	if n.Type == NodeGroup && n.Prop("galleryColumns") != "" && n.GalleryLayout() == "" {
 		v.add(path, "galleryColumns belongs only to a configured gallery section")
+	}
+	if color := n.Prop("arrowColor"); n.Type == NodeSlideshow && color != "" {
+		if _, ok := v.doc.Tokens.Color(color); !ok {
+			v.add(path, "arrowColor must be a site palette token")
+		}
 	}
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
 		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)

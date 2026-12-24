@@ -22,7 +22,9 @@
   block-size: 16px;
   border: 1px solid var(--line);
   border-radius: 3px;
-  /* A see-through colour shows the squares; an opaque one covers them. */
+}
+/* A see-through colour shows the squares behind it. */
+.precision-colour-chip[data-see-through] {
   background-image: linear-gradient(var(--chip, transparent), var(--chip, transparent)), repeating-conic-gradient(#bbb 0 25%, #fff 0 50%);
   background-size: auto, 8px 8px;
 }

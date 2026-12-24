@@ -51,6 +51,9 @@ func Classes(n design.Node) []string {
 	if n.Prop("navigationTone") == "light" {
 		out = append(out, "navigation-light")
 	}
+	if n.Prop("arrowBackground") == "none" {
+		out = append(out, "arrows-clear")
+	}
 	if n.Prop("loop") == "false" {
 		out = append(out, "no-loop")
 	}
@@ -130,7 +133,7 @@ const CSS = `:root .studiora-slideshow { position: relative; display: flow-root;
 :root .studiora-slideshow > .slides::-webkit-scrollbar { display: none; }
 :root .studiora-slideshow > .slides > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; position: relative; }
 :root .studiora-slideshow > .slides:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-:root .slideshow-arrow { position: absolute; margin: 0; inset-block-start: var(--arrow-top); inset-block-end: var(--arrow-bottom); transform: translateY(var(--arrow-translate)); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: var(--arrow-size); height: var(--arrow-size); border: 0; border-radius: var(--arrow-radius); background: var(--arrow-bg) !important; color: var(--arrow-ink) !important; font-size: 1.25rem; line-height: 1; text-decoration: none !important; cursor: pointer; }
+:root .slideshow-arrow { position: absolute; margin: 0; inset-block-start: var(--arrow-top); inset-block-end: var(--arrow-bottom); transform: translateY(var(--arrow-translate)); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: var(--arrow-size); height: var(--arrow-size); border: 0; border-radius: var(--arrow-radius); background: var(--arrow-bg) !important; color: var(--arrow-color, var(--arrow-ink)) !important; font-size: var(--arrow-glyph, 1.25rem); line-height: 1; text-decoration: none !important; cursor: pointer; }
 :root .slideshow-arrow:focus-visible, :root .studiora-slideshow > .slideshow-dots :focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.6); }
 :root .slideshow-prev { inset-inline-start: var(--prev-start); inset-inline-end: var(--prev-end); }
 :root .slideshow-next { inset-inline-start: var(--next-start); inset-inline-end: var(--next-end); }
@@ -145,6 +148,9 @@ const CSS = `:root .studiora-slideshow { position: relative; display: flow-root;
 :root .studiora-slideshow > .slideshow-count { position: absolute; inset-inline: .75rem; top: var(--selector-top); bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: var(--selector-justify); margin: 0; pointer-events: none; font-size: .875rem; line-height: 1; font-variant-numeric: tabular-nums; }
 :root .studiora-slideshow > .slideshow-count > span { padding: .4em .7em; border-radius: 1em; background: var(--arrow-bg); color: var(--arrow-ink); }
 :root .studiora-slideshow.indicators-at-below > .slideshow-count > span { background: transparent; color: inherit; }
+:root .studiora-slideshow.arrows-clear { --arrow-glyph: 2rem; }
+:root .studiora-slideshow.arrows-clear .slideshow-arrow { --arrow-bg: transparent; --arrow-ink: #151515; }
+:root .studiora-slideshow.arrows-clear.navigation-light .slideshow-arrow { --arrow-ink: #fff; }
 :root .slideshow-arrow[aria-disabled="true"] { opacity: .4; cursor: default; }
 :root .studiora-slideshow > .slideshow-dots span { display: var(--selector-number); }
 :root .studiora-slideshow.hide-arrows > .slideshow-arrow, :root .studiora-slideshow.hide-arrows > .slides > .slide > .slideshow-arrow, :root .studiora-slideshow.hide-dots > :is(.slideshow-dots,.slideshow-count) { display: none; }

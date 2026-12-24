@@ -58,7 +58,8 @@ older builds then reject the project rather than drop the setting.
   labels use the opaque part.
 - *Slideshow.* `indicatorStyle: "fraction"` ("1 / 4"), `indicatorPlacement`
   (`bottom-start`, `bottom-end`, `top-start`, `top-center`, `top-end`, `below`;
-  empty is bottom centre), `navigationTone: "light"` and `loop: "false"`, which
+  empty is bottom centre), `navigationTone: "light"`,
+  `arrowBackground: "none"` (the arrow alone), `arrowColor` (a palette token) and `loop: "false"`, which
   stops at the first and last slide.
 - *Galleries.* `galleryColumns` (`2` to `6`) on a configured gallery is the most
   photos a row shows; narrow screens show fewer.

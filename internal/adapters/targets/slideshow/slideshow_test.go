@@ -60,7 +60,7 @@ func TestStripAndArrowsAreAccessible(t *testing.T) {
 		}
 	}
 	// Arrows keep white on dark whatever link colour the theme sets.
-	for _, want := range []string{"--arrow-bg: rgba(0,0,0,.6)", "--arrow-ink: #fff;", "background: var(--arrow-bg) !important; color: var(--arrow-ink) !important;",
+	for _, want := range []string{"--arrow-bg: rgba(0,0,0,.6)", "--arrow-ink: #fff;", "background: var(--arrow-bg) !important; color: var(--arrow-color, var(--arrow-ink)) !important;",
 		// The light set is the reverse pair, never white on light.
 		"navigation-light { --arrow-bg: rgba(255,255,255,.88); --arrow-ink: #151515;", ".slides:focus-visible"} {
 		if !strings.Contains(CSS, want) {
@@ -86,9 +86,9 @@ func TestFragmentsOpenTheirSlides(t *testing.T) {
 
 func TestCounterPlacementToneAndEndsAreClosedChoices(t *testing.T) {
 	n := design.Node{Type: design.NodeSlideshow, Props: map[string]string{
-		"indicatorStyle": "fraction", "indicatorPlacement": "below", "navigationTone": "light", "loop": "false",
+		"indicatorStyle": "fraction", "indicatorPlacement": "below", "navigationTone": "light", "loop": "false", "arrowBackground": "none",
 	}}
-	want := []string{"studiora-slideshow", "indicators-fraction", "indicators-at-below", "navigation-light", "no-loop"}
+	want := []string{"studiora-slideshow", "indicators-fraction", "indicators-at-below", "navigation-light", "arrows-clear", "no-loop"}
 	if got := Classes(n); !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

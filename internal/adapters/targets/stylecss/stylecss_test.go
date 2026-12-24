@@ -54,6 +54,15 @@ func TestRulesAreMobileFirst(t *testing.T) {
 	}
 }
 
+func TestArrowColourReachesTheArrowsOfOneSlideshow(t *testing.T) {
+	n := design.Node{Type: design.NodeSlideshow, Props: map[string]string{"arrowColor": "accent"}}
+	var b strings.Builder
+	opts.NodeRules(&b, tokens, n, ".show", ".show")
+	if Class(n) == "" || !strings.Contains(b.String(), ".show { --arrow-color: C(accent); }") {
+		t.Fatalf("class %q, rules %s", Class(n), b.String())
+	}
+}
+
 func TestClassIgnoresContent(t *testing.T) {
 	a := design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "a", "margin": "0 auto"}}
 	b := design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "b", "margin": "0 auto"}}

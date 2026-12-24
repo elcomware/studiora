@@ -1,5 +1,7 @@
 import { useText } from "../i18n/InterfaceLanguage";
-import { getNode, updateNode, type Doc, type DNode } from "./doc";
+import { colourToken } from "./customColour";
+import { getNode, setProp, updateNode, type Doc, type DNode } from "./doc";
+import { PrecisionColour } from "./PrecisionColour";
 
 const fields = [
   { key: "arrowPlacement", labels: ["Arrow position", "Position des flèches"], options: [
@@ -13,6 +15,9 @@ const fields = [
   { key: "arrowAppearance", legacy: "arrows", labels: ["Arrow style", "Style des flèches"], options: [
     ["", "Rounded chevrons", "Chevrons arrondis"], ["arrow", "Rounded arrows", "Flèches arrondies"],
     ["plain", "Square chevrons", "Chevrons carrés"], ["none", "None", "Aucune"],
+  ] },
+  { key: "arrowBackground", labels: ["Arrow background", "Fond des flèches"], options: [
+    ["", "Filled", "Plein"], ["none", "See-through", "Transparent"],
   ] },
   { key: "indicatorStyle", legacy: "dots", labels: ["Slide indicators", "Indicateurs de diapositive"], options: [
     ["", "Dots", "Points"], ["dashes", "Dashes", "Tirets"], ["lines", "Lines", "Lignes"],
@@ -38,7 +43,12 @@ export default function SlideNavigation({ node, path, latest, onChange }: {
   latest: () => Doc | null;
   onChange: (next: Doc) => void;
 }) {
-  const { locale } = useText();
+  const { locale, text } = useText();
+  const colorLabel = locale === "fr" ? "Couleur des flèches" : "Arrow colour";
+  const colors = latest()?.tokens.colors ?? [], color = node.props?.arrowColor ?? "";
+  const setColor = (doc: Doc | null | undefined, slug: string) => {
+    if (doc && slug !== color && getNode(doc, path) === node) onChange(setProp(doc, path, "arrowColor", slug));
+  };
   return <>{fields.map(field => {
     const id = `f-${field.key}`;
     const legacy = "legacy" in field ? field.legacy : undefined;
@@ -59,5 +69,18 @@ export default function SlideNavigation({ node, path, latest, onChange }: {
       }}>{field.options.map(([code, en, fr]) =>
         <option key={code} value={code}>{locale === "fr" ? fr : en}</option>)}</select>
     </label>;
-  })}</>;
+  })}
+    <div className="field compact">
+      <label htmlFor="f-arrowColor">{colorLabel}</label>
+      <select id="f-arrowColor" value={color} onChange={event => setColor(latest(), event.currentTarget.value)}>
+        <option value="">{text("style.default")}</option>
+        {colors.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+      </select>
+      <PrecisionColour label={colorLabel} usePalette withAlpha value={colors.find(item => item.slug === color)?.value}
+        onApply={hex => {
+          const doc = latest(), next = doc && colourToken(doc, hex);
+          setColor(next?.doc, next?.slug ?? "");
+        }} />
+    </div>
+  </>;
 }

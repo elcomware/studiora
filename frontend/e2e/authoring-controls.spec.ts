@@ -183,7 +183,12 @@ test("slideshow counter, gallery columns and a button's section reach the publis
   await inspector.getByLabel("Slide indicators").selectOption("fraction");
   await inspector.getByLabel("Indicator position").selectOption("below");
   await inspector.getByLabel("After the last slide").selectOption("false");
-  await expect(show).toHaveClass(/indicators-fraction.*no-loop/);
+  await inspector.getByLabel("Arrow background").selectOption("none");
+  await inspector.getByRole("button", { name: "Custom colour: Arrow colour", exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Hex code" }).fill("#b3261e");
+  await inspector.getByRole("button", { name: "Apply colour" }).click();
+  await expect(show.locator(".slideshow-arrow").first()).toHaveCSS("color", "rgb(179, 38, 30)");
+  await expect(show).toHaveClass(/indicators-fraction.*arrows-clear.*no-loop/);
   await expect(show).toContainText("1 / 3");
 
   await page.getByRole("tab", { name: "Components", exact: true }).click();
@@ -218,6 +223,8 @@ test("slideshow counter, gallery columns and a button's section reach the publis
     const slides = visitor.locator(".studiora-slideshow");
     const previous = slides.locator(".slideshow-arrow").first(), next = slides.locator(".slideshow-arrow").last();
     await expect(slides).toContainText("1 / 3");
+    await expect(next).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(next).toHaveCSS("color", "rgb(179, 38, 30)");
     await expect(previous).toHaveAttribute("aria-disabled", "true");
     await next.click();
     await expect(slides).toContainText("2 / 3");
