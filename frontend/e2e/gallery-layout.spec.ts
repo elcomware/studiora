@@ -4,6 +4,50 @@ import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 8_000 });
 
+test("adds local photos directly from a gallery picker", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Direct gallery intake fixture");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "section-library", "Ready-made sections");
+  const dialog = page.getByRole("dialog", { name: "Section library", exact: true });
+  await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("gallery");
+  const upload = dialog.getByRole("button", { name: "Upload photos…", exact: true });
+  await expect(upload).toBeVisible();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  const files = () => dialog.getByLabel("Image files", { exact: true });
+  const photo = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await files().setInputFiles([photo("zyx-first.png"), { name: "bad.png", mimeType: "image/png", buffer: Buffer.from("not a PNG") }, photo("abc-second.png")]);
+  await expect(dialog.getByRole("status").filter({ hasText: "1 file could not be added to the gallery." })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "zyx-first.png", exact: true })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "abc-second.png", exact: true })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "bad.png", exact: true })).toHaveCount(0);
+  const preview = dialog.frameLocator("iframe.template-preview-frame").locator("[data-gallery-item] img");
+  await expect(preview).toHaveCount(2);
+  await expect(preview.nth(0)).toHaveAttribute("src", /zyx-first\.png/);
+  await expect(preview.nth(1)).toHaveAttribute("src", /abc-second\.png/);
+  const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
+  await expect(canvas.locator("[data-gallery-item]")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(canvas.locator("[data-gallery-item]")).toHaveCount(0);
+  await clickRibbonCommand(page, "section-library", "Ready-made sections");
+  await dialog.getByRole("combobox", { name: "Category", exact: true }).selectOption("gallery");
+  await expect(dialog.getByRole("checkbox", { name: "zyx-first.png", exact: true })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "abc-second.png", exact: true })).not.toBeChecked();
+  await files().setInputFiles([photo("published.png")]);
+  await expect(dialog.getByRole("checkbox", { name: "published.png", exact: true })).toBeChecked();
+  await dialog.getByRole("button", { name: "Insert section", exact: true }).click();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  await page.reload();
+  const published = canvas.locator("[data-gallery-item] img");
+  await expect(published).toHaveCount(1);
+  await expect(published).toHaveAttribute("src", /published\.png/);
+});
+
 test("gallery manages thirty photos and exports a keyboard-operable viewer", async ({ page, context, browser, baseURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");

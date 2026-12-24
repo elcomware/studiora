@@ -438,6 +438,13 @@ export default function NodeInspector(props: {
             select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
         )}
         {contentFields.map(renderField)}
+        {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
+          value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
+          edit={(key, value) => {
+            const latest = props.latestDoc();
+            if (!latest || !sameNode(getNode(latest, path), node)) return;
+            props.onChange(setProp(latest, path, key, value));
+          }} />}
         {node.type === "published-page-list" && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
           <PublishedPageListFields node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
         </Suspense>}
@@ -671,6 +678,27 @@ function RenderedAppearance({ rendered, typography }: { rendered?: RenderedEleme
       </dl>
     </details>
   );
+}
+
+function LabelIconControls({ value, position, edit }: {
+  value: string;
+  position: string;
+  edit: (key: "labelIcon" | "labelIconPosition", value: string) => void;
+}) {
+  const { text } = useText();
+  return <div className="field compact">
+    <IconField value={value} onChange={name => edit("labelIcon", name)} />
+    {value && <>
+      <label>
+        {text("inspector.labelIconPosition")}
+        <select value={position} onChange={event => edit("labelIconPosition", event.target.value)}>
+          <option value="">{text("inspector.labelIconBefore")}</option>
+          <option value="end">{text("inspector.labelIconAfter")}</option>
+        </select>
+      </label>
+      <button type="button" onClick={() => edit("labelIcon", "")}>{text("inspector.removeLabelIcon")}</button>
+    </>}
+  </div>;
 }
 
 function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {

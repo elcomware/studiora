@@ -90,6 +90,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   }, [pricingActive, pricing, planCount]);
   const [originalGallery] = useState(() => readGallery(existing?.node));
   const [gallery, setGallery] = useState<GalleryDraft>(() => originalGallery ?? { layout: "grid", photos: [] });
+  const [galleryUploading, setGalleryUploading] = useState(false);
   const [useLegacyUpgrade, setUseLegacyUpgrade] = useState(false);
   const legacyGallery = existing?.category === "gallery" && !existing.node.props?.galleryLayout;
   const canUpgradeGallery = useMemo(() => legacyGallery && !!existing &&
@@ -282,7 +283,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
               }
             }} />}
         </div>
-        {galleryActive && !upgradingGallery && <GalleryFields draft={gallery} onChange={setGallery} />}
+        {galleryActive && !upgradingGallery && <GalleryFields draft={gallery} onChange={setGallery} onBusyChange={setGalleryUploading} />}
         {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
         {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
         <p className="section-library-note">{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
@@ -290,7 +291,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
       <ToolDraftActions>
         {trayBusy && <p className="section-library-note" role="status">{text("sections.traySaving")}</p>}
         {trayStatus && <p className="section-library-error" role="alert">{text(`sections.tray.${trayStatus}`)}</p>}
-        <button type="button" className="primary" disabled={trayBusy || !preview || (galleryActive && !existing && !gallery.photos.length) || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => {
+        <button type="button" className="primary" disabled={trayBusy || !preview || (galleryActive && (galleryUploading || (!existing && !gallery.photos.length))) || (pricingActive && !pricingData) || (category === "hero" && !existing && !validSecondary)} onClick={() => {
           if (parkSelected && parking && existing) {
             setFailed(false);
             void commit(setProp(parking, existing.anchor, "sectionFrame", frame));

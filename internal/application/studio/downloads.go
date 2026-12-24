@@ -5,9 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"io/fs"
 	"path"
@@ -16,20 +13,20 @@ import (
 	"time"
 
 	"studiora/internal/domain/design"
+	"studiora/internal/domain/downloadfile"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
 
 const (
-	maxDownloadBytes  = 5 << 20
-	maxDownloadPixels = 8 << 20
-	maxDownloadFiles  = 128
+	maxDownloadBytes = downloadfile.MaxBytes
+	maxDownloadFiles = 128
 )
 
 var (
-	ErrDownloadType        = errors.New("downloads accept PNG and JPEG images or standard PDF documents")
-	errDownloadSize        = errors.New("a file can use at most 5 MiB, and an image at most 8 megapixels")
+	ErrDownloadType        = downloadfile.ErrType
+	errDownloadSize        = downloadfile.ErrSize
 	errDownloadUnavailable = errors.New("this project storage does not support downloads")
 	errDownloadLimit       = errors.New("that project already has 128 stored downloads")
 )
@@ -57,57 +54,8 @@ func (s *Service) downloadStore(ctx context.Context, dir string) (ports.Download
 	return store, l, nil
 }
 
-func downloadFormat(name string) string {
-	switch strings.ToLower(path.Ext(name)) {
-	case ".png":
-		return "png"
-	case ".jpg", ".jpeg":
-		return "jpeg"
-	case ".pdf":
-		return "pdf"
-	default:
-		return ""
-	}
-}
-
-func checkDownloadUpload(name string, data []byte) (string, error) {
-	format := downloadFormat(name)
-	if format == "" || strings.ContainsAny(name, "/\\:\x00\r\n\t") ||
-		strings.Trim(strings.TrimSuffix(name, path.Ext(name)), ". ") == "" || len(name) > 512 {
-		return "", ErrDownloadType
-	}
-	if len(data) > maxDownloadBytes {
-		return "", errDownloadSize
-	}
-	switch format {
-	case "pdf":
-		if validManagedPDF(data) {
-			return format, nil
-		}
-		return "", ErrDownloadType
-	case "png":
-		if !bytes.HasSuffix(data, []byte{0x00, 0x00, 0x00, 0x00, 'I', 'E', 'N', 'D', 0xae, 0x42, 0x60, 0x82}) {
-			return "", ErrDownloadType
-		}
-	case "jpeg":
-		if !bytes.HasSuffix(data, []byte{0xff, 0xd9}) {
-			return "", ErrDownloadType
-		}
-	}
-	config, got, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || got != format || config.Width < 1 || config.Height < 1 {
-		return "", ErrDownloadType
-	}
-	if config.Width > maxDownloadPixels/config.Height {
-		return "", errDownloadSize
-	}
-	// Validate complete pixel data before retaining the original upload bytes.
-	// DecodeConfig alone would accept an image with corrupt or missing pixels.
-	if _, got, err := image.Decode(bytes.NewReader(data)); err != nil || got != format {
-		return "", ErrDownloadType
-	}
-	return format, nil
-}
+var downloadFormat = downloadfile.Format
+var checkDownloadUpload = downloadfile.Check
 
 // AddDownloadFile retains a format-checked file as a private project
 // entry, not a regular Asset and not permission to publish it.

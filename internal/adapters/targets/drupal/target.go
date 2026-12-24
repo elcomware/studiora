@@ -27,7 +27,7 @@ func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "Drupal", Status: ports.TargetAvailable, ExportOnly: true,
 		Capabilities: capabilities(),
-		Description:  "Drupal 11 theme with native Twig regions and bundled design styles.",
+		Description:  "Theme only for Drupal 11: includes regions and styles. Pages and menus stay in Drupal.",
 		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
@@ -43,6 +43,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	reportSections = func(base string, nodes []design.Node) {
 		for i, node := range nodes {
 			at := fmt.Sprintf("%s/%d", base, i)
+			if node.HasLabelIcon() {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "label-icon-theme-only",
+					Message: "Drupal theme export does not install this authored text or its decorative icon."})
+			}
 			if node.FAQMode() != "" {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at,
 					Message: "Drupal theme export does not install this FAQ, its answer behavior, or its structured data."})

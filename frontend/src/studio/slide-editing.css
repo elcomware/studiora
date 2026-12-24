@@ -4,3 +4,5 @@
 .slide-editing-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
 .slide-editing-actions button { min-block-size: 2rem; }
 .slide-editing-actions p { flex-basis: 100%; margin: 0; }
+.slide-editing .setting-help-heading { align-items: end; }
+.slide-editing .setting-help-heading > .field { flex: 1; min-inline-size: 0; }

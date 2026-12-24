@@ -1235,9 +1235,9 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: () => {
                 const selectedMenu = getNode(ctx.doc, ctx.selected);
                 const menu = selectedMenu?.type === "menu" ? selectedMenu : getNode(ctx.doc, findInHeader(ctx, "menu"));
-                ctx.showPanel("menu", undefined, { menuId: menu?.props?.menu });
+                ctx.showPanel("menu", undefined, { menuId: menu?.props?.menu, partId: regionPart(ctx, "footer")?.id });
               },
-              keywords: "links nest reorder submenu navigation",
+              keywords: "links nest reorder submenu navigation floating links rail",
             },
           ],
         },
@@ -1317,7 +1317,7 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Slides",
           commands: slideshowPath(ctx) ? [{
-            id: "select-slideshow", label: "Manage slides", icon: "slides",
+            id: "select-slideshow", label: "Manage slides", icon: "slides", tip: "studio.slideEditingTip",
             run: () => { ctx.select(slideshowPath(ctx)); requestAnimationFrame(() => selectInspectorTab("content")); },
           }] : [openComponentsTab(ctx, "slideshow")],
         },
@@ -1353,7 +1353,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               keywords: "new",
             },
             {
-              id: "page-settings",
+              id: "page-settings", tip: "studio.ribbonPageSettingsTip",
               label: "Page settings",
               icon: "settings",
               run: () => ctx.showPanel("page-settings"),
@@ -1389,7 +1389,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             pageTitleCmd(ctx),
             {
-              id: "page-template",
+              id: "page-template", tip: "studio.ribbonLayoutTip",
               label: "Template",
               icon: "template",
               run: () => ctx.showPanel("page-settings", "pg-template"),
@@ -1603,7 +1603,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             ready.boxStyles
               ? {
-                  id: "box-devices",
+                  id: "box-devices", tip: "studio.ribbonDeviceStylesTip",
                   label: "Responsive styles",
                   icon: "tablet",
                   keywords: "responsive breakpoint hide show",

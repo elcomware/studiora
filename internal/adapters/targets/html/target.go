@@ -612,9 +612,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if level == "" {
 			level = "2"
 		}
-		r.w("<h%s%s%s>%s</h%s>", level, classAttr(alignClass(n), sc), m, richText(n), level)
+		r.w("<h%s%s%s>%s</h%s>", level, classAttr(alignClass(n), sc), m, r.labelWithIcon(n, richText(n)), level)
 	case design.NodeParagraph:
-		r.w("<p%s%s>%s</p>", classAttr(alignClass(n), sc), m, richText(n))
+		r.w("<p%s%s>%s</p>", classAttr(alignClass(n), sc), m, r.labelWithIcon(n, richText(n)))
 	case design.NodeButton:
 		href := n.Prop("url")
 		if pg := n.Prop("page"); pg != "" {
@@ -624,7 +624,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if n.Prop("style") == "outline" {
 			style = "outline"
 		}
-		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, esc(n.Prop("text")))
+		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
 		ref := n.Prop("src")
 		src := r.assetSrc(ref)

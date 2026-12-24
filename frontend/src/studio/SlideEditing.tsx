@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
+import { SettingHelp } from "./SettingHelp";
 import { editSlide, slideSummaries } from "./slidesAuthoring";
 import { getNode, type Doc, type DNode } from "./doc";
 import "./slide-editing.css";
@@ -11,6 +12,7 @@ const copy = {
     edit: "Edit on canvas", image: "Add image…", background: "Slide background…",
     text: "Add text", duplicate: "Duplicate", earlier: "Move earlier", later: "Move later",
     remove: "Remove slide", confirm: "Remove this slide and its contents?", cancel: "Keep slide",
+    help: "How to edit a slide",
     stale: "The slideshow changed. Select it again to continue.",
   },
   fr: {
@@ -18,6 +20,7 @@ const copy = {
     edit: "Modifier sur le canevas", image: "Ajouter une image…", background: "Arrière-plan de la diapositive…",
     text: "Ajouter du texte", duplicate: "Dupliquer", earlier: "Déplacer avant", later: "Déplacer après",
     remove: "Supprimer la diapositive", confirm: "Supprimer cette diapositive et son contenu ?", cancel: "Conserver la diapositive",
+    help: "Comment modifier une diapositive",
     stale: "Le diaporama a changé. Sélectionnez-le à nouveau pour continuer.",
   },
 };
@@ -34,7 +37,7 @@ type Props = {
 };
 
 export default function SlideEditing({ show, owner, index, latest, change, select, image, background }: Props) {
-  const { locale, number } = useText();
+  const { locale, number, text } = useText();
   const label = copy[locale];
   const [explicit, setExplicit] = useState<number>();
   const [confirm, setConfirm] = useState(false);
@@ -58,14 +61,16 @@ export default function SlideEditing({ show, owner, index, latest, change, selec
   return (
     <section className="slide-editing" aria-label={label.slides}>
       {index === undefined && <>
-        <label className="field compact">{label.slides}
-          <select value={chosen ? active : -1} onChange={event => choose(event.currentTarget.value)}>
-            <option value={-1}>{"—"}</option>
-            {summaries.map((summary, i) => <option value={i} key={i}>
-              {number.format(i + 1)}. {summary.slice(0, 95) || label.untitled}
-            </option>)}
-          </select>
-        </label>
+        <SettingHelp label={label.help} help={text("studio.slideEditingTip")}>
+          <label className="field compact">{label.slides}
+            <select value={chosen ? active : -1} onChange={event => choose(event.currentTarget.value)}>
+              <option value={-1}>{"—"}</option>
+              {summaries.map((summary, i) => <option value={i} key={i}>
+                {number.format(i + 1)}. {summary.slice(0, 95) || label.untitled}
+              </option>)}
+            </select>
+          </label>
+        </SettingHelp>
         {chosen && <button type="button" onClick={() => select(path)}>{label.edit}</button>}
       </>}
       {index !== undefined && <p className="slide-editing-count">{label.slide} {number.format(index + 1)} / {number.format(summaries.length)}</p>}

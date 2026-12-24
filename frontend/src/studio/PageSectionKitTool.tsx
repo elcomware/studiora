@@ -2,8 +2,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Doc, Page } from "./doc";
 import { Icon } from "./icons";
-import { applyPageSectionKit, pageSectionKits, planPageSectionKit, type PageSectionKit } from "./pageSectionKits";
-import type { SectionCategory } from "./sectionModel";
+import { applyPageSectionKit, pageSectionKits, planPageSectionKit, type PageSectionKit, type PageSectionKitPiece } from "./pageSectionKits";
 
 export const pageKitCopy = {
   en: {
@@ -12,7 +11,9 @@ export const pageKitCopy = {
     empty: "Check at least one section.",
     hint: "Adds editable sections at the end of this page. Nothing is replaced or published. Review sample content before publishing.",
     stale: "This page changed. Reopen the gallery to review the latest page.",
-    names: { home: "Home", about: "About", services: "Services", contact: "Contact", landing: "Landing", article: "Article", event: "Event" },
+    names: { home: "Home", about: "About", services: "Services", contact: "Contact", landing: "Landing", article: "Article", event: "Event", publication: "Publication" },
+    publication: { "publication-overview": "Overview", "publication-details": "Publication details", "publication-downloads": "Managed downloads" },
+    publicationHint: "Adds an editable publication page layout, not a CMS post. In the Downloads block, attach files you want readers to get.",
   },
   fr: {
     views: "Vues de la galerie de modèles", layouts: "Mises en page", kits: "Kits de sections",
@@ -20,7 +21,9 @@ export const pageKitCopy = {
     empty: "Cochez au moins une section.",
     hint: "Ajoute des sections modifiables en fin de page, sans remplacement ni publication. Vérifiez les exemples avant de publier.",
     stale: "La page a changé. Rouvrez la galerie pour vérifier la version actuelle.",
-    names: { home: "Accueil", about: "À propos", services: "Services", contact: "Contact", landing: "Page de destination", article: "Article", event: "Événement" },
+    names: { home: "Accueil", about: "À propos", services: "Services", contact: "Contact", landing: "Page de destination", article: "Article", event: "Événement", publication: "Publication" },
+    publication: { "publication-overview": "Présentation", "publication-details": "Informations sur la publication", "publication-downloads": "Téléchargements gérés" },
+    publicationHint: "Ajoute une mise en page de publication modifiable, et non un article du CMS. Ajoutez les fichiers à partager dans le bloc Téléchargements.",
   },
 } as const;
 
@@ -39,7 +42,7 @@ export function PageSectionKitTool({ doc, page, latestDoc, onApply, renderPrevie
   const selectId = useId();
   const [originalPage] = useState(page);
   const [kit, setKit] = useState<PageSectionKit>("home");
-  const [checked, setChecked] = useState<SectionCategory[]>(() => categories("home"));
+  const [checked, setChecked] = useState<PageSectionKitPiece[]>(() => categories("home"));
   const [wantPreview, setWantPreview] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [stale, setStale] = useState(false);
@@ -64,7 +67,8 @@ export function PageSectionKitTool({ doc, page, latestDoc, onApply, renderPrevie
               setChecked(event.target.checked ? [...checked, category] : checked.filter(id => id !== category));
               setStale(false);
             }} />
-            {text(`sections.category.${category}`)}
+            {category === "publication-overview" || category === "publication-details" || category === "publication-downloads"
+              ? copy.publication[category] : text(`sections.category.${category}`)}
           </label>)}
         </div>
       </fieldset>
@@ -79,7 +83,7 @@ export function PageSectionKitTool({ doc, page, latestDoc, onApply, renderPrevie
               </button>)}
           </div>}
         </div>
-        <p className="template-gallery-summary">{copy.hint}</p>
+        <p className="template-gallery-summary">{copy.hint}{kit === "publication" && <> {copy.publicationHint}</>}</p>
         <button className="template-gallery-preview-toggle" type="button" aria-expanded={Boolean(preview)}
           disabled={!checked.length} onClick={() => setWantPreview(value => !value)}>
           <Icon name={preview ? "back" : "live"} size={14} />

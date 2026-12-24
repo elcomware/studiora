@@ -3,8 +3,11 @@ package wordpress
 import (
 	"encoding/xml"
 	"fmt"
+	"hash/crc32"
 	"path"
+	"slices"
 	"strings"
+	"time"
 
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
@@ -12,6 +15,30 @@ import (
 )
 
 const portableOrigin = "https://studiora.invalid"
+
+// The stock importer identifies pages by title, timestamp and post type,
+// not by GUID or slug. Give authored pages distinct synthetic timestamps
+// without changing their titles, status, order or translation identities.
+func portablePageDates(pages []design.Page, year int) map[string]string {
+	const windowSeconds = 31 * 24 * 60 * 60
+	ids := make([]string, 0, len(pages))
+	for _, p := range pages {
+		ids = append(ids, p.ID)
+	}
+	slices.Sort(ids)
+	base := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
+	dates := make(map[string]string, len(ids))
+	used := make(map[uint32]bool, len(ids))
+	for _, id := range ids {
+		offset := crc32.ChecksumIEEE([]byte(id)) % windowSeconds
+		for used[offset] {
+			offset = (offset + 1) % windowSeconds
+		}
+		used[offset] = true
+		dates[id] = base.Add(-time.Duration(offset+1) * time.Second).Format(time.DateTime)
+	}
+	return dates
+}
 
 // WXR has a small, fixed public schema. Prefixes here match WordPress's own
 // export and their namespace URIs are declared on the RSS element.
@@ -161,6 +188,7 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 	}
 	front := ""
 	locales := newLocalePlan(src)
+	pageDates := portablePageDates(src.Design.Pages, year)
 	for order, p := range src.Design.Pages {
 		w := writer()
 		w.language = src.Design.PageLanguage(p)
@@ -176,6 +204,7 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		}
 		i := add(p.Title, p.Slug, w.pageURL(p.ID), "page", status, w.b.String())
 		i.Order = order
+		i.Date, i.DateGMT = pageDates[p.ID], pageDates[p.ID]
 		if p.Template != "" && p.Template != "page" && p.Template != "front-page" {
 			i.Meta = []wxrMeta{{Key: "_wp_page_template", Value: wxrText{p.Template}}}
 		}
@@ -200,7 +229,10 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		firstDownload := len(entries)
 		for _, item := range downloads {
 			src.ShipDownload(&bundle, path.Join(root, "media", item.alias), item.name)
-			i := add(strings.TrimSuffix(item.name, path.Ext(item.name)), item.alias, item.url, "attachment", "inherit", "")
+			// The stock importer deduplicates by title, date and post type.
+			// Use a namespaced title with the extension so guide.pdf and
+			// guide.webp (a thumbnail) both import as real attachments.
+			i := add("Download: "+item.name, item.alias, item.url, "attachment", "inherit", "")
 			i.Attachment = item.url
 		}
 		// Put the new media before the pages that use it without renumbering other records.
@@ -260,6 +292,7 @@ func portableInstructions(front string, omitted []string, hasMedia bool) string 
 		"The placeholder source address is replaced by the destination address. No media server is required; the importer uses the files under media/.",
 		"Without WP-CLI, the WordPress admin importer can bring over the XML; it cannot read the local media folder. Use WP-CLI for an automatic local media import.", "",
 		"Imported drafts remain drafts. Review imported pages and Navigation records before using them on an existing site.",
+		"Page timestamps are synthetic so similarly titled pages stay separate. This import is not an update or merge of earlier imports; verify on staging before importing into a site that already has these pages.",
 		"On a fresh site, set Settings → Permalinks to Post name so the default theme links resolve. Preserve the existing permalink policy on an established site.",
 		"In Appearance → Editor → Navigation, choose the imported menu on the header where you want to use it.",
 	}

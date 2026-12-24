@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Desktop, errorMessage, type Workspace } from "../api";
+import { SettingHelp } from "../studio/SettingHelp";
 
 export default function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
-  const { text } = useText();
+  const { text, locale } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -71,12 +72,13 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
         </dl>
       </header>
 
-      <div className="actions">
-        <button className="primary" disabled={busy} onClick={openStudio}>
-          {text(busy ? "project.opening" : "project.openStudio")}
-        </button>
+      <div className="actions desk-project-actions">
+        <SettingHelp label={locale === "fr" ? "Aide à l’ouverture de Studio" : "Help with opening Studio"} help={text("project.studioHelp")}>
+          <button type="button" className="primary" disabled={busy} onClick={openStudio}>
+            {text(busy ? "project.opening" : "project.openStudio")}
+          </button>
+        </SettingHelp>
       </div>
-      <p className="muted">{text("project.studioHelp")}</p>
       {error && (
         <p className="banner error" role="alert">
           {error}

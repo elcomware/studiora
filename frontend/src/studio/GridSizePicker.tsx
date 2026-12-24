@@ -1,11 +1,13 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { SettingHelp } from "./SettingHelp";
 import { GRID_LIMIT, gridDimension, type GridSize } from "./gridShape";
 
 export function GridSizePicker({ onConfirm, onBack, initial = { columns: 1, rows: 1 } }: {
   onConfirm: (size: GridSize) => void; onBack: () => void; initial?: GridSize;
 }) {
   const { text } = useText();
+  const help = useId();
   const [inputs, setInputs] = useState({ columns: String(initial.columns), rows: String(initial.rows) });
   const [preview, setPreview] = useState<GridSize | null>(null);
   const [focus, setFocus] = useState({ columns: 1, rows: 1 });
@@ -31,9 +33,10 @@ export function GridSizePicker({ onConfirm, onBack, initial = { columns: 1, rows
     grid.current?.querySelector<HTMLElement>(`[data-size="${next.columns}:${next.rows}"]`)?.focus();
   };
   return <section className="grid-size-picker">
-    <h3>{text("containers.gridSize")}</h3>
-    <p>{text("containers.gridSizeHint")}</p>
-    <div ref={grid} className="grid-size-matrix" role="grid" aria-label={text("containers.gridSize")}
+    <SettingHelp label={text("containers.gridSizeHelp")} id={help} help={text("containers.gridSizeHint")}>
+      <h3>{text("containers.gridSize")}</h3>
+    </SettingHelp>
+    <div ref={grid} className="grid-size-matrix" role="grid" aria-label={text("containers.gridSize")} aria-describedby={help}
       onPointerLeave={() => { pressed.current = false; setPreview(null); }}
       onPointerCancel={() => { pressed.current = false; setPreview(null); }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPreview(null); }}>

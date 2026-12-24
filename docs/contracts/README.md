@@ -39,6 +39,15 @@ and Static HTML use a semantic figure, and installed WordPress uses the
 native Image block and the exported theme's label styles. Keep an untouched
 project copy before enabling this option on projects shared with older builds.
 
+**Text label icons (protected schema 27).** Button, Heading and Paragraph
+nodes may carry `labelIcon` (a built-in glyph or validated project SVG)
+and optional `labelIconPosition: "end"` (otherwise before text). The icon
+is decorative; authored text and the button’s single link remain editable.
+Canvas and Static HTML render the icon inside the label element. WordPress
+keeps native blocks and puts the decoration in the theme stylesheet; install
+that theme together with an exported content bundle for the icons. Drupal
+theme export does not install authored content or these icons.
+
 **Slideshow navigation (protected schema 25).** Optional authored
 `arrowPlacement`, `arrowAppearance` and `indicatorStyle` are closed
 vocabularies for slideshow nodes. Empty values keep the historical arrows
@@ -458,7 +467,15 @@ anywhere in the `single` template.
 `»` `|`), `home` (the first crumb's label).
 
 **Mega menu.** Menu `submenu` also takes `mega`: a top-level item's
-submenu opens as a wide panel whose nested items form columns.
+submenu opens as a wide panel whose nested items form columns. A native
+navigation link may have a decorative icon, and a top-level branch with
+children may have a decorative project-media image in its mega panel.
+WordPress keeps core Navigation blocks and uses the exported theme’s CSS
+for this artwork; the optional decorative classes survive in the portable
+menu. Labels, order, and destinations remain editable in WordPress. Artwork
+is authored in Studiora and must be re-exported after it is changed. Switching
+away from the matching theme removes decoration without removing the links.
+A resource-list display is not a native Navigation block and is separate.
 
 **Element defaults.** `tokens.elements` also takes `widget`,
 `widget-title` (what the CMS puts in widget areas), `post-title`,
@@ -831,3 +848,13 @@ checks each bounded selected file again before publication, and does not
 make public a file merely because it was uploaded. PDF framing is checked
 without parsing its streams or rendering it in Studio. This is a format
 check, not sanitization. Archive entries keep the selected file's bytes.
+
+### Visitor back-to-top appearance
+
+`tokens.scrollToTop` continues to control the existing scriptless page link. With
+schema 26, `tokens.scrollToTopStyle` may be omitted (the original filled circle),
+`rounded-square`, or `outline`. Disabling the control may retain a chosen style;
+neither HTML nor WordPress emits the button while it is off. Older writers reject
+schema 26 rather than silently discarding the authored style. Static HTML and
+WordPress use the same palette-based presets. Drupal still reports the feature
+as unsupported.

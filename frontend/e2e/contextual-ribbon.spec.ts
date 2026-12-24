@@ -121,6 +121,25 @@ test("View controls the canvas directly and table design stays separate from str
   await expect(canvas.getByText("Opening hours", {exact: true})).toBeVisible();
 });
 
+test.describe("slideshow help on touch", () => {
+  test.use({ hasTouch: true });
+  test("Manage slides exposes the next step without hover", async ({ page }) => {
+    await page.setViewportSize({ width: 1660, height: 900 });
+    await page.goto("/");
+    await createProject(page, "Touch slide help");
+    const ribbon = page.getByRole("tablist", { name: "Ribbon" });
+    await ribbon.getByRole("tab", { name: "Components", exact: true }).tap();
+    await clickRibbonCommand(page, "insert-slideshow", "Slideshow and sidebar");
+    await ribbon.getByRole("tab", { name: "Slideshow", exact: true }).tap();
+    await page.getByRole("button", { name: "Manage slides", exact: true }).tap();
+    const panel = page.getByRole("region", { name: "Slides", exact: true });
+    const help = panel.getByRole("button", { name: "How to edit a slide" });
+    await help.tap({ timeout: 5000 });
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.getByText("Choose a slide to add text or an image.")).toBeVisible();
+  });
+});
+
 test("the slideshow's Manage slides route targets the chosen slide for image and text", async ({ page, context }) => {
   const liveWordPress = process.env.STUDIORA_REAL_WORDPRESS_IMAGE === "1";
   if (liveWordPress) test.setTimeout(240_000);
@@ -131,8 +150,21 @@ test("the slideshow's Manage slides route targets the chosen slide for image and
   await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
   await clickRibbonCommand(page, "insert-slideshow", "Slideshow and sidebar");
   await ribbon.getByRole("tab", { name: "Slideshow", exact: true }).click();
-  await expect(page.locator('[data-command="select-slideshow"]')).toHaveAccessibleName("Manage slides");
-  await page.locator('[data-command="select-slideshow"]').click();
+  const manage = page.getByRole("button", { name: "Manage slides", exact: true });
+  for (let step = 0; step < 12 && !await manage.evaluate(el => el === document.activeElement); step++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(manage).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("Choose a slide to add text or an image.", { timeout: 5000 });
+  await manage.hover();
+  await page.mouse.move(4, 4);
+  // Cross the pointer-exit grace period while keyboard focus is unchanged.
+  await page.waitForTimeout(230);
+  await expect(manage).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("Choose a slide to add text or an image.", { timeout: 250 });
+  await page.keyboard.press("Escape");
+  await expect(manage).toBeFocused();
+  await page.keyboard.press("Enter");
   const panel = page.getByRole("region", { name: "Slides", exact: true });
   await expect(panel.getByRole("combobox", { name: "Slides" })).toBeVisible();
   await panel.getByRole("button", { name: "Add slide", exact: true }).click();

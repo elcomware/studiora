@@ -202,3 +202,78 @@ test("adds decorative art to one menu branch, restores it and exports HTML", asy
   expect(saved.menus![0].items![0]).not.toHaveProperty("icon");
   expect(saved.menus![0].items![0]).not.toHaveProperty("panelImage");
 });
+
+test("keeps a blocked floating rail reason visible and offers advice on demand", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Floating rail help");
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  await page.locator('[data-command="menu-editor"]').click();
+  const dialog = page.getByRole("dialog", { name: "Menu items" });
+  const addRail = dialog.getByRole("button", { name: "Add floating links rail", exact: true });
+  await expect(addRail).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 620 });
+  const help = dialog.getByRole("button", { name: "About floating links rails", exact: true });
+  const note = dialog.getByText("The rail appears on desktop pages that use this footer.", { exact: true });
+  await expect(note).toHaveCount(1, { timeout: 5000 });
+  await expect(note).toBeHidden();
+  await help.press("Enter");
+  await expect(note).toBeVisible();
+  await help.press("Escape");
+  await expect(help).toBeFocused();
+  await expect(note).toBeHidden();
+  await dialog.getByRole("button", { name: "+ New", exact: true }).click();
+  const prompt = page.locator(".app-dialog");
+  await prompt.getByRole("textbox").fill("Empty rail menu");
+  await prompt.getByRole("button", { name: "Add menu", exact: true }).click();
+  await expect(addRail).toBeDisabled();
+  await expect(addRail).toHaveAccessibleDescription("Use 1–6 links to published pages or URLs, without submenus.");
+  await expect(dialog.getByText("Use 1–6 links to published pages or URLs, without submenus.", { exact: true })).toBeVisible();
+  await expect(dialog).toBeVisible();
+});
+
+test("places a real selected menu as an editable desktop floating rail", async ({ page, browser, baseURL }) => {
+  await page.goto("/");
+  await createProject(page, "Floating links proof");
+  const dialog = page.getByRole("dialog", { name: "Menu items" });
+  const openMenu = async () => {
+    await page.getByRole("tab", { name: "Menu", exact: true }).click();
+    await page.locator('[data-command="menu-editor"]').click();
+  };
+  await openMenu();
+  await dialog.getByRole("button", { name: "Add floating links rail", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
+  await openMenu();
+  await expect(dialog.getByRole("button", { name: "Select floating links rail", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("dialog", { name: "File" }).locator(".file-backstage-sidebar").getByRole("menuitem", { name: /^Export…/ }).click();
+  const exports = page.getByRole("dialog", { name: "Export as…" });
+  await exports.getByRole("radio", { name: /^Static HTML/ }).check();
+  await exports.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exports.locator("code", { hasText: "floating-links-proof-html-site-0.1.0.zip" })).toBeVisible();
+
+  const ctx = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 1440, height: 800 } });
+  try {
+    const guest = await ctx.newPage();
+    await guest.goto("/__e2e__/floating-rail/");
+    const rail = guest.locator(".studiora-footer-region aside");
+    await expect(rail).toHaveCount(1);
+    await expect(rail).toBeVisible();
+    await expect(rail).toHaveCSS("position", "fixed");
+    await expect(rail).toHaveCSS("bottom", "68px");
+    const link = rail.getByRole("link", { name: "About", exact: true });
+    await expect(link).toHaveAttribute("href", "about/");
+    await link.click();
+    await expect(guest).toHaveURL(/floating-rail\/about\/$/);
+    await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(rail).toBeVisible();
+    await guest.setViewportSize({ width: 390, height: 650 });
+    await expect(rail).toBeHidden();
+    expect(await guest.locator("html").evaluate(el => el.scrollWidth)).toBe(390);
+  } finally {
+    await ctx.close();
+  }
+});

@@ -2,7 +2,9 @@ import type { CapabilityAdvisory } from "./capabilities";
 import { lazy, memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { BackArrow } from "./BackArrow";
+import { RibbonTips } from "./RibbonTips";
 import { useText } from "../i18n/InterfaceLanguage";
+import type { Message } from "../i18n/messages";
 import { useRovingButtons } from "./rovingButtons";
 import { useRibbonKeyTips } from "./ribbonKeyTips";
 import { reconcileRibbon, runRibbonCommand, type CommandRoute } from "./ribbonSnapshot";
@@ -39,6 +41,7 @@ export type Command = {
   capability?: CapabilityAdvisory;
   opensDialog?: boolean;
   shortcut?: string;
+  tip?: Message;
   // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
   navigatesRibbon?: boolean;
 };
@@ -160,6 +163,7 @@ export function Ribbon(props: {
 
   return (
     <div className="ribbon" role="region" aria-label={text("ribbon.title")} ref={root} data-collapsed={props.collapsed}>
+      <RibbonTips root={root} reset={`${props.active}/${props.fileOpen}/${props.palette}/${showingPanel}`} />
       <div className="ribbon-tabs">
         <button className="ribbon-file" aria-haspopup="dialog" aria-expanded={props.fileOpen} onClick={() => { setPeek(false); props.onFile(); }}>
           {text("ribbon.file")}
@@ -438,6 +442,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
   const advisory = capabilityDescription(c, labels);
   const off = !!c.unavailable || !!c.disabled;
   const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
+  const detail = [why, c.tip && text(c.tip), advisory].filter(Boolean).join(" · ");
   return (
     <button
       className={[
@@ -455,8 +460,10 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
       aria-keyshortcuts={c.shortcut}
-      aria-description={advisory}
-      title={[label, c.shortcut, why, advisory].filter(Boolean).join(" · ")}
+      aria-description={detail || undefined}
+      data-ribbon-tip={props.measuring ? undefined : label}
+      data-ribbon-detail={props.measuring ? undefined : detail || undefined}
+      data-ribbon-shortcut={props.measuring ? undefined : c.shortcut}
       data-command={props.measuring ? undefined : c.id}
       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >

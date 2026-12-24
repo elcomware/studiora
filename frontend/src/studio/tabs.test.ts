@@ -539,7 +539,7 @@ it("opens the menu from the active header for submenu editing", () => {
   const menu = getNode(d, findFirst(d, `part:${header.id}`, "menu"))!;
   menu.props = { menu: "custom-nav" };
   regionCommand({ ...context(d), showPanel }, "menu-editor").run?.();
-  expect(showPanel).toHaveBeenCalledWith("menu", undefined, { menuId: "custom-nav" });
+  expect(showPanel).toHaveBeenCalledWith("menu", undefined, { menuId: "custom-nav", partId: "footer" });
 });
 
 

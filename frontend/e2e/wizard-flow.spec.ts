@@ -102,14 +102,17 @@ test("starts from a real starter preview and keeps the create action next to the
   const starters = page.getByRole("region", { name: "Start with a layout" });
   const restaurant = starters.getByRole("button", { name: "Use Restaurant starter", exact: true });
   await expect(restaurant).toBeVisible();
-  const preview = starters.getByRole("article", { name: "Restaurant" }).frameLocator("iframe");
-  await expect(preview.getByText("Juniper Table", { exact: true }).first()).toBeVisible();
+  const preview = starters.getByRole("article", { name: "Restaurant" }).locator("img");
+  await expect.poll(() => preview.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([640]);
+  await expect(starters.locator("iframe")).toHaveCount(0);
   await restaurant.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Project name", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Starting point", { exact: true })).toHaveValue("restaurant");
   const summary = page.getByRole("complementary", { name: "Project summary" });
   await expect(summary.getByText("Restaurant", { exact: true }).first()).toBeVisible();
+  await expect.poll(() => summary.locator("img").evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([640]);
+  await expect(page.locator(".setup-starter-grid button[aria-pressed=true] img")).toHaveCount(1);
   await expect(summary.getByRole("button", { name: "Create and open editor" })).toBeDisabled();
 
   await page.setViewportSize({ width: 390, height: 760 });
@@ -121,4 +124,49 @@ test("starts from a real starter preview and keeps the create action next to the
   await summary.getByRole("button", { name: "Create and open editor" }).click();
   await expect(page).toHaveURL(/studio=.*restaurant-from-the-launcher/);
   await expect(page.frameLocator("iframe.canvas").getByText("Juniper Table", { exact: true }).first()).toBeVisible();
+});
+
+test("resumes a real project from Home and finds it in My projects", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project", exact: true }).click();
+  await page.getByLabel("Project name", { exact: true }).fill("Library workflow proof");
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+  await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
+  await expect(page).toHaveURL(/studio=/);
+  await page.getByRole("button", { name: "← Projects" }).click();
+  await expect(page.getByRole("heading", { name: "Library workflow proof", exact: true })).toBeVisible();
+  const help = page.getByRole("button", { name: "Help with opening Studio" });
+  await expect(help).toBeVisible({ timeout: 2000 });
+  await expect(help).toHaveAttribute("aria-expanded", "false");
+  await help.click();
+  await expect(page.getByText(/Studio opens here, in place of this list/)).toBeVisible();
+  await help.press("Escape");
+  await expect(help).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  const recent = page.getByRole("region", { name: "Recently opened" });
+  await expect(recent.getByRole("button", { name: /Library workflow proof/ })).toBeVisible();
+  const details = page.getByRole("complementary", { name: "Last opened project" });
+  await details.getByRole("button", { name: "Open Studio", exact: true }).click();
+  await expect(page).toHaveURL(/studio=.*library-workflow-proof/);
+  await page.getByRole("button", { name: "← Projects" }).click();
+  await page.getByRole("button", { name: "My projects", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "My projects", exact: true })).toBeVisible();
+  const filter = page.getByRole("searchbox", { name: "Find projects" });
+  await filter.fill("Not in my library");
+  await expect(page.getByText("No projects match that search.")).toBeVisible();
+  await filter.fill("Workflow proof");
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.getByRole("button", { name: /Library workflow proof/ }).click();
+  await expect(page.getByRole("heading", { name: "Library workflow proof", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Project details" })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const open = page.getByRole("region", { name: "Project details" }).getByRole("button", { name: "Open Studio", exact: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => open.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(108);
+    await expect.poll(() => open.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  await open.focus();
+  await open.press("Enter");
+  await expect(page).toHaveURL(/studio=.*library-workflow-proof/);
 });

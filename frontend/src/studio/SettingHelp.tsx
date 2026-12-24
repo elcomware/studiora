@@ -13,7 +13,7 @@ export function SettingHelp({ children, label, help, id }: {
   return <div className="setting-help">
     <div className="setting-help-heading">
       {children}
-      <button type="button" aria-label={label} aria-controls={note} aria-expanded={open}
+      <button type="button" className="setting-help-trigger" aria-label={label} aria-controls={note} aria-expanded={open}
         onClick={() => setOpen(value => !value)} onKeyDown={event => {
           if (open && event.key === "Escape") {
             event.preventDefault();

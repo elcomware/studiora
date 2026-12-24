@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"studiora/internal/domain/design"
+	"studiora/internal/domain/downloadfile"
 	"testing"
 
 	"studiora/internal/adapters/targets/html"
@@ -45,6 +46,7 @@ func TestEveryStarterCompiles(t *testing.T) {
 				t.Fatal("a starter has a design or files")
 			}
 			var assets map[string][]byte
+			var downloads map[string]ports.MediaInfo
 			if st.Design != nil {
 				if err := st.Design.Validate(); err != nil {
 					t.Fatal(err)
@@ -52,12 +54,28 @@ func TestEveryStarterCompiles(t *testing.T) {
 				// A design starter's files are its assets: each one used,
 				// and every asset its design names shipped with it.
 				assets = map[string][]byte{}
+				downloads = map[string]ports.MediaInfo{}
+				selections := st.Design.SelectedStarterDownloadNames()
 				for p, b := range st.Files {
+					if name, ok := strings.CutPrefix(p, "downloads/"); ok {
+						if _, found := selections[name]; !found {
+							t.Errorf("unused managed download %s", name)
+						}
+						if _, err := downloadfile.Check(name, b); err != nil {
+							t.Errorf("invalid managed download %s: %v", name, err)
+						}
+						downloads[name] = ports.MediaInfo{Size: int64(len(b))}
+						delete(selections, name)
+						continue
+					}
 					name, ok := strings.CutPrefix(p, design.AssetPrefix)
 					if !ok || st.Design.AssetUses(name) == 0 {
 						t.Errorf("%s is not an asset the design uses", p)
 					}
 					assets[name] = b
+				}
+				if len(selections) != 0 {
+					t.Errorf("missing managed downloads: %v", selections)
 				}
 				raw, _ := json.Marshal(st.Design)
 				for _, m := range assetRef.FindAllStringSubmatch(string(raw), -1) {
@@ -71,7 +89,7 @@ func TestEveryStarterCompiles(t *testing.T) {
 					if !s.Serves(k, tg.Info().ID) || !tg.Info().Supports(k) {
 						continue
 					}
-					src := ports.Source{Kind: k, Name: "Acme", Slug: "acme", Design: st.Design, Assets: assets}
+					src := ports.Source{Kind: k, Name: "Acme", Slug: "acme", Design: st.Design, Assets: assets, DownloadMetadata: downloads}
 					if st.Design == nil {
 						src.Files = st.Files
 					}

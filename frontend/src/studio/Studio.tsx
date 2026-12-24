@@ -1553,7 +1553,7 @@ export function Studio(props: StudioProps) {
             />
             {page && !postView && !canvasFocus && showPages && <Suspense fallback={null}><OutlineSplitter /></Suspense>}
             {page && !postView && (
-              <section className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading"
+              <section id="studio-outline-structure-panel" className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading"
                 onKeyDown={event => {
                   const row = (event.target as HTMLElement).closest("button[data-outline-path]");
                   if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
@@ -2079,6 +2079,7 @@ export function Studio(props: StudioProps) {
                 partId={tool.partId}
                 doc={doc}
                 onChange={(next, path) => { edit(next, path); if (path !== undefined) setTool(null); }}
+                onSelect={(path) => { setSelected(path); setTool(null); }}
                 onInsertImage={insertImage}
               />
             )}

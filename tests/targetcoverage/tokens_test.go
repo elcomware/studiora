@@ -34,7 +34,8 @@ func TestEveryTokenFieldIsCompiledOrReported(t *testing.T) {
 		"body": {func(ts *design.Tokens) {
 			ts.Body = map[string]string{"paddingTop": "23.7px"}
 		}, "padding-top: 23.7px"},
-		"scrollToTop": {func(ts *design.Tokens) { ts.ScrollToTop = true }, `<a class="to-top" href="#" aria-label="Back to top"`},
+		"scrollToTop":      {func(ts *design.Tokens) { ts.ScrollToTop = true }, `<a class="to-top" href="#" aria-label="Back to top"`},
+		"scrollToTopStyle": {func(ts *design.Tokens) { ts.ScrollToTop = true; ts.ScrollToTopStyle = "rounded-square" }, `.to-top { border-radius: .55rem; }`},
 		"elements": {func(ts *design.Tokens) {
 			ts.Elements = map[string]map[string]string{"h2": {"letterSpacing": "7.3px"}}
 		}, "letter-spacing: 7.3px"},
@@ -51,6 +52,9 @@ func TestEveryTokenFieldIsCompiledOrReported(t *testing.T) {
 					}
 					src := source(t)
 					probe.set(&src.Design.Tokens)
+					if field == "scrollToTopStyle" {
+						src.Design.Schema = 26 // First schema that can preserve the appearance.
+					}
 					if reported(target, src, "tokens."+field, "") {
 						return
 					}

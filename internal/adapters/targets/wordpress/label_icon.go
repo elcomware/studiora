@@ -1,0 +1,73 @@
+package wordpress
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
+	"strings"
+
+	"studiora/internal/domain/design"
+)
+
+func labelIconClass(n design.Node) string {
+	if !n.HasLabelIcon() {
+		return ""
+	}
+	key := n.Prop("labelIcon") + ":" + string(n.Type) + ":" + n.Prop("labelIconPosition")
+	sum := sha256.Sum256([]byte(key))
+	return fmt.Sprintf("studiora-label-icon-%x", sum[:10])
+}
+
+func classWithLabelIcon(n design.Node, attrs map[string]any, class string) string {
+	if iconClass := labelIconClass(n); iconClass != "" {
+		prior, _ := attrs["className"].(string)
+		attrs["className"] = strings.TrimSpace(join(prior, iconClass))
+		return strings.TrimSpace(join(class, iconClass))
+	}
+	return class
+}
+
+// Empty generated content is decorative. It leaves core Button, Heading and
+// Paragraph serialization, the label, and the link unchanged and editable.
+func writeLabelIconCSS(b *strings.Builder, d *design.Document, assetSize func(string) (int64, bool)) {
+	used := map[string]bool{}
+	add := func(_ string, n design.Node) {
+		class := labelIconClass(n)
+		if class == "" || used[class] {
+			return
+		}
+		used[class] = true
+		name := n.Prop("labelIcon")
+		media := ""
+		if svg := design.IconSVG(name, ""); svg != "" {
+			uri := "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(svg))
+			media = fmt.Sprintf(`background-color: currentColor; mask: url("%s") center / contain no-repeat;`, uri)
+		} else if local := themeAsset(name); local != "" && assetSize != nil {
+			if _, available := assetSize(local); available {
+				media = fmt.Sprintf(`background: url("assets/%s") center / contain no-repeat;`, local)
+			}
+		}
+		if media == "" {
+			return
+		}
+		selector := "." + class
+		if n.Type == design.NodeButton {
+			selector += " > .wp-block-button__link"
+		}
+		side, margin := "::before", "margin-inline-end"
+		if n.Prop("labelIconPosition") == "end" {
+			side, margin = "::after", "margin-inline-start"
+		}
+		fmt.Fprintf(b, "%s%s { content: \"\"; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.12em; %s: .42em; %s }\n",
+			selector, side, margin, media)
+	}
+	for _, p := range d.Parts {
+		walkAnchorNodes("", p.Nodes, add)
+	}
+	for _, t := range d.Templates {
+		walkAnchorNodes("", t.Nodes, add)
+	}
+	for _, p := range d.Pages {
+		walkAnchorNodes("", p.Nodes, add)
+	}
+}

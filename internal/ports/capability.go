@@ -38,7 +38,10 @@ func (i TargetInfo) UnsupportedSettings(doc *design.Document) []design.Issue {
 		return nil
 	}
 	s := doc.Site
-	active := map[string]bool{"tokens.scrollToTop": doc.Tokens.ScrollToTop}
+	active := map[string]bool{
+		"tokens.scrollToTop":      doc.Tokens.ScrollToTop,
+		"tokens.scrollToTopStyle": doc.Tokens.ScrollToTop && doc.Tokens.ScrollToTopStyle != "",
+	}
 	if s != nil {
 		active["site.language"] = s.Language != ""
 		active["site.locales"] = len(s.Locales) > 0

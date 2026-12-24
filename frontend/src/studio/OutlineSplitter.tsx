@@ -4,9 +4,12 @@ import { Icon } from "./icons";
 import "./outline-splitter.css";
 
 const key = "studiora:outline-split-v1";
+const foldedKey = "studiora:structure-folded";
 const labels = {
-  en: { label: "Resize Pages and Structure", hint: "Drag up or down, or use the Up and Down arrow keys." },
-  fr: { label: "Redimensionner Pages et Structure", hint: "Faites glisser ou utilisez les flèches Haut et Bas." },
+  en: { label: "Resize Pages and Structure", hint: "Drag up or down, or use the Up and Down arrow keys. Press Enter to fold or unfold Structure.",
+    fold: "Collapse Structure", expand: "Expand Structure", folded: "Structure collapsed" },
+  fr: { label: "Redimensionner Pages et Structure", hint: "Faites glisser ou utilisez les flèches Haut et Bas. Appuyez sur Entrée pour replier ou déplier la structure.",
+    fold: "Replier la structure", expand: "Déplier la structure", folded: "Structure repliée" },
 } as const;
 const minimum = 0;
 const maximum = 65;
@@ -26,6 +29,9 @@ export default function OutlineSplitter() {
   const grip = useRef<HTMLDivElement>(null);
   const start = useRef<{ pointer: number; y: number; from: number; height: number }>();
   const [value, setValue] = useState(saved);
+  const [folded, setFolded] = useState(() => {
+    try { return localStorage.getItem(foldedKey) === "1"; } catch { return false; }
+  });
   const current = useRef(value);
   const toolbarHeight = useRef(0);
   const pageRows = useRef<HTMLElement | null>(null);
@@ -33,25 +39,30 @@ export default function OutlineSplitter() {
   const [hover, setHover] = useState(false);
   const [dragging, setDragging] = useState(false);
   const hint = useId();
+  const host = () => grip.current?.parentElement?.parentElement;
+  const toggle = () => {
+    const next = !folded;
+    setFolded(next);
+    try { localStorage.setItem(foldedKey, next ? "1" : "0"); } catch { /* optional preference */ }
+  };
 
   const update = (n: number) => {
     const next = clamp(n);
     current.current = next;
-    grip.current?.parentElement?.style.setProperty("--outline-split", String(next / 100));
-    pageRows.current?.toggleAttribute("hidden", next === minimum);
+    host()?.style.setProperty("--outline-split", String(next / 100));
+    pageRows.current?.toggleAttribute("hidden", next === minimum && !folded);
     setValue(next);
   };
   const remember = () => {
     try { localStorage.setItem(key, String(current.current)); } catch { /* optional preference */ }
   };
   useLayoutEffect(() => {
-    const parent = grip.current?.parentElement;
+    const parent = host();
     const toolbar = parent?.querySelector<HTMLElement>(":scope > .editor-outline-pages > .outline-page-toolbar");
     if (!parent || !toolbar) return;
     const rows = parent.querySelector<HTMLElement>(":scope > .editor-outline-pages > .outline-scroll");
     pageRows.current = rows;
     parent.style.setProperty("--outline-split", String(current.current / 100));
-    rows?.toggleAttribute("hidden", current.current === minimum);
     const measure = () => {
       toolbarHeight.current = toolbar.getBoundingClientRect().height + (parseFloat(getComputedStyle(toolbar).marginBlockEnd) || 0);
       parent.style.setProperty("--outline-toolbar", `${toolbarHeight.current}px`);
@@ -67,6 +78,9 @@ export default function OutlineSplitter() {
       pageRows.current = null;
     };
   }, []);
+  useLayoutEffect(() => {
+    pageRows.current?.toggleAttribute("hidden", current.current === minimum && !folded);
+  }, [folded]);
   useEffect(() => {
     const owner = grip.current?.ownerDocument;
     if (!owner || !hover || muted || dragging) return;
@@ -76,20 +90,21 @@ export default function OutlineSplitter() {
     owner.addEventListener("keydown", dismiss, true);
     return () => owner.removeEventListener("keydown", dismiss, true);
   }, [hover, muted, dragging]);
-  return <div ref={grip} className="outline-splitter" role="separator" tabIndex={0}
+  return <div className="outline-splitbar" data-structure-folded={folded || undefined}>
+    <div ref={grip} className="outline-splitter" role="separator" tabIndex={0}
     aria-orientation="horizontal" aria-label={copy.label} aria-describedby={hint} aria-controls="studio-outline-pages-panel"
-    aria-valuemin={minimum} aria-valuemax={maximum} aria-valuenow={value}
+    aria-valuemin={minimum} aria-valuemax={maximum} aria-valuenow={value} aria-valuetext={folded ? copy.folded : undefined}
     data-muted={muted || dragging || undefined} data-dragging={dragging || undefined}
     onPointerEnter={() => { setMuted(false); setHover(true); }} onPointerLeave={() => setHover(false)}
     onFocus={() => setMuted(false)}
     onPointerDown={e => {
-      if (!e.isPrimary || e.button !== 0) return;
-      const host = e.currentTarget.parentElement;
-      if (!host?.clientHeight) return;
+      if (folded || !e.isPrimary || e.button !== 0) return;
+      const panel = host();
+      if (!panel?.clientHeight) return;
       e.currentTarget.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
-      const { paddingBlockStart, paddingBlockEnd } = getComputedStyle(host);
-      const height = host.clientHeight - toolbarHeight.current - parseFloat(paddingBlockStart) - parseFloat(paddingBlockEnd);
+      const { paddingBlockStart, paddingBlockEnd } = getComputedStyle(panel);
+      const height = panel.clientHeight - toolbarHeight.current - parseFloat(paddingBlockStart) - parseFloat(paddingBlockEnd);
       start.current = { pointer: e.pointerId, y: e.clientY, from: current.current, height: Math.max(1, height) };
       setDragging(true);
     }}
@@ -107,7 +122,7 @@ export default function OutlineSplitter() {
       setDragging(false);
       remember();
     }}
-    onDoubleClick={() => { update(42); remember(); }}
+    onDoubleClick={() => { if (folded) toggle(); else { update(42); remember(); } }}
     onKeyDown={e => {
       if (e.key === "Escape") {
         setMuted(true);
@@ -120,6 +135,13 @@ export default function OutlineSplitter() {
         return;
       }
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Enter" && !start.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) toggle();
+        return;
+      }
+      if (folded) return;
       const next = e.key === "ArrowUp" ? current.current - 3 : e.key === "ArrowDown" ? current.current + 3 :
         e.key === "Home" ? minimum : e.key === "End" ? maximum : undefined;
       if (next === undefined) return;
@@ -129,6 +151,13 @@ export default function OutlineSplitter() {
       remember();
     }}>
     <span role="tooltip" id={hint}>{copy.hint}</span>
+    </div>
+    <button className="outline-structure-toggle" type="button" onClick={toggle}
+      title={folded ? copy.expand : copy.fold} aria-label={folded ? copy.expand : copy.fold}
+      aria-expanded={!folded} aria-controls="studio-outline-structure-panel">
+      {folded && "Structure"}
+      <Icon name={folded ? "back" : "forward"} size={14} />
+    </button>
   </div>;
 }
 

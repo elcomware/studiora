@@ -172,7 +172,7 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["textAlign"] = a
 			class += " has-text-align-" + a
 		}
-		class = join(class, classed(n, attrs))
+		class = classWithLabelIcon(n, attrs, join(class, classed(n, attrs)))
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("heading", attrs)
 		w.raw(fmt.Sprintf(`<h%s class="%s"%s>%s</h%s>`, level, class, id, richText(n), level))
@@ -187,6 +187,7 @@ func (w *blockWriter) node(n design.Node) {
 		if c := classed(n, attrs); c != "" {
 			class = strings.TrimSpace(join(class, c))
 		}
+		class = classWithLabelIcon(n, attrs, class)
 		tag := "<p"
 		if class != "" {
 			tag += ` class="` + class + `"`
@@ -205,7 +206,7 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["className"] = "is-style-outline"
 			class += " is-style-outline"
 		}
-		class = join(class, classed(n, attrs))
+		class = classWithLabelIcon(n, attrs, join(class, classed(n, attrs)))
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("buttons", nil)
 		w.raw(`<div class="wp-block-buttons">`)
@@ -488,6 +489,10 @@ func (w *blockWriter) menu(n design.Node) {
 }
 
 func (w *blockWriter) menuItems(items []design.MenuItem) {
+	w.menuBranch(items, true)
+}
+
+func (w *blockWriter) menuBranch(items []design.MenuItem, top bool) {
 	for _, it := range items {
 		url := it.URL
 		if it.Page != "" {
@@ -497,9 +502,12 @@ func (w *blockWriter) menuItems(items []design.MenuItem) {
 			}
 		}
 		attrs := map[string]any{"label": it.Label, "url": url, "kind": "custom"}
+		if cls := menuItemArtworkClasses(it, top); cls != "" {
+			attrs["className"] = cls
+		}
 		if len(it.Items) > 0 {
 			w.open("navigation-submenu", attrs)
-			w.menuItems(it.Items)
+			w.menuBranch(it.Items, false)
 			w.close("navigation-submenu")
 			continue
 		}

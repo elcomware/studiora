@@ -45,7 +45,7 @@
 .editor-outline-pages, .editor-page-structure { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; }
 .editor-outline-pages { flex: 0 1 auto; max-block-size: 42%; }
 .editor-page-structure { flex: 1 1 auto; }
-.outline-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; min-block-size: 0; min-inline-size: 0; }
+.outline-scroll { overflow: auto; overscroll-behavior: contain; min-block-size: 0; min-inline-size: 0; }
 .outline-page-toolbar { display: flex; align-items: center; gap: 4px; margin-block-end: 4px; flex: none; }
 .editor-outline-pages .page-find, .editor-page-structure .page-find { min-inline-size: 0; margin: 0; }
 .editor-page-structure > .page-find { margin-block: 3px 6px; flex: none; }

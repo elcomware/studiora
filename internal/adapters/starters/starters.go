@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"studiora/internal/domain/design"
+	"studiora/internal/domain/downloadfile"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
@@ -49,6 +50,7 @@ func New(designs, plugins fs.FS) *Catalog {
 			Description: "A design studio: a slideshow of selected projects, a profile and a contact page."}, "designs/portfolio.json"},
 		{ports.StarterInfo{ID: "restaurant", Kind: project.StarterTemplate, Name: "Restaurant", Kinds: designKinds,
 			Description: "A neighbourhood restaurant: its logo, a seasonal menu, opening hours and a contact page."}, "designs/restaurant.json"},
+
 		{ports.StarterInfo{ID: "wp-block-plugin", Kind: project.StarterBlank, Name: "Block plugin",
 			Kinds: []project.Kind{project.KindPlugin}, Targets: []string{"wordpress"},
 			Description: "A WordPress plugin with one server-rendered block, ready to change. No build step."}, "plugins/wordpress/basic-block"},
@@ -81,6 +83,18 @@ func (c *Catalog) Open(id string) (ports.Starter, error) {
 			if err != nil {
 				return ports.Starter{}, fmt.Errorf("starter %s: %w", id, err)
 			}
+			downloads, err := starterFlatFiles(c.designs, strings.TrimSuffix(e.file, ".json"), "downloads")
+			if err != nil {
+				return ports.Starter{}, fmt.Errorf("starter %s: %w", id, err)
+			}
+			if len(downloads) > 0 {
+				if assets == nil {
+					assets = map[string][]byte{}
+				}
+				for name, data := range downloads {
+					assets[name] = data
+				}
+			}
 			return ports.Starter{Info: e.info, Design: &d, Files: assets}, nil
 		}
 		files, err := readTree(c.plugins, e.file)
@@ -95,7 +109,11 @@ func (c *Catalog) Open(id string) (ports.Starter, error) {
 // designAssets reads <dir>/assets/*, keyed assets/<name> as the design
 // refers to them. A starter without assets has none (nil).
 func designAssets(fsys fs.FS, dir string) (map[string][]byte, error) {
-	entries, err := fs.ReadDir(fsys, path.Join(dir, "assets"))
+	return starterFlatFiles(fsys, dir, "assets")
+}
+
+func starterFlatFiles(fsys fs.FS, dir, kind string) (map[string][]byte, error) {
+	entries, err := fs.ReadDir(fsys, path.Join(dir, kind))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -104,14 +122,23 @@ func designAssets(fsys fs.FS, dir string) (map[string][]byte, error) {
 	}
 	files := map[string][]byte{}
 	for _, e := range entries {
-		if e.IsDir() {
-			return nil, fmt.Errorf("asset folders are flat: %s", e.Name())
+		if !e.Type().IsRegular() {
+			return nil, fmt.Errorf("%s folders contain only flat regular files: %s", kind, e.Name())
 		}
-		b, err := fs.ReadFile(fsys, path.Join(dir, "assets", e.Name()))
+		if kind == "downloads" {
+			info, err := e.Info()
+			if err != nil {
+				return nil, err
+			}
+			if len(files) >= 128 || info.Size() > downloadfile.MaxBytes {
+				return nil, fmt.Errorf("starter download limit exceeded")
+			}
+		}
+		b, err := fs.ReadFile(fsys, path.Join(dir, kind, e.Name()))
 		if err != nil {
 			return nil, err
 		}
-		files["assets/"+e.Name()] = b
+		files[kind+"/"+e.Name()] = b
 	}
 	return files, nil
 }

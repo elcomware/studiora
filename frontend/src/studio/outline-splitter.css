@@ -1,13 +1,38 @@
-.pages:has(> .outline-splitter) > .editor-outline-pages {
+.pages:has(> .outline-splitbar) > .editor-outline-pages {
   flex: 0 0 calc(var(--outline-toolbar, 30px) + (100% - var(--outline-toolbar, 30px)) * var(--outline-split, .42));
   max-block-size: none;
 }
-.pages:has(> .outline-splitter) > .editor-page-structure { flex: 1 1 0; }
+.pages:has(> .outline-splitbar) > .editor-page-structure { flex: 1 1 0; }
+.pages:has(> .outline-splitbar[data-structure-folded]) > .editor-outline-pages { flex: 1 1 0; }
+.pages:has(> .outline-splitbar[data-structure-folded]) > .editor-page-structure { display: none; }
+.outline-splitbar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-block: 2px;
+}
+.outline-structure-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+  min-inline-size: 26px;
+  block-size: 24px;
+  padding: 0 4px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+  border-radius: 2px;
+  font-size: 11px;
+}
+.outline-structure-toggle .icon { transform: rotate(90deg); }
+.outline-structure-toggle:is(:hover, :focus-visible) { color: var(--accent); background: var(--hover); border-color: var(--line); }
+.outline-structure-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.outline-splitbar[data-structure-folded] .outline-splitter { cursor: default; }
 .outline-splitter {
   position: relative;
-  flex: none;
-  block-size: 15px;
-  margin-block: 2px;
+  flex: 1;
+  block-size: 24px;
   border-radius: 2px;
   color: var(--muted);
   cursor: row-resize;
@@ -51,6 +76,7 @@
   cursor: default;
 }
 .outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; }
+.outline-splitbar[data-structure-folded] [role="tooltip"] { inset-block-start: auto; inset-block-end: 100%; }
 
 .editor-page-structure:has(> .outline-help) { position: relative; }
 .editor-page-structure:has(> .outline-help) > h3 { padding-inline-end: 30px; }

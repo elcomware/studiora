@@ -74,7 +74,8 @@ jobs:
       - name: Linux build dependencies for Wails
         run: bash scripts/ci-ubuntu-packages.sh bash -c 'sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev'
       - run: docker info >/dev/null
-      - run: go test -tags e2e -count=1 -v ./tests/e2e/
+      # The full browser inventory can exceed Go's default 10-minute limit.
+      - run: go test -tags e2e -count=1 -timeout 20m -v ./tests/e2e/
 
   render-contracts:
     runs-on: ubuntu-24.04

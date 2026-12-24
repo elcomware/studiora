@@ -142,5 +142,6 @@ Generated from the application registry. This describes the destination export, 
 | `tokens.fontSizes` | native | native | native | emulated |
 | `tokens.fonts` | native | native | native | emulated |
 | `tokens.scrollToTop` | native | native | native | none |
+| `tokens.scrollToTopStyle` | emulated | native | emulated | none |
 | `tokens.spacing` | native | native | native | emulated |
 | `tokens.wideWidth` | native | native | native | emulated |

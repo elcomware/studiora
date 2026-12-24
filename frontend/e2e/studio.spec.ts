@@ -20,7 +20,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Exercise expanded commands here; the responsive ribbon suite covers popup access.
   await page.setViewportSize({ width: 2400, height: 900 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Start building", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Studiora", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Restaurant/ })).toBeVisible();
 
   // New project is one decision screen; changing starters shows one real preview.
@@ -35,8 +35,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
     await expect(starter.getByRole("option", { name })).toHaveCount(1);
   await starter.selectOption("restaurant");
-  await expect(page.locator(".setup-thumbnail iframe")).toHaveCount(1);
-  await expect(page.locator(".setup-thumbnail iframe").contentFrame().locator('img[src="assets/juniper-mark.svg"]')).toBeVisible();
+  const starterCover = page.locator(".setup-thumbnail img");
+  await expect.poll(() => starterCover.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([640]);
   await starter.selectOption("simple");
   const create = page.getByRole("button", { name: "Create and open editor", exact: true });
   await expect(create).toBeDisabled();
@@ -908,7 +908,9 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
   const addSlideText = page.locator('[data-command="slideshow-add-text"]');
   await expect(addSlideText).toBeDisabled();
-  await expect(addSlideText).toHaveAttribute("title", /Manage slides/);
+  await expect(addSlideText).toHaveAccessibleDescription(/Manage slides/);
+  await addSlideText.hover();
+  await expect(page.locator(".ribbon-tip")).toContainText("Use Manage slides to edit a slide");
   await openRegion(page, "Slideshow");
   await page.locator('[data-command="select-slideshow"]').click();
   const slideList = page.getByRole("region", { name: "Slides", exact: true });

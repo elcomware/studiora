@@ -108,3 +108,14 @@
   line-height: 1.15;
   pointer-events: none;
 }
+
+.ribbon-tip {
+  position: fixed; z-index: 56; box-sizing: border-box; inline-size: max-content;
+  max-inline-size: min(260px, calc(100vw - 16px)); padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  color: var(--text); box-shadow: 0 4px 13px rgb(0 0 0 / .16); font-size: 12px;
+  line-height: 1.4; overflow-wrap: anywhere;
+}
+.ribbon-tip > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ribbon-tip kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding-inline: 3px; font-size: 10px; }
+.ribbon-tip p { margin: 3px 0 0; color: var(--muted); }

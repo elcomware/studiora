@@ -71,3 +71,18 @@ func (d Document) UsesDownloadLists() bool {
 		return n.Type == NodeDownloadList
 	}, false)
 }
+
+// SelectedStarterDownloadNames observes authored selections, including draft
+// nodes. Publishing still uses the target's own public projection.
+func (d Document) SelectedStarterDownloadNames() map[string]struct{} {
+	names := map[string]struct{}{}
+	d.anyDesignNode(func(n Node) bool {
+		for _, name := range validStarterSelection(n) {
+			names[name] = struct{}{}
+		}
+		return false
+	}, true)
+	return names
+}
+
+func validStarterSelection(n Node) []string { names, _ := n.DownloadSelection(); return names }
