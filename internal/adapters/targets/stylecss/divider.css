@@ -7,8 +7,9 @@ hr.studiora-divider { border: 0; border-block-start: var(--divider-thickness) va
 .studiora-divider:is([data-divider-style="dotted"],.divider-style-dotted) { --divider-rule: dotted; }
 .studiora-divider:is([data-divider-style="double"],.divider-style-double) { --divider-rule: double; --divider-thickness: 4px; }
 .studiora-divider:is([data-divider-style="groove"],.divider-style-groove) { --divider-rule: groove; --divider-thickness: 4px; }
-/* Paint through the transparent rule without overriding an authored width. */
-hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: transparent; background: linear-gradient(90deg, transparent,var(--divider-fixed-color,currentColor),transparent); }
+/* Paint through the transparent rule without overriding an authored width.
+   The rule has no padding box, so the gradient must start at the border box. */
+hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: transparent; background: linear-gradient(90deg, transparent,var(--divider-fixed-color,currentColor),transparent) border-box; }
 @media (forced-colors: active) {
   hr.studiora-divider:is([data-divider-style="fade"],.divider-style-fade) { border-block-start-color: CanvasText; background: none; }
 }

@@ -126,7 +126,8 @@ dialog.file-menu.file-backstage {
 }
 .file-backstage .file-menu-pane > p,
 .file-backstage .file-menu-pane > .live,
-.file-backstage .file-menu-pane > .facts { margin-inline: 0; }
+.file-backstage .file-menu-pane > .facts,
+.file-backstage .file-menu-pane > .btn { margin-inline: 0; }
 .file-backstage .file-menu-recent li { border-block-end: 1px solid var(--line); }
 .file-backstage .file-menu-recent .file-entry { min-height: 44px; text-align: start; }
 .file-backstage .file-menu-recent small { max-width: none; }

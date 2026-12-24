@@ -7,8 +7,26 @@ import { columnLayouts, getNode, parsePath, spec, type Doc } from "./doc";
 import type { ContainerPlacement } from "./containerPlacement";
 import { insertContainer } from "./containerInsertion";
 import { ColumnRatioField } from "./ColumnRatioField";
-import { Icon } from "./icons";
 import "./container-picker.css";
+
+// Each structure is drawn as the boxes it makes: x, y, width, height on a
+// 36×24 page, so that similar groups can be told apart at a glance.
+const pictures = {
+  section: [[1, 6, 34, 12]],
+  group: [[5, 3, 26, 4], [5, 10, 26, 4], [5, 17, 26, 4]],
+  "group-row": [[3, 7, 8, 10], [14, 7, 8, 10], [25, 7, 8, 10]],
+  "group-constrained": [[11, 3, 14, 4], [11, 10, 14, 4], [11, 17, 14, 4]],
+  "group-wrap": [[3, 3, 12, 7], [18, 3, 7, 7], [28, 3, 5, 7], [3, 14, 7, 7], [13, 14, 12, 7]],
+  "adaptive-grid": [[3, 3, 13, 7], [20, 3, 13, 7], [3, 14, 13, 7], [20, 14, 13, 7]],
+  grid: [0, 1, 2].flatMap(row => [0, 1, 2].map(column => [3 + column * 11, 2 + row * 7, 8, 5])),
+};
+
+function StructurePicture({ id }: { id: keyof typeof pictures }) {
+  return <svg className="container-picker-picture" viewBox="0 0 36 24" width="36" height="24" aria-hidden="true">
+    <rect x=".5" y=".5" width="35" height="23" className="container-picker-page" />
+    {pictures[id].map(([x, y, width, height]) => <rect key={`${x}-${y}`} {...{ x, y, width, height }} />)}
+  </svg>;
+}
 
 export function ContainerPicker({ doc, target, columnsOnly, onInsert }: {
   doc: Doc; target: ContainerPlacement | null; columnsOnly: boolean; onInsert: (result: NonNullable<ReturnType<typeof insertContainer>>, choice: string) => void;
@@ -44,17 +62,17 @@ export function ContainerPicker({ doc, target, columnsOnly, onInsert }: {
       <h3>{text("containers.structure")}</h3>
       <div className="container-picker-layouts">
         {([
-          ["section", "part", text("containers.section"), text("containers.sectionHint")],
-          ["group", "group", text("containers.addGroup"), text("containers.groupHint")],
-          ["group-row", "columns", text("containers.addHorizontalGroup"), text("containers.horizontalGroupHint")],
-          ["group-constrained", "group", text("containers.addConstrainedGroup"), text("containers.constrainedGroupHint")],
-          ["group-wrap", "group", text("containers.addWrap"), text("containers.wrapHint")],
-          ["adaptive-grid", "table", adaptive.title, adaptive.hint],
-          ["grid", "table", text("containers.addGrid"), text("containers.gridHint")],
-        ] as const).map(([id, icon, label, hint]) => (
+          ["section", text("containers.section"), text("containers.sectionHint")],
+          ["group", text("containers.addGroup"), text("containers.groupHint")],
+          ["group-row", text("containers.addHorizontalGroup"), text("containers.horizontalGroupHint")],
+          ["group-constrained", text("containers.addConstrainedGroup"), text("containers.constrainedGroupHint")],
+          ["group-wrap", text("containers.addWrap"), text("containers.wrapHint")],
+          ["adaptive-grid", adaptive.title, adaptive.hint],
+          ["grid", text("containers.addGrid"), text("containers.gridHint")],
+        ] as const).map(([id, label, hint]) => (
           <button key={id} type="button" className="container-picker-group" data-container-choice={id}
             ref={id === "grid" ? gridButton : undefined} aria-description={hint} title={hint} onClick={() => id === "grid" ? setGrid(true) : onChoose(id)}>
-            <Icon name={icon} size={17} />
+            <StructurePicture id={id} />
             <span>{label}</span>
           </button>
         ))}

@@ -6,6 +6,32 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## Studio screen walkthrough (24 December 2026)
+
+Every ribbon tab, command, dialog, File pane and inspector pane was opened in
+English and French, mainly at 1440 and 1024 pixels wide, and fixed where it was
+cut, misaligned or untranslated.
+
+- Ribbon: labels wrap at whole words, insert commands show a short label and
+  keep "Add …" as their accessible name and tooltip, the export note no
+  longer covers text, and font sizes, description list, wave divider and Focus
+  canvas have their own icons. The Editor tab was partly English in French.
+- Bottom bar: one row at 1024 pixels, with icons that keep their names. It no
+  longer restyles the Canvas width dialog.
+- Dialogs: an icon on every settings dialog, full-width forms, one row per
+  site colour, small drawings for the container choices.
+- Inspector: tabs and screen sizes fit in French, checkboxes sit beside their
+  label, element types have their own icon, and measured values read "28.8px"
+  or "transparent" and appear once.
+- **Fading divider**: it painted nothing on the canvas or in exported sites,
+  because the gradient was sized to an empty padding box. Fixed in
+  `internal/adapters/targets/stylecss/divider.css`.
+
+Evidence: `frontend/e2e/studio-polish.spec.ts`, the painted-pixel check in
+`divider-gallery.spec.ts`, `ribbon.test.ts` (no ribbon label left in English)
+and `StyleEditor.test.ts`. Checked in Chromium only, not in the native
+WebKitGTK window. `verify:fresh` was not run: the container has no Docker.
+
 ## WordPress preset colours and image widths (24 December 2026)
 
 WordPress puts hyphens between letters and digits when it names the custom
@@ -60,6 +86,29 @@ buttons or sideways scrolling at 1440, 1024 and 390 in French) and
 in a real WebKitGTK window on Ubuntu 24.04 with a virtual display, in English
 and French. This is not a check on the owner's Linux Mint computer or of an
 installed package.
+
+
+## Linux test package (24 December 2026)
+
+First deb for the owner to try, version `0.1.1+test1-1`, built at `14cb930`
+(PR 147 plus packaging fixes) and shared privately. Not a release.
+
+- The deb states what the binary needs: GTK 4.14, WebKitGTK 2.44, glibc 2.34.
+  Linux Mint 22.x (Ubuntu 24.04 base) has them. Linux Mint 21.x does not (GTK
+  4.6 lacks functions the binary calls), and apt now refuses there instead of
+  installing an app that cannot start.
+- The deb brings its own AppArmor profile. Without permission to create user
+  namespaces, WebKit's sandbox fails and the app stops at start.
+
+Evidence: the exact deb was installed with apt on a clean Ubuntu 24.04 root
+with no development packages and driven as an ordinary user by X input on a
+virtual display: native folder chooser, create from Simple business, edit, add
+a page and menu item, live WordPress preview with an edit while running,
+WordPress and Static HTML export, close, reopen, and recovery after a blocked
+save. The WordPress export was imported into a new WordPress (SQLite). The
+packaged AppArmor profile was checked by the hosted `linux-deb` job, which
+builds its own deb from the same commit. This is automated evidence, not a run
+on Linux Mint or a manual acceptance run.
 
 ## M1 automated native desktop and stock import (16 December 2026)
 

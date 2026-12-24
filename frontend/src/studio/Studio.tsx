@@ -54,7 +54,7 @@ import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { giveShutdownSaveOpportunity } from "./shutdownSave";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
-import { panelTitles } from "./panelCatalog";
+import { panelIcons, panelTitles } from "./panelCatalog";
 import type { WriterEdit, WritingValue } from "./TextWriting";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
@@ -1160,7 +1160,7 @@ export function Studio(props: StudioProps) {
       label: text(label), icon, pressed: device === width, run: () => setDevice(width),
     })) },
     { label: "Workspace", commands: [
-      { id: "view-focus", label: "Focus canvas", icon: "width", pressed: canvasFocus, run: toggleCanvasFocus },
+      { id: "view-focus", label: "Focus canvas", icon: "focus", pressed: canvasFocus, run: toggleCanvasFocus },
       { id: "view-outline", label: "Page outline", icon: "page", small: true, pressed: !canvasFocus && showPages,
         run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
@@ -1705,7 +1705,7 @@ export function Studio(props: StudioProps) {
                   onClick={() => setDevice(d.width)}
                   title={text("studio.fitWidth", { width: number.format(d.width) })}
                 >
-                  <Icon name={d.icon} size={16} /> {text(d.label)}
+                  <Icon name={d.icon} size={16} /> <span>{text(d.label)}</span>
                 </button>
               ))}
               <span className="grow" />
@@ -1716,7 +1716,7 @@ export function Studio(props: StudioProps) {
                 onClick={() => toggleCanvasView("rulers")}
                 title={text("studio.rulersTip")}
               >
-                <Icon name="width" size={13} /> {text("prefs.rulers")}
+                <Icon name="width" size={13} /> <span>{text("prefs.rulers")}</span>
               </button>
               <button
                 className="view-toggle"
@@ -1725,7 +1725,7 @@ export function Studio(props: StudioProps) {
                 onClick={() => toggleCanvasView("guidesOn")}
                 title={text("studio.guidesTip")}
               >
-                <Icon name="columns" size={13} /> {text("prefs.guides")}
+                <Icon name="columns" size={13} /> <span>{text("prefs.guides")}</span>
                 {view.guides.x.length + view.guides.y.length
                   ? ` (${number.format(view.guides.x.length + view.guides.y.length)})`
                   : ""}
@@ -1737,7 +1737,7 @@ export function Studio(props: StudioProps) {
                 onClick={() => toggleCanvasView("gridOn")}
                 title={text("studio.gridTip")}
               >
-                {text("studio.grid")}
+                <Icon name="table" size={13} /> <span>{text("studio.grid")}</span>
               </button>
               <button
                 className="view-toggle"
@@ -1746,7 +1746,7 @@ export function Studio(props: StudioProps) {
                 onClick={toggleCanvasFocus}
                 title={text("studio.focusCanvasTip")}
               >
-                <Icon name="width" size={13} /> {text("studio.focusCanvas")}
+                <Icon name="focus" size={13} /> <span>{text("studio.focusCanvas")}</span>
               </button>
               <Suspense fallback={null}>
                 <CanvasWidthControl width={device} disabled={!page} onChange={setDevice} />
@@ -1941,8 +1941,7 @@ export function Studio(props: StudioProps) {
             stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
             size={["containers", "hero-patterns", "template-gallery", "section-library", "divider-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
               ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
-            icon={tool.panel === "page-settings" ? "page" : (tool.panel === "template-gallery" || tool.panel === "section-library") ? "template" :
-              tool.panel === "containers" ? "columns" : tool.panel === "divider-gallery" ? "separator" : tool.panel === "assets" ? "image" : tool.panel === "shapes" ? "star" : undefined}
+            icon={panelIcons[tool.panel]}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
               tool.panel === "template-gallery" ? text("templateGallery.title") :

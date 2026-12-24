@@ -308,7 +308,8 @@ test("keeps localized scope names and two-digit counts together in a narrow insp
     return { top: r.top, right: r.right, labelRight: label.right, badgeRight: badge?.right ?? r.right,
       labelHeight: label.height, badgeHeight: badge?.height ?? 0 };
   }));
-  expect(new Set(boxes.map(b => b.top)).size).toBe(2);
+  // All four sizes share one row, and no name or count is cut or wrapped.
+  expect(new Set(boxes.map(b => b.top)).size).toBe(1);
   expect(boxes.every(b => b.labelRight <= b.right && b.badgeRight <= b.right && b.labelHeight < 20 && b.badgeHeight < 20)).toBe(true);
 });
 

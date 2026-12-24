@@ -137,25 +137,22 @@ function Colours({ doc, onChange }: PanelProps) {
         <strong>{text("panel.paletteLabel")}</strong>
       </SettingHelp>
       {colors.map((c, i) => (
-        <div key={c.slug} className="token-colour">
-          <div className="token-row">
-            <input
-              type="color"
-              aria-label={text("panel.fieldColour", { name: c.name })}
-              value={c.value}
-              onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = e.target.value)))}
-            />
-            <input
-              aria-label={text("panel.fieldName", { name: c.name })}
-              value={c.name}
-              onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].name = e.target.value)))}
-            />
-            <code>{c.value}</code>
-            <RemoveButton doc={doc} onChange={onChange} list="colors" slug={c.slug} name={c.name} last={colors.length === 1} />
-          </div>
+        <div key={c.slug} className="token-row token-colour">
+          <input
+            type="color"
+            aria-label={text("panel.fieldColour", { name: c.name })}
+            value={c.value}
+            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = e.target.value)))}
+          />
+          <input
+            aria-label={text("panel.fieldName", { name: c.name })}
+            value={c.name}
+            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].name = e.target.value)))}
+          />
           <PrecisionColour label={c.name} value={c.value} onApply={hex => {
             if (hex !== c.value) onChange(updateTokens(doc, t => { t.colors![i].value = hex; }));
           }} />
+          <RemoveButton doc={doc} onChange={onChange} list="colors" slug={c.slug} name={c.name} last={colors.length === 1} />
         </div>
       ))}
       <button

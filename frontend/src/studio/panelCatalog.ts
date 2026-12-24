@@ -1,3 +1,5 @@
+import type { IconName } from "./icons";
+
 export type Panel =
   | "page-settings"
   | "colors"
@@ -46,4 +48,36 @@ export const panelTitles: Record<Exclude<Panel, "page-settings">, string> = {
   assets: "Images and videos",
   structure: "Templates and parts",
   site: "Website settings",
+};
+
+export const panelIcons: Record<string, IconName> = {
+  "page-settings": "page",
+  "template-gallery": "template",
+  "section-library": "template",
+  "hero-patterns": "template",
+  containers: "columns",
+  "divider-gallery": "separator",
+  shapes: "star",
+  assets: "image",
+  colors: "palette",
+  fonts: "font",
+  sizes: "fontSize",
+  widths: "width",
+  spacing: "spacing",
+  "page-colors": "palette",
+  "page-background": "background",
+  "el-button": "button",
+  "el-link": "link",
+  "el-heading": "heading",
+  "el-menu": "menu",
+  "el-content": "paragraph",
+  "el-posts": "posts",
+  tagline: "title",
+  sidebar: "sidebar",
+  "header-presets": "header",
+  "footer-presets": "footer",
+  "menu-presets": "menu",
+  menu: "menu",
+  structure: "part",
+  site: "settings",
 };
