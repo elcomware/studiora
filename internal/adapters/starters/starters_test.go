@@ -2,15 +2,19 @@ package starters
 
 import (
 	"encoding/json"
+	"io/fs"
+	"os"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
-
-	"studiora/internal/domain/design"
-	"studiora/internal/domain/downloadfile"
 	"testing"
+	"testing/fstest"
 
 	"studiora/internal/adapters/targets/html"
 	"studiora/internal/adapters/targets/wordpress"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/downloadfile"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 	"studiora/starters"
@@ -115,5 +119,69 @@ func TestPluginStarterIsWordPressOnly(t *testing.T) {
 		if s.Serves(project.KindPlugin, "html") {
 			t.Errorf("%s serves plugins on html", s.ID)
 		}
+	}
+}
+
+// starter.json is what people choose from, so it has to match the design.
+func TestStarterCardsDescribeTheirDesigns(t *testing.T) {
+	c := New(starters.Designs, starters.Plugins)
+	listed := map[string]bool{}
+	for _, s := range c.List() {
+		listed[s.ID] = true
+		if fr := s.Translations["fr"]; fr.Name == "" || fr.Description == "" {
+			t.Errorf("%s has no French name or description", s.ID)
+		}
+		if s.Kind != project.StarterTemplate {
+			continue
+		}
+		st, err := c.Open(s.ID)
+		if err != nil {
+			t.Errorf("%s: %v", s.ID, err)
+			continue
+		}
+		languages := []string{st.Design.DefaultContentLanguage()}
+		if st.Design.Site != nil {
+			for _, l := range st.Design.Site.Locales {
+				languages = append(languages, l.Tag)
+			}
+		}
+		if s.Pages != len(st.Design.Pages) || !slices.Equal(s.Languages, languages) {
+			t.Errorf("%s says %d pages in %v; the design has %d in %v", s.ID, s.Pages, s.Languages, len(st.Design.Pages), languages)
+		}
+		if s.Description == "" || s.Category == "" || s.Translations["fr"].Category == "" {
+			t.Errorf("%s needs a description and a category in both languages", s.ID)
+		}
+		for _, picture := range []string{s.ID, "large/" + s.ID} {
+			if _, err := os.Stat("../../../frontend/src/screens/starter-covers/" + picture + ".webp"); err != nil {
+				t.Errorf("%s has no gallery picture: %v", s.ID, err)
+			}
+		}
+	}
+	files, err := fs.Glob(starters.Designs, "designs/*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if id := strings.TrimSuffix(path.Base(f), ".json"); !listed[id] {
+			t.Errorf("%s has no readable designs/%s/starter.json", f, id)
+		}
+	}
+}
+
+func TestGalleryOrderAndUnreadableCards(t *testing.T) {
+	c := New(fstest.MapFS{
+		"designs/a/starter.json": {Data: []byte(`{"order":2,"name":"Second"}`)},
+		"designs/b/starter.json": {Data: []byte(`{"order":1,"name":"First","pages":40,"languages":["en","fr"]}`)},
+		"designs/c/starter.json": {Data: []byte(`{`)},
+	}, starters.Plugins)
+	var ids []string
+	for _, s := range c.List() {
+		ids = append(ids, s.ID)
+	}
+	if want := []string{BlankID, "b", "a", "wp-block-plugin"}; !slices.Equal(ids, want) {
+		t.Fatalf("got %v, want %v", ids, want)
+	}
+	if s := c.List()[1]; s.Pages != 40 || !slices.Equal(s.Languages, []string{"en", "fr"}) {
+		t.Fatalf("got %+v", s)
 	}
 }

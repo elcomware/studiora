@@ -113,6 +113,32 @@ export interface StarterInfo {
      * (design starters are CMS-neutral).
      */
     "targets": string[] | null;
+
+    /**
+     * Category says what the site is for ("Restaurant and food").
+     */
+    "category"?: string;
+
+    /**
+     * Pages and Languages (BCP 47, the first is the default) describe the
+     * design, so choosing a starter does not mean opening every one.
+     */
+    "pages"?: number;
+    "languages"?: string[] | null;
+
+    /**
+     * Translations holds the catalogue text by interface language.
+     */
+    "translations"?: { [_ in string]?: StarterText } | null;
+}
+
+/**
+ * StarterText is a starter's catalogue text in one interface language.
+ */
+export interface StarterText {
+    "name": string;
+    "description": string;
+    "category"?: string;
 }
 
 /**

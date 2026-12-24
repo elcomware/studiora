@@ -3,7 +3,7 @@
 .setup-fields, .setup-summary, .setup-loading { padding: 17px; }
 .setup-fields { display: grid; align-content: start; gap: 13px; min-inline-size: 0; }
 .setup-fields .field > label, .setup-fields .field > span, .setup-field-label > label { font-weight: 600; }
-.setup-hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.setup-hint { display: block; margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .setup-field-label { position: relative; display: flex; align-items: center; gap: 5px; min-block-size: 22px; }
 .setup-help { flex: none; }
 .setup-help summary { display: grid; place-items: center; list-style: none; inline-size: 24px; block-size: 24px; color: var(--muted); cursor: pointer; }
@@ -101,7 +101,7 @@
 .setup-starter-grid button[data-blank] { grid-column: 1 / -1; grid-template-columns: 104px minmax(0, 1fr); align-items: center; }
 .setup-starter-grid button[data-blank] .setup-card-preview { aspect-ratio: 16 / 9; border-block-end: 0; border-inline-end: 1px solid var(--line); }
 .setup-card-copy { position: relative; display: block; padding: 10px 40px 11px 12px; }
-.setup-card-copy::after { content: ""; position: absolute; inset: 11px 12px auto auto; inline-size: 16px; block-size: 16px; border: 1px solid var(--muted); border-radius: 50%; background: var(--surface); }
+.setup-card-copy::after { content: ""; box-sizing: border-box; position: absolute; inset: 11px 12px auto auto; inline-size: 16px; block-size: 16px; border: 1px solid var(--muted); border-radius: 50%; background: var(--surface); }
 .setup-starter-grid button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .setup-starter-grid button[aria-pressed="true"] .setup-card-copy::after { border: 5px solid var(--accent); }
 .setup-starter-grid button small { font-size: 12px; line-height: 1.42; margin-block-start: 3px; }
@@ -116,11 +116,17 @@
 .setup-actions button { min-block-size: 40px; border-radius: 6px; }
 .setup-actions .primary { font-weight: 650; }
 
+/* A long list stays short enough to compare: the summary has the rest. */
+.setup-starter-grid[data-many] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.setup-starter-grid[data-many] button:not([data-blank]) small { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 1700px) {
   .setup-starter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 1200px) {
   .setup-section { grid-template-columns: minmax(0, 1fr); padding-block: 18px; }
+}
+@media (max-width: 960px) {
+  .setup-starter-grid[data-many] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 460px) {
   .setup-choice { flex-direction: column; gap: 2px; font-size: 13px; }

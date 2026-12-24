@@ -14,5 +14,6 @@ export type {
     RecentEntry,
     Site,
     StarterInfo,
+    StarterText,
     TargetInfo
 } from "./models.js";
