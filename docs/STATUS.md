@@ -40,6 +40,28 @@ in a real WebKitGTK window on Ubuntu 24.04 with a virtual display, in English
 and French. This is not a check on the owner's Linux Mint computer or of an
 installed package.
 
+## Linux test package (24 December 2026)
+
+First deb for the owner to try, version `0.1.1+test1-1`, built at `14cb930`
+(PR 147 plus packaging fixes) and shared privately. Not a release.
+
+- The deb states what the binary needs: GTK 4.14, WebKitGTK 2.44, glibc 2.34.
+  Linux Mint 22.x (Ubuntu 24.04 base) has them. Linux Mint 21.x does not (GTK
+  4.6 lacks functions the binary calls), and apt now refuses there instead of
+  installing an app that cannot start.
+- The deb brings its own AppArmor profile. Without permission to create user
+  namespaces, WebKit's sandbox fails and the app stops at start.
+
+Evidence: the exact deb was installed with apt on a clean Ubuntu 24.04 root
+with no development packages and driven as an ordinary user by X input on a
+virtual display: native folder chooser, create from Simple business, edit, add
+a page and menu item, live WordPress preview with an edit while running,
+WordPress and Static HTML export, close, reopen, and recovery after a blocked
+save. The WordPress export was imported into a new WordPress (SQLite). The
+packaged AppArmor profile was checked by the hosted `linux-deb` job, which
+builds its own deb from the same commit. This is automated evidence, not a run
+on Linux Mint or a manual acceptance run.
+
 ## M1 automated native desktop and stock import (16 December 2026)
 
 The [disposable Linux WebKitGTK run](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933)
