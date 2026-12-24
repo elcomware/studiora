@@ -7,7 +7,7 @@ import { anchorsOf, type Doc, type Menu, type MenuItem, type MenuPanel } from ".
 import { ready } from "./ready";
 import { Icon } from "./icons";
 import { IconField } from "./IconField";
-import { assetOf, assetRef, useAssetsContext } from "./assets";
+import { UploadButton, assetOf, assetRef, useAssetsContext } from "./assets";
 import {
   addItem,
   addMenu,
@@ -463,6 +463,7 @@ function MenuArtwork({ id, item, canUsePanelImage, onChange }: {
         {!!imageName && !exists && <option disabled value={imageName}>{menuText("menu.panelImageMissing", { name: imageName })}</option>}
         {images.map(({ name }) => <option value={name} key={name}>{name}</option>)}
       </select>
+      <UploadButton kind="image" label={text("asset.uploadEllipsis")} onUploaded={(asset) => { if (rasterFile(asset.name)) onChange({ panelImage: assetRef(asset.name) }); }} />
       {exists && <img className="menu-artwork-preview" src={assets?.url(imageName)} alt="" />}
       <small id={`${id}-panel-image-hint`} className="muted">{menuText("menu.panelImageHint")}</small>
     </div>}

@@ -305,3 +305,51 @@ test("slideshow counter, gallery columns and a button's section reach the publis
     await expect(next).toHaveAttribute("aria-disabled", "true");
   } finally { await guest.close(); }
 });
+
+test("arranges, hides and copies a look from the canvas, and shows the header's structure", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Everyday Editing");
+  const frame = page.locator("iframe.canvas").contentFrame();
+  const heading = frame.locator("h1[data-studiora]").first();
+  const menu = page.getByRole("menu", { name: "Element actions" });
+  const pick = async (target: typeof heading, id: string) => {
+    await target.click({ button: "right" });
+    await menu.locator(`[data-context="${id}"]`).click();
+    await expect(menu).toHaveCount(0);
+  };
+
+  // Text link style, with the arrow a click away.
+  const button = frame.locator("a.button[data-studiora]").first();
+  await button.click();
+  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await page.locator("#f-style").selectOption({ label: "Text link" });
+  await expect(button).toHaveCSS("text-decoration-line", "underline");
+  await expect(button).toHaveCSS("border-top-width", "0px");
+
+  // Its look moves to a copy; words and links stay.
+  await pick(button, "duplicate");
+  await expect(frame.locator("a.button.is-text")).toHaveCount(2);
+  await page.locator("#f-style").selectOption({ label: "Outline" });
+  await expect(frame.locator("a.button.is-outline")).toHaveCount(1);
+  await pick(frame.locator("a.button.is-text").first(), "copy");
+  await pick(frame.locator("a.button.is-outline").first(), "paste-look");
+  await expect(frame.locator("a.button.is-text")).toHaveCount(2);
+
+  // Hiding is one switch per screen size.
+  await heading.click();
+  await page.getByRole("tab", { name: "Layout", exact: true }).click();
+  await page.locator("summary", { hasText: "Visibility" }).click();
+  const show = page.getByRole("group", { name: "Show on" });
+  await show.getByLabel("Tablet").uncheck();
+  await expect(show.getByLabel("Desktop")).toBeChecked();
+  await expect(show.getByLabel("Mobile")).toBeChecked();
+  await expect(show.getByLabel("Tablet")).not.toBeChecked();
+
+  // The Structure panel follows the header.
+  const structure = page.locator("#studio-outline-structure-panel");
+  await structure.getByRole("button", { name: "Header", exact: true }).click();
+  await expect(structure.getByRole("heading")).toHaveText("Structure: Header");
+  await structure.getByRole("button", { name: "Page", exact: true }).click();
+  await expect(structure.getByRole("heading")).toHaveText("Structure: Home");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+});

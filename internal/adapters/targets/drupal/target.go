@@ -175,7 +175,7 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	put(root+".info.yml", []byte(fmt.Sprintf(info, label, root)))
 	put(root+".libraries.yml", []byte(library))
 	css := strings.ReplaceAll(string(styles[0].Files[path.Join(root, static.Stylesheet)]), `url("assets/`, `url("../assets/`)
-	put("css/styles.css", []byte(css+"\n"+regionCSS))
+	put("css/styles.css", []byte(css+"\n"+regionCSS+stylecss.RegionGapCSS(src.Design.Tokens, ".studiora-drupal > * + *")))
 	put("templates/layout/page.html.twig", []byte(pageRegions))
 	for k, v := range styles[0].Files {
 		if strings.HasPrefix(k, root+"/assets/") {

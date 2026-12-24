@@ -2,7 +2,7 @@ import type { DNode } from "./doc";
 import { styleKey, type Device, type InspectorTab } from "./styles";
 
 const noTypography = new Set(["image", "video", "site-logo", "post-image", "icon", "separator", "spacer", "social-link", "social-links"]);
-const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textAlign"]);
+const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textDecoration", "textAlign"]);
 const backgroundLayers = new Set(["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundOverlay", "backgroundOverlayOpacity", "gradientType", "gradientFrom", "gradientFromStop", "gradientVia", "gradientViaStop", "gradientTo", "gradientToStop", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundAttachment"]);
 const imageFrame = new Set(["imageFit", "imageRatio", "imagePosition"]);
 const boxLayers = new Set(["group", "columns", "column", "table", "slideshow", "slide", "area", "part", "content", "menu", "list", "post-list"]);
@@ -17,6 +17,8 @@ export function supportsInspectorStyle(node: DNode, key: string): boolean {
   if (noPortableStyles.has(type)) return false;
   if (key === "boxHeight" && type === "spacer") return false;
   if (key === "boxWidth" && (type === "image" || type === "site-logo") && node.props?.width) return false;
+  // A column has its own Width, which the row shares out.
+  if (key === "boxWidth" && type === "column") return false;
   if (key === "backgroundVideo") return backgroundVideo.has(type);
   if (imageFrame.has(key)) return type === "image";
   if (backgroundLayers.has(key)) return boxLayers.has(type);
@@ -32,7 +34,7 @@ export function authoredInspectorStyle(node: DNode, key: string, device: Device)
 
 // Intrinsic fields and ribbon shortcuts share the same destination. The
 // saved vocabulary is unchanged; these rules only group the editing controls.
-const layoutFields = new Set(["tag", "layout", "justify", "gap", "width", "height", "ratio", "align", "listColumns", "descriptionLayout"]);
+const layoutFields = new Set(["tag", "layout", "justify", "gap", "itemGap", "width", "height", "ratio", "align", "listColumns", "descriptionLayout"]);
 export function inspectorFieldTab(type: string, key: string): InspectorTab {
   if (layoutFields.has(key)) return "layout";
   if ((type === "video" && (key === "loop" || key === "autoplay")) ||

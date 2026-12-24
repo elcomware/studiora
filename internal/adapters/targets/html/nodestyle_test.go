@@ -89,7 +89,7 @@ func TestBodyAndElementDefaults(t *testing.T) {
 	for _, want := range []string{
 		"@layer studiora-base, studiora-elements;",
 		`body { background-image: url("assets/paper.png"); background-size: cover; }`,
-		"a:hover { color: var(--color-" + d.Tokens.Colors[0].Slug + "); }",
+		"a:where(:not(.button.is-fill)):hover { color: var(--color-" + d.Tokens.Colors[0].Slug + "); }",
 		"h2 { font-size: 2rem; }",
 		"@media (min-width: 1024px) {\n  h2 { font-size: 3rem; }\n}",
 	} {

@@ -80,6 +80,9 @@ type Tokens struct {
 	ContentWidth string  `json:"contentWidth"`
 	WideWidth    string  `json:"wideWidth"`
 	Base         Base    `json:"base"`
+	// RegionGap is the space between header, page and footer; the block gap
+	// when empty. Optional (schema 28).
+	RegionGap string `json:"regionGap,omitempty"`
 	// Spacing is the spacing scale; box props (padding, margin, radius)
 	// may use its slugs. Optional (S1).
 	Spacing []Size `json:"spacing,omitempty"`

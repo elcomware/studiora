@@ -43,9 +43,11 @@ func nodeRules(b *strings.Builder, d *design.Document, preview bool) {
 
 // elementSelectors maps tokens.elements keys to the selectors they style.
 var elementSelectors = map[string]string{
-	"link": "a", "link:hover": "a:hover",
+	// A filled button keeps its own text colour, as in WordPress.
+	"link": "a:where(:not(.button.is-fill))", "link:hover": "a:where(:not(.button.is-fill)):hover",
 	"button": ".button.is-fill", "button:hover": ".button.is-fill:hover",
 	"button-outline": ".button.is-outline", "button-outline:hover": ".button.is-outline:hover",
+	"button-text": ".button.is-text", "button-text:hover": ".button.is-text:hover",
 	"heading": "h1, h2, h3, h4, h5, h6",
 	"h1":      "h1", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6",
 	"site-title": ".site-title", "menu": ".menu",

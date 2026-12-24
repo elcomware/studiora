@@ -30,6 +30,18 @@ var localIconRef = regexp.MustCompile(`^assets/icon-[a-z0-9][a-z0-9._-]*[.]svg$`
 // LocalIcon recognises the reserved project asset namespace for imported icons.
 func LocalIcon(name string) bool { return localIconRef.MatchString(name) }
 
+// firstIcons shipped before schema 28; older builds reject any other name.
+var firstIcons = []string{
+	"arrow-left", "arrow-right", "calendar", "cart", "chat", "check", "clock", "globe", "heart", "home", "info",
+	"leaf", "mail", "map-pin", "phone", "search", "shape-circle", "shape-diamond", "shape-flag", "shape-wave", "star", "user",
+}
+
+// newIcon reports a built-in icon that needs schema 28.
+func newIcon(name string) bool {
+	_, builtIn := Icons[name]
+	return builtIn && !slices.Contains(firstIcons, name)
+}
+
 // IconNames lists the icons in order, for pickers and validation messages.
 func IconNames() []string {
 	names := make([]string, 0, len(Icons))

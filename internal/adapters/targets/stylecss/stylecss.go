@@ -133,7 +133,7 @@ var cssName = map[string]string{
 	"borderRadius": "border-radius", "boxWidth": "width", "boxHeight": "height",
 	"minHeight": "min-height", "maxHeight": "max-height", "minWidth": "min-width", "maxWidth": "max-width",
 	"fontSize": "font-size", "fontFamily": "font-family", "fontWeight": "font-weight",
-	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform",
+	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform", "textDecoration": "text-decoration",
 	"textAlign": "text-align",
 	"position":  "position", "offsetTop": "top", "offsetRight": "right",
 	"offsetBottom": "bottom", "offsetLeft": "left", "zIndex": "z-index",

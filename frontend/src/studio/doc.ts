@@ -2,7 +2,6 @@ import { applyColumnTransfer, columnTransfer } from "./columnMove";
 import { gridSizeOf } from "./gridShape";
 import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
 import { maxColumns, weightedColumns } from "./columnWidths";
-import glyphs from "../../../internal/domain/design/icons.json";
 // Pure helpers over the design document (design/site.json). Every edit in
 // Studio goes through here and returns a new document, so edits are easy to
 // test and undo. The Go validator stays the authority: these helpers keep
@@ -160,6 +159,7 @@ export interface Doc {
     fontSizes: { slug: string; name: string; value: string }[] | null;
     contentWidth: string;
     wideWidth: string;
+    regionGap?: string; // schema 28
     base: { background: string; text: string; font: string; headingFont?: string; lineHeight: string };
     // Batch S1 (optional): spacing scale, page body style, element defaults.
     spacing?: { slug: string; name: string; value: string }[] | null;
@@ -1462,6 +1462,13 @@ function dropFirstOutsidePost(nodes: DNode[], post: DNode[]): DNode[] {
 // ---- Tokens ------------------------------------------------------------------
 
 export type Tokens = Doc["tokens"];
+/** The tokens a run of words can use, for the writing tools. */
+export const wordTokens = ({ tokens }: Doc) => ({
+  colours: tokens.colors ?? [],
+  fonts: (tokens.fonts ?? []).map(({ slug, name, stack }) => ({ slug, name, value: stack })),
+  sizes: tokens.fontSizes ?? [],
+});
+
 export type TokenList = "colors" | "fonts" | "fontSizes" | "spacing";
 
 // updateTokens edits a copy of the tokens.
@@ -1499,7 +1506,11 @@ export interface Spec {
   make: (doc: Doc) => DNode;
 }
 
-const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v === "" ? "Default" : v }));
+// "value" or "value:Label", for values whose own word would not help.
+const opts = (...values: string[]) => values.map((v) => {
+  const [value, label] = v.split(":");
+  return { value, label: label ?? (value || "Default") };
+});
 const align: Field = { key: "align", label: "Alignment", kind: "select", options: opts("", "left", "center", "right") };
 const length = (key: string, label: string): Field => ({ key, label, kind: "length" });
 
@@ -1522,7 +1533,6 @@ export const socialServices = [
 ];
 
 // The targets and editor read the same static glyph catalogue.
-export const iconNames = Object.keys(glyphs).sort();
 
 // The video element's fields; ratio joins them with S6b.
 const videoFields: Field[] = [
@@ -1580,10 +1590,10 @@ export const specs: Spec[] = [
         key: "tag",
         label: "HTML element",
         kind: "select",
-        options: opts("", "div", "header", "footer", "main", "section", "aside", "nav"),
+        options: opts("", "div:Plain box (div)", "header", "footer", "main", "section", "aside", "nav"),
       },
-      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained", "wrap") },
-      { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between") },
+      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack:One under the other", "row:Side by side", "constrained:Centred, text width", "wrap:Side by side, tops lined up") },
+      { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between:Spread apart") },
       length("gap", "Gap"),
     ],
     make: () => ({ type: "group", props: { layout: "stack" }, children: [] }),
@@ -1592,7 +1602,7 @@ export const specs: Spec[] = [
     type: "columns",
     label: "Columns",
     container: true,
-    fields: [],
+    fields: [length("gap", "Gap")],
     make: () => makeRow("2", true),
   },
   {
@@ -1632,7 +1642,7 @@ export const specs: Spec[] = [
       { key: "text", label: "Label", kind: "text", required: true },
       { key: "page", label: "Links to page", kind: "page" },
       { key: "url", label: "…or URL", kind: "url" },
-      { key: "style", label: "Style", kind: "select", options: opts("", "fill", "outline") },
+      { key: "style", label: "Style", kind: "select", options: opts("", "fill:Filled", "outline:Outline", "text:Text link") },
     ],
     make: () => ({ type: "button", props: { text: "Learn more", url: "#" } }),
   },
@@ -1657,7 +1667,7 @@ export const specs: Spec[] = [
   {
     type: "site-title",
     label: "Site title",
-    fields: [{ key: "level", label: "Heading level", kind: "select", options: opts("", "0", "1", "2", "3") }],
+    fields: [{ key: "level", label: "Heading level", kind: "select", options: opts("", "0:Not a heading", "1", "2", "3") }],
     make: () => ({ type: "site-title" }),
   },
   {
@@ -1683,10 +1693,12 @@ export const specs: Spec[] = [
         kind: "select",
         options: [
           { value: "", label: "On phones" },
+          { value: "tablet", label: "On phones and tablets" },
           { value: "always", label: "Always" },
           { value: "never", label: "Never" },
         ],
       },
+      length("itemGap", "Space between items"),
       {
         key: "submenu",
         label: "Submenus open",

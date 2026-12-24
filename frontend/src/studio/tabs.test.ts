@@ -559,6 +559,17 @@ it("adds a populated first navigation to a blank site's visible header", async (
   expect(regionCommand(context(next), "select-menu").disabled).toBeUndefined();
 });
 
+it("puts the first navigation in the header row, not in the selected small box", async () => {
+  const doc: Doc = JSON.parse(blankJSON);
+  const header = doc.parts!.find((part) => part.area === "header")!;
+  header.nodes = [{ type: "group", props: { layout: "constrained" }, children: [
+    { type: "group", props: { layout: "row" }, children: [
+      { type: "group", props: { layout: "stack" }, children: [{ type: "paragraph", props: { text: "Tagline" } }] }] }] }];
+  const edit = vi.fn();
+  await regionCommand({ ...context(doc, `part:${header.id}/0/0/0/0`), edit }, "add-header-menu").run?.();
+  expect(edit.mock.calls[0][1]).toBe(`part:${header.id}/0/0/1`);
+});
+
 it("offers the language switcher with navigation tools before any menu is selected", () => {
   const doc = simple();
   doc.site = { ...doc.site, locales: [{ tag: "fr", label: "Français" }] };

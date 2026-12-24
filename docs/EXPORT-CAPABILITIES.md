@@ -138,6 +138,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.rowGap` | emulated | native | emulated | none |
 | `style.shadow` | emulated | native | emulated | none |
 | `style.textAlign` | emulated | native | emulated | none |
+| `style.textDecoration` | emulated | native | emulated | none |
 | `style.textTransform` | emulated | native | emulated | none |
 | `style.texture` | emulated | native | emulated | none |
 | `style.textureOpacity` | emulated | native | emulated | none |
@@ -150,6 +151,7 @@ Generated from the application registry. This describes the destination export, 
 | `tokens.elements` | native | native | native | emulated |
 | `tokens.fontSizes` | native | native | native | emulated |
 | `tokens.fonts` | native | native | native | emulated |
+| `tokens.regionGap` | native | native | native | emulated |
 | `tokens.scrollToTop` | native | native | native | none |
 | `tokens.scrollToTopStyle` | emulated | native | emulated | none |
 | `tokens.spacing` | native | native | native | emulated |

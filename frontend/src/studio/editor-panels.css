@@ -285,3 +285,6 @@
 .outline-row-card:has(> .active, > .row:hover, > [data-group-range]) { background: var(--hover); }
 .outline-row-card:has(> .active) { background: var(--pressed); }
 .outline-group-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.outline-regions { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 2px 4px; flex: none; }
+.outline-regions button { padding: 2px 8px; font-size: 12px; }
+.outline-regions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }

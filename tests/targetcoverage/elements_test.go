@@ -11,12 +11,14 @@ func TestEveryElementDefaultIsCompiledOrReported(t *testing.T) {
 	// These selectors identify the rendered elements. An empty selector or
 	// the value appearing on an unrelated rule does not cover the key.
 	selectors := map[string][2]string{
-		"link":                 {"a", ":root a:where(:not(.wp-element-button))"},
-		"link:hover":           {"a:hover", ":root a:where(:not(.wp-element-button)):hover"},
-		"button":               {".button.is-fill", ":root .wp-block-button:not(.is-style-outline) .wp-block-button__link"},
-		"button:hover":         {".button.is-fill:hover", ":root .wp-block-button:not(.is-style-outline) .wp-block-button__link:hover"},
+		"link":                 {"a:where(:not(.button.is-fill))", ":root a:where(:not(.wp-element-button))"},
+		"link:hover":           {"a:where(:not(.button.is-fill)):hover", ":root a:where(:not(.wp-element-button)):hover"},
+		"button":               {".button.is-fill", ":root .wp-block-button:not(.is-style-outline, .is-style-text) .wp-block-button__link"},
+		"button:hover":         {".button.is-fill:hover", ":root .wp-block-button:not(.is-style-outline, .is-style-text) .wp-block-button__link:hover"},
 		"button-outline":       {".button.is-outline", ":root .wp-block-button.is-style-outline .wp-block-button__link"},
 		"button-outline:hover": {".button.is-outline:hover", ":root .wp-block-button.is-style-outline .wp-block-button__link:hover"},
+		"button-text":          {".button.is-text", ":root .wp-block-button.is-style-text .wp-block-button__link"},
+		"button-text:hover":    {".button.is-text:hover", ":root .wp-block-button.is-style-text .wp-block-button__link:hover"},
 		"heading":              {"h1, h2, h3, h4, h5, h6", ":root :is(h1, h2, h3, h4, h5, h6)"},
 		"h1":                   {"h1", ":root h1"},
 		"h2":                   {"h2", ":root h2"},

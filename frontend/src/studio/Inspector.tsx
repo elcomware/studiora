@@ -52,6 +52,7 @@ import {
   setProp,
   setRowLayout,
   updateNode,
+  wordTokens,
   spec,
   type DNode,
   type Doc,
@@ -160,7 +161,7 @@ export default function NodeInspector(props: {
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
-    !(resourceMenu && ["activeStyle", "activeColor", "panelBackdrop", "orientation", "overlay", "submenu"].includes(field.key)) &&
+    !(resourceMenu && ["activeStyle", "activeColor", "panelBackdrop", "orientation", "overlay", "itemGap", "submenu"].includes(field.key)) &&
     !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
     field.key !== "captionFixedBackground" &&
     // Dimensions sizes a photo per device; an older single width stays editable.
@@ -189,6 +190,9 @@ export default function NodeInspector(props: {
   const kind = node.type === "group" && node.props?.tag && node.props.tag !== "div"
     ? `<${node.props.tag}> · ${layoutKind}` : layoutKind;
   const structure = describeStructureNode(node, { text, caption, number });
+  // These follow the screen size chosen above them, like any style.
+  const perDevice = (key: string) => ["group", "columns"].includes(node.type) && key === "gap" || node.type === "column" && key === "width";
+  const deviceKey = (key: string) => perDevice(key) ? styleKey(key, props.view.device) : key;
   const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
     <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
       onCommit={(video, provider) => props.onChange(setProp(setProp(doc, path, "provider", provider), path, "video", video))} />
@@ -235,7 +239,7 @@ export default function NodeInspector(props: {
         label={caption(f.label)}
         text={node.props?.text ?? ""}
         rich={node.props?.rich ?? ""}
-        colours={doc.tokens.colors ?? []}
+        {...wordTokens(doc)}
         colourPicker={apply => <PrecisionColour label={text("rich.colours")} usePalette keepFocusOnApply
           onApply={hex => {
             const latest = props.latestDoc();
@@ -258,13 +262,14 @@ export default function NodeInspector(props: {
       key={f.key}
       field={f}
       doc={doc}
-      value={node.props?.[f.key] ?? ""}
+      value={node.props?.[deviceKey(f.key)] ?? ""}
+      inherited={perDevice(f.key) ? inheritedStyle(node, f.key, props.view.device) : ""}
       onChange={(v) => {
         // Plain edits replace formatted text, which must hold the same words.
         const latest = props.latestDoc();
         const current = latest && getNode(latest, path);
         if (!latest || !current || current.type !== node.type) return;
-        const next = setProp(latest, path, f.key, v);
+        const next = setProp(latest, path, deviceKey(f.key), v);
         props.onChange(f.key === "text" && current.props?.rich ? setProp(next, path, "rich", "") : next);
       }}
     />
@@ -723,7 +728,7 @@ function LabelIconControls({ value, position, edit }: {
   </div>;
 }
 
-function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: (v: string) => void }) {
+function FieldControl(props: { field: Field; doc: Doc; value: string; inherited?: string; onChange: (v: string) => void }) {
   const { field: f, doc, value } = props;
   const { text, caption } = useText();
   const id = `f-${f.key}`;
@@ -799,7 +804,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; onChange: 
       break;
     case "length":
       control = <MeasurementInput id={id} label={caption(f.label)} kind="length" value={value}
-        place={text("inspector.length")} onChange={props.onChange} />;
+        fallback={props.inherited} place={props.inherited || text("inspector.length")} onChange={props.onChange} />;
       break;
     default:
       control = (

@@ -72,7 +72,7 @@ func (it MenuItem) CaptionTarget() MenuItem {
 }
 
 func (it MenuItem) usesPanelControls() bool {
-	return it.Description != "" || it.GroupTitle != "" || it.Panel != nil
+	return it.Description != "" || it.GroupTitle != "" || it.Panel != nil || newIcon(it.Icon)
 }
 
 func anyMenuItem(items []MenuItem, match func(MenuItem) bool) bool {

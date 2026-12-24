@@ -209,9 +209,9 @@ func (w *blockWriter) node(n design.Node) {
 			}
 		}
 		attrs, class := map[string]any{}, "wp-block-button"
-		if n.Prop("style") == "outline" {
-			attrs["className"] = "is-style-outline"
-			class += " is-style-outline"
+		if s := n.Prop("style"); s == "outline" || s == "text" {
+			attrs["className"] = "is-style-" + s
+			class += " is-style-" + s
 		}
 		class = classWithLabelIcon(n, attrs, join(class, classed(n, attrs)))
 		id := blockAnchor(n.Prop("anchor"), attrs)
@@ -494,10 +494,17 @@ func (w *blockWriter) menu(n design.Node) {
 	if overlay == "" {
 		overlay = "mobile"
 	}
+	if overlay == "tablet" {
+		// Core only knows phones; menuTabletCSS stretches that to tablets.
+		overlay = "mobile"
+	}
 	attrs := map[string]any{
 		"overlayMenu": overlay, "ariaLabel": m.Name,
 		"overlayBackgroundColor": w.doc.Tokens.Base.Background,
 		"overlayTextColor":       w.doc.Tokens.Base.Text,
+	}
+	if gap := n.Prop("itemGap"); gap != "" {
+		attrs["style"] = map[string]any{"spacing": map[string]any{"blockGap": gap}}
 	}
 	if n.Prop("orientation") == "vertical" {
 		attrs["layout"] = map[string]any{"type": "flex", "orientation": "vertical"}
@@ -514,6 +521,10 @@ func (w *blockWriter) menu(n design.Node) {
 	if active := stylecss.MenuActiveClass(n); active != "" {
 		mega, _ := attrs["className"].(string)
 		attrs["className"] = strings.TrimSpace(mega + " " + active)
+	}
+	if n.Prop("overlay") == "tablet" {
+		prior, _ := attrs["className"].(string)
+		attrs["className"] = strings.TrimSpace(prior + " " + menuTabletClass)
 	}
 	classed(n, attrs)
 	dynamicAnchor(n, attrs)

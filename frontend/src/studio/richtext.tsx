@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { clearWordStyle, keepPlainWeight, paintWords, styleWords, wordAttributes, type WordStyle, type WordToken } from "./wordStyle";
+
+const WordStyleForm = lazy(() => import("./WordStyleForm"));
 
 // Rich text (R9, schema batch S3): heading, paragraph, list item, quote and
 // table cell may hold `rich`, a strict inline subset (strong, em, code,
@@ -34,9 +37,6 @@ const wrap: Record<string, string> = {
   sup: "sup",
   mark: "mark",
 };
-
-// A colour span (S6) names a colour of the design by its slug.
-const colourSlug = /^[a-z0-9][a-z0-9-]*$/;
 
 // serialize turns an editor's DOM into rich text and its plain words.
 // formatted is false when there is nothing but text.
@@ -96,8 +96,8 @@ export function serialize(root: Node): {
       } else if (wrap[tag]) {
         rich += `<${wrap[tag]}>${inner.rich}</${wrap[tag]}>`;
         formatted = true;
-      } else if (tag === "span" && colourSlug.test(el.dataset.color ?? "")) {
-        rich += `<span data-color="${el.dataset.color}">${inner.rich}</span>`;
+      } else if (tag === "span" && wordAttributes(el)) {
+        rich += `<span${wordAttributes(el)}>${inner.rich}</span>`;
         formatted = true;
       } else {
         rich += inner.rich;
@@ -108,8 +108,17 @@ export function serialize(root: Node): {
   return { rich, text, formatted };
 }
 
-type Active = { exec: (cmd: RichCommand) => void };
+type Active = { canvas?: boolean; exec: (cmd: RichCommand) => void };
 const active: Active[] = [];
+
+// registerWriter makes a text the target of the Editor tab while it is open.
+export function registerWriter(writer: Active) {
+  active.push(writer);
+  return () => {
+    const index = active.indexOf(writer);
+    if (index !== -1) active.splice(index, 1);
+  };
+}
 
 export type RichCommand =
   | "bold"
@@ -122,32 +131,39 @@ export type RichCommand =
   | "subscript"
   | "superscript"
   | "highlight"
-  | "colour";
+  | "colour"
+  | "words";
 
-export type RichColour = { slug: string; name: string; value: string };
+export type RichColour = WordToken;
 
-// paint shows colour spans in their colour inside the field; the style is
-// for display only and never serialized.
-function paint(root: HTMLElement, colours: RichColour[]) {
-  for (const el of Array.from(root.querySelectorAll<HTMLElement>("span[data-color]")))
-    el.style.color = colours.find((c) => c.slug === el.dataset.color)?.value ?? "";
+const browserCommand: Partial<Record<RichCommand, string>> = {
+  bold: "bold", italic: "italic", "line-break": "insertLineBreak", underline: "underline",
+  strike: "strikeThrough", subscript: "subscript", superscript: "superscript",
+};
+
+// formatWords applies a command that needs no further choice to the selection.
+export function formatWords(doc: Document, cmd: RichCommand) {
+  const native = browserCommand[cmd];
+  if (native) {
+    doc.execCommand(native);
+    if (cmd === "bold") keepPlainWeight(doc);
+    return;
+  }
+  if (cmd !== "highlight" && cmd !== "code") return;
+  const selection = doc.getSelection();
+  if (!selection?.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  const el = doc.createElement(cmd === "code" ? "code" : "mark");
+  el.appendChild(range.extractContents());
+  if (cmd === "code" && !el.textContent) el.textContent = "code";
+  if (el.textContent) range.insertNode(el);
 }
 
-// wrapSelection puts the selected words in a new element.
-function wrapSelection(make: () => HTMLElement) {
-  const sel = window.getSelection();
-  if (!sel?.rangeCount) return;
-  const r = sel.getRangeAt(0);
-  const el = make();
-  el.appendChild(r.extractContents());
-  if (!el.textContent) return;
-  r.insertNode(el);
-}
-
-// richCommand applies an Editor tab command to the open rich text field.
-// It returns false when no field is open.
-export function richCommand(cmd: RichCommand): boolean {
-  const editor = active[active.length - 1];
+// richCommand applies an Editor tab command to the text being written: the
+// one open on the canvas, else the newest open field. It returns false when
+// there is none.
+export function richCommand(cmd: RichCommand, canvasOnly = false): boolean {
+  const editor = active.find((writer) => writer.canvas) ?? (canvasOnly ? undefined : active[active.length - 1]);
   if (!editor) return false;
   editor.exec(cmd);
   return true;
@@ -161,6 +177,8 @@ export function RichText(props: {
   text: string;
   rich: string;
   colours?: RichColour[];
+  fonts?: WordToken[];
+  sizes?: WordToken[];
   colourPicker?: (apply: ApplyInlineColour) => ReactNode;
   hideHelp?: boolean;
   onChange: (text: string, rich: string) => void;
@@ -170,9 +188,11 @@ export function RichText(props: {
   const range = useRef<Range | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
   const [colouring, setColouring] = useState(false);
+  const [styling, setStyling] = useState(false);
   const colours = props.colours ?? [];
-  const coloursRef = useRef(colours);
-  coloursRef.current = colours;
+  const tokens = { colours, fonts: props.fonts ?? [], sizes: props.sizes ?? [] };
+  const tokensRef = useRef(tokens);
+  tokensRef.current = tokens;
   const emit = (change = props.onChange) => {
     if (!el.current) return;
     const out = serialize(el.current);
@@ -189,8 +209,12 @@ export function RichText(props: {
     const e = el.current;
     if (!e || (initialized.current && document.activeElement === e)) return;
     initialized.current = true;
-    if (serialize(e).rich !== serialize(fromHTML(shown)).rich) e.innerHTML = shown;
-    paint(e, coloursRef.current);
+    if (serialize(e).rich !== serialize(fromHTML(shown)).rich) {
+      e.innerHTML = shown;
+      // The remembered words are gone; a command must not hit others instead.
+      range.current = null;
+    }
+    paintWords(e, tokensRef.current);
   }, [shown]);
 
   const restore = () => {
@@ -210,74 +234,40 @@ export function RichText(props: {
       if (sel && sel.rangeCount && el.current?.contains(sel.anchorNode)) range.current = sel.getRangeAt(0).cloneRange();
     };
     document.addEventListener("selectionchange", save);
-    const me: Active = {
+    const remove = registerWriter({
       exec: (cmd) => {
         restore();
-        switch (cmd) {
-          case "bold":
-            document.execCommand("bold");
-            break;
-          case "italic":
-            document.execCommand("italic");
-            break;
-          case "line-break":
-            document.execCommand("insertLineBreak");
-            break;
-          case "underline":
-            document.execCommand("underline");
-            break;
-          case "strike":
-            document.execCommand("strikeThrough");
-            break;
-          case "subscript":
-            document.execCommand("subscript");
-            break;
-          case "superscript":
-            document.execCommand("superscript");
-            break;
-          case "highlight":
-            wrapSelection(() => document.createElement("mark"));
-            break;
-          case "colour":
-            setColouring(true);
-            return;
-          case "code": {
-            const sel = window.getSelection();
-            if (!sel?.rangeCount) break;
-            const r = sel.getRangeAt(0);
-            const code = document.createElement("code");
-            code.appendChild(r.extractContents());
-            if (!code.textContent) code.textContent = "code";
-            r.insertNode(code);
-            break;
-          }
-          case "link":
-            setLinking("https://");
-            return;
-        }
+        setLinking(cmd === "link" ? "https://" : null);
+        setColouring(cmd === "colour");
+        setStyling(cmd === "words");
+        if (cmd === "link" || cmd === "colour" || cmd === "words") return;
+        formatWords(document, cmd);
         emitRef.current();
       },
-    };
-    active.push(me);
+    });
     return () => {
       document.removeEventListener("selectionchange", save);
-      const index = active.indexOf(me);
-      if (index !== -1) active.splice(index, 1);
+      remove();
     };
   }, []);
 
   const applyColour: ApplyInlineColour = (slug, staged) => {
     if (staged && (!range.current || range.current.collapsed || !el.current?.contains(range.current.commonAncestorContainer))) return;
     restore();
-    if (slug)
-      wrapSelection(() => {
-        const span = document.createElement("span");
-        span.dataset.color = slug;
-        return span;
-      });
-    if (el.current) paint(el.current, staged ? [...colours, { slug, name: staged.value, value: staged.value }] : colours);
+    if (slug) styleWords(document, { color: slug });
+    if (el.current) paintWords(el.current, staged ? { ...tokens, colours: [...colours, { slug, name: staged.value, value: staged.value }] } : tokens);
     setColouring(false);
     emit(staged?.commit);
+  };
+
+  const applyWords = (style?: WordStyle) => {
+    restore();
+    if (!el.current) return;
+    if (style) styleWords(document, style);
+    else clearWordStyle(el.current);
+    paintWords(el.current, tokens);
+    setStyling(false);
+    emit();
   };
 
   const applyLink = (url: string) => {
@@ -353,6 +343,7 @@ export function RichText(props: {
           <button onClick={() => setColouring(false)}>{text("common.cancel")}</button>
         </div>
       )}
+      {styling && <Suspense fallback={null}><WordStyleForm tokens={tokens} onApply={applyWords} onClear={() => applyWords()} onCancel={() => setStyling(false)} /></Suspense>}
       {!props.hideHelp && <p className="muted small">{text("rich.help")}</p>}
     </div>
   );

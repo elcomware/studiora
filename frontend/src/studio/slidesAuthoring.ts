@@ -1,4 +1,4 @@
-import { duplicate, getNode, insert, move, remove, spec, type Doc, type DNode } from "./doc";
+import { duplicate, getNode, insert, move, remove, setProp, spec, type Doc, type DNode } from "./doc";
 
 type SlideEdit = "add" | "text" | "duplicate" | "up" | "down" | "remove";
 
@@ -17,12 +17,23 @@ export function slideSummaries(owner: DNode): string[] {
   return (owner.children ?? []).map(slide => caption(slide.children ?? []));
 }
 
+/** The slides, not their frame, give a slideshow its height. Set them together. */
+export function setSlideshowHeight(doc: Doc, show: string, key: string, value: string): Doc {
+  let next = setProp(doc, show, key, value);
+  for (let index = 0; index < (getNode(doc, show)?.children?.length ?? 0); index++) next = setProp(next, `${show}/${index}`, key, value);
+  return next;
+}
+
 export function editSlide(doc: Doc, show: string, snapshot: DNode, index: number, action: SlideEdit) {
   const owner = getNode(doc, show);
   if (owner !== snapshot || owner.type !== "slideshow") return null;
   const count = owner.children?.length ?? 0;
   const valid = Number.isInteger(index) && index >= 0 && index < count;
-  if (action === "add") return insert(doc, show, { type: "slide", props: { minHeight: "50vh" } }, valid ? index + 1 : undefined);
+  if (action === "add") {
+    // A new slide is as tall as its neighbour, so the slideshow keeps its height.
+    const heights = Object.entries(owner.children?.[valid ? index : 0]?.props ?? {}).filter(([key]) => key.split("@")[0] === "minHeight");
+    return insert(doc, show, { type: "slide", props: heights.length ? Object.fromEntries(heights) : { minHeight: "50vh" } }, valid ? index + 1 : undefined);
+  }
   const path = show + "/" + index;
   if (!valid || getNode(doc, path)?.type !== "slide") return null;
   switch (action) {

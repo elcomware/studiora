@@ -11,8 +11,8 @@ export type WriterEdit = (doc: Doc, path: string) => Doc | undefined;
 export const inlineTextTypes = new Set(["heading", "paragraph", "list-item"]);
 export type WritingCommand = "bold" | "italic" | "link";
 
-export function WritingTools({ onCommand, onColour }: { onCommand: (command: WritingCommand) => void; onColour?: () => void }) {
-  const { text } = useText();
+export function WritingTools({ onCommand, onColour, onWords }: { onCommand: (command: WritingCommand) => void; onColour?: () => void; onWords?: () => void }) {
+  const { text, caption } = useText();
   const toolbar = useRef<HTMLDivElement>(null);
   return (
     <div ref={toolbar} className="writing-tools" role="group" aria-label={text("writing.format")}>
@@ -25,6 +25,8 @@ export function WritingTools({ onCommand, onColour }: { onCommand: (command: Wri
       )}
       {onColour && <button type="button" data-ribbon-tip={text("rich.colours")} aria-label={text("rich.colours")}
         onPointerDown={event => event.preventDefault()} onClick={onColour}><Icon name="textColor" size={15} /></button>}
+      {onWords && <button type="button" data-ribbon-tip={caption("Font of words")} aria-label={caption("Font of words")}
+        onPointerDown={event => event.preventDefault()} onClick={onWords}><Icon name="font" size={15} /></button>}
     </div>
   );
 }

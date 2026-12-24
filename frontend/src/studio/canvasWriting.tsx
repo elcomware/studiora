@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { flushSync } from "react-dom";
 import { useText } from "../i18n/InterfaceLanguage";
-import { inlineTextTypes, WritingTools, type WritingCommand, type WritingValue } from "./TextWriting";
-import { insertPlainText, safeURL, serialize } from "./richtext";
+import { inlineTextTypes, WritingTools, type WritingValue } from "./TextWriting";
+import { formatWords, insertPlainText, registerWriter, safeURL, serialize, type RichCommand } from "./richtext";
+import { adoptWordStyles, clearWordStyle, paintWords, styleWords, type WordStyle, type WordTokens } from "./wordStyle";
+
+const WordStyleForm = lazy(() => import("./WordStyleForm"));
 
 type Session = {
   element: HTMLElement;
@@ -15,6 +18,18 @@ type Session = {
   dispose: () => void;
 };
 
+// The Editor tab commands that change words rather than the whole element.
+const writingCommands = new Set(["bold", "italic", "inline-link", "inline-code", "line-break", "underline", "strike",
+  "highlight", "subscript", "superscript", "inline-colour", "inline-words"]);
+
+function restore({ element, range }: Session) {
+  element.focus({ preventScroll: true });
+  if (!range || !element.contains(range.commonAncestorContainer)) return;
+  const selection = element.ownerDocument.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
 export function useCanvasWriting(onCommit: (path: string, value: WritingValue) => void) {
   const session = useRef<Session>();
   const commit = useRef(onCommit);
@@ -22,6 +37,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
   const [active, setActive] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [link, setLink] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState<"colour" | "words" | null>(null);
 
   const finish = (apply = true, refocus = false): boolean => {
     const writing = session.current;
@@ -54,6 +70,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     setActive(false);
     setInvalid(false);
     setLink(null);
+    setChoosing(null);
     return true;
   };
   const finishRef = useRef(finish);
@@ -84,16 +101,27 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     const compositionStart = () => { writing.composing = true; };
     const compositionEnd = () => { writing.composing = false; };
     const outside = (event: Event) => {
-      if ((event.target as Element | null)?.closest?.(".canvas-writing")) return;
+      const target = event.target as Element | null;
+      if (target?.closest?.(".canvas-writing")) return;
+      // The Editor tab formats the selected words, so reaching for it keeps
+      // the text open. Any other ribbon command ends the writing first.
+      if (target?.closest?.(".ribbon") && !target.closest(".ribbon-file")) {
+        const command = target.closest<HTMLElement>("[data-command]")?.dataset.command;
+        if (event.type !== "click" || !command || writingCommands.has(command)) return;
+      }
       // Finish before the next command reads the design, including actions
       // whose click follows this native pointer event.
       let finished = false;
       flushSync(() => { finished = finishRef.current(); });
       if (!finished) { event.preventDefault(); event.stopPropagation(); }
     };
+    const initial = element.innerHTML;
+    adoptWordStyles(element);
+    const unregister = registerWriter({ canvas: true, exec: command => commandRef.current(command) });
     const writing: Session = {
-      element, path, initial: element.innerHTML, original: serialize(element), required: kind === "heading" || kind === "list-item", composing: false,
+      element, path, initial, original: serialize(element), required: kind === "heading" || kind === "list-item", composing: false,
       dispose: () => {
+        unregister();
         doc.removeEventListener("selectionchange", remember);
         element.removeEventListener("paste", paste);
         element.removeEventListener("input", input);
@@ -128,32 +156,42 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     setActive(true);
   };
 
-  const applyCommand = (command: WritingCommand, url?: string) => {
+  const applyCommand = (command: RichCommand, url?: string) => {
     const writing = session.current;
     if (!writing || writing.composing) return;
     const { element, range } = writing, doc = element.ownerDocument;
+    setChoosing(command === "colour" || command === "words" ? command : null);
+    if (command === "colour" || command === "words") { setLink(null); return; }
     if (command === "link" && url === undefined) {
       const node = range?.startContainer;
       const anchor = (node?.nodeType === 1 ? node as Element : node?.parentElement)?.closest("a");
       setLink(anchor?.getAttribute("href") ?? "https://");
       return;
     }
-    element.focus({ preventScroll: true });
-    if (range && element.contains(range.commonAncestorContainer)) {
-      doc.getSelection()?.removeAllRanges();
-      doc.getSelection()?.addRange(range);
-    }
+    restore(writing);
     if (command === "link") {
       if (url === "") doc.execCommand("unlink");
       else if (url && safeURL(url)) doc.execCommand("createLink", false, url.trim());
       setLink(null);
-    } else doc.execCommand(command);
+    } else formatWords(doc, command);
+  };
+  const commandRef = useRef(applyCommand);
+  commandRef.current = applyCommand;
+
+  const applyWords = (tokens: WordTokens, style?: WordStyle & { color?: string }) => {
+    const writing = session.current;
+    if (!writing) return;
+    restore(writing);
+    if (style) styleWords(writing.element.ownerDocument, style);
+    else clearWordStyle(writing.element);
+    paintWords(writing.element, tokens);
+    setChoosing(null);
   };
 
-  return { session, begin, finish, active, invalid, link, setLink, applyCommand };
+  return { session, begin, finish, active, invalid, link, setLink, choosing, setChoosing, applyCommand, applyWords };
 }
 
-export function CanvasWritingTools({ editor }: { editor: ReturnType<typeof useCanvasWriting> }) {
+export function CanvasWritingTools({ editor, tokens }: { editor: ReturnType<typeof useCanvasWriting>; tokens: WordTokens }) {
   const { text } = useText();
   if (!editor.active) return null;
   return (
@@ -162,13 +200,21 @@ export function CanvasWritingTools({ editor }: { editor: ReturnType<typeof useCa
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
           event.preventDefault();
           event.stopPropagation();
-          if (editor.link !== null) {
+          if (editor.link !== null || editor.choosing) {
             editor.setLink(null);
+            editor.setChoosing(null);
             editor.session.current?.element.focus({ preventScroll: true });
           } else editor.finish(true, true);
         }
       }}>
-      <WritingTools onCommand={editor.applyCommand} />
+      <WritingTools onCommand={editor.applyCommand} onColour={() => editor.applyCommand("colour")} onWords={() => editor.applyCommand("words")} />
+      {editor.choosing === "colour" && <div className="rich-link" role="group" aria-label={text("rich.colours")}>
+        {tokens.colours.map(({ slug, name, value }) => <button key={slug} type="button" className="swatch-btn"
+          aria-label={text("rich.useColour", { name })} onClick={() => editor.applyWords(tokens, { color: slug })}>
+          <span className="swatch" style={{ background: value }} /> {name}</button>)}
+      </div>}
+      {editor.choosing === "words" && <Suspense fallback={null}><WordStyleForm tokens={tokens} onApply={style => editor.applyWords(tokens, style)}
+        onClear={() => editor.applyWords(tokens)} onCancel={() => editor.setChoosing(null)} /></Suspense>}
       {editor.link !== null && <form onSubmit={event => {
         event.preventDefault();
         if (safeURL(editor.link ?? "")) editor.applyCommand("link", editor.link!);

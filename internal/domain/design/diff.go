@@ -56,7 +56,7 @@ func Diff(a, b Document) []Change {
 		{"Colours", a.Tokens.Colors, b.Tokens.Colors},
 		{"Fonts", a.Tokens.Fonts, b.Tokens.Fonts},
 		{"Font sizes", a.Tokens.FontSizes, b.Tokens.FontSizes},
-		{"Widths", [2]string{a.Tokens.ContentWidth, a.Tokens.WideWidth}, [2]string{b.Tokens.ContentWidth, b.Tokens.WideWidth}},
+		{"Widths", [3]string{a.Tokens.ContentWidth, a.Tokens.WideWidth, a.Tokens.RegionGap}, [3]string{b.Tokens.ContentWidth, b.Tokens.WideWidth, b.Tokens.RegionGap}},
 		{"Base text and background", a.Tokens.Base, b.Tokens.Base},
 		{"Spacing", a.Tokens.Spacing, b.Tokens.Spacing},
 		{"Page background", a.Tokens.Body, b.Tokens.Body},

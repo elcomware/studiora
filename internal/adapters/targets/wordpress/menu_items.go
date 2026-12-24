@@ -115,5 +115,18 @@ func menuPanelCSS(d *design.Document) string {
 	if d.DimsBehindPanels() {
 		css += "@media (min-width: 600px) {\n" + stylecss.MegaDimCSS(megaSelectors) + "}\n"
 	}
+	if usesNode(d, func(n design.Node) bool { return n.Type == design.NodeMenu && n.Prop("overlay") == "tablet" }) {
+		css += menuTabletCSS
+	}
 	return css
 }
+
+const (
+	menuTabletClass = "studiora-menu-tablet"
+	// Between core's 600px and a desktop, keep the button and hide the bar.
+	menuTabletCSS = `@media (600px <= width < 1024px) {
+  :root .studiora-menu-tablet .wp-block-navigation__responsive-container-open:not(.always-shown) { display: flex; }
+  :root .studiora-menu-tablet .wp-block-navigation__responsive-container:not(.hidden-by-default):not(.is-menu-open) { display: none; }
+}
+`
+)

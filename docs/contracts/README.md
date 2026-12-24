@@ -50,6 +50,17 @@ older builds then reject the project rather than drop the setting.
   fit crops. The stored file is never changed. Dragging a photo on the canvas
   writes `boxWidth` and `boxHeight` for the screen size being edited; a photo's
   older `width` becomes its `boxWidth` in the same edit.
+- *Words with their own style.* A `rich` span may carry `data-font` and
+  `data-size` (token slugs) and `data-weight` (`100` to `900`) after
+  `data-color`, in that order, at least one. Published pages use the
+  `has-<slug>-font-family` and `has-<slug>-font-size` classes.
+- *Text link buttons.* A button's `style: "text"` has no box and is underlined;
+  `textDecoration` (`none`, `underline`) works on any text. Site-wide defaults:
+  `tokens.elements` keys `button-text` and `button-text:hover`.
+- *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
+  between top-level items.
+- *Regions.* `tokens.regionGap` is the space between header, page and footer.
+- *Icons.* Names added after the first 22 (`firstIcons` in `icons.go`).
 - *Gradients.* `gradientType` (`linear`, `radial`), a middle colour
   `gradientVia`, positions `gradientFromStop`, `gradientViaStop` and
   `gradientToStop` (whole percentages), and any `gradientAngle` from 0 to 359.
@@ -211,6 +222,7 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `fontFamily` | `tokens.fonts` slug |
 | `fontWeight` | `100` … `900` |
 | `lineHeight` | unitless number |
+| `textDecoration` | `none` `underline` (schema 28) |
 | `textTransform` | `none` `uppercase` `lowercase` `capitalize` |
 | `textAlign` | `left` `center` `right` |
 | `hidden` | `true` `false` (hide the node, usually per device) |
@@ -245,7 +257,7 @@ target can drop one silently.
   base text and background colours. It needs no script.
 - `tokens.elements`: `{key: {style props}}`, where key is one of `link`,
   `link:hover`, `button`, `button:hover`, `button-outline`,
-  `button-outline:hover`, `heading`, `h1`…`h6`, `site-title`, `menu`. They
+  `button-outline:hover`, `button-text`, `button-text:hover`, `heading`, `h1`…`h6`, `site-title`, `menu`. They
   override the ADR 0011 defaults for that element. Device suffixes are
   allowed.
 

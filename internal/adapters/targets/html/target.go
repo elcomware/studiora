@@ -631,8 +631,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			}
 		}
 		style := "fill"
-		if n.Prop("style") == "outline" {
-			style = "outline"
+		if s := n.Prop("style"); s != "" {
+			style = s
 		}
 		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
