@@ -344,13 +344,13 @@ test("explains an unavailable private tray while keeping the existing CTA photo 
   await expect(image).toHaveCount(1);
   await expect(section.getByText(caption, { exact: true })).toHaveCount(1);
   await expect(section.getByRole("link", { name: "About the studio" })).toHaveAttribute("href", /about/);
-  await expect(page.getByText("Toutes les modifications sont enregistrées", { exact: true })).toBeVisible();
+  await expect(page.getByText("Tout est enregistré", { exact: true })).toBeVisible();
   expect((await read()).editorTray ?? []).toEqual([]);
   await page.getByRole("button", { name: "Annuler", exact: true }).press("Enter");
   await expect(section.locator(".section-slot-body").getByRole("img", { name: "Studio window" })).toHaveCount(1);
   await page.getByRole("button", { name: "Rétablir", exact: true }).press("Enter");
   await expect(section.locator(".section-slot-body")).toHaveCount(0);
-  await expect(page.getByText("Toutes les modifications sont enregistrées", { exact: true })).toBeVisible();
+  await expect(page.getByText("Tout est enregistré", { exact: true })).toBeVisible();
   await page.reload();
   await expect(image).toHaveCount(1);
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(24);

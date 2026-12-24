@@ -6,8 +6,16 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
+/* Whole words: a command grows to fit "Background" or "Sélectionner". */
+.ribbon .ribbon-group .cmd:not(.small) { min-inline-size: min-content; max-inline-size: 84px; padding-inline: 3px; }
+/* On a wide command the note stays beside the icon, not in the far corner. */
+.ribbon .cmd:not(.small) .cmd-capability { inset-inline-end: max(2px, calc(50% - 26px)); }
+.ribbon .cmd:not(.small):has(.cmd-capability) { padding-inline-end: 4px; }
+/* The export note sits clear of a short label instead of on top of it. */
+.ribbon .cmd.small:has(.cmd-capability) { padding-inline-end: 18px; }
 
 .ribbon .ribbon-groups { overflow: visible; flex-wrap: nowrap; }
 .ribbon .ribbon-tabs { flex-wrap: wrap; }
@@ -26,9 +34,9 @@
 .ribbon-compact-group {
   box-sizing: border-box;
   display: flex;
-  flex: 0 0 72px;
-  inline-size: 72px;
-  padding: 2px 3px 3px;
+  flex: 0 0 80px;
+  inline-size: 80px;
+  padding: 2px 0 3px;
   border-inline-end: 1px solid var(--line);
 }
 .ribbon .ribbon-group-trigger {
@@ -36,15 +44,17 @@
   justify-items: center;
   align-content: start;
   gap: 2px;
-  padding: 3px 5px 2px;
+  padding: 3px 0 2px;
+  font-size: 11px;
   inline-size: 100%;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  color: #444;
   border-color: transparent;
   background: transparent;
   line-height: 1.15;
   text-wrap: balance;
 }
+.ribbon .ribbon-group-trigger > .icon:first-child { inline-size: 30px; block-size: 30px; }
 .ribbon .ribbon-group-trigger > .icon:last-child { transform: rotate(90deg); }
 .ribbon .ribbon-group-trigger[aria-expanded="true"] { background: var(--pressed); border-color: var(--pressed-line); }
 .ribbon-group-popup {
@@ -83,6 +93,11 @@
   gap: 5px; min-height: 25px; padding: 2px 5px; text-align: start; border-color: transparent;
 }
 .ribbon-popup-groups button span { min-inline-size: 0; overflow-wrap: anywhere; }
+/* Ten French tabs and two for the selection stay on one row at 1,024 px. */
+@media (max-width: 1180px) {
+  .ribbon .ribbon-tabs [role="tab"] { padding-inline: 7px; }
+  .ribbon .ribbon-tabs .ribbon-file { padding-inline: 10px; }
+}
 @media (max-width: 640px) {
   .ribbon .ribbon-tabs [role="tab"] { padding-inline: 6px; }
   .ribbon .ribbon-tablist > :not(.contextual) + .contextual { margin-inline-start: 0; }

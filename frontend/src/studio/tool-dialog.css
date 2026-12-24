@@ -22,6 +22,15 @@
 }
 .studio-tool-stable .studio-tool-body { flex: 1 1 auto; scrollbar-gutter: stable; }
 
+.modal.studio-tool-gallery.studio-tool-stable {
+  block-size: min(700px, calc(100vh - 28px));
+  block-size: min(700px, calc(100dvh - 28px));
+}
+.studio-tool-body > button + .structure-tool { margin-block-start: 12px; }
+.tool-fields > p { margin: 0; }
+.assets-panel > p { margin-block: 0 10px; }
+.assets-panel > button + p { margin-block: 10px 0; }
+
 .studio-tool-header {
   display: flex;
   align-items: flex-start;
@@ -149,7 +158,6 @@
   align-content: start;
   gap: 12px;
   min-inline-size: 0;
-  max-inline-size: 530px;
 }
 .studio-tool-body .page-settings-form textarea { min-block-size: 84px; }
 .page-settings-form > .field { min-inline-size: 0; }
@@ -163,6 +171,8 @@
 .preferences-form { display: grid; gap: 14px; }
 .preferences-form .pref-row { display: grid; gap: 4px; margin: 0; }
 .preferences-form .pref-row select { min-height: 30px; }
+.studio-tool-body .storefront-product-fields { margin: 12px 0 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 3px; }
+.studio-tool-body form > .field + .field { margin-block-start: 8px; }
 .preferences-form fieldset {
   display: grid;
   gap: 7px;
@@ -190,7 +200,7 @@
 .website-settings-tabs {
   grid-template-columns: none;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
 }
 .website-settings-pane { padding-block-start: 12px; }
 .website-settings-group { display: grid; gap: 9px; min-inline-size: 0; }
