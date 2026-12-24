@@ -185,6 +185,8 @@ func (u *wailsUI) ChooseFolder(title string) (string, error) {
 		return "", errNoFolderDialog
 	}
 	return u.app.Dialog.OpenFile().
+		// Without a parent the picker can open in a corner or behind Studiora.
+		AttachToWindow(u.main).
 		SetTitle(title).
 		CanChooseDirectories(true).
 		CanChooseFiles(false).

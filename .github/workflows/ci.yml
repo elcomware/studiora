@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", tools: none }
       - name: Linux build dependencies for Wails
@@ -37,6 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - name: Browser for the stock WooCommerce storefront
         run: |
           cd frontend
@@ -71,6 +73,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - name: Linux build dependencies for Wails
         run: bash scripts/ci-ubuntu-packages.sh bash -c 'sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev'
       - run: docker info >/dev/null

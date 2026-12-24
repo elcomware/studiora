@@ -12,6 +12,7 @@ export type {
     ExportOptions,
     ExportResult,
     LibraryItem,
+    ProjectCover,
     TargetChoice,
     Version,
     Workspace

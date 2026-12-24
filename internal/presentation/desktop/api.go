@@ -118,6 +118,11 @@ func (a *API) Recent(ctx context.Context) ([]ports.RecentEntry, error) {
 
 func (a *API) Forget(ctx context.Context, dir string) error { return a.Projects.Forget(ctx, dir) }
 
+// ProjectCover renders a project's saved home page for the launcher.
+func (a *API) ProjectCover(ctx context.Context, dir string) (studio.ProjectCover, error) {
+	return a.Studio.Cover(ctx, dir)
+}
+
 func (a *API) Preview(req projects.CreateRequest) NewProjectPreview {
 	slug, dir := a.Projects.Preview(req)
 	return NewProjectPreview{Slug: slug, Dir: dir}
