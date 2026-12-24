@@ -123,7 +123,7 @@ func (w *blockWriter) templatePart(n design.Node) {
 	} else {
 		bg := w.doc.Tokens.Base.Background
 		group["backgroundColor"] = bg
-		class = join(class, "has-"+bg+"-background-color has-background")
+		class = join(class, "has-"+presetSlug(bg)+"-background-color has-background")
 	}
 	w.open("group", group)
 	w.raw(`<div class="` + class + `">`)

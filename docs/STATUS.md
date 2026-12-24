@@ -6,6 +6,22 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## WordPress preset colours and image widths (24 December 2026)
+
+WordPress puts hyphens between letters and digits when it names the custom
+properties and classes of theme.json presets, so a palette slug such as
+`sand-4c48` lost its colour, and Groups using it opened as invalid blocks in
+the editor. An image's `width` was left out of the export. Both now carry
+over. A synthetic site was imported into a stock WordPress 7.2 (PHP built-in
+server and SQLite, not the Docker fixture) before and after the change, and
+compared with its Static HTML export in Chromium at 1440 and 390 pixels.
+Preset colours, the preset font size and authored base image widths matched
+after the change, and the block editor reported no invalid blocks. Two preset
+slugs that WordPress reads as one are reported before export.
+
+Not changed here: Static HTML ignores an image width set for one device, and
+an uncaptioned image wider than the screen can overflow a phone there.
+
 ## M1 automated native desktop and stock import (16 December 2026)
 
 The [disposable Linux WebKitGTK run](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933)
