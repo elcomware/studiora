@@ -74,16 +74,14 @@ jobs:
           test "$(dpkg-deb -f "$package" Package)" = studiora
           test "$(dpkg-deb -f "$package" Architecture)" = amd64
           test "$(dpkg-deb -f "$package" Version)" = 0.1.1-1
-          dpkg-deb -f "$package" Depends | grep -F libgtk-4-1 | grep -F libwebkitgtk-6.0-4
+          dpkg-deb -f "$package" Depends | grep -F 'libgtk-4-1 (>= 4.14)' | grep -F 'libwebkitgtk-6.0-4 (>= 2.44)'
           ! dpkg-query -W -f='${db:Status-Status}' studiora 2>/dev/null | grep -Fx installed
           sudo apt-get install -y "$package"
           root="$(mktemp -d)"
-          profile="$root/apparmor"
           path=/usr/local/bin/studiora
-          installed=false
           cleanup() {
-            if test "$installed" = true; then sudo apparmor_parser -R "$profile"; fi
-            sudo dpkg -r studiora
+            sudo apparmor_parser -R /etc/apparmor.d/studiora
+            sudo dpkg --purge studiora
           }
           trap cleanup EXIT
           test "$(dpkg-query -W -f='${db:Status-Status}' studiora)" = installed
@@ -93,15 +91,10 @@ jobs:
           grep -Fx 'Exec=studiora' /usr/share/applications/studiora.desktop
           test "$(command -v studiora)" = "$path"
           sha256sum "$package" "$path"
-          cat >"$profile" <<PROFILE
-          abi <abi/4.0>,
-          include <tunables/global>
-          profile studiora-installed-ci "$path" flags=(unconfined) {
-            userns,
-          }
-          PROFILE
-          sudo apparmor_parser -r "$profile"
-          installed=true
+          # The package itself must let WebKit create its sandbox. Keep Ubuntu's
+          # restriction on, or this would pass without the packaged profile.
+          test "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)" = 1
+          sudo grep -Fx 'studiora (unconfined)' /sys/kernel/security/apparmor/profiles
           export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
           export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
           mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"

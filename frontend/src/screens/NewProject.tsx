@@ -242,10 +242,10 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
             {error && <p className="banner error" role="alert">{error}</p>}
             {fitting.length > 1 && <section className="setup-section" aria-labelledby="setup-layouts">
               <header>
-                <h2 id="setup-layouts">{french ? "Choisir une disposition" : "Choose a layout"}</h2>
+                <h2 id="setup-layouts">{french ? "Choisir un modèle" : "Choose a starter"}</h2>
                 <p>{french ? "Vous pourrez modifier chaque partie ensuite." : "You can edit every part of it afterwards."}</p>
               </header>
-              <div className="setup-starter-grid">
+              <div className="setup-starter-grid" data-many={fitting.length > 5 || undefined}>
                 {fitting.map((item) => <button type="button" key={item.id} data-blank={item.id === "blank" || undefined} aria-pressed={starterId === item.id}
                   disabled={busy || !!created}
                   onClick={() => setDraft((current) => ({ ...current, starterId: item.id }))}>
@@ -264,7 +264,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
               </div>}
               <dl>
                 <div><dt>{text("wizard.name")}</dt><dd>{name || text("wizard.untitled")}</dd></div>
-                <div><dt>{text("wizard.step.starter")}</dt><dd>{starter?.name ?? "—"}</dd></div>
+                <div><dt>{text("wizard.step.starter")}</dt><dd><span>{starter?.name ?? "—"}</span>{starter && <small className="setup-hint">{starter.description}</small>}</dd></div>
                 <div><dt>{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</dt><dd>{target?.name ?? "—"}</dd></div>
                 <div className="setup-destination">
                   <dt>{text("wizard.destination")}</dt>

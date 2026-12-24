@@ -18,4 +18,11 @@ else
   echo "Warning: update-mime-database command not found. Custom URL schemes may not be immediately recognized." >&2
 fi
 
+# Load the AppArmor profile now, so the first start works without a reboot.
+# Systems without AppArmor do not need it.
+if [ -f /etc/apparmor.d/studiora ] && command -v aa-enabled >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
+  apparmor_parser -r -T -W /etc/apparmor.d/studiora || \
+    echo "Warning: could not load the Studiora AppArmor profile. Restart the computer if Studiora does not open." >&2
+fi
+
 exit 0

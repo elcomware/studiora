@@ -9,11 +9,12 @@ import brandLogo from "../assets/studiora-logo.png";
 import "./launcher-welcome.css";
 
 const Welcome = lazy(() => import("./Welcome"));
+const Starters = lazy(() => import("./Starters"));
 const NewProject = lazy(() => import("./NewProject"));
 const ProjectPanel = lazy(() => import("./ProjectPanel"));
 const PrefsDialog = lazy(() => import("../PrefsDialog"));
 
-export type DeskView = { kind: "home" } | { kind: "projects" } | { kind: "new"; starter?: string } |
+export type DeskView = { kind: "home" } | { kind: "projects" } | { kind: "starters" } | { kind: "new"; starter?: string } |
   { kind: "project"; dir: string };
 
 export default function ProjectDesk({ view, setView, recent, error, setError, onOpenExisting, onResume,
@@ -59,6 +60,9 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
           <button type="button" aria-current={projectsView ? "page" : undefined} onClick={() => {
             setError(""); setFilter(""); setView({ kind: "projects" });
           }}><Icon name="library" size={16} />{projectsLabel}</button>
+          <button type="button" aria-current={view.kind === "starters" ? "page" : undefined} onClick={() => {
+            setError(""); setView({ kind: "starters" });
+          }}><Icon name="template" size={16} />{fr ? "Modèles" : "Starters"}</button>
           <button type="button" aria-current={view.kind === "new" ? "page" : undefined} onClick={() => {
             setError(""); setView({ kind: "new" });
           }}><Icon name="new" size={16} />{text("project.new")}</button>
@@ -82,10 +86,12 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
           {view.kind === "home" && <Welcome
             recent={recent}
             onStart={(starter) => setView({ kind: "new", starter })}
+            onStarters={() => setView({ kind: "starters" })}
             onProject={(dir) => { setFilter(""); selectProject(dir); }}
             onBrowse={() => { setFilter(""); setView({ kind: "projects" }); }}
             onResume={onResume}
           />}
+          {view.kind === "starters" && <Starters onStart={(starter) => setView({ kind: "new", starter })} />}
           {view.kind === "new" && <NewProject
             startingStarter={view.starter}
             onCancel={() => setView({ kind: "home" })}
