@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand, openRegion } from "./fixtures/ribbon";
-import { exerciseSavedLibraryBrowsing, exerciseSavedLibraryGap } from "./fixtures/saved-library";
+import { exerciseLibraryDuringSave, exerciseSavedLibraryBrowsing, exerciseSavedLibraryGap } from "./fixtures/saved-library";
 
 test.use({ actionTimeout: 15_000 });
 // Only these scenarios write to the shared, installation-wide fixture library.
@@ -1475,6 +1475,8 @@ test("switches the desktop interface to French without translating the site", as
   await expect(page.getByRole("dialog", { name: "Preferences" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+test("the library lists a section that is still being saved when it opens", exerciseLibraryDuringSave);
 
 test("finds accented saved sections and preserves local favourites and successful recent inserts", exerciseSavedLibraryBrowsing);
 
