@@ -21,6 +21,8 @@ describe("measurement control", () => {
   it("keeps rotation and unitless line height inside their valid ranges", () => {
     expect(stepMeasurement("175", 1, { kind: "angle" })).toBe("180");
     expect(stepMeasurement("-180", -1, { kind: "angle" })).toBe("-180");
+    expect(stepMeasurement("357", 1, { kind: "turn" })).toBe("359");
+    expect(stepMeasurement("3", -1, { kind: "turn" })).toBe("0");
     expect(stepMeasurement("1.2", 1, { kind: "number" })).toBe("1.3");
     expect(stepMeasurement("9.95", 1, { kind: "number" })).toBeNull();
     expect(stepMeasurement("9.95", -1, { kind: "number" })).toBe("9.85");

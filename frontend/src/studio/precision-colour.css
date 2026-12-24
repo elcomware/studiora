@@ -22,6 +22,9 @@
   block-size: 16px;
   border: 1px solid var(--line);
   border-radius: 3px;
+  /* A see-through colour shows the squares; an opaque one covers them. */
+  background-image: linear-gradient(var(--chip, transparent), var(--chip, transparent)), repeating-conic-gradient(#bbb 0 25%, #fff 0 50%);
+  background-size: auto, 8px 8px;
 }
 .precision-colour-code {
   color: var(--muted);
@@ -60,6 +63,9 @@
 .precision-colour-panel input[type="color"] { padding: 2px; min-block-size: 30px; cursor: pointer; }
 .precision-colour-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
 .precision-colour-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.precision-colour-opacity { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 2px 8px; }
+.precision-colour-opacity > label { grid-column: 1 / -1; }
+.precision-colour-panel input[type="range"] { padding: 0; }
 .precision-colour-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .token-colour .precision-colour { margin-block: 3px 9px; }
 

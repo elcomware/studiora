@@ -24,6 +24,7 @@ type blockWriter struct {
 	siteURL        string              // only set for portable content, where WordPress rewrites it
 	assetURL       func(string) string // optional portable Media Library URL
 	publicGallery  bool                // native lightbox only for published portable pages
+	inGallery      bool                // inside a configured gallery, whose photos may have a crop
 	downloadSource *ports.Source
 	downloadURL    func(string) string
 	// patterns collects theme patterns for images from the design's
@@ -122,6 +123,9 @@ func (w *blockWriter) node(n design.Node) {
 				attrs["className"] = decoration
 			}
 		}
+		if g := n.Prop("gap"); g != "" && !n.VariesPerDevice("gap") {
+			attrs["style"] = map[string]any{"spacing": map[string]any{"blockGap": map[string]string{"top": g, "left": g}}}
+		}
 		c := classed(n, attrs)
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("columns", attrs)
@@ -200,6 +204,9 @@ func (w *blockWriter) node(n design.Node) {
 		href := n.Prop("url")
 		if pg := n.Prop("page"); pg != "" {
 			href = w.pageURL(pg)
+			if anchor := n.Prop("pageAnchor"); anchor != "" && href != "" && href != "#" {
+				href += "#" + anchor
+			}
 		}
 		attrs, class := map[string]any{}, "wp-block-button"
 		if n.Prop("style") == "outline" {
@@ -223,18 +230,25 @@ func (w *blockWriter) node(n design.Node) {
 				c = strings.TrimSpace(join(c, label))
 				attrs["className"] = c
 			}
-			class, style := "wp-block-image", ""
+			class, style := "wp-block-image", imageShape(n, attrs)
+			if w.inGallery {
+				style = append(style, galleryShape(n, attrs)...)
+			}
 			if sized := figureWidthClass(n); sized != "" {
 				c = strings.TrimSpace(join(c, sized))
 				attrs["className"] = c
-			} else if width := n.Prop("width"); width != "" {
+			} else if width := n.Prop("width"); width != "" && !n.VariesPerDevice("width") {
 				attrs["width"] = width
 				class += " is-resized"
-				style = ` style="width:` + esc(width) + `"`
+				style = append(style, "width:"+width)
+			}
+			styleAttr := ""
+			if len(style) > 0 {
+				styleAttr = ` style="` + esc(strings.Join(style, ";")) + `"`
 			}
 			id := blockAnchor(n.Prop("anchor"), attrs)
 			w.open("image", attrs)
-			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"%s/>`, join(class, c), id, esc(src), esc(n.Prop("alt")), style))
+			w.raw(fmt.Sprintf(`<figure class="%s"%s><img src="%s" alt="%s"%s/>`, join(class, c), id, esc(src), esc(n.Prop("alt")), styleAttr))
 			if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {
 				w.raw(`<figcaption class="wp-element-caption">` + esc(caption) + `</figcaption>`)
 			}
@@ -335,12 +349,16 @@ func blockContainerWidth(n design.Node, attrs map[string]any) string {
 
 func (w *blockWriter) group(n design.Node) {
 	var render func()
+	if n.GalleryLayout() != "" {
+		defer func(outer bool) { w.inGallery = outer }(w.inGallery)
+		w.inGallery = true
+	}
 	if w.publicGallery {
 		if body, sources, ok := nativeGalleryBody(n, w.assetURL); ok {
 			render = func() {
 				for i, child := range n.Children {
 					if i == body {
-						w.groupWithContent(child, func() { w.nativeGallery(child.Children, sources) })
+						w.groupWithContent(child, func() { w.nativeGallery(child.Children, sources, n.Prop("galleryColumns")) })
 					} else {
 						w.node(child)
 					}

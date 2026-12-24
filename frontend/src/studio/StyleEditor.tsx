@@ -219,11 +219,17 @@ export function StyleFields(props: {
 }
 
 // The stored words are CSS-like ("slide-left"); people read plain labels.
+const stopPlaces: Record<string, string> = { gradientFromStop: "0", gradientViaStop: "50", gradientToStop: "100" };
 const valueWords: Record<string, [string, string]> = {
   true: ["Yes", "Oui"], false: ["No", "Non"], small: ["Small", "Petite"], medium: ["Medium", "Moyenne"], large: ["Large", "Grande"],
   dots: ["Dots", "Points"], grid: ["Grid", "Grille"], lines: ["Lines", "Lignes"], diagonal: ["Diagonal", "Diagonales"], cross: ["Cross", "Croix"],
   static: ["Static", "Statique"], auto: ["Automatic", "Automatique"], normal: ["Normal", "Normale"],
   dark: ["Dark", "Foncé"], light: ["Light", "Clair"], fade: ["Fade", "Fondu"], rise: ["Rise", "Montée"], zoom: ["Zoom", "Zoom"],
+  linear: ["Straight", "Linéaire"], radial: ["Round", "Radial"],
+  natural: ["Natural shape", "Forme d’origine"], "1:1": ["Square (1:1)", "Carré (1:1)"],
+  cover: ["Fill and crop", "Remplir et rogner"], contain: ["Show it whole", "Afficher en entier"], fill: ["Stretch", "Étirer"],
+  "top left": ["Top left", "En haut à gauche"], "top right": ["Top right", "En haut à droite"],
+  "bottom left": ["Bottom left", "En bas à gauche"], "bottom right": ["Bottom right", "En bas à droite"],
   "slide-left": ["Slide left", "Glisser vers la gauche"], "slide-right": ["Slide right", "Glisser vers la droite"],
 };
 
@@ -294,7 +300,7 @@ function StyleControl(props: {
     case "color":
       control = <>
         {select((doc.tokens.colors ?? []).map(c => ({ value: c.slug, label: c.name })))}
-        <PrecisionColour label={caption(p.label === "Colour" ? props.section : p.label)} usePalette
+        <PrecisionColour label={caption(p.label === "Colour" ? props.section : p.label)} usePalette withAlpha
           value={doc.tokens.colors?.find(c => c.slug === (value || props.inherited ||
             (p.key === "background" ? doc.tokens.base.background : doc.tokens.base.text)))?.value}
           onApply={hex => {
@@ -317,7 +323,7 @@ function StyleControl(props: {
       break;
     case "percent":
       control = <input id={id} type="number" min="0" max="100" step="1" value={value}
-        placeholder={props.inherited || (props.gradient ? "100" : "45")}
+        placeholder={props.inherited || stopPlaces[p.key] || (props.gradient ? "100" : "45")}
         onChange={(e) => props.onChange(e.target.value)} />;
       break;
     case "declarations":
@@ -330,6 +336,9 @@ function StyleControl(props: {
       break;
     case "angle":
       control = stepper("angle", "0");
+      break;
+    case "turn":
+      control = stepper("turn", "180");
       break;
     case "spacing":
       control = stepper("length", text("style.lengthHint"), props.spacingList);

@@ -1,22 +1,24 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { hexToHsl, hexToRgb, hslToHex, normalHex, rgbToHex, type ColourChannels } from "./customColour";
+import { hexToHsl, hexToRgb, hslToHex, normalColour, normalHex, opacityOf, rgbToHex, withOpacity, type ColourChannels } from "./customColour";
 import "./precision-colour.css";
 
 type Format = "HEX" | "RGB" | "HSL";
 const channels = (format: Format, hex: string): ColourChannels =>
   (format === "HSL" ? hexToHsl(hex) : hexToRgb(hex)).map(String) as ColourChannels;
 
-export function PrecisionColour({ label, value, onApply, usePalette = false, keepFocusOnApply = false }: {
+export function PrecisionColour({ label, value, onApply, usePalette = false, keepFocusOnApply = false, withAlpha = false }: {
   label: string; value?: string; onApply: (hex: string) => void; usePalette?: boolean; keepFocusOnApply?: boolean;
+  /** Offer opacity; the applied value is then #rrggbbaa below 100%. */
+  withAlpha?: boolean;
 }) {
   const fr = useText().locale === "fr";
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const focusField = () => requestAnimationFrame(() => field.current?.focus());
-  const selected = normalHex(value ?? "");
-  const initial = selected ?? "#243347";
+  const selected = normalColour(value ?? "");
+  const initial = selected?.slice(0, 7) ?? "#243347";
   const helpId = id + "-values";
   const selectedId = id + "-selected";
   const [open, setOpen] = useState(false);
@@ -24,9 +26,12 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
   const [draft, setDraft] = useState(initial);
   const [parts, setParts] = useState<ColourChannels>(() => channels("RGB", initial));
   const [swatch, setSwatch] = useState(initial);
+  const [opacity, setOpacity] = useState("100");
+  const alphaValid = !withAlpha || /^\d{1,3}$/.test(opacity) && Number(opacity) <= 100;
   const hex = format === "HEX" ? normalHex(draft) : format === "RGB" ? rgbToHex(parts) : hslToHex(parts);
   const action = fr ? "Couleur personnalisée" : "Custom colour";
   const sample = hex ?? swatch;
+  const shown = withAlpha && alphaValid ? withOpacity(sample, Number(opacity)) : sample;
   const valuesHelp = format === "HEX"
     ? fr ? "Saisissez un code hexadécimal, par exemple #243347 (3 ou 6 chiffres)."
       : hex ? "Use # followed by three or six hex digits." : "Enter a hex code, for example #243347 (three or six hex digits)."
@@ -38,6 +43,7 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     setFormat("HEX");
     setDraft(initial);
     setSwatch(initial);
+    setOpacity(String(opacityOf(selected ?? "")));
     setOpen(true);
     focusField();
   }
@@ -47,8 +53,8 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     else setParts(channels(next, hex));
   }
   function apply() {
-    if (!hex) return;
-    onApply(hex);
+    if (!hex || !alphaValid) return;
+    onApply(withAlpha ? withOpacity(hex, Number(opacity)) : hex);
     if (keepFocusOnApply) setOpen(false);
     else close();
   }
@@ -60,19 +66,19 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     <button ref={opener} type="button" className="precision-colour-open" aria-label={`${action}: ${label}`}
       aria-expanded={open} aria-controls={open ? id : undefined} aria-describedby={selected ? selectedId : undefined}
       onClick={open ? close : begin}>
-      {selected && <span className="precision-colour-chip" aria-hidden="true" style={{ backgroundColor: selected }} />}
+      {selected && <span className="precision-colour-chip" aria-hidden="true" style={{ "--chip": selected } as CSSProperties} />}
       <span>{action}…</span>
       {selected && <code id={selectedId} className="precision-colour-code">{selected}</code>}
     </button>
     {open && <div id={id} className="precision-colour-panel" onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
-      if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "color") {
+      if (event.key === "Enter" && event.target instanceof HTMLInputElement && !["color", "range"].includes(event.target.type)) {
         event.preventDefault(); event.stopPropagation(); apply();
       }
     }}>
       <div className="precision-colour-sample" data-testid="precision-colour-sample">
-        <span className="precision-colour-chip" aria-hidden="true" style={{ backgroundColor: sample }} />
-        <span>{!hex && (fr ? "Dernière valide · " : "Last valid · ")}<code>{sample}</code></span>
+        <span className="precision-colour-chip" aria-hidden="true" style={{ "--chip": shown } as CSSProperties} />
+        <span>{!hex && (fr ? "Dernière valide · " : "Last valid · ")}<code>{shown}</code></span>
       </div>
       <div className="precision-colour-top">
         <label><span>{fr ? "Sélecteur" : "Picker"}</span>
@@ -107,11 +113,18 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
                 if (candidate) setSwatch(candidate);
               }} /></label>)}
         </div>}
+      {withAlpha && <div className="precision-colour-opacity" role="group" aria-label={fr ? "Opacité" : "Opacity"}>
+        <label htmlFor={id + "-opacity"}><span>{fr ? "Opacité (%)" : "Opacity (%)"}</span></label>
+        <input type="range" min={0} max={100} step={1} value={alphaValid ? opacity : 100} aria-label={fr ? "Opacité (curseur)" : "Opacity slider"}
+          onChange={event => setOpacity(event.target.value)} />
+        <input id={id + "-opacity"} type="number" min={0} max={100} step={1} value={opacity} aria-invalid={!alphaValid || undefined}
+          onChange={event => setOpacity(event.target.value)} />
+      </div>}
       <small id={helpId} className="precision-colour-help" role={hex ? undefined : "status"}>{valuesHelp}</small>
       {usePalette && <small className="muted">{fr ? "Réutilise ou ajoute cette teinte à la palette." : "Reuses or adds this shade to the project palette."}</small>}
       <div className="precision-colour-actions">
         <button type="button" onClick={close}>{fr ? "Annuler" : "Cancel"}</button>
-        <button type="button" className="primary" disabled={!hex} onClick={apply}>
+        <button type="button" className="primary" disabled={!hex || !alphaValid} onClick={apply}>
           {fr ? "Appliquer la couleur" : "Apply colour"}
         </button>
       </div>

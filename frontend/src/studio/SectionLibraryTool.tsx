@@ -13,7 +13,7 @@ import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSec
 import { heroSecondaryDestinations } from "./heroPatternModel";
 import { HeroExtrasFields } from "./HeroExtrasFields";
 import GalleryFields from "./GalleryFields";
-import { galleryLayouts, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
+import { galleryColumnCounts, galleryLayouts, hasGalleryColumns, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
 import { planLegacyGalleryUpgrade } from "./galleryUpgrade";
 import PricingComparisonFields from "./PricingComparisonFields";
 import { activePricing, planCounts, pricingIsFrench, readPricing, resizePlans, samplePricing, validPricing } from "./pricingComparison";
@@ -225,6 +225,15 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           if (layout) setGallery(value => ({ ...value, layout }));
         }}>
           {galleryLayouts.map(layout => <option key={layout} value={layout}>{text(`sections.galleryLayout.${layout}`)}</option>)}
+        </select>
+      </label>}
+      {galleryActive && !upgradingGallery && hasGalleryColumns(gallery.layout) && <label className="section-library-category">
+        <span>{text("sections.galleryColumns")}</span>
+        <select value={gallery.columns ?? ""} onChange={event => {
+          const columns = galleryColumnCounts.find(value => value === event.target.value);
+          if (columns !== undefined) setGallery(value => ({ ...value, columns }));
+        }}>
+          {galleryColumnCounts.map(count => <option key={count} value={count}>{count || text("sections.galleryColumns.auto")}</option>)}
         </select>
       </label>}
       {pricingActive && <label className="section-library-category">

@@ -55,6 +55,7 @@ const (
 	KindOffset                        // auto or a signed length
 	KindStack                         // bounded signed stacking order or auto
 	KindDeclarations                  // scoped CSS declarations
+	KindTurn                          // whole degrees from 0 to 359
 )
 
 // StyleProp describes one style property.
@@ -116,10 +117,20 @@ var StyleProps = map[string]StyleProp{
 	"offsetBottom": {Kind: KindOffset}, "offsetLeft": {Kind: KindOffset},
 	"zIndex":      {Kind: KindStack},
 	"advancedCss": {Kind: KindDeclarations},
+	// Image framing (schema 28, image_frame.go): how a photo fills its box.
+	"imageFit":      {Kind: KindEnum, Values: []string{"cover", "contain", "fill"}},
+	"imageRatio":    {Kind: KindEnum, Values: []string{"natural", "1:1", "4:3", "3:2", "16:9", "21:9", "3:4", "2:3", "9:16"}},
+	"imagePosition": {Kind: KindEnum, Values: []string{"center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"}},
 	// S5: region depth (atlas Effects, Texture, Fixed/Scroll, Video).
-	"gradientFrom":             {Kind: KindColor},
-	"gradientTo":               {Kind: KindColor},
-	"gradientAngle":            {Kind: KindEnum, Values: []string{"0", "45", "90", "135", "180", "225", "270", "315"}},
+	"gradientFrom":  {Kind: KindColor},
+	"gradientTo":    {Kind: KindColor},
+	"gradientAngle": {Kind: KindTurn},
+	// Schema 28 (gradient.go): a third colour, colour positions and a radial shape.
+	"gradientType":             {Kind: KindEnum, Values: []string{"linear", "radial"}},
+	"gradientVia":              {Kind: KindColor},
+	"gradientFromStop":         {Kind: KindPercent},
+	"gradientViaStop":          {Kind: KindPercent},
+	"gradientToStop":           {Kind: KindPercent},
 	"texture":                  {Kind: KindEnum, Values: []string{"dots", "grid", "lines", "diagonal", "cross"}},
 	"textureOpacity":           {Kind: KindPercent},
 	"textureTone":              {Kind: KindEnum, Values: []string{"dark", "light"}},
@@ -179,19 +190,6 @@ func TextureImageWithOpacity(name, tone, percent string) string {
 	g := "<g fill='" + ink + "' stroke='" + ink + "' opacity='" + opacity + "'>" + marks + "</g>"
 	svg := "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>" + g + "</svg>"
 	return `url("data:image/svg+xml,` + strings.NewReplacer("<", "%3C", ">", "%3E").Replace(svg) + `")`
-}
-
-// GradientImage is the CSS linear-gradient for a node's gradientFrom,
-// gradientTo and gradientAngle (default 180, top to bottom), with colours
-// already resolved by the target. It returns "" unless both colours are set.
-func GradientImage(from, to, angle string) string {
-	if from == "" || to == "" {
-		return ""
-	}
-	if angle == "" {
-		angle = "180"
-	}
-	return "linear-gradient(" + angle + "deg, " + from + ", " + to + ")"
 }
 
 // ResponsiveContentProps are layout props (not in StyleProps) that may also
@@ -374,6 +372,10 @@ func (t Tokens) checkStyle(name string, p StyleProp, val string) string {
 		if n, _ := strconv.Atoi(val); n < -180 || n > 180 {
 			return fmt.Sprintf("%s must be whole degrees from -180 to 180, got %q", name, val)
 		}
+	case KindTurn:
+		if n, err := strconv.Atoi(val); err != nil || !percentRe.MatchString(val) || n > 359 {
+			return fmt.Sprintf("%s must be whole degrees from 0 to 359, got %q", name, val)
+		}
 	case KindVideo:
 		if !SafeURL(val) && !strings.HasPrefix(val, "assets/") {
 			return fmt.Sprintf("%s must be a safe URL or a file under assets/", name)
@@ -435,6 +437,13 @@ func (v *validator) checkStyleMap(path string, m map[string]string) {
 		}
 		if m[k] == "" {
 			continue
+		}
+		if ImageFrameProp(base) {
+			v.add(path, "%s is allowed only on individual images", base)
+			continue
+		}
+		if needsAuthoringControls(base, m[k]) && v.doc.Schema < AuthoringControlsSchemaVersion {
+			v.add(path, "%s=%s requires schema %d", base, m[k], AuthoringControlsSchemaVersion)
 		}
 		if base == "textureOpacity" && v.doc.Schema < TextureOpacitySchemaVersion {
 			v.add(path, "texture opacity requires schema %d", TextureOpacitySchemaVersion)

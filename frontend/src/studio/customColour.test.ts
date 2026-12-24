@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colourToken, normalHex, rgbToHex, hslToHex, hexToHsl } from "./customColour";
+import { colourToken, normalColour, normalHex, opacityOf, opaquePart, withOpacity, rgbToHex, hslToHex, hexToHsl } from "./customColour";
 import type { Doc } from "./doc";
 
 describe("custom colour", () => {
@@ -27,5 +27,17 @@ describe("custom colour", () => {
     expect(result.doc.tokens.colors).toEqual([...doc.tokens.colors!, { slug: result.slug, name: "#112233", value: "#112233" }]);
     expect(doc.tokens.colors).toHaveLength(2);
     expect(colourToken(doc, "anything")).toBeUndefined();
+  });
+  it("adds opacity as two more digits and drops them again at 100%", () => {
+    expect(withOpacity("#112233", 50)).toBe("#11223380");
+    expect(withOpacity("#112233", 100)).toBe("#112233");
+    expect(withOpacity("#112233", 0)).toBe("#11223300");
+    for (let percent = 0; percent <= 100; percent++) expect(opacityOf(withOpacity("#112233", percent))).toBe(percent);
+    expect(normalColour("#AABBCC80")).toBe("#aabbcc80");
+    expect(normalColour("#AABBCCFF")).toBe("#aabbcc");
+    expect(normalColour("#aabbcc8")).toBeUndefined();
+    expect(opaquePart("#aabbcc80")).toBe("#aabbcc");
+    const result = colourToken({ tokens: { colors: [{ slug: "ink", name: "Ink", value: "#112233" }] } } as Doc, "#11223380")!;
+    expect(result.doc.tokens.colors![1]).toEqual({ slug: "custom-11223380", name: "#112233 · 50%", value: "#11223380" });
   });
 });

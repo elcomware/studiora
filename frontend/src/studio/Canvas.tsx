@@ -30,6 +30,10 @@ import type { GridSpanRequest } from "./gridSpanEdit";
 
 const SectionGapAction = lazy(() => import("./SectionGapAction"));
 const BoxResizeHandles = lazy(() => import("./BoxResizeHandles"));
+const ImageResizeHandles = lazy(() => import("./ImageResizeHandles"));
+// Gallery photos follow the gallery's own columns and crops.
+const inGallery = (design: Doc, path: string) =>
+  !!getNode(design, path.split("/").slice(0, -2).join("/"))?.props?.galleryLayout;
 const GridSpanHandle = lazy(() => import("./GridSpanHandle"));
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 
@@ -798,6 +802,20 @@ export function Canvas(props: {
                     const latest = current.current.latestDesign?.();
                     if (!latest || current.current.selected !== props.selected || getNode(latest, props.selected) !== resizeNode) return;
                     const next = boxValues(patch).reduce((draft, [key, value]) => setProp(draft, props.selected, key, value), latest);
+                    if (next !== latest) current.current.onBoxResize?.(next);
+                  }} />
+              </Suspense>}
+            {!props.previewOnly && ready && document && !context && !writing.active && !props.view && resizeNode &&
+              resizeNode.type === "image" && !inGallery(design, props.selected) && <Suspense fallback={null}>
+                <ImageResizeHandles key={props.selected} doc={document} path={props.selected} node={resizeNode} device={boxScope} scale={scale}
+                  fresh={() => displayedDesign() === design && current.current.selected === props.selected &&
+                    getNode(current.current.latestDesign?.() ?? design, props.selected) === resizeNode}
+                  start={() => current.current.onBoxResizeStart?.(boxScope)}
+                  preview={values => current.current.onBoxResizePreview?.(props.selected, values)}
+                  commit={values => {
+                    const latest = current.current.latestDesign?.();
+                    if (!latest || current.current.selected !== props.selected || getNode(latest, props.selected) !== resizeNode) return;
+                    const next = Object.entries(values).reduce((draft, [key, value]) => setProp(draft, props.selected, key, value), latest);
                     if (next !== latest) current.current.onBoxResize?.(next);
                   }} />
               </Suspense>}

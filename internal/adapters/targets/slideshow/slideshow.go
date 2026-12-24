@@ -45,6 +45,15 @@ func Classes(n design.Node) []string {
 	if indicators != "" && indicators != "none" {
 		out = append(out, "indicators-"+indicators)
 	}
+	if place := n.Prop("indicatorPlacement"); place != "" {
+		out = append(out, "indicators-at-"+place)
+	}
+	if n.Prop("navigationTone") == "light" {
+		out = append(out, "navigation-light")
+	}
+	if n.Prop("loop") == "false" {
+		out = append(out, "no-loop")
+	}
 	return out
 }
 
@@ -94,10 +103,22 @@ const CSS = `:root .studiora-slideshow { position: relative; display: flow-root;
   --prev-start: var(--arrow-edge); --prev-end: auto; --next-start: auto; --next-end: var(--arrow-edge);
   --arrow-top: 50%; --arrow-bottom: auto; --arrow-translate: -50%; --selector-bottom: .75rem;
   --arrow-radius: 50%; --arrow-bg: rgba(0,0,0,.6);
+  --arrow-ink: #fff; --selector-top: auto; --selector-justify: safe center;
+  --selector-fill: #303030; --selector-line: #fff; --selector-current: #fff; --selector-current-ink: #151515; --selector-ink: #fff; --selector-glow: 0 0 2px #000;
   --selector-size: .75rem; --selector-height: .75rem; --selector-radius: 50%; --selector-number: none;
 }
 :root .studiora-slideshow:is(.arrows-edge-top,.arrows-top-start,.arrows-top-center,.arrows-top-end) { --arrow-top: var(--arrow-edge); --arrow-translate: 0px; }
 :root .studiora-slideshow:is(.arrows-edge-bottom,.arrows-bottom-start,.arrows-bottom-center,.arrows-bottom-end) { --arrow-top: auto; --arrow-bottom: var(--arrow-edge); --arrow-translate: 0px; --selector-bottom: 3.6rem; }
+:root .studiora-slideshow:is(.indicators-at-bottom-start,.indicators-at-top-start) { --selector-justify: safe start; }
+:root .studiora-slideshow:is(.indicators-at-bottom-end,.indicators-at-top-end) { --selector-justify: safe end; }
+:root .studiora-slideshow:is(.indicators-at-top-start,.indicators-at-top-center,.indicators-at-top-end) { --selector-top: .75rem; --selector-bottom: auto; }
+:root .studiora-slideshow:is(.indicators-at-top-start,.indicators-at-top-center,.indicators-at-top-end):is(.arrows-edge-top,.arrows-top-start,.arrows-top-center,.arrows-top-end):not(.hide-arrows) { --selector-top: 3.6rem; }
+:root .studiora-slideshow.navigation-light { --arrow-bg: rgba(255,255,255,.88); --arrow-ink: #151515; --selector-fill: #fff; --selector-line: #303030; --selector-current: #202020; --selector-current-ink: #fff; --selector-ink: #151515; --selector-glow: 0 0 2px #fff; }
+/* Below the slides the page itself is the backdrop, so controls use its text colour. */
+:root .studiora-slideshow.indicators-at-below { padding-block-end: 2.75rem; --selector-bottom: .5rem; --selector-fill: transparent; --selector-line: currentColor; --selector-current: currentColor; --selector-ink: currentColor; --selector-current-ink: currentColor; --selector-glow: none; }
+:root .studiora-slideshow.indicators-at-below:not(.arrows-edge-top,.arrows-edge-bottom,.arrows-top-start,.arrows-top-center,.arrows-top-end,.arrows-bottom-start,.arrows-bottom-center,.arrows-bottom-end) { --arrow-top: calc(50% - 1.375rem); }
+:root .studiora-slideshow.indicators-at-below:is(.arrows-edge-bottom,.arrows-bottom-start,.arrows-bottom-center,.arrows-bottom-end) { --arrow-bottom: 3.5rem; }
+:root .studiora-slideshow.indicators-at-below.indicators-numbers > .slideshow-dots [aria-current="true"]::before { background: color-mix(in srgb, currentColor 22%, transparent); border-width: 2px; }
 :root .studiora-slideshow:is(.arrows-top-start,.arrows-bottom-start) { --next-start: var(--arrow-pair); --next-end: auto; }
 :root .studiora-slideshow:is(.arrows-top-center,.arrows-bottom-center) { --prev-start: calc(50% - 2.65rem); --next-start: calc(50% + .15rem); --next-end: auto; }
 :root .studiora-slideshow:is(.arrows-top-end,.arrows-bottom-end) { --prev-start: auto; --prev-end: var(--arrow-pair); }
@@ -109,20 +130,24 @@ const CSS = `:root .studiora-slideshow { position: relative; display: flow-root;
 :root .studiora-slideshow > .slides::-webkit-scrollbar { display: none; }
 :root .studiora-slideshow > .slides > * { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; position: relative; }
 :root .studiora-slideshow > .slides:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-:root .slideshow-arrow { position: absolute; inset-block-start: var(--arrow-top); inset-block-end: var(--arrow-bottom); transform: translateY(var(--arrow-translate)); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: var(--arrow-size); height: var(--arrow-size); border: 0; border-radius: var(--arrow-radius); background: var(--arrow-bg) !important; color: #fff !important; font-size: 1.25rem; line-height: 1; text-decoration: none !important; cursor: pointer; }
+:root .slideshow-arrow { position: absolute; margin: 0; inset-block-start: var(--arrow-top); inset-block-end: var(--arrow-bottom); transform: translateY(var(--arrow-translate)); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: var(--arrow-size); height: var(--arrow-size); border: 0; border-radius: var(--arrow-radius); background: var(--arrow-bg) !important; color: var(--arrow-ink) !important; font-size: 1.25rem; line-height: 1; text-decoration: none !important; cursor: pointer; }
 :root .slideshow-arrow:focus-visible, :root .studiora-slideshow > .slideshow-dots :focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.6); }
 :root .slideshow-prev { inset-inline-start: var(--prev-start); inset-inline-end: var(--prev-end); }
 :root .slideshow-next { inset-inline-start: var(--next-start); inset-inline-end: var(--next-end); }
 :root .slideshow-arrow > span:dir(rtl) { transform: scaleX(-1); }
-:root .studiora-slideshow > .slideshow-dots { position: absolute; inset-inline: 0; bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: safe center; overflow-x: auto; max-inline-size: 100%; gap: .125rem; margin: 0; padding: .25rem; list-style: none; pointer-events: none; }
+:root .studiora-slideshow > .slideshow-dots { position: absolute; inset-inline: 0; top: var(--selector-top); bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: var(--selector-justify); overflow-x: auto; max-inline-size: 100%; gap: .125rem; margin: 0; padding: .25rem; list-style: none; pointer-events: none; }
 :root .studiora-slideshow > .slideshow-dots > li { flex: 0 0 auto; }
-:root .studiora-slideshow > .slideshow-dots :is(a,button) { position: relative; display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; background: transparent; color: #fff !important; text-decoration: none; font-size: .75rem; line-height: 1; cursor: pointer; pointer-events: auto; isolation: isolate; }
-:root .studiora-slideshow > .slideshow-dots :is(a,button)::before { content: ""; position: absolute; box-sizing: border-box; width: var(--selector-size); height: var(--selector-height); border: 1px solid #fff; border-radius: var(--selector-radius); background: #303030; box-shadow: 0 0 2px #000; z-index: -1; }
-:root .studiora-slideshow > .slideshow-dots [aria-current="true"]::before { background: #fff; }
+:root .studiora-slideshow > .slideshow-dots :is(a,button) { position: relative; display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; background: transparent; color: var(--selector-ink) !important; text-decoration: none; font-size: .75rem; line-height: 1; cursor: pointer; pointer-events: auto; isolation: isolate; }
+:root .studiora-slideshow > .slideshow-dots :is(a,button)::before { content: ""; position: absolute; box-sizing: border-box; width: var(--selector-size); height: var(--selector-height); border: 1px solid var(--selector-line); border-radius: var(--selector-radius); background: var(--selector-fill); box-shadow: var(--selector-glow); z-index: -1; }
+:root .studiora-slideshow > .slideshow-dots [aria-current="true"]::before { background: var(--selector-current); }
 :root .studiora-slideshow.indicators-lines > .slideshow-dots [aria-current="true"]::before { height: .25rem; }
-:root .studiora-slideshow > .slideshow-dots [aria-current="true"] { color: #151515 !important; }
+:root .studiora-slideshow > .slideshow-dots [aria-current="true"] { color: var(--selector-current-ink) !important; }
+:root .studiora-slideshow > .slideshow-count { position: absolute; inset-inline: .75rem; top: var(--selector-top); bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: var(--selector-justify); margin: 0; pointer-events: none; font-size: .875rem; line-height: 1; font-variant-numeric: tabular-nums; }
+:root .studiora-slideshow > .slideshow-count > span { padding: .4em .7em; border-radius: 1em; background: var(--arrow-bg); color: var(--arrow-ink); }
+:root .studiora-slideshow.indicators-at-below > .slideshow-count > span { background: transparent; color: inherit; }
+:root .slideshow-arrow[aria-disabled="true"] { opacity: .4; cursor: default; }
 :root .studiora-slideshow > .slideshow-dots span { display: var(--selector-number); }
-:root .studiora-slideshow.hide-arrows > .slideshow-arrow, :root .studiora-slideshow.hide-arrows > .slides > .slide > .slideshow-arrow, :root .studiora-slideshow.hide-dots > .slideshow-dots { display: none; }
+:root .studiora-slideshow.hide-arrows > .slideshow-arrow, :root .studiora-slideshow.hide-arrows > .slides > .slide > .slideshow-arrow, :root .studiora-slideshow.hide-dots > :is(.slideshow-dots,.slideshow-count) { display: none; }
 :root .studiora-slideshow.is-fading > .slides { display: grid; overflow: hidden; }
 :root .studiora-slideshow.is-fading > .slides > * { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
 /* Hide the old slide after its fade, but immediately expose incoming links. */
@@ -160,6 +185,7 @@ const JS = `(function () {
     var dots = show.querySelector(":scope > .slideshow-dots");
     var indicators = show.classList.contains("indicators-numbers");
     var arrows = show.classList.contains("arrows-arrow");
+    var loop = !show.classList.contains("no-loop");
     var rtl = getComputedStyle(track).direction === "rtl";
     function button(cls, label, text) {
       var b = document.createElement("button");
@@ -170,7 +196,16 @@ const JS = `(function () {
     }
     if (!prev && slides.length > 1 && !show.classList.contains("hide-arrows")) prev = button("slideshow-prev", "Previous slide", arrows ? "←" : "‹");
     if (!next && slides.length > 1 && !show.classList.contains("hide-arrows")) next = button("slideshow-next", "Next slide", arrows ? "→" : "›");
-    if (!dots && slides.length > 1 && !show.classList.contains("hide-dots")) {
+    var count = null;
+    if (show.classList.contains("indicators-fraction")) {
+      if (slides.length > 1 && !show.classList.contains("hide-dots")) {
+        var line = document.createElement("p");
+        line.className = "slideshow-count";
+        count = document.createElement("span");
+        line.appendChild(count);
+        show.appendChild(line);
+      }
+    } else if (!dots && slides.length > 1 && !show.classList.contains("hide-dots")) {
       dots = document.createElement("ol"); dots.className = "slideshow-dots";
       slides.forEach(function (_, i) {
         var li = document.createElement("li"), b = document.createElement("button");
@@ -200,9 +235,15 @@ const JS = `(function () {
         if (fade) s.toggleAttribute("inert", i !== cur);
       });
       dotEls.forEach(function (d, i) { d.setAttribute("aria-current", i === cur ? "true" : "false"); });
+      if (count) count.textContent = (cur + 1) + " / " + slides.length;
+      if (!loop) {
+        // Stay focusable at the ends, so the keyboard does not lose its place.
+        if (prev) prev.setAttribute("aria-disabled", cur === 0 ? "true" : "false");
+        if (next) next.setAttribute("aria-disabled", cur === slides.length - 1 ? "true" : "false");
+      }
     }
     function go(i) {
-      cur = (i + slides.length) % slides.length;
+      cur = loop ? (i + slides.length) % slides.length : Math.max(0, Math.min(slides.length - 1, i));
       if (!fade) {
         var edge = rtl ? "right" : "left";
         track.scrollBy({ left: slides[cur].getBoundingClientRect()[edge] - track.getBoundingClientRect()[edge], behavior: reduce ? "auto" : "smooth" });
@@ -237,7 +278,10 @@ const JS = `(function () {
     function restart() {
       stop();
       if (hovered || focused) return;
-      if (show.classList.contains("has-autoplay") && !reduce && slides.length > 1) timer = setInterval(function () { go(cur + 1); }, every);
+      if (show.classList.contains("has-autoplay") && !reduce && slides.length > 1) timer = setInterval(function () {
+        if (!loop && cur === slides.length - 1) { stop(); return; }
+        go(cur + 1);
+      }, every);
     }
     show.addEventListener("mouseenter", function () { hovered = true; stop(); });
     show.addEventListener("mouseleave", function () { hovered = false; restart(); });

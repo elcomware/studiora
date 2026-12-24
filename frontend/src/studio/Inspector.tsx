@@ -1,4 +1,5 @@
 import SlideNavigation from "./SlideNavigation";
+import { PageSectionField } from "./PageSectionField";
 import SlideEditing from "./SlideEditing";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
@@ -162,6 +163,8 @@ export default function NodeInspector(props: {
     !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
     !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
     field.key !== "captionFixedBackground" &&
+    // Dimensions sizes a photo per device; an older single width stays editable.
+    !(ready.boxStyles && node.type === "image" && field.key === "width" && !node.props?.width) &&
     !(field.key === "captionTone" && node.props?.captionPlacement !== "overlay") &&
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
@@ -189,6 +192,12 @@ export default function NodeInspector(props: {
   const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
     <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
       onCommit={(video, provider) => props.onChange(setProp(setProp(doc, path, "provider", provider), path, "video", video))} />
+  ) : node.type === "button" && f.key === "page" ? (
+    <PageSectionField key={`${path}:page`} doc={doc} node={node} label={caption(f.label)} onChange={(page, anchor) => {
+      const latest = props.latestDoc();
+      if (!latest || !sameNode(getNode(latest, path), node)) return;
+      props.onChange(setProp(setProp(latest, path, "page", page), path, "pageAnchor", anchor));
+    }} />
   ) : f.key === "captionTone" ? (() => {
     const tone = node.props?.captionTone ?? "";
     const fixed = node.props?.captionFixedBackground ?? "";

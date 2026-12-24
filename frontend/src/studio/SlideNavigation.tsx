@@ -16,7 +16,19 @@ const fields = [
   ] },
   { key: "indicatorStyle", legacy: "dots", labels: ["Slide indicators", "Indicateurs de diapositive"], options: [
     ["", "Dots", "Points"], ["dashes", "Dashes", "Tirets"], ["lines", "Lines", "Lignes"],
-    ["numbers", "Numbers", "Numéros"], ["none", "None", "Aucun"],
+    ["numbers", "Numbers", "Numéros"],
+    ["fraction", "Counter, like 1 / 4", "Compteur, comme 1 / 4"], ["none", "None", "Aucun"],
+  ] },
+  { key: "indicatorPlacement", labels: ["Indicator position", "Position des indicateurs"], options: [
+    ["", "Bottom · centre", "Bas · centre"], ["bottom-start", "Bottom · start", "Bas · début"], ["bottom-end", "Bottom · end", "Bas · fin"],
+    ["top-start", "Top · start", "Haut · début"], ["top-center", "Top · centre", "Haut · centre"], ["top-end", "Top · end", "Haut · fin"],
+    ["below", "Under the slides", "Sous les diapositives"],
+  ] },
+  { key: "navigationTone", labels: ["Navigation colours", "Couleurs de navigation"], options: [
+    ["", "Dark", "Foncées"], ["light", "Light", "Claires"],
+  ] },
+  { key: "loop", labels: ["After the last slide", "Après la dernière diapositive"], options: [
+    ["", "Start again", "Recommencer"], ["false", "Stop at the ends", "S’arrêter aux extrémités"],
   ] },
 ] as const;
 

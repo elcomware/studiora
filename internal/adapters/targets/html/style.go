@@ -110,6 +110,9 @@ body > :not(.skip-link) + *,
 .is-row, .is-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .is-wrap { align-items: start; }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
+/* An uncaptioned photo is inline, so automatic margins would leave it at the
+   page edge. Start it on the text column, and never wider than the screen. */
+.is-constrained > img { max-width: min(100%, var(--content-width)); margin-inline: max(0px, (100% - var(--content-width)) / 2); vertical-align: bottom; }
 .justify-start { justify-content: flex-start; }
 .justify-center { justify-content: center; }
 .justify-end { justify-content: flex-end; }

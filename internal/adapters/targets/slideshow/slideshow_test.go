@@ -60,7 +60,9 @@ func TestStripAndArrowsAreAccessible(t *testing.T) {
 		}
 	}
 	// Arrows keep white on dark whatever link colour the theme sets.
-	for _, want := range []string{"--arrow-bg: rgba(0,0,0,.6)", "background: var(--arrow-bg) !important; color: #fff !important;", ".slides:focus-visible"} {
+	for _, want := range []string{"--arrow-bg: rgba(0,0,0,.6)", "--arrow-ink: #fff;", "background: var(--arrow-bg) !important; color: var(--arrow-ink) !important;",
+		// The light set is the reverse pair, never white on light.
+		"navigation-light { --arrow-bg: rgba(255,255,255,.88); --arrow-ink: #151515;", ".slides:focus-visible"} {
 		if !strings.Contains(CSS, want) {
 			t.Errorf("CSS lacks %q", want)
 		}
@@ -79,6 +81,25 @@ func TestFragmentsOpenTheirSlides(t *testing.T) {
 		if !strings.Contains(JS, want) {
 			t.Errorf("slideshow JS does not open the slide that contains a fragment: missing %q", want)
 		}
+	}
+}
+
+func TestCounterPlacementToneAndEndsAreClosedChoices(t *testing.T) {
+	n := design.Node{Type: design.NodeSlideshow, Props: map[string]string{
+		"indicatorStyle": "fraction", "indicatorPlacement": "below", "navigationTone": "light", "loop": "false",
+	}}
+	want := []string{"studiora-slideshow", "indicators-fraction", "indicators-at-below", "navigation-light", "no-loop"}
+	if got := Classes(n); !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for _, rule := range []string{".indicators-at-below {", ".navigation-light {", `.slideshow-arrow[aria-disabled="true"]`} {
+		if !strings.Contains(CSS, rule) {
+			t.Errorf("no style for %s", rule)
+		}
+	}
+	// WordPress puts a gap above every sibling in its flow, arrows included.
+	if !strings.Contains(CSS, ":root .slideshow-arrow { position: absolute; margin: 0;") {
+		t.Error("a CMS block gap would push the arrows off centre")
 	}
 }
 

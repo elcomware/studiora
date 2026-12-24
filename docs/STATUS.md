@@ -6,6 +6,36 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## Authoring controls (24 December 2026)
+
+Closes gaps found while rebuilding real sites, and the export faults behind
+them. The contract is schema 28 in [the contracts](contracts/README.md).
+
+- **Photos** resize on the canvas with the mouse or arrow keys, one screen size
+  at a time, and stop at the space they have. They also take a shape, a fit and
+  the part to keep in view.
+- **Colours** in style controls and the palette can be see-through. Gradients
+  take a middle colour, colour positions, any angle and a round shape.
+- **Slideshows** have a "1 / 4" counter, six more indicator positions, light
+  navigation and an option to stop at the ends. **Galleries** have a column
+  count. **Buttons** can open a section of another page.
+- **Export faults fixed**: the gap of Columns was ignored in both outputs; a
+  column's width per device and a single button's corners were lost in
+  WordPress; an image width for one device was ignored in static HTML; wide
+  photos could overflow a phone; an uncaptioned photo was placed differently in
+  the canvas, static HTML and WordPress; slideshow arrows sat low in WordPress;
+  gallery crops were lost there.
+
+Evidence: `frontend/e2e/authoring-controls.spec.ts` (Chromium, with a published
+static page), adjacent Go tests, and one made-up page exported to static HTML
+and to a fresh WordPress 7 on PHP with SQLite. Photos, columns and buttons
+measured the same width, height and position in both at 1440 and 390 pixels, and
+the WordPress editor opened all 53 blocks without a validity error. Not run:
+`verify:fresh` (no Docker here), MySQL, WooCommerce, the native window.
+
+Known difference: two uncaptioned photos that both fit on one line sit side by
+side on the canvas and in static HTML, and below each other in WordPress.
+
 ## Studio screen walkthrough (24 December 2026)
 
 Every ribbon tab, command, dialog, File pane and inspector pane was opened in
