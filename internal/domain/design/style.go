@@ -91,9 +91,11 @@ var StyleProps = map[string]StyleProp{
 	"marginY":            {Kind: KindSpacing, Auto: true},
 	"borderWidth":        {Kind: KindLength},
 	"borderStyle":        {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
-	"borderColor":        {Kind: KindColor},
-	"borderRadius":       {Kind: KindBox},
-	"shadow":             {Kind: KindEnum, Values: []string{"none", "small", "medium", "large"}},
+	// Schema 28: the edges that carry the border; every edge when empty.
+	"borderSides":  {Kind: KindEnum, Values: []string{"top", "right", "bottom", "left", "top bottom"}},
+	"borderColor":  {Kind: KindColor},
+	"borderRadius": {Kind: KindBox},
+	"shadow":       {Kind: KindEnum, Values: []string{"none", "small", "medium", "large"}},
 	// Box dimensions are independent of a column basis or media attributes.
 	"boxWidth":      {Kind: KindLength},
 	"boxHeight":     {Kind: KindLength},

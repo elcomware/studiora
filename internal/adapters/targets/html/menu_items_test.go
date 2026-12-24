@@ -1,0 +1,71 @@
+package html
+
+import (
+	"strings"
+	"testing"
+
+	"studiora/internal/domain/design"
+	"studiora/internal/ports"
+)
+
+func TestMegaPanelColumnsAndPageOwnership(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Schema = design.AuthoringControlsSchemaVersion
+	home, about := d.Pages[0].ID, d.Pages[1].ID
+	d.Menus[0].Items = []design.MenuItem{{Label: "Work", Page: about, PanelImage: "assets/card.webp",
+		Panel: &design.MenuPanel{Intro: "Clean & green", Link: "See all", Caption: "Report", CaptionURL: "/report/"},
+		Items: []design.MenuItem{{Label: "First", URL: "/first/"}, {Label: "Wells", URL: "/wells/", GroupTitle: "Water", Description: "Repairs"}}}}
+	d.Pages[0].BelongsTo = about
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeMenu, Props: map[string]string{
+		"menu": d.Menus[0].ID, "overlay": "never", "submenu": "mega", "panelBackdrop": "dim"}})
+	src := ports.Source{Design: d, Assets: map[string][]byte{"card.webp": []byte("art")}}
+	b := compile(t, src)
+	body := string(b.Files["site/index.html"])
+	for _, want := range []string{
+		`studiora-mega-menu studiora-mega-dim`,
+		`<li class="has-studiora-mega studiora-mega-sections"><a href="about/" aria-current="true">Work</a>`,
+		// Without a heading of its own the panel uses the item's label.
+		`<li class="studiora-mega-intro studiora-menu-described"><a href="about/"><span class="studiora-mega-title">Work</span><span class="menu-item-description">Clean &amp; green</span></a><ul><li><a href="about/">See all</a></li></ul></li>`,
+		`<li class="studiora-mega-group is-untitled"><span class="studiora-mega-title">Work</span><ul><li><a href="/first/">First</a></li></ul></li>`,
+		`<li class="studiora-mega-group"><span class="studiora-mega-title">Water</span><ul><li class="studiora-menu-described"><a href="/wells/">Wells<span class="menu-item-description">Repairs</span></a></li></ul></li>`,
+		`<li class="studiora-mega-art studiora-mega-feature"><a href="/report/"><img src="assets/card.webp" alt="" decoding="async" loading="lazy"><span class="studiora-mega-caption">Report</span></a></li>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if css := string(b.Files["site/studiora.css"]); !strings.Contains(css, "200vmax") || !strings.Contains(css, ".studiora-mega-feature") ||
+		// A tall phone menu scrolls; wrapping would push its items off the side.
+		!strings.Contains(css, "z-index: 30; flex-direction: column; flex-wrap: nowrap;") {
+		t.Error("the stylesheet lacks the panel rules")
+	}
+	// A hover menu keeps the same links as a plain list.
+	d.Pages[0].Nodes[len(d.Pages[0].Nodes)-1].Props["submenu"] = ""
+	body = string(compile(t, src).Files["site/index.html"])
+	if strings.Contains(body, "studiora-mega-intro") || !strings.Contains(body, `<li><a href="/first/">First</a></li><li class="studiora-menu-described">`) {
+		t.Error("a hover menu should list its links without the panel's columns")
+	}
+	if d.Pages[0].ID != home {
+		t.Fatal("fixture changed")
+	}
+}
+
+func TestTranslatedPageIsCurrentInASharedMenu(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Schema = design.AuthoringControlsSchemaVersion
+	d.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}
+	about := d.Pages[1]
+	d.Pages = append(d.Pages, design.Page{ID: "about-fr", Slug: "a-propos", Title: "À propos", Status: design.PagePublished,
+		Language: "fr", TranslationOf: about.ID, Nodes: []design.Node{{Type: design.NodeMenu, Props: map[string]string{"menu": d.Menus[0].ID, "overlay": "never"}}}})
+	d.Menus[0].Items = []design.MenuItem{{Label: "About", Page: about.ID}}
+	b := compile(t, ports.Source{Design: d})
+	found := false
+	for name, file := range b.Files {
+		if strings.Contains(name, "a-propos") {
+			found = strings.Contains(string(file), `aria-current="page">About</a>`)
+		}
+	}
+	if !found {
+		t.Error("the French page is not marked in a menu that names its English page")
+	}
+}

@@ -46,7 +46,7 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
       } : design.site,
       pages: design.pages?.map((page) => (!view && page === activePage) ? page : ({
         id: page.id, slug: page.slug, title: page.title, status: page.status,
-        home: page.home, language: page.language, translationOf: page.translationOf, nodes: null,
+        home: page.home, language: page.language, translationOf: page.translationOf, belongsTo: page.belongsTo, nodes: null,
       })) ?? null,
       // The document validator still requires the reserved index template.
       templates: design.templates?.flatMap((item) => item === layout ? [item] :

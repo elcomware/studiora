@@ -115,6 +115,7 @@ export const styleSections: {
     props: [
       { key: "borderWidth", label: "Width", kind: "length" },
       { key: "borderStyle", label: "Style", kind: "enum", values: ["none", "solid", "dashed", "dotted"] },
+      { key: "borderSides", label: "Edges", kind: "enum", values: ["top", "right", "bottom", "left", "top bottom"] },
       { key: "borderColor", label: "Colour", kind: "color" },
       { key: "borderRadius", label: "Corners", kind: "box" },
     ],

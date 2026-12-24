@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import simpleJSON from "../../../starters/designs/simple.json?raw";
-import type { Doc } from "./doc";
+import { removePage, updatePage, type Doc } from "./doc";
 import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuModel";
 
 function fixture(): Doc {
@@ -62,5 +62,23 @@ describe("place a page in navigation", () => {
     expect(appendPageToMenu(doc, "projects", "main", [1])).toBe(doc);
     doc.pages!.find(({ id }) => id === "projects")!.status = "draft";
     expect(appendPageToMenu(doc, "projects", "footer", [])).toBe(doc);
+  });
+});
+
+describe("a page that belongs to another page's menu item", () => {
+  const doc = {
+    schema: 28,
+    pages: ["home", "projects", "well"].map((id) => ({ id, slug: id, title: id, status: "publish", home: id === "home", nodes: [] })),
+    menus: [{ id: "main", name: "Main", items: [{ label: "Start", page: "home", panel: { caption: "Read", captionPage: "projects" } }] }],
+  } as unknown as Doc;
+
+  it("stores the choice, clears it, and forgets a removed page", () => {
+    const owned = updatePage(doc, "well", { belongsTo: "projects" });
+    expect(owned.pages![2]!.belongsTo).toBe("projects");
+    expect(updatePage(owned, "well", { belongsTo: "" }).pages![2]).not.toHaveProperty("belongsTo");
+    const without = removePage(owned, "projects");
+    expect(without.pages!.find((page) => page.id === "well")).not.toHaveProperty("belongsTo");
+    expect(JSON.stringify(without.menus)).not.toContain("projects");
+    expect(without.menus![0]!.items![0]!.panel!.caption).toBe("Read");
   });
 });

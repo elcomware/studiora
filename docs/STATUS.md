@@ -23,12 +23,18 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Menus** can mark the current page and an open submenu, arrow included, with a
   line, bold words or a colour. The same made-up menu matched in static HTML and
   WordPress for the hover, click and Mega kinds.
+- **Mega panels** can hold a heading, an introduction and an overview link, named
+  groups, a line under each link and a captioned picture that opens a page, and
+  can dim the page behind them. A click elsewhere closes the panel, so two never
+  overlap. A page outside the menu can name the page it belongs to.
+- **Borders** can sit on chosen edges only.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a
   column's width per device and a single button's corners were lost in
   WordPress; an image width for one device was ignored in static HTML; wide
   photos could overflow a phone; an uncaptioned photo was placed differently in
   the canvas, static HTML and WordPress; slideshow arrows sat low in WordPress;
-  gallery crops were lost there.
+  gallery crops were lost there; column padding widened a column there; a
+  translated page was not marked in a menu shared by both languages.
 
 Evidence: `frontend/e2e/authoring-controls.spec.ts` (Chromium, with a published
 static page), adjacent Go tests, and one made-up page exported to static HTML

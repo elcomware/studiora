@@ -45,6 +45,8 @@ export interface Page {
   seo?: PageSEO;
   language?: string;
   translationOf?: string;
+  // The page whose menu item stands for this one in menus.
+  belongsTo?: string;
   nodes: DNode[] | null;
 }
 export type OuterRegion = "before-header" | "after-footer";
@@ -64,6 +66,14 @@ export interface Template {
   // S4: a sidebar part beside the content slot.
   sidebar?: { part: string; side: "left" | "right"; width?: string; height?: "" | "content" | "full" } | null;
 }
+export interface MenuPanel {
+  title?: string;
+  intro?: string;
+  link?: string;
+  caption?: string;
+  captionPage?: string;
+  captionUrl?: string;
+}
 export interface MenuItem {
   label: string;
   page?: string;
@@ -72,6 +82,10 @@ export interface MenuItem {
   icon?: string;
   // Decorative local raster art shown only on an open top-level mega panel.
   panelImage?: string;
+  description?: string;
+  // Starts a named column in a Mega panel with this link.
+  groupTitle?: string;
+  panel?: MenuPanel | null;
   items?: MenuItem[] | null;
 }
 export interface Menu {
@@ -596,7 +610,7 @@ export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
 export function updatePage(
   doc: Doc,
   id: string,
-  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf">>,
+  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf" | "belongsTo">>,
 ): Doc {
   const next = clone(doc);
   const page = next.pages?.find((p) => p.id === id);
@@ -605,6 +619,7 @@ export function updatePage(
   if (page.template === "") delete page.template; // "" means automatic
   if (page.language === "") delete page.language;
   if (page.translationOf === "") delete page.translationOf;
+  if (!page.belongsTo) delete page.belongsTo;
   if (page.seo && !Object.values(page.seo).some(Boolean)) delete page.seo;
   return next;
 }
@@ -616,9 +631,13 @@ export function removePage(doc: Doc, id: string): Doc {
   if (!page || page.home) return doc;
   const next = clone(doc);
   next.pages = (next.pages ?? []).filter((p) => p.id !== id);
-  for (const remaining of next.pages) if (remaining.translationOf === id) delete remaining.translationOf;
+  for (const remaining of next.pages) {
+    if (remaining.translationOf === id) delete remaining.translationOf;
+    if (remaining.belongsTo === id) delete remaining.belongsTo;
+  }
   const unlinkItems = (items: MenuItem[] | null | undefined): MenuItem[] =>
-    (items ?? []).filter((it) => it.page !== id).map((it) => ({ ...it, items: unlinkItems(it.items) }));
+    (items ?? []).filter((it) => it.page !== id).map((it) => ({ ...it, items: unlinkItems(it.items),
+      ...(it.panel?.captionPage === id && { panel: { ...it.panel, captionPage: undefined } }) }));
   for (const m of next.menus ?? []) m.items = unlinkItems(m.items);
   const unlinkNodes = (nodes: DNode[] | null | undefined) => {
     for (const n of nodes ?? []) {
@@ -1686,6 +1705,9 @@ export const specs: Spec[] = [
         { value: "", label: "Colour only" }, { value: "line", label: "Line underneath" }, { value: "bold", label: "Bold" },
       ] },
       { key: "activeColor", label: "Active item colour", kind: "color" },
+      { key: "panelBackdrop", label: "Behind a Mega panel", kind: "select", options: [
+        { value: "", label: "Unchanged" }, { value: "dim", label: "Dim the page" },
+      ] },
     ],
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
   },

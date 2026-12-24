@@ -136,16 +136,19 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	}
 	if mega {
 		classes = append(classes, "studiora-mega-menu")
+		if n.Prop("panelBackdrop") == "dim" {
+			classes = append(classes, stylecss.MegaDim)
+		}
 	}
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.menuItems(menu.Items, click, "", mega, "")
+		r.menuItems(menu.Items, click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
-		r.menuItems(menu.Items, click, "", mega, "")
+		r.menuItems(menu.Items, click, mega)
 		r.w("</div>")
 	}
 	r.w("</nav>")

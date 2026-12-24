@@ -228,6 +228,7 @@ const valueWords: Record<string, [string, string]> = {
   linear: ["Straight", "Linéaire"], radial: ["Round", "Radial"],
   natural: ["Natural shape", "Forme d’origine"], "1:1": ["Square (1:1)", "Carré (1:1)"],
   cover: ["Fill and crop", "Remplir et rogner"], contain: ["Show it whole", "Afficher en entier"], fill: ["Stretch", "Étirer"],
+  "top bottom": ["Top and bottom", "Haut et bas"],
   "top left": ["Top left", "En haut à gauche"], "top right": ["Top right", "En haut à droite"],
   "bottom left": ["Bottom left", "En bas à gauche"], "bottom right": ["Bottom right", "En bas à droite"],
   "slide-left": ["Slide left", "Glisser vers la gauche"], "slide-right": ["Slide right", "Glisser vers la droite"],

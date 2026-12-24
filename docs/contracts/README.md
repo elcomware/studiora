@@ -68,6 +68,18 @@ older builds then reject the project rather than drop the setting.
   open submenu with its arrow. The colour applies to the line when there is one,
   otherwise to the words. Resource links have no active item. The WordPress
   theme adds `aria-current` itself, since core needs a post ID for it.
+- *Menu items.* `description` is a line under a link. In a Mega panel,
+  `groupTitle` starts a named column with that link, and the top item's `panel`
+  holds `title`, `intro`, `link` (the label of a link to the item's own
+  destination) and `caption` for `panelImage`, which opens `captionPage`,
+  `captionUrl` or the item's destination. Hover and click menus list the same
+  links without columns. WordPress keeps all of it as core navigation blocks.
+  The menu's `panelBackdrop: "dim"` shades the page beside and below the panel.
+- *Pages.* `belongsTo` names the page whose menu item stands for this one. That
+  item gets `aria-current="true"` and the active mark. Translations follow their
+  primary page.
+- *Borders.* `borderSides` (`top`, `right`, `bottom`, `left`, `top bottom`)
+  limits a border to those edges. Corners are square unless `borderRadius` is set.
 - *Buttons.* `pageAnchor` opens the button's `page` at a named section. It
   needs a page, and links nowhere while that page is a draft.
 

@@ -202,7 +202,43 @@ export interface MenuItem {
      */
     "icon"?: string;
     "panelImage"?: string;
+
+    /**
+     * Description is a short line under the link inside a submenu.
+     */
+    "description"?: string;
+
+    /**
+     * GroupTitle starts a named column in a Mega panel with this link.
+     */
+    "groupTitle"?: string;
+    "panel"?: MenuPanel | null;
     "items"?: MenuItem[] | null;
+}
+
+/**
+ * MenuPanel is the optional content of an open Mega panel beside its links.
+ * Every link in it needs no address of its own: the overview link opens the
+ * item's destination, and so does the caption unless it names another one.
+ */
+export interface MenuPanel {
+    /**
+     * empty uses the item's label
+     */
+    "title"?: string;
+    "intro"?: string;
+
+    /**
+     * label of the overview link
+     */
+    "link"?: string;
+
+    /**
+     * under the panel image
+     */
+    "caption"?: string;
+    "captionPage"?: string;
+    "captionUrl"?: string;
 }
 
 /**
@@ -269,7 +305,7 @@ export enum NodeType {
     NodeParagraph = "paragraph",
 
     /**
-     * props: text, page | url, style (fill|outline)
+     * props: text, page (+ pageAnchor) | url, style (fill|outline)
      */
     NodeButton = "button",
 
@@ -510,6 +546,12 @@ export interface Page {
      * TranslationOf links to the corresponding primary-language page ID.
      */
     "translationOf"?: string;
+
+    /**
+     * BelongsTo is the page whose menu item stands for this page, for pages
+     * that no menu links to, such as one project under Projects.
+     */
+    "belongsTo"?: string;
     "seo"?: PageSEO | null;
     "nodes": Node[] | null;
 }

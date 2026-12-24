@@ -74,6 +74,7 @@ func Styles(support ports.CapabilitySupport, note string) []ports.Capability {
 		"style.backgroundVideo",
 		"style.borderColor",
 		"style.borderRadius",
+		"style.borderSides",
 		"style.borderStyle",
 		"style.borderWidth",
 		"style.boxHeight",

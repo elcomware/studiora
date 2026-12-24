@@ -87,6 +87,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.backgroundVideo` | emulated | native | emulated | none |
 | `style.borderColor` | emulated | native | emulated | none |
 | `style.borderRadius` | emulated | native | emulated | none |
+| `style.borderSides` | emulated | native | emulated | none |
 | `style.borderStyle` | emulated | native | emulated | none |
 | `style.borderWidth` | emulated | native | emulated | none |
 | `style.boxHeight` | emulated | native | emulated | none |

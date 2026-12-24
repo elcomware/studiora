@@ -324,11 +324,16 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		put(consent.Script, []byte(consent.JS))
 	}
 	site := shipSiteFiles(put, src)
+	currentMenu := ""
+	if d.MarksActiveMenuItems() {
+		currentMenu = menuActivePHP(d)
+	}
 	f := themeFeatures{
-		CSS: css != "", Scrollbar: scrollbar != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d), MenuActive: d.MarksActiveMenuItems(),
+		CSS: css != "", Scrollbar: scrollbar != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
 		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
+		MenuActive:  currentMenu,
 		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),

@@ -92,6 +92,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"fontWeight":               {"800", "font-weight: 800"},
 		"lineHeight":               {"1.9", "line-height: 1.9"},
 		"letterSpacing":            {"2px", "letter-spacing: 2px"},
+		"borderSides":              {"bottom", "border-width: 0 0 1px 0"},
 		"textTransform":            {"uppercase", "text-transform: uppercase"},
 		"textAlign":                {"right", "text-align: right"},
 		"position":                 {"relative", "position: relative"},
@@ -170,7 +171,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
-					if field == "textureOpacity" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
+					if field == "textureOpacity" || field == "borderSides" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
 						*src.Design = src.Design.ForWrite()
 					}
 					out := compile(t, target, src)

@@ -191,9 +191,12 @@ type Page struct {
 	// Language defaults to the project's primary public language.
 	Language string `json:"language,omitempty"`
 	// TranslationOf links to the corresponding primary-language page ID.
-	TranslationOf string   `json:"translationOf,omitempty"`
-	SEO           *PageSEO `json:"seo,omitempty"`
-	Nodes         []Node   `json:"nodes"`
+	TranslationOf string `json:"translationOf,omitempty"`
+	// BelongsTo is the page whose menu item stands for this page, for pages
+	// that no menu links to, such as one project under Projects.
+	BelongsTo string   `json:"belongsTo,omitempty"`
+	SEO       *PageSEO `json:"seo,omitempty"`
+	Nodes     []Node   `json:"nodes"`
 }
 
 // Menu is a navigation menu.
@@ -210,8 +213,13 @@ type MenuItem struct {
 	Anchor string `json:"anchor,omitempty"`
 	URL    string `json:"url,omitempty"`
 	// Visual enhancements are optional and never replace the link label.
-	Icon       string     `json:"icon,omitempty"`
-	PanelImage string     `json:"panelImage,omitempty"`
+	Icon       string `json:"icon,omitempty"`
+	PanelImage string `json:"panelImage,omitempty"`
+	// Description is a short line under the link inside a submenu.
+	Description string `json:"description,omitempty"`
+	// GroupTitle starts a named column in a Mega panel with this link.
+	GroupTitle string     `json:"groupTitle,omitempty"`
+	Panel      *MenuPanel `json:"panel,omitempty"`
 	Items      []MenuItem `json:"items,omitempty"`
 }
 

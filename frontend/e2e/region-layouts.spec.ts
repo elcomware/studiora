@@ -52,7 +52,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   await ribbon.getByRole("tab", { name: "Menu", exact: true }).click();
   await page.locator('[data-command="menu-editor"]').click();
   const navigation = page.getByRole("dialog", { name: "Menu items" });
-  await navigation.getByRole("button", { name: "Add a link under Home" }).click();
+  await navigation.getByRole("button", { name: "Add submenu link: Home" }).click();
   await expect(navigation.getByRole("list", { name: "Submenu of Home" })).toBeVisible();
   await navigation.getByRole("button", { name: "Close", exact: true }).click();
   const submenu = canvas.getByRole("banner").locator(".menu-bar > ul > li").filter({ hasText: /^Home/ });

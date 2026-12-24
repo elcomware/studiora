@@ -366,6 +366,7 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 		}
 		byDev[dev][base] = v
 	}
+	foldBorderSides(byDev)
 	constrain := func(indent string) {
 		fmt.Fprintf(b, "%s%s > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }\n", indent, childSel(sel))
 	}

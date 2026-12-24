@@ -24,8 +24,8 @@ func TestMenuMarksActiveItemsOnlyWhenAsked(t *testing.T) {
 	css := string(b.Files["site/studiora.css"])
 	for _, want := range []string{
 		"--menu-active: var(--",
-		`:has(> a[aria-current="page"])`,
-		`:has(> :is(ul, details) a[aria-current="page"])`,
+		`:has(> a[aria-current])`,
+		`:has(> :is(ul, details) a[aria-current])`,
 		":has(> details[open])",
 		") > .studiora-mega-disclosure > summary { color: var(--menu-active, currentColor); }",
 	} {

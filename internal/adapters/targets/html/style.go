@@ -77,7 +77,7 @@ a { color: inherit; text-decoration: underline; }
 	b.WriteString(stylecss.FooterFlowCSS("body", ".page-main", "0px"))
 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
-.studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.studiora-language-switcher a[aria-current] { font-weight: 700; text-decoration: none; }
 .skip-link {
   position: absolute; inset-inline-start: 1rem; inset-block-start: 1rem;
   inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -140,7 +140,7 @@ body > :not(.skip-link) + *,
 .menu-overlay { position: relative; }
 .menu-overlay > summary { display: inline-flex; padding: .25rem; cursor: pointer; list-style: none; }
 .menu-overlay > summary::-webkit-details-marker { display: none; }
-.menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
 .overlay-mobile > .menu-bar { display: none; }
 .overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary { display: inline-flex; }
@@ -304,6 +304,7 @@ body > :not(.skip-link) + *,
 	b.WriteString(stylecss.RichListItemCSS(d))
 	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.StepListCSS(d))
+	b.WriteString(menuPanelCSS(d))
 	if d.MarksActiveMenuItems() {
 		b.WriteString(stylecss.MenuActiveCSS(menuActive))
 	}
@@ -372,10 +373,10 @@ const adaptiveGridCSS = `.is-adaptive-grid {
 // menuActive names the menu markup of target.go: a plain or hover item, a
 // click item whose label is the summary, and a Mega item beside its disclosure.
 var menuActive = stylecss.MenuActiveSelectors{
-	Item: "li",
+	Item: "li:not(" + stylecss.MegaSectionItems + ")",
 	Active: []string{
-		`:has(> a[aria-current="page"])`,
-		`:has(> :is(ul, details) a[aria-current="page"])`,
+		`:has(> a[aria-current])`,
+		`:has(> :is(ul, details) a[aria-current])`,
 		":has(> details[open])",
 		":is(:hover, :focus-within):has(> ul)",
 	},

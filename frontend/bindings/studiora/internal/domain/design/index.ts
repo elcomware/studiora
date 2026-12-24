@@ -22,6 +22,7 @@ export type {
     ListStyleLevel,
     Menu,
     MenuItem,
+    MenuPanel,
     Meta,
     Node,
     Page,

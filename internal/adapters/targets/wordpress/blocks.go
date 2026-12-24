@@ -507,6 +507,9 @@ func (w *blockWriter) menu(n design.Node) {
 	}
 	if n.Prop("submenu") == "mega" {
 		attrs["className"] = megaMenuClass
+		if n.Prop("panelBackdrop") == "dim" {
+			attrs["className"] = megaMenuClass + " " + stylecss.MegaDim
+		}
 	}
 	if active := stylecss.MenuActiveClass(n); active != "" {
 		mega, _ := attrs["className"].(string)
@@ -515,35 +518,8 @@ func (w *blockWriter) menu(n design.Node) {
 	classed(n, attrs)
 	dynamicAnchor(n, attrs)
 	w.open("navigation", attrs)
-	w.menuItems(m.Items)
+	w.menuBranch(m.Items, true, n.Prop("submenu") == "mega")
 	w.close("navigation")
-}
-
-func (w *blockWriter) menuItems(items []design.MenuItem) {
-	w.menuBranch(items, true)
-}
-
-func (w *blockWriter) menuBranch(items []design.MenuItem, top bool) {
-	for _, it := range items {
-		url := it.URL
-		if it.Page != "" {
-			url = w.pageURL(it.Page)
-			if it.Anchor != "" {
-				url += "#" + it.Anchor
-			}
-		}
-		attrs := map[string]any{"label": it.Label, "url": url, "kind": "custom"}
-		if cls := menuItemArtworkClasses(it, top); cls != "" {
-			attrs["className"] = cls
-		}
-		if len(it.Items) > 0 {
-			w.open("navigation-submenu", attrs)
-			w.menuBranch(it.Items, false)
-			w.close("navigation-submenu")
-			continue
-		}
-		w.void("navigation-link", attrs)
-	}
 }
 
 func atoi(s string) int {

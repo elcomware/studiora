@@ -131,8 +131,17 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
 	}
+	if usesType(d, design.NodeColumn) {
+		// Core counts a column's padding on top of its width.
+		b.WriteString(".wp-block-column { box-sizing: border-box; }\n")
+	}
+	b.WriteString(menuPanelCSS(d))
 	if d.MarksActiveMenuItems() {
 		b.WriteString(stylecss.MenuActiveCSS(menuActive))
+		// A Mega panel opens right under its item, so leave room for the line.
+		// The item's padding keeps the pointer on it across that gap.
+		b.WriteString(":root " + megaBarList + ":is(.menu-active-line *) > .wp-block-navigation-item { padding-block-end: .4rem; }\n")
+		b.WriteString(":root " + megaBarList + ":is(.menu-active-line *) > .has-child > .wp-block-navigation__submenu-container { margin-block-start: .4rem; }\n")
 	}
 	if usesMegaMenu(d) {
 		writeMegaCSS(&b)

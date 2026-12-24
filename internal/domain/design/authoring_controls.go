@@ -8,7 +8,7 @@ import "strings"
 
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
-	return value != "" && (ImageFrameProp(base) || needsGradientControls(base, value))
+	return value != "" && (ImageFrameProp(base) || base == "borderSides" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -30,7 +30,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeGroup:
 		return n.Prop("galleryColumns") != ""
 	case NodeMenu:
-		return n.MarksActiveItem()
+		return n.MarksActiveItem() || n.Prop("panelBackdrop") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
 			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""

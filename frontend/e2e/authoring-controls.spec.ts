@@ -187,6 +187,51 @@ test("a menu marks the current page and its open submenu", async ({ page }) => {
   await expect(item("More")).toHaveCSS("text-decoration-line", "none");
 });
 
+test("a Mega panel gets a heading, named groups and descriptions in the menu dialog", async ({ page }) => {
+  const canvas = await startWith(page, "Mega panel", (_, design) => {
+    const [front, other, extra] = [home(design).id, ...design.pages.filter(entry => !entry.home).map(entry => entry.id)];
+    (design as unknown as { menus: { id: string; name: string; items: MenuItem[] }[] }).menus.unshift({ id: "tree", name: "Tree", items: [
+      { label: "Work", page: other!, items: [{ label: "Wells", page: other! }, { label: "Team", page: other! }] }, { label: "Other", page: other! },
+    ] });
+    expect(extra).toBeTruthy();
+    expect(front).toBeTruthy();
+    return [{ type: "menu", props: { menu: "tree", submenu: "mega", overlay: "never", anchor: "tree", activeStyle: "line" } }];
+  });
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  await page.locator('[data-command="menu-editor"]').click();
+  const dialog = page.getByRole("dialog", { name: "Menu items" });
+  await dialog.locator("#menu-pick").selectOption("tree");
+  await dialog.locator("summary", { hasText: "Mega panel" }).click();
+  await dialog.getByLabel("Heading", { exact: true }).fill("Our work");
+  await dialog.getByLabel("Introduction", { exact: true }).fill("Clean water for every village.");
+  await dialog.getByLabel("Overview link", { exact: true }).fill("See all work");
+  await dialog.getByRole("button", { name: "Expand Work" }).click();
+  await dialog.locator('[data-menu-row="0.0"]').click();
+  await dialog.getByLabel("Description", { exact: true }).fill("Testing and repair");
+  await dialog.getByLabel("Start a group named", { exact: true }).fill("Programmes");
+  await dialog.locator('[data-menu-row="0.1"]').click();
+  await dialog.getByLabel("Start a group named", { exact: true }).fill("About");
+  await page.evaluate(axe.source);
+  expect(await dialog.evaluate(async element => {
+    const runtime = (window as typeof window & { axe: { run: (element: Element) => Promise<AxeResults> } }).axe;
+    return (await runtime.run(element)).violations.map(violation => violation.id);
+  })).toEqual([]);
+  await expect(dialog.getByText("All changes saved")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  const panel = canvas.locator("#tree .studiora-mega-panel").first();
+  await canvas.locator("#tree").getByText("Work", { exact: true }).hover();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("link", { name: "See all work" })).toBeVisible();
+  // The open item's line stays clear of the panel below it.
+  expect(await canvas.locator("#tree .has-studiora-mega").evaluate(item =>
+    item.querySelector(".studiora-mega-panel")!.getBoundingClientRect().top - item.querySelector("a")!.getBoundingClientRect().bottom)).toBeGreaterThan(5);
+  const at = (locator: ReturnType<typeof panel.locator>) => locator.evaluate(element => { const r = element.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; });
+  const [intro, programmes, about] = [await at(panel.locator(".studiora-mega-intro")), await at(panel.locator(".studiora-mega-group").first()), await at(panel.locator(".studiora-mega-group").last())];
+  expect(intro![0]! < programmes![0]! && programmes![0]! < about![0]!).toBe(true);
+  expect(intro![1]).toBe(about![1]);
+});
+
 test("slideshow counter, gallery columns and a button's section reach the published page", async ({ page, browser, baseURL }) => {
   const canvas = await startWith(page, "Published controls", (src, design) => {
     design.pages.push({ ...home(design), id: "visit", home: false, title: "Visit", ...{ slug: "visit" },

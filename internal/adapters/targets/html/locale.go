@@ -57,19 +57,28 @@ func (r *renderer) exactPageHref(p design.Page) string {
 }
 
 func (r *renderer) pageHref(id string) string {
+	if p, ok := r.linkedPage(id); ok {
+		return r.exactPageHref(p)
+	}
+	return "#"
+}
+
+// linkedPage is the page a link to id opens: its translation in the current
+// page's language when there is one.
+func (r *renderer) linkedPage(id string) (design.Page, bool) {
 	p, ok := r.doc.Page(id)
 	if !ok || !r.included(p) {
-		return "#"
+		return p, false
 	}
 	if strings.EqualFold(r.doc.PageLanguage(p), r.doc.DefaultContentLanguage()) {
 		wanted := r.doc.PageLanguage(r.pageCur)
 		for _, variant := range r.locales[p.ID] {
 			if strings.EqualFold(r.doc.PageLanguage(variant), wanted) {
-				return r.exactPageHref(variant)
+				return variant, true
 			}
 		}
 	}
-	return r.exactPageHref(p)
+	return p, true
 }
 
 func (r *renderer) languageSwitcher(n design.Node, attrs, style string) {

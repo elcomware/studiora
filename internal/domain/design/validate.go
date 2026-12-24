@@ -214,6 +214,7 @@ func (v *validator) run() {
 		if p.Home {
 			homes++
 		}
+		v.checkBelongsTo(p)
 		v.pageSEO("page:"+p.ID+".seo", p.SEO)
 		v.nodes("page:"+p.ID, p.Nodes, scopePage)
 	}
@@ -857,6 +858,7 @@ func (v *validator) menuItems(path string, items []MenuItem, depth int) {
 		if it.PanelImage != "" && !MenuPanelImage(it.PanelImage) {
 			v.add(p+"/panelImage", "choose a local raster image")
 		}
+		v.menuItemPanel(p, it)
 		v.menuItems(p, it.Items, depth+1)
 	}
 }
