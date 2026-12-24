@@ -2,7 +2,10 @@
 //
 //   - designs/<id>.json: CMS-neutral design starters for site and theme
 //     projects. They work with every target. designs/<id>/assets/ holds
-//     the files their design refers to as assets/<name>.
+//     the files their design refers to as assets/<name>, and
+//     designs/<id>/starter.json is what the catalogue shows. Its picture
+//     is frontend/src/screens/starter-covers/<id>.webp (640x360) and
+//     large/<id>.webp (1280x720). Nothing else lists the starters.
 //   - plugins/<target>/<id>/: plugin starters. Plugins are code written
 //     against one CMS, so each belongs to its target.
 //
@@ -11,9 +14,10 @@ package starters
 
 import "embed"
 
-// Designs holds designs/<id>.json and designs/<id>/assets/.
+// Designs holds designs/<id>.json, designs/<id>/starter.json and
+// designs/<id>/assets/.
 //
-//go:embed designs/*.json designs/*/assets/*
+//go:embed designs/*.json designs/*/starter.json designs/*/assets/*
 var Designs embed.FS
 
 // Plugins holds plugins/<target>/<id>/.
